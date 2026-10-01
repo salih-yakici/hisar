@@ -1,0 +1,154 @@
+---
+name: kurulum
+description: Altyapı kurulumu, compose dosyaları, ortam taşıma, servis ekleme/kaldırma işlerinde kullan. Yerel kurulum, sunucuya geçiş ve temizlik akışlarını içerir.
+---
+
+# Kurulum ve ortam yönetimi
+
+Tüm altyapı `infra/` altında, Docker Compose ile. Hiçbir servis elle `docker run`
+ile başlatılmaz — her şey dosyada olsun ki tek komutla kurulabilsin ve kaldırılabilsin.
+
+## Dosya düzeni
+
+```
+infra/
+├── compose.yml              Sanal sunucu: çekirdek + profiller
+├── compose.gpu.yml          GPU sunucusu: vLLM + node-exporter (ŞU AN YORUMDA)
+├── .env.example             Tüm değişkenler, sırlar yer tutucu
+├── Makefile                 Komutlar
+├── litellm/
+│   ├── config.ollama.yaml   Yerel (Ollama)
+│   └── config.vllm.yaml     Sunucu (vLLM)
+└── postgres/init/           İlk açılışta koşan SQL
+```
+
+İki compose dosyası ASLA aynı makinede birlikte çalışmaz. GPU sunucusunda yalnızca
+`compose.gpu.yml`, sanal sunucuda yalnızca `compose.yml`.
+
+## Profiller
+
+| Profil | İçerik | Ne zaman |
+|---|---|---|
+| (varsayılan) | postgres, redis, minio (+ minio-init), litellm | Her zaman |
+| `observability` | langfuse, langfuse-worker, clickhouse, prometheus, grafana | İzleme gerektiğinde |
+| `demo` | open-webui | Demo gösterimi |
+
+```bash
+make up          # yalnızca çekirdek
+make up-all      # hepsi
+```
+
+Profil dışı bırakılan servis hiç başlatılmaz; RAM ve başlangıç süresi harcamaz.
+Langfuse ClickHouse + Redis + S3 bagajıyla geldiği için varsayılanda kapalı.
+
+## Yerel kurulum
+
+```bash
+cd infra
+make init                  # .env oluşturur, imajları çeker
+# .env içindeki sırları DEĞİŞTİR
+make up
+make migrate
+make seed
+```
+
+Modeller konteyner dışında, host'ta Ollama ile:
+```bash
+ollama pull qwen2.5:14b && ollama pull qwen2.5:7b && ollama pull bge-m3
+```
+
+Doğrulama: `curl localhost:4000/v1/models` üç model döndürmeli.
+
+## Sunucuya geçiş
+
+Tek değişken: `.env` içinde `MODEL_BACKEND=ollama` → `vllm`.
+
+LiteLLM komutu `config.${MODEL_BACKEND}.yaml` dosyasını yükler. Uygulama kodunda
+hiçbir değişiklik yok — takma adlar (`strong`, `medium`, `embedding`) aynı kalır.
+
+GPU sunucusunda ayrıca `compose.gpu.yml` devreye alınır. **Dosya şu an tamamen
+yorumda**, çünkü yerel geliştirme Ollama ile yapılıyor ve yanlışlıkla
+çalıştırılması engellensin isteniyor.
+
+Sunucu hazır olunca:
+1. Dosyanın başındaki doğrulama komutlarını GPU sunucusunda çalıştır
+2. Yorum işaretlerini kaldır
+3. `.env.gpu` oluştur (HOST_IP, STRONG_MODEL_DIR, MEDIUM_MODEL_DIR)
+4. `make gpu-up`
+
+`make gpu-up` dosya hâlâ yorumdaysa veya `.env.gpu` yoksa hata verip durur.
+
+**Donanım şu an tek H200 (141 GB).** Bunun üç sonucu var:
+
+1. `--tensor-parallel-size` kullanılmaz (TP=1)
+2. İki büyük model aynı anda taşınmaz; `medium` takma adı `strong` ile aynı
+   arka uca bağlanır
+3. Bellek payları birlikte hesaplanır: strong 0,80 + embedding 0,06 +
+   reranker 0,06 = 0,92; kalan %8 parçalanma payıdır
+
+vLLM payı TOPLAM bellekten alır, kalandan değil. Bu en sık yapılan hata:
+ikinci örneğe 0,90 verip birincinin belleğini ezmek.
+
+İkinci GPU geldiğinde `compose.gpu.yml`'e `vllm-medium` servisi eklenir ve
+`litellm/config.vllm.yaml` içinde `medium` takma adının `api_base` değeri
+değiştirilir. Uygulama kodunda hiçbir değişiklik olmaz.
+
+## Ortam taşıma
+
+Taşınabilirliği sağlayan dört kural:
+
+1. **Host yolu yok.** Tüm kalıcı veri adlandırılmış volume'da. Tek istisna
+   `compose.gpu.yml` içindeki `/data/models` — model ağırlıkları zaten makineye ait.
+2. **Sır dosyada değil ortamda.** `.env` commit edilmez; `.env.example` edilir.
+3. **Port yalnızca `127.0.0.1`'e bağlı.** Dışarı açılması gerekiyorsa ters proxy
+   üzerinden. Compose dosyasını değiştirmeden ortam değişir.
+4. **`COMPOSE_PROJECT_NAME` ile isim alanı.** Volume ve ağ adları çakışmaz,
+   aynı makinede iki kopya çalışabilir.
+
+Yeni ortama taşıma:
+```bash
+git clone <repo> && cd infra
+cp .env.example .env       # sırları doldur
+make init && make up && make migrate
+```
+
+Veri de taşınacaksa: `make backup` ile dump al, yeni ortamda geri yükle.
+
+## Kaldırma
+
+```bash
+make down      # durdur, VERİ KORUNUR
+make clean     # durdur + volume sil, VERİ GİDER
+make nuke      # clean + yerel imajları sil
+```
+
+`make clean` geri alınamaz. Önce `make backup` çalıştır.
+
+## Yeni servis ekleme
+
+1. `compose.yml`'e servis bloğu ekle
+2. Opsiyonelse `profiles:` ver — varsayılana ekleme
+3. Kalıcı veri varsa adlandırılmış volume
+4. Portu `127.0.0.1`'e bağla
+5. `healthcheck` ekle
+6. Değişkenleri `.env.example`'a ekle (sır yerine yer tutucu)
+7. `docs/08-dagitim.md` tablosunu güncelle
+
+**Tetikleyici kuralı:** bileşen, `docs/09-yol-haritasi.md` içindeki tetikleyicisi
+oluşmadan eklenmez. Erken eklenen bileşen zaman kazandırmaz, işletme yükünü
+erken başlatır.
+
+## Sık karşılaşılan sorunlar
+
+| Belirti | Sebep |
+|---|---|
+| LiteLLM Ollama'ya ulaşamıyor | `extra_hosts: host.docker.internal:host-gateway` eksik (Linux) |
+| `extension "vector" does not exist` | `pgvector/pgvector:pg16` yerine düz `postgres` imajı |
+| vLLM sürekli yeniden başlıyor | `start_period` kısa; model yükleme dakikalar sürer |
+| vLLM çöküyor | `ipc: host` eksik |
+| Langfuse açılmıyor | ClickHouse hazır değil; `depends_on` ve sağlık kontrolü |
+| Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
+| Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
+| `minio/mc` çekilemiyor | İmaj artık yayınlanmıyor; `mc` `minio/minio` imajının içinde |
+| ADR-010 rolleri yok | `postgres/init/` yalnızca boş volume'da çalışır; `make clean` sonrası yeniden init |
+| Volume çakışması | `COMPOSE_PROJECT_NAME` ayarlanmamış |

@@ -1,0 +1,97 @@
+# Yerel geliştirme
+
+Hedef: sunucu hazır olmadan tüm uygulama katmanını yazıp test edebilmek.
+Yerelde Ollama, sunucuda vLLM — kod aynı kalır çünkü arada LiteLLM var.
+
+## Önkoşullar
+
+- Docker + Compose v2
+- Python 3.12, `uv` (veya venv + pip)
+- Node 20+
+- Ollama (kurulu)
+
+## Modeller
+
+```bash
+ollama pull qwen2.5:14b          # strong
+ollama pull qwen2.5:7b           # medium
+ollama pull bge-m3               # embedding (çok dilli, Türkçe iyi)
+```
+
+Yerelde yeniden sıralayıcı yok. `rag-service` reranker yapılandırılmamışsa
+hibrit arama sonuçlarını olduğu gibi döndürür ve logda uyarı yazar.
+
+Ollama'nın Docker içinden erişilebilmesi için host adresini kullan:
+`http://host.docker.internal:11434` (Linux'ta `--add-host=host.docker.internal:host-gateway`).
+
+## Ayağa kaldırma
+
+```bash
+cp .env.example .env         # düzenle
+cd infra && make init && make up && make up-obs    # obs: langfuse + clickhouse
+cd backend && uv sync && alembic upgrade head
+uv run uvicorn portal_api.main:app --reload --port 8100
+uv run uvicorn rag_service.main:app --reload --port 8200
+uv run uvicorn agent_service.main:app --reload --port 8300
+uv run arq ingest_worker.WorkerSettings
+cd ../frontend && npm install && npm run dev
+```
+
+## Servis adresleri
+
+| Servis | Yerel adres |
+|---|---|
+| Portal (Vite) | http://localhost:5173 |
+| portal-api | http://localhost:8100 |
+| rag-service | http://localhost:8200 |
+| agent-service | http://localhost:8300 |
+| LiteLLM | http://localhost:4000 |
+| Langfuse | http://localhost:3000 |
+| MinIO konsolu | http://localhost:9001 |
+| Open WebUI | http://localhost:8080 |
+
+## Tohum verisi
+
+```bash
+uv run python -m scripts.seed
+```
+
+Oluşturur: iki kiracı (`acme`, `globex`), her birinde bir admin kullanıcı, birer
+koleksiyon, ve üç katalog şablonu. Çok kiracı izolasyonunu test etmek için iki
+kiracı şart — tek kiracıyla sızıntı hataları görünmez.
+
+## Doğrulama
+
+```bash
+curl http://localhost:4000/v1/models                     # strong, medium, embedding
+curl http://localhost:8100/health
+curl -X POST http://localhost:8200/search \
+  -H 'content-type: application/json' \
+  -d '{"tenant_id":"...","collection_ids":["..."],"query":"deneme","user_groups":[]}'
+```
+
+## Yerel ile sunucu farkları
+
+| | Yerel | Sunucu |
+|---|---|---|
+| Model sunumu | Ollama | vLLM |
+| Eşzamanlılık | Düşük (1-2 istek) | Yüksek (batch) |
+| Yeniden sıralayıcı | Yok | Var |
+| Bağlam penceresi | Modele göre kısıtlı | 32K+ |
+| TLS | Yok | Ters proxy |
+
+Yerelde performans testi yapma — Ollama tek istek işler, sonuçlar yanıltıcı olur.
+Kapasite ölçümü sunucuda yapılır.
+
+## Sık karşılaşılan sorunlar
+
+**Ollama yavaş veya zaman aşımı:** 14B model VRAM'e sığmıyorsa CPU'ya taşar.
+`ollama ps` ile kontrol et. Sığmıyorsa geliştirme sırasında `medium` kullan.
+
+**pgvector uzantısı yok:** `pgvector/pgvector:pg16` imajını kullan, düz `postgres` değil.
+
+**RLS hatası "unrecognized configuration parameter":** `SET LOCAL app.tenant_id`
+çağrısı işlem içinde yapılmalı. Bağlantı havuzunda işlem dışı `SET` kaybolur.
+
+**Türkçe tsvector boş dönüyor:** Postgres `turkish` dil yapılandırması varsayılan
+gelmez; göç dosyasında kontrol et, yoksa `simple` ile başla.

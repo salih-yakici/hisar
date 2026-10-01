@@ -1,0 +1,81 @@
+# Yol haritası
+
+**Mimari tam kapsamlı kurulur** (ADR-012). Fazlar yetenek eklemeyi değil,
+**kısıt gevşetmeyi** anlatır. Takvim yerine kilometre taşı.
+
+## Aşama 0 — Temel (kod yazmadan önce)
+
+| # | Kilometre taşı | Biterse |
+|---|---|---|
+| 0.1 | Compose yığını ayakta (postgres, redis, minio, litellm, langfuse) | `make up` sorunsuz |
+| 0.2 | **Rol ayrımı ve RLS** (ADR-010) | `app` rolüyle tenant_id'siz SELECT sıfır satır |
+| 0.3 | **Anahtar devri sözleşmesi** (ADR-009) | agent-service iskeleti anahtarı geçiriyor |
+| 0.4 | Limits tablosu ve uygulama noktaları | Kısıt yapılandırmadan okunuyor |
+
+İlk iki madde kod yazmadan çözülür. Sonradan düzeltmesi pahalı.
+
+## Aşama 1 — Çalışan uçtan uca akış
+
+| # | Kilometre taşı | Biterse |
+|---|---|---|
+| 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer |
+| 1.2 | Portal: giriş, onboarding sihirbazı | Üç adım tamamlanabiliyor |
+| 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
+| 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor |
+| 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
+| 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor |
+| 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
+| 1.8 | Open WebUI demo instance | Satış gösterimi hazır |
+| 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
+
+Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
+
+## Aşama 2 — Kısıt gevşetme
+
+Her gevşetme bir metrik ölçümüne dayanır (`docs/11-kisitlar.md`).
+
+| # | Gevşetme | Ön koşul |
+|---|---|---|
+| 2.1 | Kiracı sayısı 3 → 10 | Kapasite ölçümü, p95 gecikme kabul edilebilir |
+| 2.2 | Parça sınırı 200K → 500K | pgvector p95 arama < 200 ms |
+| 2.3 | Eşzamanlı indeksleme 1 → 2 | İkinci GPU, veya gece penceresi |
+| 2.4 | Ajan eşzamanlılığı 3 → 10 | KV cache doluluk < %80 |
+| 2.5 | `http` araç kaynağı açılır | Araç tanımlama formu + test akışı hazır |
+| 2.6 | Müşteriye özel Open WebUI | Provisioning betiği çalışıyor |
+
+## Aşama 3 — Yetki genişletme
+
+Teknik yetenek zaten var; açılan şey **izin**.
+
+| # | Açılan | Ön koşul |
+|---|---|---|
+| 3.1 | `mcp` araç kaynağı + saha konnektörü | Konnektör imzalama hattı |
+| 3.2 | Yazma yetkili araçlar (taslak modu) | Onay akışı çalışıyor |
+| 3.3 | Onaylı uygulama | Geri alma mekanizması + denetim kaydı |
+| 3.4 | Sınırlı otonomi | Müşteri bazında, kanıt biriktikten sonra |
+
+ADR-007'deki otonomi kademeleri burada uygulanır. Her adım müşteri bazında.
+
+## Bileşen tetikleyicileri
+
+| Bileşen | Ne zaman |
+|---|---|
+| Keycloak | İkinci kiracı üretimde VEYA kullanıcı bazlı yetki |
+| Prometheus + Grafana | 1.9 (sunucuya dağıtım) |
+| Reranker | 1.4 (tek GPU'da pay 0,06) |
+| Ayrı `medium` model | İkinci GPU |
+| OPA / politika motoru | 3.2 (ilk yazma yetkili araç) |
+| Temporal | Ajan görevleri dakikalardan saatlere çıkınca |
+| Vault | Müşteri sayısı 10'u aşınca |
+| Kubernetes | İkinci sunucu VEYA 20+ Open WebUI instance |
+| Qdrant | Vektör > 5M VEYA p95 arama > 200 ms |
+| Kendi sohbet arayüzü | 20+ müşteriye özel instance talebi |
+
+**Langfuse istisna:** ajan katmanı birinci günden olduğu için 0.1'de kurulur.
+İz kaydı ve değerlendirme veri setleri olmadan ajan hata ayıklaması yapılamaz.
+
+## İlke
+
+Bileşen tetikleyicisi oluşmadan eklenmez. Kısıt metrik ölçülmeden gevşetilmez.
+Mimari ise baştan tam olur — sonradan vana açmak kolay, sonradan mimari eklemek
+yeniden yazmadır.

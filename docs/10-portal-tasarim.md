@@ -1,0 +1,127 @@
+# Portal tasarımı
+
+Portal müşterinin platformu gördüğü tek yüz. LiteLLM admin arayüzü asla müşteriye
+açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
+
+## Yığın
+
+| Katman | Seçim |
+|---|---|
+| Çatı | React 18 + TypeScript + Vite |
+| Yönlendirme | TanStack Router |
+| Bileşen | shadcn/ui (Tailwind + Radix/Base UI) |
+| Sunucu durumu | TanStack Query |
+| Tablo | TanStack Table |
+| Form | react-hook-form + zod |
+| Grafik | Recharts |
+| URL durumu | nuqs |
+| Bildirim | Sonner |
+
+## Hazır kaynaklar
+
+**Layout kabuğu:** `satnaing/shadcn-admin` (MIT, Vite + TanStack Router).
+Kenar çubuğu, başlık, komut paleti, tema anahtarı oradan alınır. Ekranlar kendimiz.
+
+**AI için markdown dokümanları** — `docs/vendor/` altına indir, sürümü sabitle:
+
+| Kaynak | Adres | Kullanım |
+|---|---|---|
+| shadcn/ui indeksi | `ui.shadcn.com/llms.txt` | Bileşen seçimi |
+| shadcn/ui skill | `raw.githubusercontent.com/shadcn-ui/ui/main/skills/shadcn/SKILL.md` | Kurulum ve kullanım |
+| assistant-ui | `assistant-ui.com/llms-full.txt` | Sohbet/test paneli bileşenleri |
+
+shadcn/ui'nin `llms-full.txt` dosyası yok; bileşen detayı için
+`npx shadcn@latest docs <component>` ile URL alınır.
+
+## Ekranlar
+
+### Genel bakış
+Dört kart: bu ayki token, istek sayısı, aktif anahtar, hazır koleksiyon.
+Altında son 30 günlük kullanım grafiği (Recharts) ve son aktivite listesi.
+
+Veri kaynağı: LiteLLM `/spend/logs`, kendi `documents` ve `collections` tablolarımız.
+
+### Onboarding sihirbazı
+İlk girişte üç adım, atlanabilir ama tamamlama oranı takip edilir:
+
+1. **İlk anahtarını oluştur** → anahtar modalda bir kez gösterilir
+2. **İlk koleksiyonunu aç ve doküman yükle** → işleme durumu canlı
+3. **Bir asistan seç** → katalogdan, koleksiyona bağlanır, test sohbeti açılır
+
+Üçüncü adım bitince müşteri çalışan bir şey görmüş olur. Onboarding'in amacı bu.
+
+### API anahtarları
+Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
+Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gösterilir,
+kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
+
+Yanında başlangıç kılavuzu: `base_url`, örnek curl, örnek Python/TS kodu,
+model kataloğu (`strong`, `medium`, `embedding`) ve limitler.
+
+### Koleksiyonlar
+Kart görünümü: ad, doküman sayısı, toplam boyut, erişim grupları, son güncelleme.
+
+Detay: doküman tablosu (ad, tip, sayfa, durum, tarih), sürükle-bırak yükleme,
+durum rozeti (`pending` → `processing` → `ready` | `failed`).
+Başarısız dokümanda hata sebebi görünür olmalı — "işlenemedi" yetmez.
+
+Erişim grupları buradan yönetilir. Boş liste = kiracıdaki herkes.
+
+### Katalog
+Şablon kartları: ad, açıklama, hangi doküman tipi için, örnek sorular,
+**doğrulanmış rozeti**. Kart üstünde "Kullan" ve "Önizle".
+
+"Kullan" → çatallama modalı:
+1. Asistana ad ver
+2. Bağlanacak koleksiyonları seç (çoklu)
+3. Oluştur
+
+Üç tıkta çalışan asistan. Prompt düzenleme opsiyonel, varsayılan gizli.
+
+### Asistanlar
+Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
+(**doğrulanmış şablon** / **özel asistan**).
+
+Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
+
+| Alan | Kontrol |
+|---|---|
+| Ad, açıklama | Metin |
+| Model | Seçim (strong / medium) |
+| Sistem promptu | Çok satırlı, şablondan gelen değer önceden dolu |
+| Bilgi tabanları | **Çoklu seçim — her zaman değiştirilebilir** |
+| Araçlar | Kutucuk listesi, kiracı havuzundan |
+| Çıktı formatı | Seçim |
+
+Sağ panelde canlı test sohbeti. Değişiklik kaydedilmeden denenebilir.
+Yanıtta kaynak referansları gösterilir — hangi dokümanın hangi sayfasından geldiği.
+
+**Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
+koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
+Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
+
+### Kullanım
+Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
+CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.
+
+### Kullanıcılar
+Tablo: e-posta, rol, gruplar, son giriş. Ekleme ve grup atama (admin).
+Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
+
+## Tasarım kuralları
+
+1. **Anahtar bir kez gösterilir.** Sonra maskeli. Kullanıcıya açıkça söyle.
+2. **Uzun işler engellemez.** Yükleme sonrası durum pollanır, ekran kilitlenmez.
+3. **Hata kodu → Türkçe mesaj.** Eşleme tek dosyada, ham kod gösterilmez.
+4. **Boş durumlar yönlendirir.** "Koleksiyon yok" değil, "İlk koleksiyonunu
+   oluştur" + buton + ne işe yaradığının bir cümlelik açıklaması.
+5. **Doğrulanmış / özel ayrımı görünür.** Rozet ile; sorumluluk sınırını çizer.
+6. **Sürükle-bırak akış tasarımcısı YOK.** Gerekçe: ADR-006.
+7. **Arayüz dili Türkçe**, tarih/sayı `tr-TR`.
+
+## Yapılmayacaklar
+
+- LiteLLM admin arayüzünü müşteriye açmak
+- Portalda kendi anahtar tablosu tutmak (tek kaynak LiteLLM)
+- Open WebUI'yi portala gömmek (ayrı alan adında kalır)
+- Görsel ajan akış tasarımcısı

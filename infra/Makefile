@@ -1,0 +1,60 @@
+SHELL := /bin/bash
+COMPOSE := docker compose --env-file .env -f compose.yml
+
+.PHONY: help init up up-obs up-all down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+
+help:
+	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
+
+init: ## .env oluştur ve imajları çek
+	@test -f .env || cp .env.example .env
+	@echo ">> .env hazır. Sırları DEĞİŞTİR, sonra 'make up'."
+	$(COMPOSE) pull
+
+up: ## Çekirdek servisler (postgres, redis, minio, litellm)
+	$(COMPOSE) up -d
+
+up-obs: ## Çekirdek + Langfuse (ClickHouse, worker) — Prometheus/Grafana 1.9'a kadar yok
+	$(COMPOSE) --profile observability up -d clickhouse langfuse langfuse-worker
+
+up-all: ## Çekirdek + observability + demo
+	$(COMPOSE) --profile observability --profile demo up -d
+
+down: ## Durdur (veri korunur)
+	$(COMPOSE) --profile observability --profile demo down
+
+restart: down up ## Yeniden başlat
+
+logs: ## Canlı log (make logs s=litellm)
+	$(COMPOSE) logs -f $(s)
+
+ps: ## Durum
+	$(COMPOSE) ps
+
+migrate: ## Alembic göçleri
+	cd ../backend && uv run alembic upgrade head
+
+seed: ## Tohum verisi (iki kiracı)
+	cd ../backend && uv run python -m scripts.seed
+
+backup: ## Postgres yedeği al
+	@mkdir -p backups
+	$(COMPOSE) exec -T postgres pg_dumpall -U $$(grep POSTGRES_USER .env | cut -d= -f2) \
+	  | gzip > backups/pg-$$(date +%Y%m%d-%H%M%S).sql.gz
+	@echo ">> backups/ altına yazıldı"
+
+clean: ## Durdur ve volume'ları sil (VERİ GİDER)
+	$(COMPOSE) --profile observability --profile demo down -v
+
+nuke: clean ## clean + imajları da sil
+	$(COMPOSE) --profile observability --profile demo down -v --rmi local
+	@echo ">> Ortam tamamen kaldırıldı."
+
+gpu-up: ## GPU SUNUCUSUNDA: model servisleri (compose.gpu.yml yorumdan çıkarılmalı)
+	@grep -q '^services:' compose.gpu.yml || { \
+	  echo "HATA: compose.gpu.yml hâlâ yorumda. Dosyanın başındaki talimatı izle."; exit 1; }
+	@test -f .env.gpu || { echo "HATA: .env.gpu yok. compose.gpu.yml başındaki örneği kullan."; exit 1; }
+	docker compose --env-file .env.gpu -f compose.gpu.yml up -d
+
+gpu-down:
+	docker compose --env-file .env.gpu -f compose.gpu.yml down

@@ -1,0 +1,27 @@
+model_list:
+  - model_name: strong
+    litellm_params:
+      model: openai/strong
+      api_base: os.environ/VLLM_STRONG_BASE
+      api_key: dummy                 # vLLM'in kimlik doğrulaması yok; koruma ağ katmanında
+  - model_name: medium
+    litellm_params:
+      model: openai/medium
+      api_base: os.environ/VLLM_MEDIUM_BASE
+      api_key: dummy
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  drop_params: true
+  turn_off_message_logging: true
+  success_callback: ["langfuse"]
+  failure_callback: ["langfuse"]
+
+router_settings:
+  routing_strategy: least-busy
+  num_retries: 2
+  fallbacks:
+    - strong: ["medium"]             # güçlü model düşerse servis durmasın

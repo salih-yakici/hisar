@@ -1,0 +1,115 @@
+# RAG hattı
+
+## Alma akışı
+
+```
+Yükleme → MinIO + iş kaydı → kuyruk → işçi:
+  ayrıştır → normalize → parçala → gömme → indeksle → durum: ready
+```
+
+Senkron yapma. 200 sayfalık PDF dakikalar sürer; istek zaman aşımına uğrar.
+
+## Ayrıştırma
+
+| Format | Araç |
+|---|---|
+| PDF (metin) | Docling veya Unstructured |
+| PDF (taranmış) | OCR → Tesseract (`tur` dil paketi) |
+| DOCX, PPTX, XLSX | Unstructured |
+| HTML, MD, TXT | Doğrudan |
+
+Tablo yapısını koruyan bir ayrıştırıcı seç. Sözleşme ve İK dokümanlarında bilginin
+önemli kısmı tablolarda; düz metne çevrilirse satır-sütun ilişkisi kaybolur.
+
+### Türkçe normalizasyonu
+
+Ayrıştırma sonrası zorunlu adım:
+
+- Bozuk kodlama düzeltmesi (eski dokümanlarda sık)
+- Unicode NFC normalizasyonu
+- Tireli satır sonu birleştirme (`sözleş-\nme` → `sözleşme`)
+- Fazla boşluk ve kontrol karakteri temizliği
+
+Bunu atlarsan arama "sözleşme" kelimesini bulamaz.
+
+## Parçalama
+
+Sabit uzunlukla bölme. Yapı farkında böl:
+
+1. Başlık hiyerarşisini çıkar (`Bölüm 4` → `Madde 12` → `12.3`)
+2. Başlık sınırlarında böl, bölüm çok uzunsa paragraf sınırında alt-böl
+3. Hedef: 400-800 token, 80-120 token örtüşme
+4. Her parçaya `heading_path` meta verisi ekle
+5. Tablolar bölünmez; tablo tek parça olur, taşarsa satır gruplarına ayrılır
+
+`heading_path` cevabın doğruluğunu belirler. "Madde 7.3" yalnız başına anlamsızdır;
+hangi bölümde olduğu bilinmeden yorumlanamaz.
+
+## Gömme
+
+- Model: `embedding` takma adı (yerel bge-m3, sunucuda vLLM)
+- Toplu çağrı: 32-64 parça/istek
+- Boyut şemada sabit (`vector(1024)`); model değişirse yeniden indeksleme gerekir
+- Her parçanın gömme girdisi: `heading_path` + içerik (başlık bağlamı kaliteyi artırır)
+
+## Arama
+
+Tek başına vektör araması yetmez. Beş adım:
+
+```
+1. Vektör araması    → pgvector cosine, top 50
+2. Tam metin araması → Postgres FTS (turkish), top 50
+3. Birleştirme       → RRF (reciprocal rank fusion, k=60)
+4. Yeniden sıralama  → reranker modeli, top 8
+5. Bağlam derleme    → kaynak referanslarıyla
+```
+
+Dördüncü adımı atlama. Yeniden sıralayıcı cevap kalitesindeki en büyük tek
+iyileştirmedir ve GPU'da neredeyse bedava çalışır.
+
+### RRF formülü
+
+```
+score(d) = Σ 1 / (k + rank_i(d))    k = 60
+```
+
+Her iki listedeki sıralamadan beslenir; skorları normalize etmeye gerek kalmaz.
+
+### Filtreler
+
+Her sorguda zorunlu:
+- `tenant_id` (RLS ayrıca uygular, uygulama da uygular)
+- `collection_id IN (...)`
+- `is_active = true`
+- ACL: `acl_groups = '{}' OR acl_groups && user_groups`
+
+## Bağlam derleme
+
+```
+[Kaynak 1] cerceve-sozlesme-2024.pdf · Bölüm 4 > Madde 12 · s.14
+<içerik>
+
+[Kaynak 2] ...
+```
+
+Sistem promptunda modele talimat: her iddia için kaynak numarası ver, dokümanda
+olmayan bilgiyi uydurma, emin değilsen "dokümanda bulunamadı" de.
+
+## Kalite ölçümü
+
+Her koleksiyon tipi için 30-50 soruluk bir değerlendirme seti tut. Ölçülecekler:
+
+| Metrik | Ne gösterir |
+|---|---|
+| Recall@8 | Doğru parça ilk 8'de mi |
+| MRR | Doğru parça kaçıncı sırada |
+| Kaynaksız iddia oranı | Model uydurma yapıyor mu |
+
+Parçalama veya gömme modeli değiştiğinde bu set yeniden koşulur. Set olmadan
+"iyileştirme" yaptığını iddia edemezsin.
+
+## Yapılmayacaklar
+
+- Qdrant/Milvus kurmak (gerekçe: `docs/adr/README.md`)
+- Open WebUI'ın yerleşik RAG'ini kullanmak (API'den çağrılamaz)
+- Tek sorguda 50+ parça bağlama koymak (kalite düşer, maliyet artar)

@@ -1,0 +1,102 @@
+# =============================================================================
+# GPU SUNUCUSU — ŞU AN DEVRE DIŞI
+# =============================================================================
+# Donanım: TEK H200 (141 GB). Yerel geliştirme Ollama ile yapılıyor; bu dosyanın
+# içeriği tamamen yoruma alındı.
+#
+# Sunucu hazır olduğunda:
+#   1. Aşağıdaki doğrulama komutlarını GPU SUNUCUSUNDA çalıştır
+#   2. Yorum işaretlerini kaldır
+#   3. .env.gpu dosyasını oluştur:
+#        HOST_IP=10.0.10.21
+#        STRONG_MODEL_DIR=<model dizini>
+#        EMBED_MODEL_DIR=<gömme modeli dizini>
+#   4. make gpu-up
+#
+# Doğrulama:
+#   nvidia-smi                              # 1 × H200, ~143 GB
+#   systemctl status nvidia-fabricmanager   # active (tek kartta da çalışmalı)
+#   lsblk && df -h                          # /data/models bölümü var mı
+#
+# UYARI: Bu dosya yalnızca GPU sunucusunda çalışır. Sanal sunucudaki compose.yml
+# ile aynı makinede ÇALIŞTIRILMAZ.
+#
+# -----------------------------------------------------------------------------
+# BELLEK PAYI — tek kartta en kritik konu
+# -----------------------------------------------------------------------------
+# vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır, kalandan değil.
+# Aynı karttaki örneklerin payları birlikte hesaplanır:
+#
+#   strong     0.80  → ~113 GB  (70 GB ağırlık + ~43 GB KV cache)
+#   embedding  0.06  → ~8 GB
+#   reranker   0.06  → ~8 GB    (Faz 2'de eklenir)
+#   --------------------------
+#   toplam     0.92            kalan %8 parçalanma payı
+#
+# Toplamı 0.92'nin üstüne çıkarma. Model değiştirdiğinde ayak izini yeniden
+# ölç ve payları güncelle.
+#
+# TP YOK: tek kartta --tensor-parallel-size verilmez.
+#
+# `medium` takma adı ayrı bir model DEĞİL; LiteLLM'de strong ile aynı arka uca
+# bağlanır. İkinci GPU geldiğinde buraya vllm-medium servisi eklenir ve
+# litellm/config.vllm.yaml içinde api_base değiştirilir. Uygulama kodu değişmez.
+# =============================================================================
+
+# name: llmplat-gpu
+#
+# x-vllm: &vllm
+#   image: vllm/vllm-openai:v0.11.0
+#   restart: unless-stopped
+#   ipc: host
+#   ulimits:
+#     memlock: -1
+#     stack: 67108864
+#   volumes: ["/data/models:/models:ro"]
+#   deploy:
+#     resources:
+#       reservations:
+#         devices:
+#           - driver: nvidia
+#             device_ids: ["0"]
+#             capabilities: [gpu]
+#   healthcheck:
+#     test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+#     interval: 30s
+#     start_period: 300s          # model yükleme dakikalar sürer
+#
+# services:
+#   vllm-strong:
+#     <<: *vllm
+#     ports: ["${HOST_IP}:8001:8000"]
+#     command: >
+#       --model /models/${STRONG_MODEL_DIR}
+#       --served-model-name strong
+#       --quantization fp8
+#       --enable-prefix-caching
+#       --max-model-len 32768
+#       --gpu-memory-utilization 0.80
+#
+#   vllm-embedding:
+#     <<: *vllm
+#     ports: ["${HOST_IP}:8003:8000"]
+#     command: >
+#       --model /models/${EMBED_MODEL_DIR}
+#       --served-model-name embedding
+#       --task embed
+#       --gpu-memory-utilization 0.06
+#
+#   # Faz 2'de eklenir — docs/09-yol-haritasi.md 2.5
+#   # vllm-reranker:
+#   #   <<: *vllm
+#   #   ports: ["${HOST_IP}:8004:8000"]
+#   #   command: >
+#   #     --model /models/${RERANK_MODEL_DIR}
+#   #     --served-model-name reranker
+#   #     --task score
+#   #     --gpu-memory-utilization 0.06
+#
+#   node-exporter:
+#     image: prom/node-exporter:latest
+#     restart: unless-stopped
+#     ports: ["${HOST_IP}:9100:9100"]

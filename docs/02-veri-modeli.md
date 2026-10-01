@@ -1,0 +1,181 @@
+# Veri modeli
+
+Tüm şema Alembic göçleriyle yönetilir. Elle `ALTER TABLE` yasak.
+
+## Çekirdek tablolar
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE tenants (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name          text NOT NULL,
+  slug          text UNIQUE NOT NULL,
+  status        text NOT NULL DEFAULT 'active',
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE users (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  email         text NOT NULL,
+  password_hash text,
+  role          text NOT NULL DEFAULT 'member',   -- owner | admin | member
+  groups        text[] NOT NULL DEFAULT '{}',
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, email)
+);
+
+CREATE TABLE collections (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id       uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name            text NOT NULL,
+  description     text,
+  allowed_groups  text[] NOT NULL DEFAULT '{}',   -- boş = kiracıdaki herkes
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE documents (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  collection_id uuid NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  filename      text NOT NULL,
+  mime_type     text NOT NULL,
+  object_key    text NOT NULL,          -- MinIO anahtarı
+  version       int  NOT NULL DEFAULT 1,
+  status        text NOT NULL DEFAULT 'pending',  -- pending|processing|ready|failed
+  error         text,
+  page_count    int,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE chunks (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id      uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  collection_id  uuid NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  document_id    uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  document_version int NOT NULL,
+  ordinal        int  NOT NULL,
+  content        text NOT NULL,
+  heading_path   text[],                -- ["Bölüm 3","Madde 7","7.3"]
+  page_from      int,
+  page_to        int,
+  acl_groups     text[] NOT NULL DEFAULT '{}',
+  embedding      vector(1024) NOT NULL,
+  embedding_model text NOT NULL DEFAULT 'bge-m3',   -- geçiş için (ADR-011)
+  tsv            tsvector GENERATED ALWAYS AS (to_tsvector('turkish', content)) STORED,
+  is_active      boolean NOT NULL DEFAULT true
+);
+```
+
+`heading_path` kritik: "madde 7.3 hangi bölümde" bilgisi cevabın doğruluğunu belirler.
+
+## İndeksler
+
+```sql
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+CREATE INDEX ON chunks USING gin (tsv);
+CREATE INDEX ON chunks (tenant_id, collection_id) WHERE is_active;
+CREATE INDEX ON documents (tenant_id, collection_id, status);
+```
+
+## Satır seviyesi güvenlik
+
+Üç parça birlikte gerekir. Biri eksikse RLS sessizce devre dışı kalır.
+
+**1. Rol ayrımı** (ADR-010) — uygulama tablo sahibi olmamalı.
+Roller `infra/postgres/init/00-roles.sh` ile ilk açılışta oluşturulur; tablo
+yetkileri `ALTER DEFAULT PRIVILEGES` ile owner'ın oluşturduğu her tabloya otomatik verilir:
+
+```sql
+CREATE ROLE llmplat_owner LOGIN;   -- yalnızca Alembic
+CREATE ROLE llmplat_app   LOGIN NOBYPASSRLS;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO llmplat_app;
+```
+
+**2. Politika ve FORCE:**
+
+```sql
+ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chunks FORCE ROW LEVEL SECURITY;    -- sahip rol de politikaya tabi
+CREATE POLICY chunks_tenant ON chunks
+  USING (tenant_id = current_setting('app.tenant_id', true)::uuid);
+```
+
+**3. İstek başında bağlam:**
+
+```sql
+SET LOCAL app.tenant_id = '<uuid>';
+```
+
+`LOCAL` şart — bağlantı havuzunda işlem dışı `SET` bir sonraki isteğe sızar.
+
+**CI testi:** `llmplat_app` ile bağlan, `app.tenant_id` ayarlamadan `SELECT`
+çalıştır. Sıfır satır dönmeli. Satır dönerse RLS kurulu değildir.
+
+## Asistan ve araç tabloları
+
+```sql
+CREATE TABLE assistants (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid REFERENCES tenants(id) ON DELETE CASCADE,  -- NULL = katalog şablonu
+  slug          text NOT NULL,
+  name          text NOT NULL,
+  definition    jsonb NOT NULL,         -- şema: docs/07-ajan-katmani.md
+  forked_from   uuid REFERENCES assistants(id),
+  version       int NOT NULL DEFAULT 1,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE tools (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid REFERENCES tenants(id) ON DELETE CASCADE,  -- NULL = yerleşik
+  name          text NOT NULL,
+  description   text NOT NULL,          -- ZORUNLU, min 40 karakter
+  source        text NOT NULL,          -- builtin | mcp | http
+  config        jsonb NOT NULL,
+  write_access  boolean NOT NULL DEFAULT false,
+  requires_approval boolean NOT NULL DEFAULT true,
+  enabled       boolean NOT NULL DEFAULT false
+);
+```
+
+`description` alanı araç kalitesini belirleyen tek şeydir. Boş veya anlamsız açıklama
+modelin aracı yanlış kullanmasına yol açar. Uygulama katmanında asgari uzunluk zorla.
+
+## Denetim kaydı
+
+```sql
+CREATE TABLE audit_log (
+  id          bigserial PRIMARY KEY,
+  tenant_id   uuid NOT NULL,
+  user_id     uuid,
+  actor_type  text NOT NULL,     -- user | assistant | system
+  action      text NOT NULL,
+  resource    text,
+  detail      jsonb,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+REVOKE UPDATE, DELETE ON audit_log FROM llmplat_app;
+```
+
+Yalnızca ekleme. Langfuse denetim sistemi DEĞİLDİR — kayıtları silinebilir,
+değişmezlik garantisi yoktur. Müşteriye gösterilecek denetim izi burada tutulur.
+
+## Silme davranışı
+
+Müşteri doküman silerse:
+1. `chunks` satırları **hemen** silinir (indeksten çıkar)
+2. MinIO nesnesi silinir
+3. `documents` satırı silinir
+4. `audit_log`'a silme kaydı düşer
+
+Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
+saklama ve silme süreleri açıkça yazılmalı.
+
+## Sürüm davranışı
+
+Doküman güncellendiğinde eski parçalar `is_active = false` yapılır, yeni sürüm
+indekslenir, sonra eski parçalar temizlenir. Arama daima `is_active` filtreler.
