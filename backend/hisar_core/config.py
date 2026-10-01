@@ -11,9 +11,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
 
     # Uygulama: hisar_app (RLS'e tabi, tablo sahibi değil — ADR-010)
-    database_url: str
+    database_url: str | None = None
     # Göçler: hisar_owner (tablo sahibi, DDL)
-    migration_database_url: str
+    migration_database_url: str | None = None
+
+    # Gateway adresi. Anahtar alanı bilinçli olarak YOK: servisler müşterinin
+    # anahtarını aşağıya geçirir (ADR-009); master key yalnızca portal-api'de.
+    litellm_base_url: str = "http://localhost:4000"
+    litellm_timeout_s: float = 120.0
 
 
 @lru_cache

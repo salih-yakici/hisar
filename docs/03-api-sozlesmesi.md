@@ -98,6 +98,32 @@ doğrudan LiteLLM'e geçirilir.
 
 Kendi servis anahtarını kullanırsa harcama platforma yazılır, müşteriye değil.
 
+Uygulama kuralları:
+- agent-service'in yapılandırmasında **hiçbir LiteLLM anahtarı yoktur**; master key
+  de yoktur (`05-litellm-gateway.md` kural 3). Model istemcisi her istekte
+  doğrulanmış müşteri anahtarından kurulur — başka anahtarla çağrı yapmanın yolu yok.
+- `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
+  bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
+- Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
+- Düz model adı (`strong`, `medium`, ...) LiteLLM'e aynen geçirilir; `stream: true`
+  ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
+- `assistant:<slug>` asistan tablosu gelene kadar (1.5) `assistant_not_found` döner.
+
+```
+GET  /health                → {"status": "ok"}
+POST /v1/chat/completions   → OpenAI uyumlu
+```
+
+| Hata kodu | HTTP | Ne zaman |
+|---|---|---|
+| `missing_api_key` | 401 | `Authorization: Bearer sk-...` yok |
+| `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
+| `key_not_bound_to_tenant` | 403 | Anahtarın `metadata.tenant_id` alanı yok/geçersiz |
+| `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `quota_exceeded` | 429 | LiteLLM bütçe veya hız sınırı (429) |
+| `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
+| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor, zaman aşımı veya 5xx |
+
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı
 tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda
 `request_token_limit_exceeded` döner — kesilmiş cevap değil.

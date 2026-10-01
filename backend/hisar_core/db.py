@@ -11,7 +11,10 @@ _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
 
 
 def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
-    return create_async_engine(url or get_settings().database_url, **kwargs)
+    url = url or get_settings().database_url
+    if not url:
+        raise RuntimeError("DATABASE_URL tanımlı değil (infra/.env)")
+    return create_async_engine(url, **kwargs)
 
 
 @asynccontextmanager

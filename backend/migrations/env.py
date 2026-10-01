@@ -10,7 +10,10 @@ config = context.config
 
 def _url() -> str:
     # Testler -x url=... ile geçirebilir; yoksa .env'deki owner bağlantısı.
-    return context.get_x_argument(as_dictionary=True).get("url") or get_settings().migration_database_url
+    url = context.get_x_argument(as_dictionary=True).get("url") or get_settings().migration_database_url
+    if not url:
+        raise SystemExit("MIGRATION_DATABASE_URL tanımlı değil (infra/.env)")
+    return url
 
 
 def _run(connection) -> None:

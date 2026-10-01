@@ -70,6 +70,16 @@ curl -X POST http://localhost:8200/search \
   -d '{"tenant_id":"...","collection_ids":["..."],"query":"deneme","user_groups":[]}'
 ```
 
+## Testler
+
+```bash
+cd infra && make test        # birim + RLS (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
+cd infra && make test-live   # canlı yığına karşı uçtan uca (make up + Ollama gerekir)
+```
+
+`test-live` gerçek bir kiracı anahtarı üretir, agent-service üzerinden çağırır ve
+harcamanın o anahtara yazıldığını LiteLLM kayıtlarından doğrular (ADR-009).
+
 ## Yerel ile sunucu farkları
 
 | | Yerel | Sunucu |

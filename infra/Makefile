@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-all test down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-all test test-live down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,6 +36,8 @@ migrate: ## Alembic göçleri
 
 test: ## Backend testleri (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
 	cd ../backend && uv run pytest -q
+test-live: ## Canlı yığına karşı uçtan uca testler (make up + Ollama gerekir)
+	cd ../backend && uv run pytest -q -m live
 
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed

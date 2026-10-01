@@ -1,0 +1,182 @@
+"""Aşama 0.3 kabul testleri: anahtar devri sözleşmesi (ADR-009, docs/03 agent-service)."""
+import json
+import uuid
+from pathlib import Path
+
+import httpx
+import pytest
+
+from agent_service.main import create_app
+
+ACME = str(uuid.uuid4())
+
+KEYS = {
+    "sk-acme": {"key_alias": "acme-prod", "metadata": {"tenant_id": ACME}},
+    "sk-kotasiz": {"key_alias": "acme-bitti", "metadata": {"tenant_id": ACME}},
+    "sk-kiracisiz": {"key_alias": "sahipsiz", "metadata": {}},
+    "sk-bozuk-kiraci": {"key_alias": "bozuk", "metadata": {"tenant_id": "acme"}},
+    "sk-engelli": {"key_alias": "engelli", "metadata": {"tenant_id": ACME}, "blocked": True},
+}
+
+COMPLETION = {"id": "c1", "object": "chat.completion",
+              "choices": [{"index": 0, "message": {"role": "assistant", "content": "Ankara"}}]}
+SSE = b'data: {"choices":[{"delta":{"content":"An"}}]}\n\ndata: {"choices":[{"delta":{"content":"kara"}}]}\n\ndata: [DONE]\n\n'
+
+
+class _SSEStream(httpx.AsyncByteStream):
+    """Gerçek akış gibi parça parça gelen SSE gövdesi."""
+
+    async def __aiter__(self):
+        for event in SSE.split(b"\n\n")[:-1]:
+            yield event + b"\n\n"
+
+
+class FakeLiteLLM:
+    """Gelen her isteği (yol, anahtar) olarak kaydeder."""
+
+    def __init__(self, down: bool = False) -> None:
+        self.calls: list[tuple[str, str]] = []
+        self.down = down
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("bağlantı reddedildi")
+        key = request.headers.get("authorization", "").removeprefix("Bearer ")
+        self.calls.append((request.url.path, key))
+        if key not in KEYS:
+            return httpx.Response(401, json={"error": {"message": "Authentication Error"}})
+        if request.url.path == "/key/info":
+            return httpx.Response(200, json={"key": "hash", "info": KEYS[key]})
+        if request.url.path == "/v1/chat/completions":
+            if key == "sk-kotasiz":
+                return httpx.Response(429, json={"error": {"message": "Budget has been exceeded"}})
+            body = json.loads(request.content)
+            if body["model"] not in ("strong", "medium"):
+                return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
+            if body.get("stream"):
+                return httpx.Response(200, stream=_SSEStream(), headers={"content-type": "text/event-stream"})
+            return httpx.Response(200, json=COMPLETION)
+        return httpx.Response(404)
+
+    def keys_used_for(self, path: str) -> set[str]:
+        return {k for p, k in self.calls if p == path}
+
+
+@pytest.fixture
+def litellm():
+    return FakeLiteLLM()
+
+
+@pytest.fixture
+async def client(litellm):
+    app = create_app(transport=httpx.MockTransport(litellm))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://agent") as c:
+            yield c
+
+
+def _chat(key: str | None, **body):
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    payload = {"model": "strong", "messages": [{"role": "user", "content": "Başkent?"}], **body}
+    return {"headers": headers, "json": payload}
+
+
+async def test_model_call_uses_caller_key(client, litellm):
+    """ADR-009'un özü: doğrulama da model çağrısı da müşterinin anahtarıyla."""
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme"))
+    assert r.status_code == 200
+    assert r.json()["choices"][0]["message"]["content"] == "Ankara"
+    assert litellm.calls == [("/key/info", "sk-acme"), ("/v1/chat/completions", "sk-acme")]
+
+
+async def test_streaming_relays_and_uses_caller_key(client, litellm):
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme", stream=True))
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert r.content == SSE
+    assert litellm.keys_used_for("/v1/chat/completions") == {"sk-acme"}
+
+
+async def test_key_verified_on_every_request(client, litellm):
+    """Önbellek yok: iptal edilen anahtar bir sonraki istekte düşer."""
+    await client.post("/v1/chat/completions", **_chat("sk-acme"))
+    await client.post("/v1/chat/completions", **_chat("sk-acme"))
+    assert [p for p, _ in litellm.calls].count("/key/info") == 2
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "sk-acme"}, {"Authorization": "Bearer "}])
+async def test_missing_key(client, litellm, headers):
+    r = await client.post("/v1/chat/completions", headers=headers, json={"model": "strong", "messages": []})
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "missing_api_key"
+    assert litellm.calls == []
+
+
+@pytest.mark.parametrize(("key", "status", "code"), [
+    ("sk-yok", 401, "invalid_api_key"),
+    ("sk-engelli", 401, "invalid_api_key"),
+    ("sk-kiracisiz", 403, "key_not_bound_to_tenant"),
+    ("sk-bozuk-kiraci", 403, "key_not_bound_to_tenant"),
+])
+async def test_rejected_keys_never_reach_model(client, litellm, key, status, code):
+    r = await client.post("/v1/chat/completions", **_chat(key))
+    assert r.status_code == status
+    assert r.json()["error"]["code"] == code
+    assert litellm.keys_used_for("/v1/chat/completions") == set()
+
+
+async def test_error_body_shape(client):
+    r = await client.post("/v1/chat/completions", **_chat("sk-yok"))
+    err = r.json()["error"]
+    assert set(err) == {"code", "message", "request_id"}
+    assert err["request_id"] == r.headers["x-request-id"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_quota_exceeded(client, stream):
+    r = await client.post("/v1/chat/completions", **_chat("sk-kotasiz", stream=stream))
+    assert r.status_code == 429
+    assert r.json()["error"]["code"] == "quota_exceeded"
+
+
+async def test_unknown_model_rejected(client):
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="gpt-4o"))
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "gateway_rejected"
+
+
+async def test_gateway_down():
+    app = create_app(transport=httpx.MockTransport(FakeLiteLLM(down=True)))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c:
+            r = await c.post("/v1/chat/completions", **_chat("sk-acme"))
+    assert r.status_code == 502
+    assert r.json()["error"]["code"] == "gateway_unavailable"
+
+
+async def test_assistant_model_not_found_until_runtime(client, litellm):
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="assistant:sozlesme-inceleme"))
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "assistant_not_found"
+    assert litellm.keys_used_for("/v1/chat/completions") == set()
+
+
+async def test_caller_key_not_in_repr():
+    from agent_service.gateway import CallerKey
+
+    assert "sk-acme" not in repr(CallerKey(key="sk-acme", tenant_id=uuid.UUID(ACME), alias="a"))
+
+
+def test_agent_service_has_no_service_key():
+    """Yapısal koruma: agent-service master key'i veya kendi anahtarını hiç okumaz."""
+    src = Path(__file__).resolve().parents[1] / "agent_service"
+    for f in src.rglob("*.py"):
+        text = f.read_text().lower()
+        assert "master_key" not in text, f
+        assert "litellm_api_key" not in text, f
+
+
+async def test_health(client):
+    r = await client.get("/health")
+    assert r.json() == {"status": "ok"}
