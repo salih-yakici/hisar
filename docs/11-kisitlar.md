@@ -8,6 +8,55 @@ Gerekçe: sonradan vana açmak kolay, sonradan mimari eklemek pahalı.
 Tüm kısıtlar yapılandırma değeridir, kod sabiti değil. `limits` tablosunda
 kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanır.
 
+## Nerede durur, nasıl okunur
+
+| Katman | Yer | Değişiklik yolu |
+|---|---|---|
+| Kısıt kataloğu (anahtar, kapsam, birim) | `backend/hisar_core/limits/catalog.py` | Kod + PR (yeni kısıt türü) |
+| Platform varsayılanı | `infra/limits.toml` | PR — TL onayı + metrik kanıtı (13-roller); git geçmişi değişiklik kaydıdır |
+| Kiracıya özel değer | `limits` tablosu (RLS) | `make limit-set` — 2× kuralı, gerekçe zorunlu, `audit_log` |
+
+- Etkin değer = kiracı değeri ?? platform varsayılanı. Okuma `LimitsService.get(tenant_id, key)`.
+- **Kapsam:** `tenant` kısıtları kiracı bazında değiştirilebilir; `global` kısıtlar
+  (aktif kiracı sayısı, GPU rekabeti, giriş hız sınırı) yalnızca platform
+  varsayılanından okunur, kiracı değeri reddedilir.
+- Uygulama açılışında `limits.toml` katalogla birebir doğrulanır: eksik, fazla veya
+  negatif değer varsa servis başlamaz.
+- Birimler anahtar adındadır: `_bytes`, `_s`, `_ms`, `_per_minute` ...
+
+### Anahtar → uygulama noktası
+
+| Anahtar | Kapsam | Varsayılan | Uygulama noktası | Aşama |
+|---|---|---|---|---|
+| `active_tenants` | global | 3 | portal-api, kiracı oluşturma | 1.1 |
+| `collections_per_tenant` | tenant | 10 | portal-api `POST /collections` | 1.3 |
+| `documents_per_collection` | tenant | 500 | portal-api yükleme | 1.3 |
+| `document_max_bytes` | tenant | 52 428 800 (50 MB) | portal-api yükleme | 1.3 |
+| `chunks_per_tenant` | tenant | 200 000 | ingest-worker | 1.3 |
+| `concurrent_ingest_jobs` | global | 1 | Arq `max_jobs` | 1.3 |
+| `embed_batch_size` | global | 32 | ingest-worker | 1.3 |
+| `embed_batch_pause_ms` | global | 200 | ingest-worker | 1.3 |
+| `ingest_pause_queue_depth` | global | 20 | ingest-worker ön kontrolü | 1.3 |
+| `request_input_tokens` | tenant | 100 000 | agent-service | 1.5 |
+| `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
+| `agent_max_turns` | tenant | 8 | agent-service | 1.5 |
+| `agent_concurrency` | tenant | 3 | agent-service semaforu | 1.5 |
+| `tool_call_timeout_s` | tenant | 30 | agent-service | 1.5 |
+| `context_chunks` | tenant | 8 | rag-service | 1.4 |
+| `tools_per_assistant` | tenant | 6 | portal-api asistan formu | 1.6 |
+| `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
+| `search_per_minute` | tenant | 60 | rag-service | 1.4 |
+| `agent_calls_per_minute` | tenant | 30 | agent-service | 1.5 |
+| `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
+| `login_per_minute_per_ip` | global | 10 | portal-api | 1.1 |
+
+Araç yetkisi (kaynak `builtin`, yazma kapalı) sayısal kısıt değildir; ADR-007
+otonomi kademesine tabidir, bu tabloda yer almaz.
+
+Çıktı tokeni tavanı: istekte `max_tokens` / `max_completion_tokens` yoksa tavan
+değeri yazılır; tavanı aşıyorsa istek `request_token_limit_exceeded` ile reddedilir
+(kesilmiş cevap değil).
+
 ## Kiracı ve hacim
 
 | Kısıt | Başlangıç | Nerede | Gevşetme koşulu |
@@ -80,9 +129,13 @@ LiteLLM anahtar bazında `rpm_limit` ve `tpm_limit` ayrıca uygular.
 Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 
 1. İlgili metrik ölçülür (GPU doluluk, p95 gecikme, parça sayısı)
-2. Kısıt tek seferde **iki katından fazla** artırılmaz
-3. Değişiklik `audit_log`'a düşer
+2. Kısıt tek seferde **iki katından fazla** artırılmaz — kiracı değerinde kod
+   uygular (`limit_increase_too_large`); varsayılanda PR incelemesi
+3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
+   varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun
+
+Azaltma her zaman serbesttir; gerekçe yine zorunludur.
 
 ## İzlenecek eşikler
 

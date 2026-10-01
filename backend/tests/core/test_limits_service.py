@@ -1,0 +1,86 @@
+"""LimitsService kuralları — sahte depo ile, DB'siz."""
+import uuid
+
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit, LimitsService
+
+DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8}
+T = uuid.uuid4()
+
+
+class FakeLimitStore:
+    def __init__(self, overrides=None):
+        self.data = {T: dict(overrides or {})}
+        self.saved = []
+
+    async def overrides(self, tenant_id):
+        return dict(self.data.get(tenant_id, {}))
+
+    async def save(self, tenant_id, limit, old, new, actor, reason):
+        self.data.setdefault(tenant_id, {})[limit] = new
+        self.saved.append((tenant_id, limit, old, new, actor, reason))
+
+
+def _svc(overrides=None):
+    store = FakeLimitStore(overrides)
+    return LimitsService(DEFAULTS, store), store
+
+
+async def test_default_when_no_override():
+    svc, _ = _svc()
+    assert await svc.get(T, Limit.REQUEST_OUTPUT_TOKENS) == 8000
+
+
+async def test_override_wins():
+    svc, _ = _svc({Limit.REQUEST_OUTPUT_TOKENS: 2000})
+    assert await svc.get(T, Limit.REQUEST_OUTPUT_TOKENS) == 2000
+    assert await svc.get(uuid.uuid4(), Limit.REQUEST_OUTPUT_TOKENS) == 8000
+
+
+async def test_global_limit_ignores_tenant_row():
+    svc, _ = _svc({Limit.ACTIVE_TENANTS: 999})
+    assert await svc.get(T, Limit.ACTIVE_TENANTS) == 3
+    assert (await svc.effective(T))[Limit.ACTIVE_TENANTS] == 3
+
+
+async def test_change_records_old_new_actor_reason():
+    svc, store = _svc()
+    old = await svc.change(T, Limit.REQUEST_OUTPUT_TOKENS, 16000, "salih", "p95 120ms, KV %40")
+    assert old == 8000
+    assert store.saved == [(T, Limit.REQUEST_OUTPUT_TOKENS, 8000, 16000, "salih", "p95 120ms, KV %40")]
+    assert await svc.get(T, Limit.REQUEST_OUTPUT_TOKENS) == 16000
+
+
+async def test_more_than_double_rejected():
+    svc, store = _svc()
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.REQUEST_OUTPUT_TOKENS, 16001, "salih", "ölçüm")
+    assert exc.value.code == "limit_increase_too_large"
+    assert store.saved == []
+
+
+async def test_double_is_relative_to_current_effective_value():
+    svc, _ = _svc({Limit.AGENT_MAX_TURNS: 4})
+    with pytest.raises(AppError):
+        await svc.change(T, Limit.AGENT_MAX_TURNS, 9, "salih", "ölçüm")   # 4 → 9 > 8
+    await svc.change(T, Limit.AGENT_MAX_TURNS, 8, "salih", "ölçüm")
+
+
+async def test_decrease_always_allowed():
+    svc, _ = _svc()
+    await svc.change(T, Limit.REQUEST_OUTPUT_TOKENS, 0, "salih", "kötüye kullanım")
+
+
+@pytest.mark.parametrize(("limit", "value", "reason", "code"), [
+    (Limit.ACTIVE_TENANTS, 4, "ölçüm", "limit_not_tenant_scoped"),
+    (Limit.AGENT_MAX_TURNS, -1, "ölçüm", "limit_invalid_value"),
+    (Limit.AGENT_MAX_TURNS, 9, "  ", "limit_reason_required"),
+])
+async def test_change_rejections(limit, value, reason, code):
+    svc, store = _svc()
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, limit, value, "salih", reason)
+    assert exc.value.code == code
+    assert store.saved == []

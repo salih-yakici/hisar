@@ -80,6 +80,15 @@ cd infra && make test-live   # canlı yığına karşı uçtan uca (make up + Ol
 `test-live` gerçek bir kiracı anahtarı üretir, agent-service üzerinden çağırır ve
 harcamanın o anahtara yazıldığını LiteLLM kayıtlarından doğrular (ADR-009).
 
+## Kısıtlar
+
+```bash
+cd infra && make limits t=<tenant_id>                                   # etkin değerler
+cd infra && make limit-set t=<id> k=request_output_tokens v=4000 r="<metrik kanıtı>"
+```
+
+Platform varsayılanları `infra/limits.toml`'da; kurallar `docs/11-kisitlar.md`.
+
 ## Yerel ile sunucu farkları
 
 | | Yerel | Sunucu |

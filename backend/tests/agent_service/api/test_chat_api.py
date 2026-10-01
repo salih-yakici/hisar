@@ -6,7 +6,10 @@ from pathlib import Path
 import httpx
 import pytest
 
+from agent_service.dependencies import get_tenant_limits
 from agent_service.main import create_app
+
+from ..fakes import FakeTenantLimits
 
 ACME = str(uuid.uuid4())
 
@@ -67,9 +70,16 @@ def litellm():
     return FakeLiteLLM()
 
 
+def _app(litellm):
+    """Sahte LiteLLM + sahte kısıtlar: API testleri canlı DB'ye bağlanmaz."""
+    app = create_app(transport=httpx.MockTransport(litellm))
+    app.dependency_overrides[get_tenant_limits] = lambda: FakeTenantLimits()
+    return app
+
+
 @pytest.fixture
 async def client(litellm):
-    app = create_app(transport=httpx.MockTransport(litellm))
+    app = _app(litellm)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://agent") as c:
@@ -147,7 +157,7 @@ async def test_unknown_model_rejected(client):
 
 
 async def test_gateway_down():
-    app = create_app(transport=httpx.MockTransport(FakeLiteLLM(down=True)))
+    app = _app(FakeLiteLLM(down=True))
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c:
             r = await c.post("/v1/chat/completions", **_chat("sk-acme"))
@@ -175,6 +185,13 @@ def test_agent_service_has_no_service_key():
         text = f.read_text().lower()
         assert "master_key" not in text, f
         assert "litellm_api_key" not in text, f
+
+
+async def test_output_cap_exceeded(client, litellm):
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme", max_tokens=8001))
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "request_token_limit_exceeded"
+    assert litellm.keys_used_for("/v1/chat/completions") == set()
 
 
 async def test_health(client):

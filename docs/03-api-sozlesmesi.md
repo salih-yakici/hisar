@@ -120,6 +120,7 @@ POST /v1/chat/completions   → OpenAI uyumlu
 | `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
 | `key_not_bound_to_tenant` | 403 | Anahtarın `metadata.tenant_id` alanı yok/geçersiz |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `quota_exceeded` | 429 | LiteLLM bütçe veya hız sınırı (429) |
 | `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor, zaman aşımı veya 5xx |

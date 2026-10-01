@@ -8,6 +8,9 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
 from agent_service.services.chat_service import ChatService, assistant_not_available
 from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+
+from ..fakes import FakeTenantLimits
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
 
@@ -37,8 +40,13 @@ def models():
 
 
 @pytest.fixture
-def chat(models):
-    service = ChatService(models)
+def limits():
+    return FakeTenantLimits({CALLER.tenant_id: {Limit.REQUEST_OUTPUT_TOKENS: 100}})
+
+
+@pytest.fixture
+def chat(models, limits):
+    service = ChatService(models, limits)
     service.register_prefix("assistant:", assistant_not_available)
     return service
 
@@ -46,7 +54,8 @@ def chat(models):
 async def test_plain_model_passes_through_with_caller(chat, models):
     outcome = await chat.run(CALLER, {"model": "strong", "messages": []})
     assert isinstance(outcome, Completion)
-    assert models.calls == [("complete", CALLER, {"model": "strong", "messages": []})]
+    # Sınır verilmemişse kiracı tavanı yazılır (docs/11)
+    assert models.calls == [("complete", CALLER, {"model": "strong", "messages": [], "max_tokens": 100})]
 
 
 async def test_stream_flag_selects_stream(chat, models):
@@ -76,3 +85,25 @@ async def test_new_route_is_a_registration_not_a_code_change(chat, models):
     assert outcome == Completion({"ok": True})
     assert seen == [(CALLER, "tool:hesap")]
     assert models.calls == []
+
+
+@pytest.mark.parametrize("field", ["max_tokens", "max_completion_tokens"])
+async def test_request_above_tenant_cap_rejected(chat, models, field):
+    with pytest.raises(AppError) as exc:
+        await chat.run(CALLER, {"model": "strong", field: 101})
+    assert exc.value.code == "request_token_limit_exceeded"
+    assert models.calls == []
+
+
+async def test_request_within_cap_kept_as_is(chat, models):
+    await chat.run(CALLER, {"model": "strong", "max_tokens": 50})
+    assert models.calls[0][2]["max_tokens"] == 50
+
+
+async def test_cap_is_per_tenant(models):
+    """Aynı istek, tavanı farklı kiracıda farklı sonuç verir — değer yapılandırmadan."""
+    other = CallerKey(key="sk-globex", tenant_id=uuid.uuid4(), alias="globex")
+    chat = ChatService(models, FakeTenantLimits({CALLER.tenant_id: {Limit.REQUEST_OUTPUT_TOKENS: 100}}))
+    await chat.run(other, {"model": "strong", "max_tokens": 5000})       # varsayılan 8000
+    with pytest.raises(AppError):
+        await chat.run(CALLER, {"model": "strong", "max_tokens": 5000})  # kiracı tavanı 100

@@ -1,0 +1,50 @@
+"""Kısıt anahtarları ve kapsamları. Değerler burada DEĞİL (kural 9): infra/limits.toml."""
+from enum import StrEnum
+
+
+class Scope(StrEnum):
+    TENANT = "tenant"   # kiracı bazında değiştirilebilir
+    GLOBAL = "global"   # yalnızca platform varsayılanı
+
+
+class Limit(StrEnum):
+    # global
+    ACTIVE_TENANTS = "active_tenants"
+    CONCURRENT_INGEST_JOBS = "concurrent_ingest_jobs"
+    EMBED_BATCH_SIZE = "embed_batch_size"
+    EMBED_BATCH_PAUSE_MS = "embed_batch_pause_ms"
+    INGEST_PAUSE_QUEUE_DEPTH = "ingest_pause_queue_depth"
+    LOGIN_PER_MINUTE_PER_IP = "login_per_minute_per_ip"
+    # tenant
+    COLLECTIONS_PER_TENANT = "collections_per_tenant"
+    DOCUMENTS_PER_COLLECTION = "documents_per_collection"
+    DOCUMENT_MAX_BYTES = "document_max_bytes"
+    CHUNKS_PER_TENANT = "chunks_per_tenant"
+    REQUEST_INPUT_TOKENS = "request_input_tokens"
+    REQUEST_OUTPUT_TOKENS = "request_output_tokens"
+    AGENT_MAX_TURNS = "agent_max_turns"
+    AGENT_CONCURRENCY = "agent_concurrency"
+    TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
+    CONTEXT_CHUNKS = "context_chunks"
+    TOOLS_PER_ASSISTANT = "tools_per_assistant"
+    UPLOAD_PER_HOUR = "upload_per_hour"
+    SEARCH_PER_MINUTE = "search_per_minute"
+    AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
+    KEY_CREATE_PER_DAY = "key_create_per_day"
+
+
+_GLOBAL = {
+    Limit.ACTIVE_TENANTS,
+    Limit.CONCURRENT_INGEST_JOBS,
+    Limit.EMBED_BATCH_SIZE,
+    Limit.EMBED_BATCH_PAUSE_MS,
+    Limit.INGEST_PAUSE_QUEUE_DEPTH,
+    Limit.LOGIN_PER_MINUTE_PER_IP,
+}
+
+
+KNOWN_KEYS = frozenset(limit.value for limit in Limit)
+
+
+def scope_of(limit: Limit) -> Scope:
+    return Scope.GLOBAL if limit in _GLOBAL else Scope.TENANT

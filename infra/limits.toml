@@ -1,0 +1,28 @@
+# Platform varsayılan kısıtları — docs/11-kisitlar.md
+# Değişiklik = PR, TL onayı + metrik kanıtı. Tek seferde iki katından fazla artırma.
+# Anahtar kataloğu: backend/hisar_core/limits/catalog.py (eksik/fazla anahtar → servis başlamaz)
+
+[global]
+active_tenants = 3
+concurrent_ingest_jobs = 1
+embed_batch_size = 32
+embed_batch_pause_ms = 200
+ingest_pause_queue_depth = 20
+login_per_minute_per_ip = 10
+
+[tenant]
+collections_per_tenant = 10
+documents_per_collection = 500
+document_max_bytes = 52428800      # 50 MB
+chunks_per_tenant = 200000
+request_input_tokens = 100000
+request_output_tokens = 8000
+agent_max_turns = 8
+agent_concurrency = 3
+tool_call_timeout_s = 30
+context_chunks = 8
+tools_per_assistant = 6
+upload_per_hour = 20
+search_per_minute = 60
+agent_calls_per_minute = 30
+key_create_per_day = 10

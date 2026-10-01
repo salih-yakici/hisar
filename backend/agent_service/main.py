@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.api import chat, health
 from hisar_core import errors
 from hisar_core.config import get_settings
+from hisar_core.db import make_engine
+from hisar_core.limits import load_defaults
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -15,13 +18,20 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with httpx.AsyncClient(
-            base_url=settings.litellm_base_url,
-            timeout=settings.litellm_timeout_s,
-            transport=transport,
-        ) as client:
-            app.state.http = client
-            yield
+        # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
+        app.state.limit_defaults = load_defaults(settings.limits_file)
+        engine = make_engine()
+        app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            async with httpx.AsyncClient(
+                base_url=settings.litellm_base_url,
+                timeout=settings.litellm_timeout_s,
+                transport=transport,
+            ) as client:
+                app.state.http = client
+                yield
+        finally:
+            await engine.dispose()
 
     app = FastAPI(title="Hisar agent-service", lifespan=lifespan)
     errors.install(app)

@@ -162,6 +162,23 @@ CREATE TABLE tools (
 `description` alanı araç kalitesini belirleyen tek şeydir. Boş veya anlamsız açıklama
 modelin aracı yanlış kullanmasına yol açar. Uygulama katmanında asgari uzunluk zorla.
 
+## Kısıtlar
+
+```sql
+CREATE TABLE limits (
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  key         text NOT NULL,              -- katalog: hisar_core/limits/catalog.py
+  value       bigint NOT NULL CHECK (value >= 0),
+  updated_by  text NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, key)
+);
+-- RLS + FORCE + limits_tenant politikası
+```
+
+Yalnızca varsayılandan farklı olan kiracı değerleri tutulur; satır yoksa
+`infra/limits.toml` geçerlidir (`docs/11-kisitlar.md`).
+
 ## Denetim kaydı
 
 ```sql

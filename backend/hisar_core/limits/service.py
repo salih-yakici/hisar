@@ -1,0 +1,45 @@
+from collections.abc import Mapping
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.limits.catalog import Limit, Scope, scope_of
+from hisar_core.limits.ports import LimitStore
+
+MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
+
+
+class LimitsService:
+    """Etkin değer = kiracı değeri ?? platform varsayılanı (docs/11-kisitlar.md)."""
+
+    def __init__(self, defaults: Mapping[Limit, int], store: LimitStore) -> None:
+        self._defaults, self._store = defaults, store
+
+    async def get(self, tenant_id: UUID, limit: Limit) -> int:
+        if scope_of(limit) is Scope.GLOBAL:
+            return self._defaults[limit]
+        return (await self._store.overrides(tenant_id)).get(limit, self._defaults[limit])
+
+    async def effective(self, tenant_id: UUID) -> dict[Limit, int]:
+        overrides = await self._store.overrides(tenant_id)
+        return {
+            limit: overrides.get(limit, default) if scope_of(limit) is Scope.TENANT else default
+            for limit, default in self._defaults.items()
+        }
+
+    async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str) -> int:
+        """Kiracı değerini değiştirir; eski değeri döner. Gevşetme süreci kuralları burada."""
+        if scope_of(limit) is Scope.GLOBAL:
+            raise AppError("limit_not_tenant_scoped", 400, f"{limit} yalnızca platform varsayılanıdır")
+        if value < 0:
+            raise AppError("limit_invalid_value", 400, "Değer negatif olamaz")
+        if not reason.strip():
+            raise AppError("limit_reason_required", 400, "Gerekçe (metrik kanıtı) zorunlu")
+
+        current = await self.get(tenant_id, limit)
+        if value > current * MAX_INCREASE_FACTOR:
+            raise AppError(
+                "limit_increase_too_large", 400,
+                f"{limit}: {current} → {value} iki katını aşıyor; en fazla {current * MAX_INCREASE_FACTOR}",
+            )
+        await self._store.save(tenant_id, limit, current, value, actor, reason.strip())
+        return current
