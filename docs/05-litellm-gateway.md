@@ -34,7 +34,14 @@ litellm_settings:
 ```
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
-yalnızca meta veri gider. Müşteri verisi geliştirici aracında birikmesin.
+yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
+Kiracı izde `metadata.user_api_key_auth_metadata.tenant_id` alanındadır; anahtar
+kiracının takımına bağlıysa `team_alias` da görünür.
+
+Langfuse projesi ve API anahtarları başsız kurulumla oluşur (`LANGFUSE_INIT_*`,
+`infra/compose.yml`); LiteLLM aynı `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` ile
+`http://langfuse:3000`'e gönderir. Langfuse kapalıysa model çağrısı etkilenmez,
+yalnızca iz düşmez. Müşteri verisi geliştirici aracında birikmesin.
 Kiracı bazında açılabilir olmalı, varsayılan kapalı.
 
 ## Sunucu yapılandırması — tek GPU

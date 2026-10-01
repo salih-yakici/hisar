@@ -147,6 +147,7 @@ erken başlatır.
 | vLLM sürekli yeniden başlıyor | `start_period` kısa; model yükleme dakikalar sürer |
 | vLLM çöküyor | `ipc: host` eksik |
 | Langfuse açılmıyor | ClickHouse hazır değil; `depends_on` ve sağlık kontrolü |
+| Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
 | `minio/mc` çekilemiyor | İmaj artık yayınlanmıyor; `mc` `minio/minio` imajının içinde |

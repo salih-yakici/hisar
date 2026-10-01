@@ -46,7 +46,7 @@ cd ../frontend && npm install && npm run dev
 | rag-service | http://localhost:8200 |
 | agent-service | http://localhost:8300 |
 | LiteLLM | http://localhost:4000 |
-| Langfuse | http://localhost:3000 |
+| Langfuse | http://localhost:3000 — giriş: `.env` içindeki `LANGFUSE_ADMIN_EMAIL` / `LANGFUSE_ADMIN_PASSWORD` |
 | MinIO konsolu | http://localhost:9001 |
 | Open WebUI | http://localhost:8080 |
 

@@ -23,6 +23,18 @@ x-langfuse-env: &langfuse-env
   LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
   LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  # Başsız kurulum: org, proje, API anahtarları ve yönetici kullanıcı ilk açılışta
+  # oluşturulur (yoksa). LiteLLM aynı anahtarlarla iz gönderir.
+  LANGFUSE_INIT_ORG_ID: hisar
+  LANGFUSE_INIT_ORG_NAME: Hisar
+  LANGFUSE_INIT_PROJECT_ID: hisar-platform
+  LANGFUSE_INIT_PROJECT_NAME: hisar-platform
+  LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+  LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+  LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL}
+  LANGFUSE_INIT_USER_NAME: Hisar Admin
+  LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD}
+  AUTH_DISABLE_SIGNUP: "true"
 
 services:
   # ---------- çekirdek ----------
@@ -95,6 +107,10 @@ services:
       OLLAMA_BASE: ${OLLAMA_BASE}
       VLLM_STRONG_BASE: ${VLLM_STRONG_BASE}
       VLLM_MEDIUM_BASE: ${VLLM_MEDIUM_BASE}
+      # İz kaydı (ADR-005: içerik değil yalnızca meta veri — turn_off_message_logging)
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_HOST: http://langfuse:3000
     volumes:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
