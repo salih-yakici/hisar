@@ -1,4 +1,6 @@
 """portal-api HTTP sözleşmesi: oturum çerezi, CSRF, /auth/*, /tenants/me (docs/03)."""
+from urllib.parse import parse_qs, urlparse
+
 import pytest
 
 from hisar_core.config import get_settings
@@ -16,6 +18,44 @@ async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp
     assert r.headers["location"] == f"{get_settings().portal_url}/panel"
     cookie = r.headers["set-cookie"].lower()
     assert f"{SESSION_COOKIE}=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
+
+
+async def test_login_sets_binding_cookie_scoped_to_callback(client):
+    r = await client.get("/auth/login")
+    cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("hisar_login=")).lower()
+    assert "httponly" in cookie and "path=/auth/callback" in cookie and "samesite=lax" in cookie
+
+
+async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessions):
+    """Saldırgan kendi tarayıcısında girişi başlatır; callback bağlantısını kurban açar."""
+    import httpx
+
+    from portal_api import dependencies as deps
+    from portal_api.main import create_app
+
+    from ..fakes import FakeLoginStateStore, FakeRateLimiter
+
+    app = create_app()
+    states = FakeLoginStateStore()
+    app.dependency_overrides.update({
+        deps.get_identity_provider: lambda: idp, deps.get_session_store: lambda: sessions,
+        deps.get_login_state_store: lambda: states, deps.get_rate_limiter: lambda: FakeRateLimiter(),
+        deps.get_directory: lambda: world, deps.get_scope: lambda: world,
+    })
+    world.add_tenant("saldirgan-kiracisi")
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as attacker, \
+                httpx.AsyncClient(transport=transport, base_url="http://api.test") as victim:
+            r = await attacker.get("/auth/login")
+            state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+            login, _ = idp.authorized[-1]
+            code = idp.issue(claims("saldirgan", "saldirgan-kiracisi"), login.nonce)
+
+            r = await victim.get("/auth/callback", params={"code": code, "state": state})
+            assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")
+            assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+            assert sessions.data == {}
 
 
 async def test_me_requires_session(client):

@@ -42,6 +42,12 @@ için parola sorulmaz, yeni token organizasyonu taşır); kiracı var → panel.
 
 `next` yalnızca göreli yol kabul eder (açık yönlendirme yok).
 
+**Giriş CSRF'i.** `/auth/login` ve `/auth/register`, `state`'i kısa ömürlü
+`hisar_login` çerezine de yazar (HttpOnly, SameSite=Lax, `Path=/auth/callback`,
+10 dk). Callback çerez ile `state` sabit zamanlı eşleşmezse `invalid_login_state`
+döner: başka bir tarayıcıda başlatılmış girişin geri dönüşü oturum açamaz.
+Yeniden girişte önceki oturum silinir.
+
 ### Kayıt (ADR-014)
 
 ```

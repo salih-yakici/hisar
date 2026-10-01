@@ -9,6 +9,7 @@ from portal_api.ports import SessionStore
 from portal_api.services.access_service import AccessService
 
 SESSION_COOKIE = "hisar_session"
+LOGIN_COOKIE = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
 CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 

@@ -1,4 +1,6 @@
+import hmac
 from collections.abc import Mapping
+from dataclasses import dataclass
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -13,6 +15,14 @@ from portal_api.ports import (
     TenantDirectory,
     TenantScope,
 )
+
+
+@dataclass(frozen=True)
+class LoginStart:
+    """Keycloak'a yönlendirme + tarayıcıya bağlanacak değer (giriş CSRF'i, security Z1)."""
+
+    authorize_url: str
+    browser_binding: str
 
 
 class AuthService:
@@ -32,15 +42,22 @@ class AuthService:
         self._directory, self._scope, self._limiter = directory, scope, limiter
         self._login_limit = platform_limits[Limit.LOGIN_PER_MINUTE_PER_IP]
 
-    async def begin_login(self, next_path: str | None, register: bool, client_ip: str) -> str:
+    async def begin_login(self, next_path: str | None, register: bool, client_ip: str) -> LoginStart:
         await self._throttle(client_ip)
         login = LoginState.new(next_path)
         await self._login_states.put(login)
-        return self._idp.authorization_url(login, register=register)
+        return LoginStart(self._idp.authorization_url(login, register=register), login.state)
 
-    async def complete_login(self, code: str, state: str, client_ip: str) -> tuple[str, str]:
-        """Oturum kimliği ve gidilecek göreli yolu döner."""
+    async def complete_login(self, code: str, state: str, browser_binding: str | None, client_ip: str,
+                             previous_session: str | None = None) -> tuple[str, str]:
+        """Oturum kimliği ve gidilecek göreli yolu döner.
+
+        `browser_binding`: girişi başlatan tarayıcının çerezi. Yoksa veya `state` ile eşleşmiyorsa
+        bu geri dönüş başka bir tarayıcıda başlatılmıştır (giriş CSRF'i) — reddedilir.
+        """
         await self._throttle(client_ip)
+        if not browser_binding or not hmac.compare_digest(browser_binding, state):
+            raise AppError("invalid_login_state", 400, "Giriş bu tarayıcıda başlatılmadı; yeniden dene")
         login = await self._login_states.pop(state)
         if login is None:
             raise AppError("invalid_login_state", 400, "Giriş oturumu geçersiz veya süresi dolmuş")
@@ -51,6 +68,8 @@ class AuthService:
             async with self._scope(tenant_id) as uow:
                 await uow.users.record_login(claims.subject, claims.email)
 
+        if previous_session:     # yeniden girişte eski oturum yaşamaya devam etmesin
+            await self._sessions.delete(previous_session)
         session_id = await self._sessions.create(
             SessionData(claims.subject, claims.email, claims.email_verified, tenant_id)
         )
