@@ -1,0 +1,89 @@
+"""1.1.3 repository'leri gerçek Postgres'te: başvuru, durum geçişi, operatör dizini, kilit."""
+import uuid
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from hisar_core.config import get_settings
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.limits import load_defaults
+from portal_api.domain.tenant import TenantStatus
+from portal_api.repositories.ops import PgOpsDirectory, PgProvisioningLock
+from portal_api.repositories.uow import PgTenantScope
+
+DEFAULTS = load_defaults(get_settings().limits_file)
+
+
+@pytest.fixture
+def scope(app_engine):
+    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS)
+
+
+async def _apply(scope, slug):
+    tid = uuid.uuid4()
+    async with scope(tid) as uow:
+        t = await uow.tenants.create(f"{slug} AŞ", slug, requested_by=f"kc-{slug}")
+        await uow.users.create(f"kc-{slug}", f"{slug}@x.test", Role.OWNER)
+        await uow.audit.append("tenant.signup_requested", resource=slug)
+    return t
+
+
+async def test_create_as_app_role_with_audit(scope, app_sessions, tenants):
+    t = await _apply(scope, "basvuru-a")
+    assert t.status is TenantStatus.PENDING_APPROVAL
+    async with scope(t.id) as uow:
+        assert [u.subject for u in await uow.users.with_role(Role.OWNER)] == ["kc-basvuru-a"]
+        n = (await uow.tenants._s.execute(text("SELECT count(*) FROM audit_log WHERE resource = 'basvuru-a'"))).scalar()
+    assert n == 1
+
+
+async def test_slug_taken_maps_to_error_and_rolls_back(scope, tenants):
+    tid = uuid.uuid4()
+    with pytest.raises(AppError) as exc:
+        async with scope(tid) as uow:
+            await uow.tenants.create("Kopya", "acme", requested_by="kc-kopya")
+    assert exc.value.code == "slug_taken"
+    async with scope(tid) as uow:
+        assert await uow.tenants.get() is None
+
+
+async def test_transition_is_conditional(scope, tenants):
+    t = await _apply(scope, "basvuru-b")
+    async with scope(t.id) as uow:
+        assert await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.PROVISIONING)
+        assert not await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.ACTIVE)
+        await uow.tenants.set_idp_org("org-b")
+        await uow.tenants.set_litellm_team("team-b")
+        assert await uow.tenants.litellm_team() == "team-b"
+
+
+async def test_cannot_transition_other_tenant(scope, tenants):
+    """Kapsam acme iken globex'in durumu değişmez (RLS + açık filtre)."""
+    async with scope(tenants["acme"]["tenant"]) as uow:
+        uow.tenants._tenant_id = tenants["globex"]["tenant"]   # hatalı kodu taklit et
+        assert not await uow.tenants.transition(set(TenantStatus), TenantStatus.SUSPENDED)
+
+
+async def test_ops_directory_reads_with_ro_role(ro_engine, scope, tenants):
+    await _apply(scope, "basvuru-c")
+    pending = await PgOpsDirectory(ro_engine).list(TenantStatus.PENDING_APPROVAL)
+    assert "basvuru-c" in [r["slug"] for r in pending]
+
+
+async def test_ro_role_cannot_read_tenants_directly(ro_engine, tenants):
+    """hisar_ro dizini okur ama tenants'ta RLS'e tabidir: kiracı detayı sızmaz."""
+    async with ro_engine.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM tenants"))).scalar() == 0
+
+
+async def test_provisioning_lock_is_exclusive(app_engine):
+    lock = PgProvisioningLock(app_engine)
+    async with lock():
+        with pytest.raises(AppError) as exc:
+            async with lock():
+                pass
+        assert exc.value.code == "provisioning_in_progress"
+    async with lock():     # bırakıldıktan sonra yeniden alınabilir
+        pass

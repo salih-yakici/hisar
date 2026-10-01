@@ -36,7 +36,9 @@ GET  /auth/me                   → {email, email_verified, tenant|null, role|nu
 ```
 
 `/auth/me` portalın yönlendirme kararı içindir: kiracı yok + başvuru yok →
-başvuru formu; başvuru `pending_approval` → bekleme ekranı; kiracı var → panel.
+başvuru formu; başvuru `pending_approval` → bekleme ekranı; başvuru `active` ama
+oturumda kiracı yok → portal `/auth/login`'e gider (Keycloak oturumu açık olduğu
+için parola sorulmaz, yeni token organizasyonu taşır); kiracı var → panel.
 
 `next` yalnızca göreli yol kabul eder (açık yönlendirme yok).
 
@@ -47,7 +49,12 @@ POST /signup   {company_name, slug}  → 201 {tenant_id, slug, status: "pending_
 GET  /signup                         → kendi başvurunun durumu | 404
 ```
 
-`slug`: `^[a-z][a-z0-9-]{2,30}$`. Başvuran `owner` olur.
+`slug`: `^[a-z][a-z0-9-]{2,30}$` (Keycloak organizasyon kısa adı olur, değişmez).
+`company_name`: 2–120 karakter. Başvuran `owner` olur. Reddedilmiş başvurusu olan
+kullanıcı yeniden başvurabilir.
+
+Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`,
+`details` alanında alan bazında liste).
 
 ### Kiracı, kullanıcı, anahtar
 

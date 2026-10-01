@@ -2,6 +2,7 @@
 
 Yalnızca test kurulumu; uygulama kodu bunları kullanmaz.
 """
+import asyncio
 import html
 import re
 from urllib.parse import parse_qs, urlparse
@@ -42,32 +43,80 @@ async def create_user(admin: httpx.AsyncClient, email: str, password: str, org_i
     return uid
 
 
-async def browser_login(authorize_url: str, email: str, password: str) -> dict[str, str]:
-    """Keycloak giriş sayfalarını doldurur; callback'e giden code/state'i döner.
+class Browser:
+    """Keycloak sayfalarında gezen minimal tarayıcı.
 
-    Organizations açıkken akış identity-first'tür: önce e-posta, sonra parola sayfası.
+    Keycloak çerezleri Secure; gerçek tarayıcılar localhost'u güvenli bağlam sayıp http'de
+    de gönderir, httpx göndermez — çerezler burada elle taşınır. `redirect_uri`'ye giden
+    yönlendirmede durur ve code/state'i döner (uygulamanın callback'ini test çağırır).
     """
-    async with httpx.AsyncClient(follow_redirects=False) as browser:
-        page = await browser.get(authorize_url)
-        assert page.status_code == 200, page.text[:300]
-        cookies = _cookies(page)
+
+    def __init__(self, redirect_prefix: str) -> None:
+        self._http = httpx.AsyncClient(follow_redirects=False, timeout=20)
+        self._cookies: dict[str, str] = {}
+        self._redirect_prefix = redirect_prefix
+
+    async def close(self) -> None:
+        await self._http.aclose()
+
+    async def open(self, url: str, data: dict | None = None) -> httpx.Response | dict:
+        """Yönlendirmeleri izler; callback'e ulaşırsa {code, state}, değilse son sayfa."""
+        for _ in range(10):
+            headers = {"Cookie": "; ".join(f"{k}={v}" for k, v in self._cookies.items())}
+            r = await (self._http.post(url, data=data, headers=headers) if data is not None
+                       else self._http.get(url, headers=headers))
+            for h in r.headers.get_list("set-cookie"):
+                name, _, value = h.split(";", 1)[0].partition("=")
+                self._cookies[name] = value
+            if r.status_code not in (302, 303):
+                return r
+            url, data = r.headers["location"], None
+            if url.startswith(self._redirect_prefix):
+                query = parse_qs(urlparse(url).query)
+                assert "code" in query, f"kod yok: {url[:200]}"
+                return {"code": query["code"][0], "state": query["state"][0]}
+        raise AssertionError("çok fazla yönlendirme")
+
+    async def submit(self, page: httpx.Response, form_id: str, fields: dict) -> httpx.Response | dict:
+        action = re.search(rf'id="{form_id}"[^>]*action="([^"]+)"', page.text)
+        assert action, f"form yok: {form_id} | {_title(page)}"
+        return await self.open(html.unescape(action.group(1)), fields)
+
+
+async def browser_login(authorize_url: str, email: str, password: str,
+                        redirect_prefix: str = "http://localhost:8100/auth/callback") -> dict[str, str]:
+    """Organizations açıkken giriş identity-first: önce e-posta, sonra parola sayfası."""
+    browser = Browser(redirect_prefix)
+    try:
+        page = await browser.open(authorize_url)
         for _ in range(3):
-            action = html.unescape(re.search(r'id="kc-form-login"[^>]*action="([^"]+)"', page.text).group(1))
+            if isinstance(page, dict):
+                return page
             fields = {"username": email} if 'name="username"' in page.text else {}
             if 'name="password"' in page.text:
                 fields |= {"password": password, "credentialId": ""}
-            # Keycloak çerezleri Secure; tarayıcılar localhost'u güvenli bağlam sayıp http'de de
-            # gönderir, httpx göndermez. Tarayıcı davranışını taklit et.
-            r = await browser.post(action, data=fields, headers={"Cookie": cookies})
-            if r.status_code == 302:
-                query = parse_qs(urlparse(r.headers["location"]).query)
-                assert "code" in query, f"kod yok: {r.headers['location'][:200]}"
-                return {"code": query["code"][0], "state": query["state"][0]}
-            assert r.status_code == 200, f"giriş başarısız: {r.status_code}"
-            cookies = "; ".join(filter(None, [cookies, _cookies(r)]))
-            page = r
-        raise AssertionError("giriş akışı 3 adımda tamamlanmadı")
+            page = await browser.submit(page, "kc-form-login", fields)
+        raise AssertionError(f"giriş tamamlanmadı: {_title(page)}")
+    finally:
+        await browser.close()
 
 
-def _cookies(response: httpx.Response) -> str:
-    return "; ".join(h.split(";", 1)[0] for h in response.headers.get_list("set-cookie"))
+def _title(page) -> str:
+    if isinstance(page, dict):
+        return "callback"
+    m = re.search(r'id="kc-page-title"[^>]*>\s*([^<]+)', page.text)
+    return f"{page.status_code} {m.group(1).strip() if m else page.text[:120]}"
+
+
+async def mailpit_link(to: str, contains: str) -> str:
+    """Mailpit'teki son e-postadan bağlantıyı çıkarır (doğrulama, davet)."""
+    async with httpx.AsyncClient(base_url="http://localhost:8025/api/v1") as mp:
+        for _ in range(20):
+            msgs = (await mp.get("/search", params={"query": f"to:{to}"})).json()["messages"]
+            if msgs:
+                body = (await mp.get(f"/message/{msgs[0]['ID']}")).json()["Text"]
+                links = [u for u in re.findall(r"https?://\S+", body) if contains in u]
+                if links:
+                    return links[0]
+            await asyncio.sleep(0.5)
+    raise AssertionError(f"e-posta gelmedi: {to}")

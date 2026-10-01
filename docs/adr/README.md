@@ -328,7 +328,13 @@ yandan müşterinin kendi başvurusunu yapabilmesi satış sürecini kısaltır.
    `hisar_app` doğrudan okuyamaz. Uygulama yalnızca tek amaçlı `SECURITY DEFINER`
    fonksiyonlarla tek değer sorar. (ADR-013 madde 6'daki fonksiyonun tenants
    üzerinde çalışamamasının sebebi: `FORCE` sahibi de RLS'e tabi kılar.)
-7. Yerel geliştirmede e-posta **Mailpit**'e düşer (`dev` profili, yalnızca
+7. **Süreç güvenliği.** Onaylar tek bir Postgres danışma kilidiyle (advisory
+   lock) sıralanır: aynı anda iki onay `active_tenants`'ı aşamaz, aynı kaynağı
+   iki kez yaratamaz. LiteLLM takım adını benzersiz tutmaz (ölçüldü), bu yüzden
+   takım `metadata.tenant_id` ile aranır; Keycloak organizasyonu kısa adla.
+8. Onaylanan başvurana portal-api SMTP ile bildirim gönderir (Keycloak keyfi
+   e-posta göndermez).
+9. Yerel geliştirmede e-posta **Mailpit**'e düşer (`dev` profili, yalnızca
    yerel). Üretimde kurumun SMTP sunucusu; akış aynı.
 
 **Reddedilenler.**
@@ -336,6 +342,12 @@ yandan müşterinin kendi başvurusunu yapabilmesi satış sürecini kısaltır.
 - **Yalnızca operatör oluşturur** — müşteri beklemede kalır, satış süreci uzar.
 - **Kiracılar arası okumada `BYPASSRLS` rolü** — tek hatalı sorgu tüm kiracıları
   açar; dizin + dar fonksiyon, sızabilecek veriyi id/slug/durumla sınırlar.
+
+**Açık konu — askıya alma.** LiteLLM `team/block` çağrısı anahtarı anında
+durdurmadı (anahtar önbelleği; ölçüldü). agent-service kiracı durumunu her istekte
+kontrol eder, ama doğrudan LiteLLM'e giden çağrılar için askıya alma ayrıca
+tasarlanacak (anahtar bazında engelleme + önbellek süresi). `security`
+incelemesine taşındı.
 
 **Geri dönüş koşulu.** Kapasite kısıtı kalktığında (ikinci GPU, `active_tenants`
 ≥ 20) ve 10+ başvuru sorunsuz onaylandığında, kurumsal alan adı + otomatik onay

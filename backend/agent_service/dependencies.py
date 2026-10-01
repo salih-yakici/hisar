@@ -4,7 +4,9 @@ from fastapi import Depends, Request
 
 from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
-from agent_service.ports import KeyVerifier, ModelGateway, TenantLimits
+from agent_service.adapters.tenant_guard_db import DbTenantGuard
+from agent_service.ports import KeyVerifier, ModelGateway, TenantGuard, TenantLimits
+from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService, assistant_not_available
 
 ASSISTANT_PREFIX = "assistant:"
@@ -33,3 +35,13 @@ def get_chat_service(
     service = ChatService(models, limits)
     service.register_prefix(ASSISTANT_PREFIX, assistant_not_available)  # 1.5: asistan çalıştırıcısı
     return service
+
+
+def get_tenant_guard(request: Request) -> TenantGuard:
+    return DbTenantGuard(request.app.state.sessions)
+
+
+def get_caller_service(
+    verifier: KeyVerifier = Depends(get_key_verifier), guard: TenantGuard = Depends(get_tenant_guard)
+) -> CallerService:
+    return CallerService(verifier, guard)

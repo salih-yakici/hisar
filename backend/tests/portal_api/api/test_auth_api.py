@@ -1,60 +1,13 @@
 """portal-api HTTP sözleşmesi: oturum çerezi, CSRF, /auth/*, /tenants/me (docs/03)."""
-from urllib.parse import parse_qs, urlparse
-
-import httpx
 import pytest
 
 from hisar_core.config import get_settings
 from hisar_core.identity import Role
-from portal_api import dependencies as deps
 from portal_api.api.security import SESSION_COOKIE
 from portal_api.domain.tenant import TenantStatus
-from portal_api.main import create_app
 
-from ..fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld, claims
-
-CSRF = {"X-Hisar-CSRF": "1"}
-
-
-@pytest.fixture
-def world():
-    return FakeWorld()
-
-
-@pytest.fixture
-def idp():
-    return FakeIdP()
-
-
-@pytest.fixture
-def sessions():
-    return FakeSessionStore()
-
-
-@pytest.fixture
-async def client(world, idp, sessions):
-    app = create_app()
-    login_states, limiter = FakeLoginStateStore(), FakeRateLimiter()
-    app.dependency_overrides.update({
-        deps.get_identity_provider: lambda: idp,
-        deps.get_session_store: lambda: sessions,
-        deps.get_login_state_store: lambda: login_states,
-        deps.get_rate_limiter: lambda: limiter,
-        deps.get_directory: lambda: world,
-        deps.get_scope: lambda: world,
-    })
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:
-            yield c
-
-
-async def _sign_in(client, idp, who, next_path="/panel"):
-    r = await client.get("/auth/login", params={"next": next_path})
-    assert r.status_code == 302
-    state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
-    login, _ = idp.authorized[-1]
-    return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": state})
-
+from ..fakes import claims
+from .conftest import CSRF, sign_in as _sign_in
 
 async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp, world):
     world.add_tenant("acme")

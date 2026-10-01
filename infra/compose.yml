@@ -160,7 +160,7 @@ services:
     <<: *restart
     profiles: [dev]
     image: axllent/mailpit:latest
-    ports: ["127.0.0.1:8025:8025"]
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]   # arayüz, SMTP (host'taki portal-api)
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 15s

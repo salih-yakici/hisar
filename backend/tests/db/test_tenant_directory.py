@@ -28,7 +28,7 @@ async def test_trigger_projects_inserts_and_updates(app_sessions, app_engine, te
         ), {"t": tid})
 
     async with app_engine.connect() as conn:
-        row = (await conn.execute(text("SELECT * FROM pending_tenant_for_subject('kc-sub-1')"))).one()
+        row = (await conn.execute(text("SELECT * FROM signup_for_subject('kc-sub-1')"))).one()
         assert (row.tenant_id, row.slug, row.status) == (tid, "dizin", "pending_approval")
         alias = (await conn.execute(text("SELECT * FROM tenant_for_org_alias('dizin')"))).one()
         assert (alias.tenant_id, alias.status) == (tid, "pending_approval")
@@ -40,14 +40,14 @@ async def test_trigger_projects_inserts_and_updates(app_sessions, app_engine, te
     async with app_engine.connect() as conn:
         assert (await conn.execute(text("SELECT active_tenant_count()"))).scalar() == before + 1
         assert (await conn.execute(text("SELECT * FROM tenant_for_org_alias('dizin')"))).one().status == "active"
-        # aktif olunca "bekleyen başvuru" değildir
-        assert (await conn.execute(text("SELECT * FROM pending_tenant_for_subject('kc-sub-1')"))).first() is None
+        # onaydan sonra da görünür: portal "yeniden giriş" diyebilsin (docs/03)
+        assert (await conn.execute(text("SELECT * FROM signup_for_subject('kc-sub-1')"))).one().status == "active"
 
 
 async def test_functions_reveal_nothing_for_unknown(app_engine, tenants):
     async with app_engine.connect() as conn:
         assert (await conn.execute(text("SELECT * FROM tenant_for_org_alias('yok-boyle')"))).first() is None
-        assert (await conn.execute(text("SELECT * FROM pending_tenant_for_subject('yok')"))).first() is None
+        assert (await conn.execute(text("SELECT * FROM signup_for_subject('yok')"))).first() is None
 
 
 async def test_slug_unique_across_tenants_despite_rls(app_sessions, tenants):

@@ -7,26 +7,14 @@ import uuid
 
 import httpx
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core.config import get_settings
-from hisar_core.db import make_engine, tenant_session
 from portal_api.main import create_app
 
+from .db_helpers import drop_tenant, owner_exec, fresh_client_ip
 from .keycloak_helpers import admin_client, browser_login, create_org, create_user
 
 pytestmark = pytest.mark.live
 PASSWORD = "Canli-Test-" + secrets.token_hex(6)
-
-
-async def _owner_exec(tenant_id, sql, params):
-    engine = make_engine(get_settings().migration_database_url)
-    try:
-        async with tenant_session(async_sessionmaker(engine), tenant_id) as s:
-            await s.execute(text(sql), {"t": tenant_id, **params})
-    finally:
-        await engine.dispose()
 
 
 @pytest.fixture
@@ -40,23 +28,24 @@ async def two_tenants():
     made = []
     for name in ("a", "b"):
         slug, email, tid = f"canli-{name}-{run}", f"{name}-{run}@canli.test", uuid.uuid4()
-        await _owner_exec(tid, "INSERT INTO tenants (id, name, slug, status) VALUES (:t, :n, :s, 'active')",
+        await owner_exec(tid, "INSERT INTO tenants (id, name, slug, status) VALUES (:t, :n, :s, 'active')",
                           {"n": slug, "s": slug})
         org = await create_org(admin, slug)
         uid = await create_user(admin, email, PASSWORD, org)
-        await _owner_exec(tid, "INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'owner')",
+        await owner_exec(tid, "INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'owner')",
                           {"sub": uid, "e": email})
         made.append({"tenant_id": tid, "slug": slug, "email": email, "org": org, "uid": uid})
     yield made
     for m in made:
         await admin.delete(f"/users/{m['uid']}")
         await admin.delete(f"/organizations/{m['org']}")
-        await _owner_exec(m["tenant_id"], "DELETE FROM tenants WHERE id = :t", {})
+        await drop_tenant(m["tenant_id"])
     await admin.aclose()
 
 
 async def _login(app, who) -> httpx.AsyncClient:
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost:8100")
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=fresh_client_ip()),
+                               base_url="http://localhost:8100")
     r = await client.get("/auth/login", params={"next": "/panel"})
     assert r.status_code == 302
     params = await browser_login(r.headers["location"], who["email"], PASSWORD)

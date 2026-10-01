@@ -10,7 +10,7 @@ from hisar_core import errors
 from hisar_core.config import get_settings
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
-from portal_api.api import auth, health, tenants
+from portal_api.api import auth, health, signup, tenants
 from portal_api.api.security import require_csrf
 
 
@@ -36,6 +36,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     errors.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(signup.router)
     app.include_router(tenants.router)
     return app
 

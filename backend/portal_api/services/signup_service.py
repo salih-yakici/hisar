@@ -1,0 +1,47 @@
+from collections.abc import Mapping
+from uuid import uuid4
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+from portal_api.domain.session import SessionData
+from portal_api.domain.tenant import DirectoryEntry, TenantStatus
+from portal_api.ports import RateLimiter, TenantDirectory, TenantScope
+
+_OPEN = {TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING}
+
+
+class SignupService:
+    """Kendi kendine başvuru (ADR-014). Kiracı pending_approval açılır; onay operatörde."""
+
+    def __init__(self, directory: TenantDirectory, scope: TenantScope, limiter: RateLimiter,
+                 platform_limits: Mapping[Limit, int]) -> None:
+        self._directory, self._scope, self._limiter = directory, scope, limiter
+        self._per_hour = platform_limits[Limit.SIGNUP_PER_HOUR_PER_IP]
+
+    async def submit(self, session: SessionData, company_name: str, slug: str, client_ip: str) -> DirectoryEntry:
+        if not await self._limiter.hit(f"signup:{client_ip}", self._per_hour, 3600):
+            raise AppError("rate_limited", 429, "Çok fazla başvuru; daha sonra tekrar dene")
+        if not session.email_verified:
+            raise AppError("email_not_verified", 403, "Önce e-posta adresini doğrula")
+        if session.tenant_id is not None:
+            raise AppError("already_member", 409, "Hesabın zaten bir kuruma bağlı")
+
+        previous = await self._directory.signup_for_subject(session.subject)
+        if previous and previous.status in _OPEN:
+            raise AppError("signup_pending", 409, "Bekleyen bir başvurun var")
+        if previous and previous.status is TenantStatus.ACTIVE:
+            raise AppError("already_member", 409, "Başvurun onaylandı; yeniden giriş yap")
+
+        async with self._scope(uuid4()) as uow:
+            tenant = await uow.tenants.create(company_name, slug, requested_by=session.subject)
+            await uow.users.create(session.subject, session.email, Role.OWNER)
+            await uow.audit.append("tenant.signup_requested", resource=slug, actor_type="user",
+                                   detail={"by": session.subject})
+        return DirectoryEntry(tenant.id, tenant.slug, tenant.status)
+
+    async def status(self, session: SessionData) -> DirectoryEntry:
+        entry = await self._directory.signup_for_subject(session.subject)
+        if entry is None:
+            raise AppError("not_found", 404, "Başvuru bulunamadı")
+        return entry

@@ -29,5 +29,5 @@ class MeService:
                 user = await uow.users.get_by_subject(session.subject)
                 role = user.role if user else None
         else:
-            signup = await self._directory.pending_for_subject(session.subject)
+            signup = await self._directory.signup_for_subject(session.subject)
         return MeView(session.email, session.email_verified, tenant, role, signup)

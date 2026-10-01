@@ -83,6 +83,20 @@ Keycloak'ta Organizations açık olduğundan giriş iki adımlıdır (önce e-po
 sonra parola). Yerel e-postalar (doğrulama, davet) http://localhost:8025.
 Portal arayüzü 1.2'de; o zamana kadar callback sonrası `PORTAL_URL`'e yönlenir.
 
+## Kiracı başvuruları (ADR-014)
+
+```bash
+cd infra && make tenant-pending                      # onay bekleyenler
+cd infra && make tenant-approve s=<slug>             # kur: Keycloak org + LiteLLM takımı + e-posta
+cd infra && make tenant-reject s=<slug> r="<gerekçe>"
+cd infra && make tenant-resume s=<slug>              # yarıda kalan kurulumu tamamla
+cd infra && make tenant-list st=active
+```
+
+Başvuru akışı: `/auth/register` → Keycloak kayıt formu → Mailpit'teki doğrulama
+bağlantısı → portal `POST /signup` → `make tenant-approve` → kullanıcı yeniden
+giriş yapınca kendi kiracısına düşer.
+
 ## Testler
 
 ```bash

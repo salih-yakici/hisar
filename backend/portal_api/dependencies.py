@@ -17,6 +17,7 @@ from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.me_service import MeService
+from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
 
 
@@ -78,3 +79,12 @@ def get_access_service(scope: TenantScope = Depends(get_scope)) -> AccessService
 
 def get_tenant_service(scope: TenantScope = Depends(get_scope)) -> TenantService:
     return TenantService(scope)
+
+
+def get_signup_service(
+    request: Request,
+    directory: TenantDirectory = Depends(get_directory),
+    scope: TenantScope = Depends(get_scope),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> SignupService:
+    return SignupService(directory, scope, limiter, request.app.state.limit_defaults)

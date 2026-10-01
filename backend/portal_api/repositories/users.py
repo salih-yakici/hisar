@@ -24,6 +24,21 @@ class PgUserRepository:
         )).first()
         return _user(row) if row else None
 
+    async def create(self, subject: str, email: str, role: Role) -> User:
+        row = (await self._s.execute(
+            text(f"""INSERT INTO users (tenant_id, idp_subject, email, role)
+                     VALUES (:t, :s, :e, :r) RETURNING {_COLUMNS}"""),
+            {"t": self._tenant_id, "s": subject, "e": email, "r": role.value},
+        )).one()
+        return _user(row)
+
+    async def with_role(self, role: Role) -> list[User]:
+        rows = await self._s.execute(
+            text(f"SELECT {_COLUMNS} FROM users WHERE tenant_id = :t AND role = :r ORDER BY created_at"),
+            {"t": self._tenant_id, "r": role.value},
+        )
+        return [_user(r) for r in rows]
+
     async def record_login(self, subject: str, email: str) -> User:
         row = (await self._s.execute(
             text(f"""

@@ -1,13 +1,15 @@
 """portal-api'nin dış dünyaya bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
 from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
+from typing import Any
 from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
 from portal_api.domain.login import IdentityClaims, LoginState
 from portal_api.domain.session import SessionData
-from portal_api.domain.tenant import DirectoryEntry, Tenant, User
+from hisar_core.identity import Role
+from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 
 
 class IdentityProvider(Protocol):
@@ -44,12 +46,18 @@ class TenantDirectory(Protocol):
     """Kiracılar arası tek değer soruları — RLS dışı, dar fonksiyonlar (ADR-014)."""
 
     async def by_org_alias(self, alias: str) -> DirectoryEntry | None: ...
-    async def pending_for_subject(self, subject: str) -> DirectoryEntry | None: ...
+    async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
+        """Kullanıcının son başvurusu, durumu ne olursa olsun."""
+        ...
     async def active_count(self) -> int: ...
 
 
 class UserRepository(Protocol):
     async def get_by_subject(self, subject: str) -> User | None: ...
+
+    async def create(self, subject: str, email: str, role: Role) -> User: ...
+
+    async def with_role(self, role: Role) -> list[User]: ...
 
     async def record_login(self, subject: str, email: str) -> User:
         """Giriş anını yazar; satır yoksa member olarak oluşturur (ADR-013 madde 5)."""
@@ -59,15 +67,67 @@ class UserRepository(Protocol):
 class TenantRepository(Protocol):
     async def get(self) -> Tenant | None: ...
 
+    async def create(self, name: str, slug: str, requested_by: str) -> Tenant:
+        """Kapsamın tenant_id'siyle; slug çakışırsa AppError(slug_taken)."""
+        ...
+
+    async def transition(self, allowed_from: set[TenantStatus], to: TenantStatus) -> bool:
+        """Koşullu durum geçişi; mevcut durum izinli değilse False (yarış yok)."""
+        ...
+
+    async def set_idp_org(self, org_id: str) -> None: ...
+    async def set_litellm_team(self, team_id: str) -> None: ...
+    async def litellm_team(self) -> str | None: ...
+
+
+class AuditLog(Protocol):
+    """audit_log yalnızca ekleme (docs/02)."""
+
+    async def append(self, action: str, resource: str | None = None, detail: dict[str, Any] | None = None,
+                     actor_type: str = "system", user_id: UUID | None = None) -> None: ...
+
 
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
     users: UserRepository
     tenants: TenantRepository
+    audit: AuditLog
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
 
 class TenantScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[TenantUnitOfWork]: ...
+
+
+class OrganizationAdmin(Protocol):
+    """Keycloak Organizations — hepsi idempotent (saga-lite adımları, docs/14)."""
+
+    async def ensure_org(self, alias: str, name: str) -> str:
+        """Kısa adla bulur, yoksa oluşturur; organizasyon id'sini döner."""
+        ...
+
+    async def ensure_member(self, org_id: str, user_id: str) -> None: ...
+
+
+class TeamAdmin(Protocol):
+    """LiteLLM takımları. Takım adı LiteLLM'de benzersiz değil: metadata.tenant_id ile aranır."""
+
+    async def ensure_team(self, tenant_id: UUID, slug: str) -> str: ...
+
+
+class Notifier(Protocol):
+    async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
+
+
+class ProvisioningLock(Protocol):
+    """Onayları sıralar (ADR-014 madde 7). Kilit alınamazsa AppError(provisioning_in_progress)."""
+
+    def __call__(self) -> AbstractAsyncContextManager[None]: ...
+
+
+class OpsDirectory(Protocol):
+    """Operatör aracı: kiracılar arası listeleme, hisar_ro ile (uygulama rolüne verilmez)."""
+
+    async def list(self, status: TenantStatus | None = None) -> list[dict]: ...

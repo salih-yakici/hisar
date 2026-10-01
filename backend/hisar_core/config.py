@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     kc_admin_client_id: str = "hisar-admin"
     kc_admin_client_secret: str | None = None
 
+    # YALNIZCA portal-api: LiteLLM yönetimi (05-litellm-gateway kural 3). agent-service okumaz.
+    litellm_master_key: str | None = None
+    # Operatör aracı: kiracılar arası dizini hisar_ro ile okur (ADR-014)
+    ops_database_url: str | None = None
+    # Bildirim e-postası (ADR-014 madde 8). Yerelde Mailpit.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "Hisar <noreply@hisar.local>"
+
     # portal-api oturumu (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"

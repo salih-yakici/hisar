@@ -14,6 +14,8 @@ import pytest
 from agent_service.main import create_app
 from hisar_core.config import get_settings
 
+from .db_helpers import drop_tenant, owner_exec
+
 pytestmark = pytest.mark.live
 
 
@@ -39,8 +41,12 @@ async def tenant_key():
             pytest.skip("LiteLLM yerelde çalışmıyor (make up)")
         r.raise_for_status()
         key = r.json()["key"]
+        # agent-service anahtarın kiracısının etkin olduğunu doğrular (1.1.3)
+        await owner_exec(uuid.UUID(tenant_id), "INSERT INTO tenants (id, name, slug, status) "
+                         "VALUES (:t, 'Harcama', :s, 'active')", {"s": f"harcama-{tenant_id[:8]}"})
         yield key, tenant_id, admin
         await admin.post("/key/delete", json={"keys": [key]})
+        await drop_tenant(uuid.UUID(tenant_id))
 
 
 async def test_spend_lands_on_caller_key(tenant_key):

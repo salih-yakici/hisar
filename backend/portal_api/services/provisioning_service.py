@@ -1,0 +1,101 @@
+import logging
+from collections.abc import Mapping
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+from portal_api.domain.tenant import Tenant, TenantStatus
+from portal_api.ports import (
+    Notifier,
+    OrganizationAdmin,
+    ProvisioningLock,
+    TeamAdmin,
+    TenantDirectory,
+    TenantScope,
+)
+
+log = logging.getLogger(__name__)
+
+
+class ProvisioningService:
+    """Kiracı onayı ve kurulumu — saga-lite (docs/14, ADR-014).
+
+    pending_approval → provisioning → [Keycloak org + üyelik, LiteLLM takımı] → active.
+    Her dış adım idempotent; yarıda kalan `resume` ile kaldığı yerden tamamlanır.
+    Tüm akış tek kilit altında: kapasite yarışı ve çift kaynak yok.
+    """
+
+    def __init__(self, directory: TenantDirectory, scope: TenantScope, orgs: OrganizationAdmin,
+                 teams: TeamAdmin, notifier: Notifier, lock: ProvisioningLock,
+                 platform_limits: Mapping[Limit, int]) -> None:
+        self._directory, self._scope, self._orgs, self._teams = directory, scope, orgs, teams
+        self._notifier, self._lock = notifier, lock
+        self._capacity = platform_limits[Limit.ACTIVE_TENANTS]
+
+    async def approve(self, slug: str, actor: str) -> Tenant:
+        async with self._lock():
+            entry = await self._entry(slug)
+            if entry.status is TenantStatus.PENDING_APPROVAL:
+                if await self._directory.active_count() >= self._capacity:
+                    raise AppError("capacity_full", 409,
+                                   f"Aktif kiracı sınırı ({self._capacity}) dolu; başvuru beklemede kalır")
+                await self._move(entry.tenant_id, {TenantStatus.PENDING_APPROVAL}, TenantStatus.PROVISIONING,
+                                 "tenant.approved", actor)
+            elif entry.status is not TenantStatus.PROVISIONING:
+                raise AppError("invalid_tenant_status", 409, f"Kiracı durumu onaya uygun değil: {entry.status}")
+            return await self._provision(entry.tenant_id, actor)
+
+    async def resume(self, slug: str, actor: str) -> Tenant:
+        """Yarıda kalan kurulumu tamamlar (yalnızca provisioning)."""
+        async with self._lock():
+            entry = await self._entry(slug)
+            if entry.status is not TenantStatus.PROVISIONING:
+                raise AppError("invalid_tenant_status", 409, f"Tamamlanacak kurulum yok: {entry.status}")
+            return await self._provision(entry.tenant_id, actor)
+
+    async def reject(self, slug: str, actor: str, reason: str) -> None:
+        async with self._lock():
+            entry = await self._entry(slug)
+            await self._move(entry.tenant_id, {TenantStatus.PENDING_APPROVAL}, TenantStatus.REJECTED,
+                             "tenant.rejected", actor, {"reason": reason})
+
+    async def _provision(self, tenant_id: UUID, actor: str) -> Tenant:
+        async with self._scope(tenant_id) as uow:
+            tenant = await uow.tenants.get()
+            owners = await uow.users.with_role(Role.OWNER)
+
+        org_id = await self._orgs.ensure_org(tenant.slug, tenant.name)
+        for owner in owners:
+            await self._orgs.ensure_member(org_id, owner.subject)
+        team_id = await self._teams.ensure_team(tenant_id, tenant.slug)
+
+        async with self._scope(tenant_id) as uow:
+            await uow.tenants.set_idp_org(org_id)
+            await uow.tenants.set_litellm_team(team_id)
+            if not await uow.tenants.transition({TenantStatus.PROVISIONING}, TenantStatus.ACTIVE):
+                raise AppError("invalid_tenant_status", 409, "Kurulum sırasında kiracı durumu değişti")
+            await uow.audit.append("tenant.activated", resource=tenant.slug,
+                                   detail={"by": actor, "idp_org_id": org_id, "litellm_team_id": team_id})
+            tenant = await uow.tenants.get()
+
+        for owner in owners:   # bildirim başarısızlığı kurulumu geri almaz
+            try:
+                await self._notifier.tenant_approved(owner.email, tenant.name)
+            except Exception:  # noqa: BLE001 — SMTP hatası, kiracı yine de etkin
+                log.warning("onay bildirimi gönderilemedi: tenant=%s", tenant_id)
+        return tenant
+
+    async def _entry(self, slug: str):
+        entry = await self._directory.by_org_alias(slug)
+        if entry is None:
+            raise AppError("tenant_not_found", 404, f"Kiracı yok: {slug}")
+        return entry
+
+    async def _move(self, tenant_id: UUID, allowed: set[TenantStatus], to: TenantStatus,
+                    action: str, actor: str, detail: dict | None = None) -> None:
+        async with self._scope(tenant_id) as uow:
+            if not await uow.tenants.transition(allowed, to):
+                raise AppError("invalid_tenant_status", 409, f"Geçiş yapılamaz → {to}")
+            slug = (await uow.tenants.get()).slug
+            await uow.audit.append(action, resource=slug, detail={"by": actor, **(detail or {})})

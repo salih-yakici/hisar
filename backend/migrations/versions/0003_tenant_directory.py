@@ -63,21 +63,22 @@ def upgrade() -> None:
     $$
     """)
     op.execute("""
-    CREATE FUNCTION pending_tenant_for_subject(p_sub text)
+    CREATE FUNCTION signup_for_subject(p_sub text)
     RETURNS TABLE (tenant_id uuid, slug text, status text)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
       SELECT d.tenant_id, d.slug, d.status FROM tenant_directory d
-      WHERE d.requested_by = p_sub AND d.status IN ('pending_approval', 'provisioning', 'rejected')
+      WHERE d.requested_by = p_sub
       ORDER BY d.created_at DESC LIMIT 1
     $$
     """)
     op.execute("""
     CREATE FUNCTION active_tenant_count() RETURNS int
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-      SELECT count(*)::int FROM tenant_directory WHERE status = 'active'
+      -- kapasiteyi tutan: etkin + kurulumu süren (yarıda kalan da yer tutar)
+      SELECT count(*)::int FROM tenant_directory WHERE status IN ('active', 'provisioning')
     $$
     """)
-    for fn in ("tenant_for_org_alias(text)", "pending_tenant_for_subject(text)", "active_tenant_count()"):
+    for fn in ("tenant_for_org_alias(text)", "signup_for_subject(text)", "active_tenant_count()"):
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC")
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO hisar_app")
     op.execute("REVOKE ALL ON FUNCTION tenant_directory_sync() FROM PUBLIC")
@@ -85,7 +86,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP FUNCTION active_tenant_count()")
-    op.execute("DROP FUNCTION pending_tenant_for_subject(text)")
+    op.execute("DROP FUNCTION signup_for_subject(text)")
     op.execute("DROP FUNCTION tenant_for_org_alias(text)")
     op.execute("DROP TRIGGER tenants_directory_sync ON tenants")
     op.execute("DROP FUNCTION tenant_directory_sync()")

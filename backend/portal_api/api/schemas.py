@@ -1,9 +1,14 @@
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from hisar_core.identity import Role
-from portal_api.domain.tenant import TenantStatus
+from portal_api.domain.tenant import SLUG_PATTERN, TenantStatus
+
+
+class SignupIn(BaseModel):
+    company_name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(pattern=SLUG_PATTERN)
 
 
 class TenantOut(BaseModel):

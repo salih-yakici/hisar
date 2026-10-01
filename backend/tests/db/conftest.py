@@ -87,6 +87,13 @@ async def app_engine(urls):
 
 
 @pytest.fixture(scope="session")
+async def ro_engine(urls):
+    engine = make_engine(urls["ro"])
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
 def app_sessions(app_engine):
     return async_sessionmaker(app_engine, expire_on_commit=False)
 

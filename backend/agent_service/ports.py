@@ -27,3 +27,9 @@ class TenantLimits(Protocol):
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
         """Kiracının etkin kısıt değeri (kiracı değeri ?? platform varsayılanı)."""
         ...
+
+
+class TenantGuard(Protocol):
+    async def is_active(self, tenant_id: UUID) -> bool:
+        """Kiracı `active` mi (askıya alınmış / onay bekleyen anahtar reddedilir)."""
+        ...

@@ -6,10 +6,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agent_service.dependencies import get_tenant_limits
+from agent_service.dependencies import get_tenant_guard, get_tenant_limits
 from agent_service.main import create_app
 
-from ..fakes import FakeTenantLimits
+from ..fakes import FakeTenantGuard, FakeTenantLimits
 
 ACME = str(uuid.uuid4())
 
@@ -70,10 +70,14 @@ def litellm():
     return FakeLiteLLM()
 
 
+GUARD = FakeTenantGuard()
+
+
 def _app(litellm):
-    """Sahte LiteLLM + sahte kısıtlar: API testleri canlı DB'ye bağlanmaz."""
+    """Sahte LiteLLM + sahte kısıtlar/kiracı durumu: API testleri canlı DB'ye bağlanmaz."""
     app = create_app(transport=httpx.MockTransport(litellm))
     app.dependency_overrides[get_tenant_limits] = lambda: FakeTenantLimits()
+    app.dependency_overrides[get_tenant_guard] = lambda: GUARD
     return app
 
 
@@ -191,6 +195,17 @@ async def test_output_cap_exceeded(client, litellm):
     r = await client.post("/v1/chat/completions", **_chat("sk-acme", max_tokens=8001))
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "request_token_limit_exceeded"
+    assert litellm.keys_used_for("/v1/chat/completions") == set()
+
+
+async def test_inactive_tenant_key_rejected(client, litellm):
+    """0.3'te açık kalan konu: askıdaki kiracının anahtarı model çağrısına ulaşmaz."""
+    GUARD.inactive.add(uuid.UUID(ACME))
+    try:
+        r = await client.post("/v1/chat/completions", **_chat("sk-acme"))
+    finally:
+        GUARD.inactive.clear()
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active")
     assert litellm.keys_used_for("/v1/chat/completions") == set()
 
 

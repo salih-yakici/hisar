@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-all test test-live limits limit-set down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-all test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -43,6 +43,20 @@ limits: ## Kiracının etkin kısıtları (make limits t=<tenant_id>)
 
 limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=<değer> r="<gerekçe>")
 	cd ../backend && uv run python -m scripts.limits set $(t) $(k) $(v) --reason "$(r)"
+tenant-pending: ## Onay bekleyen başvurular
+	cd ../backend && uv run python -m portal_api.cli pending
+
+tenant-list: ## Tüm kiracılar (make tenant-list st=active)
+	cd ../backend && uv run python -m portal_api.cli list $(if $(st),--status $(st))
+
+tenant-approve: ## Başvuruyu onayla ve kur (make tenant-approve s=<slug>)
+	cd ../backend && uv run python -m portal_api.cli approve $(s)
+
+tenant-reject: ## Başvuruyu reddet (make tenant-reject s=<slug> r="<gerekçe>")
+	cd ../backend && uv run python -m portal_api.cli reject $(s) --reason "$(r)"
+
+tenant-resume: ## Yarıda kalan kurulumu tamamla (make tenant-resume s=<slug>)
+	cd ../backend && uv run python -m portal_api.cli resume $(s)
 
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed

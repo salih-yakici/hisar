@@ -15,6 +15,7 @@ class Limit(StrEnum):
     EMBED_BATCH_PAUSE_MS = "embed_batch_pause_ms"
     INGEST_PAUSE_QUEUE_DEPTH = "ingest_pause_queue_depth"
     LOGIN_PER_MINUTE_PER_IP = "login_per_minute_per_ip"
+    SIGNUP_PER_HOUR_PER_IP = "signup_per_hour_per_ip"
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -40,6 +41,7 @@ _GLOBAL = {
     Limit.EMBED_BATCH_PAUSE_MS,
     Limit.INGEST_PAUSE_QUEUE_DEPTH,
     Limit.LOGIN_PER_MINUTE_PER_IP,
+    Limit.SIGNUP_PER_HOUR_PER_IP,
 }
 
 

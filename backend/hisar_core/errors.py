@@ -2,6 +2,7 @@
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 REQUEST_ID_HEADER = "x-request-id"
@@ -32,3 +33,13 @@ def install(app: FastAPI) -> None:
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
         rid = getattr(request.state, "request_id", "")
         return JSONResponse(_body(exc.code, exc.message, rid), status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """FastAPI'nin {"detail": ...} biçimi yerine standart biçim; girdi değeri yansıtılmaz."""
+        rid = getattr(request.state, "request_id", "")
+        body = _body("validation_error", "İstek gövdesi geçersiz", rid)
+        body["error"]["details"] = [
+            {"field": ".".join(str(p) for p in e["loc"][1:]), "issue": e["type"]} for e in exc.errors()
+        ]
+        return JSONResponse(body, status_code=422)

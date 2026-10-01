@@ -1,0 +1,119 @@
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+from portal_api.domain.tenant import TenantStatus
+from portal_api.services.provisioning_service import ProvisioningService
+
+from ..fakes import FakeLock, FakeNotifier, FakeOrgs, FakeTeams, FakeWorld
+
+CAPACITY = {Limit.ACTIVE_TENANTS: 2}
+
+
+@pytest.fixture
+def world():
+    return FakeWorld()
+
+
+@pytest.fixture
+def parts():
+    return FakeOrgs(), FakeTeams(), FakeNotifier(), FakeLock()
+
+
+@pytest.fixture
+def svc(world, parts):
+    orgs, teams, notifier, lock = parts
+    return ProvisioningService(world, world, orgs, teams, notifier, lock, CAPACITY)
+
+
+def _applicant(world, slug="kurum"):
+    t = world.add_tenant(slug, status=TenantStatus.PENDING_APPROVAL, requested_by=f"kc-{slug}")
+    world.add_user(t, f"kc-{slug}", role=Role.OWNER)
+    return t
+
+
+async def test_approve_provisions_everything(svc, world, parts):
+    orgs, teams, notifier, _ = parts
+    t = _applicant(world)
+    result = await svc.approve("kurum", "op")
+    assert result.status is TenantStatus.ACTIVE
+    assert world.org_ids[t.id] == "org-kurum" and "kc-kurum" in orgs.members["org-kurum"]
+    assert world.team_ids[t.id] == "team-kurum"
+    assert notifier.sent == [("kc-kurum@test", "Kurum")]
+    assert [a[1] for a in world.audit] == ["tenant.approved", "tenant.activated"]
+
+
+async def test_capacity_full_keeps_application_pending(svc, world):
+    world.add_tenant("a"), world.add_tenant("b")      # 2 aktif = sınır
+    t = _applicant(world)
+    with pytest.raises(AppError) as exc:
+        await svc.approve("kurum", "op")
+    assert exc.value.code == "capacity_full"
+    assert world.tenants[t.id].status is TenantStatus.PENDING_APPROVAL
+
+
+async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
+    orgs, teams, _, _ = parts
+    t = _applicant(world)
+    teams.fail_next = True
+    with pytest.raises(AppError):
+        await svc.approve("kurum", "op")
+    assert world.tenants[t.id].status is TenantStatus.PROVISIONING   # yarıda kaldı, işaretli
+
+    result = await svc.resume("kurum", "op")
+    assert result.status is TenantStatus.ACTIVE
+    assert (orgs.create_calls, teams.create_calls) == (1, 1)          # kopya kaynak yok
+
+
+async def test_approve_on_provisioning_also_resumes(svc, world, parts):
+    _, teams, _, _ = parts
+    _applicant(world)
+    teams.fail_next = True
+    with pytest.raises(AppError):
+        await svc.approve("kurum", "op")
+    assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
+
+
+async def test_notification_failure_does_not_undo_activation(world):
+    orgs, teams, lock = FakeOrgs(), FakeTeams(), FakeLock()
+    svc = ProvisioningService(world, world, orgs, teams, FakeNotifier(broken=True), lock, CAPACITY)
+    _applicant(world)
+    assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
+
+
+async def test_lock_held_blocks_second_run(svc, world, parts):
+    *_, lock = parts
+    _applicant(world)
+    lock.held = True
+    with pytest.raises(AppError) as exc:
+        await svc.approve("kurum", "op")
+    assert exc.value.code == "provisioning_in_progress"
+
+
+@pytest.mark.parametrize("status", [TenantStatus.ACTIVE, TenantStatus.REJECTED, TenantStatus.SUSPENDED])
+async def test_approve_invalid_status(svc, world, status):
+    world.add_tenant("kurum", status=status)
+    with pytest.raises(AppError) as exc:
+        await svc.approve("kurum", "op")
+    assert exc.value.code == "invalid_tenant_status"
+
+
+async def test_resume_requires_provisioning(svc, world):
+    _applicant(world)
+    with pytest.raises(AppError) as exc:
+        await svc.resume("kurum", "op")
+    assert exc.value.code == "invalid_tenant_status"
+
+
+async def test_reject(svc, world):
+    t = _applicant(world)
+    await svc.reject("kurum", "op", "kapsam dışı")
+    assert world.tenants[t.id].status is TenantStatus.REJECTED
+    assert world.audit[-1][1:] == ("tenant.rejected", "kurum", {"by": "op", "reason": "kapsam dışı"})
+
+
+async def test_unknown_slug(svc):
+    with pytest.raises(AppError) as exc:
+        await svc.approve("yok", "op")
+    assert exc.value.code == "tenant_not_found"

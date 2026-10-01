@@ -15,9 +15,9 @@ class PgTenantDirectory:
             row = (await s.execute(text("SELECT * FROM tenant_for_org_alias(:a)"), {"a": alias})).first()
         return DirectoryEntry(row.tenant_id, alias, TenantStatus(row.status)) if row else None
 
-    async def pending_for_subject(self, subject: str) -> DirectoryEntry | None:
+    async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         async with self._sessions() as s:
-            row = (await s.execute(text("SELECT * FROM pending_tenant_for_subject(:s)"), {"s": subject})).first()
+            row = (await s.execute(text("SELECT * FROM signup_for_subject(:s)"), {"s": subject})).first()
         return DirectoryEntry(row.tenant_id, row.slug, TenantStatus(row.status)) if row else None
 
     async def active_count(self) -> int:

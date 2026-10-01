@@ -1,0 +1,47 @@
+"""Operatör aracı için: kiracılar arası listeleme ve onay kilidi."""
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from hisar_core.errors import AppError
+from portal_api.domain.tenant import TenantStatus
+
+# Tüm onaylar için tek kilit (ADR-014 madde 7); sabit, rastgele seçilmiş anahtar
+_PROVISIONING_LOCK = 7_212_100_001
+
+
+class PgOpsDirectory:
+    """tenant_directory'yi hisar_ro ile okur — uygulama rolüne listeleme verilmez."""
+
+    def __init__(self, ro_engine: AsyncEngine) -> None:
+        self._engine = ro_engine
+
+    async def list(self, status: TenantStatus | None = None) -> list[dict]:
+        sql = "SELECT tenant_id, slug, status, idp_org_id, created_at FROM tenant_directory"
+        params = {}
+        if status is not None:
+            sql += " WHERE status = :s"
+            params["s"] = status.value
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(text(sql + " ORDER BY created_at"), params)
+            return [dict(r._mapping) for r in rows]
+
+
+class PgProvisioningLock:
+    """Oturum düzeyi danışma kilidi; dış çağrılar sürerken de tutulur."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    @asynccontextmanager
+    async def __call__(self) -> AsyncIterator[None]:
+        async with self._engine.connect() as conn:
+            got = (await conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": _PROVISIONING_LOCK})).scalar()
+            if not got:
+                raise AppError("provisioning_in_progress", 409, "Başka bir onay işlemi sürüyor")
+            try:
+                yield
+            finally:
+                await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _PROVISIONING_LOCK})

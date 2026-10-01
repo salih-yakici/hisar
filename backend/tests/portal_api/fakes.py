@@ -77,12 +77,18 @@ class FakeRateLimiter:
 
 
 class FakeWorld:
-    """Kiracılar + kullanıcılar + dizin: TenantDirectory ve TenantScope'u birlikte sağlar."""
+    """Kiracılar + kullanıcılar + dizin: TenantDirectory ve TenantScope'u birlikte sağlar.
+
+    Gerçek UoW gibi: kapsam hata ile çıkarsa o kapsamdaki yazımlar geri alınır.
+    """
 
     def __init__(self) -> None:
         self.tenants: dict[UUID, Tenant] = {}
         self.users: dict[UUID, dict[str, User]] = {}
         self.requested_by: dict[UUID, str] = {}
+        self.audit: list[tuple[UUID, str, str | None, dict]] = []
+        self.org_ids: dict[UUID, str] = {}
+        self.team_ids: dict[UUID, str] = {}
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -102,27 +108,34 @@ class FakeWorld:
         t = next((t for t in self.tenants.values() if t.slug == alias), None)
         return DirectoryEntry(t.id, t.slug, t.status) if t else None
 
-    async def pending_for_subject(self, subject: str) -> DirectoryEntry | None:
-        for tid, sub in self.requested_by.items():
-            t = self.tenants[tid]
-            if sub == subject and t.status in (TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING,
-                                               TenantStatus.REJECTED):
+    async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
+        for tid in reversed(list(self.requested_by)):        # son başvuru
+            if self.requested_by[tid] == subject:
+                t = self.tenants[tid]
                 return DirectoryEntry(t.id, t.slug, t.status)
         return None
 
     async def active_count(self) -> int:
         return sum(t.status is TenantStatus.ACTIVE for t in self.tenants.values())
 
-    # TenantScope
+    # TenantScope — hata olursa yazımlar geri alınır (işlem semantiği)
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID):
-        yield _FakeUoW(self, tenant_id)
+        snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
+                    dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids))
+        try:
+            yield _FakeUoW(self, tenant_id)
+        except BaseException:
+            (self.tenants, self.users, self.requested_by, self.audit,
+             self.org_ids, self.team_ids) = snapshot
+            raise
 
 
 class _FakeUoW:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
+        self.audit = _FakeAudit(world, tenant_id)
 
     async def effective_limits(self):
         return dict(PLATFORM_LIMITS)
@@ -134,6 +147,14 @@ class _FakeUsers:
 
     async def get_by_subject(self, subject: str) -> User | None:
         return self._w.users.get(self._t, {}).get(subject)   # yalnızca kendi kiracısı (RLS gibi)
+
+    async def create(self, subject: str, email: str, role: Role) -> User:
+        u = User(uuid4(), self._t, subject, email, role, ())
+        self._w.users.setdefault(self._t, {})[subject] = u
+        return u
+
+    async def with_role(self, role: Role) -> list[User]:
+        return [u for u in self._w.users.get(self._t, {}).values() if u.role is role]
 
     async def record_login(self, subject: str, email: str) -> User:
         users = self._w.users.setdefault(self._t, {})
@@ -149,6 +170,100 @@ class _FakeTenants:
 
     async def get(self) -> Tenant | None:
         return self._w.tenants.get(self._t)
+
+    async def create(self, name: str, slug: str, requested_by: str) -> Tenant:
+        if any(t.slug == slug for t in self._w.tenants.values()):
+            raise AppError("slug_taken", 409, "x")
+        t = Tenant(self._t, name, slug, TenantStatus.PENDING_APPROVAL)
+        self._w.tenants[self._t] = t
+        self._w.users.setdefault(self._t, {})
+        self._w.requested_by[self._t] = requested_by
+        return t
+
+    async def transition(self, allowed_from, to) -> bool:
+        t = self._w.tenants.get(self._t)
+        if t is None or t.status not in allowed_from:
+            return False
+        self._w.tenants[self._t] = replace(t, status=to)
+        return True
+
+    async def set_idp_org(self, org_id: str) -> None:
+        self._w.org_ids[self._t] = org_id
+
+    async def set_litellm_team(self, team_id: str) -> None:
+        self._w.team_ids[self._t] = team_id
+
+    async def litellm_team(self) -> str | None:
+        return self._w.team_ids.get(self._t)
+
+
+class _FakeAudit:
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def append(self, action, resource=None, detail=None, actor_type="system", user_id=None) -> None:
+        self._w.audit.append((self._t, action, resource, detail or {}))
+
+
+class FakeOrgs:
+    """OrganizationAdmin: idempotentliği gerçekçi taklit eder; `fail_once` ile yarıda keser."""
+
+    def __init__(self) -> None:
+        self.orgs: dict[str, str] = {}
+        self.members: dict[str, set[str]] = {}
+        self.create_calls = 0
+
+    async def ensure_org(self, alias: str, name: str) -> str:
+        if alias not in self.orgs:
+            self.create_calls += 1
+            self.orgs[alias] = f"org-{alias}"
+            self.members[self.orgs[alias]] = set()
+        return self.orgs[alias]
+
+    async def ensure_member(self, org_id: str, user_id: str) -> None:
+        self.members[org_id].add(user_id)
+
+
+class FakeTeams:
+    def __init__(self) -> None:
+        self.teams: dict[UUID, str] = {}
+        self.create_calls = 0
+        self.fail_next = False
+
+    async def ensure_team(self, tenant_id: UUID, slug: str) -> str:
+        if self.fail_next:
+            self.fail_next = False
+            raise AppError("gateway_unavailable", 502, "x")
+        if tenant_id not in self.teams:
+            self.create_calls += 1
+            self.teams[tenant_id] = f"team-{slug}"
+        return self.teams[tenant_id]
+
+
+class FakeNotifier:
+    def __init__(self, broken: bool = False) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.broken = broken
+
+    async def tenant_approved(self, email: str, tenant_name: str) -> None:
+        if self.broken:
+            raise OSError("SMTP yok")
+        self.sent.append((email, tenant_name))
+
+
+class FakeLock:
+    def __init__(self) -> None:
+        self.held = False
+
+    @asynccontextmanager
+    async def __call__(self):
+        if self.held:
+            raise AppError("provisioning_in_progress", 409, "x")
+        self.held = True
+        try:
+            yield
+        finally:
+            self.held = False
 
 
 def claims(subject: str, *orgs: str, verified: bool = True) -> IdentityClaims:
