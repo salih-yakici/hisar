@@ -133,6 +133,11 @@ async def test_roles_cannot_bypass_rls(owner_engine):
     assert all(not bypass and not superuser for _, bypass, superuser in rows)
 
 
+# Bilerek RLS'siz: kiracılar arası izdüşüm, hisar_app'e kapalı (ADR-014).
+# Buraya ekleme yapmak security onayı ister.
+NO_RLS_BY_DESIGN = {"tenant_directory"}
+
+
 async def test_every_tenant_table_has_forced_rls(owner_engine):
     """Meta-test: tenant_id sütunu olan her tablo RLS + FORCE + politika taşımalı.
 
@@ -149,5 +154,7 @@ async def test_every_tenant_table_has_forced_rls(owner_engine):
                     WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
         """))).all()
     assert {r.relname for r in rows} >= set(TENANT_TABLES)
-    missing = [r.relname for r in rows if not (r.relrowsecurity and r.relforcerowsecurity and r.policies)]
+    missing = [r.relname for r in rows
+               if r.relname not in NO_RLS_BY_DESIGN
+               and not (r.relrowsecurity and r.relforcerowsecurity and r.policies)]
     assert missing == []

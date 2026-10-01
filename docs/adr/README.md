@@ -267,8 +267,9 @@ kiracılar arası okuma yapan bir istisna gerektirirdi.
 **Karar.**
 1. Portal girişi ilk günden OIDC (authorization code + PKCE) ile Keycloak üzerinden.
    **Kendi parola sistemimiz hiçbir aşamada yazılmaz.**
-2. Tek realm (`hisar`); **kiracı = Keycloak Organization**. `tenants.idp_org_id`
-   eşlemeyi tutar.
+2. Tek realm (`hisar`); **kiracı = Keycloak Organization**. Token'daki
+   `organization` talebi kısa adları taşır; kısa ad = kiracı `slug`'ı (ikisi de
+   değişmez). `tenants.idp_org_id` yönetim API'si için saklanır.
 3. Kiracıya özel SSO (AD, Entra ID) organizasyona bağlı IdP olarak eklenir.
 4. portal-api token'ı doğrular, `org` → `tenant_id` çözer ve kendi HttpOnly oturum
    çerezini verir. Tarayıcıya token saklatılmaz.

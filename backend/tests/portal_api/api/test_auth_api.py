@@ -1,0 +1,156 @@
+"""portal-api HTTP sözleşmesi: oturum çerezi, CSRF, /auth/*, /tenants/me (docs/03)."""
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+
+from hisar_core.config import get_settings
+from hisar_core.identity import Role
+from portal_api import dependencies as deps
+from portal_api.api.security import SESSION_COOKIE
+from portal_api.domain.tenant import TenantStatus
+from portal_api.main import create_app
+
+from ..fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld, claims
+
+CSRF = {"X-Hisar-CSRF": "1"}
+
+
+@pytest.fixture
+def world():
+    return FakeWorld()
+
+
+@pytest.fixture
+def idp():
+    return FakeIdP()
+
+
+@pytest.fixture
+def sessions():
+    return FakeSessionStore()
+
+
+@pytest.fixture
+async def client(world, idp, sessions):
+    app = create_app()
+    login_states, limiter = FakeLoginStateStore(), FakeRateLimiter()
+    app.dependency_overrides.update({
+        deps.get_identity_provider: lambda: idp,
+        deps.get_session_store: lambda: sessions,
+        deps.get_login_state_store: lambda: login_states,
+        deps.get_rate_limiter: lambda: limiter,
+        deps.get_directory: lambda: world,
+        deps.get_scope: lambda: world,
+    })
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:
+            yield c
+
+
+async def _sign_in(client, idp, who, next_path="/panel"):
+    r = await client.get("/auth/login", params={"next": next_path})
+    assert r.status_code == 302
+    state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+    login, _ = idp.authorized[-1]
+    return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": state})
+
+
+async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp, world):
+    world.add_tenant("acme")
+    r = await _sign_in(client, idp, claims("u1", "acme"))
+    assert r.status_code == 302
+    assert r.headers["location"] == f"{get_settings().portal_url}/panel"
+    cookie = r.headers["set-cookie"].lower()
+    assert f"{SESSION_COOKIE}=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
+
+
+async def test_me_requires_session(client):
+    r = await client.get("/auth/me")
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "not_authenticated"
+
+
+async def test_forged_cookie_rejected(client):
+    client.cookies.set(SESSION_COOKIE, "uydurma")
+    assert (await client.get("/auth/me")).status_code == 401
+
+
+async def test_me_with_active_tenant(client, idp, world):
+    acme = world.add_tenant("acme")
+    world.add_user(acme, "u1", role=Role.ADMIN)
+    await _sign_in(client, idp, claims("u1", "acme"))
+    body = (await client.get("/auth/me")).json()
+    assert body["tenant"]["slug"] == "acme" and body["role"] == "admin" and body["signup"] is None
+
+
+async def test_me_without_tenant_shows_pending_signup(client, idp, world):
+    world.add_tenant("bekleyen", status=TenantStatus.PENDING_APPROVAL, requested_by="yeni")
+    await _sign_in(client, idp, claims("yeni"))
+    body = (await client.get("/auth/me")).json()
+    assert body["tenant"] is None
+    assert body["signup"]["status"] == "pending_approval" and body["signup"]["slug"] == "bekleyen"
+
+
+async def test_tenants_me_for_active_tenant(client, idp, world):
+    acme = world.add_tenant("acme")
+    world.add_user(acme, "u1", role=Role.OWNER)
+    await _sign_in(client, idp, claims("u1", "acme"))
+    body = (await client.get("/tenants/me")).json()
+    assert body["id"] == str(acme.id) and body["limits"]["request_output_tokens"] == 8000
+
+
+async def test_tenants_me_without_tenant(client, idp):
+    await _sign_in(client, idp, claims("yeni"))
+    r = await client.get("/tenants/me")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "no_tenant")
+
+
+@pytest.mark.parametrize("status", [TenantStatus.PENDING_APPROVAL, TenantStatus.SUSPENDED])
+async def test_tenants_me_for_inactive_tenant(client, idp, world, status):
+    t = world.add_tenant("x", status=status)
+    world.add_user(t, "u1")
+    await _sign_in(client, idp, claims("u1", "x"))
+    r = await client.get("/tenants/me")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active")
+
+
+async def test_suspension_takes_effect_on_existing_session(client, idp, world):
+    """Durum her istekte okunur: askıya alınan kiracının açık oturumu da düşer."""
+    acme = world.add_tenant("acme")
+    await _sign_in(client, idp, claims("u1", "acme"))
+    assert (await client.get("/tenants/me")).status_code == 200
+    world.tenants[acme.id] = type(acme)(acme.id, acme.name, acme.slug, TenantStatus.SUSPENDED)
+    assert (await client.get("/tenants/me")).status_code == 403
+
+
+async def test_user_removed_from_tenant_loses_access(client, idp, world):
+    acme = world.add_tenant("acme")
+    await _sign_in(client, idp, claims("u1", "acme"))
+    world.users[acme.id].clear()
+    assert (await client.get("/tenants/me")).json()["error"]["code"] == "not_authenticated"
+
+
+async def test_logout_requires_csrf_header(client, idp, world):
+    await _sign_in(client, idp, claims("u1"))
+    r = await client.post("/auth/logout")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "csrf_required")
+
+
+async def test_logout_ends_session(client, idp, sessions):
+    await _sign_in(client, idp, claims("u1"))
+    r = await client.post("/auth/logout", headers=CSRF)
+    assert r.json() == {"logout_url": "https://idp.test/logout"}
+    assert sessions.data == {}
+    assert f'{SESSION_COOKIE}=""' in r.headers["set-cookie"] or "max-age=0" in r.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("params", [{}, {"code": "x"}, {"state": "x"}, {"error": "access_denied", "state": "x"}])
+async def test_callback_without_code_or_state(client, params):
+    r = await client.get("/auth/callback", params=params)
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")
+
+
+async def test_register_redirect(client, idp):
+    r = await client.get("/auth/register")
+    assert r.status_code == 302 and "register=True" in r.headers["location"]

@@ -72,6 +72,17 @@ curl -X POST http://localhost:8200/search \
   -d '{"tenant_id":"...","collection_ids":["..."],"query":"deneme","user_groups":[]}'
 ```
 
+## portal-api ile giriş denemesi
+
+```bash
+cd backend && uv run uvicorn portal_api.main:app --reload --port 8100
+open "http://localhost:8100/auth/login"     # Keycloak'a yönlenir; kayıt: /auth/register
+```
+
+Keycloak'ta Organizations açık olduğundan giriş iki adımlıdır (önce e-posta,
+sonra parola). Yerel e-postalar (doğrulama, davet) http://localhost:8025.
+Portal arayüzü 1.2'de; o zamana kadar callback sonrası `PORTAL_URL`'e yönlenir.
+
 ## Testler
 
 ```bash

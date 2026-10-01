@@ -31,7 +31,7 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 GET  /auth/login?next=/yol      → 302 Keycloak (authorization code + PKCE, state, nonce)
 GET  /auth/register             → 302 Keycloak kayıt sayfası (prompt=create)
 GET  /auth/callback             → kod takası, ID token doğrulama, oturum, 302 next
-POST /auth/logout               → oturumu sil, 302 Keycloak çıkış
+POST /auth/logout               → oturumu sil, 200 {logout_url} — portal Keycloak çıkışına gider
 GET  /auth/me                   → {email, email_verified, tenant|null, role|null, signup|null}
 ```
 
@@ -100,6 +100,7 @@ PUT    /assistants/{id}
 | `forbidden` | 403 | Rol yetersiz (kendi kiracısında) |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
+| `multiple_tenants` | 409 | Kullanıcı birden fazla organizasyonda (kiracı seçici yok) |
 | `email_not_verified` | 403 | Doğrulanmamış e-postayla başvuru |
 | `already_member` | 409 | Kiracısı olan kullanıcı başvuru yapıyor |
 | `signup_pending` | 409 | Bekleyen başvurusu var |

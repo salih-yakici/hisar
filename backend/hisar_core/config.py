@@ -24,6 +24,25 @@ class Settings(BaseSettings):
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = _INFRA / "limits.toml"
 
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Keycloak (ADR-013). public: tarayıcının gördüğü adres ve token issuer'ı;
+    # internal: servisin arka kanaldan eriştiği adres (konteynerde farklı olur).
+    keycloak_public_url: str = "http://localhost:8180"
+    keycloak_internal_url: str | None = None
+    keycloak_realm: str = "hisar"
+    kc_portal_client_id: str = "hisar-portal"
+    kc_portal_client_secret: str | None = None
+    kc_admin_client_id: str = "hisar-admin"
+    kc_admin_client_secret: str | None = None
+
+    # portal-api oturumu (docs/03 › Oturum ve CSRF)
+    portal_url: str = "http://localhost:5173"
+    portal_api_url: str = "http://localhost:8100"
+    session_ttl_s: int = 8 * 3600
+    login_state_ttl_s: int = 600
+    session_cookie_secure: bool = False   # sunucuda true (TLS arkasında)
+
 
 @lru_cache
 def get_settings() -> Settings:

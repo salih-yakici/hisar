@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
-SERVICES = sorted(p.name for p in BACKEND.iterdir() if p.is_dir() and p.name.endswith("_service"))
+# Servis = kendi main.py'si olan paket (agent_service, portal_api, ...)
+SERVICES = sorted(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file())
 FRAMEWORKS = {"fastapi", "starlette", "httpx", "sqlalchemy", "asyncpg", "alembic"}
 JUNK_NAMES = {"utils.py", "helpers.py", "common.py", "misc.py"}
 
@@ -38,7 +39,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert "agent_service" in SERVICES
+    assert {"agent_service", "portal_api"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)

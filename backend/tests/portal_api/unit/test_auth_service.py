@@ -1,0 +1,110 @@
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+from portal_api.domain.tenant import TenantStatus
+from portal_api.services.auth_service import AuthService
+
+from ..fakes import (
+    PLATFORM_LIMITS, FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld, claims,
+)
+
+
+@pytest.fixture
+def world():
+    return FakeWorld()
+
+
+@pytest.fixture
+def idp():
+    return FakeIdP()
+
+
+@pytest.fixture
+def sessions():
+    return FakeSessionStore()
+
+
+@pytest.fixture
+def auth(world, idp, sessions):
+    return AuthService(idp, sessions, FakeLoginStateStore(), world, world, FakeRateLimiter(), PLATFORM_LIMITS)
+
+
+async def _login(auth, idp, who, next_path="/x"):
+    await auth.begin_login(next_path, register=False, client_ip="1.1.1.1")
+    login, _ = idp.authorized[-1]
+    return await auth.complete_login(idp.issue(who, login.nonce), login.state, "1.1.1.1")
+
+
+async def test_login_binds_active_tenant_and_records_user(auth, idp, sessions, world):
+    acme = world.add_tenant("acme")
+    sid, next_path = await _login(auth, idp, claims("u1", "acme"))
+    assert next_path == "/x"
+    assert sessions.data[sid].tenant_id == acme.id
+    assert world.users[acme.id]["u1"].role is Role.MEMBER      # ilk giriş: member
+
+
+async def test_existing_role_kept_on_login(auth, idp, world):
+    acme = world.add_tenant("acme")
+    world.add_user(acme, "u1", role=Role.OWNER)
+    await _login(auth, idp, claims("u1", "acme"))
+    assert world.users[acme.id]["u1"].role is Role.OWNER
+
+
+async def test_no_org_means_no_tenant(auth, idp, sessions):
+    sid, _ = await _login(auth, idp, claims("yeni"))
+    assert sessions.data[sid].tenant_id is None
+
+
+async def test_pending_tenant_still_bound_for_status_display(auth, idp, sessions, world):
+    t = world.add_tenant("bekleyen", status=TenantStatus.PENDING_APPROVAL)
+    sid, _ = await _login(auth, idp, claims("u1", "bekleyen"))
+    assert sessions.data[sid].tenant_id == t.id
+
+
+async def test_multiple_orgs_rejected(auth, idp, world):
+    world.add_tenant("a"), world.add_tenant("b")
+    with pytest.raises(AppError) as exc:
+        await _login(auth, idp, claims("u1", "a", "b"))
+    assert exc.value.code == "multiple_tenants"
+
+
+async def test_state_is_single_use(auth, idp):
+    await auth.begin_login("/", register=False, client_ip="ip")
+    login, _ = idp.authorized[-1]
+    await auth.complete_login(idp.issue(claims("u"), login.nonce), login.state, "ip")
+    with pytest.raises(AppError) as exc:
+        await auth.complete_login(idp.issue(claims("u"), login.nonce), login.state, "ip")
+    assert exc.value.code == "invalid_login_state"
+
+
+async def test_unknown_state_rejected(auth):
+    with pytest.raises(AppError) as exc:
+        await auth.complete_login("kod", "uydurma-state", "ip")
+    assert exc.value.code == "invalid_login_state"
+
+
+async def test_open_redirect_sanitized(auth, idp):
+    _, next_path = await _login(auth, idp, claims("u"), next_path="https://kotu.test")
+    assert next_path == "/"
+
+
+async def test_register_flag_passed_to_idp(auth, idp):
+    await auth.begin_login(None, register=True, client_ip="ip")
+    assert idp.authorized[-1][1] is True
+
+
+async def test_login_rate_limited_per_ip(auth):
+    for _ in range(PLATFORM_LIMITS[Limit.LOGIN_PER_MINUTE_PER_IP]):
+        await auth.begin_login("/", register=False, client_ip="9.9.9.9")
+    with pytest.raises(AppError) as exc:
+        await auth.begin_login("/", register=False, client_ip="9.9.9.9")
+    assert exc.value.code == "rate_limited"
+    await auth.begin_login("/", register=False, client_ip="8.8.8.8")   # başka IP etkilenmez
+
+
+async def test_logout_deletes_session(auth, idp, sessions):
+    sid, _ = await _login(auth, idp, claims("u"))
+    assert await auth.logout(sid) == "https://idp.test/logout"
+    assert sid not in sessions.data

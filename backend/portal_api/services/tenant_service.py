@@ -1,0 +1,25 @@
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from hisar_core.identity import Principal
+from hisar_core.limits import Limit
+from portal_api.domain.tenant import Tenant
+from portal_api.ports import TenantScope
+
+
+@dataclass(frozen=True)
+class TenantView:
+    tenant: Tenant
+    limits: Mapping[Limit, int]
+
+
+class TenantService:
+    def __init__(self, scope: TenantScope) -> None:
+        self._scope = scope
+
+    async def me(self, principal: Principal) -> TenantView:
+        async with self._scope(principal.tenant_id) as uow:
+            tenant = await uow.tenants.get()
+            limits = await uow.effective_limits()
+        assert tenant is not None  # AccessService etkin kiracıyı zaten doğruladı
+        return TenantView(tenant, limits)

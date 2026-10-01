@@ -27,6 +27,7 @@ CREATE TABLE users (
   email         text NOT NULL,
   role          text NOT NULL DEFAULT 'member',   -- owner | admin | member
   groups        text[] NOT NULL DEFAULT '{}',     -- girişte Keycloak'tan senkron önbellek
+  last_login_at timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
   UNIQUE (tenant_id, idp_subject)
@@ -99,9 +100,14 @@ sorar (hepsi `SECURITY DEFINER`, sahibi `hisar_owner`, `search_path` sabit):
 
 | Fonksiyon | Döner | Kullanan |
 |---|---|---|
-| `tenant_for_org(org_id text)` | `uuid` (yalnızca `active`) | `/auth/callback` |
+| `tenant_for_org_alias(alias text)` | `(tenant_id, status)` | `/auth/callback` |
 | `pending_tenant_for_subject(sub text)` | `(tenant_id, status)` | `/auth/me`, `/signup` |
 | `active_tenant_count()` | `int` | onay (`active_tenants`) |
+
+Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
+(`["acme"]`). Organizasyon kısa adı = kiracı `slug`'ı; ikisi de değiştirilemez.
+`idp_org_id` yönetim API'si çağrıları için saklanır. Bir kullanıcı birden fazla
+organizasyondaysa giriş `multiple_tenants` ile reddedilir (kiracı seçici ileride).
 
 ## İndeksler
 

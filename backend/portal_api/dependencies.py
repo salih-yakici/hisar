@@ -1,0 +1,80 @@
+"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+from fastapi import Depends, Request
+
+from hisar_core.config import get_settings
+from portal_api.adapters.keycloak_oidc import KeycloakOIDC
+from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
+from portal_api.ports import (
+    IdentityProvider,
+    LoginStateStore,
+    RateLimiter,
+    SessionStore,
+    TenantDirectory,
+    TenantScope,
+)
+from portal_api.repositories.directory import PgTenantDirectory
+from portal_api.repositories.uow import PgTenantScope
+from portal_api.services.access_service import AccessService
+from portal_api.services.auth_service import AuthService
+from portal_api.services.me_service import MeService
+from portal_api.services.tenant_service import TenantService
+
+
+def get_identity_provider(request: Request) -> IdentityProvider:
+    s = get_settings()
+    return KeycloakOIDC(
+        request.app.state.http,
+        public_url=s.keycloak_public_url,
+        internal_url=s.keycloak_internal_url or s.keycloak_public_url,
+        realm=s.keycloak_realm,
+        client_id=s.kc_portal_client_id,
+        client_secret=s.kc_portal_client_secret or "",
+        redirect_uri=f"{s.portal_api_url}/auth/callback",
+        post_logout_uri=f"{s.portal_url}/",
+    )
+
+
+def get_session_store(request: Request) -> SessionStore:
+    return RedisSessionStore(request.app.state.redis, get_settings().session_ttl_s)
+
+
+def get_login_state_store(request: Request) -> LoginStateStore:
+    return RedisLoginStateStore(request.app.state.redis, get_settings().login_state_ttl_s)
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return RedisRateLimiter(request.app.state.redis)
+
+
+def get_directory(request: Request) -> TenantDirectory:
+    return PgTenantDirectory(request.app.state.sessions)
+
+
+def get_scope(request: Request) -> TenantScope:
+    return PgTenantScope(request.app.state.sessions, request.app.state.limit_defaults)
+
+
+def get_auth_service(
+    request: Request,
+    idp: IdentityProvider = Depends(get_identity_provider),
+    sessions: SessionStore = Depends(get_session_store),
+    login_states: LoginStateStore = Depends(get_login_state_store),
+    directory: TenantDirectory = Depends(get_directory),
+    scope: TenantScope = Depends(get_scope),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> AuthService:
+    return AuthService(idp, sessions, login_states, directory, scope, limiter, request.app.state.limit_defaults)
+
+
+def get_me_service(
+    directory: TenantDirectory = Depends(get_directory), scope: TenantScope = Depends(get_scope)
+) -> MeService:
+    return MeService(directory, scope)
+
+
+def get_access_service(scope: TenantScope = Depends(get_scope)) -> AccessService:
+    return AccessService(scope)
+
+
+def get_tenant_service(scope: TenantScope = Depends(get_scope)) -> TenantService:
+    return TenantService(scope)

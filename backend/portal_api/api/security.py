@@ -1,0 +1,43 @@
+"""İstek düzeyi kimlik: çerez → oturum → Principal; CSRF başlığı (docs/03 › Oturum ve CSRF)."""
+from fastapi import Depends, Request
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from portal_api.dependencies import get_access_service, get_session_store
+from portal_api.domain.session import SessionData
+from portal_api.ports import SessionStore
+from portal_api.services.access_service import AccessService
+
+SESSION_COOKIE = "hisar_session"
+CSRF_HEADER = "x-hisar-csrf"
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+async def require_csrf(request: Request) -> None:
+    """Çapraz kaynak bu başlığı ön kontrolsüz gönderemez; SameSite=Lax ile birlikte yeterli."""
+    if request.method not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
+        raise AppError("csrf_required", 403, "İstek doğrulama başlığı eksik")
+
+
+def session_id(request: Request) -> str | None:
+    return request.cookies.get(SESSION_COOKIE)
+
+
+async def current_session(request: Request, store: SessionStore = Depends(get_session_store)) -> SessionData:
+    sid = session_id(request)
+    data = await store.get(sid) if sid else None
+    if data is None:
+        raise AppError("not_authenticated", 401, "Giriş yapman gerekiyor")
+    return data
+
+
+async def current_principal(
+    session: SessionData = Depends(current_session),
+    access: AccessService = Depends(get_access_service),
+) -> Principal:
+    return await access.principal(session)
+
+
+def client_ip(request: Request) -> str:
+    # Ters proxy arkasında uvicorn --proxy-headers ile gerçek IP gelir (1.9, 08-dagitim)
+    return request.client.host if request.client else "unknown"

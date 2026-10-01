@@ -82,10 +82,10 @@ Kural `tests/test_architecture.py` ile otomatik denetlenir.
 |---|---|---|
 | **Repository** | İnce: tablo başına yalnızca gereken sorgular. Genel `BaseRepository<T>` yok. Her sorgu `tenant_id` filtreli (RLS'e ek ikinci hat) | 1.1 — portal_api |
 | **Strategy (kayıt defteri)** | Sınıf hiyerarşisi değil, `anahtar → uygulama` eşlemesi. Yeni tür = yeni kayıt | Model yönlendirme (0.3), araçlar (1.5), ayrıştırıcılar (1.3) |
-| **Principal + doğrulayıcılar** | `hisar_core.identity.Principal` (tenant_id, actor, subject, groups, request_id). Giriş kaynağı başına bir doğrulayıcı (oturum / API anahtarı / servis) — Strategy. Alt katmanlar yalnızca Principal görür. Kimlik bilgisi (müşteri anahtarı) Principal'a girmez, ayrı taşınır | 1.1 — ikinci kimlik kaynağı (Keycloak) |
+| **Principal + doğrulayıcılar** | `hisar_core.identity.Principal` (tenant_id, actor, subject, role, groups; `require_role`). Giriş kaynağı başına bir doğrulayıcı (oturum / API anahtarı / servis) — Strategy. Alt katmanlar yalnızca Principal görür. Kimlik bilgisi Principal'a girmez: agent-service'in `CallerKey`'i müşteri anahtarını ayrıca taşır çünkü aşağıya geçirmek zorunda (ADR-009). `request_id` kimlik değil istek meta verisidir, Principal'da yok | 1.1 — portal_api (Keycloak oturumu) |
 | **Idempotency** | Dış sistemde kaynak yaratan POST'larda `Idempotency-Key` + RLS'li `idempotency_keys` tablosu (tenant_id, key, istek özeti, yanıt, süre). Kuyruk işlerinde deterministik iş kimliği (`document_id:version`). Dış kaynakta "ara, yoksa oluştur" | 1.1 `POST /api-keys`; 1.3 yükleme, indeksleme |
 | **Saga-lite (süreç yöneticisi)** | Durum alanı + idempotent adımlar + Arq yeniden denemesi + takılı kayıtları toplayan süpürücü iş. Telafi adımı yalnızca gerçekten gereken yerde. Çatı yok | 1.1 kiracı oluşturma (DB + Keycloak org + LiteLLM team); 1.3 doküman yaşam döngüsü, silme |
-| **Unit of Work** | `hisar_core.db.tenant_session` zaten UoW (tek işlem + kiracı bağlamı). Ayrı soyutlama yazılmaz | Var |
+| **Unit of Work** | `hisar_core.db.tenant_session` tek işlem + kiracı bağlamıdır. Servis birden fazla repository'yi aynı işlemde kullanıyorsa port olarak `TenantScope(tenant_id) → TenantUnitOfWork` (örnek: `portal_api/repositories/uow.py`) | 1.1 — portal_api |
 
 **Kullanılmayanlar:**
 
