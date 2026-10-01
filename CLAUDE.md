@@ -55,7 +55,7 @@ Kullanılmayacaklar ve nedenleri: `docs/adr/README.md`
 6. **Göç (migration) olmadan şema değişmez.** Alembic kullanılır.
 7. **agent-service müşterinin anahtarını aşağıya geçirir.** Kendi servis
    anahtarını kullanmaz — harcama yanlış yere yazılır (ADR-009).
-8. **Uygulama `llmplat_app` rolüyle bağlanır**, tablo sahibi değildir. Sahip
+8. **Uygulama `hisar_app` rolüyle bağlanır**, tablo sahibi değildir. Sahip
    rolle bağlanmak RLS'i sessizce devre dışı bırakır (ADR-010).
 9. **Kısıtlar yapılandırmadan gelir**, kod sabitinden değil (`docs/11-kisitlar.md`).
 

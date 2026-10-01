@@ -20,7 +20,7 @@ kaydı, veri silme davranışı, imzalama, dış erişim sınırları.
 - Konnektör imzalama ve SBOM
 
 ## Değişmez kurallar
-1. **Uygulama `llmplat_app` rolüyle bağlanır**, tablo sahibi değildir.
+1. **Uygulama `hisar_app` rolüyle bağlanır**, tablo sahibi değildir.
    CI'da `tenant_id`'siz SELECT sıfır satır dönmeli.
 2. **Her kiracı tablosunda `FORCE ROW LEVEL SECURITY`.**
 3. **Yetkisiz erişim 404 döner**, 403 değil — kaynağın varlığını sızdırmaz.

@@ -90,9 +90,9 @@ Roller `infra/postgres/init/00-roles.sh` ile ilk açılışta oluşturulur; tabl
 yetkileri `ALTER DEFAULT PRIVILEGES` ile owner'ın oluşturduğu her tabloya otomatik verilir:
 
 ```sql
-CREATE ROLE llmplat_owner LOGIN;   -- yalnızca Alembic
-CREATE ROLE llmplat_app   LOGIN NOBYPASSRLS;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO llmplat_app;
+CREATE ROLE hisar_owner LOGIN;   -- yalnızca Alembic
+CREATE ROLE hisar_app   LOGIN NOBYPASSRLS;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hisar_app;
 ```
 
 **2. Politika ve FORCE:**
@@ -112,7 +112,7 @@ SET LOCAL app.tenant_id = '<uuid>';
 
 `LOCAL` şart — bağlantı havuzunda işlem dışı `SET` bir sonraki isteğe sızar.
 
-**CI testi:** `llmplat_app` ile bağlan, `app.tenant_id` ayarlamadan `SELECT`
+**CI testi:** `hisar_app` ile bağlan, `app.tenant_id` ayarlamadan `SELECT`
 çalıştır. Sıfır satır dönmeli. Satır dönerse RLS kurulu değildir.
 
 ## Asistan ve araç tabloları
@@ -158,7 +158,7 @@ CREATE TABLE audit_log (
   detail      jsonb,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
-REVOKE UPDATE, DELETE ON audit_log FROM llmplat_app;
+REVOKE UPDATE, DELETE ON audit_log FROM hisar_app;
 ```
 
 Yalnızca ekleme. Langfuse denetim sistemi DEĞİLDİR — kayıtları silinebilir,

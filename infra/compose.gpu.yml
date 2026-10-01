@@ -43,7 +43,7 @@
 # litellm/config.vllm.yaml içinde api_base değiştirilir. Uygulama kodu değişmez.
 # =============================================================================
 
-# name: llmplat-gpu
+# name: hisar-gpu
 #
 # x-vllm: &vllm
 #   image: vllm/vllm-openai:v0.11.0

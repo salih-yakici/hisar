@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJECT_NAME:-llmplat}
+name: ${COMPOSE_PROJECT_NAME:-hisar}
 
 x-restart: &restart
   restart: unless-stopped
@@ -34,9 +34,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       # 00-roles.sh (ADR-010) tarafından okunur
-      LLMPLAT_OWNER_PASSWORD: ${LLMPLAT_OWNER_PASSWORD}
-      LLMPLAT_APP_PASSWORD: ${LLMPLAT_APP_PASSWORD}
-      LLMPLAT_RO_PASSWORD: ${LLMPLAT_RO_PASSWORD}
+      HISAR_OWNER_PASSWORD: ${HISAR_OWNER_PASSWORD}
+      HISAR_APP_PASSWORD: ${HISAR_APP_PASSWORD}
+      HISAR_RO_PASSWORD: ${HISAR_RO_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

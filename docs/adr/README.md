@@ -190,9 +190,9 @@ politikalar hiç uygulanmaz — testler geçer, sızıntı sessizce mümkün olu
 
 | Rol | Yetki | Kullanım |
 |---|---|---|
-| `llmplat_owner` | Tablo sahibi, DDL | Yalnızca Alembic göçleri |
-| `llmplat_app` | DML, `NOBYPASSRLS`, sahip DEĞİL | Uygulama bağlantısı |
-| `llmplat_ro` | SELECT | Raporlama, hata ayıklama |
+| `hisar_owner` | Tablo sahibi, DDL | Yalnızca Alembic göçleri |
+| `hisar_app` | DML, `NOBYPASSRLS`, sahip DEĞİL | Uygulama bağlantısı |
+| `hisar_ro` | SELECT | Raporlama, hata ayıklama |
 
 Her kiracı tablosunda ayrıca:
 ```sql
@@ -200,7 +200,7 @@ ALTER TABLE <tablo> FORCE ROW LEVEL SECURITY;
 ```
 `FORCE` olmadan sahip rol politikayı atlamaya devam eder.
 
-**Doğrulama.** CI'da bir test: `llmplat_app` ile bağlan, `app.tenant_id`
+**Doğrulama.** CI'da bir test: `hisar_app` ile bağlan, `app.tenant_id`
 ayarlamadan `SELECT` çalıştır, sıfır satır dönmeli. Dönerse RLS kurulu değildir.
 
 ---
