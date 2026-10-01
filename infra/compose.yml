@@ -16,7 +16,7 @@ x-langfuse-env: &langfuse-env
   CLICKHOUSE_USER: clickhouse
   CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
   CLICKHOUSE_CLUSTER_ENABLED: "false"
-  REDIS_CONNECTION_STRING: redis://redis:6379
+  REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD}@redis-langfuse:6379
   LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
   LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
@@ -58,14 +58,28 @@ services:
       interval: 10s
       retries: 10
 
+  # Platform Redis'i: oturum, giriş durumu, hız sınırı (ileride Arq). ACL ile servis başına
+  # kullanıcı (security Z6); varsayılan kullanıcı kapalı. Langfuse burada DEĞİL (redis-langfuse).
   redis:
     <<: *restart
     image: redis:7-alpine
-    command: redis-server --save 60 1 --appendonly yes
+    environment:
+      REDIS_PORTAL_PASSWORD: ${REDIS_PORTAL_PASSWORD}
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --save 60 1 --appendonly yes
+        --user default off
+        --user health on nopass -@all +ping
+        --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
+        --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*"
+        -@all +@string +@keyspace +@transaction +@connection -@dangerous
     volumes: [redisdata:/data]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "--no-auth-warning", "--user", "health", "--pass", "x", "ping"]
       interval: 10s
 
   minio:
@@ -180,6 +194,20 @@ services:
       interval: 10s
       retries: 10
 
+  # Langfuse'un kuyruğu kendi Redis'inde: ACL veritabanı numarasıyla ayrım yapamaz ve
+  # anahtar deseninde dışlama yok; platform oturumlarına erişememesi için ayrı örnek (Z6).
+  redis-langfuse:
+    <<: *restart
+    profiles: [observability]
+    image: redis:7-alpine
+    environment:
+      LANGFUSE_REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${LANGFUSE_REDIS_PASSWORD}\""]
+    volumes: [langfuseredisdata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${LANGFUSE_REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+
   langfuse-worker:
     <<: *restart
     profiles: [observability]
@@ -187,7 +215,7 @@ services:
     depends_on: &langfuse-deps
       postgres: {condition: service_healthy}
       clickhouse: {condition: service_healthy}
-      redis: {condition: service_healthy}
+      redis-langfuse: {condition: service_healthy}
       minio-init: {condition: service_completed_successfully}
     environment: *langfuse-env
 
@@ -237,6 +265,7 @@ services:
 volumes:
   pgdata:
   redisdata:
+  langfuseredisdata:
   miniodata:
   chdata:
   promdata:

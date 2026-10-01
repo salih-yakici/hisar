@@ -89,6 +89,9 @@ geliştirici aracında birikir; KVKK açısından veri işleyen konumuna girilir
 **Not.** Langfuse'ün self-hosted mimarisi Postgres yanında ClickHouse, Redis ve
 S3 uyumlu depolama ister. Bunlar seçilen bileşenler değil, Langfuse'ün bagajı.
 
+**Langfuse kendi Redis örneğinde** (`redis-langfuse`): platform Redis'indeki
+oturumlara erişemesin diye (security Z6).
+
 **Langfuse denetim sistemi DEĞİLDİR.** Kayıtları silinebilir. Müşteriye gösterilecek
 denetim izi ayrı append-only tabloda tutulur.
 

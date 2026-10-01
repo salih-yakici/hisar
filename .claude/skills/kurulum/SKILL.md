@@ -29,9 +29,9 @@ infra/
 
 | Profil | İçerik | Ne zaman |
 |---|---|---|
-| (varsayılan) | postgres, redis, minio (+ minio-init), litellm, keycloak | Her zaman |
+| (varsayılan) | postgres, redis (ACL), minio (+ minio-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
-| `observability` | langfuse, langfuse-worker, clickhouse, prometheus, grafana | İzleme gerektiğinde |
+| `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse, prometheus, grafana | İzleme gerektiğinde |
 | `demo` | open-webui | Demo gösterimi |
 
 ```bash
@@ -125,6 +125,22 @@ make nuke      # clean + yerel imajları sil
 
 `make clean` geri alınamaz. Önce `make backup` çalıştır.
 
+## Redis kullanıcıları (security Z6)
+
+Platform Redis'inde varsayılan kullanıcı kapalı. Her servisin kendi ACL kullanıcısı
+var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
+
+| Kullanıcı | Anahtarlar | Kim |
+|---|---|---|
+| `portal` | `sess:*` `login:*` `rl:*` | portal-api |
+| `health` | — (yalnızca PING) | sağlık kontrolü |
+| `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
+
+Yeni servis Redis kullanacaksa (Arq, 1.3): `compose.yml` redis komutuna kendi
+`--user` satırı + `.env.example`'a parolası; `-@dangerous` korunur. Langfuse ayrı
+örnekte (`redis-langfuse`): ACL veritabanı numarasıyla ayrım yapamaz, anahtar
+deseninde dışlama yoktur.
+
 ## Yeni servis ekleme
 
 1. `compose.yml`'e servis bloğu ekle
@@ -148,6 +164,7 @@ erken başlatır.
 | vLLM sürekli yeniden başlıyor | `start_period` kısa; model yükleme dakikalar sürer |
 | vLLM çöküyor | `ipc: host` eksik |
 | Langfuse açılmıyor | ClickHouse hazır değil; `depends_on` ve sağlık kontrolü |
+| `NOAUTH` / `NOPERM` Redis hatası | ACL: servis kendi kullanıcısıyla mı bağlanıyor (`REDIS_URL=redis://portal:...`), anahtar öneki izinli mi |
 | Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
