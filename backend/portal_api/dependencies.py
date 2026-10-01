@@ -1,7 +1,7 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
 from fastapi import Depends, Request
 
-from hisar_core.config import get_settings
+from portal_api.config import get_portal_settings
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.ports import (
@@ -22,11 +22,11 @@ from portal_api.services.tenant_service import TenantService
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
-    s = get_settings()
+    s = get_portal_settings()
     return KeycloakOIDC(
         request.app.state.http,
         public_url=s.keycloak_public_url,
-        internal_url=s.keycloak_internal_url or s.keycloak_public_url,
+        internal_url=s.keycloak_backchannel_url,
         realm=s.keycloak_realm,
         client_id=s.kc_portal_client_id,
         client_secret=s.kc_portal_client_secret or "",
@@ -36,11 +36,11 @@ def get_identity_provider(request: Request) -> IdentityProvider:
 
 
 def get_session_store(request: Request) -> SessionStore:
-    return RedisSessionStore(request.app.state.redis, get_settings().session_ttl_s)
+    return RedisSessionStore(request.app.state.redis, get_portal_settings().session_ttl_s)
 
 
 def get_login_state_store(request: Request) -> LoginStateStore:
-    return RedisLoginStateStore(request.app.state.redis, get_settings().login_state_ttl_s)
+    return RedisLoginStateStore(request.app.state.redis, get_portal_settings().login_state_ttl_s)
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:

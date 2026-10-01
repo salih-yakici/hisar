@@ -10,9 +10,10 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 from dotenv import dotenv_values
 
-from hisar_core.config import _ENV_FILE, get_settings
+from hisar_core.config import ENV_FILE
+from portal_api.config import get_ops_settings as get_settings
 
-ENV = dotenv_values(_ENV_FILE)
+ENV = dotenv_values(ENV_FILE)
 KC = get_settings().keycloak_public_url
 REALM_ADMIN = f"{KC}/admin/realms/{get_settings().keycloak_realm}"
 

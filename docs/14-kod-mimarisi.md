@@ -16,6 +16,7 @@ backend/
                            (config, db, errors, kimlik, http istemci fabrikası)
   <servis>/                agent_service, portal_api, rag_service, ingest_worker
     main.py                Yalnızca uygulama fabrikası: lifespan + router kaydı
+    config.py              Servisin ayar sınıfı: YALNIZCA ihtiyaç duyduğu alanlar (sır ayrımı)
     dependencies.py        Bağlama: hangi port'a hangi adaptör. Somut sınıfları bilen TEK yer
     api/                   Router'lar (ince) + schemas.py (Pydantic istek/yanıt)
     services/              Kullanım senaryoları

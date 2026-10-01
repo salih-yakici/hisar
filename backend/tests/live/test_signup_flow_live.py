@@ -10,7 +10,7 @@ import secrets
 import httpx
 import pytest
 
-from hisar_core.config import get_settings
+from portal_api.config import get_ops_settings as get_settings
 from hisar_core.db import make_engine
 from portal_api.cli import build_provisioning
 from portal_api.main import create_app

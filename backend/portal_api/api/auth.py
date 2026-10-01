@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from hisar_core.config import get_settings
+from portal_api.config import get_portal_settings
 from hisar_core.errors import AppError
 from portal_api.api.schemas import LogoutOut, MeOut, SignupOut, TenantOut
 from portal_api.api.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/auth")
 
 def _to_idp(start: LoginStart) -> RedirectResponse:
     """Keycloak'a yönlendir ve girişi bu tarayıcıya bağla (yalnızca callback yoluna gönderilir)."""
-    s = get_settings()
+    s = get_portal_settings()
     response = RedirectResponse(start.authorize_url, 302)
     response.set_cookie(
         LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
@@ -46,7 +46,7 @@ async def callback(
     sid, next_path = await auth.complete_login(
         code, state, request.cookies.get(LOGIN_COOKIE), client_ip(request), previous_session=session_id(request),
     )
-    s = get_settings()
+    s = get_portal_settings()
     response = RedirectResponse(f"{s.portal_url}{next_path}", 302)
     response.set_cookie(
         SESSION_COOKIE, sid, max_age=s.session_ttl_s, httponly=True,

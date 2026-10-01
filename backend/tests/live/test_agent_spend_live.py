@@ -22,9 +22,9 @@ pytestmark = pytest.mark.live
 def _master_key() -> str:
     from dotenv import dotenv_values  # pydantic-settings bağımlılığı
 
-    from hisar_core.config import _ENV_FILE
+    from hisar_core.config import ENV_FILE
 
-    return os.environ.get("LITELLM_MASTER_KEY") or dotenv_values(_ENV_FILE).get("LITELLM_MASTER_KEY", "")
+    return os.environ.get("LITELLM_MASTER_KEY") or dotenv_values(ENV_FILE).get("LITELLM_MASTER_KEY", "")
 
 
 @pytest.fixture

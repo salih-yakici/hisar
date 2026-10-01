@@ -1,0 +1,55 @@
+from functools import lru_cache
+
+from hisar_core.config import CoreSettings
+
+
+class PortalSettings(CoreSettings):
+    """portal-api web süreci."""
+
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Keycloak (ADR-013). public: tarayıcının gördüğü adres ve token issuer'ı;
+    # internal: servisin arka kanaldan eriştiği adres (konteynerde farklı olur).
+    keycloak_public_url: str = "http://localhost:8180"
+    keycloak_internal_url: str | None = None
+    keycloak_realm: str = "hisar"
+    kc_portal_client_id: str = "hisar-portal"
+    kc_portal_client_secret: str | None = None
+
+    # LiteLLM yönetimi (05-litellm-gateway kural 3: master key YALNIZCA portal-api).
+    litellm_master_key: str | None = None
+
+    # Oturum (docs/03 › Oturum ve CSRF)
+    portal_url: str = "http://localhost:5173"
+    portal_api_url: str = "http://localhost:8100"
+    session_ttl_s: int = 8 * 3600
+    login_state_ttl_s: int = 600
+    session_cookie_secure: bool = False   # sunucuda true (TLS arkasında)
+
+    @property
+    def keycloak_backchannel_url(self) -> str:
+        return self.keycloak_internal_url or self.keycloak_public_url
+
+
+class OpsSettings(PortalSettings):
+    """Operatör aracı (python -m portal_api.cli). Web süreci bu alanları YÜKLEMEZ."""
+
+    # hisar-admin servis hesabı: manage-realm (ADR-013 bilinen risk, security Z11)
+    kc_admin_client_id: str = "hisar-admin"
+    kc_admin_client_secret: str | None = None
+    # Kiracılar arası dizini salt okunur rolle okur (ADR-014)
+    ops_database_url: str | None = None
+    # Onay bildirimi (ADR-014 madde 8). Yerelde Mailpit.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "Hisar <noreply@hisar.local>"
+
+
+@lru_cache
+def get_portal_settings() -> PortalSettings:
+    return PortalSettings()
+
+
+@lru_cache
+def get_ops_settings() -> OpsSettings:
+    return OpsSettings()

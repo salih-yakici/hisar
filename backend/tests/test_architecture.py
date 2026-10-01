@@ -74,3 +74,38 @@ def test_no_junk_modules():
     junk = [str(p.relative_to(BACKEND)) for p in BACKEND.rglob("*.py")
             if p.name in JUNK_NAMES and ".venv" not in p.parts]
     assert junk == []
+
+
+# --- Sır ayrımı (security Z4): sır, kendisine ihtiyaç duyan sürecin dışında yüklenmez ---
+
+_SECRETS_FORBIDDEN_IN_AGENT = {"litellm_master_key", "kc_portal_client_secret", "kc_admin_client_secret",
+                               "ops_database_url", "redis_url"}
+_SECRETS_FORBIDDEN_IN_PORTAL_WEB = {"kc_admin_client_secret", "ops_database_url"}
+
+
+def test_agent_settings_have_no_foreign_secrets():
+    from agent_service.config import AgentSettings
+
+    assert _SECRETS_FORBIDDEN_IN_AGENT.isdisjoint(AgentSettings.model_fields)
+
+
+def test_agent_settings_ignore_secrets_present_in_env(monkeypatch):
+    """Ortak .env'de / ortamda dursa bile agent-service onları taşımaz."""
+    from agent_service.config import AgentSettings
+
+    monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gizli")
+    monkeypatch.setenv("KC_ADMIN_CLIENT_SECRET", "gizli")
+    loaded = AgentSettings().model_dump()
+    assert "sk-gizli" not in str(loaded) and "gizli" not in str(loaded)
+
+
+def test_portal_web_settings_have_no_ops_secrets():
+    from portal_api.config import PortalSettings
+
+    assert _SECRETS_FORBIDDEN_IN_PORTAL_WEB.isdisjoint(PortalSettings.model_fields)
+
+
+def test_only_operator_cli_loads_ops_settings():
+    users = [str(f.relative_to(BACKEND)) for f in _files("portal_api")
+             if f.name not in ("config.py", "cli.py") and "get_ops_settings" in f.read_text()]
+    assert users == []

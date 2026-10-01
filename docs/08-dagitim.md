@@ -90,6 +90,24 @@ yönetim API'si veya yeni dosya + bakım penceresiyle.
 
 Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-webui.
 
+### Sırlar — servis başına (security Z4)
+
+Ortak `env_file` kullanılmaz; her servise yalnızca kendi değişkenleri
+`environment:` ile verilir. Kodda da her servisin ayar sınıfı yalnızca kendi
+alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` denetler.
+
+| Sır | portal-api | agent-service | operatör aracı | Diğer |
+|---|---|---|---|---|
+| `LITELLM_MASTER_KEY` | ✅ | ❌ | ✅ | litellm |
+| `KC_PORTAL_CLIENT_SECRET` | ✅ | ❌ | — | keycloak |
+| `KC_ADMIN_CLIENT_SECRET` | ❌ (1.1.4'te yeniden değerlendirilir) | ❌ | ✅ | keycloak |
+| `OPS_DATABASE_URL` (hisar_ro) | ❌ | ❌ | ✅ | — |
+| `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
+| `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
+
+Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
+veya tek seferlik konteyner) çalışır.
+
 ## Open WebUI konumlandırması
 
 **Varsayılan: tek demo instance.** `demo.sirket.com`, kendi markamızla, satış

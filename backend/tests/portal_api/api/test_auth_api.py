@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from hisar_core.config import get_settings
+from portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
 from portal_api.api.security import SESSION_COOKIE
 from portal_api.domain.tenant import TenantStatus

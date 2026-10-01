@@ -7,7 +7,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core import errors
-from hisar_core.config import get_settings
+from portal_api.config import get_portal_settings
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from portal_api.api import auth, health, signup, tenants
@@ -16,7 +16,7 @@ from portal_api.api.security import require_csrf
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     """`http_transport` yalnızca testlerde sahte Keycloak vermek için."""
-    settings = get_settings()
+    settings = get_portal_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

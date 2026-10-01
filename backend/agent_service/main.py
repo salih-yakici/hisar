@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.api import chat, health
 from hisar_core import errors
-from hisar_core.config import get_settings
+from agent_service.config import get_agent_settings
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     """`transport` yalnızca testlerde sahte LiteLLM vermek için."""
-    settings = get_settings()
+    settings = get_agent_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

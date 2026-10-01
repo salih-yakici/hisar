@@ -16,7 +16,7 @@ import sys
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from hisar_core.config import get_settings
+from portal_api.config import get_ops_settings
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults
@@ -32,12 +32,12 @@ from portal_api.services.provisioning_service import ProvisioningService
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
     """Onay sürecinin bağlaması — CLI ve canlı testler aynı kodu kullanır."""
-    s = get_settings()
+    s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     defaults = load_defaults(s.limits_file)
     return ProvisioningService(
         PgTenantDirectory(sessions), PgTenantScope(sessions, defaults),
-        KeycloakAdmin(http, internal_url=s.keycloak_internal_url or s.keycloak_public_url,
+        KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
@@ -47,7 +47,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
 
 
 async def _run(args: argparse.Namespace) -> int:
-    s = get_settings()
+    s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key and s.kc_admin_client_secret):
         print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)", file=sys.stderr)
         return 2
