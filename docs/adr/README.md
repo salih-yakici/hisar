@@ -272,8 +272,8 @@ kiracılar arası okuma yapan bir istisna gerektirirdi.
 3. Kiracıya özel SSO (AD, Entra ID) organizasyona bağlı IdP olarak eklenir.
 4. portal-api token'ı doğrular, `org` → `tenant_id` çözer ve kendi HttpOnly oturum
    çerezini verir. Tarayıcıya token saklatılmaz.
-5. `users` satırı ilk girişte oluşur (`idp_subject` = token `sub`); `groups`
-   girişte Keycloak'tan senkronlanan önbellektir — doğruluk kaynağı Keycloak.
+5. `users` satırı ilk girişte oluşur (`idp_subject` = token `sub`). Rol ve
+   grupların doğruluk kaynağı `users` tablosudur (ADR-014 notu).
 6. Kiracı çözümü (`idp_org_id` → `tenant_id`) tek amaçlı bir `SECURITY DEFINER`
    fonksiyonla yapılır; yalnızca id döner.
 7. Keycloak konteyneri 1.1'de, onu kullanan ilk işle (portal girişi) birlikte
@@ -293,3 +293,51 @@ API anahtarları (LiteLLM `sk-...`) bu kararın dışında; makine erişimi ADR-
 (ayrı parola/oturum kuralı, ayrı tema) talep ederse kiracı başına realm
 değerlendirilir. Eşleme `tenants.idp_org_id` üzerinden olduğu için geçiş şemayı
 değiştirmez.
+
+---
+
+## ADR-014 — Kendi kendine kayıt + operatör onayı
+
+**Sorun.** Kiracı oluşturma yolu tanımlı değildi. Pilot dönemde aktif kiracı
+sınırı 3 ve hepsi tek GPU'yu paylaşıyor; kimin gireceği kontrolsüz olamaz. Öte
+yandan müşterinin kendi başvurusunu yapabilmesi satış sürecini kısaltır.
+
+**Karar.**
+1. Müşteri Keycloak kayıt sayfasında hesap açar; **e-posta doğrulaması zorunlu**.
+2. Kurumu olmayan doğrulanmış kullanıcı portalda başvuru yapar (`POST /signup`):
+   kiracı `pending_approval` durumunda açılır, başvuran `owner` olarak kaydedilir.
+3. Operatör `make tenant-approve` ile onaylar. Kiracı oluşturma süreci (saga-lite,
+   `docs/14`) çalışır: `provisioning` → Keycloak organizasyonu + üyelik → LiteLLM
+   takımı → `active`. Her adım "ara, yoksa oluştur"; yarıda kalan `make
+   tenant-resume` ile tamamlanır.
+4. `active_tenants` sınırı onay anında uygulanır; doluysa onay reddedilir,
+   başvuru bekler.
+5. Kötüye kullanım: IP başına `signup_per_hour_per_ip`, kullanıcı başına tek
+   bekleyen başvuru, doğrulanmamış e-postayla başvuru yok.
+6. **Kiracılar arası dizin.** Kiracı RLS altında olduğu için "bu organizasyon
+   hangi kiracı", "bu kullanıcının bekleyen başvurusu var mı", "kaç aktif kiracı
+   var" sorularına uygulama rolü cevap veremez. `tenant_directory` tablosu
+   `tenants` üzerindeki tetikleyiciyle beslenen bir izdüşümdür; RLS'siz ama
+   `hisar_app` doğrudan okuyamaz. Uygulama yalnızca tek amaçlı `SECURITY DEFINER`
+   fonksiyonlarla tek değer sorar. (ADR-013 madde 6'daki fonksiyonun tenants
+   üzerinde çalışamamasının sebebi: `FORCE` sahibi de RLS'e tabi kılar.)
+7. Yerel geliştirmede e-posta **Mailpit**'e düşer (`dev` profili, yalnızca
+   yerel). Üretimde kurumun SMTP sunucusu; akış aynı.
+
+**Reddedilenler.**
+- **Tam otomatik kayıt** — kapasite ve müşteri seçimi kontrolü kaybolur.
+- **Yalnızca operatör oluşturur** — müşteri beklemede kalır, satış süreci uzar.
+- **Kiracılar arası okumada `BYPASSRLS` rolü** — tek hatalı sorgu tüm kiracıları
+  açar; dizin + dar fonksiyon, sızabilecek veriyi id/slug/durumla sınırlar.
+
+**Geri dönüş koşulu.** Kapasite kısıtı kalktığında (ikinci GPU, `active_tenants`
+≥ 20) ve 10+ başvuru sorunsuz onaylandığında, kurumsal alan adı + otomatik onay
+değerlendirilir.
+
+### ADR-013 notu (gruplar)
+
+Keycloak gruplar realm genelinde olduğundan kiracı başına grup yönetimi orada
+karmaşıklaşır. **Rol ve grupların doğruluk kaynağı `users` tablosudur**; portal
+"grup ata" ekranı buraya yazar. Kurumsal IdP'den grup eşlemesi, SSO isteyen ilk
+müşteriyle birlikte gelir.
+

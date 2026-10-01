@@ -6,7 +6,7 @@ Tüm servisler FastAPI. OpenAPI şeması `/docs` altında otomatik üretilir.
 
 | İstemci | Yöntem |
 |---|---|
-| Portal kullanıcısı | Keycloak OIDC (ADR-013) → portal-api oturum çerezi (HttpOnly, SameSite=Lax) |
+| Portal kullanıcısı | Keycloak OIDC (ADR-013) → portal-api oturum çerezi (ayrıntı: portal-api › Oturum) |
 | Müşteri uygulaması | `Authorization: Bearer sk-...` (LiteLLM sanal anahtarı) |
 | Servisler arası | Dahili ağ + paylaşımlı sır başlığı |
 
@@ -15,19 +15,65 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 
 ## portal-api (8100)
 
+### Oturum ve CSRF
+
+- Oturum Redis'te; tarayıcıda yalnızca opak kimlik: `hisar_session` çerezi
+  (HttpOnly, SameSite=Lax, üretimde Secure). Token tarayıcıya verilmez.
+- Oturum içeriği: `subject`, `email`, `email_verified`, `tenant_id | null`. Rol ve
+  gruplar her istekte `users` tablosundan okunur (anında geri alınabilsin).
+- GET dışındaki her istek `X-Hisar-CSRF: 1` başlığı ister; yoksa `csrf_required`
+  (403). Çapraz kaynak bu başlığı ön kontrolsüz gönderemez.
+- Kiracısı olmayan oturum yalnızca `/auth/*` ve `/signup` uçlarını kullanabilir.
+
+### Kimlik (Keycloak OIDC — ADR-013)
+
 ```
-GET    /auth/login                      → Keycloak'a yönlendirme (PKCE)
-GET    /auth/callback                   → token doğrula, org → kiracı, oturum çerezi
-POST   /auth/logout
+GET  /auth/login?next=/yol      → 302 Keycloak (authorization code + PKCE, state, nonce)
+GET  /auth/register             → 302 Keycloak kayıt sayfası (prompt=create)
+GET  /auth/callback             → kod takası, ID token doğrulama, oturum, 302 next
+POST /auth/logout               → oturumu sil, 302 Keycloak çıkış
+GET  /auth/me                   → {email, email_verified, tenant|null, role|null, signup|null}
+```
 
-GET    /tenants/me                      → kiracı bilgisi, kota durumu
+`/auth/me` portalın yönlendirme kararı içindir: kiracı yok + başvuru yok →
+başvuru formu; başvuru `pending_approval` → bekleme ekranı; kiracı var → panel.
+
+`next` yalnızca göreli yol kabul eder (açık yönlendirme yok).
+
+### Kayıt (ADR-014)
+
+```
+POST /signup   {company_name, slug}  → 201 {tenant_id, slug, status: "pending_approval"}
+GET  /signup                         → kendi başvurunun durumu | 404
+```
+
+`slug`: `^[a-z][a-z0-9-]{2,30}$`. Başvuran `owner` olur.
+
+### Kiracı, kullanıcı, anahtar
+
+```
+GET    /tenants/me                      → {id, name, slug, status, limits}
+
 GET    /users                           → kiracının kullanıcıları
-POST   /users                           → kullanıcı ekle (admin)
+POST   /users      {email, role, groups}     (admin) → Keycloak daveti e-postayla
+PATCH  /users/{id} {role?, groups?}          (admin)
 
-GET    /api-keys                        → LiteLLM'den listeler
-POST   /api-keys                        → {name, budget} → {key}  (bir kez gösterilir)
-DELETE /api-keys/{id}
+GET    /api-keys                        → LiteLLM'den (takım = kiracı), maskeli
+POST   /api-keys   {name, max_budget?, rpm_limit?}  (admin) → {id, key, ...}  anahtar bir kez
+DELETE /api-keys/{id}                        (admin)
+```
 
+- `POST /api-keys` `Idempotency-Key` başlığını kabul eder (24 saat). Tekrar
+  edilen istek yeni anahtar üretmez; **ilk yanıt gizli anahtar olmadan** döner
+  (`key: null, replayed: true`) — anahtar hiçbir yerde saklanmaz. Aynı anahtarla
+  farklı gövde → `idempotency_key_reused` (422).
+- Anahtarlar kiracının LiteLLM takımına bağlanır, `metadata.tenant_id` taşır.
+- Rol: `owner` ve `admin` yazar; `member` okur. Kendi kiracısında yetki yetersiz →
+  403; başka kiracının kaynağı → 404.
+
+### Devamı (1.3+)
+
+```
 GET    /collections
 POST   /collections                     → {name, description, allowed_groups}
 DELETE /collections/{id}
@@ -42,6 +88,28 @@ POST   /assistants                      → {from_template?, definition}
 GET    /assistants
 PUT    /assistants/{id}
 ```
+
+### portal-api hata kodları
+
+| Kod | HTTP | Ne zaman |
+|---|---|---|
+| `not_authenticated` | 401 | Oturum yok veya süresi dolmuş |
+| `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
+| `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
+| `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda) |
+| `forbidden` | 403 | Rol yetersiz (kendi kiracısında) |
+| `not_found` | 404 | Kaynak yok **veya başka kiracının** |
+| `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
+| `email_not_verified` | 403 | Doğrulanmamış e-postayla başvuru |
+| `already_member` | 409 | Kiracısı olan kullanıcı başvuru yapıyor |
+| `signup_pending` | 409 | Bekleyen başvurusu var |
+| `slug_taken` | 409 | Kısa ad kullanımda |
+| `user_exists` | 409 | E-posta bu kiracıda kayıtlı |
+| `idempotency_key_reused` | 422 | Aynı anahtar, farklı istek gövdesi |
+| `validation_error` | 422 | Gövde şemaya uymuyor |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar) |
+| `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
+| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
 
 ## rag-service (8200)
 
@@ -119,6 +187,7 @@ POST /v1/chat/completions   → OpenAI uyumlu
 | `missing_api_key` | 401 | `Authorization: Bearer sk-...` yok |
 | `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
 | `key_not_bound_to_tenant` | 403 | Anahtarın `metadata.tenant_id` alanı yok/geçersiz |
+| `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `quota_exceeded` | 429 | LiteLLM bütçe veya hız sınırı (429) |

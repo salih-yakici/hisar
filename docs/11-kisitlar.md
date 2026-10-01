@@ -48,7 +48,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `search_per_minute` | tenant | 60 | rag-service | 1.4 |
 | `agent_calls_per_minute` | tenant | 30 | agent-service | 1.5 |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
-| `login_per_minute_per_ip` | global | 10 | portal-api | 1.1 |
+| `login_per_minute_per_ip` | global | 10 | portal-api `/auth/login`, `/auth/callback` | 1.1 |
+| `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 
 Araç yetkisi (kaynak `builtin`, yazma kapalı) sayısal kısıt değildir; ADR-007
 otonomi kademesine tabidir, bu tabloda yer almaz.
@@ -121,6 +122,7 @@ Açılması ADR-007'deki otonomi kademesine tabidir.
 | Ajan çağrısı | 30 / dakika / kiracı |
 | Anahtar oluşturma | 10 / gün / kiracı |
 | Portal girişi | 10 / dakika / IP |
+| Kiracı başvurusu | 5 / saat / IP |
 
 LiteLLM anahtar bazında `rpm_limit` ve `tpm_limit` ayrıca uygular.
 

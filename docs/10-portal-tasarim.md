@@ -41,6 +41,19 @@ Altında son 30 günlük kullanım grafiği (Recharts) ve son aktivite listesi.
 
 Veri kaynağı: LiteLLM `/spend/logs`, kendi `documents` ve `collections` tablolarımız.
 
+### Kayıt ve başvuru (ADR-014)
+
+Giriş ve kayıt Keycloak sayfalarında (portal parola formu göstermez).
+Portal `/auth/me` cevabına göre yönlendirir:
+
+| Durum | Ekran |
+|---|---|
+| E-posta doğrulanmamış | "E-postanı doğrula" + yeniden gönder bağlantısı (Keycloak) |
+| Kiracı yok, başvuru yok | **Başvuru formu:** kurum adı, kısa ad (canlı biçim kontrolü), bir cümle "ne olacak" açıklaması |
+| `pending_approval` | **Bekleme ekranı:** "Başvurun inceleniyor, onaylanınca e-posta alacaksın"; tahmini süre; çıkış |
+| `rejected` | Nazik ret + iletişim bağlantısı |
+| Kiracı `active` | Panel; ilk girişse onboarding sihirbazı |
+
 ### Onboarding sihirbazı
 İlk girişte üç adım, atlanabilir ama tamamlama oranı takip edilir:
 

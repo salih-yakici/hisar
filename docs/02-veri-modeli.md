@@ -12,8 +12,11 @@ CREATE TABLE tenants (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name          text NOT NULL,
   slug          text UNIQUE NOT NULL,
-  status        text NOT NULL DEFAULT 'active',
+  status        text NOT NULL DEFAULT 'pending_approval',
+                -- pending_approval | provisioning | active | suspended | rejected (ADR-014)
   idp_org_id    text UNIQUE,                    -- Keycloak Organization id (ADR-013)
+  litellm_team_id text UNIQUE,                  -- kiracının LiteLLM takımı (bütçe, anahtarlar)
+  requested_by  text,                           -- başvuranın Keycloak `sub`'ı
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -73,7 +76,32 @@ CREATE TABLE chunks (
 
 `heading_path` kritik: "madde 7.3 hangi bölümde" bilgisi cevabın doğruluğunu belirler.
 
-Parola tutulmaz — kimlik Keycloak'ta, `users` satırı ilk girişte oluşur (ADR-013).
+Parola tutulmaz — kimlik Keycloak'ta (ADR-013). `users.role` ve `users.groups`
+doğruluk kaynağıdır; Keycloak yalnızca kimliği doğrular (ADR-014 notu).
+
+## Kiracılar arası dizin (ADR-014)
+
+```sql
+CREATE TABLE tenant_directory (          -- RLS YOK; hisar_app doğrudan okuyamaz
+  tenant_id     uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  slug          text UNIQUE NOT NULL,
+  status        text NOT NULL,
+  idp_org_id    text UNIQUE,
+  requested_by  text,
+  created_at    timestamptz NOT NULL
+);
+REVOKE ALL ON tenant_directory FROM hisar_app;   -- hisar_ro: SELECT (operatör aracı)
+```
+
+`tenants` üzerindeki `AFTER INSERT OR UPDATE` tetikleyicisi (SECURITY DEFINER)
+dizini günceller; elle yazılmaz. Uygulama yalnızca şu fonksiyonlarla tek değer
+sorar (hepsi `SECURITY DEFINER`, sahibi `hisar_owner`, `search_path` sabit):
+
+| Fonksiyon | Döner | Kullanan |
+|---|---|---|
+| `tenant_for_org(org_id text)` | `uuid` (yalnızca `active`) | `/auth/callback` |
+| `pending_tenant_for_subject(sub text)` | `(tenant_id, status)` | `/auth/me`, `/signup` |
+| `active_tenant_count()` | `int` | onay (`active_tenants`) |
 
 ## İndeksler
 
@@ -178,6 +206,21 @@ CREATE TABLE limits (
 
 Yalnızca varsayılandan farklı olan kiracı değerleri tutulur; satır yoksa
 `infra/limits.toml` geçerlidir (`docs/11-kisitlar.md`).
+
+## Idempotency
+
+```sql
+CREATE TABLE idempotency_keys (
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  key           text NOT NULL,
+  scope         text NOT NULL,            -- 'api_keys.create'
+  request_hash  text NOT NULL,            -- gövdenin sha256'sı
+  response      jsonb NOT NULL,           -- GİZLİ DEĞER İÇERMEZ (docs/03)
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, scope, key)
+);
+-- RLS + FORCE + politika; 24 saatten eski kayıtlar yok sayılır ve temizlenir
+```
 
 ## Denetim kaydı
 
