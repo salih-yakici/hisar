@@ -13,18 +13,20 @@ CREATE TABLE tenants (
   name          text NOT NULL,
   slug          text UNIQUE NOT NULL,
   status        text NOT NULL DEFAULT 'active',
+  idp_org_id    text UNIQUE,                    -- Keycloak Organization id (ADR-013)
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE users (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  idp_subject   text NOT NULL,                    -- Keycloak token `sub` (ADR-013)
   email         text NOT NULL,
-  password_hash text,
   role          text NOT NULL DEFAULT 'member',   -- owner | admin | member
-  groups        text[] NOT NULL DEFAULT '{}',
+  groups        text[] NOT NULL DEFAULT '{}',     -- girişte Keycloak'tan senkron önbellek
   created_at    timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, email)
+  UNIQUE (tenant_id, email),
+  UNIQUE (tenant_id, idp_subject)
 );
 
 CREATE TABLE collections (
@@ -71,6 +73,8 @@ CREATE TABLE chunks (
 
 `heading_path` kritik: "madde 7.3 hangi bölümde" bilgisi cevabın doğruluğunu belirler.
 
+Parola tutulmaz — kimlik Keycloak'ta, `users` satırı ilk girişte oluşur (ADR-013).
+
 ## İndeksler
 
 ```sql
@@ -95,19 +99,32 @@ CREATE ROLE hisar_app   LOGIN NOBYPASSRLS;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hisar_app;
 ```
 
-**2. Politika ve FORCE:**
+**2. Politika ve FORCE** — her kiracı tablosunda (tenants, users, collections,
+documents, chunks, audit_log):
 
 ```sql
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chunks FORCE ROW LEVEL SECURITY;    -- sahip rol de politikaya tabi
 CREATE POLICY chunks_tenant ON chunks
-  USING (tenant_id = current_setting('app.tenant_id', true)::uuid);
+  USING      (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 ```
+
+- `current_setting(..., true)`: ayar yoksa hata yerine NULL → sıfır satır.
+- `NULLIF(..., '')`: işlem bitince havuzdaki bağlantıda değer NULL değil `''` olur;
+  `''::uuid` hata verir.
+- `WITH CHECK`: başka kiracının `tenant_id`'siyle INSERT/UPDATE reddedilir.
+- `tenants` tablosunda politika `id = ...` üzerindedir.
+
+Kiracı oluşturma ayrı rol gerektirmez: yeni id üretilir, `set_config` ile bağlam
+o id'ye ayarlanır, sonra INSERT — `WITH CHECK` geçer.
 
 **3. İstek başında bağlam:**
 
 ```sql
 SET LOCAL app.tenant_id = '<uuid>';
+-- uygulamada parametreli eşdeğeri (SET bind parametresi almaz):
+SELECT set_config('app.tenant_id', :tenant_id, true);   -- true = LOCAL
 ```
 
 `LOCAL` şart — bağlantı havuzunda işlem dışı `SET` bir sonraki isteğe sızar.
@@ -159,6 +176,7 @@ CREATE TABLE audit_log (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 REVOKE UPDATE, DELETE ON audit_log FROM hisar_app;
+-- ve RLS + FORCE + audit_log_tenant politikası (müşteri yalnızca kendi izini görür)
 ```
 
 Yalnızca ekleme. Langfuse denetim sistemi DEĞİLDİR — kayıtları silinebilir,

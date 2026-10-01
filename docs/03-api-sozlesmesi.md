@@ -6,7 +6,7 @@ Tüm servisler FastAPI. OpenAPI şeması `/docs` altında otomatik üretilir.
 
 | İstemci | Yöntem |
 |---|---|
-| Portal kullanıcısı | Oturum çerezi (HttpOnly, SameSite=Lax) |
+| Portal kullanıcısı | Keycloak OIDC (ADR-013) → portal-api oturum çerezi (HttpOnly, SameSite=Lax) |
 | Müşteri uygulaması | `Authorization: Bearer sk-...` (LiteLLM sanal anahtarı) |
 | Servisler arası | Dahili ağ + paylaşımlı sır başlığı |
 
@@ -16,7 +16,8 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 ## portal-api (8100)
 
 ```
-POST   /auth/login                      → oturum
+GET    /auth/login                      → Keycloak'a yönlendirme (PKCE)
+GET    /auth/callback                   → token doğrula, org → kiracı, oturum çerezi
 POST   /auth/logout
 
 GET    /tenants/me                      → kiracı bilgisi, kota durumu

@@ -63,6 +63,9 @@ tutmak senkron sorunu doğurur ("portalda var, gateway'de yok").
 
 ## ADR-004 — Keycloak Faz 1'de yok
 
+> **Geçersiz kılındı → ADR-013.** Tetikleyici (ikinci kiracı üretimde) Aşama 1.9'da
+> zaten oluşuyor; parola sistemi yazmak atılacak iş olurdu.
+
 **Karar.** Kimlik portal-api içinde; Keycloak ertelendi.
 
 **Gerekçe.** İlk aşamada az sayıda kiracı var ve yetki kiracı seviyesinde.
@@ -248,3 +251,45 @@ değerlendirme veri setleri de birinci günden gerekli. Erteleme tartışması k
 
 **Gevşetme.** Metrik ölçülmeden kısıt artırılmaz; tek seferde iki katından fazla
 artırılmaz; değişiklik denetim kaydına düşer.
+
+---
+
+## ADR-013 — Kimlik: Keycloak, Aşama 1.1'den itibaren
+
+ADR-004'ü geçersiz kılar.
+
+**Sorun.** ADR-004 Keycloak'ı "ikinci kiracı üretime girince" erteliyordu, ama yol
+haritası 1.9'da üç pilot kiracıyı üretime alıyor — tetikleyici Aşama 1 içinde
+oluşuyor. Arada yazılacak parola/oturum sistemi atılacak iş olurdu. Ayrıca RLS'li
+`users` tablosunda kiracısı henüz bilinmeyen kullanıcıyı e-postayla bulmak,
+kiracılar arası okuma yapan bir istisna gerektirirdi.
+
+**Karar.**
+1. Portal girişi ilk günden OIDC (authorization code + PKCE) ile Keycloak üzerinden.
+   **Kendi parola sistemimiz hiçbir aşamada yazılmaz.**
+2. Tek realm (`hisar`); **kiracı = Keycloak Organization**. `tenants.idp_org_id`
+   eşlemeyi tutar.
+3. Kiracıya özel SSO (AD, Entra ID) organizasyona bağlı IdP olarak eklenir.
+4. portal-api token'ı doğrular, `org` → `tenant_id` çözer ve kendi HttpOnly oturum
+   çerezini verir. Tarayıcıya token saklatılmaz.
+5. `users` satırı ilk girişte oluşur (`idp_subject` = token `sub`); `groups`
+   girişte Keycloak'tan senkronlanan önbellektir — doğruluk kaynağı Keycloak.
+6. Kiracı çözümü (`idp_org_id` → `tenant_id`) tek amaçlı bir `SECURITY DEFINER`
+   fonksiyonla yapılır; yalnızca id döner.
+7. Keycloak konteyneri 1.1'de, onu kullanan ilk işle (portal girişi) birlikte
+   compose'a eklenir. Şema 0.2'den itibaren buna göre kuruludur.
+
+API anahtarları (LiteLLM `sk-...`) bu kararın dışında; makine erişimi ADR-003/009.
+
+**Reddedilenler.**
+- **Kendi parola sistemi, sonra geçiş** — atılacak iş; parola sıfırlama, MFA,
+  kilitleme gibi güvenlik yükünü üstlenmek demek.
+- **Kiracı başına realm** — yönetim yükü (her realm ayrı client, ayrı tema, ayrı
+  yükseltme). 3–10 kiracıda Organizations yeterli.
+- **Zitadel / Authentik** — yetenekli ama kurumsal müşteri tarafında Keycloak
+  bilinirliği ve AD/LDAP federasyonu olgunluğu daha yüksek.
+
+**Geri dönüş koşulu.** 50+ kiracı, VEYA bir müşteri realm düzeyinde ayrı politika
+(ayrı parola/oturum kuralı, ayrı tema) talep ederse kiracı başına realm
+değerlendirilir. Eşleme `tenants.idp_org_id` üzerinden olduğu için geçiş şemayı
+değiştirmez.

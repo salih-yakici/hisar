@@ -112,4 +112,4 @@ Uygulama katmanı RLS'e güvenmez, kendi filtresini de uygular. İki savunma hat
 
 ## Kararlar
 
-Niçin pgvector, niçin LangGraph, niçin Keycloak yok: `docs/adr/README.md`
+Niçin pgvector, niçin LangGraph, niçin Keycloak (ADR-013): `docs/adr/README.md`

@@ -60,7 +60,7 @@ ADR-007'deki otonomi kademeleri burada uygulanır. Her adım müşteri bazında.
 
 | Bileşen | Ne zaman |
 |---|---|
-| Keycloak | İkinci kiracı üretimde VEYA kullanıcı bazlı yetki |
+| Keycloak | **1.1** — portal girişiyle birlikte (ADR-013) |
 | Prometheus + Grafana | 1.9 (sunucuya dağıtım) |
 | Reranker | 1.4 (tek GPU'da pay 0,06) |
 | Ayrı `medium` model | İkinci GPU |

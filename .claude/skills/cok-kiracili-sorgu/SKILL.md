@@ -14,15 +14,24 @@ Her kiracı tablosunda:
 
 ```sql
 ALTER TABLE <tablo> ENABLE ROW LEVEL SECURITY;
+ALTER TABLE <tablo> FORCE ROW LEVEL SECURITY;     -- yoksa sahip rol politikayı atlar
 CREATE POLICY <tablo>_tenant ON <tablo>
-  USING (tenant_id = current_setting('app.tenant_id')::uuid);
+  USING      (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 ```
 
-Uygulama her işlemin başında:
+`true` → ayar yoksa NULL (sıfır satır, hata değil). `NULLIF` → havuzda sıfırlanmış
+`''` değeri. Gerekçe: `docs/02-veri-modeli.md`.
+
+Uygulama her işlemin başında (`hisar_core.db.tenant_session` bunu yapar):
 
 ```python
-await session.execute(text("SET LOCAL app.tenant_id = :t"), {"t": str(tenant_id)})
+await session.execute(text("SELECT set_config('app.tenant_id', :t, true)"),
+                      {"t": str(tenant_id)})
 ```
+
+`SET LOCAL` bind parametresi kabul etmez; `set_config(..., true)` onun parametreli
+eşdeğeridir. Değeri f-string ile SQL'e gömmek enjeksiyon açığıdır.
 
 `LOCAL` olmadan değer bağlantıda kalır ve havuzda bir sonraki isteğe sızar.
 Bu tek kelime, sessiz bir veri sızıntısı ile doğru davranış arasındaki fark.
@@ -63,7 +72,7 @@ kısıtlı doküman herkese açılır.
 ## Yeni tablo kontrol listesi
 
 - [ ] `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`
-- [ ] RLS açık + politika
+- [ ] RLS açık + `FORCE` + politika (`USING` ve `WITH CHECK`)
 - [ ] `(tenant_id, ...)` ile başlayan indeks
 - [ ] Çapraz kiracı testi
 
@@ -84,6 +93,8 @@ SQLite'ta RLS yoktur, test yeşil görünür ama hiçbir şey doğrulamaz.
 | Hata | Sonuç |
 |---|---|
 | `SET` yerine `SET LOCAL` kullanmamak | Havuzda sonraki isteğe sızar |
+| `FORCE` unutmak | Sahip rol politikayı atlar; testler yeşil, sızıntı açık |
+| Politikada `WITH CHECK` yok | Başka kiracı adına satır yazılabilir |
 | RLS'e güvenip uygulama filtresi yazmamak | Tek nokta arızası |
 | `user_groups` için varsayılan değer vermek | Kısıtlı doküman açılır |
 | Yetkisiz erişimde 403 dönmek | Kaynağın varlığını doğrular |

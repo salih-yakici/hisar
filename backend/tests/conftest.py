@@ -1,0 +1,138 @@
+"""Test altyapısı: gerçek Postgres (pgvector), üretimle aynı init betikleri.
+
+SQLite veya canlı yerel DB kullanılmaz — RLS ve pgvector ancak gerçek Postgres'te
+doğrulanır, canlı DB'yi testler kirletmez.
+"""
+import secrets
+import subprocess
+import uuid
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from testcontainers.community.postgres import PostgresContainer
+
+from hisar_core.db import make_engine, tenant_session
+
+BACKEND = Path(__file__).resolve().parents[1]
+INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
+
+# tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
+TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log"]
+
+PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro")}
+
+
+@pytest.fixture(scope="session")
+def pg():
+    container = (
+        PostgresContainer(
+            "pgvector/pgvector:pg16",
+            username="hisar",
+            password=PASSWORDS["hisar"],
+            dbname="hisar",
+            driver="asyncpg",
+        )
+        .with_env("HISAR_OWNER_PASSWORD", PASSWORDS["owner"])
+        .with_env("HISAR_APP_PASSWORD", PASSWORDS["app"])
+        .with_env("HISAR_RO_PASSWORD", PASSWORDS["ro"])
+        .with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")
+    )
+    with container:
+        yield container
+
+
+def _url(pg: PostgresContainer, role: str) -> str:
+    user = "hisar" if role == "hisar" else f"hisar_{role}"
+    host, port = pg.get_container_host_ip(), pg.get_exposed_port(5432)
+    return f"postgresql+asyncpg://{user}:{PASSWORDS[role]}@{host}:{port}/hisar"
+
+
+def _alembic(pg: PostgresContainer, *args: str) -> None:
+    subprocess.run(
+        ["uv", "run", "alembic", "-x", f"url={_url(pg, 'owner')}", *args],
+        cwd=BACKEND,
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture(scope="session")
+def migrated(pg):
+    # Her koşuda göçün geri alınabilirliği de doğrulanır: upgrade → downgrade → upgrade
+    _alembic(pg, "upgrade", "head")
+    _alembic(pg, "downgrade", "base")
+    _alembic(pg, "upgrade", "head")
+    return pg
+
+
+@pytest.fixture(scope="session")
+def urls(migrated):
+    return {role: _url(migrated, role) for role in ("owner", "app", "ro")}
+
+
+@pytest.fixture(scope="session")
+async def owner_engine(urls):
+    engine = make_engine(urls["owner"])
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+async def app_engine(urls):
+    engine = make_engine(urls["app"])
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def app_sessions(app_engine):
+    return async_sessionmaker(app_engine, expire_on_commit=False)
+
+
+async def _seed_tenant(sessions, slug: str) -> dict:
+    """Ayrı rol gerekmeden kiracı oluşturma: id önce üretilir, bağlam ona ayarlanır."""
+    ids = {"tenant": uuid.uuid4(), "user": uuid.uuid4(), "collection": uuid.uuid4(), "document": uuid.uuid4()}
+    async with tenant_session(sessions, ids["tenant"]) as s:
+        await s.execute(
+            text("INSERT INTO tenants (id, name, slug, idp_org_id) VALUES (:id, :slug, :slug, :org)"),
+            {"id": ids["tenant"], "slug": slug, "org": f"org-{slug}"},
+        )
+        await s.execute(
+            text("INSERT INTO users (id, tenant_id, idp_subject, email, role) "
+                 "VALUES (:id, :t, :sub, :email, 'owner')"),
+            {"id": ids["user"], "t": ids["tenant"], "sub": f"kc-{slug}", "email": f"admin@{slug}.test"},
+        )
+        await s.execute(
+            text("INSERT INTO collections (id, tenant_id, name) VALUES (:id, :t, 'Sözleşmeler')"),
+            {"id": ids["collection"], "t": ids["tenant"]},
+        )
+        await s.execute(
+            text("INSERT INTO documents (id, tenant_id, collection_id, filename, mime_type, object_key) "
+                 "VALUES (:id, :t, :c, 'a.pdf', 'application/pdf', :key)"),
+            {"id": ids["document"], "t": ids["tenant"], "c": ids["collection"], "key": f"{slug}/a.pdf"},
+        )
+        await s.execute(
+            text("INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, ordinal, "
+                 "content, embedding) VALUES (:t, :c, :d, 1, 0, :content, "
+                 "array_fill(0.1::real, ARRAY[1024])::vector)"),
+            {"t": ids["tenant"], "c": ids["collection"], "d": ids["document"],
+             "content": f"{slug} gizli sözleşme maddesi"},
+        )
+        await s.execute(
+            text("INSERT INTO audit_log (tenant_id, user_id, actor_type, action) "
+                 "VALUES (:t, :u, 'system', 'tenant.created')"),
+            {"t": ids["tenant"], "u": ids["user"]},
+        )
+    return ids
+
+
+@pytest.fixture(scope="session")
+async def tenants(owner_engine):
+    """İki kiracı: tek kiracıyla sızıntı hataları görünmez (docs/04)."""
+    sessions = async_sessionmaker(owner_engine)
+    return {
+        "acme": await _seed_tenant(sessions, "acme"),
+        "globex": await _seed_tenant(sessions, "globex"),
+    }

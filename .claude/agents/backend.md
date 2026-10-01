@@ -22,7 +22,8 @@ Arq (kuyruk), pytest + pytest-asyncio, httpx.
 
 1. **Her sorgu kiracı filtreli.** `tenant_id` olmadan SELECT yazma. RLS açık olsa
    bile uygulama katmanında da filtrele — iki savunma hattı.
-2. **İstek başında** `SET LOCAL app.tenant_id` çalıştır. `LOCAL` şart; bağlantı
+2. **İstek başında** `set_config('app.tenant_id', :t, true)` çalıştır (`SET LOCAL`
+   eşdeğeri; gerçek kalıp `hisar_core/db.py`). `LOCAL` şart; bağlantı
    havuzunda işlem dışı `SET` sızar.
 3. **Model adı gömme.** `strong` / `medium` / `embedding` takma adları.
 4. **Şema değişikliği = Alembic göçü.** Elle `ALTER TABLE` yok. Göç geriye uyumlu
@@ -38,8 +39,11 @@ async def tenant_session(
     ctx: TenantContext = Depends(get_tenant_context),
 ) -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as s:
-        await s.execute(text("SET LOCAL app.tenant_id = :t"), {"t": str(ctx.tenant_id)})
-        yield s
+        async with s.begin():
+            # SET LOCAL bind parametresi almaz; set_config(..., true) eşdeğeri
+            await s.execute(text("SELECT set_config('app.tenant_id', :t, true)"),
+                            {"t": str(ctx.tenant_id)})
+            yield s
 ```
 
 **Hata biçimi**
