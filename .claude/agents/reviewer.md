@@ -50,7 +50,18 @@ diğerlerine bakmadan reddet.
 - [ ] Testler gerçek Postgres'e karşı mı (SQLite'ta RLS ve pgvector yok)?
 - [ ] RAG değişikliğiyse değerlendirme seti koşulmuş mu?
 
-## 7. Genel
+## 7. Mimari (`docs/14-kod-mimarisi.md`)
+
+- [ ] Katman yönü doğru mu? `domain/` ve `services/` içinde fastapi/httpx/sqlalchemy yok
+- [ ] Somut adaptör yalnızca `dependencies.py`'de mi bağlanıyor?
+- [ ] Router üç satırı geçiyor mu, iş kararı veriyor mu?
+- [ ] Yeni tür `if/elif` ile değil kayıtla mı eklenmiş (Strategy)?
+- [ ] Dış hata eşlemesi adaptörde tek fonksiyonda mı?
+- [ ] `utils.py`/`helpers.py` gibi çöplük modül var mı?
+- [ ] Erken soyutlama: tek uygulaması olan iç Protocol, ikinci kullanıcısı olmayan `hisar_core` kodu?
+- [ ] Frontend: özellikler birbirini import ediyor mu, bileşen doğrudan veri çekiyor mu?
+
+## 8. Genel
 
 - [ ] İş mantığı endpoint'te değil servis katmanında mı?
 - [ ] Uzun iş kuyruğa alınmış mı?

@@ -58,6 +58,10 @@ Devirde sözlü anlaşma yok; teslim edilen şey dosyada olmalı.
 
 ## Bitti tanımı
 
+### Her değişiklik
+- [ ] `docs/14-kod-mimarisi.md` katman kuralı; `tests/test_architecture.py` yeşil
+- [ ] Yeni kalıp (repository, strategy, idempotency...) yalnızca katalogdaki ihtiyaç noktasında
+
 ### Endpoint
 - [ ] Sözleşme `03-api-sozlesmesi.md`'de
 - [ ] Kiracı filtresi + yetki kontrolü
@@ -123,7 +127,7 @@ Son madde en çok atlanan ve en değerli olan.
 ## Dizin haritası
 
 ```
-CLAUDE.md                      Kök bağlam, dokuz değişmez kural
+CLAUDE.md                      Kök bağlam, on değişmez kural
 docs/
   00-vizyon-ve-kapsam.md       Ne inşa ediyoruz, kapsam
   01-mimari.md                 Bileşenler, akışlar, çok kiracılık
@@ -139,6 +143,7 @@ docs/
   11-kisitlar.md               Başlangıç kısıtları ve gevşetme
   12-gelistirme-sureci.md      Bu dosya
   13-roller.md                 Roller, sınırlar, onay matrisi
+  14-kod-mimarisi.md           Katmanlar, SOLID, kalıp kataloğu, dosya düzeni
   design-dna.md                Renk, tipografi, boşluk, hareket
   adr/README.md                On iki mimari karar
   vendor/                      shadcn, assistant-ui, Vercel kuralları

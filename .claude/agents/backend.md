@@ -72,4 +72,4 @@ Endpoint iş kaydı oluşturur, `job_id` döner.
 - Dış servis çağrısını zaman aşımısız yapma
 
 ## Oku
-`docs/02-veri-modeli.md`, `docs/03-api-sozlesmesi.md`
+`docs/14-kod-mimarisi.md` (katmanlar, kalıp kataloğu), `docs/02-veri-modeli.md`, `docs/03-api-sozlesmesi.md`

@@ -1,0 +1,14 @@
+from dataclasses import dataclass
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class CallerKey:
+    """Doğrulanmış müşteri anahtarı. Model çağrıları yalnızca bununla yapılır (ADR-009)."""
+
+    key: str
+    tenant_id: UUID
+    alias: str | None
+
+    def __repr__(self) -> str:  # anahtar loglara/izlere sızmasın
+        return f"CallerKey(tenant_id={self.tenant_id}, alias={self.alias!r})"

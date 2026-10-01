@@ -58,6 +58,9 @@ Kullanılmayacaklar ve nedenleri: `docs/adr/README.md`
 8. **Uygulama `hisar_app` rolüyle bağlanır**, tablo sahibi değildir. Sahip
    rolle bağlanmak RLS'i sessizce devre dışı bırakır (ADR-010).
 9. **Kısıtlar yapılandırmadan gelir**, kod sabitinden değil (`docs/11-kisitlar.md`).
+10. **Kod `docs/14-kod-mimarisi.md` yapısına uyar.** Katman atlayan import yok,
+    bağlama yalnızca `dependencies.py`'de, kalıp ilk gerçek ihtiyaçla gelir.
+    `tests/test_architecture.py` bunu denetler.
 
 ## Dizin düzeni
 
@@ -85,6 +88,7 @@ kod sunucuya taşındığında değişmez. Kurulum: `docs/04-yerel-gelistirme.md
 
 **Roller, sorumluluk sınırları ve onay matrisi: `docs/13-roller.md`**
 **Geliştirme süreci, rol devirleri ve bitti tanımı: `docs/12-gelistirme-sureci.md`**
+**Kod mimarisi, katmanlar, SOLID ve kalıp kataloğu: `docs/14-kod-mimarisi.md`**
 
 Rol bazlı talimatlar: `.claude/agents/` · Skill'ler: `.claude/skills/`
 Dizin: `.claude/README.md`

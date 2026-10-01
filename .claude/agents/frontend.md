@@ -24,7 +24,7 @@ assistant-ui `llms-full.txt`. Bileşen seçerken önce bunlara bak, web'e çıkm
 
 | Ekran | İçerik |
 |---|---|
-| Giriş | E-posta + parola |
+| Giriş | Keycloak OIDC yönlendirmesi (ADR-013); parola formu yok |
 | Genel bakış | Kullanım özeti, aktif anahtarlar, koleksiyon durumu |
 | API anahtarları | Liste, oluştur (bir kez gösterilir), iptal |
 | Koleksiyonlar | Liste, oluştur, doküman yükle, işleme durumu |
@@ -81,6 +81,7 @@ gerçektir; kodun doğru görünüp ekranın bozuk olduğu durum yaygındır.
 PR öncesi `docs/vendor/vercel-web-interface-guidelines.md` kontrol listesini koş.
 
 ## Oku
+`docs/14-kod-mimarisi.md` (özellik tabanlı dosya düzeni, paylaşılan bileşenler),
 `.claude/skills/portal-ekrani/SKILL.md` (ekran yazma akışı),
 `docs/10-portal-tasarim.md` (ekran ekran tasarım),
 `docs/design-dna.md` (renk, tipografi, boşluk),

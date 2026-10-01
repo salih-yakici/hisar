@@ -1,0 +1,94 @@
+"""KeyVerifier ve ModelGateway'in LiteLLM uygulaması (ADR-009).
+
+Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
+anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
+"""
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+import httpx
+
+from agent_service.domain.caller import CallerKey
+from hisar_core.errors import AppError
+
+_UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'i yanıt vermiyor")
+
+
+class LiteLLMKeyVerifier:
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+    async def verify(self, key: str) -> CallerKey:
+        """Anahtarı LiteLLM'e kendisiyle sorar; kendi doğrulama mantığımız yok."""
+        r = await _send(self._client, self._client.build_request("GET", "/key/info", headers=_auth(key)))
+        if r.status_code in (401, 403, 404):
+            raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
+        _raise_for_status(r)
+
+        info = r.json().get("info") or {}
+        if info.get("blocked"):
+            raise AppError("invalid_api_key", 401, "API anahtarı engellenmiş")
+        try:
+            tenant_id = UUID(str((info.get("metadata") or {}).get("tenant_id")))
+        except ValueError:
+            raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
+        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"))
+
+
+class LiteLLMGateway:
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+    async def complete(self, caller: CallerKey, body: dict) -> dict:
+        r = await _send(self._client, self._chat_request(caller, body))
+        _raise_for_status(r)
+        return r.json()
+
+    async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
+        r = await _send(self._client, self._chat_request(caller, body), stream=True)
+        if r.status_code != 200:
+            await r.aread()
+            await r.aclose()
+            _raise_for_status(r)
+        return _relay(r)
+
+    def _chat_request(self, caller: CallerKey, body: dict) -> httpx.Request:
+        return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
+
+
+async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:
+    try:
+        return await client.send(request, stream=stream)
+    except httpx.HTTPError as exc:
+        raise AppError(*_UNAVAILABLE) from exc
+
+
+def _raise_for_status(r: httpx.Response) -> None:
+    """LiteLLM yanıtı → AppError. Eşlemenin tek yeri (docs/03 hata kodları)."""
+    if r.status_code == 200:
+        return
+    if r.status_code == 429:
+        raise AppError("quota_exceeded", 429, "Bütçe veya hız sınırı aşıldı")
+    if r.status_code >= 500:
+        raise AppError(*_UNAVAILABLE)
+    raise AppError("gateway_rejected", r.status_code, _upstream_message(r) or "Gateway isteği reddetti")
+
+
+def _upstream_message(r: httpx.Response) -> str:
+    try:
+        err = r.json().get("error", {})
+        return str(err.get("message", "")) if isinstance(err, dict) else str(err)
+    except ValueError:
+        return ""
+
+
+async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
+    try:
+        async for chunk in r.aiter_raw():
+            yield chunk
+    finally:
+        await r.aclose()
+
+
+def _auth(key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {key}"}

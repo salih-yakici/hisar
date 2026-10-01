@@ -15,7 +15,7 @@ from testcontainers.community.postgres import PostgresContainer
 
 from hisar_core.db import make_engine, tenant_session
 
-BACKEND = Path(__file__).resolve().parents[1]
+BACKEND = Path(__file__).resolve().parents[2]
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants

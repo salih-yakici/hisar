@@ -19,8 +19,10 @@
 | # | Kilometre taşı | Biterse |
 |---|---|---|
 | 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer |
+|  | ↳ *Kalıplar (docs/14):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
 | 1.2 | Portal: giriş, onboarding sihirbazı | Üç adım tamamlanabiliyor |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
+|  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor |

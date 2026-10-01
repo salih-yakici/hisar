@@ -43,4 +43,4 @@ kullandığı.
 - ← `rag-engineer`: arama imzası ve dönüş şeması
 
 ## Oku
-`docs/07-ajan-katmani.md`, `docs/03-api-sozlesmesi.md`, `docs/11-kisitlar.md`, ADR-007, ADR-009
+`docs/14-kod-mimarisi.md` (katmanlar, kalıp kataloğu), `docs/07-ajan-katmani.md`, `docs/03-api-sozlesmesi.md`, `docs/11-kisitlar.md`, ADR-007, ADR-009
