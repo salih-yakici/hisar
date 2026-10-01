@@ -48,6 +48,8 @@ cd ../frontend && npm install && npm run dev
 | LiteLLM | http://localhost:4000 |
 | Langfuse | http://localhost:3000 — giriş: `.env` içindeki `LANGFUSE_ADMIN_EMAIL` / `LANGFUSE_ADMIN_PASSWORD` |
 | MinIO konsolu | http://localhost:9001 |
+| Keycloak | http://localhost:8180 — yönetici: `.env` `KC_BOOTSTRAP_ADMIN_*` (master realm), uygulama realm'i `hisar` |
+| Mailpit (yalnızca yerel) | http://localhost:8025 — doğrulama ve davet e-postaları |
 | Open WebUI | http://localhost:8080 |
 
 ## Tohum verisi

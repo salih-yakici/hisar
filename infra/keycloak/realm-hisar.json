@@ -1,0 +1,78 @@
+{
+  "realm": "hisar",
+  "displayName": "Hisar",
+  "enabled": true,
+  "organizationsEnabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["tr", "en"],
+  "defaultLocale": "tr",
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "smtpServer": {
+    "host": "${KC_SMTP_HOST:mailpit}",
+    "port": "${KC_SMTP_PORT:1025}",
+    "from": "${KC_SMTP_FROM:noreply@hisar.local}",
+    "fromDisplayName": "Hisar",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+  "clients": [
+    {
+      "clientId": "hisar-portal",
+      "name": "Hisar portal",
+      "description": "portal-api arka kanal istemcisi: authorization code + PKCE (ADR-013)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KC_PORTAL_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["${KC_PORTAL_REDIRECT_URI:http://localhost:8100/auth/callback}"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}"
+      },
+      "defaultClientScopes": ["basic", "profile", "email", "organization"]
+    },
+    {
+      "clientId": "hisar-admin",
+      "name": "Hisar yönetim servis hesabı",
+      "description": "portal-api: organizasyon ve kullanıcı yönetimi (yalnızca servis hesabı)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KC_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-hisar-admin",
+      "enabled": true,
+      "serviceAccountClientId": "hisar-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users", "manage-realm"]
+      }
+    }
+  ]
+}

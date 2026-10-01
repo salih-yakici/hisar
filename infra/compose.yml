@@ -122,6 +122,49 @@ services:
       start_period: 60s
       retries: 10
 
+  # Kimlik (ADR-013). Yerelde start-dev; sunucuda `start --optimized` + ters proxy (08-dagitim)
+  keycloak:
+    <<: *restart
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_HOSTNAME: ${KC_HOSTNAME}
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      # realm-hisar.json yer tutucuları
+      KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
+      KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
+      KC_SMTP_HOST: ${KC_SMTP_HOST}
+      KC_SMTP_PORT: ${KC_SMTP_PORT}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports: ["127.0.0.1:8180:8080"]
+    healthcheck:
+      # İmajda curl/wget yok; yönetim portu 9000
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      start_period: 60s
+      retries: 10
+
+  # ---------- profil: dev ----------
+  # E-posta yakalayıcı: Keycloak doğrulama/davet e-postaları http://localhost:8025 (ADR-014).
+  # Sunucuda ÇALIŞMAZ; orada KC_SMTP_* kurumun SMTP'sini gösterir.
+  mailpit:
+    <<: *restart
+    profiles: [dev]
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+
   # ---------- profil: observability ----------
   clickhouse:
     <<: *restart

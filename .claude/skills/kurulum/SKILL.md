@@ -29,7 +29,8 @@ infra/
 
 | Profil | İçerik | Ne zaman |
 |---|---|---|
-| (varsayılan) | postgres, redis, minio (+ minio-init), litellm | Her zaman |
+| (varsayılan) | postgres, redis, minio (+ minio-init), litellm, keycloak | Her zaman |
+| `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
 | `observability` | langfuse, langfuse-worker, clickhouse, prometheus, grafana | İzleme gerektiğinde |
 | `demo` | open-webui | Demo gösterimi |
 
@@ -151,5 +152,7 @@ erken başlatır.
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
 | `minio/mc` çekilemiyor | İmaj artık yayınlanmıyor; `mc` `minio/minio` imajının içinde |
+| Keycloak realm değişikliği uygulanmadı | İçe aktarma `IGNORE_EXISTING`: realm varsa dosya okunmaz. Yerelde realm'i sil + yeniden başlat; sunucuda yönetim API'si |
+| Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |
 | ADR-010 rolleri yok | `postgres/init/` yalnızca boş volume'da çalışır; `make clean` sonrası yeniden init |
 | Volume çakışması | `COMPOSE_PROJECT_NAME` ayarlanmamış |

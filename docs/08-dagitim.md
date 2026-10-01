@@ -79,8 +79,14 @@ Kritik noktalar:
 ## Sanal sunucu yığını
 
 Tek `docker-compose.yml`: traefik, portal-api, rag-service, agent-service,
-ingest-worker, litellm, postgres, redis, minio, langfuse (+ langfuse-worker, clickhouse), open-webui,
+ingest-worker, litellm, keycloak, postgres, redis, minio, langfuse (+ langfuse-worker, clickhouse), open-webui,
 prometheus, grafana.
+
+**Keycloak sunucuda:** `start --optimized` (yerelde `start-dev`), `KC_HOSTNAME`
+dış adres (`auth.` alt alan adı, ters proxy arkasında TLS), `COMPOSE_PROFILES`
+boş (Mailpit yok), `KC_SMTP_*` kurumun SMTP'si. Realm `infra/keycloak/realm-hisar.json`
+yalnızca ilk açılışta içe aktarılır (`IGNORE_EXISTING`); sonraki değişiklikler
+yönetim API'si veya yeni dosya + bakım penceresiyle.
 
 Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-webui.
 
