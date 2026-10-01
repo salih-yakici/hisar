@@ -57,6 +57,7 @@ async def test_rejected_user_may_reapply(svc, world):
     first = await svc.submit(_session(), "K", "kurum", "ip")
     world.tenants[first.tenant_id] = world.tenants[first.tenant_id].__class__(
         first.tenant_id, "K", "kurum", TenantStatus.REJECTED)
+    world.users[first.tenant_id].clear()     # ret, başvuranın üyeliğini kaldırır (ADR-015)
     second = await svc.submit(_session(), "K", "kurum-yeni", "ip")
     assert second.tenant_id != first.tenant_id
 

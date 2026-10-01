@@ -135,7 +135,7 @@ async def test_roles_cannot_bypass_rls(owner_engine):
 
 # Bilerek RLS'siz: kiracılar arası izdüşüm, hisar_app'e kapalı (ADR-014).
 # Buraya ekleme yapmak security onayı ister.
-NO_RLS_BY_DESIGN = {"tenant_directory"}
+NO_RLS_BY_DESIGN = {"tenant_directory", "tenant_members"}
 
 
 async def test_every_tenant_table_has_forced_rls(owner_engine):

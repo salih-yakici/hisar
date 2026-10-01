@@ -1,4 +1,6 @@
 """portal-api'nin dış dünyaya bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
+from __future__ import annotations
+
 from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any
@@ -46,6 +48,10 @@ class TenantDirectory(Protocol):
     """Kiracılar arası tek değer soruları — RLS dışı, dar fonksiyonlar (ADR-014)."""
 
     async def by_org_alias(self, alias: str) -> DirectoryEntry | None: ...
+
+    async def tenant_for_subject(self, subject: str) -> DirectoryEntry | None:
+        """Kullanıcının üye olduğu onaylanmış kiracı (ADR-015); başvurular dahil değil."""
+        ...
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         """Kullanıcının son başvurusu, durumu ne olursa olsun."""
         ...
@@ -55,12 +61,19 @@ class TenantDirectory(Protocol):
 class UserRepository(Protocol):
     async def get_by_subject(self, subject: str) -> User | None: ...
 
-    async def create(self, subject: str, email: str, role: Role) -> User: ...
+    async def get(self, user_id: UUID) -> User | None: ...
+    async def list(self) -> list[User]: ...
 
+    async def create(self, subject: str, email: str, role: Role, groups: tuple[str, ...] = ()) -> User:
+        """E-posta bu kiracıda varsa AppError(user_exists); kişi başka kiracıdaysa user_in_other_tenant."""
+        ...
+
+    async def update(self, user_id: UUID, role: Role, groups: tuple[str, ...]) -> User: ...
+    async def delete(self, user_id: UUID) -> None: ...
     async def with_role(self, role: Role) -> list[User]: ...
 
-    async def record_login(self, subject: str, email: str) -> User:
-        """Giriş anını yazar; satır yoksa member olarak oluşturur (ADR-013 madde 5)."""
+    async def touch_login(self, subject: str, email: str) -> User | None:
+        """Giriş anını yazar. Satır yoksa OLUŞTURMAZ: üyelik yalnızca davetle (ADR-015)."""
         ...
 
 
@@ -131,3 +144,15 @@ class OpsDirectory(Protocol):
     """Operatör aracı: kiracılar arası listeleme, hisar_ro ile (uygulama rolüne verilmez)."""
 
     async def list(self, status: TenantStatus | None = None) -> list[dict]: ...
+
+
+class IdentityUsers(Protocol):
+    """Keycloak kullanıcıları — yalnızca manage-users (hisar-users istemcisi, ADR-015)."""
+
+    async def ensure_user(self, email: str) -> tuple[str, bool]:
+        """E-postayla bulur, yoksa oluşturur. (keycloak_id, yeni_mi) döner."""
+        ...
+
+    async def send_setup_email(self, user_id: str) -> None:
+        """Parola belirleme + e-posta doğrulama bağlantısı (Keycloak e-postası)."""
+        ...

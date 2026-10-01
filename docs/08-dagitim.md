@@ -100,7 +100,8 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 |---|---|---|---|---|
 | `LITELLM_MASTER_KEY` | ✅ | ❌ | ✅ | litellm |
 | `KC_PORTAL_CLIENT_SECRET` | ✅ | ❌ | — | keycloak |
-| `KC_ADMIN_CLIENT_SECRET` | ❌ (1.1.4'te yeniden değerlendirilir) | ❌ | ✅ | keycloak |
+| `KC_USERS_CLIENT_SECRET` (`manage-users`) | ✅ | ❌ | — | keycloak |
+| `KC_ADMIN_CLIENT_SECRET` (`manage-realm`) | ❌ (ADR-015) | ❌ | ✅ | keycloak |
 | `OPS_DATABASE_URL` (hisar_ro) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |

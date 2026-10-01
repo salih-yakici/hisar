@@ -25,9 +25,9 @@ class MeService:
         tenant, role, signup = None, None, None
         if session.tenant_id is not None:
             async with self._scope(session.tenant_id) as uow:
-                tenant = await uow.tenants.get()
                 user = await uow.users.get_by_subject(session.subject)
-                role = user.role if user else None
-        else:
+                if user is not None:   # üyeliği kaldırılan kişi kiracı bilgisini görmez (security Z2)
+                    tenant, role = await uow.tenants.get(), user.role
+        if tenant is None:
             signup = await self._directory.signup_for_subject(session.subject)
         return MeView(session.email, session.email_verified, tenant, role, signup)

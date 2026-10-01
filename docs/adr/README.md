@@ -270,7 +270,8 @@ kiracılar arası okuma yapan bir istisna gerektirirdi.
 **Karar.**
 1. Portal girişi ilk günden OIDC (authorization code + PKCE) ile Keycloak üzerinden.
    **Kendi parola sistemimiz hiçbir aşamada yazılmaz.**
-2. Tek realm (`hisar`); **kiracı = Keycloak Organization**. Token'daki
+2. *(Kiracı çözümü ADR-015 ile değişti: `users` / `tenant_members`.)*
+   Tek realm (`hisar`); **kiracı = Keycloak Organization**. Token'daki
    `organization` talebi kısa adları taşır; kısa ad = kiracı `slug`'ı (ikisi de
    değişmez). `tenants.idp_org_id` yönetim API'si için saklanır.
 3. Kiracıya özel SSO (AD, Entra ID) organizasyona bağlı IdP olarak eklenir.
@@ -362,4 +363,50 @@ Keycloak gruplar realm genelinde olduğundan kiracı başına grup yönetimi ora
 karmaşıklaşır. **Rol ve grupların doğruluk kaynağı `users` tablosudur**; portal
 "grup ata" ekranı buraya yazar. Kurumsal IdP'den grup eşlemesi, SSO isteyen ilk
 müşteriyle birlikte gelir.
+
+---
+
+## ADR-015 — Kiracı üyeliğinin doğruluk kaynağı: `users` tablosu
+
+ADR-013'ün 2. maddesindeki kiracı çözümünü ve 5. maddesindeki "ilk girişte
+satır oluşur" kuralını değiştirir.
+
+**Sorun.** Davet akışı (1.1.4) kullanıcıyı Keycloak organizasyonuna eklemek
+zorundaydı. Bu işlem `manage-realm` gerektiriyor (ölçüldü: yalnızca
+`manage-users` taşıyan istemci organizasyon üyeliği ekleyemiyor, 403). Bu yetki
+web sürecine girerse security Z11 açık kalır: sır sızarsa paylaşılan
+`organization` kapsamına sabit değerli bir mapper eklenir, kayıt herkese açık
+olduğu için yeni açılan her hesap istenen kiracıya üye olur.
+
+**Karar.**
+1. **Üyelik = `users` satırı.** Rol ve gruplar zaten oradaydı (ADR-014 notu);
+   üyelik de oraya taşınır.
+2. Girişte kiracı, token'daki `organization` talebinden değil, `tenant_members`
+   izdüşümünden bulunur (`tenant_for_subject(sub)`; ADR-014'teki dizin kalıbı).
+   Yalnızca onaylanmış kiracılar (`active`, `provisioning`, `suspended`) döner;
+   başvurular `signup_for_subject` ile görünür.
+3. **İlk girişte otomatik üye oluşturma yok.** Üyelik yalnızca başvuru (owner)
+   veya davetle oluşur. Organizasyon talebi tek başına kimseyi kiracıya sokmaz.
+4. Bir Keycloak kullanıcısı aynı anda tek kiracıdadır (`tenant_members`
+   birincil anahtarı `idp_subject`). Başka kiracıdaki kişiyi davet etmek
+   `user_in_other_tenant` döner.
+5. Web süreci (portal-api) Keycloak'ta yalnızca **`hisar-users`** istemcisini
+   kullanır: `manage-users`, `view-users`, `query-users`. `hisar-admin`
+   (`manage-realm`) yalnızca operatör aracında kalır.
+6. Keycloak organizasyonu kalır: onayda kurulur, owner üye yapılır. Amacı
+   kurumsal SSO (organizasyona bağlı IdP) — üyeliği belirlemez.
+7. Reddedilen başvuruda başvuranın `users` satırı silinir; yeniden başvurabilir.
+
+**Bilinen risk.** `manage-users` da güçlüdür: realm'deki her kullanıcının
+parolasını sıfırlayabilir. Keycloak'ın ince taneli yönetim izinleri (FGAP) ile
+daraltma ve olay kaydı + alarm 1.1.6'da (security Z11).
+
+**Reddedilenler.**
+- **Davet için web sürecine `manage-realm`** — Z11.
+- **Davetleri operatör aracından geçirmek** — her kullanıcı ekleme operatör
+  işi olur; ölçeklenmez.
+
+**Geri dönüş koşulu.** Bir müşteri kurumsal IdP ile SSO istediğinde: o kiracı
+için, organizasyona bağlı IdP'den gelen kullanıcıların ilk girişte üye
+yapılması kiracı bazında açık bir ayarla (varsayılan kapalı) değerlendirilir.
 

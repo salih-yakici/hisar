@@ -14,7 +14,10 @@
   "failureFactor": 10,
   "sslRequired": "external",
   "internationalizationEnabled": true,
-  "supportedLocales": ["tr", "en"],
+  "supportedLocales": [
+    "tr",
+    "en"
+  ],
   "defaultLocale": "tr",
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "accessTokenLifespan": 300,
@@ -43,22 +46,43 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
-      "redirectUris": ["${KC_PORTAL_REDIRECT_URI:http://localhost:8100/auth/callback}"],
+      "redirectUris": [
+        "${KC_PORTAL_REDIRECT_URI:http://localhost:8100/auth/callback}",
+        "${KC_PORTAL_LOGIN_URI:http://localhost:8100/auth/login}"
+      ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}"
       },
-      "defaultClientScopes": ["basic", "profile", "email", "organization"]
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "organization"
+      ]
     },
     {
       "clientId": "hisar-admin",
       "name": "Hisar yönetim servis hesabı",
-      "description": "portal-api: organizasyon ve kullanıcı yönetimi (yalnızca servis hesabı)",
+      "description": "YALNIZCA operatör aracı: organizasyon kurulumu, manage-realm (ADR-015, security Z11)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "secret": "${KC_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "hisar-users",
+      "name": "Hisar kullanıcı yönetimi (portal-api web)",
+      "description": "Yalnızca davet: kullanıcı oluştur, e-posta gönder. Organizasyon yönetemez (ADR-015)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KC_USERS_CLIENT_SECRET}",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -71,7 +95,24 @@
       "enabled": true,
       "serviceAccountClientId": "hisar-admin",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users", "manage-realm"]
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "manage-realm"
+        ]
+      }
+    },
+    {
+      "username": "service-account-hisar-users",
+      "enabled": true,
+      "serviceAccountClientId": "hisar-users",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
       }
     }
   ]

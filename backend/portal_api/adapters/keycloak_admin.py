@@ -1,4 +1,4 @@
-"""OrganizationAdmin'in Keycloak uygulaması — hisar-admin servis hesabıyla (ADR-013)."""
+"""Keycloak yönetim API'si adaptörleri: organizasyonlar (operatör) ve kullanıcılar (web)."""
 import time
 
 import httpx
@@ -8,7 +8,9 @@ from hisar_core.errors import AppError
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 
 
-class KeycloakAdmin:
+class _ServiceAccount:
+    """Keycloak yönetim API'si için client_credentials token'ı (önbellekli) + çağrı."""
+
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, realm: str,
                  client_id: str, client_secret: str) -> None:
         self._client = client
@@ -17,6 +19,33 @@ class KeycloakAdmin:
         self._client_id, self._client_secret = client_id, client_secret
         self._token: str | None = None
         self._token_exp = 0.0
+
+    async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {await self._access_token()}"}
+        try:
+            return await self._client.request(method, f"{self._admin}{path}", headers=headers, **kwargs)
+        except httpx.HTTPError as exc:
+            raise AppError(*_UNAVAILABLE) from exc
+
+    async def _access_token(self) -> str:
+        if self._token and time.monotonic() < self._token_exp:
+            return self._token
+        try:
+            r = await self._client.post(self._token_url, data={
+                "grant_type": "client_credentials",
+                "client_id": self._client_id, "client_secret": self._client_secret,
+            })
+        except httpx.HTTPError as exc:
+            raise AppError(*_UNAVAILABLE) from exc
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        body = r.json()
+        self._token, self._token_exp = body["access_token"], time.monotonic() + body["expires_in"] - 30
+        return self._token
+
+
+class KeycloakAdmin(_ServiceAccount):
+    """OrganizationAdmin — hisar-admin (manage-realm). YALNIZCA operatör aracı (ADR-015)."""
 
     async def ensure_org(self, alias: str, name: str) -> str:
         existing = await self._find_org(alias)
@@ -44,25 +73,40 @@ class KeycloakAdmin:
             raise AppError(*_UNAVAILABLE)
         return next((o["id"] for o in r.json() if o.get("alias") == alias), None)
 
-    async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {await self._access_token()}"}
-        try:
-            return await self._client.request(method, f"{self._admin}{path}", headers=headers, **kwargs)
-        except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
 
-    async def _access_token(self) -> str:
-        if self._token and time.monotonic() < self._token_exp:
-            return self._token
-        try:
-            r = await self._client.post(self._token_url, data={
-                "grant_type": "client_credentials",
-                "client_id": self._client_id, "client_secret": self._client_secret,
-            })
-        except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+class KeycloakUserAdmin(_ServiceAccount):
+    """IdentityUsers — hisar-users (yalnızca manage-users), portal-api web süreci (ADR-015)."""
+
+    def __init__(self, client: httpx.AsyncClient, *, portal_client_id: str, redirect_uri: str, **kw) -> None:
+        super().__init__(client, **kw)
+        self._portal_client_id, self._redirect_uri = portal_client_id, redirect_uri
+
+    async def ensure_user(self, email: str) -> tuple[str, bool]:
+        existing = await self._find(email)
+        if existing:
+            return existing, False
+        r = await self._call("POST", "/users", json={
+            "username": email, "email": email, "enabled": True, "emailVerified": False,
+            "requiredActions": ["VERIFY_EMAIL", "UPDATE_PASSWORD"],
+        })
+        if r.status_code not in (201, 409):     # 409: eşzamanlı oluşturuldu
+            raise AppError(*_UNAVAILABLE)
+        found = await self._find(email)
+        if found is None:
+            raise AppError(*_UNAVAILABLE)
+        return found, r.status_code == 201
+
+    async def send_setup_email(self, user_id: str) -> None:
+        r = await self._call(
+            "PUT", f"/users/{user_id}/execute-actions-email",
+            params={"client_id": self._portal_client_id, "redirect_uri": self._redirect_uri, "lifespan": 72 * 3600},
+            json=["VERIFY_EMAIL", "UPDATE_PASSWORD"],
+        )
+        if r.status_code != 204:
+            raise AppError(*_UNAVAILABLE)
+
+    async def _find(self, email: str) -> str | None:
+        r = await self._call("GET", "/users", params={"email": email, "exact": "true"})
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
-        body = r.json()
-        self._token, self._token_exp = body["access_token"], time.monotonic() + body["expires_in"] - 30
-        return self._token
+        return next((u["id"] for u in r.json() if (u.get("email") or "").lower() == email), None)

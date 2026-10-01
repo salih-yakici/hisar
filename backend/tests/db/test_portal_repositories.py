@@ -17,20 +17,18 @@ async def test_user_lookup_is_tenant_isolated(app_engine, tenants):
         assert await uow.users.get_by_subject("kc-globex") is None      # başka kiracının kullanıcısı
 
 
-async def test_record_login_creates_member_once(app_engine, tenants):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
-    acme = tenants["acme"]["tenant"]
-    async with scope(acme) as uow:
-        first = await uow.users.record_login("kc-yeni", "yeni@acme.test")
-    async with scope(acme) as uow:
-        again = await uow.users.record_login("kc-yeni", "yeni2@acme.test")
-    assert first.id == again.id and again.role is Role.MEMBER and again.email == "yeni2@acme.test"
-
-
-async def test_record_login_keeps_existing_role(app_engine, tenants):
+async def test_touch_login_never_creates_member(app_engine, tenants):
+    """ADR-015: üyelik yalnızca davetle; giriş satır oluşturmaz."""
     scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
     async with scope(tenants["acme"]["tenant"]) as uow:
-        assert (await uow.users.record_login("kc-acme", "admin@acme.test")).role is Role.OWNER
+        assert await uow.users.touch_login("kc-davetsiz", "x@acme.test") is None
+        assert await uow.users.get_by_subject("kc-davetsiz") is None
+
+
+async def test_touch_login_keeps_existing_role(app_engine, tenants):
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with scope(tenants["acme"]["tenant"]) as uow:
+        assert (await uow.users.touch_login("kc-acme", "admin@acme.test")).role is Role.OWNER
 
 
 async def test_tenant_repository_sees_only_own_row(app_engine, tenants):

@@ -155,6 +155,7 @@ services:
       # realm-hisar.json yer tutucuları
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
       KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
+      KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
       KC_SMTP_PORT: ${KC_SMTP_PORT}
     volumes:

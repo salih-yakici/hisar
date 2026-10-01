@@ -15,6 +15,9 @@ class PortalSettings(CoreSettings):
     keycloak_realm: str = "hisar"
     kc_portal_client_id: str = "hisar-portal"
     kc_portal_client_secret: str | None = None
+    # Davetler: yalnızca manage-users (ADR-015). manage-realm taşıyan hisar-admin burada YOK.
+    kc_users_client_id: str = "hisar-users"
+    kc_users_client_secret: str | None = None
 
     # LiteLLM yönetimi (05-litellm-gateway kural 3: master key YALNIZCA portal-api).
     litellm_master_key: str | None = None

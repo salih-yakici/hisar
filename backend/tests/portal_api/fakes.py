@@ -1,4 +1,6 @@
 """portal_api port'larının bellek içi sahteleri (docs/14: port sözleşmesine uyar)."""
+from __future__ import annotations
+
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -108,6 +110,15 @@ class FakeWorld:
         t = next((t for t in self.tenants.values() if t.slug == alias), None)
         return DirectoryEntry(t.id, t.slug, t.status) if t else None
 
+    async def tenant_for_subject(self, subject: str) -> DirectoryEntry | None:
+        """Üyelik users'tan (ADR-015); başvurular (pending/rejected) dahil değil."""
+        for tid, users in self.users.items():
+            t = self.tenants.get(tid)
+            if subject in users and t and t.status in (TenantStatus.ACTIVE, TenantStatus.PROVISIONING,
+                                                        TenantStatus.SUSPENDED):
+                return DirectoryEntry(t.id, None, t.status)
+        return None
+
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         for tid in reversed(list(self.requested_by)):        # son başvuru
             if self.requested_by[tid] == subject:
@@ -148,20 +159,43 @@ class _FakeUsers:
     async def get_by_subject(self, subject: str) -> User | None:
         return self._w.users.get(self._t, {}).get(subject)   # yalnızca kendi kiracısı (RLS gibi)
 
-    async def create(self, subject: str, email: str, role: Role) -> User:
-        u = User(uuid4(), self._t, subject, email, role, ())
-        self._w.users.setdefault(self._t, {})[subject] = u
+    def _mine(self) -> dict[str, User]:
+        return self._w.users.setdefault(self._t, {})
+
+    async def get(self, user_id: UUID) -> User | None:
+        return next((u for u in self._mine().values() if u.id == user_id), None)
+
+    async def list(self) -> list[User]:
+        return list(self._mine().values())
+
+    async def create(self, subject: str, email: str, role: Role, groups=()) -> User:
+        if any(subject in us for tid, us in self._w.users.items() if tid != self._t):
+            raise AppError("user_in_other_tenant", 409, "x")     # tenant_members PK
+        if subject in self._mine() or any(u.email == email for u in self._mine().values()):
+            raise AppError("user_exists", 409, "x")
+        u = User(uuid4(), self._t, subject, email, role, tuple(groups))
+        self._mine()[subject] = u
         return u
 
-    async def with_role(self, role: Role) -> list[User]:
-        return [u for u in self._w.users.get(self._t, {}).values() if u.role is role]
+    async def update(self, user_id: UUID, role: Role, groups) -> User:
+        u = await self.get(user_id)
+        self._mine()[u.subject] = replace(u, role=role, groups=tuple(groups))
+        return self._mine()[u.subject]
 
-    async def record_login(self, subject: str, email: str) -> User:
-        users = self._w.users.setdefault(self._t, {})
-        existing = users.get(subject)
-        users[subject] = replace(existing, email=email) if existing else User(
-            uuid4(), self._t, subject, email, Role.MEMBER, ())
-        return users[subject]
+    async def delete(self, user_id: UUID) -> None:
+        u = await self.get(user_id)
+        if u:
+            del self._mine()[u.subject]
+
+    async def with_role(self, role: Role) -> list[User]:
+        return [u for u in self._mine().values() if u.role is role]
+
+    async def touch_login(self, subject: str, email: str) -> User | None:
+        u = self._mine().get(subject)
+        if u is None:
+            return None              # ADR-015: satır oluşturmaz
+        self._mine()[subject] = replace(u, email=email)
+        return self._mine()[subject]
 
 
 class _FakeTenants:
@@ -268,3 +302,23 @@ class FakeLock:
 
 def claims(subject: str, *orgs: str, verified: bool = True) -> IdentityClaims:
     return IdentityClaims(subject, f"{subject}@test", verified, tuple(orgs))
+
+
+class FakeIdentityUsers:
+    """IdentityUsers: e-posta → Keycloak id; hangi hesap için e-posta gittiğini kaydeder."""
+
+    def __init__(self) -> None:
+        self.accounts: dict[str, str] = {}
+        self.emails_sent: list[str] = []
+
+    def existing(self, email: str) -> str:
+        self.accounts[email] = f"kc-{email.split('@')[0]}"
+        return self.accounts[email]
+
+    async def ensure_user(self, email: str) -> tuple[str, bool]:
+        if email in self.accounts:
+            return self.accounts[email], False
+        return self.existing(email), True
+
+    async def send_setup_email(self, user_id: str) -> None:
+        self.emails_sent.append(user_id)

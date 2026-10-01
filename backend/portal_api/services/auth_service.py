@@ -66,7 +66,8 @@ class AuthService:
         tenant_id = await self._resolve_tenant(claims)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
-                await uow.users.record_login(claims.subject, claims.email)
+                if await uow.users.touch_login(claims.subject, claims.email) is None:
+                    tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
 
         if previous_session:     # yeniden girişte eski oturum yaşamaya devam etmesin
             await self._sessions.delete(previous_session)
@@ -81,13 +82,9 @@ class AuthService:
         return self._idp.logout_url()
 
     async def _resolve_tenant(self, claims: IdentityClaims) -> UUID | None:
-        """Organizasyon kısa adı = kiracı slug'ı. Etkin olmayan kiracı da bağlanır;
-        erişim kararı (tenant_not_active) istekte verilir ki /auth/me durumu gösterebilsin."""
-        if len(claims.org_aliases) > 1:
-            raise AppError("multiple_tenants", 409, "Hesabın birden fazla kuruma bağlı")
-        if not claims.org_aliases:
-            return None
-        entry = await self._directory.by_org_alias(claims.org_aliases[0])
+        """Üyelik users tablosundan (ADR-015); token'daki organizasyon talebi üyelik vermez.
+        Askıdaki kiracı da bağlanır; erişim kararı (tenant_not_active) istekte verilir."""
+        entry = await self._directory.tenant_for_subject(claims.subject)
         return entry.tenant_id if entry else None
 
     async def _throttle(self, client_ip: str) -> None:

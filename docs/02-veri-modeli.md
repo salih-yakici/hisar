@@ -104,6 +104,21 @@ sorar (hepsi `SECURITY DEFINER`, sahibi `hisar_owner`, `search_path` sabit):
 | `signup_for_subject(sub text)` | son başvuru `(tenant_id, slug, status)`, durumu ne olursa olsun | `/auth/me`, `/signup` |
 | `active_tenant_count()` | `int` — `active` + `provisioning` (kapasiteyi tutan) | onay (`active_tenants`) |
 
+### Üyelik dizini (ADR-015)
+
+```sql
+CREATE TABLE tenant_members (            -- RLS YOK; hisar_app doğrudan okuyamaz
+  idp_subject  text PRIMARY KEY,         -- bir kullanıcı tek kiracıda
+  tenant_id    uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE
+);
+```
+
+`users` üzerindeki tetikleyici (SECURITY DEFINER) besler; elle yazılmaz.
+`tenant_for_subject(sub)` → `(tenant_id, status)`, yalnızca `active`,
+`provisioning`, `suspended` kiracılar. Girişte kiracı buradan çözülür.
+
+Aşağıdaki organizasyon notu SSO içindir; üyeliği belirlemez.
+
 Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
 (`["acme"]`). Organizasyon kısa adı = kiracı `slug`'ı; ikisi de değiştirilemez.
 `idp_org_id` yönetim API'si çağrıları için saklanır.
@@ -111,6 +126,8 @@ Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
 Operatör aracı (`make tenant-*`) dizini **`hisar_ro`** rolüyle okur
 (`OPS_DATABASE_URL`); uygulama rolüne listeleme fonksiyonu verilmez. Bir kullanıcı birden fazla
 organizasyondaysa giriş `multiple_tenants` ile reddedilir (kiracı seçici ileride).
+*(ADR-015: üyelik `users`'tan çözülür; bir kullanıcı tek kiracıda olduğu için bu
+durum oluşmaz.)*
 
 ## İndeksler
 

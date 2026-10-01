@@ -68,8 +68,9 @@ Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`
 GET    /tenants/me                      → {id, name, slug, status, limits}
 
 GET    /users                           → kiracının kullanıcıları
-POST   /users      {email, role, groups}     (admin) → Keycloak daveti e-postayla
+POST   /users      {email, role, groups}     (admin) → 201; yeni hesapsa Keycloak e-postası
 PATCH  /users/{id} {role?, groups?}          (admin)
+DELETE /users/{id}                           (admin) → 204; erişim anında kesilir
 
 GET    /api-keys                        → LiteLLM'den (takım = kiracı), maskeli
 POST   /api-keys   {name, max_budget?, rpm_limit?}  (admin) → {id, key, ...}  anahtar bir kez
@@ -83,6 +84,12 @@ DELETE /api-keys/{id}                        (admin)
 - Anahtarlar kiracının LiteLLM takımına bağlanır, `metadata.tenant_id` taşır.
 - Rol: `owner` ve `admin` yazar; `member` okur. Kendi kiracısında yetki yetersiz →
   403; başka kiracının kaynağı → 404.
+- Kullanıcılar (ADR-015): üyelik yalnızca davetle. `owner` rolünü yalnızca owner
+  verir, değiştirir veya kaldırır; son owner düşürülemez/silinemez (`last_owner`).
+  `groups`: en fazla 20, her biri `^[a-z0-9][a-z0-9_-]{0,40}$`. Davet edilen
+  Keycloak'ta yoksa hesap açılır ve parola belirleme + e-posta doğrulama e-postası
+  gider; varsa yalnızca üyelik eklenir. Silme Keycloak hesabını silmez, üyeliği
+  kaldırır; açık oturumlar bir sonraki istekte düşer.
 
 ### Devamı (1.3+)
 
@@ -113,7 +120,8 @@ PUT    /assistants/{id}
 | `forbidden` | 403 | Rol yetersiz (kendi kiracısında) |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
-| `multiple_tenants` | 409 | Kullanıcı birden fazla organizasyonda (kiracı seçici yok) |
+| `user_in_other_tenant` | 409 | Davet edilen kişi başka bir kiracının üyesi (ADR-015) |
+| `last_owner` | 409 | Son owner düşürülemez / silinemez |
 | `email_not_verified` | 403 | Doğrulanmamış e-postayla başvuru |
 | `already_member` | 409 | Kiracısı olan kullanıcı başvuru yapıyor |
 | `signup_pending` | 409 | Bekleyen başvurusu var |

@@ -59,6 +59,10 @@ class ProvisioningService:
             entry = await self._entry(slug)
             await self._move(entry.tenant_id, {TenantStatus.PENDING_APPROVAL}, TenantStatus.REJECTED,
                              "tenant.rejected", actor, {"reason": reason})
+            # Başvuranın üyeliği kalkar: tek kiracı kuralı yeniden başvurusunu engellemesin (ADR-015)
+            async with self._scope(entry.tenant_id) as uow:
+                for user in await uow.users.list():
+                    await uow.users.delete(user.id)
 
     async def _provision(self, tenant_id: UUID, actor: str) -> Tenant:
         async with self._scope(tenant_id) as uow:

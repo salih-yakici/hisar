@@ -99,19 +99,23 @@ async def test_tenants_me_without_tenant(client, idp):
     assert (r.status_code, r.json()["error"]["code"]) == (403, "no_tenant")
 
 
-@pytest.mark.parametrize("status", [TenantStatus.PENDING_APPROVAL, TenantStatus.SUSPENDED])
-async def test_tenants_me_for_inactive_tenant(client, idp, world, status):
+@pytest.mark.parametrize(("status", "code"), [
+    (TenantStatus.PENDING_APPROVAL, "no_tenant"),       # başvuru oturuma bağlanmaz (ADR-015)
+    (TenantStatus.SUSPENDED, "tenant_not_active"),
+])
+async def test_tenants_me_for_inactive_tenant(client, idp, world, status, code):
     t = world.add_tenant("x", status=status)
     world.add_user(t, "u1")
-    await _sign_in(client, idp, claims("u1", "x"))
+    await _sign_in(client, idp, claims("u1"))
     r = await client.get("/tenants/me")
-    assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, code)
 
 
 async def test_suspension_takes_effect_on_existing_session(client, idp, world):
     """Durum her istekte okunur: askıya alınan kiracının açık oturumu da düşer."""
     acme = world.add_tenant("acme")
-    await _sign_in(client, idp, claims("u1", "acme"))
+    world.add_user(acme, "u1")
+    await _sign_in(client, idp, claims("u1"))
     assert (await client.get("/tenants/me")).status_code == 200
     world.tenants[acme.id] = type(acme)(acme.id, acme.name, acme.slug, TenantStatus.SUSPENDED)
     assert (await client.get("/tenants/me")).status_code == 403
@@ -119,7 +123,8 @@ async def test_suspension_takes_effect_on_existing_session(client, idp, world):
 
 async def test_user_removed_from_tenant_loses_access(client, idp, world):
     acme = world.add_tenant("acme")
-    await _sign_in(client, idp, claims("u1", "acme"))
+    world.add_user(acme, "u1")
+    await _sign_in(client, idp, claims("u1"))
     world.users[acme.id].clear()
     assert (await client.get("/tenants/me")).json()["error"]["code"] == "not_authenticated"
 

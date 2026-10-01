@@ -2,10 +2,12 @@
 from fastapi import Depends, Request
 
 from portal_api.config import get_portal_settings
+from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.ports import (
     IdentityProvider,
+    IdentityUsers,
     LoginStateStore,
     RateLimiter,
     SessionStore,
@@ -19,6 +21,7 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.me_service import MeService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
+from portal_api.services.users_service import UsersService
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
@@ -88,3 +91,19 @@ def get_signup_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> SignupService:
     return SignupService(directory, scope, limiter, request.app.state.limit_defaults)
+
+
+def get_identity_users(request: Request) -> IdentityUsers:
+    s = get_portal_settings()
+    return KeycloakUserAdmin(
+        request.app.state.http,
+        internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
+        client_id=s.kc_users_client_id, client_secret=s.kc_users_client_secret or "",
+        portal_client_id=s.kc_portal_client_id, redirect_uri=f"{s.portal_api_url}/auth/login",
+    )
+
+
+def get_users_service(
+    scope: TenantScope = Depends(get_scope), identities: IdentityUsers = Depends(get_identity_users)
+) -> UsersService:
+    return UsersService(scope, identities)

@@ -38,3 +38,21 @@ class TenantMeOut(TenantOut):
 
 class LogoutOut(BaseModel):
     logout_url: str
+
+
+class UserOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    groups: list[str]
+
+
+class UserInviteIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    role: Role = Role.MEMBER
+    groups: list[str] = Field(default_factory=list, max_length=20)
+
+
+class UserUpdateIn(BaseModel):
+    role: Role | None = None
+    groups: list[str] | None = Field(default=None, max_length=20)
