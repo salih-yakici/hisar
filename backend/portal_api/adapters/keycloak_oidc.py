@@ -5,11 +5,12 @@ import httpx
 import jwt
 
 from hisar_core.errors import AppError
-from portal_api.domain.login import IdentityClaims, LoginState
+from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
 _ALGORITHMS = ["RS256"]
+_BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
 class KeycloakOIDC:
@@ -48,9 +49,21 @@ class KeycloakOIDC:
             params["prompt"] = "create"
         return f"{self._oidc_public}/auth?{urlencode(params)}"
 
-    def logout_url(self) -> str:
-        query = urlencode({"client_id": self._client_id, "post_logout_redirect_uri": self._post_logout_uri})
-        return f"{self._oidc_public}/logout?{query}"
+    def logout_url(self, id_token_hint: str | None) -> str:
+        """id_token_hint varsa Keycloak onay sormadan kendi oturumunu da kapatır (security Z3)."""
+        params = {"client_id": self._client_id, "post_logout_redirect_uri": self._post_logout_uri}
+        if id_token_hint:
+            params["id_token_hint"] = id_token_hint
+        return f"{self._oidc_public}/logout?{urlencode(params)}"
+
+    async def verify_logout_token(self, token: str) -> LogoutClaims:
+        """OIDC Back-Channel Logout 1.0 §2.6: imza, iss, aud, iat, events; nonce OLMAMALI."""
+        claims = await self._verify(token, require=("iat", "iss", "aud"))
+        if _BACKCHANNEL_EVENT not in (claims.get("events") or {}) or "nonce" in claims:
+            raise AppError(*_INVALID)
+        if not claims.get("sid") and not claims.get("sub"):
+            raise AppError(*_INVALID)
+        return LogoutClaims(subject=claims.get("sub"), idp_session_id=claims.get("sid"))
 
     async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
         r = await self._post_token({
@@ -65,7 +78,8 @@ class KeycloakOIDC:
             raise AppError(*_INVALID)
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
-        claims = await self._verify(r.json().get("id_token", ""))
+        id_token = r.json().get("id_token", "")
+        claims = await self._verify(id_token)
         if claims.get("nonce") != login.nonce:
             raise AppError(*_INVALID)
         return IdentityClaims(
@@ -73,16 +87,18 @@ class KeycloakOIDC:
             email=claims.get("email", ""),
             email_verified=bool(claims.get("email_verified", False)),
             org_aliases=tuple(claims.get("organization") or ()),
+            idp_session_id=claims.get("sid"),
+            id_token=id_token,
         )
 
-    async def _verify(self, id_token: str) -> dict:
+    async def _verify(self, token: str, require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict:
         """İmza (JWKS), iss, aud, exp. Bilinmeyen kid → JWKS bir kez yenilenir (anahtar dönüşümü)."""
         try:
-            kid = jwt.get_unverified_header(id_token).get("kid")
+            kid = jwt.get_unverified_header(token).get("kid")
             key = await self._key(kid)
             return jwt.decode(
-                id_token, key, algorithms=_ALGORITHMS, audience=self._client_id, issuer=self._issuer,
-                options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+                token, key, algorithms=_ALGORITHMS, audience=self._client_id, issuer=self._issuer,
+                options={"require": list(require)},
             )
         except jwt.PyJWTError as exc:
             raise AppError(*_INVALID) from exc

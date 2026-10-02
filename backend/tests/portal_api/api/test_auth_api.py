@@ -138,7 +138,7 @@ async def test_logout_requires_csrf_header(client, idp, world):
 async def test_logout_ends_session(client, idp, sessions):
     await _sign_in(client, idp, claims("u1"))
     r = await client.post("/auth/logout", headers=CSRF)
-    assert r.json() == {"logout_url": "https://idp.test/logout"}
+    assert r.json() == {"logout_url": "https://idp.test/logout?id_token_hint=idtok-u1"}
     assert sessions.data == {}
     assert f'{SESSION_COOKIE}=""' in r.headers["set-cookie"] or "max-age=0" in r.headers["set-cookie"].lower()
 
@@ -152,3 +152,17 @@ async def test_callback_without_code_or_state(client, params):
 async def test_register_redirect(client, idp):
     r = await client.get("/auth/register")
     assert r.status_code == 302 and "register=True" in r.headers["location"]
+
+
+async def test_backchannel_logout_endpoint_needs_no_csrf_and_revokes(client, idp, sessions):
+    await _sign_in(client, idp, claims("u1", sid="kc-oturum"))
+    assert (await client.get("/auth/me")).status_code == 200
+    r = await client.post("/auth/backchannel-logout", data={"logout_token": "sid:kc-oturum"})
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert (await client.get("/auth/me")).status_code == 401
+
+
+@pytest.mark.parametrize("data", [{}, {"logout_token": "gecersiz"}])
+async def test_backchannel_logout_rejects_bad_token(client, data):
+    r = await client.post("/auth/backchannel-logout", data=data)
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")

@@ -71,15 +71,26 @@ class AuthService:
 
         if previous_session:     # yeniden girişte eski oturum yaşamaya devam etmesin
             await self._sessions.delete(previous_session)
-        session_id = await self._sessions.create(
-            SessionData(claims.subject, claims.email, claims.email_verified, tenant_id)
-        )
+        session_id = await self._sessions.create(SessionData(
+            claims.subject, claims.email, claims.email_verified, tenant_id,
+            idp_session_id=claims.idp_session_id, id_token=claims.id_token,
+        ))
         return session_id, login.next_path
 
     async def logout(self, session_id: str | None) -> str:
+        """Portal oturumunu siler; Keycloak çıkış adresi id_token_hint taşır (Z3)."""
+        session = await self._sessions.get(session_id) if session_id else None
         if session_id:
             await self._sessions.delete(session_id)
-        return self._idp.logout_url()
+        return self._idp.logout_url(session.id_token if session else None)
+
+    async def backchannel_logout(self, logout_token: str) -> int:
+        """Keycloak'tan gelen arka kanal çıkışı: o Keycloak oturumuna (yoksa kullanıcıya) bağlı
+        portal oturumları silinir (Z2). Silinen oturum sayısı."""
+        claims = await self._idp.verify_logout_token(logout_token)
+        if claims.idp_session_id:
+            return await self._sessions.revoke(idp_session_id=claims.idp_session_id)
+        return await self._sessions.revoke(subject=claims.subject)
 
     async def _resolve_tenant(self, claims: IdentityClaims) -> UUID | None:
         """Üyelik users tablosundan (ADR-015); token'daki organizasyon talebi üyelik vermez.

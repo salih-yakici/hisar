@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Request
+from urllib.parse import parse_qs
+
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from portal_api.config import get_portal_settings
@@ -49,7 +51,7 @@ async def callback(
     s = get_portal_settings()
     response = RedirectResponse(f"{s.portal_url}{next_path}", 302)
     response.set_cookie(
-        SESSION_COOKIE, sid, max_age=s.session_ttl_s, httponly=True,
+        SESSION_COOKIE, sid, max_age=s.session_max_s, httponly=True,
         samesite="lax", secure=s.session_cookie_secure, path="/",
     )
     response.delete_cookie(LOGIN_COOKIE, path="/auth/callback")
@@ -61,6 +63,19 @@ async def logout(request: Request, auth: AuthService = Depends(get_auth_service)
     response = JSONResponse(LogoutOut(logout_url=await auth.logout(session_id(request))).model_dump())
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response
+
+
+@router.post("/backchannel-logout", include_in_schema=False)
+async def backchannel_logout(request: Request, auth: AuthService = Depends(get_auth_service)):
+    """Keycloak → portal-api (sunucudan sunucuya). CSRF başlığı yok; güven imzalı token'dan.
+
+    Gövde application/x-www-form-urlencoded; tek alan için python-multipart eklenmedi.
+    """
+    token = parse_qs((await request.body())[:16_384].decode("utf-8", "replace")).get("logout_token", [""])[0]
+    if not token:
+        raise AppError("invalid_login_state", 400, "logout_token eksik")
+    await auth.backchannel_logout(token)
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/me", response_model=MeOut)

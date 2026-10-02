@@ -53,7 +53,10 @@
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}"
+        "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}",
+        "backchannel.logout.url": "${KC_PORTAL_BACKCHANNEL_URI:http://host.docker.internal:8100/auth/backchannel-logout}",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "true"
       },
       "defaultClientScopes": [
         "basic",

@@ -52,10 +52,11 @@ class Browser:
     yönlendirmede durur ve code/state'i döner (uygulamanın callback'ini test çağırır).
     """
 
-    def __init__(self, redirect_prefix: str) -> None:
+    def __init__(self, redirect_prefix: str, stop_at: tuple[str, ...] = ()) -> None:
         self._http = httpx.AsyncClient(follow_redirects=False, timeout=20)
         self._cookies: dict[str, str] = {}
         self._redirect_prefix = redirect_prefix
+        self._stop_at = stop_at      # bu adreslere giden yönlendirmede dur (örn. henüz olmayan portal)
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -72,6 +73,8 @@ class Browser:
             if r.status_code not in (302, 303):
                 return r
             url, data = r.headers["location"], None
+            if self._stop_at and url.startswith(self._stop_at):
+                return {"stopped_at": url}
             if url.startswith(self._redirect_prefix):
                 query = parse_qs(urlparse(url).query)
                 assert "code" in query, f"kod yok: {url[:200]}"

@@ -39,6 +39,16 @@ class IdentityClaims:
     email: str
     email_verified: bool
     org_aliases: tuple[str, ...]
+    idp_session_id: str | None = None    # Keycloak `sid`: arka kanal çıkışında eşleşme (Z2)
+    id_token: str = ""                   # çıkışta id_token_hint (Z3); tarayıcıya verilmez
+
+
+@dataclass(frozen=True)
+class LogoutClaims:
+    """Doğrulanmış arka kanal çıkış token'ı (OIDC Back-Channel Logout)."""
+
+    subject: str | None
+    idp_session_id: str | None
 
 
 def safe_next(path: str | None) -> str:

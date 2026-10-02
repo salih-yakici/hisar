@@ -114,10 +114,35 @@ async def test_login_rate_limited_per_ip(auth):
     await auth.begin_login("/", register=False, client_ip="8.8.8.8")   # başka IP etkilenmez
 
 
-async def test_logout_deletes_session(auth, idp, sessions):
+async def test_logout_deletes_session_and_hints_keycloak(auth, idp, sessions):
+    """Z3: id_token_hint ile Keycloak onay sormadan kendi oturumunu da kapatır."""
     sid, _ = await _login(auth, idp, claims("u"))
-    assert await auth.logout(sid) == "https://idp.test/logout"
+    assert await auth.logout(sid) == "https://idp.test/logout?id_token_hint=idtok-u"
     assert sid not in sessions.data
+
+
+async def test_logout_without_session_has_no_hint(auth):
+    assert await auth.logout(None) == "https://idp.test/logout"
+
+
+async def test_backchannel_logout_by_keycloak_session(auth, idp, sessions):
+    """Z2: Keycloak'ta kapatılan oturuma bağlı portal oturumları düşer; diğerleri kalır."""
+    a1, _ = await _login(auth, idp, claims("u1", sid="kc-sess-1"))
+    a2, _ = await _login(auth, idp, claims("u1", sid="kc-sess-2"))
+    b, _ = await _login(auth, idp, claims("u2", sid="kc-sess-3"))
+    assert await auth.backchannel_logout("sid:kc-sess-1") == 1
+    assert a1 not in sessions.data and {a2, b} <= set(sessions.data)
+
+
+async def test_backchannel_logout_by_subject(auth, idp, sessions):
+    s1, _ = await _login(auth, idp, claims("u1", sid="x1"))
+    s2, _ = await _login(auth, idp, claims("u1", sid="x2"))
+    assert await auth.backchannel_logout("sub:u1") == 2 and sessions.data == {}
+
+
+async def test_backchannel_logout_invalid_token(auth):
+    with pytest.raises(AppError):
+        await auth.backchannel_logout("uydurma")
 
 
 async def test_begin_login_returns_browser_binding(auth, idp):

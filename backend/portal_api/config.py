@@ -25,7 +25,9 @@ class PortalSettings(CoreSettings):
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"
-    session_ttl_s: int = 8 * 3600
+    # Keycloak ile hizalı (realm: ssoSessionIdleTimeout 1800, ssoSessionMaxLifespan 36000) — Z2
+    session_idle_s: int = 1800
+    session_max_s: int = 36000
     login_state_ttl_s: int = 600
     session_cookie_secure: bool = False   # sunucuda true (TLS arkasında)
 

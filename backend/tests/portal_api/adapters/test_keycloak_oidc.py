@@ -170,3 +170,45 @@ async def test_keycloak_down(login):
         with pytest.raises(AppError) as exc:
             await oidc.exchange_code("kod", login)
     assert exc.value.code == "identity_unavailable"
+
+
+BACKCHANNEL = {"http://schemas.openid.net/event/backchannel-logout": {}}
+
+
+def _logout_token(key=KEY1, **override) -> str:
+    now = int(time.time())
+    claims = {"iss": ISSUER, "aud": CLIENT, "iat": now, "sid": "kc-oturum", "sub": "kc-1",
+              "events": BACKCHANNEL, "jti": "j1", **override}
+    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm="RS256",
+                      headers={"kid": "k1"})
+
+
+async def test_logout_token_valid(oidc):
+    c = await oidc.verify_logout_token(_logout_token())
+    assert (c.idp_session_id, c.subject) == ("kc-oturum", "kc-1")
+
+
+@pytest.mark.parametrize("override", [
+    {"events": None}, {"events": {"baska-olay": {}}}, {"nonce": "x"},
+    {"aud": "baska"}, {"iss": "http://kotu"}, {"sid": None, "sub": None},
+])
+async def test_logout_token_rejected(oidc, override):
+    with pytest.raises(AppError):
+        await oidc.verify_logout_token(_logout_token(**override))
+
+
+async def test_logout_token_wrong_signature(oidc):
+    with pytest.raises(AppError):
+        await oidc.verify_logout_token(_logout_token(key=KEY2))
+
+
+def test_logout_url_hint(oidc):
+    q = parse_qs(urlparse(oidc.logout_url("tok")).query)
+    assert q["id_token_hint"] == ["tok"] and q["client_id"] == [CLIENT]
+    assert "id_token_hint" not in oidc.logout_url(None)
+
+
+async def test_exchange_returns_sid_and_raw_id_token(oidc, kc, login):
+    kc.id_token = _token(login, sid="kc-s-9")
+    c = await oidc.exchange_code("kod", login)
+    assert c.idp_session_id == "kc-s-9" and c.id_token == kc.id_token

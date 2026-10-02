@@ -12,10 +12,14 @@ SESSION_COOKIE = "hisar_session"
 LOGIN_COOKIE = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
 CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
+_CSRF_EXEMPT = {"/auth/backchannel-logout"}
 
 
 async def require_csrf(request: Request) -> None:
     """Çapraz kaynak bu başlığı ön kontrolsüz gönderemez; SameSite=Lax ile birlikte yeterli."""
+    if request.url.path in _CSRF_EXEMPT:
+        return
     if request.method not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         raise AppError("csrf_required", 403, "İstek doğrulama başlığı eksik")
 

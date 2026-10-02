@@ -75,7 +75,7 @@ services:
         --user health on nopass -@all +ping
         --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*"
-        -@all +@string +@keyspace +@transaction +@connection -@dangerous
+        -@all +@string +@set +@keyspace +@transaction +@connection -@dangerous
     volumes: [redisdata:/data]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:
@@ -156,11 +156,14 @@ services:
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
       KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
       KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
+      KC_PORTAL_BACKCHANNEL_URI: ${KC_PORTAL_BACKCHANNEL_URI}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
       KC_SMTP_PORT: ${KC_SMTP_PORT}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports: ["127.0.0.1:8180:8080"]
+    # Arka kanal çıkışı (Z2): Keycloak → host'taki portal-api (Linux'ta host-gateway gerekir)
+    extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       # İmajda curl/wget yok; yönetim portu 9000
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]

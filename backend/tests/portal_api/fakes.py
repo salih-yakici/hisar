@@ -11,7 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
-from portal_api.domain.login import IdentityClaims, LoginState
+from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 
@@ -40,8 +40,17 @@ class FakeIdP:
             raise AppError("invalid_login_state", 400, "x")
         return claims
 
-    def logout_url(self) -> str:
-        return "https://idp.test/logout"
+    def logout_url(self, id_token_hint: str | None) -> str:
+        return "https://idp.test/logout" + (f"?id_token_hint={id_token_hint}" if id_token_hint else "")
+
+    async def verify_logout_token(self, token: str) -> LogoutClaims:
+        """Test token'ı: 'sid:<x>' ya da 'sub:<x>'; başka her şey geçersiz."""
+        kind, _, value = token.partition(":")
+        if kind == "sid" and value:
+            return LogoutClaims(None, value)
+        if kind == "sub" and value:
+            return LogoutClaims(value, None)
+        raise AppError("invalid_login_state", 400, "x")
 
 
 class FakeSessionStore:
@@ -58,6 +67,13 @@ class FakeSessionStore:
 
     async def delete(self, session_id: str) -> None:
         self.data.pop(session_id, None)
+
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
+        doomed = [sid for sid, d in self.data.items()
+                  if (idp_session_id and d.idp_session_id == idp_session_id) or (subject and d.subject == subject)]
+        for sid in doomed:
+            del self.data[sid]
+        return len(doomed)
 
 
 class FakeLoginStateStore:
@@ -338,8 +354,9 @@ class FakeLock:
             self.held = False
 
 
-def claims(subject: str, *orgs: str, verified: bool = True) -> IdentityClaims:
-    return IdentityClaims(subject, f"{subject}@test", verified, tuple(orgs))
+def claims(subject: str, *orgs: str, verified: bool = True, sid: str | None = None) -> IdentityClaims:
+    return IdentityClaims(subject, f"{subject}@test", verified, tuple(orgs),
+                          idp_session_id=sid or f"sid-{subject}", id_token=f"idtok-{subject}")
 
 
 class FakeIdentityUsers:

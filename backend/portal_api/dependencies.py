@@ -42,7 +42,8 @@ def get_identity_provider(request: Request) -> IdentityProvider:
 
 
 def get_session_store(request: Request) -> SessionStore:
-    return RedisSessionStore(request.app.state.redis, get_portal_settings().session_ttl_s)
+    s = get_portal_settings()
+    return RedisSessionStore(request.app.state.redis, s.session_idle_s, s.session_max_s)
 
 
 def get_login_state_store(request: Request) -> LoginStateStore:

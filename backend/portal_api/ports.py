@@ -9,7 +9,7 @@ from uuid import UUID
 
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
-from portal_api.domain.login import IdentityClaims, LoginState
+from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from hisar_core.identity import Role
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -22,13 +22,25 @@ class IdentityProvider(Protocol):
         """Kodu token'a çevirir, ID token'ı (imza, iss, aud, exp, nonce) doğrular."""
         ...
 
-    def logout_url(self) -> str: ...
+    def logout_url(self, id_token_hint: str | None) -> str: ...
+
+    async def verify_logout_token(self, token: str) -> LogoutClaims:
+        """Arka kanal çıkış token'ı: imza, iss, aud, iat, events, nonce YOK. Geçersizse AppError."""
+        ...
 
 
 class SessionStore(Protocol):
     async def create(self, data: SessionData) -> str: ...
-    async def get(self, session_id: str) -> SessionData | None: ...
+
+    async def get(self, session_id: str) -> SessionData | None:
+        """Boşta kalma veya mutlak süre dolmuşsa None (ve silinir)."""
+        ...
+
     async def delete(self, session_id: str) -> None: ...
+
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
+        """Keycloak oturumuna veya kullanıcıya bağlı tüm portal oturumlarını siler (Z2)."""
+        ...
 
 
 class LoginStateStore(Protocol):

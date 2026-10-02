@@ -24,6 +24,15 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 - GET dışındaki her istek `X-Hisar-CSRF: 1` başlığı ister; yoksa `csrf_required`
   (403). Çapraz kaynak bu başlığı ön kontrolsüz gönderemez.
 - Kiracısı olmayan oturum yalnızca `/auth/*` ve `/signup` uçlarını kullanabilir.
+- **Süreler (security Z2, Keycloak'la hizalı):** 30 dk boşta kalınca veya açılıştan
+  10 saat sonra (hangisi önce) oturum düşer; istek atmaya devam etmek mutlak
+  süreyi uzatmaz.
+- **Arka kanal çıkışı:** Keycloak'ta oturum kapatıldığında (kullanıcı çıkışı,
+  yönetici "oturumları kapat", hesap kapatma akışı) Keycloak
+  `POST /auth/backchannel-logout`'u imzalı `logout_token` ile çağırır; o Keycloak
+  oturumuna bağlı portal oturumları silinir. Bu uç CSRF başlığı istemez.
+- **Çıkış (Z3):** `logout_url` `id_token_hint` taşır; Keycloak onay sormadan kendi
+  oturumunu da kapatır.
 
 ### Kimlik (Keycloak OIDC — ADR-013)
 

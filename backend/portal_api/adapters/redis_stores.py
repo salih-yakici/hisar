@@ -2,6 +2,7 @@
 import hashlib
 import json
 import secrets
+import time
 
 from redis.asyncio import Redis
 
@@ -15,12 +16,21 @@ def _digest(value: str) -> str:
 
 
 class RedisSessionStore:
-    def __init__(self, redis: Redis, ttl_s: int) -> None:
-        self._redis, self._ttl = redis, ttl_s
+    """Oturum: sess:<özet>. Boşta kalma = TTL (her istekte yenilenir), mutlak üst sınır =
+    created_at (yenilenmez). Arka kanal çıkışı için dizinler: sess:sid:<sid>, sess:sub:<sub>."""
+
+    def __init__(self, redis: Redis, idle_s: int, max_age_s: int) -> None:
+        self._redis, self._idle, self._max = redis, idle_s, max_age_s
 
     async def create(self, data: SessionData) -> str:
         session_id = secrets.token_urlsafe(32)
-        await self._redis.set(f"sess:{_digest(session_id)}", json.dumps(data.to_dict()), ex=self._ttl)
+        digest = _digest(session_id)
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.set(f"sess:{digest}", json.dumps(data.to_dict()), ex=self._idle)
+            for index in self._indexes(data):
+                pipe.sadd(index, digest)
+                pipe.expire(index, self._max)
+            await pipe.execute()
         return session_id
 
     async def get(self, session_id: str) -> SessionData | None:
@@ -28,11 +38,34 @@ class RedisSessionStore:
         raw = await self._redis.get(key)
         if raw is None:
             return None
-        await self._redis.expire(key, self._ttl)   # kayan süre
-        return SessionData.from_dict(json.loads(raw))
+        data = SessionData.from_dict(json.loads(raw))
+        if data.expired(time.time(), self._max):
+            await self._redis.delete(key)
+            return None
+        await self._redis.expire(key, self._idle)   # boşta kalma süresi kayar, mutlak süre kaymaz
+        return data
 
     async def delete(self, session_id: str) -> None:
         await self._redis.delete(f"sess:{_digest(session_id)}")
+
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
+        indexes = [i for i in (f"sess:sid:{idp_session_id}" if idp_session_id else None,
+                               f"sess:sub:{subject}" if subject else None) if i]
+        digests: set[str] = set()
+        for index in indexes:
+            digests |= await self._redis.smembers(index)
+        if digests:
+            await self._redis.delete(*(f"sess:{d}" for d in digests))
+        if indexes:
+            await self._redis.delete(*indexes)
+        return len(digests)
+
+    @staticmethod
+    def _indexes(data: SessionData) -> list[str]:
+        out = [f"sess:sub:{data.subject}"]
+        if data.idp_session_id:
+            out.append(f"sess:sid:{data.idp_session_id}")
+        return out
 
 
 class RedisLoginStateStore:

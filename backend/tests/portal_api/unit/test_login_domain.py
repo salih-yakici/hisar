@@ -28,3 +28,18 @@ def test_new_login_state_is_random():
 ])
 def test_safe_next_blocks_open_redirect(raw, expected):
     assert safe_next(raw) == expected
+
+
+def test_session_absolute_expiry():
+    from portal_api.domain.session import SessionData
+
+    s = SessionData("u", "u@test", True, None, created_at=1000.0)
+    assert not s.expired(now=1000.0 + 35999, max_age_s=36000)
+    assert s.expired(now=1000.0 + 36000, max_age_s=36000)
+
+
+def test_legacy_session_without_created_at_is_expired():
+    from portal_api.domain.session import SessionData
+
+    old = SessionData.from_dict({"subject": "u", "email": "e", "email_verified": True, "tenant_id": None})
+    assert old.expired(now=1_800_000_000, max_age_s=36000)

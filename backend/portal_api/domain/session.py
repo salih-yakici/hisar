@@ -1,15 +1,26 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from time import time
 from uuid import UUID
 
 
 @dataclass(frozen=True)
 class SessionData:
-    """Redis'teki oturum. Rol/gruplar burada DEĞİL: her istekte users tablosundan (geri alınabilsin)."""
+    """Redis'teki oturum. Rol/gruplar burada DEĞİL: her istekte users tablosundan (geri alınabilsin).
+
+    Süreler Keycloak'la hizalı (security Z2): boşta kalma süresi Redis TTL'i ile, mutlak
+    üst sınır `created_at` ile uygulanır — istek atmaya devam etmek oturumu uzatamaz.
+    """
 
     subject: str
     email: str
     email_verified: bool
     tenant_id: UUID | None
+    idp_session_id: str | None = None
+    id_token: str = ""
+    created_at: float = field(default_factory=time)
+
+    def expired(self, now: float, max_age_s: int) -> bool:
+        return now - self.created_at >= max_age_s
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -23,4 +34,7 @@ class SessionData:
             email=d["email"],
             email_verified=bool(d["email_verified"]),
             tenant_id=UUID(d["tenant_id"]) if d.get("tenant_id") else None,
+            idp_session_id=d.get("idp_session_id"),
+            id_token=d.get("id_token", ""),
+            created_at=float(d.get("created_at", 0)),   # alan yoksa: eski oturum → hemen süresi dolmuş
         )
