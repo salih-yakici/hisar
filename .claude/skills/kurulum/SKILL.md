@@ -125,6 +125,22 @@ make nuke      # clean + yerel imajları sil
 
 `make clean` geri alınamaz. Önce `make backup` çalıştır.
 
+## Postgres rolleri (ADR-010, security Z5)
+
+| Rol | Veritabanı | Kim |
+|---|---|---|
+| `hisar` (süper kullanıcı) | hepsi | yalnızca init ve bakım; hiçbir servis bununla bağlanmaz |
+| `hisar_owner` / `hisar_app` / `hisar_ro` | `hisar` | göçler / uygulama / operatör okuması |
+| `kc_user` | `keycloak` | Keycloak |
+| `litellm_user` | `litellm` | LiteLLM |
+| `langfuse_user` | `langfuse` | Langfuse |
+| `owui_user` | `owui_demo` | Open WebUI |
+
+Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlanabilir;
+`hisar` veritabanına `CONNECT` yalnızca `hisar_*` rollerinde. Var olan kurulumda
+`make db-service-roles` (idempotent, sahipliği devreder, veri kaybı yok);
+temiz kurulumda `postgres/init/02-service-roles.sh` otomatik.
+
 ## Redis kullanıcıları (security Z6)
 
 Platform Redis'inde varsayılan kullanıcı kapalı. Her servisin kendi ACL kullanıcısı

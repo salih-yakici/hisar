@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-all test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-all db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ ps: ## Durum
 
 migrate: ## Alembic göçleri
 	cd ../backend && uv run alembic upgrade head
+
+db-service-roles: ## Altyapı servislerine süper kullanıcı olmayan DB rolleri (idempotent; var olan kurulum, Z5)
+	$(COMPOSE) exec -T postgres bash /docker-entrypoint-initdb.d/02-service-roles.sh
 
 test: ## Backend testleri (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
 	cd ../backend && uv run pytest -q

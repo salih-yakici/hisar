@@ -37,6 +37,11 @@ def pg():
         .with_env("HISAR_OWNER_PASSWORD", PASSWORDS["owner"])
         .with_env("HISAR_APP_PASSWORD", PASSWORDS["app"])
         .with_env("HISAR_RO_PASSWORD", PASSWORDS["ro"])
+        # 02-service-roles.sh (Z5) de init'te koşar
+        .with_env("KC_DB_PASSWORD", secrets.token_urlsafe(12))
+        .with_env("LITELLM_DB_PASSWORD", secrets.token_urlsafe(12))
+        .with_env("LANGFUSE_DB_PASSWORD", secrets.token_urlsafe(12))
+        .with_env("OWUI_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")
     )
     with container:

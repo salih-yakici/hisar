@@ -49,6 +49,11 @@ services:
       HISAR_OWNER_PASSWORD: ${HISAR_OWNER_PASSWORD}
       HISAR_APP_PASSWORD: ${HISAR_APP_PASSWORD}
       HISAR_RO_PASSWORD: ${HISAR_RO_PASSWORD}
+      # 02-service-roles.sh (security Z5): altyapı servislerinin kendi DB rolleri
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+      OWUI_DB_PASSWORD: ${OWUI_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -146,8 +151,8 @@ services:
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${POSTGRES_USER}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_DB_USERNAME: kc_user                 # süper kullanıcı değil (Z5)
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HOSTNAME: ${KC_HOSTNAME}
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
@@ -263,7 +268,7 @@ services:
       OPENAI_API_KEY: ${DEMO_LITELLM_KEY}
       WEBUI_NAME: ${WEBUI_NAME}
       ENABLE_SIGNUP: "false"
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/owui_demo
+      DATABASE_URL: postgresql://owui_user:${OWUI_DB_PASSWORD}@postgres:5432/owui_demo
     ports: ["127.0.0.1:8080:8080"]
 
 volumes:
