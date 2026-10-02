@@ -1,0 +1,58 @@
+import { StatusBadge } from "@/components/shared/status-badge"
+import { visibleLimits } from "../limits"
+import type { TenantMe } from "../types"
+
+const STATUS: Record<TenantMe["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  active: { label: "Etkin", tone: "success" },
+  provisioning: { label: "Kuruluyor", tone: "warning" },
+  pending_approval: { label: "Onay bekliyor", tone: "warning" },
+  suspended: { label: "Askıda", tone: "danger" },
+  rejected: { label: "Reddedildi", tone: "danger" },
+}
+
+/** Kurum kartı + kısıtlar tablosu. Sunum bileşeni: veri prop olarak gelir. */
+export function TenantSummary({ tenant }: { tenant: TenantMe }) {
+  const status = STATUS[tenant.status]
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.4fr]">
+      <section aria-labelledby="kurum-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+        <h2 id="kurum-baslik" className="text-[15px] font-medium">
+          Kurum
+        </h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+          <dt className="text-muted-foreground">Ad</dt>
+          <dd className="min-w-0 truncate">{tenant.name}</dd>
+          <dt className="text-muted-foreground">Kısa ad</dt>
+          <dd className="font-mono text-[13px]" translate="no">
+            {tenant.slug}
+          </dd>
+          <dt className="text-muted-foreground">Durum</dt>
+          <dd>
+            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          </dd>
+        </dl>
+      </section>
+
+      <section aria-labelledby="kisit-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+        <h2 id="kisit-baslik" className="text-[15px] font-medium">
+          Kısıtlar
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Pilot dönemde platform kapasitesine göre belirlenir; artırmak için destekle iletişime geç.
+        </p>
+        <table className="w-full text-[13px]">
+          <tbody>
+            {visibleLimits(tenant.limits).map((l) => (
+              <tr key={l.key} className="border-b last:border-0">
+                <th scope="row" className="py-2 pr-4 text-left font-normal text-muted-foreground">
+                  {l.label}
+                </th>
+                <td className="py-2 text-right tabular-nums">{l.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  )
+}

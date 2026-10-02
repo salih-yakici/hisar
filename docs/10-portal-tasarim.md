@@ -78,6 +78,7 @@ gelene kadar görünür ama devre dışıdır.
 
 ### API anahtarları
 Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
+(1.2'de son kullanım yok, bütçe toplamdır — bkz. docs/09 › Açık arayüz maddeleri.)
 Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gösterilir,
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
