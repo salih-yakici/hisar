@@ -99,9 +99,6 @@
       "serviceAccountClientId": "hisar-admin",
       "clientRoles": {
         "realm-management": [
-          "manage-users",
-          "view-users",
-          "query-users",
           "manage-realm"
         ]
       }
@@ -118,5 +115,9 @@
         ]
       }
     }
-  ]
+  ],
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true
 }

@@ -286,11 +286,13 @@ kiracılar arası okuma yapan bir istisna gerektirirdi.
 
 API anahtarları (LiteLLM `sk-...`) bu kararın dışında; makine erişimi ADR-003/009.
 
-**Bilinen risk — servis hesabı yetkisi.** portal-api'nin `hisar-admin` servis
-hesabı organizasyon yönetimi için `manage-realm` taşır: Keycloak 26.4'te
-Organizations yönetim API'si daha dar bir rol sunmuyor (ölçüldü: rol
-kaldırılınca 403). Sır yalnızca portal-api'de, `.env`'de; dönüşüm ve izleme
-`security` incelemesinde. Keycloak daha dar rol sunduğunda daraltılır.
+**Bilinen risk — servis hesabı yetkisi.** `hisar-admin` servis hesabı
+organizasyon yönetimi için `manage-realm` taşır: Keycloak 26.4'te Organizations
+yönetim API'si daha dar bir rol sunmuyor (ölçüldü: rol kaldırılınca 403).
+Telafi edici kontroller (security Z11): yalnızca `manage-realm` (kullanıcı rolleri
+ölçülüp kaldırıldı), sır yalnızca operatör aracında (ADR-015; web süreci
+`hisar-users` kullanır), Keycloak yönetim olayları kayıtta, `/admin` dışarı kapalı,
+dönüşüm takvimi (docs/08). Keycloak daha dar rol sunduğunda daraltılır.
 
 **Reddedilenler.**
 - **Kendi parola sistemi, sonra geçiş** — atılacak iş; parola sıfırlama, MFA,

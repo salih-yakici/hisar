@@ -90,6 +90,31 @@ yönetim API'si veya yeni dosya + bakım penceresiyle.
 
 Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-webui.
 
+### Ters proxy kuralları (security Z11, Ö12)
+
+Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.
+
+| Alt alan | Dışarı açık | Kapalı (yalnızca iç ağ / VPN) |
+|---|---|---|
+| `auth.` (Keycloak) | `/realms/hisar/*`, `/resources/*` | `/admin/*`, `/realms/master/*`, yönetim portu 9000 |
+| `api.` (LiteLLM) | `/v1/*`, `/health/liveliness` | `/ui`, `/key/*`, `/team/*`, `/user/*`, `/spend/*`, `/model/*` |
+| `portal.` | portal + portal-api | `/docs`, `/openapi.json` (üretimde kapalı) |
+
+Kayıt (`/realms/hisar/protocol/openid-connect/registrations`) ve "doğrulama
+e-postasını yeniden gönder" uçlarına proxy'de IP başına hız sınırı (Ö11).
+
+### Keycloak yönetim olayları ve alarm (security Z11)
+
+Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,
+ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm: `hisar-admin` servis hesabının
+onay akışı (organizasyon oluşturma, üye ekleme) **dışındaki** her yönetim olayı;
+client scope, mapper, kimlik doğrulama akışı ve realm ayarı değişiklikleri.
+
+**Sır dönüşümü.** Realm `IGNORE_EXISTING` ile içe aktarıldığından `.env`'deki istemci
+sırrını değiştirmek Keycloak'taki sırrı değiştirmez. Dönüşüm: yönetim API'si
+(`POST /admin/realms/hisar/clients/<id>/client-secret`) → yeni değer `.env` / sır
+deposu → ilgili servis yeniden başlatılır. Takvim: `hisar-admin` 90 günde bir.
+
 ### Sırlar — servis başına (security Z4)
 
 Ortak `env_file` kullanılmaz; her servise yalnızca kendi değişkenleri
