@@ -17,6 +17,7 @@ CREATE TABLE tenants (
   idp_org_id    text UNIQUE,                    -- Keycloak Organization id (ADR-013)
   litellm_team_id text UNIQUE,                  -- kiracının LiteLLM takımı (bütçe, anahtarlar)
   requested_by  text,                           -- başvuranın Keycloak `sub`'ı
+  requester_email text,                         -- operatör onayında alan adı görünür (Z10)
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -89,10 +90,17 @@ CREATE TABLE tenant_directory (          -- RLS YOK; hisar_app doğrudan okuyama
   status        text NOT NULL,
   idp_org_id    text UNIQUE,
   requested_by  text,
-  created_at    timestamptz NOT NULL
+  created_at    timestamptz NOT NULL,
+  name          text,                    -- kurum adı (Z10: kör onay yok)
+  requester_email_domain text            -- başvuranın e-posta alan adı (taklidi yakalamak için)
 );
 REVOKE ALL ON tenant_directory FROM hisar_app;   -- hisar_ro: SELECT (operatör aracı)
 ```
+
+Kullanıcı başına tek açık başvuru veritabanında zorunlu (eşzamanlı istek yarışı, Z10):
+`CREATE UNIQUE INDEX tenants_one_open_application ON tenants (requested_by)
+WHERE status IN ('pending_approval','provisioning')`. Reddedilen başvurunun
+`slug`'ı `<slug>~reddedildi~<id8>` yapılır: kısa ad serbest kalır, iz dizinde durur.
 
 `tenants` üzerindeki `AFTER INSERT OR UPDATE` tetikleyicisi (SECURITY DEFINER)
 dizini günceller; elle yazılmaz. Uygulama yalnızca şu fonksiyonlarla tek değer

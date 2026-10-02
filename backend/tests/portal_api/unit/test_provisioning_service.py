@@ -111,6 +111,7 @@ async def test_reject(svc, world):
     await svc.reject("kurum", "op", "kapsam dışı")
     assert world.tenants[t.id].status is TenantStatus.REJECTED
     assert world.users[t.id] == {}           # başvuran yeniden başvurabilsin (ADR-015)
+    assert world.tenants[t.id].slug.startswith("kurum~reddedildi~")   # kısa ad serbest (Z10)
     assert world.audit[-1][1:] == ("tenant.rejected", "kurum", {"by": "op", "reason": "kapsam dışı"})
 
 

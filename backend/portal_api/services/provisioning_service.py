@@ -63,6 +63,7 @@ class ProvisioningService:
             async with self._scope(entry.tenant_id) as uow:
                 for user in await uow.users.list():
                     await uow.users.delete(user.id)
+                await uow.tenants.release_slug()        # kısa ad kalıcı kapılamasın (Z10)
 
     async def suspend(self, slug: str, actor: str, reason: str) -> int:
         """Askıya alma (security Z8): takımın her anahtarı anında engellenir, sonra durum değişir.

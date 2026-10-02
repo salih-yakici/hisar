@@ -5,7 +5,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.session import SessionData
-from portal_api.domain.tenant import DirectoryEntry, TenantStatus
+from portal_api.domain.tenant import DirectoryEntry, TenantStatus, is_reserved_slug, normalize_company_name
 from portal_api.ports import RateLimiter, TenantDirectory, TenantScope
 
 _OPEN = {TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING}
@@ -33,8 +33,16 @@ class SignupService:
         if previous and previous.status is TenantStatus.ACTIVE:
             raise AppError("already_member", 409, "Başvurun onaylandı; yeniden giriş yap")
 
+        try:
+            name = normalize_company_name(company_name)
+        except ValueError:
+            raise AppError("validation_error", 422, "Kurum adı geçersiz") from None
+        if is_reserved_slug(slug):
+            raise AppError("slug_taken", 409, "Bu kısa ad kullanımda")   # ayrılmış = alınmış
+
         async with self._scope(uuid4()) as uow:
-            tenant = await uow.tenants.create(company_name, slug, requested_by=session.subject)
+            tenant = await uow.tenants.create(name, slug, requested_by=session.subject,
+                                              requester_email=session.email)
             await uow.users.create(session.subject, session.email, Role.OWNER)
             await uow.audit.append("tenant.signup_requested", resource=slug, actor_type="user",
                                    detail={"by": session.subject})

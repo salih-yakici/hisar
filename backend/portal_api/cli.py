@@ -56,8 +56,10 @@ async def _run(args: argparse.Namespace) -> int:
         if args.command in ("pending", "list"):
             status = TenantStatus.PENDING_APPROVAL if args.command == "pending" else args.status
             rows = await PgOpsDirectory(ro_engine).list(TenantStatus(status) if status else None)
+            # Taklidi yakalamak için: kısa ad + kurum adı + başvuranın e-posta alan adı (Z10)
             for r in rows:
-                print(f"{r['slug']:<32} {r['status']:<18} {r['created_at']:%Y-%m-%d %H:%M}  {r['tenant_id']}")
+                print(f"{r['slug']:<28} {r['status']:<17} {r['created_at']:%Y-%m-%d %H:%M}  "
+                      f"{(r['name'] or '')[:30]:<30} @{r['requester_email_domain'] or '?':<22} {r['tenant_id']}")
             print(f"\n{len(rows)} kayıt")
             return 0
 

@@ -226,9 +226,13 @@ class _FakeTenants:
     async def get(self) -> Tenant | None:
         return self._w.tenants.get(self._t)
 
-    async def create(self, name: str, slug: str, requested_by: str) -> Tenant:
+    async def create(self, name: str, slug: str, requested_by: str, requester_email: str | None = None) -> Tenant:
         if any(t.slug == slug for t in self._w.tenants.values()):
             raise AppError("slug_taken", 409, "x")
+        if any(sub == requested_by and self._w.tenants[tid].status in
+               (TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING)
+               for tid, sub in self._w.requested_by.items()):
+            raise AppError("signup_pending", 409, "x")     # kısmi benzersiz indeksin karşılığı
         t = Tenant(self._t, name, slug, TenantStatus.PENDING_APPROVAL)
         self._w.tenants[self._t] = t
         self._w.users.setdefault(self._t, {})
@@ -244,6 +248,10 @@ class _FakeTenants:
 
     async def set_idp_org(self, org_id: str) -> None:
         self._w.org_ids[self._t] = org_id
+
+    async def release_slug(self) -> None:
+        t = self._w.tenants[self._t]
+        self._w.tenants[self._t] = replace(t, slug=f"{t.slug}~reddedildi~{str(t.id)[:8]}")
 
     async def set_litellm_team(self, team_id: str) -> None:
         self._w.team_ids[self._t] = team_id

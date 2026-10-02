@@ -24,7 +24,8 @@ def scope(app_engine):
 async def _apply(scope, slug):
     tid = uuid.uuid4()
     async with scope(tid) as uow:
-        t = await uow.tenants.create(f"{slug} AŞ", slug, requested_by=f"kc-{slug}")
+        t = await uow.tenants.create(f"{slug} AŞ", slug, requested_by=f"kc-{slug}",
+                                     requester_email=f"basvuran@{slug}.com.tr")
         await uow.users.create(f"kc-{slug}", f"{slug}@x.test", Role.OWNER)
         await uow.audit.append("tenant.signup_requested", resource=slug)
     return t
@@ -68,8 +69,9 @@ async def test_cannot_transition_other_tenant(scope, tenants):
 
 async def test_ops_directory_reads_with_ro_role(ro_engine, scope, tenants):
     await _apply(scope, "basvuru-c")
-    pending = await PgOpsDirectory(ro_engine).list(TenantStatus.PENDING_APPROVAL)
-    assert "basvuru-c" in [r["slug"] for r in pending]
+    pending = {r["slug"]: r for r in await PgOpsDirectory(ro_engine).list(TenantStatus.PENDING_APPROVAL)}
+    assert pending["basvuru-c"]["name"] == "basvuru-c AŞ"                   # kör onay yok (Z10)
+    assert pending["basvuru-c"]["requester_email_domain"] == "basvuru-c.com.tr"
 
 
 async def test_ro_role_cannot_read_tenants_directly(ro_engine, tenants):
@@ -87,3 +89,41 @@ async def test_provisioning_lock_is_exclusive(app_engine):
         assert exc.value.code == "provisioning_in_progress"
     async with lock():     # bırakıldıktan sonra yeniden alınabilir
         pass
+
+
+
+async def test_one_open_application_enforced_by_db(scope, tenants):
+    """Z10 yarışı: aynı kullanıcıdan ikinci açık başvuru veritabanında reddedilir."""
+    await _apply(scope, "yaris-a")
+    with pytest.raises(AppError) as exc:
+        async with scope(uuid.uuid4()) as uow:
+            await uow.tenants.create("B", "yaris-b", requested_by="kc-yaris-a")
+    assert exc.value.code == "signup_pending"
+
+
+async def test_concurrent_applications_only_one_wins(scope, tenants):
+    import asyncio
+
+    async def apply(slug):
+        try:
+            async with scope(uuid.uuid4()) as uow:
+                await uow.tenants.create(slug, slug, requested_by="kc-eszamanli")
+            return "ok"
+        except AppError as exc:
+            return exc.code
+
+    results = await asyncio.gather(*(apply(f"eszamanli-{i}") for i in range(4)))
+    assert results.count("ok") == 1 and set(results) - {"ok"} == {"signup_pending"}
+
+
+async def test_release_slug_frees_it_and_directory_shows_details(scope, ro_engine, tenants):
+    t = await _apply(scope, "serbest")
+    async with scope(t.id) as uow:
+        await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.REJECTED)
+        await uow.tenants.release_slug()
+    await _apply(scope, "serbest-2")
+    async with scope(uuid.uuid4()) as uow:                      # aynı kısa ad yeniden alınabilir
+        await uow.tenants.create("Yeni", "serbest", requested_by="kc-baska")
+    rows = {r["slug"]: r for r in await PgOpsDirectory(ro_engine).list()}
+    assert any(s.startswith("serbest~reddedildi~") for s in rows)
+    assert rows["serbest-2"]["name"] == "serbest-2 AŞ"

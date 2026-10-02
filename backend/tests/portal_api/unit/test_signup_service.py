@@ -47,18 +47,18 @@ async def test_member_cannot_apply(svc, world):
 
 
 async def test_one_open_application_per_user(svc):
-    await svc.submit(_session(), "K", "kurum", "ip")
+    await svc.submit(_session(), "Kurum", "kurum", "ip")
     with pytest.raises(AppError) as exc:
-        await svc.submit(_session(), "K2", "kurum2", "ip")
+        await svc.submit(_session(), "Kurum 2", "kurum2", "ip")
     assert exc.value.code == "signup_pending"
 
 
 async def test_rejected_user_may_reapply(svc, world):
-    first = await svc.submit(_session(), "K", "kurum", "ip")
+    first = await svc.submit(_session(), "Kurum", "kurum", "ip")
     world.tenants[first.tenant_id] = world.tenants[first.tenant_id].__class__(
         first.tenant_id, "K", "kurum", TenantStatus.REJECTED)
     world.users[first.tenant_id].clear()     # ret, başvuranın üyeliğini kaldırır (ADR-015)
-    second = await svc.submit(_session(), "K", "kurum-yeni", "ip")
+    second = await svc.submit(_session(), "Kurum", "kurum-yeni", "ip")
     assert second.tenant_id != first.tenant_id
 
 
@@ -81,7 +81,7 @@ async def test_slug_taken_leaves_nothing_behind(svc, world):
 async def test_rate_limited_per_ip(svc):
     for i in range(LIMITS[Limit.SIGNUP_PER_HOUR_PER_IP]):
         try:
-            await svc.submit(_session(f"kc-{i}"), "K", f"kurum{i}", "5.5.5.5")
+            await svc.submit(_session(f"kc-{i}"), "Kurum", f"kurum{i}", "5.5.5.5")
         except AppError:
             pass
     with pytest.raises(AppError) as exc:
@@ -93,5 +93,30 @@ async def test_status(svc):
     with pytest.raises(AppError) as exc:
         await svc.status(_session())
     assert exc.value.code == "not_found"
-    await svc.submit(_session(), "K", "kurum", "ip")
+    await svc.submit(_session(), "Kurum", "kurum", "ip")
     assert (await svc.status(_session())).status is TenantStatus.PENDING_APPROVAL
+
+
+@pytest.mark.parametrize("slug", ["admin", "api", "hisar", "hisar-destek", "www"])
+async def test_reserved_slugs_rejected_as_taken(svc, world, slug):
+    with pytest.raises(AppError) as exc:
+        await svc.submit(_session(), "Kurum", slug, "ip")
+    assert exc.value.code == "slug_taken" and world.tenants == {}
+
+
+@pytest.mark.parametrize("name", ["Ku\u200brum", "A", "\x00Kurum", "Kurum\u202e"])
+async def test_company_name_control_chars_rejected(svc, name):
+    with pytest.raises(AppError) as exc:
+        await svc.submit(_session(), name, "kurum", "ip")
+    assert exc.value.code == "validation_error"
+
+
+async def test_line_breaks_cannot_reach_email_headers(svc, world):
+    """CR/LF boşluğa indirgenir: onay e-postasının konu başlığı bozulamaz (Z10)."""
+    entry = await svc.submit(_session(), "Kurum\r\nBcc: x@y", "kurum", "ip")
+    assert world.tenants[entry.tenant_id].name == "Kurum Bcc: x@y"
+
+
+async def test_company_name_normalized(svc, world):
+    entry = await svc.submit(_session(), "  Ｋｕｒｕｍ   AŞ ", "kurum", "ip")
+    assert world.tenants[entry.tenant_id].name == "Kurum AŞ"

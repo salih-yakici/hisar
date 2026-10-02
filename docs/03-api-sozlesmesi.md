@@ -65,8 +65,13 @@ GET  /signup                         → kendi başvurunun durumu | 404
 ```
 
 `slug`: `^[a-z][a-z0-9-]{2,30}$` (Keycloak organizasyon kısa adı olur, değişmez).
-`company_name`: 2–120 karakter. Başvuran `owner` olur. Reddedilmiş başvurusu olan
-kullanıcı yeniden başvurabilir.
+`company_name`: 2–120 karakter, NFKC'ye normalize edilir, boşluklar sadeleşir
+(CR/LF dahil); kontrol ve biçim karakterleri (sıfır genişlikli, yön çevirici)
+reddedilir. Ayrılmış kısa adlar (`admin`, `api`, `auth`, `hisar`, `hisar-*`, `www`
+…, liste `portal_api/domain/tenant.py`) `slug_taken` döner. Başvuran `owner` olur.
+Reddedilmiş başvurusu olan kullanıcı yeniden başvurabilir; reddedilen kısa ad
+serbest kalır. `slug_taken` bir kurumun başvurduğunu gösterir — kabul edilen
+sızıntı, IP başına saatlik sınırla yavaşlatılır.
 
 Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`,
 `details` alanında alan bazında liste).
