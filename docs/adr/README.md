@@ -347,11 +347,13 @@ yandan müşterinin kendi başvurusunu yapabilmesi satış sürecini kısaltır.
 - **Kiracılar arası okumada `BYPASSRLS` rolü** — tek hatalı sorgu tüm kiracıları
   açar; dizin + dar fonksiyon, sızabilecek veriyi id/slug/durumla sınırlar.
 
-**Açık konu — askıya alma.** LiteLLM `team/block` çağrısı anahtarı anında
-durdurmadı (anahtar önbelleği; ölçüldü). agent-service kiracı durumunu her istekte
-kontrol eder, ama doğrudan LiteLLM'e giden çağrılar için askıya alma ayrıca
-tasarlanacak (anahtar bazında engelleme + önbellek süresi). `security`
-incelemesine taşındı.
+**Askıya alma (security Z8, 1.1.5'te kapandı).** Ölçüm: `team/block` ~45 sn
+sonra etkili (anahtar önbelleği), `key/block` **anında** (LiteLLM o anahtarın
+önbelleğini geçersiz kılar). Bu yüzden askıya alma: kiracı `suspended` +
+takımın **her anahtarı** `key/block` + `team/block` (kalıcı katman) + denetim
+kaydı; geri alma tersini yapar. LiteLLM'e özel kod (pre-call hook) gerekmez.
+agent-service ayrıca kiracı durumunu her istekte kontrol eder. Askıdayken portal
+yeni anahtar üretmez (`tenant_not_active`).
 
 **Geri dönüş koşulu.** Kapasite kısıtı kalktığında (ikinci GPU, `active_tenants`
 ≥ 20) ve 10+ başvuru sorunsuz onaylandığında, kurumsal alan adı + otomatik onay

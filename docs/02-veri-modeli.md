@@ -241,12 +241,17 @@ CREATE TABLE idempotency_keys (
   key           text NOT NULL,
   scope         text NOT NULL,            -- 'api_keys.create'
   request_hash  text NOT NULL,            -- gövdenin sha256'sı
-  response      jsonb NOT NULL,           -- GİZLİ DEĞER İÇERMEZ (docs/03)
+  response      jsonb,                    -- GİZLİ DEĞER İÇERMEZ (docs/03); NULL = sürüyor
   created_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, scope, key)
 );
 -- RLS + FORCE + politika; 24 saatten eski kayıtlar yok sayılır ve temizlenir
 ```
+
+Önce satır ayrılır (`response` NULL), dış çağrı yapılır, sonra yanıt yazılır:
+aynı anahtarla eşzamanlı ikinci istek birincil anahtara çarpar ve
+`idempotency_in_progress` alır — iki LiteLLM anahtarı oluşmaz. Dış çağrı hata
+verirse ayrılan satır silinir.
 
 ## Denetim kaydı
 

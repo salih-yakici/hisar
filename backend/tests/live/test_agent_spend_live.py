@@ -33,19 +33,25 @@ async def tenant_key():
     tenant_id = str(uuid.uuid4())
     async with httpx.AsyncClient(base_url=base, headers={"Authorization": f"Bearer {master}"}) as admin:
         try:
-            r = await admin.post("/key/generate", json={
-                "key_alias": f"test-0.3-{tenant_id[:8]}", "max_budget": 1,
-                "metadata": {"tenant_id": tenant_id},
-            })
+            r = await admin.post("/team/new", json={"team_alias": f"harcama-{tenant_id[:8]}",
+                                                    "metadata": {"tenant_id": tenant_id}})
         except httpx.ConnectError:
             pytest.skip("LiteLLM yerelde çalışmıyor (make up)")
         r.raise_for_status()
+        team_id = r.json()["team_id"]
+        # Z9: anahtar kiracının takımına bağlı olmalı; agent-service takımı kiracıyla eşler
+        r = await admin.post("/key/generate", json={
+            "team_id": team_id, "key_alias": f"test-0.3-{tenant_id[:8]}", "max_budget": 1,
+            "metadata": {"tenant_id": tenant_id},
+        })
+        r.raise_for_status()
         key = r.json()["key"]
-        # agent-service anahtarın kiracısının etkin olduğunu doğrular (1.1.3)
-        await owner_exec(uuid.UUID(tenant_id), "INSERT INTO tenants (id, name, slug, status) "
-                         "VALUES (:t, 'Harcama', :s, 'active')", {"s": f"harcama-{tenant_id[:8]}"})
+        await owner_exec(uuid.UUID(tenant_id), "INSERT INTO tenants (id, name, slug, status, litellm_team_id) "
+                         "VALUES (:t, 'Harcama', :s, 'active', :team)",
+                         {"s": f"harcama-{tenant_id[:8]}", "team": team_id})
         yield key, tenant_id, admin
         await admin.post("/key/delete", json={"keys": [key]})
+        await admin.post("/team/delete", json={"team_ids": [team_id]})
         await drop_tenant(uuid.UUID(tenant_id))
 
 

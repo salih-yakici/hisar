@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-all test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-all test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -57,6 +57,12 @@ tenant-reject: ## Başvuruyu reddet (make tenant-reject s=<slug> r="<gerekçe>")
 
 tenant-resume: ## Yarıda kalan kurulumu tamamla (make tenant-resume s=<slug>)
 	cd ../backend && uv run python -m portal_api.cli resume $(s)
+
+tenant-suspend: ## Kiracıyı askıya al; anahtarlar anında durur (make tenant-suspend s=<slug> r="<gerekçe>")
+	cd ../backend && uv run python -m portal_api.cli suspend $(s) --reason "$(r)"
+
+tenant-reactivate: ## Askıyı kaldır (make tenant-reactivate s=<slug>)
+	cd ../backend && uv run python -m portal_api.cli reactivate $(s)
 
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed

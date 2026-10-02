@@ -77,11 +77,23 @@ POST   /api-keys   {name, max_budget?, rpm_limit?}  (admin) → {id, key, ...}  
 DELETE /api-keys/{id}                        (admin)
 ```
 
+- Anahtar nesnesi: `{id, name, masked, max_budget, rpm_limit, spend, status,
+  created_at}`; `id` LiteLLM'in anahtar özeti (ham anahtar portalda hiç
+  saklanmaz), `masked` örn. `sk-...qH3w`, `status` `active | blocked`.
+  `POST` yanıtı ek olarak bir kez `key` taşır.
+- `name`: 1–60 karakter, `^[A-Za-z0-9][A-Za-z0-9 ._-]*$`, kiracı içinde benzersiz
+  (`key_name_taken`). LiteLLM anahtar adını **tüm sistemde** benzersiz tutar
+  (ölçüldü) ve çakışma mesajı başka kiracının adını sızdırırdı; bu yüzden LiteLLM'de
+  `<slug>/<name>` olarak saklanır, portal öneksiz gösterir.
+- `POST /api-keys` kiracı başına günlük `key_create_per_day` sınırına tabidir
+  (`rate_limited`). Kiracı etkin değilse `tenant_not_active`.
 - `POST /api-keys` `Idempotency-Key` başlığını kabul eder (24 saat). Tekrar
   edilen istek yeni anahtar üretmez; **ilk yanıt gizli anahtar olmadan** döner
   (`key: null, replayed: true`) — anahtar hiçbir yerde saklanmaz. Aynı anahtarla
-  farklı gövde → `idempotency_key_reused` (422).
-- Anahtarlar kiracının LiteLLM takımına bağlanır, `metadata.tenant_id` taşır.
+  farklı gövde → `idempotency_key_reused` (422); aynı anahtarla ilk istek hâlâ
+  sürüyorsa `idempotency_in_progress` (409).
+- Anahtarlar kiracının LiteLLM takımına bağlanır (`team_id = tenants.litellm_team_id`),
+  `metadata.tenant_id` yalnızca raporlama içindir. Başka kiracının anahtar id'si → 404.
 - Rol: `owner` ve `admin` yazar; `member` okur. Kendi kiracısında yetki yetersiz →
   403; başka kiracının kaynağı → 404.
 - Kullanıcılar (ADR-015): üyelik yalnızca davetle. `owner` rolünü yalnızca owner
@@ -128,6 +140,8 @@ PUT    /assistants/{id}
 | `slug_taken` | 409 | Kısa ad kullanımda |
 | `user_exists` | 409 | E-posta bu kiracıda kayıtlı |
 | `idempotency_key_reused` | 422 | Aynı anahtar, farklı istek gövdesi |
+| `idempotency_in_progress` | 409 | Aynı `Idempotency-Key` ile ilk istek sürüyor |
+| `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
@@ -183,7 +197,9 @@ POST /v1/chat/completions
 doğrudan LiteLLM'e geçirilir.
 
 **Anahtar devri (ADR-009).** agent-service istekteki `Bearer sk-...` anahtarını:
-1. LiteLLM `/key/info` ile doğrular (kendi doğrulama mantığını yazmaz)
+1. LiteLLM `/key/info` ile doğrular (kendi doğrulama mantığını yazmaz); anahtarın
+   `team_id`'si kiracının `litellm_team_id`'siyle eşleşmeli (security Z9),
+   `metadata.tenant_id` tek başına yetmez
 2. İçerideki TÜM model çağrılarında aynı anahtarı kullanır
 
 Kendi servis anahtarını kullanırsa harcama platforma yazılır, müşteriye değil.
@@ -208,7 +224,7 @@ POST /v1/chat/completions   → OpenAI uyumlu
 |---|---|---|
 | `missing_api_key` | 401 | `Authorization: Bearer sk-...` yok |
 | `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
-| `key_not_bound_to_tenant` | 403 | Anahtarın `metadata.tenant_id` alanı yok/geçersiz |
+| `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
 | `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |

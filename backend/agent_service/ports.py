@@ -30,6 +30,6 @@ class TenantLimits(Protocol):
 
 
 class TenantGuard(Protocol):
-    async def is_active(self, tenant_id: UUID) -> bool:
-        """Kiracı `active` mi (askıya alınmış / onay bekleyen anahtar reddedilir)."""
+    async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
+        """(durum, litellm_team_id) ya da kiracı yoksa None."""
         ...

@@ -7,14 +7,14 @@ from hisar_core.db import tenant_session
 
 
 class DbTenantGuard:
-    """TenantGuard: kiracı bağlamında tenants satırı (RLS; yoksa veya etkin değilse False)."""
+    """TenantGuard: kiracı bağlamında tenants satırı (RLS)."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def is_active(self, tenant_id: UUID) -> bool:
+    async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
         async with tenant_session(self._sessions, tenant_id) as s:
-            status = (await s.execute(
-                text("SELECT status FROM tenants WHERE id = :t"), {"t": tenant_id}
-            )).scalar_one_or_none()
-        return status == "active"
+            row = (await s.execute(
+                text("SELECT status, litellm_team_id FROM tenants WHERE id = :t"), {"t": tenant_id}
+            )).first()
+        return (row.status, row.litellm_team_id) if row else None

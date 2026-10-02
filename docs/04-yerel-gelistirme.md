@@ -91,6 +91,8 @@ cd infra && make tenant-approve s=<slug>             # kur: Keycloak org + LiteL
 cd infra && make tenant-reject s=<slug> r="<gerekçe>"
 cd infra && make tenant-resume s=<slug>              # yarıda kalan kurulumu tamamla
 cd infra && make tenant-list st=active
+cd infra && make tenant-suspend s=<slug> r="<gerekçe>"   # anahtarlar anında durur
+cd infra && make tenant-reactivate s=<slug>
 ```
 
 Başvuru akışı: `/auth/register` → Keycloak kayıt formu → Mailpit'teki doğrulama

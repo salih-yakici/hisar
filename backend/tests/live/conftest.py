@@ -37,3 +37,49 @@ async def two_tenants():
     await admin.aclose()
 
 
+
+
+@pytest.fixture
+async def provisioned_tenant():
+    """Gerçek onay süreciyle kurulmuş kiracı: Keycloak org + LiteLLM takımı + owner (parolalı)."""
+    from hisar_core.db import make_engine
+    from portal_api.cli import build_provisioning
+    from portal_api.config import get_ops_settings
+
+    try:
+        admin = await admin_client()
+    except httpx.ConnectError:
+        pytest.skip("Keycloak çalışmıyor (make up)")
+    run = secrets.token_hex(3)
+    slug, email, tid = f"anahtar-{run}", f"owner-{run}@anahtar.test", uuid.uuid4()
+    uid = await create_user(admin, email, PASSWORD, org_id=None)
+    await owner_exec(tid, "INSERT INTO tenants (id, name, slug, requested_by) VALUES (:t, :n, :s, :sub)",
+                     {"n": f"Anahtar {run}", "s": slug, "sub": uid})
+    await owner_exec(tid, "INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'owner')",
+                     {"sub": uid, "e": email})
+    engine = make_engine()
+    http = httpx.AsyncClient(timeout=20)
+    provisioning = build_provisioning(http, engine)
+    await provisioning.approve(slug, "canli-test")
+    s = get_ops_settings()
+    llm = httpx.AsyncClient(base_url=s.litellm_base_url, headers={"Authorization": f"Bearer {s.litellm_master_key}"})
+    try:
+        yield {"tenant_id": tid, "slug": slug, "email": email, "provisioning": provisioning, "llm": llm}
+    finally:
+        teams = [t["team_id"] for t in (await llm.get("/team/list")).json()
+                 if (t.get("metadata") or {}).get("tenant_id") == str(tid)]
+        for team in teams:
+            keys = (await llm.get("/key/list", params={"team_id": team, "return_full_object": "true"})).json()["keys"]
+            if keys:
+                await llm.post("/key/delete", json={"keys": [k["token"] for k in keys]})
+        if teams:
+            await llm.post("/team/delete", json={"team_ids": teams})
+        for o in (await admin.get("/organizations", params={"search": slug})).json():
+            if o.get("alias") == slug:
+                await admin.delete(f"/organizations/{o['id']}")
+        await admin.delete(f"/users/{uid}")
+        await drop_tenant(tid)
+        await llm.aclose()
+        await http.aclose()
+        await engine.dispose()
+        await admin.aclose()

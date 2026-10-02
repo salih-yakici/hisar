@@ -4,8 +4,10 @@ from fastapi import Depends, Request
 from portal_api.config import get_portal_settings
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
+from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.ports import (
+    ApiKeyGateway,
     IdentityProvider,
     IdentityUsers,
     LoginStateStore,
@@ -17,6 +19,7 @@ from portal_api.ports import (
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
+from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.me_service import MeService
 from portal_api.services.signup_service import SignupService
@@ -107,3 +110,16 @@ def get_users_service(
     scope: TenantScope = Depends(get_scope), identities: IdentityUsers = Depends(get_identity_users)
 ) -> UsersService:
     return UsersService(scope, identities)
+
+
+def get_api_key_gateway(request: Request) -> ApiKeyGateway:
+    s = get_portal_settings()
+    return LiteLLMAdmin(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+
+
+def get_api_keys_service(
+    scope: TenantScope = Depends(get_scope),
+    gateway: ApiKeyGateway = Depends(get_api_key_gateway),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> ApiKeysService:
+    return ApiKeysService(scope, gateway, limiter)

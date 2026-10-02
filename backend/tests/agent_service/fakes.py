@@ -17,10 +17,13 @@ class FakeTenantLimits:
 
 
 class FakeTenantGuard:
-    """TenantGuard: varsayılan herkes etkin; `inactive` kümesindekiler değil."""
+    """TenantGuard: her kiracının takımı `team-<tenant_id>`; `inactive` askıda, `unknown` yok."""
 
-    def __init__(self, inactive: set[UUID] | None = None) -> None:
-        self.inactive = inactive or set()
+    def __init__(self) -> None:
+        self.inactive: set[UUID] = set()
+        self.unknown: set[UUID] = set()
 
-    async def is_active(self, tenant_id: UUID) -> bool:
-        return tenant_id not in self.inactive
+    async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
+        if tenant_id in self.unknown:
+            return None
+        return ("suspended" if tenant_id in self.inactive else "active", f"team-{tenant_id}")

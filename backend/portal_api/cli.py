@@ -70,6 +70,12 @@ async def _run(args: argparse.Namespace) -> int:
             elif args.command == "resume":
                 t = await svc.resume(args.slug, actor)
                 print(f"{t.slug}: {t.status}")
+            elif args.command == "suspend":
+                n = await svc.suspend(args.slug, actor, args.reason)
+                print(f"{args.slug}: suspended ({n} anahtar anında engellendi)")
+            elif args.command == "reactivate":
+                n = await svc.reactivate(args.slug, actor)
+                print(f"{args.slug}: active ({n} anahtarın engeli kalktı)")
             elif args.command == "reject":
                 await svc.reject(args.slug, actor, args.reason)
                 print(f"{args.slug}: rejected")
@@ -90,6 +96,10 @@ def main() -> int:
     lst.add_argument("--status", choices=[s.value for s in TenantStatus])
     for name in ("approve", "resume"):
         sub.add_parser(name).add_argument("slug")
+    sus = sub.add_parser("suspend")
+    sus.add_argument("slug")
+    sus.add_argument("--reason", required=True)
+    sub.add_parser("reactivate").add_argument("slug")
     rej = sub.add_parser("reject")
     rej.add_argument("slug")
     rej.add_argument("--reason", required=True)

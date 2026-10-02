@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -56,3 +57,25 @@ class UserInviteIn(BaseModel):
 class UserUpdateIn(BaseModel):
     role: Role | None = None
     groups: list[str] | None = Field(default=None, max_length=20)
+
+
+class ApiKeyOut(BaseModel):
+    id: str
+    name: str
+    masked: str
+    max_budget: float | None
+    rpm_limit: int | None
+    spend: float
+    status: str
+    created_at: datetime | None
+
+
+class ApiKeyCreatedOut(ApiKeyOut):
+    key: str | None          # yalnızca ilk yanıtta; tekrar edilen istekte null
+    replayed: bool
+
+
+class ApiKeyCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")
+    max_budget: float | None = Field(default=None, ge=0, le=1_000_000)
+    rpm_limit: int | None = Field(default=None, ge=1, le=100_000)

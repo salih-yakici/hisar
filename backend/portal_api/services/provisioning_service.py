@@ -64,6 +64,33 @@ class ProvisioningService:
                 for user in await uow.users.list():
                     await uow.users.delete(user.id)
 
+    async def suspend(self, slug: str, actor: str, reason: str) -> int:
+        """Askıya alma (security Z8): takımın her anahtarı anında engellenir, sonra durum değişir.
+
+        Sıra bilinçli: engelleme idempotent ve önce yapılır; yarıda kalırsa kiracı hâlâ
+        `active` görünür ve komut yeniden çalıştırılabilir (tersi: askıda görünüp çalışan anahtar).
+        """
+        async with self._lock():
+            entry = await self._entry(slug)
+            if entry.status is not TenantStatus.ACTIVE:
+                raise AppError("invalid_tenant_status", 409, f"Askıya alınamaz: {entry.status}")
+            async with self._scope(entry.tenant_id) as uow:
+                team = await uow.tenants.litellm_team()
+            blocked = await self._teams.suspend_team(team) if team else 0
+            await self._move(entry.tenant_id, {TenantStatus.ACTIVE}, TenantStatus.SUSPENDED,
+                             "tenant.suspended", actor, {"reason": reason, "blocked_keys": blocked})
+            return blocked
+
+    async def reactivate(self, slug: str, actor: str) -> int:
+        async with self._lock():
+            entry = await self._entry(slug)
+            async with self._scope(entry.tenant_id) as uow:
+                team = await uow.tenants.litellm_team()
+            count = await self._teams.reactivate_team(team) if team else 0
+            await self._move(entry.tenant_id, {TenantStatus.SUSPENDED}, TenantStatus.ACTIVE,
+                             "tenant.reactivated", actor)
+            return count
+
     async def _provision(self, tenant_id: UUID, actor: str) -> Tenant:
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()

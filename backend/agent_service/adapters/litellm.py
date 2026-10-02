@@ -32,7 +32,7 @@ class LiteLLMKeyVerifier:
             tenant_id = UUID(str((info.get("metadata") or {}).get("tenant_id")))
         except ValueError:
             raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
-        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"))
+        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"))
 
 
 class LiteLLMGateway:

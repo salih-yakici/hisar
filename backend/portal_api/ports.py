@@ -8,6 +8,7 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
+from portal_api.domain.api_key import ApiKey
 from portal_api.domain.login import IdentityClaims, LoginState
 from portal_api.domain.session import SessionData
 from hisar_core.identity import Role
@@ -100,12 +101,25 @@ class AuditLog(Protocol):
                      actor_type: str = "system", user_id: UUID | None = None) -> None: ...
 
 
+class IdempotencyStore(Protocol):
+    """Önce ayır, dış çağrıyı yap, sonra yanıtı yaz (docs/02 › Idempotency)."""
+
+    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
+        """Yeni ise None (ayrıldı). Tamamlanmışsa saklı yanıt. Gövde farklıysa
+        AppError(idempotency_key_reused); ilk istek sürüyorsa AppError(idempotency_in_progress)."""
+        ...
+
+    async def complete(self, scope: str, key: str, response: dict) -> None: ...
+    async def release(self, scope: str, key: str) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
     users: UserRepository
     tenants: TenantRepository
     audit: AuditLog
+    idempotency: IdempotencyStore
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
@@ -125,9 +139,29 @@ class OrganizationAdmin(Protocol):
 
 
 class TeamAdmin(Protocol):
-    """LiteLLM takımları. Takım adı LiteLLM'de benzersiz değil: metadata.tenant_id ile aranır."""
+    """LiteLLM takımları (operatör). Takım adı benzersiz değil: metadata.tenant_id ile aranır."""
 
     async def ensure_team(self, tenant_id: UUID, slug: str) -> str: ...
+
+    async def suspend_team(self, team_id: str) -> int:
+        """Takımın her anahtarını engeller (anında, ölçüldü) + takımı engeller. Engellenen sayısı."""
+        ...
+
+    async def reactivate_team(self, team_id: str) -> int: ...
+
+
+class ApiKeyGateway(Protocol):
+    """LiteLLM sanal anahtarları (portal-api web, master key). Tek doğruluk kaynağı LiteLLM (ADR-003)."""
+
+    async def list_keys(self, team_id: str) -> list[ApiKey]: ...
+    async def get_key(self, key_id: str) -> ApiKey | None: ...
+
+    async def create_key(self, team_id: str, tenant_id: UUID, slug: str, name: str,
+                         max_budget: float | None, rpm_limit: int | None) -> tuple[ApiKey, str]:
+        """(anahtar, ham_anahtar). Ham anahtar yalnızca bu dönüşte vardır."""
+        ...
+
+    async def delete_key(self, key_id: str) -> None: ...
 
 
 class Notifier(Protocol):

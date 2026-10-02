@@ -1,11 +1,32 @@
-"""TeamAdmin'in LiteLLM uygulaması — master key yalnızca portal-api'de (05-litellm-gateway kural 3)."""
+"""LiteLLM yönetimi — master key yalnızca portal-api'de (05-litellm-gateway kural 3).
+
+TeamAdmin (operatör: takım kurma, askıya alma) ve ApiKeyGateway (web: anahtarlar).
+"""
+from datetime import datetime
 from uuid import UUID
 
 import httpx
 
 from hisar_core.errors import AppError
+from portal_api.domain.api_key import ApiKey
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
+
+
+def _key(d: dict) -> ApiKey:
+    alias = d.get("key_alias") or ""
+    created = d.get("created_at")
+    return ApiKey(
+        id=d.get("token") or d.get("token_id"),
+        team_id=d.get("team_id"),
+        name=alias.split("/", 1)[1] if "/" in alias else alias,   # LiteLLM'de "<slug>/<ad>"
+        masked=d.get("key_name") or "",
+        max_budget=d.get("max_budget"),
+        rpm_limit=d.get("rpm_limit"),
+        spend=float(d.get("spend") or 0.0),
+        blocked=bool(d.get("blocked")),
+        created_at=datetime.fromisoformat(created.replace("Z", "+00:00")) if created else None,
+    )
 
 
 class LiteLLMAdmin:
@@ -36,3 +57,56 @@ class LiteLLMAdmin:
             return await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
+
+    # --- askıya alma (security Z8): key/block anında etkili, team/block ~45 sn (ölçüldü) ---
+
+    async def suspend_team(self, team_id: str) -> int:
+        keys = await self.list_keys(team_id)
+        for k in keys:
+            await self._ok(await self._request("POST", "/key/block", json={"key": k.id}))
+        await self._ok(await self._request("POST", "/team/block", json={"team_id": team_id}))
+        return len(keys)
+
+    async def reactivate_team(self, team_id: str) -> int:
+        await self._ok(await self._request("POST", "/team/unblock", json={"team_id": team_id}))
+        keys = await self.list_keys(team_id)
+        for k in keys:
+            await self._ok(await self._request("POST", "/key/unblock", json={"key": k.id}))
+        return len(keys)
+
+    # --- ApiKeyGateway ---
+
+    async def list_keys(self, team_id: str) -> list[ApiKey]:
+        r = await self._request("GET", "/key/list",
+                                params={"team_id": team_id, "return_full_object": "true", "size": 100})
+        await self._ok(r)
+        return [_key(k) for k in r.json().get("keys", []) if k.get("team_id") == team_id]
+
+    async def get_key(self, key_id: str) -> ApiKey | None:
+        r = await self._request("GET", "/key/info", params={"key": key_id})
+        if r.status_code in (400, 404):
+            return None
+        await self._ok(r)
+        info = r.json().get("info") or {}
+        return _key({**info, "token": key_id})
+
+    async def create_key(self, team_id: str, tenant_id: UUID, slug: str, name: str,
+                         max_budget: float | None, rpm_limit: int | None) -> tuple[ApiKey, str]:
+        r = await self._request("POST", "/key/generate", json={
+            "team_id": team_id, "key_alias": f"{slug}/{name}",
+            "max_budget": max_budget, "rpm_limit": rpm_limit,
+            "metadata": {"tenant_id": str(tenant_id)},      # yalnızca raporlama; bağ team_id (Z9)
+        })
+        if r.status_code == 400 and "already exists" in r.text:
+            raise AppError("key_name_taken", 409, "Bu adla bir anahtar zaten var")
+        await self._ok(r)
+        body = r.json()
+        return _key(body), body["key"]
+
+    async def delete_key(self, key_id: str) -> None:
+        await self._ok(await self._request("POST", "/key/delete", json={"keys": [key_id]}))
+
+    @staticmethod
+    async def _ok(r: httpx.Response) -> None:
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)

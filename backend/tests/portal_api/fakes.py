@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import secrets
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from dataclasses import replace
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from portal_api.domain.api_key import ApiKey
 from portal_api.domain.login import IdentityClaims, LoginState
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -89,6 +91,7 @@ class FakeWorld:
         self.users: dict[UUID, dict[str, User]] = {}
         self.requested_by: dict[UUID, str] = {}
         self.audit: list[tuple[UUID, str, str | None, dict]] = []
+        self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
 
@@ -133,12 +136,13 @@ class FakeWorld:
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID):
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
-                    dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids))
+                    dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
+                    dict(self.idempotency))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit,
-             self.org_ids, self.team_ids) = snapshot
+             self.org_ids, self.team_ids, self.idempotency) = snapshot
             raise
 
 
@@ -147,9 +151,10 @@ class _FakeUoW:
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)
+        self.idempotency = _FakeIdempotency(world, tenant_id)
 
     async def effective_limits(self):
-        return dict(PLATFORM_LIMITS)
+        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10}
 
 
 class _FakeUsers:
@@ -231,6 +236,30 @@ class _FakeTenants:
         return self._w.team_ids.get(self._t)
 
 
+class _FakeIdempotency:
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
+        found = self._w.idempotency.get((self._t, scope, key))
+        if found is None:
+            self._w.idempotency[(self._t, scope, key)] = (request_hash, None)
+            return None
+        if found[0] != request_hash:
+            raise AppError("idempotency_key_reused", 422, "x")
+        if found[1] is None:
+            raise AppError("idempotency_in_progress", 409, "x")
+        return found[1]
+
+    async def complete(self, scope: str, key: str, response: dict) -> None:
+        h, _ = self._w.idempotency[(self._t, scope, key)]
+        self._w.idempotency[(self._t, scope, key)] = (h, response)
+
+    async def release(self, scope: str, key: str) -> None:
+        if self._w.idempotency.get((self._t, scope, key), ("", {}))[1] is None:
+            self._w.idempotency.pop((self._t, scope, key), None)
+
+
 class _FakeAudit:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
         self._w, self._t = world, tenant_id
@@ -263,6 +292,15 @@ class FakeTeams:
         self.teams: dict[UUID, str] = {}
         self.create_calls = 0
         self.fail_next = False
+        self.suspended: set[str] = set()
+
+    async def suspend_team(self, team_id: str) -> int:
+        self.suspended.add(team_id)
+        return 2
+
+    async def reactivate_team(self, team_id: str) -> int:
+        self.suspended.discard(team_id)
+        return 2
 
     async def ensure_team(self, tenant_id: UUID, slug: str) -> str:
         if self.fail_next:
@@ -322,3 +360,36 @@ class FakeIdentityUsers:
 
     async def send_setup_email(self, user_id: str) -> None:
         self.emails_sent.append(user_id)
+
+
+class FakeApiKeyGateway:
+    """ApiKeyGateway: LiteLLM'in davranışını taklit eder (ad tüm sistemde benzersiz, özetle erişim)."""
+
+    def __init__(self) -> None:
+        self.keys: dict[str, ApiKey] = {}
+        self.aliases: set[str] = set()
+        self.create_calls = 0
+        self.fail_next = False
+
+    async def list_keys(self, team_id: str) -> list[ApiKey]:
+        return [k for k in self.keys.values() if k.team_id == team_id]
+
+    async def get_key(self, key_id: str) -> ApiKey | None:
+        return self.keys.get(key_id)
+
+    async def create_key(self, team_id, tenant_id, slug, name, max_budget, rpm_limit):
+        if self.fail_next:
+            self.fail_next = False
+            raise AppError("gateway_unavailable", 502, "x")
+        if f"{slug}/{name}" in self.aliases:
+            raise AppError("key_name_taken", 409, "x")
+        self.create_calls += 1
+        self.aliases.add(f"{slug}/{name}")
+        secret = "sk-" + secrets.token_urlsafe(12)
+        key = ApiKey(secrets.token_hex(16), team_id, name, f"sk-...{secret[-4:]}", max_budget, rpm_limit,
+                     0.0, False, datetime.now(timezone.utc))
+        self.keys[key.id] = key
+        return key, secret
+
+    async def delete_key(self, key_id: str) -> None:
+        self.keys.pop(key_id, None)

@@ -13,12 +13,18 @@ from ..fakes import FakeTenantGuard, FakeTenantLimits
 
 ACME = str(uuid.uuid4())
 
+OTHER = str(uuid.uuid4())
+TEAM = f"team-{ACME}"
+
 KEYS = {
-    "sk-acme": {"key_alias": "acme-prod", "metadata": {"tenant_id": ACME}},
-    "sk-kotasiz": {"key_alias": "acme-bitti", "metadata": {"tenant_id": ACME}},
-    "sk-kiracisiz": {"key_alias": "sahipsiz", "metadata": {}},
-    "sk-bozuk-kiraci": {"key_alias": "bozuk", "metadata": {"tenant_id": "acme"}},
-    "sk-engelli": {"key_alias": "engelli", "metadata": {"tenant_id": ACME}, "blocked": True},
+    "sk-acme": {"key_alias": "acme-prod", "team_id": TEAM, "metadata": {"tenant_id": ACME}},
+    "sk-kotasiz": {"key_alias": "acme-bitti", "team_id": TEAM, "metadata": {"tenant_id": ACME}},
+    "sk-kiracisiz": {"key_alias": "sahipsiz", "team_id": TEAM, "metadata": {}},
+    "sk-bozuk-kiraci": {"key_alias": "bozuk", "team_id": TEAM, "metadata": {"tenant_id": "acme"}},
+    "sk-engelli": {"key_alias": "engelli", "team_id": TEAM, "metadata": {"tenant_id": ACME}, "blocked": True},
+    # Z9: metadata başka kiracıyı iddia ediyor ama takım ACME'nin → reddedilmeli
+    "sk-sahte-iddia": {"key_alias": "sahte", "team_id": TEAM, "metadata": {"tenant_id": OTHER}},
+    "sk-takimsiz": {"key_alias": "takimsiz", "team_id": None, "metadata": {"tenant_id": ACME}},
 }
 
 COMPLETION = {"id": "c1", "object": "chat.completion",
@@ -132,6 +138,8 @@ async def test_missing_key(client, litellm, headers):
     ("sk-engelli", 401, "invalid_api_key"),
     ("sk-kiracisiz", 403, "key_not_bound_to_tenant"),
     ("sk-bozuk-kiraci", 403, "key_not_bound_to_tenant"),
+    ("sk-sahte-iddia", 403, "key_not_bound_to_tenant"),
+    ("sk-takimsiz", 403, "key_not_bound_to_tenant"),
 ])
 async def test_rejected_keys_never_reach_model(client, litellm, key, status, code):
     r = await client.post("/v1/chat/completions", **_chat(key))

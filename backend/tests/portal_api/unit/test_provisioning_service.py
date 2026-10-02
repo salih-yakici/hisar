@@ -118,3 +118,37 @@ async def test_unknown_slug(svc):
     with pytest.raises(AppError) as exc:
         await svc.approve("yok", "op")
     assert exc.value.code == "tenant_not_found"
+
+
+async def test_suspend_blocks_keys_before_status_then_reactivate(svc, world, parts):
+    _, teams, _, _ = parts
+    t = _applicant(world)
+    await svc.approve("kurum", "op")
+    assert await svc.suspend("kurum", "op", "ödeme yok") == 2
+    assert world.tenants[t.id].status is TenantStatus.SUSPENDED and "team-kurum" in teams.suspended
+    assert world.audit[-1][1] == "tenant.suspended"
+    await svc.reactivate("kurum", "op")
+    assert world.tenants[t.id].status is TenantStatus.ACTIVE and teams.suspended == set()
+
+
+async def test_suspend_failure_leaves_tenant_active_and_retryable(svc, world, parts):
+    _, teams, _, _ = parts
+    t = _applicant(world)
+    await svc.approve("kurum", "op")
+
+    async def broken(team_id):
+        raise AppError("gateway_unavailable", 502, "x")
+    teams.suspend_team, original = broken, teams.suspend_team
+    with pytest.raises(AppError):
+        await svc.suspend("kurum", "op", "x")
+    assert world.tenants[t.id].status is TenantStatus.ACTIVE      # askıda görünüp çalışan anahtar yok
+    teams.suspend_team = original
+    await svc.suspend("kurum", "op", "x")
+    assert world.tenants[t.id].status is TenantStatus.SUSPENDED
+
+
+async def test_suspend_requires_active(svc, world):
+    _applicant(world)
+    with pytest.raises(AppError) as exc:
+        await svc.suspend("kurum", "op", "x")
+    assert exc.value.code == "invalid_tenant_status"

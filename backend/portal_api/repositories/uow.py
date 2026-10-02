@@ -8,6 +8,7 @@ from hisar_core.db import tenant_session
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from portal_api.repositories.audit import PgAuditLog
+from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.tenants import PgTenantRepository
 from portal_api.repositories.users import PgUserRepository
 
@@ -17,6 +18,7 @@ class PgTenantUnitOfWork:
         self.users = PgUserRepository(session, tenant_id)
         self.tenants = PgTenantRepository(session, tenant_id)
         self.audit = PgAuditLog(session, tenant_id)
+        self.idempotency = PgIdempotencyStore(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self._tenant_id = tenant_id
 
