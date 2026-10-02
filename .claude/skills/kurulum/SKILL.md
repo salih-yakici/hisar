@@ -130,7 +130,9 @@ make nuke      # clean + yerel imajları sil
 | Rol | Veritabanı | Kim |
 |---|---|---|
 | `hisar` (süper kullanıcı) | hepsi | yalnızca init ve bakım; hiçbir servis bununla bağlanmaz |
-| `hisar_owner` / `hisar_app` / `hisar_ro` | `hisar` | göçler / uygulama / operatör okuması |
+| `hisar_owner` / `hisar_app` | `hisar` | göçler / uygulama |
+| `hisar_ops` | `hisar` (yalnızca `tenant_directory`) | operatör aracı (`make tenant-*`) |
+| `hisar_ro` | `hisar` (tüm tablolar) | yalnızca kişisel hata ayıklama; servis kullanmaz |
 | `kc_user` | `keycloak` | Keycloak |
 | `litellm_user` | `litellm` | LiteLLM |
 | `langfuse_user` | `langfuse` | Langfuse |

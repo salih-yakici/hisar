@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.config import get_settings
@@ -67,17 +68,21 @@ async def test_cannot_transition_other_tenant(scope, tenants):
         assert not await uow.tenants.transition(set(TenantStatus), TenantStatus.SUSPENDED)
 
 
-async def test_ops_directory_reads_with_ro_role(ro_engine, scope, tenants):
+async def test_ops_directory_reads_with_ops_role(ops_engine, scope, tenants):
     await _apply(scope, "basvuru-c")
-    pending = {r["slug"]: r for r in await PgOpsDirectory(ro_engine).list(TenantStatus.PENDING_APPROVAL)}
+    pending = {r["slug"]: r for r in await PgOpsDirectory(ops_engine).list(TenantStatus.PENDING_APPROVAL)}
     assert pending["basvuru-c"]["name"] == "basvuru-c AŞ"                   # kör onay yok (Z10)
     assert pending["basvuru-c"]["requester_email_domain"] == "basvuru-c.com.tr"
 
 
-async def test_ro_role_cannot_read_tenants_directly(ro_engine, tenants):
-    """hisar_ro dizini okur ama tenants'ta RLS'e tabidir: kiracı detayı sızmaz."""
-    async with ro_engine.connect() as conn:
-        assert (await conn.execute(text("SELECT count(*) FROM tenants"))).scalar() == 0
+@pytest.mark.parametrize("table", ["tenants", "users", "chunks", "documents", "audit_log", "limits"])
+async def test_ops_role_has_no_access_to_tenant_data(ops_engine, tenants, table):
+    """Ö3: operatör bağlantısı sızsa da kiracı verisi okunamaz — app.tenant_id ayarlasa bile."""
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with ops_engine.begin() as conn:
+            await conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"),
+                               {"t": str(tenants["acme"]["tenant"])})
+            await conn.execute(text(f"SELECT count(*) FROM {table}"))
 
 
 async def test_provisioning_lock_is_exclusive(app_engine):
@@ -116,7 +121,7 @@ async def test_concurrent_applications_only_one_wins(scope, tenants):
     assert results.count("ok") == 1 and set(results) - {"ok"} == {"signup_pending"}
 
 
-async def test_release_slug_frees_it_and_directory_shows_details(scope, ro_engine, tenants):
+async def test_release_slug_frees_it_and_directory_shows_details(scope, ops_engine, tenants):
     t = await _apply(scope, "serbest")
     async with scope(t.id) as uow:
         await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.REJECTED)
@@ -124,6 +129,6 @@ async def test_release_slug_frees_it_and_directory_shows_details(scope, ro_engin
     await _apply(scope, "serbest-2")
     async with scope(uuid.uuid4()) as uow:                      # aynı kısa ad yeniden alınabilir
         await uow.tenants.create("Yeni", "serbest", requested_by="kc-baska")
-    rows = {r["slug"]: r for r in await PgOpsDirectory(ro_engine).list()}
+    rows = {r["slug"]: r for r in await PgOpsDirectory(ops_engine).list()}
     assert any(s.startswith("serbest~reddedildi~") for s in rows)
     assert rows["serbest-2"]["name"] == "serbest-2 AŞ"

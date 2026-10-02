@@ -139,7 +139,7 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `KC_PORTAL_CLIENT_SECRET` | ✅ | ❌ | — | keycloak |
 | `KC_USERS_CLIENT_SECRET` (`manage-users`) | ✅ | ❌ | — | keycloak |
 | `KC_ADMIN_CLIENT_SECRET` (`manage-realm`) | ❌ (ADR-015) | ❌ | ✅ | keycloak |
-| `OPS_DATABASE_URL` (hisar_ro) | ❌ | ❌ | ✅ | — |
+| `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
 

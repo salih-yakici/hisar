@@ -21,7 +21,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log"]
 
-PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro")}
+PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops")}
 
 
 @pytest.fixture(scope="session")
@@ -42,6 +42,7 @@ def pg():
         .with_env("LITELLM_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("LANGFUSE_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("OWUI_DB_PASSWORD", secrets.token_urlsafe(12))
+        .with_env("HISAR_OPS_PASSWORD", PASSWORDS["ops"])
         .with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")
     )
     with container:
@@ -74,7 +75,7 @@ def migrated(pg):
 
 @pytest.fixture(scope="session")
 def urls(migrated):
-    return {role: _url(migrated, role) for role in ("owner", "app", "ro")}
+    return {role: _url(migrated, role) for role in ("owner", "app", "ro", "ops")}
 
 
 @pytest.fixture(scope="session")
@@ -94,6 +95,14 @@ async def app_engine(urls):
 @pytest.fixture(scope="session")
 async def ro_engine(urls):
     engine = make_engine(urls["ro"])
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+async def ops_engine(urls):
+    """Operatör aracı rolü: yalnızca tenant_directory (Ö3)."""
+    engine = make_engine(urls["ops"])
     yield engine
     await engine.dispose()
 

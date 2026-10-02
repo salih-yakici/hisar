@@ -54,9 +54,18 @@ SELECT format('ALTER ROUTINE %s OWNER TO %I', p.oid::regprocedure, :'role')
 EOSQL
 done
 
+# Operatör aracı rolü (security 2. tur Ö3): yalnızca tenant_directory okur (göç 0007 yetki verir).
+# hisar_ro'dan farkı: kiracı tablolarına hiç SELECT yetkisi yok, app.tenant_id ayarlasa da göremez.
+: "${HISAR_OPS_PASSWORD:?}"
+"${PSQL[@]}" --dbname postgres -v pw="$HISAR_OPS_PASSWORD" <<'EOSQL'
+SELECT 'CREATE ROLE hisar_ops LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hisar_ops') \gexec
+SELECT format('ALTER ROLE hisar_ops WITH LOGIN NOBYPASSRLS PASSWORD %L', :'pw') \gexec
+EOSQL
+
 # Kiracı verisinin olduğu veritabanı: yalnızca hisar rolleri bağlanabilir
 "${PSQL[@]}" --dbname postgres -v appdb="$POSTGRES_DB" <<'EOSQL'
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'appdb') \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO hisar_owner, hisar_app, hisar_ro', :'appdb') \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO hisar_owner, hisar_app, hisar_ro, hisar_ops', :'appdb') \gexec
 EOSQL
 echo "servis rolleri hazır: ${ROLE_OF[*]}"

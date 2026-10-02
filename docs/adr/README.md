@@ -198,7 +198,8 @@ politikalar hiç uygulanmaz — testler geçer, sızıntı sessizce mümkün olu
 |---|---|---|
 | `hisar_owner` | Tablo sahibi, DDL | Yalnızca Alembic göçleri |
 | `hisar_app` | DML, `NOBYPASSRLS`, sahip DEĞİL | Uygulama bağlantısı |
-| `hisar_ro` | SELECT | Raporlama, hata ayıklama |
+| `hisar_ro` | SELECT | Raporlama, hata ayıklama — **tüm kiracı verisini okuyabilir** (`app.tenant_id`'yi ayarlar); sırrı yalnızca kişisel hata ayıklamada, hiçbir servis kullanmaz |
+| `hisar_ops` | SELECT yalnızca `tenant_directory` | Operatör aracı (security 2. tur Ö3) |
 
 Her kiracı tablosunda ayrıca:
 ```sql

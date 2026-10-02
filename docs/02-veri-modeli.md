@@ -94,7 +94,7 @@ CREATE TABLE tenant_directory (          -- RLS YOK; hisar_app doğrudan okuyama
   name          text,                    -- kurum adı (Z10: kör onay yok)
   requester_email_domain text            -- başvuranın e-posta alan adı (taklidi yakalamak için)
 );
-REVOKE ALL ON tenant_directory FROM hisar_app;   -- hisar_ro: SELECT (operatör aracı)
+REVOKE ALL ON tenant_directory FROM hisar_app;   -- hisar_ops: SELECT (operatör aracı, Ö3)
 ```
 
 Kullanıcı başına tek açık başvuru veritabanında zorunlu (eşzamanlı istek yarışı, Z10):
@@ -131,8 +131,11 @@ Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
 (`["acme"]`). Organizasyon kısa adı = kiracı `slug`'ı; ikisi de değiştirilemez.
 `idp_org_id` yönetim API'si çağrıları için saklanır.
 
-Operatör aracı (`make tenant-*`) dizini **`hisar_ro`** rolüyle okur
-(`OPS_DATABASE_URL`); uygulama rolüne listeleme fonksiyonu verilmez. Bir kullanıcı birden fazla
+Operatör aracı (`make tenant-*`) dizini **`hisar_ops`** rolüyle okur
+(`OPS_DATABASE_URL`): bu rol yalnızca `tenant_directory`'yi görür, kiracı
+tablolarına hiç yetkisi yoktur (security 2. tur Ö3 — `hisar_ro` her tabloyu okur
+ve `app.tenant_id`'yi ayarlayabildiği için tüm kiracı verisini görebilirdi).
+Uygulama rolüne listeleme fonksiyonu verilmez. Bir kullanıcı birden fazla
 organizasyondaysa giriş `multiple_tenants` ile reddedilir (kiracı seçici ileride).
 *(ADR-015: üyelik `users`'tan çözülür; bir kullanıcı tek kiracıda olduğu için bu
 durum oluşmaz.)*
