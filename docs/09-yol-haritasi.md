@@ -18,7 +18,7 @@
 
 | # | Kilometre taşı | Biterse |
 |---|---|---|
-| 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer |
+| 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer — **✅ 2026-10-02** (iki security turu, koşullar kapandı) |
 |  | ↳ *Kalıplar (docs/14):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
 | 1.2 | Portal: giriş, onboarding sihirbazı | Üç adım tamamlanabiliyor |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
@@ -31,6 +31,28 @@
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
+
+### Açık güvenlik maddeleri — hedef aşamaya bağlı
+
+1.1'in iki security incelemesinden kalan, bilinçli ertelenen maddeler. Aşama
+"bitti" sayılmadan önce kendi satırı kapanır.
+
+| Madde | Ne | Hedef |
+|---|---|---|
+| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | 1.8'den önce (demo alt alanı) |
+| 2. tur Y5 | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | 1.2 |
+| 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı, `idempotency_keys` süpürücü | 1.3 (Arq ile) |
+| 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
+| 1. tur Ö4 | `hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi | 1.9 |
+| 1. tur Ö6 | Ters proxy arkasında `client_ip` (`--proxy-headers`, IPv6 /64), giriş/callback ayrı kova | 1.9 |
+| 1. tur Ö10 | SMTP STARTTLS + kimlik doğrulama (davet e-postaları parola bağlantısı taşır) | 1.9 |
+| 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
+| 1. tur Ö13, 2. tur Y14 | İmaj sürümlerini sabitle; "özet Bearer olarak reddedilir" canlı testi | 1.9 |
+| 1. tur Ö14 | Erişim loglarında `code=` maskeleme | 1.9 |
+| 2. tur Y3 | `hisar-users` FGAP daraltması + alarm (ADR-015) | 1.9 |
+| 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` | 1.9 (pilot) |
+| 2. tur Y13 | Üretimde `/docs` ve `/openapi.json` kapalı | 1.9 |
+| Z11 / Y9 | Keycloak yönetim olayları alarmı (docs/08) | 1.9 |
 
 ## Aşama 2 — Kısıt gevşetme
 
