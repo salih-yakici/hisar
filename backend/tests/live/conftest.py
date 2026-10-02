@@ -11,6 +11,20 @@ from .keycloak_helpers import admin_client, create_org, create_user
 PASSWORD = "Canli-Test-" + secrets.token_hex(6)
 
 
+def pytest_collection_modifyitems(config, items):
+    """Canlı yardımcılar master realm yöneticisi ve hisar_owner kullanır, denetim kaydı siler:
+    yalnızca yerel yığına karşı çalışır (security Y15)."""
+    from urllib.parse import urlparse
+
+    from portal_api.config import get_ops_settings
+
+    s = get_ops_settings()
+    urls = [s.keycloak_public_url, s.litellm_base_url, s.database_url or "", s.migration_database_url or ""]
+    hosts = {urlparse(u.replace("+asyncpg", "")).hostname for u in urls if u}
+    if not hosts <= {"localhost", "127.0.0.1"}:
+        pytest.exit(f"Canlı testler yalnızca yerel yığına karşı koşar; bulunan: {sorted(hosts)}", returncode=2)
+
+
 @pytest.fixture
 async def two_tenants():
     """Operatörün 1.1.3'te yapacağını elle kurar: aktif kiracı + Keycloak org + üye kullanıcı."""

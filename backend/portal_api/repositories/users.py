@@ -42,6 +42,12 @@ class PgUserRepository:
         )
         return [_user(r) for r in rows]
 
+    async def lock_owners(self) -> int:
+        rows = await self._s.execute(
+            text("SELECT id FROM users WHERE tenant_id = :t AND role = 'owner' FOR UPDATE"), {"t": self._tenant_id}
+        )
+        return len(rows.all())
+
     async def create(self, subject: str, email: str, role: Role, groups: tuple[str, ...] = ()) -> User:
         try:
             async with self._s.begin_nested():

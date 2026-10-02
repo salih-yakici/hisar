@@ -213,6 +213,9 @@ class _FakeUsers:
     async def with_role(self, role: Role) -> list[User]:
         return [u for u in self._mine().values() if u.role is role]
 
+    async def lock_owners(self) -> int:
+        return len(await self.with_role(Role.OWNER))
+
     async def touch_login(self, subject: str, email: str) -> User | None:
         u = self._mine().get(subject)
         if u is None:

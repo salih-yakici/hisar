@@ -13,6 +13,7 @@ from portal_api.services.auth_service import AuthService, LoginStart
 from portal_api.services.me_service import MeService
 
 router = APIRouter(prefix="/auth")
+_BACKCHANNEL_MAX_BODY = 16_384
 
 
 def _to_idp(start: LoginStart) -> RedirectResponse:
@@ -71,7 +72,12 @@ async def backchannel_logout(request: Request, auth: AuthService = Depends(get_a
 
     Gövde application/x-www-form-urlencoded; tek alan için python-multipart eklenmedi.
     """
-    token = parse_qs((await request.body())[:16_384].decode("utf-8", "replace")).get("logout_token", [""])[0]
+    body = bytearray()
+    async for chunk in request.stream():      # kimliksiz uç: gövde sınırlı okunur (security Y6)
+        body += chunk
+        if len(body) > _BACKCHANNEL_MAX_BODY:
+            raise AppError("invalid_login_state", 400, "Gövde çok büyük")
+    token = parse_qs(body.decode("utf-8", "replace")).get("logout_token", [""])[0]
     if not token:
         raise AppError("invalid_login_state", 400, "logout_token eksik")
     await auth.backchannel_logout(token)

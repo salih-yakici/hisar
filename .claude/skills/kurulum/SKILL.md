@@ -160,7 +160,7 @@ var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
 
 | Kullanıcı | Anahtarlar | Kim |
 |---|---|---|
-| `portal` | `sess:*` `login:*` `rl:*` | portal-api |
+| `portal` | `sess:*` `login:*` `rl:*` — yalnızca kullandığı komutlar (açık liste, Y10) | portal-api |
 | `health` | — (yalnızca PING) | sağlık kontrolü |
 | `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
 

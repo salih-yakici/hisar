@@ -146,8 +146,11 @@ async def test_hs256_with_public_key_rejected(oidc, kc, login):
 
 
 async def test_key_rotation_refetches_jwks_once(oidc, kc, login):
+    """Dönüşümden sonra yeni kid ile gelen token JWKS'i bir kez yeniler. Son yenilemeden bu
+    yana 30 sn geçmemişse reddedilir (Y6 bedeli: dönüşüm anında en çok 30 sn)."""
     kc.id_token = _token(login)
     await oidc.exchange_code("kod", login)
+    oidc._jwks_fetched_at -= 31          # zaman geçti
     kc.jwks = [JWK1, JWK2]
     kc.id_token = _token(login, key=KEY2, kid="k2")
     assert (await oidc.exchange_code("kod", login)).subject == "kc-1"
@@ -228,4 +231,16 @@ async def test_jwks_cached_across_logins(oidc, kc):
         login = LoginState.new("/")
         kc.id_token = _token(login)
         await oidc.exchange_code("kod", login)
+    assert kc.cert_calls == 1
+
+
+async def test_unknown_kid_does_not_hammer_keycloak(oidc, kc, login):
+    """Y6: bilinmeyen kid her seferinde JWKS çektirmez (en çok 30 sn'de bir)."""
+    kc.id_token = _token(login)
+    await oidc.exchange_code("kod", login)
+    for _ in range(5):
+        with pytest.raises(AppError):
+            await oidc.verify_logout_token(jwt.encode(
+                {"iss": ISSUER, "aud": CLIENT, "iat": int(time.time()), "sid": "s", "events": BACKCHANNEL},
+                KEY2, algorithm="RS256", headers={"kid": "yabanci"}))
     assert kc.cert_calls == 1

@@ -1,4 +1,5 @@
 """IdentityProvider'ın Keycloak uygulaması (ADR-013): authorization code + PKCE."""
+import time
 from urllib.parse import urlencode
 
 import httpx
@@ -10,6 +11,7 @@ from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
 _ALGORITHMS = ["RS256"]
+_JWKS_MIN_REFRESH_S = 30.0     # bilinmeyen kid ile Keycloak'a yük bindirilmesin (security Y6)
 _BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
@@ -33,6 +35,7 @@ class KeycloakOIDC:
         self._client_id, self._client_secret = client_id, client_secret
         self._redirect_uri, self._post_logout_uri = redirect_uri, post_logout_uri
         self._jwks: jwt.PyJWKSet | None = None
+        self._jwks_fetched_at = 0.0
 
     def authorization_url(self, login: LoginState, register: bool) -> str:
         params = {
@@ -108,8 +111,11 @@ class KeycloakOIDC:
 
     async def _key(self, kid: str | None):
         for refresh in (False, True):
+            if refresh and time.monotonic() - self._jwks_fetched_at < _JWKS_MIN_REFRESH_S:
+                break                     # yakın zamanda yenilendi: bilinmeyen kid → geçersiz
             if self._jwks is None or refresh:
                 self._jwks = await self._fetch_jwks()
+                self._jwks_fetched_at = time.monotonic()
             for k in self._jwks.keys:
                 if k.key_id == kid:
                     return k.key

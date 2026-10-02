@@ -197,3 +197,9 @@ async def test_identity_provider_is_one_instance_per_app():
         req = R()
         req.app = app
         assert get_identity_provider(req) is get_identity_provider(req)
+
+
+async def test_backchannel_logout_body_size_limited(client):
+    r = await client.post("/auth/backchannel-logout", content=b"logout_token=" + b"a" * 20_000,
+                          headers={"content-type": "application/x-www-form-urlencoded"})
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")

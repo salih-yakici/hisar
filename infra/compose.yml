@@ -66,6 +66,7 @@ services:
 
   # Platform Redis'i: oturum, giriş durumu, hız sınırı (ileride Arq). ACL ile servis başına
   # kullanıcı (security Z6); varsayılan kullanıcı kapalı. Langfuse burada DEĞİL (redis-langfuse).
+  # portal: kategori değil açık komut listesi — kodun kullandığı kadar (security Y10).
   redis:
     <<: *restart
     image: redis:7-alpine
@@ -81,7 +82,8 @@ services:
         --user health on nopass -@all +ping
         --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*"
-        -@all +@string +@set +@keyspace +@transaction +@connection -@dangerous
+        -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
+        +ping +hello +auth "+client|setinfo"
     volumes: [redisdata:/data]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:

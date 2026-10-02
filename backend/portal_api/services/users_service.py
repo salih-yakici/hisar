@@ -37,7 +37,7 @@ class UsersService:
             user = await self._get(uow, user_id)
             new_role = role or user.role
             require_can_assign(actor, new_role, user.role)
-            ensure_not_last_owner(len(await uow.users.with_role(Role.OWNER)), user.role, new_role)
+            ensure_not_last_owner(await uow.users.lock_owners(), user.role, new_role)
             updated = await uow.users.update(
                 user_id, new_role, normalize_groups(groups) if groups is not None else user.groups
             )
@@ -49,7 +49,7 @@ class UsersService:
         async with self._scope(actor.tenant_id) as uow:
             user = await self._get(uow, user_id)
             require_can_assign(actor, user.role, user.role)
-            ensure_not_last_owner(len(await uow.users.with_role(Role.OWNER)), user.role, None)
+            ensure_not_last_owner(await uow.users.lock_owners(), user.role, None)
             await uow.users.delete(user_id)
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user",
                                    detail={"by": actor.subject})
