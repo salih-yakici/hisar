@@ -99,6 +99,16 @@ Başvuru akışı: `/auth/register` → Keycloak kayıt formu → Mailpit'teki d
 bağlantısı → portal `POST /signup` → `make tenant-approve` → kullanıcı yeniden
 giriş yapınca kendi kiracısına düşer.
 
+## Portal (frontend)
+
+```bash
+cd frontend && npm install
+npm run dev          # http://localhost:5173 — /api/* → portal-api (8100), aynı köken
+npm test             # Vitest: birim + mimari/DNA kuralları
+npm run gen:api      # portal-api openapi.json → src/lib/api-types.gen.ts (portal-api çalışıyor olmalı)
+npm run e2e          # Playwright, gerçek yığına karşı
+```
+
 ## Testler
 
 ```bash

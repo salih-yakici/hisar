@@ -125,6 +125,11 @@ frontend/src/
    yeniden yazılmaz.
 4. **API çağrısı yalnızca `lib/api-client.ts` üzerinden.** Hata biçimi ve `request_id`
    tek yerde işlenir.
+5. **API tipleri üretilir:** `npm run gen:api` (portal-api `openapi.json` →
+   `lib/api-types.gen.ts`); elle yazılmaz.
+
+Kural 1–2 ve DNA'nın "yapılmayacaklar"ı (`transition-all`, 600/700 ağırlık, büyük
+harf) `frontend/src/architecture.test.ts` ile denetlenir.
 
 ## Testler — kaynak yapısını yansıtır
 
