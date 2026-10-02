@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { ApiError, api } from "@/lib/api-client"
+
+function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
+  const fn = vi.fn().mockResolvedValue(
+    new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } }),
+  )
+  vi.stubGlobal("fetch", fn)
+  return fn
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe("api-client", () => {
+  it("GET: CSRF başlığı yok, /api öneki, aynı köken çerezi", async () => {
+    const fetch = mockFetch(200, { ok: 1 })
+    await api.get("/tenants/me")
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe("/api/tenants/me")
+    expect(init.credentials).toBe("same-origin")
+    expect(init.headers["X-Hisar-CSRF"]).toBeUndefined()
+  })
+
+  it("GET dışı istekler CSRF başlığı taşır", async () => {
+    const fetch = mockFetch(201, { id: 1 })
+    await api.post("/api-keys", { name: "prod" }, { headers: { "Idempotency-Key": "abcdefgh1" } })
+    const [, init] = fetch.mock.calls[0]
+    expect(init.headers["X-Hisar-CSRF"]).toBe("1")
+    expect(init.headers["Idempotency-Key"]).toBe("abcdefgh1")
+    expect(JSON.parse(init.body)).toEqual({ name: "prod" })
+  })
+
+  it("standart hata biçimi ApiError'a çevrilir", async () => {
+    mockFetch(409, { error: { code: "slug_taken", message: "x", request_id: "r1" } })
+    await expect(api.post("/signup", {})).rejects.toMatchObject({ status: 409, code: "slug_taken", requestId: "r1" })
+  })
+
+  it("doğrulama ayrıntıları taşınır", async () => {
+    mockFetch(422, { error: { code: "validation_error", message: "x", request_id: "r", details: [{ field: "slug", issue: "x" }] } })
+    const err = (await api.post("/signup", {}).catch((e: unknown) => e)) as ApiError
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.details).toEqual([{ field: "slug", issue: "x" }])
+  })
+
+  it("biçimsiz yanıt ve ağ hatası güvenli kodlara düşer", async () => {
+    mockFetch(502, null, { "x-request-id": "r9" })
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "unexpected_error", requestId: "r9" })
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "network_error", status: 0 })
+  })
+
+  it("204 gövdesiz yanıt", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+    await expect(api.delete("/users/1")).resolves.toBeUndefined()
+  })
+})

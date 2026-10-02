@@ -9,50 +9,110 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
+import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnahtarlarRoute = AppAnahtarlarRouteImport.update({
+  id: '/anahtarlar',
+  path: '/anahtarlar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
+  id: '/kullanicilar',
+  path: '/kullanicilar',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/anahtarlar': typeof AppAnahtarlarRoute
+  '/kullanicilar': typeof AppKullanicilarRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/anahtarlar': typeof AppAnahtarlarRoute
+  '/kullanicilar': typeof AppKullanicilarRoute
+  '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_app/anahtarlar': typeof AppAnahtarlarRoute
+  '/_app/kullanicilar': typeof AppKullanicilarRoute
+  '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/anahtarlar' | '/kullanicilar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/anahtarlar' | '/kullanicilar' | '/'
+  id:
+    '__root__' | '/_app' | '/_app/anahtarlar' | '/_app/kullanicilar' | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/anahtarlar': {
+      id: '/_app/anahtarlar'
+      path: '/anahtarlar'
+      fullPath: '/anahtarlar'
+      preLoaderRoute: typeof AppAnahtarlarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kullanicilar': {
+      id: '/_app/kullanicilar'
+      path: '/kullanicilar'
+      fullPath: '/kullanicilar'
+      preLoaderRoute: typeof AppKullanicilarRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppAnahtarlarRoute: typeof AppAnahtarlarRoute
+  AppKullanicilarRoute: typeof AppKullanicilarRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAnahtarlarRoute: AppAnahtarlarRoute,
+  AppKullanicilarRoute: AppKullanicilarRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
