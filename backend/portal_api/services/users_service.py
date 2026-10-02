@@ -23,12 +23,12 @@ class UsersService:
         require_can_assign(actor, role)
         groups_ = normalize_groups(groups)
         email = email.strip().lower()
-        keycloak_id, created = await self._identities.ensure_user(email)
+        keycloak_id, needs_setup = await self._identities.ensure_user(email)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.create(keycloak_id, email, role, groups_)
             await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
-                                   detail={"by": actor.subject, "role": role.value, "new_account": created})
-        if created:   # var olan hesap zaten parolalı; yalnızca üyelik eklendi
+                                   detail={"by": actor.subject, "role": role.value, "setup_email": needs_setup})
+        if needs_setup:   # yeni ya da sıfırlanmış hesap; doğrulanmış var olan hesaba yalnızca üyelik eklenir
             await self._identities.send_setup_email(keycloak_id)
         return user
 

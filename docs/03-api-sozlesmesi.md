@@ -114,7 +114,11 @@ DELETE /api-keys/{id}                        (admin)
   verir, değiştirir veya kaldırır; son owner düşürülemez/silinemez (`last_owner`).
   `groups`: en fazla 20, her biri `^[a-z0-9][a-z0-9_-]{0,40}$`. Davet edilen
   Keycloak'ta yoksa hesap açılır ve parola belirleme + e-posta doğrulama e-postası
-  gider; varsa yalnızca üyelik eklenir. Silme Keycloak hesabını silmez, üyeliği
+  gider; e-postası doğrulanmış hesap varsa yalnızca üyelik eklenir. **Doğrulanmamış
+  hesap varsa** (security Y1: kayıt herkese açık, saldırgan kurbanın adresiyle önceden
+  hesap açmış olabilir) parolası silinir, oturumları kapatılır ve kurulum e-postası
+  gönderilir — hesap gerçek sahibine devredilir. Doğrulanmamış e-postalı token hiçbir
+  kiracıya bağlanmaz. Silme Keycloak hesabını silmez, üyeliği
   kaldırır; açık oturumlar bir sonraki istekte düşer.
 
 ### Devamı (1.3+)

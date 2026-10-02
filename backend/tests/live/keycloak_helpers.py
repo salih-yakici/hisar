@@ -32,9 +32,10 @@ async def create_org(admin: httpx.AsyncClient, alias: str) -> str:
     return (await admin.get("/organizations", params={"search": alias, "exact": "true"})).json()[0]["id"]
 
 
-async def create_user(admin: httpx.AsyncClient, email: str, password: str, org_id: str | None) -> str:
+async def create_user(admin: httpx.AsyncClient, email: str, password: str, org_id: str | None,
+                      verified: bool = True) -> str:
     (await admin.post("/users", json={
-        "username": email, "email": email, "enabled": True, "emailVerified": True,
+        "username": email, "email": email, "enabled": True, "emailVerified": verified,
         "firstName": "Canlı", "lastName": "Test",   # Keycloak 26 profili ad/soyad ister
         "credentials": [{"type": "password", "value": password, "temporary": False}],
     })).raise_for_status()

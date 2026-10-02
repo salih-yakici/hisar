@@ -116,3 +116,11 @@ async def test_other_tenants_user_is_not_found(svc, world, acme):
             await call
         assert exc.value.code == "not_found"
     assert "kc-yabanci" in world.users[other.id]
+
+
+async def test_unverified_preexisting_account_is_reclaimed_not_bound_as_is(svc, ids, acme):
+    """Y1: saldırgan kurbanın adresiyle önceden kayıt olduysa hesap sıfırlanır ve
+    kurulum e-postası gerçek adrese gider."""
+    attacker_kc = ids.existing("ali@acme.test", verified=False)
+    u = await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "ali@acme.test", Role.ADMIN, [])
+    assert ids.reclaimed == [attacker_kc] and ids.emails_sent == [attacker_kc] and u.subject == attacker_kc

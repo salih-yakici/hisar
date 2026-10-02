@@ -372,15 +372,22 @@ class FakeIdentityUsers:
 
     def __init__(self) -> None:
         self.accounts: dict[str, str] = {}
+        self.unverified: set[str] = set()
+        self.reclaimed: list[str] = []
         self.emails_sent: list[str] = []
 
-    def existing(self, email: str) -> str:
+    def existing(self, email: str, verified: bool = True) -> str:
         self.accounts[email] = f"kc-{email.split('@')[0]}"
+        if not verified:
+            self.unverified.add(email)
         return self.accounts[email]
 
     async def ensure_user(self, email: str) -> tuple[str, bool]:
-        if email in self.accounts:
+        if email in self.accounts and email not in self.unverified:
             return self.accounts[email], False
+        if email in self.accounts:          # Y1: doğrulanmamış hesap sıfırlanır
+            self.reclaimed.append(self.accounts[email])
+            return self.accounts[email], True
         return self.existing(email), True
 
     async def send_setup_email(self, user_id: str) -> None:

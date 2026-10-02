@@ -199,7 +199,8 @@ class IdentityUsers(Protocol):
     """Keycloak kullanıcıları — yalnızca manage-users (hisar-users istemcisi, ADR-015)."""
 
     async def ensure_user(self, email: str) -> tuple[str, bool]:
-        """E-postayla bulur, yoksa oluşturur. (keycloak_id, yeni_mi) döner."""
+        """E-postayla bulur, yoksa oluşturur. (keycloak_id, kurulum_e-postası_gereksin_mi).
+        Doğrulanmamış var olan hesap sıfırlanır ve gerçek sahibine devredilir (security Y1)."""
         ...
 
     async def send_setup_email(self, user_id: str) -> None:

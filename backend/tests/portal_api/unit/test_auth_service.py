@@ -182,3 +182,11 @@ async def test_login_and_logout_are_audited_with_user_id(auth, idp, world):
 async def test_login_without_tenant_writes_no_tenant_audit(auth, idp, world):
     await _login(auth, idp, claims("kiracisiz"))
     assert world.audit == []
+
+
+async def test_unverified_email_never_bound_to_tenant(auth, idp, sessions, world):
+    """Y1 ek savunma: realm ayarı kapansa bile doğrulanmamış e-posta kiracıya girmez."""
+    acme = world.add_tenant("acme")
+    world.add_user(acme, "u1")
+    sid, _ = await _login(auth, idp, claims("u1", verified=False))
+    assert sessions.data[sid].tenant_id is None

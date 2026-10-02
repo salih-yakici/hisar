@@ -105,6 +105,8 @@ class AuthService:
     async def _resolve_tenant(self, claims: IdentityClaims) -> UUID | None:
         """Üyelik users tablosundan (ADR-015); token'daki organizasyon talebi üyelik vermez.
         Askıdaki kiracı da bağlanır; erişim kararı (tenant_not_active) istekte verilir."""
+        if not claims.email_verified:
+            return None   # Y1 ek savunma: realm ayarı kapansa bile doğrulanmamış e-posta kiracıya girmez
         entry = await self._directory.tenant_for_subject(claims.subject)
         return entry.tenant_id if entry else None
 
