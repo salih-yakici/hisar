@@ -32,6 +32,12 @@
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
+### Açık arayüz maddeleri
+
+| Madde | Ne | Hedef |
+|---|---|---|
+| Keycloak teması | Giriş/kayıt/e-posta sayfaları varsayılan Keycloak teması (koyu arka plan, mavi düğme); DNA'ya uyan özel tema (renk, Inter, sade düzen) | 1.8'den önce (müşteri gösterimi) |
+
 ### Açık güvenlik maddeleri — hedef aşamaya bağlı
 
 1.1'in iki security incelemesinden kalan, bilinçli ertelenen maddeler. Aşama

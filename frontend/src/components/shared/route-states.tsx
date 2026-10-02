@@ -1,0 +1,34 @@
+import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router"
+
+import { ErrorState } from "@/components/shared/error-state"
+import { Button } from "@/components/ui/button"
+
+/** Rota düzeyi hata ekranı: router'ın İngilizce varsayılanı yerine (docs/10 kural 3). */
+export function RouteError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter()
+  // Yalnızca hata sınırını sıfırlamak yetmez: rota yeniden yüklenip veri tekrar istenmeli
+  const retry = () => {
+    reset()
+    void router.invalidate()
+  }
+  return (
+    <main id="icerik" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
+      <h1 className="text-2xl font-medium">Sayfa yüklenemedi</h1>
+      <ErrorState error={error} onRetry={retry} />
+    </main>
+  )
+}
+
+export function RouteNotFound() {
+  return (
+    <main id="icerik" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
+      <h1 className="text-2xl font-medium">Sayfa bulunamadı</h1>
+      <p className="text-muted-foreground">Aradığın sayfa taşınmış ya da hiç olmamış olabilir.</p>
+      <div>
+        <Button asChild>
+          <Link to="/">Panele dön</Link>
+        </Button>
+      </div>
+    </main>
+  )
+}

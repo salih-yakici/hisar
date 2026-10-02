@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as BaslangicRouteImport } from './routes/baslangic'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BaslangicRoute = BaslangicRouteImport.update({
+  id: '/baslangic',
+  path: '/baslangic',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -36,10 +42,12 @@ const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/baslangic': typeof BaslangicRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
 }
 export interface FileRoutesByTo {
+  '/baslangic': typeof BaslangicRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/': typeof AppIndexRoute
@@ -47,21 +55,28 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/baslangic': typeof BaslangicRoute
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/anahtarlar' | '/kullanicilar'
+  fullPaths: '/' | '/baslangic' | '/anahtarlar' | '/kullanicilar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/anahtarlar' | '/kullanicilar' | '/'
+  to: '/baslangic' | '/anahtarlar' | '/kullanicilar' | '/'
   id:
-    '__root__' | '/_app' | '/_app/anahtarlar' | '/_app/kullanicilar' | '/_app/'
+    | '__root__'
+    | '/_app'
+    | '/baslangic'
+    | '/_app/anahtarlar'
+    | '/_app/kullanicilar'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  BaslangicRoute: typeof BaslangicRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -71,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/baslangic': {
+      id: '/baslangic'
+      path: '/baslangic'
+      fullPath: '/baslangic'
+      preLoaderRoute: typeof BaslangicRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -113,6 +135,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  BaslangicRoute: BaslangicRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -5,7 +5,8 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-const PORTAL_API = process.env.PORTAL_API_URL ?? "http://localhost:8100"
+// 127.0.0.1: Node localhost'u önce ::1'e çözer, uvicorn yalnızca IPv4 dinler (502)
+const PORTAL_API = process.env.PORTAL_API_URL ?? "http://127.0.0.1:8100"
 
 export default defineConfig({
   plugins: [

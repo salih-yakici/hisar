@@ -47,6 +47,7 @@ class KeycloakOIDC:
             "nonce": login.nonce,
             "code_challenge": login.code_challenge,
             "code_challenge_method": "S256",
+            "ui_locales": "tr",          # portal Türkçe; Keycloak tarayıcı diline düşmesin (docs/10 kural 7)
         }
         if register:
             params["prompt"] = "create"

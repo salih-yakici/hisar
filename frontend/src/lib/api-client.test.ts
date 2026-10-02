@@ -45,7 +45,9 @@ describe("api-client", () => {
 
   it("biçimsiz yanıt ve ağ hatası güvenli kodlara düşer", async () => {
     mockFetch(502, null, { "x-request-id": "r9" })
-    await expect(api.get("/x")).rejects.toMatchObject({ code: "unexpected_error", requestId: "r9" })
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "service_unavailable", requestId: "r9" })
+    mockFetch(500, null)
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "unexpected_error" })
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
     await expect(api.get("/x")).rejects.toMatchObject({ code: "network_error", status: 0 })
   })

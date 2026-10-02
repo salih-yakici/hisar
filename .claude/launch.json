@@ -2,9 +2,29 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "portal-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "--directory",
+        "backend",
+        "run",
+        "uvicorn",
+        "portal_api.main:app",
+        "--port",
+        "8100",
+        "--reload"
+      ],
+      "port": 8100
+    },
+    {
       "name": "portal",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev"
+      ],
       "port": 5173
     }
   ]

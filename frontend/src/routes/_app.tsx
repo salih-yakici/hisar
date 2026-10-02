@@ -1,11 +1,17 @@
-import { Outlet, createFileRoute } from "@tanstack/react-router"
+import { Outlet, createFileRoute, redirect } from "@tanstack/react-router"
 
 import { AppShell } from "@/app/app-shell"
+import { UserMenu } from "@/features/auth/components/user-menu"
+import { requireSession } from "@/features/auth/guard"
 
-// Kimlik koruması ve /auth/me yönlendirmesi 1.2.2'de buraya gelir (beforeLoad).
+/** Panel: oturum + etkin kiracı şart; değilse /baslangic (docs/10 › Kayıt ve başvuru). */
 export const Route = createFileRoute("/_app")({
+  beforeLoad: async ({ context, location }) => {
+    const entry = await requireSession(context.queryClient, location.href)
+    if (entry.kind !== "app") throw redirect({ to: "/baslangic" })
+  },
   component: () => (
-    <AppShell>
+    <AppShell headerEnd={<UserMenu />}>
       <Outlet />
     </AppShell>
   ),

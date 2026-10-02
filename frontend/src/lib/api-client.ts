@@ -6,27 +6,10 @@
  * - Hata gövdesi standart biçimden ApiError'a çevrilir; ham mesaj kullanıcıya gösterilmez,
  *   Türkçe karşılık lib/errors.ts'ten gelir.
  */
-export const API_BASE = "/api"
+import { API_BASE } from "@/lib/auth-urls"
+import { ApiError, type ApiErrorBody } from "@/lib/api-error"
 
-export interface ApiErrorBody {
-  error: { code: string; message: string; request_id: string; details?: { field: string; issue: string }[] }
-}
-
-export class ApiError extends Error {
-  readonly code: string
-  readonly status: number
-  readonly requestId: string | null
-  readonly details: { field: string; issue: string }[]
-
-  constructor(status: number, code: string, requestId: string | null, details: ApiError["details"] = []) {
-    super(code)
-    this.name = "ApiError"
-    this.status = status
-    this.code = code
-    this.requestId = requestId
-    this.details = details
-  }
-}
+export { ApiError }
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
@@ -59,9 +42,11 @@ export async function apiRequest<T>(method: Method, path: string, options: Reque
   const payload: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const body = payload as Partial<ApiErrorBody> | null
+    // Gövdesiz 502/503/504: proxy arka uca ulaşamadı (servis kapalı / yeniden başlıyor)
+    const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
     throw new ApiError(
       response.status,
-      body?.error?.code ?? "unexpected_error",
+      body?.error?.code ?? fallback,
       body?.error?.request_id ?? response.headers.get("x-request-id"),
       body?.error?.details ?? [],
     )
@@ -74,9 +59,4 @@ export const api = {
   post: <T>(path: string, body?: unknown, o?: RequestOptions) => apiRequest<T>("POST", path, { ...o, body }),
   patch: <T>(path: string, body?: unknown, o?: RequestOptions) => apiRequest<T>("PATCH", path, { ...o, body }),
   delete: <T>(path: string, o?: RequestOptions) => apiRequest<T>("DELETE", path, o),
-}
-
-/** Keycloak girişine tam sayfa yönlendirme; dönüşte aynı yere gelinir. */
-export function loginUrl(next: string = window.location.pathname + window.location.search, register = false) {
-  return `${API_BASE}/auth/${register ? "register" : "login"}?next=${encodeURIComponent(next)}`
 }

@@ -53,7 +53,7 @@ describe("frontend mimari kuralı", () => {
     const componentFiles = [
       ...files(join(SRC, "components")),
       ...features.flatMap((f) => files(join(SRC, "features", f, "components"))),
-    ]
+    ].filter((p) => !/\.test\.tsx?$/.test(p)) // testler sağlayıcı kurar; kural uygulama kodu için
     const bad = componentFiles.flatMap((p) =>
       imports(p)
         .filter((i) => i === "@/lib/api-client" || i.startsWith("@tanstack/react-query"))

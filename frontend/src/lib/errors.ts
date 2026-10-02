@@ -3,7 +3,7 @@
  * Mesaj neyin yanlış olduğunu değil, NE YAPILACAĞINI söyler (Vercel kontrol listesi).
  * docs/03'teki her kodun burada olduğunu errors.test.ts denetler.
  */
-import { ApiError } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-error"
 
 export const ERROR_MESSAGES: Record<string, string> = {
   // oturum ve kimlik
@@ -44,6 +44,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   gateway_rejected: "İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et.",
   // yalnızca istemcide oluşanlar
   network_error: "Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.",
+  service_unavailable: "Portal servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   unexpected_error: "Beklenmeyen bir hata oluştu. Tekrar dene; sürerse destekle iletişime geç.",
 }
 

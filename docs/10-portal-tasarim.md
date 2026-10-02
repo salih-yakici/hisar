@@ -56,6 +56,12 @@ Portal `/auth/me` cevabına göre yönlendirir:
 | `pending_approval` | **Bekleme ekranı:** "Başvurun inceleniyor, onaylanınca e-posta alacaksın"; tahmini süre; çıkış |
 | `rejected` | Nazik ret + iletişim bağlantısı |
 | Kiracı `active` | Panel; ilk girişse onboarding sihirbazı |
+| Kiracı `suspended` | "Kurum hesabı askıda" + destek bağlantısı |
+| Başvuru onaylandı, oturum eski | "Başvurun onaylandı" → kendiliğinden yeniden giriş (Keycloak oturumu açık, parola sorulmaz) |
+
+Karar `features/auth/entry.ts` içinde saf fonksiyondur (testli). Bekleme ekranı
+durumu 30 sn'de bir yoklar; onay gelince ekran kendiliğinden değişir. Keycloak
+sayfaları `ui_locales=tr` ile Türkçe açılır.
 
 ### Onboarding sihirbazı
 İlk girişte üç adım, atlanabilir ama tamamlama oranı takip edilir:

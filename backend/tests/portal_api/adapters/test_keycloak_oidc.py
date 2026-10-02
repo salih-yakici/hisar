@@ -99,6 +99,7 @@ def test_authorization_url_uses_pkce_s256_and_public_host(oidc, login):
     assert q["code_challenge"] == login.code_challenge and q["code_challenge_method"] == "S256"
     assert q["state"] == login.state and q["nonce"] == login.nonce
     assert "organization" in q["scope"].split() and q["prompt"] == "create"
+    assert q["ui_locales"] == "tr"
 
 
 @pytest.mark.parametrize("override", [
