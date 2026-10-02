@@ -294,6 +294,11 @@ Telafi edici kontroller (security Z11): yalnızca `manage-realm` (kullanıcı ro
 `hisar-users` kullanır), Keycloak yönetim olayları kayıtta, `/admin` dışarı kapalı,
 dönüşüm takvimi (docs/08). Keycloak daha dar rol sunduğunda daraltılır.
 
+Not (security 2. tur Y9): ADR-015 organizasyon talebiyle üyelik verilmesini
+kapattı, ama `manage-realm` sızarsa "e-postaya güven + ilk girişte otomatik
+bağla" ayarlı bir kimlik sağlayıcı (IdP) eklenerek herhangi bir hesap — kiracı
+sahipleri dahil — ele geçirilebilir. IdP oluşturma/değiştirme alarm kapsamındadır.
+
 **Reddedilenler.**
 - **Kendi parola sistemi, sonra geçiş** — atılacak iş; parola sıfırlama, MFA,
   kilitleme gibi güvenlik yükünü üstlenmek demek.
@@ -402,8 +407,16 @@ olduğu için yeni açılan her hesap istenen kiracıya üye olur.
 7. Reddedilen başvuruda başvuranın `users` satırı silinir; yeniden başvurabilir.
 
 **Bilinen risk.** `manage-users` da güçlüdür: realm'deki her kullanıcının
-parolasını sıfırlayabilir. Keycloak'ın ince taneli yönetim izinleri (FGAP) ile
-daraltma ve olay kaydı + alarm 1.1.6'da (security Z11).
+parolasını sıfırlayabilir; web süreci ele geçerse her kiracının sahibi ele geçer.
+Risk sınıfı değişmez: aynı süreç zaten LiteLLM master key'i taşır. Daraltma
+(Keycloak ince taneli yönetim izinleri, FGAP v2) **1.9'a** taşındı (security
+2. tur Y3). O zamana kadar telafi edici kontroller:
+- Keycloak yönetim olayları açık (Z11).
+- 1.9 alarm kapsamında `hisar-users`'ın davet akışı **dışındaki** her işlemi:
+  `reset-password`, `credentials`, `role-mapping`, kullanıcı silme (davet akışı
+  yalnızca kullanıcı oluşturur, doğrulanmamış hesabın kimlik bilgilerini siler,
+  oturum kapatır ve e-posta gönderir — security Y1).
+- Bkz. docs/08 › Keycloak yönetim olayları ve alarm.
 
 **Reddedilenler.**
 - **Davet için web sürecine `manage-realm`** — Z11.

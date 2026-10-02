@@ -106,9 +106,21 @@ e-postasını yeniden gönder" uçlarına proxy'de IP başına hız sınırı (�
 ### Keycloak yönetim olayları ve alarm (security Z11)
 
 Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,
-ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm: `hisar-admin` servis hesabının
-onay akışı (organizasyon oluşturma, üye ekleme) **dışındaki** her yönetim olayı;
-client scope, mapper, kimlik doğrulama akışı ve realm ayarı değişiklikleri.
+ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm:
+
+- `hisar-admin`'in onay akışı (organizasyon oluşturma, üye ekleme) **dışındaki** her işlem
+- `hisar-users`'ın davet akışı **dışındaki** her işlem: `reset-password`, `credentials`
+  (davetteki doğrulanmamış hesap sıfırlaması hariç), `role-mapping`, kullanıcı silme (ADR-015, Y3)
+- **Kimlik sağlayıcı (IdP) oluşturma/değiştirme** ve IdP mapper'ları (security Y9)
+- client scope, protocol mapper, kimlik doğrulama akışı, realm ayarı değişiklikleri
+
+**Arka kanal çıkışı sunucuda (security Y8).** Keycloak portal-api'ye iç ağdan
+ulaşır: `KC_PORTAL_BACKCHANNEL_URI=http://portal-api:8100/auth/backchannel-logout`
+(compose servis adı). Keycloak servisindeki `extra_hosts: host-gateway` **kaldırılır**
+— yalnızca yerelde host'taki portal-api'ye ulaşmak için var; sunucuda Keycloak'a
+host'un tüm portlarını açar. Realm `IGNORE_EXISTING` ile içe aktarıldığından değer
+ilk içe aktarmada doğru verilmeli, sonrası yönetim API'siyle.
+`/auth/backchannel-logout` ters proxy'de dışarıya **kapalıdır** (Y6).
 
 **Sır dönüşümü.** Realm `IGNORE_EXISTING` ile içe aktarıldığından `.env`'deki istemci
 sırrını değiştirmek Keycloak'taki sırrı değiştirmez. Dönüşüm: yönetim API'si
