@@ -278,6 +278,23 @@ REVOKE UPDATE, DELETE ON audit_log FROM hisar_app;
 -- ve RLS + FORCE + audit_log_tenant politikası (müşteri yalnızca kendi izini görür)
 ```
 
+Yazılan olaylar (security Z12):
+
+| `action` | Ne zaman | `user_id` |
+|---|---|---|
+| `tenant.signup_requested` | Başvuru | başvuran |
+| `tenant.approved` / `tenant.rejected` / `tenant.activated` | Operatör onayı | — (`detail.by` operatör) |
+| `tenant.provisioning_failed` | Kurulum yarıda kaldı (`detail.error`) | — |
+| `tenant.suspended` / `tenant.reactivated` | Askıya alma | — |
+| `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`) | kullanıcı |
+| `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi | — (`detail.by`) |
+| `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
+| `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe) | — |
+
+Operatör kimliği `operator:<os kullanıcısı>@<makine>`; makineye erişimi olan biri
+taklit edebilir (bilinen sınır). Güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion
+kaydıyla; uzun vadede `audit_log` ayrı depoya veya hash zinciriyle dışa aktarılır.
+
 Yalnızca ekleme. Langfuse denetim sistemi DEĞİLDİR — kayıtları silinebilir,
 değişmezlik garantisi yoktur. Müşteriye gösterilecek denetim izi burada tutulur.
 

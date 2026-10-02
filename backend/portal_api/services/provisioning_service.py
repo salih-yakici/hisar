@@ -93,6 +93,15 @@ class ProvisioningService:
             return count
 
     async def _provision(self, tenant_id: UUID, actor: str) -> Tenant:
+        try:
+            return await self._provision_steps(tenant_id, actor)
+        except AppError as exc:
+            # Yarıda kalan kurulum iz bırakır (security Z12); resume ile tamamlanır
+            async with self._scope(tenant_id) as uow:
+                await uow.audit.append("tenant.provisioning_failed", detail={"by": actor, "error": exc.code})
+            raise
+
+    async def _provision_steps(self, tenant_id: UUID, actor: str) -> Tenant:
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             owners = await uow.users.with_role(Role.OWNER)

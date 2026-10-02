@@ -167,3 +167,18 @@ async def test_relogin_drops_previous_session(auth, idp, sessions):
     new, _ = await auth.complete_login(idp.issue(claims("u1"), login.nonce), login.state, login.state, "ip",
                                        previous_session=old)
     assert old not in sessions.data and new in sessions.data
+
+
+async def test_login_and_logout_are_audited_with_user_id(auth, idp, world):
+    """Z12: kiracıya giriş/çıkış denetim kaydında, user_id ile."""
+    acme = world.add_tenant("acme")
+    u = world.add_user(acme, "u1")
+    sid, _ = await _login(auth, idp, claims("u1"))
+    await auth.logout(sid)
+    events = [(a[1], a[2]) for a in world.audit if a[0] == acme.id]
+    assert events == [("auth.login", str(u.id)), ("auth.logout", str(u.id))]
+
+
+async def test_login_without_tenant_writes_no_tenant_audit(auth, idp, world):
+    await _login(auth, idp, claims("kiracisiz"))
+    assert world.audit == []

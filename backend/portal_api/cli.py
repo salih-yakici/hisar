@@ -11,6 +11,7 @@ Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (docs
 import argparse
 import asyncio
 import getpass
+import socket
 import sys
 
 import httpx
@@ -28,6 +29,15 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.provisioning_service import ProvisioningService
+
+
+def operator_identity() -> str:
+    """Denetim kaydı için operatör: işletim sistemi kullanıcısı @ makine.
+
+    Bilinen sınır (security Z12): bu kimlik makineye erişimi olan biri tarafından
+    taklit edilebilir; güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion kaydıyla.
+    """
+    return f"operator:{getpass.getuser()}@{socket.gethostname()}"
 
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
@@ -65,7 +75,7 @@ async def _run(args: argparse.Namespace) -> int:
 
         async with httpx.AsyncClient(timeout=20.0) as http:
             svc = build_provisioning(http, app_engine)
-            actor = f"operator:{getpass.getuser()}"
+            actor = operator_identity()
             if args.command == "approve":
                 t = await svc.approve(args.slug, actor)
                 print(f"{t.slug}: {t.status} (Keycloak organizasyonu + LiteLLM takımı hazır, başvurana e-posta)")

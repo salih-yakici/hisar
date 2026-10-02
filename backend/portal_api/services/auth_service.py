@@ -66,8 +66,12 @@ class AuthService:
         tenant_id = await self._resolve_tenant(claims)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
-                if await uow.users.touch_login(claims.subject, claims.email) is None:
+                user = await uow.users.touch_login(claims.subject, claims.email)
+                if user is None:
                     tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
+                else:
+                    await uow.audit.append("auth.login", resource=str(user.id), actor_type="user",
+                                           user_id=user.id, detail={"ip": client_ip})
 
         if previous_session:     # yeniden girişte eski oturum yaşamaya devam etmesin
             await self._sessions.delete(previous_session)
@@ -82,6 +86,12 @@ class AuthService:
         session = await self._sessions.get(session_id) if session_id else None
         if session_id:
             await self._sessions.delete(session_id)
+        if session and session.tenant_id:
+            async with self._scope(session.tenant_id) as uow:
+                user = await uow.users.get_by_subject(session.subject)
+                if user:
+                    await uow.audit.append("auth.logout", resource=str(user.id), actor_type="user",
+                                           user_id=user.id)
         return self._idp.logout_url(session.id_token if session else None)
 
     async def backchannel_logout(self, logout_token: str) -> int:

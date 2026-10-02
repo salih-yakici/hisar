@@ -61,6 +61,7 @@ async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
         await svc.approve("kurum", "op")
     assert world.tenants[t.id].status is TenantStatus.PROVISIONING   # yarıda kaldı, işaretli
 
+    assert [a[1] for a in world.audit if a[1].startswith("tenant.")][-1] == "tenant.provisioning_failed"  # Z12
     result = await svc.resume("kurum", "op")
     assert result.status is TenantStatus.ACTIVE
     assert (orgs.create_calls, teams.create_calls) == (1, 1)          # kopya kaynak yok

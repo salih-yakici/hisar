@@ -43,9 +43,9 @@ class SignupService:
         async with self._scope(uuid4()) as uow:
             tenant = await uow.tenants.create(name, slug, requested_by=session.subject,
                                               requester_email=session.email)
-            await uow.users.create(session.subject, session.email, Role.OWNER)
+            owner = await uow.users.create(session.subject, session.email, Role.OWNER)
             await uow.audit.append("tenant.signup_requested", resource=slug, actor_type="user",
-                                   detail={"by": session.subject})
+                                   user_id=owner.id, detail={"by": session.subject})
         return DirectoryEntry(tenant.id, tenant.slug, tenant.status)
 
     async def status(self, session: SessionData) -> DirectoryEntry:
