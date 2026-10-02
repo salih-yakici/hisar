@@ -7,7 +7,7 @@ açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
 
 | Katman | Seçim |
 |---|---|
-| Çatı | React 18 + TypeScript + Vite |
+| Çatı | React 19 + TypeScript + Vite (shadcn/ui ve Tailwind v4 ile uyum için 18'den yükseltildi) |
 | Yönlendirme | TanStack Router |
 | Bileşen | shadcn/ui (Tailwind + Radix/Base UI) |
 | Sunucu durumu | TanStack Query |
@@ -16,6 +16,9 @@ açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
 | Grafik | Recharts |
 | URL durumu | nuqs |
 | Bildirim | Sonner |
+| Yazı tipi | @fontsource (Inter, JetBrains Mono) — kendi sunucumuzdan; Google Fonts'a kullanıcı IP'si gitmez (ADR-005, KVKK) |
+| API tipleri | openapi-typescript — portal-api `openapi.json`'dan üretilir, elle yazılmaz |
+| Test | Vitest + Testing Library (birim/bileşen), Playwright (uçtan uca, gerçek yığın) |
 
 ## Hazır kaynaklar
 
@@ -62,6 +65,10 @@ Portal `/auth/me` cevabına göre yönlendirir:
 3. **Bir asistan seç** → katalogdan, koleksiyona bağlanır, test sohbeti açılır
 
 Üçüncü adım bitince müşteri çalışan bir şey görmüş olur. Onboarding'in amacı bu.
+
+İlerleme ayrı saklanmaz, veriden türetilir: anahtar var mı, koleksiyon var mı,
+asistan var mı. 1.2'de 1. adım çalışır; 2. ve 3. adım arka uçları (1.3, 1.6)
+gelene kadar görünür ama devre dışıdır.
 
 ### API anahtarları
 Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.

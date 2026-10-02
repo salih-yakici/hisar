@@ -20,11 +20,13 @@ curl -o vercel-web-interface-guidelines.md \
 |---|---|---|
 | `shadcn-llms.txt` | ui.shadcn.com | Bileşen indeksi; hangi bileşen ne işe yarar |
 | `shadcn-SKILL.md` | shadcn-ui/ui | Kurulum ve kullanım kalıpları |
-| `assistant-ui-llms-full.txt` | assistant-ui.com | Sohbet ve test paneli bileşenleri |
+| `assistant-ui-llms-full.txt` | assistant-ui.com | Sohbet ve test paneli bileşenleri — **henüz indirilmedi** (4,9 MB; 1.5/1.6 test paneliyle birlikte) |
 | `vercel-web-interface-guidelines.md` | vercel-labs | MUST/SHOULD/NEVER kuralları, PR kapısı |
 
 shadcn/ui'nin `llms-full.txt` dosyası yok. Bileşen detayı için
 `npx shadcn@latest docs <component>` çalıştırılır.
+
+Son indirme: 2026-10-02 (shadcn-llms.txt, shadcn-SKILL.md, vercel-web-interface-guidelines.md).
 
 ## Güncelleme
 

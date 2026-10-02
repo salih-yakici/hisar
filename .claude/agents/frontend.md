@@ -11,7 +11,7 @@ Excel karşılığı: **URN** (portal arayüzü)
 `frontend/` — müşteri portalı. Open WebUI ayrı bir üründür, ona dokunulmaz.
 
 ## Yığın
-React 18, TypeScript, Vite, TanStack Router, TanStack Query, TanStack Table,
+React 19, TypeScript, Vite, TanStack Router, TanStack Query, TanStack Table,
 shadcn/ui (Tailwind + Radix/Base UI), react-hook-form + zod, Recharts, nuqs, Sonner.
 
 **Layout kabuğu:** `satnaing/shadcn-admin` (MIT, Vite + TanStack Router) referans

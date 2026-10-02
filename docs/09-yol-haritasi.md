@@ -20,12 +20,12 @@
 |---|---|---|
 | 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer — **✅ 2026-10-02** (iki security turu, koşullar kapandı) |
 |  | ↳ *Kalıplar (docs/14):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
-| 1.2 | Portal: giriş, onboarding sihirbazı | Üç adım tamamlanabiliyor |
+| 1.2 | Portal: kabuk, giriş/başvuru yönlendirmesi, anahtarlar, kullanıcılar, onboarding 1. adım | Uçtan uca: kayıt → onay → giriş → anahtar → davet, iki ekran boyutunda |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
-| 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor |
+| 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
