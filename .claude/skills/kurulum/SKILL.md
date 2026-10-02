@@ -141,6 +141,18 @@ Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlana
 `make db-service-roles` (idempotent, sahipliği devreder, veri kaybı yok);
 temiz kurulumda `postgres/init/02-service-roles.sh` otomatik.
 
+## MinIO kullanıcıları (security Z7)
+
+Root kimliği (`MINIO_ROOT_*`) yalnızca `minio-init` ve bakım içindir. Servisler
+bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/`:
+
+| Kullanıcı | Bucket | Politika |
+|---|---|---|
+| `langfuse` | `langfuse` | `langfuse-policy.json` |
+| (1.3) ingest/portal | `documents` | eklenecek |
+
+`minio-init` idempotent: kullanıcı/politika yeniden çalıştırmada güncellenir.
+
 ## Redis kullanıcıları (security Z6)
 
 Platform Redis'inde varsayılan kullanıcı kapalı. Her servisin kendi ACL kullanıcısı

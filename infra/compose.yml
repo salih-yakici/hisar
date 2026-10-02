@@ -20,8 +20,9 @@ x-langfuse-env: &langfuse-env
   LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
   LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
-  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
-  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+  # Yalnızca langfuse bucket'ı (security Z7); MinIO root kimliği Langfuse'ta YOK
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_KEY}
   LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
   # Başsız kurulum: org, proje, API anahtarları ve yönetici kullanıcı ilk açılışta
   # oluşturulur (yoksa). LiteLLM aynı anahtarlarla iz gönderir.
@@ -100,7 +101,7 @@ services:
       test: ["CMD", "mc", "ready", "local"]
       interval: 15s
 
-  # Tek seferlik: bucket'ları oluşturur, sonra çıkar
+  # Tek seferlik, idempotent: bucket'lar + servis başına kısıtlı kullanıcı (security Z7), sonra çıkar
   minio-init:
     image: minio/minio:latest   # mc içinde geliyor; ayrı minio/mc imajı artık yayınlanmıyor
     depends_on:
@@ -109,10 +110,17 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
+      LANGFUSE_S3_SECRET_KEY: ${LANGFUSE_S3_SECRET_KEY}
+    volumes:
+      - ./minio:/policies:ro
     entrypoint: >
       /bin/sh -c "
-      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
-      mc mb -p local/$$MINIO_BUCKET local/langfuse"
+      set -e;
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
+      mc mb -p local/$$MINIO_BUCKET local/langfuse;
+      mc admin user add local langfuse $$LANGFUSE_S3_SECRET_KEY;
+      mc admin policy create local langfuse-only /policies/langfuse-policy.json;
+      mc admin policy attach local langfuse-only --user langfuse || true"
     restart: "no"
 
   litellm:
