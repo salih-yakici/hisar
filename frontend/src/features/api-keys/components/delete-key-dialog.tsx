@@ -42,7 +42,7 @@ export function DeleteKeyButton({ apiKey }: { apiKey: ApiKey }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive max-md:h-11">
           <span aria-hidden="true">Sil</span>
           <span className="sr-only">{apiKey.name} anahtarını sil</span>
         </Button>

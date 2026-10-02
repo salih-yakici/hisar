@@ -133,6 +133,7 @@ CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.
 
 ### Kullanıcılar
 Tablo: e-posta, rol, gruplar, son giriş. Ekleme ve grup atama (admin).
+(1.2'de son giriş yok — bkz. docs/09. Kişi kendini çıkaramaz; dar ekranda tablo yerine kart listesi.)
 Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 ## Tasarım kuralları

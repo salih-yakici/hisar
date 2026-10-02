@@ -38,6 +38,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 |---|---|---|
 | Keycloak teması | Giriş/kayıt/e-posta sayfaları varsayılan Keycloak teması (koyu arka plan, mavi düğme); DNA'ya uyan özel tema (renk, Inter, sade düzen) | 1.8'den önce (müşteri gösterimi) |
 | Anahtar "son kullanım" | docs/10 tabloda ister; LiteLLM `/key/list` bunu vermiyor, portal-api'de alan yok. Kaynak: LiteLLM harcama kayıtları (`/spend/logs`) veya Langfuse | 1.7 (kullanım ekranıyla) |
+| Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.8'den önce |
 | Aylık bütçe | Bütçe şu an toplam (`max_budget`); docs/10 "aylık" diyor. LiteLLM `budget_duration: 30d` ile aylık sıfırlanır — sözleşme (docs/03) + backend + form birlikte değişir | 1.7 (kota/kullanım ile) |
 | Prettier genişliği | `.prettierrc` 80 sütun, yazılan kod ~120; `prettier --check` neredeyse her dosyada uyarır. Karar (120'ye çek + tek seferlik biçimleme) ayrı PR | 1.2 bitmeden |
 

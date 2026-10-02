@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest"
+
+import { assignableRoles, canEditUser } from "./roles"
+import { inviteSchema, parseGroups } from "./schemas"
+
+describe("gruplar", () => {
+  it("virgülle ayrılır, kırpılır, küçültülür, tekrar atılır", () => {
+    expect(parseGroups(" Finans, ik ,finans,, ")).toEqual(["finans", "ik"])
+  })
+
+  it("Türkçe karakter ve boşluk reddedilir; boş metin = grup yok", () => {
+    const base = { email: "a@b.co", role: "member" as const }
+    expect(inviteSchema.safeParse({ ...base, groups: "insan kaynakları" }).success).toBe(false)
+    expect(inviteSchema.safeParse({ ...base, groups: "çağrı" }).success).toBe(false)
+    const ok = inviteSchema.safeParse({ ...base, groups: "" })
+    expect(ok.success && ok.data.groups).toEqual([])
+  })
+
+  it("en fazla 20 grup", () => {
+    const groups = Array.from({ length: 21 }, (_, i) => `g${i}`).join(",")
+    expect(inviteSchema.safeParse({ email: "a@b.co", role: "member", groups }).success).toBe(false)
+  })
+})
+
+describe("rol yetkisi (arayüz)", () => {
+  it("sahip rolünü yalnızca sahip atar", () => {
+    expect(assignableRoles("admin").map((r) => r.value)).toEqual(["member", "admin"])
+    expect(assignableRoles("owner").map((r) => r.value)).toEqual(["member", "admin", "owner"])
+  })
+
+  it("yönetici sahibi düzenleyemez; üye kimseyi düzenleyemez", () => {
+    expect(canEditUser("admin", "owner")).toBe(false)
+    expect(canEditUser("admin", "member")).toBe(true)
+    expect(canEditUser("member", "member")).toBe(false)
+    expect(canEditUser("owner", "owner")).toBe(true)
+  })
+})

@@ -1,0 +1,104 @@
+import { StatusBadge } from "@/components/shared/status-badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { canEditUser, canManageUsers, roleLabel } from "../roles"
+import type { Role, User } from "../types"
+import { EditUserButton } from "./edit-user-dialog"
+import { RemoveUserButton } from "./remove-user-dialog"
+
+/** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. */
+export function UsersTable({ users, actorRole, actorEmail }: { users: User[]; actorRole: Role | null; actorEmail: string }) {
+  const manage = canManageUsers(actorRole)
+  const rows = users.map((u) => {
+    const self = u.email.toLowerCase() === actorEmail.toLowerCase()
+    return { user: u, self, editable: canEditUser(actorRole, u.role) }
+  })
+  return (
+    <>
+      <UsersList rows={rows} actorRole={actorRole} />
+      <div className="hidden rounded-lg border bg-card md:block">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>E-posta</TableHead>
+            <TableHead>Rol</TableHead>
+            <TableHead>Gruplar</TableHead>
+            {manage && (
+              <TableHead>
+                <span className="sr-only">İşlemler</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(({ user: u, self, editable }) => {
+            return (
+              <TableRow key={u.id}>
+                <TableCell>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="max-w-72 truncate">{u.email}</span>
+                    {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
+                  </span>
+                </TableCell>
+                <TableCell>{roleLabel(u.role)}</TableCell>
+                <TableCell>
+                  {u.groups.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      <Groups groups={u.groups} />
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                {manage && (
+                  <TableCell className="text-right whitespace-nowrap">
+                    {editable && <EditUserButton user={u} actorRole={actorRole} />}
+                    {editable && !self && <RemoveUserButton user={u} />}
+                  </TableCell>
+                )}
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+      </div>
+    </>
+  )
+}
+
+type Row = { user: User; self: boolean; editable: boolean }
+
+/** Dar ekran (< md): tablo yerine kart listesi; işlemler yatay kaydırmanın arkasında kalmaz. */
+function UsersList({ rows, actorRole }: { rows: Row[]; actorRole: Role | null }) {
+  return (
+    <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
+      {rows.map(({ user: u, self, editable }) => (
+        <li key={u.id} className="flex flex-col gap-2 p-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{u.email}</span>
+            {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+            <span className="mr-1">{roleLabel(u.role)}</span>
+            <Groups groups={u.groups} />
+          </div>
+          {editable && (
+            <div className="-ml-2.5 flex gap-1">
+              <EditUserButton user={u} actorRole={actorRole} />
+              {!self && <RemoveUserButton user={u} />}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Groups({ groups }: { groups: string[] }) {
+  return groups.map((g) => (
+    <StatusBadge key={g} tone="neutral">
+      <span className="font-mono" translate="no">
+        {g}
+      </span>
+    </StatusBadge>
+  ))
+}

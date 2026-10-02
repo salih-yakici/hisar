@@ -7,7 +7,9 @@ import { KeyStatus } from "./key-status"
 /** Sunum: liste prop olarak gelir. Silme yalnızca sahip/yönetici için (backend de denetler). */
 export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
   return (
-    <div className="rounded-lg border bg-card">
+    <>
+      <KeysList keys={keys} canManage={canManage} />
+      <div className="hidden rounded-lg border bg-card md:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -56,6 +58,44 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
           ))}
         </TableBody>
       </Table>
-    </div>
+      </div>
+    </>
+  )
+}
+
+/** Dar ekran (< md): kart listesi; silme butonu görünür kalır. */
+function KeysList({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
+  return (
+    <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
+      {keys.map((k) => (
+        <li key={k.id} className="flex flex-col gap-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate">{k.name}</span>
+            <KeyStatus status={k.status} />
+          </div>
+          <span className="font-mono text-[13px] text-muted-foreground" translate="no">
+            {k.masked}
+          </span>
+          <dl className="grid grid-cols-3 gap-2 text-[13px]">
+            <div>
+              <dt className="text-xs text-muted-foreground">Harcama</dt>
+              <dd className="tabular-nums">{formatSpend(k.spend)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Bütçe</dt>
+              <dd className="tabular-nums">{k.max_budget == null ? "Sınırsız" : formatSpend(k.max_budget)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Hız sınırı</dt>
+              <dd className="tabular-nums">{k.rpm_limit == null ? "Sınırsız" : `${formatNumber(k.rpm_limit)} / dk`}</dd>
+            </div>
+          </dl>
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>Oluşturma: {formatDate(k.created_at)}</span>
+            {canManage && <DeleteKeyButton apiKey={k} />}
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }

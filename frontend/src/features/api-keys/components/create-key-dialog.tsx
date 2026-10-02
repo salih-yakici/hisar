@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 
 import { CodeBlock } from "@/components/shared/code-block"
+import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,9 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { ApiError } from "@/lib/api-error"
-import { errorMessage } from "@/lib/errors"
+import { applyServerError } from "@/lib/form-errors"
 import { useCreateApiKey } from "../hooks/use-api-keys"
 import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValues } from "../schemas"
 import type { ApiKeyCreated } from "../types"
@@ -64,18 +63,7 @@ export function CreateKeyDialog({
         onSuccess: setCreated,
         onError: (error) => {
           setIdempotencyKey(crypto.randomUUID())
-          if (error instanceof ApiError && error.code === "key_name_taken") {
-            form.setError("name", { message: errorMessage(error) }, { shouldFocus: true })
-            return
-          }
-          if (error instanceof ApiError && error.code === "validation_error") {
-            const fields = error.details.map((d) => d.field).filter((f) => FIELDS.includes(f as never))
-            if (fields.length) {
-              for (const f of fields) form.setError(f as (typeof FIELDS)[number], { message: "Geçersiz değer." })
-              return
-            }
-          }
-          form.setError("root", { message: errorMessage(error) })
+          applyServerError(form, error, { key_name_taken: "name" }, FIELDS)
         },
       },
     )
@@ -103,16 +91,16 @@ export function CreateKeyDialog({
               <DialogDescription>Anahtar oluşturulduğunda yalnızca bir kez gösterilir.</DialogDescription>
             </DialogHeader>
 
-            <Field id="key-name" label="Ad" error={errors.name?.message} help="Örnek: crm-uretim. Kurum içinde benzersiz olmalı.">
+            <FormField id="key-name" label="Ad" error={errors.name?.message} help="Örnek: crm-uretim. Kurum içinde benzersiz olmalı.">
               {(aria) => <Input id="key-name" autoComplete="off" spellCheck={false} {...aria} {...form.register("name")} />}
-            </Field>
+            </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="key-budget" label="Bütçe (USD)" error={errors.max_budget?.message} help="Boş: sınırsız">
+              <FormField id="key-budget" label="Bütçe (USD)" error={errors.max_budget?.message} help="Boş: sınırsız">
                 {(aria) => <Input id="key-budget" inputMode="decimal" autoComplete="off" {...aria} {...form.register("max_budget")} />}
-              </Field>
-              <Field id="key-rpm" label="Hız sınırı (istek/dk)" error={errors.rpm_limit?.message} help="Boş: sınırsız">
+              </FormField>
+              <FormField id="key-rpm" label="Hız sınırı (istek/dk)" error={errors.rpm_limit?.message} help="Boş: sınırsız">
                 {(aria) => <Input id="key-rpm" inputMode="numeric" autoComplete="off" {...aria} {...form.register("rpm_limit")} />}
-              </Field>
+              </FormField>
             </div>
 
             {errors.root && (
@@ -147,38 +135,6 @@ function CreatedView({ created, onDone }: { created: ApiKeyCreated; onDone: () =
       <DialogFooter>
         <Button onClick={onDone}>{created.key ? "Kopyaladım, kapat" : "Tamam"}</Button>
       </DialogFooter>
-    </div>
-  )
-}
-
-function Field({
-  id,
-  label,
-  error,
-  help,
-  children,
-}: {
-  id: string
-  label: string
-  error?: string
-  help?: string
-  children: (aria: { "aria-invalid": boolean; "aria-describedby"?: string }) => React.ReactNode
-}) {
-  const describedBy = [help && `${id}-yardim`, error && `${id}-hata`].filter(Boolean).join(" ") || undefined
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children({ "aria-invalid": !!error, "aria-describedby": describedBy })}
-      {help && !error && (
-        <p id={`${id}-yardim`} className="text-xs text-muted-foreground">
-          {help}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-hata`} className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
     </div>
   )
 }

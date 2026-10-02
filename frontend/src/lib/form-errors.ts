@@ -1,0 +1,31 @@
+import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
+
+import { ApiError } from "@/lib/api-error"
+import { errorMessage } from "@/lib/errors"
+
+/**
+ * Sunucu hatasını forma düşürür: alanla ilgili kodlar o alanın altına, validation_error
+ * ayrıntıları ilgili alanlara, geri kalanı formun altına (Türkçe, docs/10 kural 3).
+ */
+export function applyServerError<T extends FieldValues>(
+  form: UseFormReturn<T, unknown, unknown>,
+  error: unknown,
+  fieldCodes: Partial<Record<string, Path<T>>>,
+  fields: readonly Path<T>[],
+) {
+  if (error instanceof ApiError) {
+    const field = fieldCodes[error.code]
+    if (field) {
+      form.setError(field, { message: errorMessage(error) }, { shouldFocus: true })
+      return
+    }
+    if (error.code === "validation_error") {
+      const hit = error.details.map((d) => d.field).filter((f): f is Path<T> => fields.includes(f as Path<T>))
+      if (hit.length) {
+        hit.forEach((f, i) => form.setError(f, { message: "Geçersiz değer." }, { shouldFocus: i === 0 }))
+        return
+      }
+    }
+  }
+  form.setError("root", { message: errorMessage(error) })
+}
