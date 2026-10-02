@@ -166,3 +166,34 @@ async def test_backchannel_logout_endpoint_needs_no_csrf_and_revokes(client, idp
 async def test_backchannel_logout_rejects_bad_token(client, data):
     r = await client.post("/auth/backchannel-logout", data=data)
     assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")
+
+
+def test_https_portal_requires_secure_cookie(monkeypatch):
+    """Ö5: TLS arkasında Secure olmayan oturum çerezi yapılandırması reddedilir."""
+    from portal_api.config import get_portal_settings
+    from portal_api.main import create_app
+
+    monkeypatch.setenv("PORTAL_URL", "https://portal.hisar.test")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    get_portal_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="SESSION_COOKIE_SECURE"):
+            create_app()
+    finally:
+        get_portal_settings.cache_clear()
+
+
+async def test_identity_provider_is_one_instance_per_app():
+    """Ö7: JWKS önbelleği istekler arasında korunsun diye tek nesne."""
+    import httpx
+
+    from portal_api.dependencies import get_identity_provider
+    from portal_api.main import create_app
+
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        class R:
+            pass
+        req = R()
+        req.app = app
+        assert get_identity_provider(req) is get_identity_provider(req)

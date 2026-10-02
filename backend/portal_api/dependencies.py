@@ -28,9 +28,16 @@ from portal_api.services.users_service import UsersService
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
+    """Uygulama ömrü boyunca tek nesne: JWKS önbelleği istekler arasında korunur (Ö7)."""
+    if getattr(request.app.state, "oidc", None) is None:
+        request.app.state.oidc = build_identity_provider(request.app.state.http)
+    return request.app.state.oidc
+
+
+def build_identity_provider(http) -> KeycloakOIDC:
     s = get_portal_settings()
     return KeycloakOIDC(
-        request.app.state.http,
+        http,
         public_url=s.keycloak_public_url,
         internal_url=s.keycloak_backchannel_url,
         realm=s.keycloak_realm,

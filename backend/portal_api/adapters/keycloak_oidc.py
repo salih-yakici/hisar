@@ -82,6 +82,9 @@ class KeycloakOIDC:
         claims = await self._verify(id_token)
         if claims.get("nonce") != login.nonce:
             raise AppError(*_INVALID)
+        aud = claims.get("aud")
+        if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != self._client_id:   # OIDC Core 3.1.3.7
+            raise AppError(*_INVALID)
         return IdentityClaims(
             subject=claims["sub"],
             email=claims.get("email", ""),

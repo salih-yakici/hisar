@@ -212,3 +212,20 @@ async def test_exchange_returns_sid_and_raw_id_token(oidc, kc, login):
     kc.id_token = _token(login, sid="kc-s-9")
     c = await oidc.exchange_code("kod", login)
     assert c.idp_session_id == "kc-s-9" and c.id_token == kc.id_token
+
+
+async def test_multi_audience_requires_azp(oidc, kc, login):
+    """OIDC Core 3.1.3.7: birden fazla aud varsa azp bizim istemcimiz olmalı (Ö7)."""
+    kc.id_token = _token(login, aud=[CLIENT, "baska-istemci"], azp="baska-istemci")
+    with pytest.raises(AppError):
+        await oidc.exchange_code("kod", login)
+    kc.id_token = _token(login, aud=[CLIENT, "baska-istemci"], azp=CLIENT)
+    assert (await oidc.exchange_code("kod", login)).subject == "kc-1"
+
+
+async def test_jwks_cached_across_logins(oidc, kc):
+    for _ in range(3):
+        login = LoginState.new("/")
+        kc.id_token = _token(login)
+        await oidc.exchange_code("kod", login)
+    assert kc.cert_calls == 1

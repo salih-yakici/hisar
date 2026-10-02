@@ -166,6 +166,7 @@ async def test_unknown_model_rejected(client):
     r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="gpt-4o"))
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "gateway_rejected"
+    assert "Invalid model name" not in r.text      # Ö9: ham LiteLLM mesajı sızmaz
 
 
 async def test_gateway_down():

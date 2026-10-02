@@ -17,6 +17,9 @@ from portal_api.api.security import require_csrf
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     """`http_transport` yalnızca testlerde sahte Keycloak vermek için."""
     settings = get_portal_settings()
+    if settings.portal_url.startswith("https://") and not settings.session_cookie_secure:
+        # TLS arkasında Secure olmayan oturum çerezi düz HTTP'ye sızabilir (security Ö5)
+        raise RuntimeError("PORTAL_URL https iken SESSION_COOKIE_SECURE=true olmalı")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -27,6 +30,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         try:
             async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client:
                 app.state.http = client
+                app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 yield
         finally:
             await app.state.redis.aclose()

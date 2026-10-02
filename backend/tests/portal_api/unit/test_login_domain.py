@@ -25,6 +25,9 @@ def test_new_login_state_is_random():
     ("javascript:alert(1)", "/"),
     ("/x\r\nSet-Cookie: a=b", "/"),
     ("/yonlendir?u=https://kotu.test", "/"),
+    ("/\t/kotu.test", "/"),                 # Ö8: kontrol karakterleri
+    ("/a\x00b", "/"),
+    ("/a\x7fb", "/"),
 ])
 def test_safe_next_blocks_open_redirect(raw, expected):
     assert safe_next(raw) == expected

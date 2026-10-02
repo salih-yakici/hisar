@@ -71,15 +71,8 @@ def _raise_for_status(r: httpx.Response) -> None:
         raise AppError("quota_exceeded", 429, "Bütçe veya hız sınırı aşıldı")
     if r.status_code >= 500:
         raise AppError(*_UNAVAILABLE)
-    raise AppError("gateway_rejected", r.status_code, _upstream_message(r) or "Gateway isteği reddetti")
-
-
-def _upstream_message(r: httpx.Response) -> str:
-    try:
-        err = r.json().get("error", {})
-        return str(err.get("message", "")) if isinstance(err, dict) else str(err)
-    except ValueError:
-        return ""
+    # Ham LiteLLM mesajı müşteriye aktarılmaz: takım, bütçe, iç model adı sızabilir (security Ö9)
+    raise AppError("gateway_rejected", r.status_code, "İstek model geçidi tarafından reddedildi")
 
 
 async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
