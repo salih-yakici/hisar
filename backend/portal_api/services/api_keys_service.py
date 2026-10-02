@@ -34,7 +34,8 @@ class ApiKeysService:
         fingerprint = request_fingerprint({"name": name, "max_budget": max_budget, "rpm_limit": rpm_limit})
         async with self._scope(actor.tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
-            per_day = (await uow.effective_limits())[Limit.KEY_CREATE_PER_DAY]
+            limits = await uow.effective_limits()
+            per_day, max_keys = limits[Limit.KEY_CREATE_PER_DAY], limits[Limit.KEYS_PER_TENANT]
             if idempotency_key:
                 stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
                 if stored is not None:
@@ -44,6 +45,8 @@ class ApiKeysService:
             raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
 
         try:
+            if len(await self._gateway.list_keys(team)) >= max_keys:
+                raise AppError("key_limit_reached", 409, f"Anahtar sınırı ({max_keys}) dolu; kullanılmayanı sil")
             if not await self._limiter.hit(f"keycreate:{actor.tenant_id}", per_day, 86400):
                 raise AppError("rate_limited", 429, "Günlük anahtar oluşturma sınırı doldu")
             key, secret = await self._gateway.create_key(team, actor.tenant_id, tenant.slug, name,

@@ -108,6 +108,7 @@ class FakeWorld:
         self.requested_by: dict[UUID, str] = {}
         self.audit: list[tuple[UUID, str, str | None, dict]] = []
         self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
+        self.keys_per_tenant = 50
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
 
@@ -164,13 +165,14 @@ class FakeWorld:
 
 class _FakeUoW:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w = world
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)
         self.idempotency = _FakeIdempotency(world, tenant_id)
 
     async def effective_limits(self):
-        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10}
+        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant}
 
 
 class _FakeUsers:

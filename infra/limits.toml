@@ -27,3 +27,4 @@ upload_per_hour = 20
 search_per_minute = 60
 agent_calls_per_minute = 30
 key_create_per_day = 10
+keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)

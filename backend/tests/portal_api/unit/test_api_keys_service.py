@@ -117,3 +117,13 @@ async def test_tenant_without_team_cannot_create(svc, world):
     with pytest.raises(AppError) as exc:
         await svc.create(_admin(t), "x", None, None, None)
     assert exc.value.code == "tenant_not_active"
+
+
+async def test_total_key_limit(svc, world, limiter, acme):
+    """Y2: kiracı başına toplam anahtar sınırı (yapılandırmadan)."""
+    world.keys_per_tenant = 3
+    for i in range(3):
+        await svc.create(_admin(acme), f"k{i}", None, None, None)
+    with pytest.raises(AppError) as exc:
+        await svc.create(_admin(acme), "fazla", None, None, None)
+    assert exc.value.code == "key_limit_reached"

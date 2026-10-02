@@ -160,6 +160,7 @@ PUT    /assistants/{id}
 | `idempotency_key_reused` | 422 | Aynı anahtar, farklı istek gövdesi |
 | `idempotency_in_progress` | 409 | Aynı `Idempotency-Key` ile ilk istek sürüyor |
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
+| `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |

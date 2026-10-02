@@ -11,6 +11,7 @@ from hisar_core.errors import AppError
 from portal_api.domain.api_key import ApiKey
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
+_PAGE = 100
 
 
 def _key(d: dict) -> ApiKey:
@@ -77,10 +78,18 @@ class LiteLLMAdmin:
     # --- ApiKeyGateway ---
 
     async def list_keys(self, team_id: str) -> list[ApiKey]:
-        r = await self._request("GET", "/key/list",
-                                params={"team_id": team_id, "return_full_object": "true", "size": 100})
-        await self._ok(r)
-        return [_key(k) for k in r.json().get("keys", []) if k.get("team_id") == team_id]
+        """Tüm sayfalar (security Y2): askıya alma bu listeyle engeller, eksik sayfa = anında
+        durmayan anahtar."""
+        keys, page = [], 1
+        while True:
+            r = await self._request("GET", "/key/list", params={
+                "team_id": team_id, "return_full_object": "true", "size": _PAGE, "page": page})
+            await self._ok(r)
+            body = r.json()
+            keys += [_key(k) for k in body.get("keys", []) if k.get("team_id") == team_id]
+            if page >= int(body.get("total_pages") or 1) or not body.get("keys"):
+                return keys
+            page += 1
 
     async def get_key(self, key_id: str) -> ApiKey | None:
         r = await self._request("GET", "/key/info", params={"key": key_id})
