@@ -1,0 +1,92 @@
+"""Süpürücü (docs/14: outbox yerine süpürücü; docs/02 › Silme davranışı). Periyodik, idempotent.
+
+Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunur (göç 0009).
+- processing'de takılı (işçi çöktü) → yeniden kuyruğa ya da deneme bitti → failed
+- pending'de kalmış (kuyruğa atılamadı) → kuyruğa (aynı iş kimliği: kopya oluşmaz)
+- yetim nesneler (DB'de karşılığı yok / eski veya yarım sürüm) → sil
+- süresi dolmuş idempotency anahtarları (24 sa, docs/03) → sil (2. tur Y11)
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import timedelta
+from uuid import UUID
+
+from ingest_worker.ports import ClaimedDocument, ObjectStore, Queue, TenantDirectory, TenantJobScope
+
+log = logging.getLogger("hisar.sweeper")
+STUCK_AFTER = timedelta(minutes=30)
+PENDING_AFTER = timedelta(minutes=2)
+IDEMPOTENCY_TTL = timedelta(hours=24)
+
+
+@dataclass
+class SweepReport:
+    requeued: int = 0
+    timed_out: int = 0
+    orphan_objects: int = 0
+    idempotency_purged: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+class Sweeper:
+    def __init__(self, directory: TenantDirectory, scope: TenantJobScope, store: ObjectStore, queue: Queue,
+                 max_attempts: int) -> None:
+        self._dir, self._scope, self._store, self._queue = directory, scope, store, queue
+        self._max_attempts = max_attempts
+
+    async def run(self) -> SweepReport:
+        report = SweepReport()
+        for tenant_id in await self._dir.tenant_ids():
+            try:
+                await self._sweep_tenant(tenant_id, report)
+            except Exception as exc:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+                report.errors.append(type(exc).__name__)
+                log.warning("sweeper.tenant_failed", extra={"tenant_id": str(tenant_id), "error": type(exc).__name__})
+        log.info("sweeper.done", extra={"requeued": report.requeued, "timed_out": report.timed_out,
+                                        "orphan_objects": report.orphan_objects,
+                                        "idempotency_purged": report.idempotency_purged})
+        return report
+
+    async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
+        async with self._scope(tenant_id) as jobs:
+            candidates = await jobs.sweep_candidates(STUCK_AFTER, PENDING_AFTER)
+            report.idempotency_purged += await jobs.purge_idempotency(IDEMPOTENCY_TTL)
+        for c in candidates:
+            if c.status == "processing" and c.attempts >= self._max_attempts:
+                async with self._scope(tenant_id) as jobs:
+                    await jobs.fail(ClaimedDocument(c.id, c.collection_id, "", "", c.version, (), c.attempts),
+                                    "processing_timeout")
+                report.timed_out += 1
+                continue
+            if c.status == "processing":
+                async with self._scope(tenant_id) as jobs:
+                    await jobs.back_to_pending(ClaimedDocument(c.id, c.collection_id, "", "", c.version, (), c.attempts))
+            await self._queue.enqueue(tenant_id, c.id, c.version)
+            report.requeued += 1
+
+        objects = await self._store.document_objects(tenant_id)
+        if not objects:
+            return
+        async with self._scope(tenant_id) as jobs:
+            existing = await jobs.existing(list(objects))
+        doomed: list[str] = []
+        for document_id, (_collection, keys) in objects.items():
+            state = existing.get(document_id)
+            if state is None:
+                doomed += keys                                   # doküman silinmiş
+                continue
+            version, status = state
+            for key in keys:
+                v = _version_of(key)
+                if v is None or v > version or (v < version and status == "ready"):
+                    doomed.append(key)                           # yarım yükleme ya da artık gereksiz eski sürüm
+        if doomed:
+            await self._store.delete(doomed)
+            report.orphan_objects += len(doomed)
+
+
+def _version_of(key: str) -> int | None:
+    last = key.rsplit("/", 1)[-1]
+    return int(last[1:]) if last.startswith("v") and last[1:].isdigit() else None

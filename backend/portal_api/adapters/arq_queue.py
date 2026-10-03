@@ -5,14 +5,9 @@ from uuid import UUID
 
 from arq.connections import ArqRedis
 
+from hisar_core.documents.jobs import INGEST_FUNCTION, QUEUE_KEY
+from hisar_core.documents.jobs import ingest_job_id as job_id
 from hisar_core.errors import AppError
-
-INGEST_FUNCTION = "ingest_document"
-QUEUE_KEY = "arq:queue"
-
-
-def job_id(document_id: UUID, version: int) -> str:
-    return f"ingest:{document_id}:{version}"
 
 
 class ArqIngestQueue:

@@ -109,3 +109,11 @@ def test_only_operator_cli_loads_ops_settings():
     users = [str(f.relative_to(BACKEND)) for f in _files("portal_api")
              if f.name not in ("config.py", "cli.py") and "get_ops_settings" in f.read_text()]
     assert users == []
+
+
+def test_ingest_settings_have_no_foreign_secrets():
+    """Z4: ingest-worker yalnızca sistem indeksleme anahtarını taşır; master key ve Keycloak sırları yok."""
+    from ingest_worker.config import IngestSettings
+
+    forbidden = _SECRETS_FORBIDDEN_IN_AGENT - {"redis_url"}          # kuyruk için gerekli (kendi ACL kullanıcısı)
+    assert forbidden.isdisjoint(IngestSettings.model_fields)

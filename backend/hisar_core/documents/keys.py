@@ -2,8 +2,12 @@
 from uuid import UUID
 
 
+def tenant_prefix(tenant_id: UUID) -> str:
+    return f"t/{tenant_id}/c/"
+
+
 def collection_prefix(tenant_id: UUID, collection_id: UUID) -> str:
-    return f"t/{tenant_id}/c/{collection_id}/"
+    return f"{tenant_prefix(tenant_id)}{collection_id}/"
 
 
 def document_prefix(tenant_id: UUID, collection_id: UUID, document_id: UUID) -> str:

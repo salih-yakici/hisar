@@ -1,0 +1,57 @@
+"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import httpx
+from arq.connections import ArqRedis
+from minio import Minio
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from hisar_core.db import make_engine
+from hisar_core.limits import Limit, load_defaults
+from ingest_worker.adapters.arq_queue import ArqQueue
+from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
+from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
+from ingest_worker.adapters.minio_store import MinioObjectStore
+from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantDirectory, PgTenantJobScope
+from ingest_worker.config import IngestSettings
+from ingest_worker.services.ingest_service import IngestService, Throttle
+from ingest_worker.services.sweeper import Sweeper
+
+
+@dataclass
+class Wired:
+    engine: AsyncEngine
+    http: httpx.AsyncClient
+    ingest: IngestService
+    sweeper: Sweeper
+
+
+def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
+    if not settings.system_ingest_key:
+        raise RuntimeError("SYSTEM_INGEST_KEY tanımlı değil (make ingest-key, docs/05)")
+    if not settings.minio_secret_key:
+        raise RuntimeError("MINIO_SECRET_KEY tanımlı değil (ingest kullanıcısı)")
+    defaults = load_defaults(settings.limits_file)
+    engine = make_engine()
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
+    scope = PgTenantJobScope(sessions)
+    store = MinioObjectStore(Minio(settings.minio_endpoint, access_key=settings.minio_access_key,
+                                   secret_key=settings.minio_secret_key, secure=settings.minio_secure),
+                             settings.minio_bucket)
+    gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
+    throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
+                        pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
+    embedder = LiteLLMEmbedder(http, settings.system_ingest_key, settings.embedding_model_name,
+                               settings.embedding_dimensions)
+    ingest = IngestService(scope, store, embedder, gauge, PgLimits(sessions, defaults), throttle,
+                           settings.max_attempts)
+    sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts)
+    return Wired(engine, http, ingest, sweeper)
+
+
+def max_jobs(settings: IngestSettings) -> int:
+    """Tek eşzamanlı indeksleme işi (global, docs/11): GPU sohbetle paylaşılır."""
+    return load_defaults(settings.limits_file)[Limit.CONCURRENT_INGEST_JOBS]

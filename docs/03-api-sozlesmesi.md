@@ -182,6 +182,7 @@ DELETE /documents/{id}                   (admin) → 204
 | `parse_failed` | Dosya bozuk veya biçim okunamadı |
 | `chunk_limit_reached` | Kiracının `chunks_per_tenant` sınırı doluyor |
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
+| `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
 ### Devamı (1.4+)
 

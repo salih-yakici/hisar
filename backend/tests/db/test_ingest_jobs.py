@@ -1,0 +1,115 @@
+"""ingest-worker SQL'i gerçek Postgres'te: talep, atomik sürüm değişimi, vektör, süpürücü sorguları."""
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from hisar_core.config import get_settings
+from hisar_core.limits import load_defaults
+from ingest_worker.adapters.pg_jobs import PgTenantDirectory, PgTenantJobScope
+from ingest_worker.domain.chunking import Chunk
+from portal_api.repositories.uow import PgTenantScope
+
+DEFAULTS = load_defaults(get_settings().limits_file)
+VEC = [0.01] * 1024
+
+
+@pytest.fixture
+def jobs(app_engine):
+    return PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))
+
+
+async def _doc(app_engine, tenant_id, groups=("ik",)):
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with scope(tenant_id) as uow:
+        cid = await uow.collections.create(f"ingest-{uuid.uuid4().hex[:6]}", None, groups)
+        did = uuid.uuid4()
+        await uow.documents.create(did, cid, "s.txt", "text/plain", f"k/{did}/v1", 10, "h", None)
+    return cid, did
+
+
+async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    cid, did = await _doc(app_engine, acme)
+    async with jobs(acme) as j:
+        doc = await j.claim(did, 1)
+        assert doc.attempts == 1 and doc.acl_groups == ("ik",)
+        assert await j.claim(did, 1) is None                          # ikinci işçi alamaz
+        ok = await j.complete(doc, [Chunk("Madde 1 içerik", ("MADDE 1",), 1, 1), Chunk("Madde 2", (), None, None)],
+                              [VEC, VEC], 3, "bge-m3")
+        assert ok
+    async with jobs(acme) as j:
+        s = j._s
+        rows = (await s.execute(text("""SELECT ordinal, heading_path, acl_groups, document_version, embedding_model
+                                         FROM chunks WHERE tenant_id = :t AND document_id = :d ORDER BY ordinal"""),
+                                {"t": acme, "d": did})).all()
+        assert [(r.ordinal, r.heading_path, r.acl_groups, r.document_version) for r in rows] == [
+            (0, ["MADDE 1"], ["ik"], 1), (1, None, ["ik"], 1)]
+        status = (await s.execute(text("SELECT status, page_count FROM documents WHERE tenant_id = :t AND id = :d"),
+                                  {"t": acme, "d": did})).one()
+        assert tuple(status) == ("ready", 3)
+        # Türkçe tam metin araması çalışıyor (tsv üretilmiş sütun)
+        hit = (await s.execute(text("""SELECT count(*) FROM chunks WHERE tenant_id = :t
+                                         AND tsv @@ plainto_tsquery('turkish', 'içerikler')"""), {"t": acme})).scalar_one()
+        assert hit >= 1
+
+    # yeni sürüm: eski parçalar yeni sürüm ready olana kadar kalır, sonra tek işlemde yer değiştirir
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with scope(acme) as uow:
+        await uow.documents.new_version(did, 1, "text/plain", f"k/{did}/v2", 11, "h2", None)
+    async with jobs(acme) as j:
+        doc2 = await j.claim(did, 2)
+        count = lambda: j._s.execute(text("SELECT count(*), max(document_version) FROM chunks WHERE tenant_id = :t AND document_id = :d"), {"t": acme, "d": did})  # noqa: E731
+        assert tuple((await count()).one()) == (2, 1)                # eski sürüm hâlâ aranabilir
+        assert await j.complete(doc2, [Chunk("yeni", (), None, None)], [VEC], None, "bge-m3")
+        assert tuple((await count()).one()) == (1, 2)
+
+
+async def test_complete_after_delete_or_new_version_is_noop(jobs, app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    _, did = await _doc(app_engine, acme)
+    async with jobs(acme) as j:
+        doc = await j.claim(did, 1)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with scope(acme) as uow:
+        await uow.documents.delete(did)
+    async with jobs(acme) as j:
+        assert await j.complete(doc, [Chunk("x", (), None, None)], [VEC], None, "bge-m3") is False
+
+
+async def test_fail_back_to_pending_and_sweep_queries(jobs, app_engine, tenants):
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    _, did = await _doc(app_engine, acme)
+    async with jobs(acme) as j:
+        doc = await j.claim(did, 1)
+        await j.back_to_pending(doc)
+        assert (await j.claim(did, 1)).attempts == 2
+        await j._s.execute(text("UPDATE documents SET processing_started_at = now() - interval '1 hour' "
+                                "WHERE tenant_id = :t AND id = :d"), {"t": acme, "d": did})
+        stuck = await j.sweep_candidates(timedelta(minutes=30), timedelta(minutes=2))
+        assert [(c.id, c.status) for c in stuck] == [(did, "processing")]
+        await j.fail(doc, "parse_failed")
+        assert await j.existing([did, uuid.uuid4()]) == {did: (1, "failed")}
+    async with jobs(globex) as j:
+        assert await j.existing([did]) == {}                      # başka kiracı görmez (RLS + filtre)
+        assert await j.sweep_candidates(timedelta(0), timedelta(0)) == [] or all(
+            c.id != did for c in await j.sweep_candidates(timedelta(0), timedelta(0)))
+
+
+async def test_tenant_ids_and_idempotency_purge(jobs, app_engine, owner_engine, tenants):
+    """Yalnızca onaylı kiracılar (verisi olabilecekler); başvuru bekleyen dönmez."""
+    from hisar_core.db import tenant_session
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    async with tenant_session(async_sessionmaker(owner_engine), acme) as s:
+        await s.execute(text("UPDATE tenants SET status = 'active' WHERE id = :t"), {"t": acme})
+    ids = set(await PgTenantDirectory(async_sessionmaker(app_engine)).tenant_ids())
+    assert acme in ids and globex not in ids
+    async with jobs(acme) as j:
+        await j._s.execute(text("""INSERT INTO idempotency_keys (tenant_id, scope, key, request_hash, created_at)
+                                   VALUES (:t, 'test', :k, 'h', now() - interval '2 days'),
+                                          (:t, 'test', :k2, 'h', now())"""),
+                           {"t": acme, "k": f"eski-{uuid.uuid4().hex}", "k2": f"yeni-{uuid.uuid4().hex}"})
+        assert await j.purge_idempotency(timedelta(hours=24)) == 1

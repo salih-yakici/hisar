@@ -34,6 +34,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   empty_document: "Dosyada okunabilir metin bulunamadı.",
   parse_failed: "Dosya okunamadı; bozuk olabilir. Dosyayı yeniden kaydedip tekrar yükle.",
   chunk_limit_reached: "Kurumunun doküman kapasitesi doldu. Eski dokümanları sil veya destekle iletişime geç.",
+  processing_timeout: "Doküman işlenirken zaman aşımı oldu. Tekrar yükle; sürerse destekle iletişime geç.",
   embedding_failed: "Doküman işlenirken model yanıt vermedi. Tekrar yükle; sürerse destekle iletişime geç.",
   collection_name_taken: "Bu adla bir koleksiyon zaten var. Başka bir ad seç.",
   collection_limit_reached: "Koleksiyon sınırına ulaştın. Kullanmadığın bir koleksiyonu silip tekrar dene.",

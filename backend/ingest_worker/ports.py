@@ -1,0 +1,104 @@
+"""ingest-worker'ın dış bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Protocol
+from uuid import UUID
+
+from hisar_core.limits import Limit
+from ingest_worker.domain.chunking import Chunk
+
+
+@dataclass(frozen=True)
+class ClaimedDocument:
+    id: UUID
+    collection_id: UUID
+    filename: str
+    object_key: str
+    version: int
+    acl_groups: tuple[str, ...]
+    attempts: int
+
+
+@dataclass(frozen=True)
+class SweepCandidate:
+    id: UUID
+    collection_id: UUID
+    version: int
+    status: str
+    attempts: int
+
+
+class DocumentJobs(Protocol):
+    """Tek kiracı bağlamında (RLS) doküman işleri."""
+
+    async def claim(self, document_id: UUID, version: int) -> ClaimedDocument | None:
+        """pending → processing (deneme +1). Sürüm eskiyse, satır yoksa veya başkası aldıysa None."""
+        ...
+
+    async def active_chunk_count(self, exclude_document: UUID) -> int: ...
+
+    async def complete(self, doc: ClaimedDocument, chunks: list[Chunk], embeddings: list[list[float]],
+                       page_count: int | None, embedding_model: str) -> bool:
+        """Yeni sürümün parçaları eklenir, eski sürümlerinkiler silinir, durum ready — TEK işlemde.
+        Bu arada doküman silindiyse veya sürüm değiştiyse False (iş sessizce biter)."""
+        ...
+
+    async def fail(self, doc: ClaimedDocument, code: str) -> None: ...
+
+    async def back_to_pending(self, doc: ClaimedDocument) -> None:
+        """Geçici hata (gömme yanıtsız): yeniden denemede tekrar alınabilsin."""
+        ...
+
+    async def sweep_candidates(self, stuck_after: timedelta, pending_after: timedelta) -> list[SweepCandidate]: ...
+
+    async def existing(self, document_ids: list[UUID]) -> dict[UUID, tuple[int, str]]:
+        """Var olanların (sürüm, durum) eşlemesi."""
+        ...
+
+    async def purge_idempotency(self, older_than: timedelta) -> int: ...
+
+
+class TenantJobScope(Protocol):
+    def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[DocumentJobs]: ...
+
+
+class TenantDirectory(Protocol):
+    async def tenant_ids(self) -> list[UUID]: ...
+
+
+class Limits(Protocol):
+    async def effective(self, tenant_id: UUID) -> Mapping[Limit, int]: ...
+
+
+class ObjectStore(Protocol):
+    async def read(self, key: str) -> bytes: ...
+
+    async def document_objects(self, tenant_id: UUID) -> dict[UUID, tuple[UUID, list[str]]]:
+        """Kiracının nesneleri: document_id → (collection_id, anahtarlar)."""
+        ...
+
+    async def delete(self, keys: list[str]) -> None: ...
+
+
+class EmbeddingUnavailable(Exception):
+    """Geçici: model yanıt vermedi / zaman aşımı. Yeniden denenir."""
+
+
+class Embedder(Protocol):
+    model: str
+
+    async def embed(self, texts: list[str], tenant_id: UUID, document_id: UUID) -> list[list[float]]: ...
+
+
+class LoadGauge(Protocol):
+    async def queue_depth(self) -> int | None:
+        """Model sunucusunun bekleyen istek sayısı; bilinmiyorsa None (yerelde Ollama)."""
+        ...
+
+
+class Queue(Protocol):
+    async def enqueue(self, tenant_id: UUID, document_id: UUID, version: int) -> None: ...

@@ -1,0 +1,167 @@
+"""Alma hattı servis kuralları — sahte port'larla (DB, MinIO, LiteLLM yok)."""
+import uuid
+from contextlib import asynccontextmanager
+
+import pytest
+
+from hisar_core.limits import Limit
+from ingest_worker.ports import ClaimedDocument, EmbeddingUnavailable
+from ingest_worker.services.ingest_service import IngestService, Outcome, RetryLater, Throttle
+
+from .pdf_builder import scanned_pdf
+
+T = uuid.uuid4()
+TEXT = ("MADDE 1 Konu\nBu sözleşme hizmet şartlarını düzenler.\n\n"
+        "MADDE 2 Süre\nSözleşme bir yıl geçerlidir.\n").encode()
+
+
+class FakeJobs:
+    def __init__(self):
+        self.docs = {}            # id → dict
+        self.completed, self.failed, self.pending = [], [], []
+        self.other_chunks = 0
+        self.supersede = False
+
+    def add(self, filename="s.txt", key="k/v1", version=1, attempts=0):
+        doc_id = uuid.uuid4()
+        self.docs[doc_id] = {"filename": filename, "key": key, "version": version, "status": "pending",
+                             "attempts": attempts}
+        return doc_id
+
+    async def claim(self, document_id, version):
+        d = self.docs.get(document_id)
+        if not d or d["version"] != version or d["status"] != "pending":
+            return None
+        d["status"], d["attempts"] = "processing", d["attempts"] + 1
+        return ClaimedDocument(document_id, uuid.uuid4(), d["filename"], d["key"], version, ("ik",), d["attempts"])
+
+    async def active_chunk_count(self, exclude_document):
+        return self.other_chunks
+
+    async def complete(self, doc, chunks, embeddings, page_count, model):
+        if self.supersede:
+            return False
+        self.completed.append((doc.id, chunks, embeddings, model))
+        self.docs[doc.id]["status"] = "ready"
+        return True
+
+    async def fail(self, doc, code):
+        self.failed.append((doc.id, code))
+        self.docs[doc.id]["status"] = "failed"
+
+    async def back_to_pending(self, doc):
+        self.pending.append(doc.id)
+        self.docs[doc.id]["status"] = "pending"
+
+
+class FakeStore:
+    def __init__(self, objects):
+        self.objects = dict(objects)
+        self.deleted = []
+
+    async def read(self, key):
+        return self.objects[key]
+
+    async def document_objects(self, tenant_id):
+        return {}
+
+    async def delete(self, keys):
+        self.deleted += keys
+
+
+class FakeEmbedder:
+    model = "bge-m3"
+
+    def __init__(self, fail_times=0):
+        self.calls, self.fail_times = [], fail_times
+
+    async def embed(self, texts, tenant_id, document_id):
+        if self.fail_times:
+            self.fail_times -= 1
+            raise EmbeddingUnavailable("zaman aşımı")
+        self.calls.append((texts, tenant_id))
+        return [[0.0] * 1024 for _ in texts]
+
+
+class FakeGauge:
+    def __init__(self, depths=()):
+        self.depths = list(depths)
+
+    async def queue_depth(self):
+        return self.depths.pop(0) if self.depths else None
+
+
+class FakeLimits:
+    def __init__(self, chunks=200_000):
+        self.chunks = chunks
+
+    async def effective(self, tenant_id):
+        return {Limit.CHUNKS_PER_TENANT: self.chunks}
+
+
+def _svc(jobs, store, embedder=None, gauge=None, limits=None, batch=32):
+    @asynccontextmanager
+    async def scope(tenant_id):
+        yield jobs
+    return IngestService(scope, store, embedder or FakeEmbedder(), gauge or FakeGauge(), limits or FakeLimits(),
+                         Throttle(batch, 0, 20, max_waits=3, wait_s=0), max_attempts=3)
+
+
+async def test_text_document_becomes_ready_with_heading_paths():
+    jobs, store, embedder = FakeJobs(), FakeStore({"k/v1": TEXT}), FakeEmbedder()
+    doc = jobs.add()
+    assert await _svc(jobs, store, embedder).process(T, doc, 1) is Outcome.READY
+    _, chunks, embeddings, model = jobs.completed[0]
+    assert [c.heading_path for c in chunks] == [("MADDE 1 Konu",), ("MADDE 2 Süre",)]
+    assert len(embeddings) == 2 and model == "bge-m3"
+    assert embedder.calls[0][0][0].startswith("MADDE 1 Konu\n") and embedder.calls[0][1] == T
+
+
+async def test_scanned_pdf_fails_with_reason():
+    jobs, store = FakeJobs(), FakeStore({"k/v1": scanned_pdf()})
+    doc = jobs.add(filename="tarama.pdf")
+    assert await _svc(jobs, store).process(T, doc, 1) is Outcome.FAILED
+    assert jobs.failed == [(doc, "scanned_pdf")]
+
+
+async def test_chunk_limit():
+    jobs, store = FakeJobs(), FakeStore({"k/v1": TEXT})
+    jobs.other_chunks = 9
+    doc = jobs.add()
+    assert await _svc(jobs, store, limits=FakeLimits(chunks=10)).process(T, doc, 1) is Outcome.FAILED
+    assert jobs.failed == [(doc, "chunk_limit_reached")]
+
+
+async def test_embedding_outage_retries_then_fails():
+    jobs, store, embedder = FakeJobs(), FakeStore({"k/v1": TEXT}), FakeEmbedder(fail_times=99)
+    doc = jobs.add()
+    svc = _svc(jobs, store, embedder)
+    for attempt in (1, 2):
+        with pytest.raises(RetryLater):
+            await svc.process(T, doc, 1)
+        assert jobs.docs[doc]["status"] == "pending" and jobs.pending.count(doc) == attempt
+    assert await svc.process(T, doc, 1) is Outcome.FAILED       # 3. deneme = max
+    assert jobs.failed == [(doc, "embedding_failed")]
+
+
+async def test_stale_or_taken_job_is_skipped():
+    jobs, store = FakeJobs(), FakeStore({"k/v1": TEXT})
+    doc = jobs.add(version=2)
+    assert await _svc(jobs, store).process(T, doc, 1) is Outcome.SKIPPED      # eski sürümün işi
+    assert await _svc(jobs, store).process(T, uuid.uuid4(), 1) is Outcome.SKIPPED   # silinmiş doküman
+
+
+async def test_superseded_during_processing_is_skipped_without_cleanup():
+    jobs, store = FakeJobs(), FakeStore({"k/v1": TEXT})
+    jobs.supersede = True
+    doc = jobs.add()
+    assert await _svc(jobs, store).process(T, doc, 1) is Outcome.SKIPPED and store.deleted == []
+
+
+async def test_batches_and_waits_for_gpu_queue():
+    text = "\n\n".join(f"MADDE {i} Başlık\nİçerik {i}." for i in range(1, 6)).encode()
+    jobs, store, embedder = FakeJobs(), FakeStore({"k/v1": text}), FakeEmbedder()
+    gauge = FakeGauge(depths=[50, 30, 5, 0, 0])            # ilk partiden önce iki kez bekler
+    doc = jobs.add()
+    assert await _svc(jobs, store, embedder, gauge, batch=2).process(T, doc, 1) is Outcome.READY
+    assert [len(c[0]) for c in embedder.calls] == [2, 2, 1] and gauge.depths == []

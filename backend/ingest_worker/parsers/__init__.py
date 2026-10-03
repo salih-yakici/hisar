@@ -1,0 +1,24 @@
+"""Ayrıştırıcı kayıt defteri (ADR-017, docs/14 Strategy): tür → ayrıştırıcı. Yeni tür = yeni kayıt."""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from hisar_core.documents.types import DocType
+from ingest_worker.domain.blocks import ParsedDocument
+from ingest_worker.parsers import office, pdf, text
+
+Parser = Callable[[bytes], ParsedDocument]
+
+REGISTRY: dict[DocType, Parser] = {
+    DocType.PDF: pdf.parse,
+    DocType.DOCX: office.parse_docx,
+    DocType.XLSX: office.parse_xlsx,
+    DocType.PPTX: office.parse_pptx,
+    DocType.HTML: text.parse_html,
+    DocType.MARKDOWN: text.parse_markdown,
+    DocType.TEXT: text.parse_text,
+}
+
+
+def parse(doc_type: DocType, data: bytes) -> ParsedDocument:
+    return REGISTRY[doc_type](data)

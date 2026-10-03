@@ -87,7 +87,10 @@ CREATE TABLE chunks (
 | `chunks` | FK `(tenant_id, document_id) → documents(tenant_id, id)`, `(tenant_id, collection_id) → collections(tenant_id, id)` | **çapraz kiracı bağı veritabanında imkânsız**: FK denetimi RLS'i atlar; tek sütunlu FK başka kiracının koleksiyonunu kabul ederdi |
 
 MinIO nesne anahtarı: `t/<tenant_id>/c/<collection_id>/d/<document_id>/v<version>` (dosya adı
-anahtarda yok — kullanıcı girdisi yol olmasın). Eski sürümün nesnesi yeni sürüm `ready`
+anahtarda yok — kullanıcı girdisi yol olmasın).
+
+**Göç 0009:** `tenant_ids()` (SECURITY DEFINER, yalnızca kimlik döner) — süpürücü kiracı
+kiracı tarar; her kiracının dokümanları kendi RLS bağlamında okunur, RLS atlanmaz. Eski sürümün nesnesi yeni sürüm `ready`
 olunca silinir.
 
 Parola tutulmaz — kimlik Keycloak'ta (ADR-013). `users.role` ve `users.groups`
