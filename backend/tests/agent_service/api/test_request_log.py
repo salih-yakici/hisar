@@ -73,3 +73,20 @@ async def test_app_error_code_lands_in_request_log(litellm, caplog):
     assert r.status_code == 401
     access = [e for e in _lines(caplog) if e["event"] == "http.request"]
     assert access[0]["error_code"] == "missing_api_key" and "tenant_id" not in access[0]
+
+
+async def test_metrics_use_route_template_and_no_tenant_label(litellm, caplog):
+    caplog.set_level(logging.INFO)
+    app = _app(litellm)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
+            await c.post("/v1/chat/completions", **_chat("sk-acme"))
+            await c.get("/olmayan/yol/12345")
+            text = (await c.get("/metrics")).text
+
+    series = [line for line in text.splitlines() if line.startswith("hisar_http_request_duration_seconds_count")]
+    assert any('route="/v1/chat/completions"' in s and 'service="agent-service"' in s and 'status="200"' in s
+               for s in series)
+    assert any('route="unmatched"' in s for s in series)          # ham yol etikete girmez
+    assert "12345" not in text and "tenant" not in text and "sk-acme" not in text
+    assert not [e for e in _lines(caplog) if e.get("path") == "/metrics"]   # kazıma loglanmaz

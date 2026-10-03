@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from hisar_core import metrics
 from hisar_core.log import request_id_var, tenant_id_var
 
 REQUEST_ID_HEADER = "x-request-id"
@@ -30,8 +31,9 @@ def _body(code: str, message: str, request_id: str) -> dict:
     return {"error": {"code": code, "message": message, "request_id": request_id}}
 
 
-def install(app: FastAPI) -> None:
-    """İstek kimliği + istek logu ara katmanı ve hata işleyicileri."""
+def install(app: FastAPI, service: str) -> None:
+    """İstek kimliği + istek logu + metrik ara katmanı ve hata işleyicileri."""
+    metrics.install(app)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
@@ -50,18 +52,21 @@ def install(app: FastAPI) -> None:
             request.state.error_code = "internal_error"
             raise
         finally:
-            # Yol sorgusuz (callback'te code/state var); gövde ASLA
-            log.info(
-                "http.request",
-                extra={
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status": status,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
-                    **({"tenant_id": request.state.tenant_id} if hasattr(request.state, "tenant_id") else {}),
-                    **({"error_code": request.state.error_code} if hasattr(request.state, "error_code") else {}),
-                },
-            )
+            elapsed = time.perf_counter() - started
+            metrics.observe(service, request, status, elapsed)
+            if request.url.path != metrics.METRICS_PATH:  # kazıma her 15 sn: log gürültüsü
+                # Yol sorgusuz (callback'te code/state var); gövde ASLA
+                log.info(
+                    "http.request",
+                    extra={
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": status,
+                        "duration_ms": round(elapsed * 1000, 1),
+                        **({"tenant_id": request.state.tenant_id} if hasattr(request.state, "tenant_id") else {}),
+                        **({"error_code": request.state.error_code} if hasattr(request.state, "error_code") else {}),
+                    },
+                )
 
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError) -> JSONResponse:

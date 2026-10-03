@@ -38,7 +38,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
             await engine.dispose()
 
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)])
-    errors.install(app)
+    errors.install(app, "portal-api")
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(signup.router)

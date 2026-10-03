@@ -121,6 +121,8 @@ ulaşır: `KC_PORTAL_BACKCHANNEL_URI=http://portal-api:8100/auth/backchannel-log
 host'un tüm portlarını açar. Realm `IGNORE_EXISTING` ile içe aktarıldığından değer
 ilk içe aktarmada doğru verilmeli, sonrası yönetim API'siyle.
 `/auth/backchannel-logout` ters proxy'de dışarıya **kapalıdır** (Y6).
+Servislerin `/metrics` ucu da dışarıya **kapalıdır** (ADR-016): Prometheus iç ağdan kazır;
+rota ve hata dağılımı dışarıdan görünmemeli.
 
 **Sır dönüşümü.** Realm `IGNORE_EXISTING` ile içe aktarıldığından `.env`'deki istemci
 sırrını değiştirmek Keycloak'taki sırrı değiştirmez. Dönüşüm: yönetim API'si

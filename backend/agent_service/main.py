@@ -35,7 +35,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(title="Hisar agent-service", lifespan=lifespan)
-    errors.install(app)
+    errors.install(app, "agent-service")
     app.include_router(health.router)
     app.include_router(chat.router)
     return app
