@@ -14,3 +14,7 @@ class LimitStore(Protocol):
     ) -> None:
         """Değeri yazar VE audit_log kaydını aynı işlemde düşer."""
         ...
+
+    async def remove(self, tenant_id: UUID, limit: Limit, old: int, new: int, actor: str, reason: str) -> None:
+        """Kiracı satırını siler (varsayılana döner) VE audit_log kaydını aynı işlemde düşer."""
+        ...

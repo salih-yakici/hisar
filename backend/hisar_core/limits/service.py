@@ -43,3 +43,15 @@ class LimitsService:
             )
         await self._store.save(tenant_id, limit, current, value, actor, reason.strip())
         return current
+
+    async def reset(self, tenant_id: UUID, limit: Limit, actor: str, reason: str) -> tuple[int, int]:
+        """Kiracı değerini kaldırır → platform varsayılanını izler (toml değişirse o da değişir).
+        2× kuralı uygulanmaz: varsayılan zaten PR ile onaylanmış değerdir. (eski, yeni) döner."""
+        if not reason.strip():
+            raise AppError("limit_reason_required", 400, "Gerekçe zorunlu")
+        overrides = await self._store.overrides(tenant_id)
+        if limit not in overrides:
+            raise AppError("limit_not_overridden", 400, f"{limit} için kiracıya özel değer yok")
+        old, new = overrides[limit], self._defaults[limit]
+        await self._store.remove(tenant_id, limit, old, new, actor, reason.strip())
+        return old, new

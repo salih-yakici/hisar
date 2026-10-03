@@ -22,6 +22,10 @@ class FakeLimitStore:
         self.data.setdefault(tenant_id, {})[limit] = new
         self.saved.append((tenant_id, limit, old, new, actor, reason))
 
+    async def remove(self, tenant_id, limit, old, new, actor, reason):
+        self.data.get(tenant_id, {}).pop(limit, None)
+        self.saved.append(("reset", limit, old, new, actor, reason))
+
 
 def _svc(overrides=None):
     store = FakeLimitStore(overrides)
@@ -84,3 +88,23 @@ async def test_change_rejections(limit, value, reason, code):
         await svc.change(T, limit, value, "salih", reason)
     assert exc.value.code == code
     assert store.saved == []
+
+
+async def test_reset_returns_to_default_without_double_rule():
+    """Düşürülmüş kısıt (1) tek adımda varsayılana (8000) döner; satır silinir, kayıt düşer."""
+    svc, store = _svc({Limit.REQUEST_OUTPUT_TOKENS: 1})
+    assert await svc.reset(T, Limit.REQUEST_OUTPUT_TOKENS, "ops", "doğrulama bitti") == (1, 8000)
+    assert await svc.get(T, Limit.REQUEST_OUTPUT_TOKENS) == 8000
+    assert Limit.REQUEST_OUTPUT_TOKENS not in await store.overrides(T)
+    assert store.saved[-1] == ("reset", Limit.REQUEST_OUTPUT_TOKENS, 1, 8000, "ops", "doğrulama bitti")
+
+
+@pytest.mark.parametrize(("overrides", "reason", "code"), [
+    ({}, "x", "limit_not_overridden"),
+    ({Limit.REQUEST_OUTPUT_TOKENS: 100}, "  ", "limit_reason_required"),
+])
+async def test_reset_rejections(overrides, reason, code):
+    svc, _ = _svc(overrides)
+    with pytest.raises(AppError) as e:
+        await svc.reset(T, Limit.REQUEST_OUTPUT_TOKENS, "ops", reason)
+    assert e.value.code == code

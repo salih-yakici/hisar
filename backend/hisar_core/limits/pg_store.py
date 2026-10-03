@@ -20,6 +20,12 @@ class PgLimitStore:
         # Katalogdan kaldırılmış eski anahtar varsa yok sayılır
         return {Limit(k): v for k, v in rows if k in KNOWN_KEYS}
 
+    async def remove(self, tenant_id: UUID, limit: Limit, old: int, new: int, actor: str, reason: str) -> None:
+        await self._s.execute(
+            text("DELETE FROM limits WHERE tenant_id = :t AND key = :k"), {"t": tenant_id, "k": limit.value}
+        )
+        await self._audit(tenant_id, limit, {"old": old, "new": new, "by": actor, "reason": reason, "reset": True})
+
     async def save(self, tenant_id: UUID, limit: Limit, old: int, new: int, actor: str, reason: str) -> None:
         await self._s.execute(
             text("""
@@ -30,11 +36,13 @@ class PgLimitStore:
             """),
             {"t": tenant_id, "k": limit.value, "v": new, "a": actor},
         )
+        await self._audit(tenant_id, limit, {"old": old, "new": new, "by": actor, "reason": reason})
+
+    async def _audit(self, tenant_id: UUID, limit: Limit, detail: dict) -> None:
         await self._s.execute(
             text("""
                 INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
                 VALUES (:t, 'system', 'limit.changed', :k, CAST(:d AS jsonb))
             """),
-            {"t": tenant_id, "k": limit.value,
-             "d": json.dumps({"old": old, "new": new, "by": actor, "reason": reason}, ensure_ascii=False)},
+            {"t": tenant_id, "k": limit.value, "d": json.dumps(detail, ensure_ascii=False)},
         )

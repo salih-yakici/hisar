@@ -2,6 +2,7 @@
 
   uv run python -m scripts.limits show <tenant_id>
   uv run python -m scripts.limits set  <tenant_id> <anahtar> <değer> --reason "<metrik kanıtı>"
+  uv run python -m scripts.limits reset <tenant_id> <anahtar> --reason "<gerekçe>"   # varsayılana dön
 
 hisar_app rolüyle, kiracı bağlamında çalışır (RLS). Kurallar LimitsService'te:
 2× sınırı, zorunlu gerekçe, audit_log. Platform varsayılanı burada DEĞİŞMEZ —
@@ -35,6 +36,9 @@ async def _run(args: argparse.Namespace) -> int:
                     mark = "*" if limit in overrides else " "
                     print(f"{mark} {limit.value:<28} {value:>12}  [{scope_of(limit)}]")
                 print("\n* = kiracıya özel değer")
+            elif args.command == "reset":
+                old, new = await svc.reset(args.tenant_id, Limit(args.key), args.by, args.reason)
+                print(f"{args.key}: {old} → {new} (platform varsayılanı; kiracı satırı silindi, audit_log'a yazıldı)")
             else:
                 old = await svc.change(args.tenant_id, Limit(args.key), args.value, args.by, args.reason)
                 print(f"{args.key}: {old} → {args.value}  (audit_log'a yazıldı)")
@@ -57,6 +61,11 @@ def main() -> int:
     set_.add_argument("value", type=int)
     set_.add_argument("--reason", required=True, help="metrik kanıtı (zorunlu)")
     set_.add_argument("--by", default=getpass.getuser())
+    reset = sub.add_parser("reset", help="kiracı değerini kaldır, platform varsayılanına dön")
+    reset.add_argument("tenant_id", type=UUID)
+    reset.add_argument("key", choices=[l.value for l in Limit])
+    reset.add_argument("--reason", required=True)
+    reset.add_argument("--by", default=getpass.getuser())
     return asyncio.run(_run(p.parse_args()))
 
 

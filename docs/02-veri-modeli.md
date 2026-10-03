@@ -292,7 +292,7 @@ Yazılan olaylar (security Z12):
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi | — (`detail.by`) |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
-| `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe) | — |
+| `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 
 Operatör kimliği `operator:<os kullanıcısı>@<makine>`; makineye erişimi olan biri
 taklit edebilir (bilinen sınır). Güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion
