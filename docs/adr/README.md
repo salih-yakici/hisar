@@ -453,7 +453,9 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
 4. **Log içeriği.** Her satır: `ts`, `level`, `service`, `event`, `request_id`,
    bilindiğinde `tenant_id`. **Asla:** istek/yanıt gövdesi, prompt/yanıt, araç çıktısı
    (kural 4), API anahtarı, token, parola, çerez, `Authorization` başlığı. Kişi e-postası
-   yerine kimlik (`subject`/`user_id`). İki savunma hattı: `hisar_core` maskeleme
+   yerine kimlik (`subject`/`user_id`) — istisna: Keycloak olay logları `username`
+   (e-posta) taşır; giriş saldırısı incelemesi bunu gerektirir, saklama ve erişim
+   kuralı (md. 6) bu yüzden var. İki savunma hattı: `hisar_core` maskeleme
    filtresi + Alloy'da ikinci maskeleme (`sk-…`, `Bearer …`).
 5. **Loki etiketleri düşük kardinaliteli:** `service`, `level`, `env`. `tenant_id`
    ve `request_id` etiket değil, satır içi alan (sorguda süzülür).
