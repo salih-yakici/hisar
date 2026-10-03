@@ -40,12 +40,13 @@ export function SignupForm() {
         }
         form.setError("root", { message: errorMessage(error) })
       },
-    }),
+    })
   )
 
   const companyField = form.register("company_name", {
     onChange: (e) => {
-      if (!slugTouched) form.setValue("slug", suggestSlug(e.target.value), { shouldValidate: form.formState.isSubmitted })
+      if (!slugTouched)
+        form.setValue("slug", suggestSlug(e.target.value), { shouldValidate: form.formState.isSubmitted })
     },
   })
 

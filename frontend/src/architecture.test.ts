@@ -42,9 +42,11 @@ describe("frontend mimari kuralı", () => {
     const bad = features.flatMap((f) =>
       files(join(SRC, "features", f)).flatMap((p) =>
         imports(p)
-          .filter((i) => features.some((o) => o !== f && (i.startsWith(`@/features/${o}`) || i.includes(`features/${o}/`))))
-          .map((i) => `${rel(p)} → ${i}`),
-      ),
+          .filter((i) =>
+            features.some((o) => o !== f && (i.startsWith(`@/features/${o}`) || i.includes(`features/${o}/`)))
+          )
+          .map((i) => `${rel(p)} → ${i}`)
+      )
     )
     expect(bad).toEqual([])
   })
@@ -57,7 +59,7 @@ describe("frontend mimari kuralı", () => {
     const bad = componentFiles.flatMap((p) =>
       imports(p)
         .filter((i) => i === "@/lib/api-client" || i.startsWith("@tanstack/react-query"))
-        .map((i) => `${rel(p)} → ${i}`),
+        .map((i) => `${rel(p)} → ${i}`)
     )
     expect(bad).toEqual([])
   })
@@ -66,7 +68,7 @@ describe("frontend mimari kuralı", () => {
     const bad = [...files(join(SRC, "components", "ui")), ...files(join(SRC, "lib"))].flatMap((p) =>
       imports(p)
         .filter((i) => i.startsWith("@/features") || i.startsWith("@/routes"))
-        .map((i) => `${rel(p)} → ${i}`),
+        .map((i) => `${rel(p)} → ${i}`)
     )
     expect(bad).toEqual([])
   })

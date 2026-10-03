@@ -59,7 +59,7 @@ function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | n
           onDone()
         },
         onError: (error) => applyServerError(form, error, { last_owner: "role" }, FIELDS),
-      },
+      }
     )
   })
 

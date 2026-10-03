@@ -10,12 +10,14 @@ function renderForm() {
   return render(
     <QueryClientProvider client={client}>
       <SignupForm />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 }
 
 function respond(status: number, body: unknown) {
-  const fn = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }))
+  const fn = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }))
   vi.stubGlobal("fetch", fn)
   return fn
 }

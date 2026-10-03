@@ -65,7 +65,7 @@ export function CreateKeyDialog({
           setIdempotencyKey(crypto.randomUUID())
           applyServerError(form, error, { key_name_taken: "name" }, FIELDS)
         },
-      },
+      }
     )
   })
 
@@ -91,15 +91,43 @@ export function CreateKeyDialog({
               <DialogDescription>Anahtar oluşturulduğunda yalnızca bir kez gösterilir.</DialogDescription>
             </DialogHeader>
 
-            <FormField id="key-name" label="Ad" error={errors.name?.message} help="Örnek: crm-uretim. Kurum içinde benzersiz olmalı.">
-              {(aria) => <Input id="key-name" autoComplete="off" spellCheck={false} {...aria} {...form.register("name")} />}
+            <FormField
+              id="key-name"
+              label="Ad"
+              error={errors.name?.message}
+              help="Örnek: crm-uretim. Kurum içinde benzersiz olmalı."
+            >
+              {(aria) => (
+                <Input id="key-name" autoComplete="off" spellCheck={false} {...aria} {...form.register("name")} />
+              )}
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField id="key-budget" label="Bütçe (USD)" error={errors.max_budget?.message} help="Boş: sınırsız">
-                {(aria) => <Input id="key-budget" inputMode="decimal" autoComplete="off" {...aria} {...form.register("max_budget")} />}
+                {(aria) => (
+                  <Input
+                    id="key-budget"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    {...aria}
+                    {...form.register("max_budget")}
+                  />
+                )}
               </FormField>
-              <FormField id="key-rpm" label="Hız sınırı (istek/dk)" error={errors.rpm_limit?.message} help="Boş: sınırsız">
-                {(aria) => <Input id="key-rpm" inputMode="numeric" autoComplete="off" {...aria} {...form.register("rpm_limit")} />}
+              <FormField
+                id="key-rpm"
+                label="Hız sınırı (istek/dk)"
+                error={errors.rpm_limit?.message}
+                help="Boş: sınırsız"
+              >
+                {(aria) => (
+                  <Input
+                    id="key-rpm"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    {...aria}
+                    {...form.register("rpm_limit")}
+                  />
+                )}
               </FormField>
             </div>
 

@@ -11,7 +11,7 @@ export function applyServerError<T extends FieldValues>(
   form: UseFormReturn<T, unknown, unknown>,
   error: unknown,
   fieldCodes: Partial<Record<string, Path<T>>>,
-  fields: readonly Path<T>[],
+  fields: readonly Path<T>[]
 ) {
   if (error instanceof ApiError) {
     const field = fieldCodes[error.code]

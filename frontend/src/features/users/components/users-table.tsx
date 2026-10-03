@@ -6,7 +6,15 @@ import { EditUserButton } from "./edit-user-dialog"
 import { RemoveUserButton } from "./remove-user-dialog"
 
 /** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. */
-export function UsersTable({ users, actorRole, actorEmail }: { users: User[]; actorRole: Role | null; actorEmail: string }) {
+export function UsersTable({
+  users,
+  actorRole,
+  actorEmail,
+}: {
+  users: User[]
+  actorRole: Role | null
+  actorEmail: string
+}) {
   const manage = canManageUsers(actorRole)
   const rows = users.map((u) => {
     const self = u.email.toLowerCase() === actorEmail.toLowerCase()
@@ -16,50 +24,50 @@ export function UsersTable({ users, actorRole, actorEmail }: { users: User[]; ac
     <>
       <UsersList rows={rows} actorRole={actorRole} />
       <div className="hidden rounded-lg border bg-card md:block">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>E-posta</TableHead>
-            <TableHead>Rol</TableHead>
-            <TableHead>Gruplar</TableHead>
-            {manage && (
-              <TableHead>
-                <span className="sr-only">İşlemler</span>
-              </TableHead>
-            )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map(({ user: u, self, editable }) => {
-            return (
-              <TableRow key={u.id}>
-                <TableCell>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="max-w-72 truncate">{u.email}</span>
-                    {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
-                  </span>
-                </TableCell>
-                <TableCell>{roleLabel(u.role)}</TableCell>
-                <TableCell>
-                  {u.groups.length ? (
-                    <span className="flex flex-wrap gap-1">
-                      <Groups groups={u.groups} />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>E-posta</TableHead>
+              <TableHead>Rol</TableHead>
+              <TableHead>Gruplar</TableHead>
+              {manage && (
+                <TableHead>
+                  <span className="sr-only">İşlemler</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(({ user: u, self, editable }) => {
+              return (
+                <TableRow key={u.id}>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="max-w-72 truncate">{u.email}</span>
+                      {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
                     </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                {manage && (
-                  <TableCell className="text-right whitespace-nowrap">
-                    {editable && <EditUserButton user={u} actorRole={actorRole} />}
-                    {editable && !self && <RemoveUserButton user={u} />}
                   </TableCell>
-                )}
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+                  <TableCell>{roleLabel(u.role)}</TableCell>
+                  <TableCell>
+                    {u.groups.length ? (
+                      <span className="flex flex-wrap gap-1">
+                        <Groups groups={u.groups} />
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  {manage && (
+                    <TableCell className="text-right whitespace-nowrap">
+                      {editable && <EditUserButton user={u} actorRole={actorRole} />}
+                      {editable && !self && <RemoveUserButton user={u} />}
+                    </TableCell>
+                  )}
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
       </div>
     </>
   )

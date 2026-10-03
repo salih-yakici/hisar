@@ -24,12 +24,15 @@ export const createKeySchema = z.object({
     .trim()
     .min(1, "Anahtara bir ad ver.")
     .max(60, "En fazla 60 karakter.")
-    .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/, "Harf veya rakamla başla; yalnızca harf, rakam, boşluk, nokta, - ve _ kullan."),
+    .regex(
+      /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/,
+      "Harf veya rakamla başla; yalnızca harf, rakam, boşluk, nokta, - ve _ kullan."
+    ),
   max_budget: optionalNumber(
-    z.number({ error: "Sayı gir." }).min(0, "Negatif olamaz.").max(1_000_000, "En fazla 1.000.000."),
+    z.number({ error: "Sayı gir." }).min(0, "Negatif olamaz.").max(1_000_000, "En fazla 1.000.000.")
   ),
   rpm_limit: optionalNumber(
-    z.number({ error: "Sayı gir." }).int("Tam sayı gir.").min(1, "En az 1.").max(100_000, "En fazla 100.000."),
+    z.number({ error: "Sayı gir." }).int("Tam sayı gir.").min(1, "En az 1.").max(100_000, "En fazla 100.000.")
   ),
 })
 

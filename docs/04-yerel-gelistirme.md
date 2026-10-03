@@ -105,6 +105,8 @@ giriş yapınca kendi kiracısına düşer.
 cd frontend && npm install
 npm run dev          # http://localhost:5173 — /api/* → portal-api (8100), aynı köken
 npm test             # Vitest: birim + mimari/DNA kuralları
+npm run lint         # ESLint
+npm run format:check # Prettier (120 sütun); düzeltmek için npm run format
 npm run gen:api      # portal-api openapi.json → src/lib/api-types.gen.ts (portal-api çalışıyor olmalı)
 npm run e2e          # Playwright, gerçek yığına karşı
 ```

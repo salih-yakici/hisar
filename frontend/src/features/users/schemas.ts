@@ -14,24 +14,22 @@ export function parseGroups(text: string): string[] {
   return [...seen]
 }
 
-const groupsField = z
-  .string()
-  .transform((text, ctx) => {
-    const groups = parseGroups(text)
-    const bad = groups.find((g) => !GROUP_PATTERN.test(g))
-    if (bad) {
-      ctx.addIssue({
-        code: "custom",
-        message: `“${bad}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.`,
-      })
-      return z.NEVER
-    }
-    if (groups.length > MAX_GROUPS) {
-      ctx.addIssue({ code: "custom", message: `En fazla ${MAX_GROUPS} grup.` })
-      return z.NEVER
-    }
-    return groups
-  })
+const groupsField = z.string().transform((text, ctx) => {
+  const groups = parseGroups(text)
+  const bad = groups.find((g) => !GROUP_PATTERN.test(g))
+  if (bad) {
+    ctx.addIssue({
+      code: "custom",
+      message: `“${bad}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.`,
+    })
+    return z.NEVER
+  }
+  if (groups.length > MAX_GROUPS) {
+    ctx.addIssue({ code: "custom", message: `En fazla ${MAX_GROUPS} grup.` })
+    return z.NEVER
+  }
+  return groups
+})
 
 const roleField = z.enum(["owner", "admin", "member"])
 

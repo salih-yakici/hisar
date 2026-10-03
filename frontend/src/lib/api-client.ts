@@ -48,7 +48,7 @@ export async function apiRequest<T>(method: Method, path: string, options: Reque
       response.status,
       body?.error?.code ?? fallback,
       body?.error?.request_id ?? response.headers.get("x-request-id"),
-      body?.error?.details ?? [],
+      body?.error?.details ?? []
     )
   }
   return payload as T

@@ -18,7 +18,7 @@ function json(status: number, body: unknown) {
 
 function stubApi(write: (init: RequestInit, url: string) => Response = () => json(200, {})) {
   const fetch = vi.fn((url: string, init?: RequestInit) =>
-    Promise.resolve(!init?.method || init.method === "GET" ? json(200, USERS) : write(init, url)),
+    Promise.resolve(!init?.method || init.method === "GET" ? json(200, USERS) : write(init, url))
   )
   vi.stubGlobal("fetch", fetch)
   return fetch
@@ -29,12 +29,15 @@ function renderPanel(role: Role, email: string) {
   return render(
     <QueryClientProvider client={client}>
       <UsersPanel actorRole={role} actorEmail={email} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 }
 
 /** jsdom CSS uygulamaz: masaüstü tablo ve mobil liste birlikte çizilir; tabloya kapsanır. */
-const row = async (email: string) => within(await screen.findByRole("table")).getByText(email).closest("tr")!
+const row = async (email: string) =>
+  within(await screen.findByRole("table"))
+    .getByText(email)
+    .closest("tr")!
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -65,7 +68,9 @@ describe("Kullanıcılar", () => {
     renderPanel("admin", "yonetici@kurum.test")
     await user.click(await screen.findByRole("button", { name: "Kişi davet et" }))
 
-    const roles = within(screen.getByLabelText("Rol")).getAllByRole("option").map((o) => o.textContent)
+    const roles = within(screen.getByLabelText("Rol"))
+      .getAllByRole("option")
+      .map((o) => o.textContent)
     expect(roles).toEqual(["Üye", "Yönetici"])
 
     await user.type(screen.getByLabelText("E-posta"), "yeni@kurum.test")
@@ -74,7 +79,11 @@ describe("Kullanıcılar", () => {
 
     expect(await screen.findByLabelText("E-posta")).toHaveAttribute("aria-invalid", "true")
     const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")!
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ email: "yeni@kurum.test", role: "member", groups: ["finans", "ik"] })
+    expect(JSON.parse(post[1]!.body as string)).toEqual({
+      email: "yeni@kurum.test",
+      role: "member",
+      groups: ["finans", "ik"],
+    })
   })
 
   it("düzenleme: last_owner rol alanına düşer, diyalog açık kalır", async () => {

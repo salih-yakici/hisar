@@ -6,7 +6,14 @@ import { signupSchema } from "./schemas"
 import type { Me } from "./types"
 
 const tenant = (status: NonNullable<Me["tenant"]>["status"]) => ({ id: "t", name: "Acme", slug: "acme", status })
-const me = (p: Partial<Me>): Me => ({ email: "a@b.c", email_verified: true, tenant: null, role: null, signup: null, ...p })
+const me = (p: Partial<Me>): Me => ({
+  email: "a@b.c",
+  email_verified: true,
+  tenant: null,
+  role: null,
+  signup: null,
+  ...p,
+})
 const signup = (status: NonNullable<Me["signup"]>["status"]) => ({ tenant_id: "t", slug: "acme", status })
 
 describe("resolveEntry", () => {

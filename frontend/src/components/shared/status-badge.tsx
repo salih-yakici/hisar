@@ -13,7 +13,9 @@ const TONES = {
 
 export function StatusBadge({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex h-5 items-center rounded-full border px-2 text-xs whitespace-nowrap", TONES[tone])}>
+    <span
+      className={cn("inline-flex h-5 items-center rounded-full border px-2 text-xs whitespace-nowrap", TONES[tone])}
+    >
       {children}
     </span>
   )

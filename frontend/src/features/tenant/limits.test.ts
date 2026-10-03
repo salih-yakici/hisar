@@ -10,7 +10,12 @@ describe("kısıt gösterimi", () => {
   })
 
   it("platform iç kısıtları gösterilmez, bilinmeyen anahtar atlanır", () => {
-    const rows = visibleLimits({ request_output_tokens: 8000, login_per_minute_per_ip: 10, embed_batch_size: 32, yeni: 1 })
+    const rows = visibleLimits({
+      request_output_tokens: 8000,
+      login_per_minute_per_ip: 10,
+      embed_batch_size: 32,
+      yeni: 1,
+    })
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 })

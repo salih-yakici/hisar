@@ -11,7 +11,12 @@ export function CodeBlock({ code, label }: { code: string; label?: string }) {
         <span className="text-xs text-muted-foreground">{label}</span>
         <CopyButton value={code} />
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-[1.5]" translate="no" aria-label={label} tabIndex={0}>
+      <pre
+        className="overflow-x-auto p-3 font-mono text-[13px] leading-[1.5]"
+        translate="no"
+        aria-label={label}
+        tabIndex={0}
+      >
         <code>{code}</code>
       </pre>
     </div>

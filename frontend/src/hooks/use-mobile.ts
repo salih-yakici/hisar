@@ -11,5 +11,9 @@ function subscribe(onChange: () => void) {
 
 /** Medya sorgusuna abonelik — effect içinde state güncellemeden (react-hooks/set-state-in-effect). */
 export function useIsMobile() {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(QUERY).matches,
+    () => false
+  )
 }

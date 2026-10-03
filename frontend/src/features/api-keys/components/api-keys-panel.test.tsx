@@ -21,7 +21,7 @@ function renderDialog() {
   return render(
     <QueryClientProvider client={client}>
       <ApiKeysPanel canManage />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 }
 
@@ -69,7 +69,11 @@ describe("Anahtar oluşturma", () => {
     expect(postCalls(fetch)).toHaveLength(1)
     const headers = postCalls(fetch)[0][1]!.headers as Record<string, string>
     expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/)
-    expect(JSON.parse(postCalls(fetch)[0][1]!.body as string)).toEqual({ name: "crm", max_budget: null, rpm_limit: null })
+    expect(JSON.parse(postCalls(fetch)[0][1]!.body as string)).toEqual({
+      name: "crm",
+      max_budget: null,
+      rpm_limit: null,
+    })
 
     resolve(json(201, { ...CREATED, key: "sk-gizli-123", replayed: false }))
     expect(await screen.findByText("sk-gizli-123")).toBeInTheDocument()
@@ -99,7 +103,9 @@ describe("Anahtar oluşturma", () => {
     await user.type(screen.getByLabelText("Ad"), "2")
     await user.click(screen.getByRole("button", { name: "Anahtar oluştur" }))
     expect(await screen.findByText("sk-2")).toBeInTheDocument()
-    const [first, second] = postCalls(fetch).map(([, init]) => (init!.headers as Record<string, string>)["Idempotency-Key"])
+    const [first, second] = postCalls(fetch).map(
+      ([, init]) => (init!.headers as Record<string, string>)["Idempotency-Key"]
+    )
     expect(first).not.toBe(second)
   })
 

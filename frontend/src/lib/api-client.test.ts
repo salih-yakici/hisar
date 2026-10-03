@@ -4,7 +4,10 @@ import { ApiError, api } from "@/lib/api-client"
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
   const fn = vi.fn().mockResolvedValue(
-    new Response(body === null ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } }),
+    new Response(body === null ? null : JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json", ...headers },
+    })
   )
   vi.stubGlobal("fetch", fn)
   return fn
@@ -37,7 +40,9 @@ describe("api-client", () => {
   })
 
   it("doğrulama ayrıntıları taşınır", async () => {
-    mockFetch(422, { error: { code: "validation_error", message: "x", request_id: "r", details: [{ field: "slug", issue: "x" }] } })
+    mockFetch(422, {
+      error: { code: "validation_error", message: "x", request_id: "r", details: [{ field: "slug", issue: "x" }] },
+    })
     const err = (await api.post("/signup", {}).catch((e: unknown) => e)) as ApiError
     expect(err).toBeInstanceOf(ApiError)
     expect(err.details).toEqual([{ field: "slug", issue: "x" }])

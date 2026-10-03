@@ -45,7 +45,7 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
       <span
         className={cn(
           "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums",
-          step.status === "done" ? "border-success/30 bg-success/10 text-success" : "text-muted-foreground",
+          step.status === "done" ? "border-success/30 bg-success/10 text-success" : "text-muted-foreground"
         )}
       >
         {step.status === "done" ? <CheckIcon className="size-3.5" aria-hidden="true" /> : index}

@@ -4,7 +4,14 @@ import { toast } from "sonner"
 
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { applyServerError } from "@/lib/form-errors"
 import { useInviteUser } from "../hooks/use-users"
