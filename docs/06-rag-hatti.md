@@ -66,6 +66,12 @@ Tek başına vektör araması yetmez. Beş adım:
 5. Bağlam derleme    → kaynak referanslarıyla
 ```
 
+**1.3'te ölçülen Türkçe kök bulma sorunu (1.4'te çözülecek):** Postgres `turkish` (Snowball)
+kökleyicisi tutarsız: "izin" → `iz` (eki iyelik sanıyor), "izinler" → `izin`; ikisi
+eşleşmez. Bu yüzden FTS yalnız `turkish` yapılandırmasıyla kurulmaz: ikinci bir `simple`
+(köksüz) `tsvector` sütunu + iki sorgu, RRF'de ayrı liste olarak birleşir. Büyük/küçük
+harf ("İzin"/"izin") doğru katlanıyor.
+
 Dördüncü adımı atlama. Yeniden sıralayıcı cevap kalitesindeki en büyük tek
 iyileştirmedir ve GPU'da neredeyse bedava çalışır.
 

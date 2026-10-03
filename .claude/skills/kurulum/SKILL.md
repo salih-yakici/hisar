@@ -33,7 +33,7 @@ infra/
 |---|---|---|
 | (varsayılan) | postgres, redis (ACL), minio (+ minio-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
-| `app` | traefik, portal, portal-api, agent-service | Uygulama konteynerleri (1.2c) — `make up-app` / `make down-app` |
+| `app` | traefik, portal, portal-api, agent-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
 | `monitoring` | prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
 | `demo` | open-webui | Demo gösterimi |
@@ -158,7 +158,8 @@ bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/
 | Kullanıcı | Bucket | Politika |
 |---|---|---|
 | `langfuse` | `langfuse` | `langfuse-policy.json` |
-| (1.3) ingest/portal | `documents` | eklenecek |
+| `portal-docs` | `documents` | `documents-portal-policy.json` — yaz/sil (okuyamaz) |
+| `ingest` | `documents` | `documents-ingest-policy.json` — oku/sil (yazamaz) |
 
 `minio-init` idempotent: kullanıcı/politika yeniden çalıştırmada güncellenir.
 
@@ -169,8 +170,9 @@ var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
 
 | Kullanıcı | Anahtarlar | Kim |
 |---|---|---|
-| `portal` | `sess:*` `login:*` `rl:*` — yalnızca kullandığı komutlar (açık liste, Y10) | portal-api |
+| `portal` | `sess:*` `login:*` `rl:*` `arq:*` — yalnızca kullandığı komutlar (açık liste, Y10; arq: kuyruğa atma + sıra) | portal-api |
 | `health` | — (yalnızca PING) | sağlık kontrolü |
+| `ingest` | `arq:*` — işçinin kullandığı komutlar (açık liste; INFO/DBSIZE Arq açılış logu için) | ingest-worker |
 | `monitor` | — (INFO, CONFIG GET, CLIENT LIST, SLOWLOG, LATENCY; anahtar okuyamaz) | redis-exporter (ADR-016) |
 | `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
 

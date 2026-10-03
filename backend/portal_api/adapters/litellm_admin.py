@@ -30,6 +30,8 @@ def _key(d: dict) -> ApiKey:
     )
 
 
+SYSTEM_INGEST_ALIAS = "system/ingest"
+
 class LiteLLMAdmin:
     def __init__(self, client: httpx.AsyncClient, *, base_url: str, master_key: str) -> None:
         self._client, self._base = client, base_url
@@ -98,6 +100,18 @@ class LiteLLMAdmin:
         await self._ok(r)
         info = r.json().get("info") or {}
         return _key({**info, "token": key_id})
+
+    async def create_system_ingest_key(self) -> str:
+        """sk-system-ingest (ADR-009 istisnası, docs/05): yalnızca embedding modeli, takımsız.
+        Aynı takma adla anahtar varsa üretmez (döndürmek = eskisini silip yeniden üretmek)."""
+        r = await self._request("POST", "/key/generate", json={
+            "key_alias": SYSTEM_INGEST_ALIAS, "models": ["embedding"],
+            "metadata": {"purpose": "system-ingest"},
+        })
+        if r.status_code == 400 and "already exists" in r.text:
+            raise AppError("key_name_taken", 409, f"{SYSTEM_INGEST_ALIAS} zaten var; döndürmek için önce eskisini sil")
+        await self._ok(r)
+        return r.json()["key"]
 
     async def create_key(self, team_id: str, tenant_id: UUID, slug: str, name: str,
                          max_budget: float | None, rpm_limit: int | None) -> tuple[ApiKey, str]:

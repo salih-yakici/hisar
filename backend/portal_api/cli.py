@@ -74,6 +74,13 @@ async def _run(args: argparse.Namespace) -> int:
             return 0
 
         async with httpx.AsyncClient(timeout=20.0) as http:
+            if args.command == "ingest-key":
+                key = await LiteLLMAdmin(http, base_url=s.litellm_base_url,
+                                         master_key=s.litellm_master_key).create_system_ingest_key()
+                # Yalnızca bir kez görünür; hiçbir yerde saklanmaz (ADR-009 istisnası, docs/05)
+                print("SYSTEM_INGEST_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz, yalnızca ingest-worker'a ver):")
+                print(key)
+                return 0
             svc = build_provisioning(http, app_engine)
             actor = operator_identity()
             if args.command == "approve":
@@ -112,6 +119,7 @@ def main() -> int:
     sus.add_argument("slug")
     sus.add_argument("--reason", required=True)
     sub.add_parser("reactivate").add_argument("slug")
+    sub.add_parser("ingest-key", help="sistem indeksleme anahtarı: yalnızca embedding (docs/05)")
     rej = sub.add_parser("reject")
     rej.add_argument("slug")
     rej.add_argument("--reason", required=True)

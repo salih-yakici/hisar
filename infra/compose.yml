@@ -76,6 +76,7 @@ services:
       REDIS_PORTAL_PASSWORD: ${REDIS_PORTAL_PASSWORD}
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
       REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD}
+      REDIS_INGEST_PASSWORD: ${REDIS_INGEST_PASSWORD}
     command:
       - sh
       - -c
@@ -84,8 +85,13 @@ services:
         --user default off
         --user health on nopass -@all +ping
         --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
-        --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*"
+        --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*" "~arq:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
+        +ping +hello +auth "+client|setinfo"
+        +watch +unwatch +exists +psetex +zadd +zrank +zscore
+        --user ingest on ">$${REDIS_INGEST_PASSWORD}" "~arq:*"
+        -@all +get +set +del +exists +incr +incrby +expire +pexpire +psetex +setex +zadd +zrem +zrangebyscore
+        +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
         +ping +hello +auth "+client|setinfo"
         --user monitor on ">$${REDIS_MONITOR_PASSWORD}" -@all +info +ping +hello +auth "+client|setinfo"
         "+config|get" "+client|list" "+slowlog|len" "+latency|latest"
@@ -118,6 +124,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
       LANGFUSE_S3_SECRET_KEY: ${LANGFUSE_S3_SECRET_KEY}
+      MINIO_PORTAL_DOCS_SECRET: ${MINIO_PORTAL_DOCS_SECRET}
+      MINIO_INGEST_SECRET: ${MINIO_INGEST_SECRET}
     volumes:
       - ./minio:/policies:ro
     entrypoint: >
@@ -127,7 +135,13 @@ services:
       mc mb -p local/$$MINIO_BUCKET local/langfuse;
       mc admin user add local langfuse $$LANGFUSE_S3_SECRET_KEY;
       mc admin policy create local langfuse-only /policies/langfuse-policy.json;
-      mc admin policy attach local langfuse-only --user langfuse || true"
+      mc admin policy attach local langfuse-only --user langfuse || true;
+      mc admin user add local portal-docs $$MINIO_PORTAL_DOCS_SECRET;
+      mc admin policy create local documents-portal /policies/documents-portal-policy.json;
+      mc admin policy attach local documents-portal --user portal-docs || true;
+      mc admin user add local ingest $$MINIO_INGEST_SECRET;
+      mc admin policy create local documents-ingest /policies/documents-ingest-policy.json;
+      mc admin policy attach local documents-ingest --user ingest || true"
     restart: "no"
 
   litellm:
@@ -310,6 +324,11 @@ services:
       FORWARDED_ALLOW_IPS: 172.30.240.250
       METRICS_PORT: "9464"          # /metrics ana uygulamada yok (3. tur Z1, ikinci hat)
       EXPOSE_API_DOCS: "false"
+      # Doküman kovası: yalnızca yaz/sil (Z7 kalıbı); okumak ingest-worker'ın işi
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: portal-docs
+      MINIO_SECRET_KEY: ${MINIO_PORTAL_DOCS_SECRET}
+      MINIO_BUCKET: ${MINIO_BUCKET}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
     networks: [default, edge]
@@ -342,6 +361,36 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/health')"]
       interval: 15s
       start_period: 20s
+
+  # Doküman işleme (Arq). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
+  ingest-worker:
+    <<: *restart
+    profiles: [app]
+    image: hisar-backend:local
+    command: ["arq", "ingest_worker.main.WorkerSettings"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://ingest:${REDIS_INGEST_PASSWORD}@redis:6379/0
+      LITELLM_BASE_URL: http://litellm:4000
+      SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ingest
+      MINIO_SECRET_KEY: ${MINIO_INGEST_SECRET}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      VLLM_METRICS_URL: ${VLLM_METRICS_URL:-}            # sunucuda vLLM /metrics (kuyruk eşiği); yerelde boş
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+    healthcheck:
+      # Arq'ın kendi denetimi: işçinin Redis'teki sağlık anahtarı taze mi
+      test: ["CMD", "arq", "--check", "ingest_worker.main.WorkerSettings"]
+      interval: 30s
+      start_period: 30s
 
   portal:
     <<: *restart

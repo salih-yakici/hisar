@@ -30,6 +30,8 @@ Ollama'nın Docker içinden erişilebilmesi için host adresini kullan:
 cp .env.example .env         # düzenle
 cd infra && make init && make up && make up-obs    # obs: langfuse + clickhouse
 make up-mon                                         # izleme: prometheus, loki, alloy, alertmanager, grafana (ADR-016)
+make migrate && make ingest-key                     # bir kez: sistem indeksleme anahtarı → .env SYSTEM_INGEST_KEY
+make up-app                                         # portal, portal-api, agent-service, ingest-worker (http://portal.localhost:8088)
 cd backend && uv sync && alembic upgrade head
 uv run uvicorn portal_api.main:app --reload --port 8100
 uv run uvicorn rag_service.main:app --reload --port 8200

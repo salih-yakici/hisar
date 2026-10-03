@@ -97,6 +97,7 @@ Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-web
 |---|---|---|
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4) |
+| `ingest-worker` | `hisar-backend` | `arq ingest_worker.main.WorkerSettings`; tek eşzamanlı iş; sağlık: `arq --check` |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 
@@ -177,6 +178,10 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
+| `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker |
+| `MINIO_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
+| `MINIO_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
+| `REDIS_INGEST_PASSWORD` (ACL `ingest`: yalnızca `arq:*`) | ❌ | ❌ | — | ingest-worker |
 
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
 veya tek seferlik konteyner) çalışır.

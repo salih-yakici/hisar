@@ -25,7 +25,7 @@
 | 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de — **✅ 2026-10-03** (E2E konteyner yığınında 11/11; request_id ile Loki'de bulundu; arka kanal çıkışı iç ağdan çalışıyor) |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
-| 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor |
+| 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor — *not:* Türkçe kökleyici tutarsız ("izin" → iz, "izinler" → izin; 1.3'te ölçüldü) → `simple` FTS sütunu da gerekir (docs/06) |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
@@ -55,7 +55,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 |---|---|---|
 | 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | 1.8'den önce (demo alt alanı) |
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
-| 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı, `idempotency_keys` süpürücü | 1.3 (Arq ile) |
+| 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
 | 1. tur Ö4 | `hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi | 1.9 |
 | 1. tur Ö6 | Ters proxy arkasında `client_ip`: **güvenilen vekil 1.2c'de yapıldı** (edge ağı, `FORWARDED_ALLOW_IPS`); kalan: IPv6 /64 kovası, giriş/callback ayrı kova | 1.9 |

@@ -13,6 +13,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 COPY hisar_core ./hisar_core
 COPY portal_api ./portal_api
 COPY agent_service ./agent_service
+COPY ingest_worker ./ingest_worker
 
 FROM python:3.12.15-slim
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin hisar
