@@ -29,6 +29,7 @@ Ollama'nın Docker içinden erişilebilmesi için host adresini kullan:
 ```bash
 cp .env.example .env         # düzenle
 cd infra && make init && make up && make up-obs    # obs: langfuse + clickhouse
+make up-mon                                         # izleme: prometheus, loki, alloy, alertmanager, grafana (ADR-016)
 cd backend && uv sync && alembic upgrade head
 uv run uvicorn portal_api.main:app --reload --port 8100
 uv run uvicorn rag_service.main:app --reload --port 8200
@@ -47,6 +48,8 @@ cd ../frontend && npm install && npm run dev
 | agent-service | http://localhost:8300 |
 | LiteLLM | http://localhost:4000 |
 | Langfuse | http://localhost:3000 — giriş: `.env` içindeki `LANGFUSE_ADMIN_EMAIL` / `LANGFUSE_ADMIN_PASSWORD` |
+| Grafana | http://localhost:3001 — giriş Keycloak ile, yalnızca `platform-operator` rolü (`make kc-operator email=…`) |
+| Prometheus / Alertmanager | http://localhost:9090 / http://localhost:9093 — alarm e-postaları Mailpit'e düşer |
 | MinIO konsolu | http://localhost:9001 |
 | Keycloak | http://localhost:8180 — yönetici: `.env` `KC_BOOTSTRAP_ADMIN_*` (master realm), uygulama realm'i `hisar` |
 | Mailpit (yalnızca yerel) | http://localhost:8025 — doğrulama ve davet e-postaları |

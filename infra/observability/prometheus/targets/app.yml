@@ -1,0 +1,5 @@
+# 1.2c'ye kadar servisler host'ta (uvicorn); konteynere geçince servis adlarıyla değişir.
+- targets: ["host.docker.internal:8100"]
+  labels: {service: portal-api}
+- targets: ["host.docker.internal:8300"]
+  labels: {service: agent-service}

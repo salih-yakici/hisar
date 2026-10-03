@@ -1,7 +1,0 @@
-# 1.9'a kadar (sunucuya dağıtım) yalnızca iskelet. Hedefler docs/08-dagitim.md'ye göre eklenir.
-global:
-  scrape_interval: 30s
-scrape_configs:
-  - job_name: prometheus
-    static_configs:
-      - targets: ["localhost:9090"]

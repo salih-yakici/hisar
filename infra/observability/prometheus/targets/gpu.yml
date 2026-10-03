@@ -1,0 +1,8 @@
+# GPU sunucusu hedefleri (1.9). Örnek:
+# - targets: ["10.0.10.21:8000"]   # vLLM strong
+#   labels: {service: vllm, model: strong}
+# - targets: ["10.0.10.21:9400"]   # dcgm-exporter
+#   labels: {service: dcgm}
+# - targets: ["10.0.10.21:9100"]   # node-exporter
+#   labels: {service: node, host: gpu-1}
+[]

@@ -1,0 +1,100 @@
+// Toplayıcı (ADR-016): Docker konteyner logları → Loki, konteyner metrikleri → Prometheus.
+// Alloy'un dışa açık tek şeyi kendi arayüzü (yerelde 127.0.0.1:12345).
+
+// ---------- konteyner logları ----------
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  // Yalnızca bu compose projesi (başka projelerin logları toplanmaz)
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = sys.env("COMPOSE_PROJECT_NAME")
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.pipeline.receiver]
+}
+
+// ---------- yerel: Ollama (konteyner dışı; salt okunur bağlama) ----------
+local.file_match "ollama" {
+  path_targets = [{"__path__" = "/host/ollama/*.log", "service" = "ollama"}]
+}
+
+loki.source.file "ollama" {
+  targets    = local.file_match.ollama.targets
+  forward_to = [loki.process.pipeline.receiver]
+}
+
+// ---------- işleme ----------
+loki.process "pipeline" {
+  // Üçüncü savunma hattı: uygulama maskelemesini atlatan sır biçimleri (ADR-016 md. 4)
+  stage.replace {
+    expression = "(sk-[A-Za-z0-9_\\-]{8,})"
+    replace    = "sk-***"
+  }
+  stage.replace {
+    expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=\\-]+)"
+    replace    = "***"
+  }
+  stage.replace {
+    expression = "(eyJ[A-Za-z0-9_\\-]{5,}\\.[A-Za-z0-9_\\-]{5,}\\.[A-Za-z0-9_\\-]*)"
+    replace    = "jwt-***"
+  }
+
+  // JSON satırlarından seviye etiketi (portal-api, agent-service, Keycloak, LiteLLM).
+  // JSON olmayan satırlar olduğu gibi geçer.
+  stage.json {
+    expressions = {level = "level"}
+  }
+  stage.template {
+    source   = "level"
+    // Tek küme: debug | info | warn | error | unknown (alarm sorguları sade kalsın)
+    template = "{{ $l := ToLower .level }}{{ if not .level }}unknown{{ else if eq $l \"warning\" }}warn{{ else if or (eq $l \"critical\") (eq $l \"fatal\") (eq $l \"severe\") }}error{{ else }}{{ $l }}{{ end }}"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  stage.static_labels {
+    values = {env = sys.env("HISAR_ENV")}
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ---------- konteyner metrikleri (yerleşik cAdvisor) ----------
+prometheus.exporter.cadvisor "containers" {
+  docker_host      = "unix:///var/run/docker.sock"
+  docker_only      = true
+  storage_duration = "5m"
+}
+
+prometheus.scrape "cadvisor" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

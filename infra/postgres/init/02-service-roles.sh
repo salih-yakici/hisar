@@ -63,6 +63,16 @@ SELECT 'CREATE ROLE hisar_ops LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASS
 SELECT format('ALTER ROLE hisar_ops WITH LOGIN NOBYPASSRLS PASSWORD %L', :'pw') \gexec
 EOSQL
 
+# İzleme rolü (ADR-016): postgres-exporter. pg_monitor = istatistik görünümleri; hisar
+# veritabanına CONNECT yok (aşağıda yalnızca hisar rollerine verilir) → kiracı verisi göremez.
+: "${MONITOR_DB_PASSWORD:?}"
+"${PSQL[@]}" --dbname postgres -v pw="$MONITOR_DB_PASSWORD" <<'EOSQL'
+SELECT 'CREATE ROLE hisar_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
+  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hisar_monitor') \gexec
+SELECT format('ALTER ROLE hisar_monitor WITH LOGIN NOBYPASSRLS PASSWORD %L', :'pw') \gexec
+GRANT pg_monitor TO hisar_monitor;
+EOSQL
+
 # Kiracı verisinin olduğu veritabanı: yalnızca hisar rolleri bağlanabilir
 "${PSQL[@]}" --dbname postgres -v appdb="$POSTGRES_DB" <<'EOSQL'
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'appdb') \gexec

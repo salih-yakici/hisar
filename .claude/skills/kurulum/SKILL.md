@@ -31,7 +31,8 @@ infra/
 |---|---|---|
 | (varsayılan) | postgres, redis (ACL), minio (+ minio-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
-| `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse, prometheus, grafana | İzleme gerektiğinde |
+| `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
+| `monitoring` | prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
 | `demo` | open-webui | Demo gösterimi |
 
 ```bash

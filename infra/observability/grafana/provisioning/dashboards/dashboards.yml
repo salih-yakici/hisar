@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: hisar
+    folder: Hisar
+    type: file
+    allowUiUpdates: false   # panolar kod olarak; arayüzde değişiklik kalıcı olmaz
+    options: {path: /var/lib/grafana/dashboards}

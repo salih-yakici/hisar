@@ -56,6 +56,7 @@ services:
       LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
       OWUI_DB_PASSWORD: ${OWUI_DB_PASSWORD}
       HISAR_OPS_PASSWORD: ${HISAR_OPS_PASSWORD}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD}   # izleme rolü (ADR-016)
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -74,6 +75,7 @@ services:
     environment:
       REDIS_PORTAL_PASSWORD: ${REDIS_PORTAL_PASSWORD}
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
+      REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD}
     command:
       - sh
       - -c
@@ -85,6 +87,8 @@ services:
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
+        --user monitor on ">$${REDIS_MONITOR_PASSWORD}" -@all +info +ping +hello +auth "+client|setinfo"
+        "+config|get" "+client|list" "+slowlog|get" "+slowlog|len" "+latency|latest" +select
     volumes: [redisdata:/data]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:
@@ -141,6 +145,7 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LANGFUSE_HOST: http://langfuse:3000
+      JSON_LOGS: "True"            # Loki ayrıştırır; içerik zaten kapalı (ADR-005)
     volumes:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
@@ -166,6 +171,10 @@ services:
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HOSTNAME: ${KC_HOSTNAME}
       KC_HEALTH_ENABLED: "true"
+      # Loglar JSON (Loki ayrıştırır); kullanıcı/yönetim olayları bilgi seviyesinde (alarm: docs/08)
+      KC_LOG_CONSOLE_OUTPUT: json
+      KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL: info
+      KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__ERROR_LEVEL: warn
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
       # realm-hisar.json yer tutucuları
@@ -252,21 +261,141 @@ services:
       start_period: 60s
       retries: 10
 
+  # ---------- profil: monitoring (ADR-016) ----------
+  # Metrik + log + alarm. Yapılandırma infra/observability/. Portlar yalnızca 127.0.0.1.
   prometheus:
     <<: *restart
-    profiles: [observability]
-    image: prom/prometheus:latest
+    profiles: [monitoring]
+    image: prom/prometheus:v3.15.0
+    environment:
+      HISAR_ENV: ${HISAR_ENV:-local}         # external_labels.env
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${OBS_RETENTION:-7d}
+      - --web.enable-remote-write-receiver     # Alloy'un konteyner metrikleri
+      - --web.enable-lifecycle
     volumes:
-      - ./prometheus:/etc/prometheus:ro
+      - ./observability/prometheus:/etc/prometheus:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]   # 1.2c'ye kadar host'taki servisler
+
+  loki:
+    <<: *restart
+    profiles: [monitoring]
+    image: grafana/loki:3.7.8
+    command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
+    environment:
+      LOKI_RETENTION: ${OBS_RETENTION:-7d}
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - ./observability/loki/rules:/etc/loki/rules:ro
+      - lokidata:/loki
+    ports: ["127.0.0.1:3100:3100"]
+
+  # Docker soketi salt okunur: kök yetkisine yakın (ADR-016 › Bilinen risk). Sunucuda soket vekili.
+  alloy:
+    <<: *restart
+    profiles: [monitoring]
+    image: grafana/alloy:v1.20.1
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-hisar}
+      HISAR_ENV: ${HISAR_ENV:-local}
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # cAdvisor: konteyner cgroup'ları (Docker Desktop'ta bu yollar Linux VM'inindir)
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - ${OLLAMA_LOG_DIR:-./observability/alloy/empty}:/host/ollama:ro
+      - alloydata:/var/lib/alloy
+    ports: ["127.0.0.1:12345:12345"]
+    depends_on: [loki, prometheus]
+
+  alertmanager:
+    <<: *restart
+    profiles: [monitoring]
+    image: prom/alertmanager:v0.34.1
+    environment:
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST}
+      ALERT_SMTP_TLS: ${ALERT_SMTP_TLS:-false}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
+    # Alertmanager ortam değişkeni açmaz: şablon açılışta doldurulur
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        sed -e "s|\$${ALERT_SMTP_HOST}|$$ALERT_SMTP_HOST|" -e "s|\$${ALERT_SMTP_TLS}|$$ALERT_SMTP_TLS|"
+        -e "s|\$${ALERT_EMAIL_FROM}|$$ALERT_EMAIL_FROM|" -e "s|\$${ALERT_EMAIL_TO}|$$ALERT_EMAIL_TO|"
+        /etc/alertmanager/alertmanager.yml.tmpl > /tmp/alertmanager.yml &&
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    volumes:
+      - ./observability/alertmanager:/etc/alertmanager:ro
+      - alertmanagerdata:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
 
   grafana:
     <<: *restart
-    profiles: [observability]
-    image: grafana/grafana:latest
-    volumes: [grafanadata:/var/lib/grafana]
+    profiles: [monitoring]
+    image: grafana/grafana:13.2.3
+    depends_on: [prometheus, loki]
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}   # yalnızca hazırlık/acil durum
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"                      # giriş yalnızca Keycloak (ADR-016 md. 7)
+      GF_AUTH_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Hisar
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: hisar-grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid email profile
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: ${KC_HOSTNAME}/realms/hisar/protocol/openid-connect/auth
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: http://keycloak:8080/realms/hisar/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: http://keycloak:8080/realms/hisar/protocol/openid-connect/userinfo
+      # Yalnızca platform-operator; değilse rol çözülmez ve katı mod girişi reddeder
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(realm_access.roles[*], 'platform-operator') && 'Admin'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "false"
+      GF_AUTH_SIGNOUT_REDIRECT_URL: ${KC_HOSTNAME}/realms/hisar/protocol/openid-connect/logout?client_id=hisar-grafana&post_logout_redirect_uri=${GRAFANA_ROOT_URL:-http://localhost:3001}/login
+      # Dışarı çağrı yok (ADR-016 md. 1)
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
     ports: ["127.0.0.1:3001:3000"]
+
+  # pg_monitor yetkili, kiracı tablolarına SELECT'i olmayan rol (02-service-roles.sh)
+  postgres-exporter:
+    <<: *restart
+    profiles: [monitoring]
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: hisar_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD}
+
+  # Redis ACL'de yalnızca INFO benzeri okuma komutları olan "monitor" kullanıcısı
+  redis-exporter:
+    <<: *restart
+    profiles: [monitoring]
+    image: oliver006/redis_exporter:v1.93.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_USER: monitor
+      REDIS_PASSWORD: ${REDIS_MONITOR_PASSWORD}
 
   # ---------- profil: demo ----------
   open-webui:
@@ -290,3 +419,6 @@ volumes:
   chdata:
   promdata:
   grafanadata:
+  lokidata:
+  alloydata:
+  alertmanagerdata:

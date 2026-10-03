@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-all db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -14,11 +14,14 @@ init: ## .env oluştur ve imajları çek
 up: ## Çekirdek servisler (postgres, redis, minio, litellm)
 	$(COMPOSE) up -d
 
-up-obs: ## Çekirdek + Langfuse (ClickHouse, worker) — Prometheus/Grafana 1.9'a kadar yok
+up-obs: ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
 	$(COMPOSE) --profile observability up -d clickhouse langfuse langfuse-worker
 
-up-all: ## Çekirdek + observability + demo
-	$(COMPOSE) --profile observability --profile demo up -d
+up-mon: ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
+	$(COMPOSE) --profile monitoring up -d
+
+up-all: ## Çekirdek + observability + monitoring + demo
+	$(COMPOSE) --profile observability --profile monitoring --profile demo up -d
 
 down: ## Durdur (veri korunur)
 	$(COMPOSE) --profile observability --profile demo down

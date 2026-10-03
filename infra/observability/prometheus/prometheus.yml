@@ -1,0 +1,39 @@
+# Metrik toplama (ADR-016, docs/08 › İzleme). Kurallar rules/, testleri tests/ (promtool).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    env: ${HISAR_ENV}
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"], labels: {service: prometheus}}]
+
+  - job_name: observability
+    static_configs:
+      - {targets: ["alertmanager:9093"], labels: {service: alertmanager}}
+      - {targets: ["loki:3100"], labels: {service: loki}}
+      - {targets: ["alloy:12345"], labels: {service: alloy}}
+      - {targets: ["grafana:3000"], labels: {service: grafana}}
+
+  # Uygulama servisleri. 1.2c'ye (konteynerleştirme) kadar host'ta çalışırlar.
+  - job_name: app
+    file_sd_configs: [{files: ["/etc/prometheus/targets/app.yml"]}]
+
+  - job_name: postgres
+    static_configs: [{targets: ["postgres-exporter:9187"], labels: {service: postgres}}]
+
+  - job_name: redis
+    static_configs: [{targets: ["redis-exporter:9121"], labels: {service: redis}}]
+
+  # GPU sunucusu (1.9): vLLM, dcgm-exporter, node-exporter. Yerelde dosya boş.
+  - job_name: gpu
+    file_sd_configs: [{files: ["/etc/prometheus/targets/gpu.yml"]}]
