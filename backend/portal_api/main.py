@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI
+from arq.connections import ArqRedis
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -12,7 +13,7 @@ from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
-from portal_api.api import api_keys, auth, health, signup, tenants, users
+from portal_api.api import api_keys, auth, collections, documents, health, signup, tenants, users
 from portal_api.api.security import require_csrf
 
 
@@ -29,6 +30,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        # Arq ayrı bağlantı (ikili kodlama, decode_responses yok); from_url bağlanmayı ilk kullanıma bırakır
+        app.state.arq = ArqRedis.from_url(settings.redis_url)
+        app.state.minio = None         # ilk kullanımda kurulur (dependencies.get_object_store)
         try:
             async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client:
                 app.state.http = client
@@ -37,6 +41,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                     yield
         finally:
             await app.state.redis.aclose()
+            await app.state.arq.aclose()
             await engine.dispose()
 
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
@@ -48,6 +53,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(tenants.router)
     app.include_router(users.router)
     app.include_router(api_keys.router)
+    app.include_router(collections.router)
+    app.include_router(documents.router)
     return app
 
 

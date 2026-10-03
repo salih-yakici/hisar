@@ -1,0 +1,86 @@
+"""HTTP sözleşmesi: koleksiyonlar ve doküman yükleme (docs/03 › Koleksiyonlar ve dokümanlar)."""
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+
+PDF = b"%PDF-1.7\n" + b"x" * 200
+
+
+async def _admin(client, idp, world, slug="acme", role=Role.ADMIN, groups=()):
+    t = world.add_tenant(slug)
+    world.add_user(t, f"u-{slug}", role=role, groups=groups)
+    await sign_in(client, idp, claims(f"u-{slug}", slug))
+    return t
+
+
+async def _collection(client, name="Sözleşmeler", groups=()):
+    r = await client.post("/collections", json={"name": name, "allowed_groups": list(groups)}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_create_list_upload_list_delete(client, idp, world, store, queue):
+    await _admin(client, idp, world)
+    col = await _collection(client)
+    r = await client.post(f"/collections/{col['id']}/documents", files={"file": ("sozlesme.pdf", PDF, "image/png")},
+                          headers=CSRF)
+    assert r.status_code == 202, r.text
+    doc = r.json()["document"]
+    assert doc["status"] == "pending" and doc["mime_type"] == "application/pdf"   # istemci MIME'ına güvenilmez
+    listed = (await client.get(f"/collections/{col['id']}/documents")).json()
+    assert listed[0]["id"] == doc["id"] and listed[0]["queue_position"] == 1
+    cols = (await client.get("/collections")).json()
+    assert cols[0]["document_count"] == 1 and cols[0]["total_bytes"] == len(PDF)
+
+    again = await client.post(f"/collections/{col['id']}/documents", files={"file": ("sozlesme.pdf", PDF)},
+                              headers=CSRF)
+    assert again.status_code == 200 and again.json()["unchanged"] is True
+
+    assert (await client.delete(f"/documents/{doc['id']}", headers=CSRF)).status_code == 204
+    assert (await client.get(f"/collections/{col['id']}/documents")).json() == [] and not store.objects
+
+
+async def test_upload_errors(client, idp, world):
+    await _admin(client, idp, world)
+    col = await _collection(client)
+    url = f"/collections/{col['id']}/documents"
+    r = await client.post(url, files={"file": ("x.exe", b"MZ")}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (415, "unsupported_document_type")
+    world.document_max_bytes = 100
+    r = await client.post(url, files={"file": ("buyuk.pdf", PDF + b"y" * 70_000)}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (413, "document_too_large")   # gövde okunmadan
+    r = await client.post(url, data={"baska": "alan"}, headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"
+
+
+async def test_member_reads_only_visible_and_cannot_write(client, idp, world):
+    t = await _admin(client, idp, world)
+    hukuk = await _collection(client, "Hukuk", ["hukuk"])
+    await _collection(client, "Genel")
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert [c["name"] for c in (await client.get("/collections")).json()] == ["Genel"]
+    r = await client.get(f"/collections/{hukuk['id']}/documents")
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+    r = await client.post("/collections", json={"name": "X"}, headers=CSRF)
+    assert r.json()["error"]["code"] == "forbidden"
+
+
+async def test_cross_tenant_collection_and_document_are_404(client, idp, world):
+    """docs/12 bitti tanımı: iki kiracıyla sızıntı testi."""
+    await _admin(client, idp, world, "acme")
+    col = await _collection(client)
+    doc = (await client.post(f"/collections/{col['id']}/documents", files={"file": ("a.pdf", PDF)},
+                             headers=CSRF)).json()["document"]
+    await _admin(client, idp, world, "rakip")
+    for method, url in [("get", f"/collections/{col['id']}/documents"), ("delete", f"/collections/{col['id']}"),
+                        ("delete", f"/documents/{doc['id']}"), ("patch", f"/collections/{col['id']}")]:
+        kwargs = {"headers": CSRF} if method != "get" else {}
+        if method == "patch":
+            kwargs["json"] = {"name": "ele geçir"}
+        r = await getattr(client, method)(url, **kwargs)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
+    r = await client.post(f"/collections/{col['id']}/documents", files={"file": ("b.pdf", PDF)}, headers=CSRF)
+    assert r.status_code == 404
+    assert (await client.get("/collections")).json() == []

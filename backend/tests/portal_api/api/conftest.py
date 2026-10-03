@@ -7,7 +7,8 @@ import pytest
 from portal_api import dependencies as deps
 from portal_api.main import create_app
 
-from ..fakes import FakeApiKeyGateway, FakeIdentityUsers, FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld
+from ..fakes import (FakeApiKeyGateway, FakeIdentityUsers, FakeIdP, FakeIngestQueue, FakeLoginStateStore,
+                     FakeObjectStore, FakeRateLimiter, FakeSessionStore, FakeWorld)
 
 CSRF = {"X-Hisar-CSRF": "1"}
 
@@ -38,7 +39,17 @@ def gateway():
 
 
 @pytest.fixture
-async def client(world, idp, sessions, identities, gateway):
+def store():
+    return FakeObjectStore()
+
+
+@pytest.fixture
+def queue():
+    return FakeIngestQueue()
+
+
+@pytest.fixture
+async def client(world, idp, sessions, identities, gateway, store, queue):
     app = create_app()
     login_states, limiter = FakeLoginStateStore(), FakeRateLimiter()
     app.dependency_overrides.update({
@@ -50,6 +61,8 @@ async def client(world, idp, sessions, identities, gateway):
         deps.get_scope: lambda: world,
         deps.get_identity_users: lambda: identities,
         deps.get_api_key_gateway: lambda: gateway,
+        deps.get_object_store: lambda: store,
+        deps.get_ingest_queue: lambda: queue,
     })
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:

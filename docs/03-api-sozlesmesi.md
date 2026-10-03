@@ -221,7 +221,9 @@ PUT    /assistants/{id}
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
+| `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | MinIO'ya ulaşılamıyor |
+| `queue_unavailable` | 502 | İndeksleme kuyruğuna ulaşılamıyor (yüklemede dönmez: doküman `pending` kalır, süpürücü atar) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |

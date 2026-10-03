@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
-from typing import Any
+from typing import Any, BinaryIO
 from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
+from portal_api.domain.collection import Collection, Document
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from hisar_core.identity import Role
@@ -132,6 +133,59 @@ class IdempotencyStore(Protocol):
     async def release(self, scope: str, key: str) -> None: ...
 
 
+class CollectionRepository(Protocol):
+    async def list(self) -> list[Collection]: ...
+    async def get(self, collection_id: UUID) -> Collection | None: ...
+    async def count(self) -> int: ...
+
+    async def create(self, name: str, description: str | None, groups: tuple[str, ...]) -> UUID:
+        """Ad kiracıda alınmışsa AppError(collection_name_taken)."""
+        ...
+
+    async def update(self, collection_id: UUID, name: str, description: str | None, groups: tuple[str, ...]) -> None:
+        """Gruplar parçaların acl_groups kopyasına da aynı işlemde yazılır."""
+        ...
+
+    async def delete(self, collection_id: UUID) -> None: ...
+
+
+class DocumentRepository(Protocol):
+    async def list(self, collection_id: UUID) -> list[Document]: ...
+    async def get(self, document_id: UUID) -> Document | None: ...
+    async def get_by_filename(self, collection_id: UUID, filename: str, *, lock: bool = False) -> Document | None: ...
+    async def count_in_collection(self, collection_id: UUID) -> int: ...
+
+    async def create(self, document_id: UUID, collection_id: UUID, filename: str, mime_type: str, object_key: str,
+                     size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None: ...
+
+    async def new_version(self, document_id: UUID, expected_version: int, mime_type: str, object_key: str,
+                          size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None:
+        """Sürüm beklenenden farklıysa AppError(document_conflict)."""
+        ...
+
+    async def delete(self, document_id: UUID) -> None: ...
+
+
+class ObjectStore(Protocol):
+    """Ham dosyalar (MinIO, ADR: veri binadan çıkmaz). Anahtarlar hisar_core.documents.keys'ten."""
+
+    async def put(self, key: str, file: BinaryIO, size: int, content_type: str) -> None: ...
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Önekin altındaki tüm nesneleri siler; silinen sayısı. İdempotent."""
+        ...
+
+
+class IngestQueue(Protocol):
+    """İndeksleme kuyruğu (Arq). İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez (docs/14)."""
+
+    async def enqueue(self, tenant_id: UUID, document_id: UUID, version: int) -> None: ...
+
+    async def positions(self, jobs: list[tuple[UUID, int]]) -> dict[tuple[UUID, int], int]:
+        """Bekleyen işlerin küresel sıradaki yeri (1 = sıradaki). Yalnızca sayı döner."""
+        ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -139,6 +193,8 @@ class TenantUnitOfWork(Protocol):
     tenants: TenantRepository
     audit: AuditLog
     idempotency: IdempotencyStore
+    collections: CollectionRepository
+    documents: DocumentRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

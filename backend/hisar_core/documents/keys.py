@@ -1,0 +1,14 @@
+"""MinIO nesne anahtarları (docs/02 › Göç 0008). Dosya adı anahtarda YOK: kullanıcı girdisi yol olmasın."""
+from uuid import UUID
+
+
+def collection_prefix(tenant_id: UUID, collection_id: UUID) -> str:
+    return f"t/{tenant_id}/c/{collection_id}/"
+
+
+def document_prefix(tenant_id: UUID, collection_id: UUID, document_id: UUID) -> str:
+    return f"{collection_prefix(tenant_id, collection_id)}d/{document_id}/"
+
+
+def object_key(tenant_id: UUID, collection_id: UUID, document_id: UUID, version: int) -> str:
+    return f"{document_prefix(tenant_id, collection_id, document_id)}v{version}"

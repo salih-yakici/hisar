@@ -23,6 +23,13 @@ class PortalSettings(CoreSettings):
     # LiteLLM yönetimi (05-litellm-gateway kural 3: master key YALNIZCA portal-api).
     litellm_master_key: str | None = None
 
+    # Doküman deposu (MinIO, docs/02). Kullanıcı yalnızca doküman kovasına yazar/siler (Z7 kalıbı).
+    minio_endpoint: str = "localhost:9000"
+    minio_access_key: str = "portal-docs"
+    minio_secret_key: str | None = None
+    minio_bucket: str = "documents"
+    minio_secure: bool = False
+
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"

@@ -79,3 +79,49 @@ class ApiKeyCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")
     max_budget: float | None = Field(default=None, ge=0, le=1_000_000)
     rpm_limit: int | None = Field(default=None, ge=1, le=100_000)
+
+
+class CollectionOut(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    allowed_groups: list[str]
+    document_count: int
+    ready_count: int
+    total_bytes: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CollectionCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    allowed_groups: list[str] = Field(default_factory=list, max_length=20)
+
+
+class CollectionUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    allowed_groups: list[str] | None = Field(default=None, max_length=20)
+
+
+class DocumentOut(BaseModel):
+    id: UUID
+    collection_id: UUID
+    filename: str
+    mime_type: str
+    size_bytes: int
+    version: int
+    status: str            # pending | processing | ready | failed
+    error: str | None      # failed iken doküman hata kodu (docs/03)
+    page_count: int | None
+    chunk_count: int
+    queue_position: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentUploadOut(BaseModel):
+    document: DocumentOut
+    replaced: bool
+    unchanged: bool

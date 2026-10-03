@@ -11,6 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
+from portal_api.domain.collection import Collection, Document, DocumentStatus
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -110,6 +111,12 @@ class FakeWorld:
         self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
         self.keys_per_tenant = 50
         self.users_per_tenant = 50
+        self.collections: dict[UUID, Collection] = {}
+        self.documents: dict[UUID, Document] = {}
+        self.chunk_acl: dict[UUID, tuple[str, ...]] = {}      # collection_id → parçalardaki grup kopyası
+        self.collections_per_tenant = 10
+        self.documents_per_collection = 500
+        self.document_max_bytes = 52428800
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
 
@@ -155,12 +162,12 @@ class FakeWorld:
     async def __call__(self, tenant_id: UUID):
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
-                    dict(self.idempotency))
+                    dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
-            (self.tenants, self.users, self.requested_by, self.audit,
-             self.org_ids, self.team_ids, self.idempotency) = snapshot
+            (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
+             self.idempotency, self.collections, self.documents, self.chunk_acl) = snapshot
             raise
 
 
@@ -171,10 +178,15 @@ class _FakeUoW:
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)
         self.idempotency = _FakeIdempotency(world, tenant_id)
+        self.collections = _FakeCollections(world, tenant_id)
+        self.documents = _FakeDocuments(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
-                Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant}
+                Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
+                Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
+                Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
+                Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20}
 
 
 class _FakeUsers:
@@ -432,3 +444,129 @@ class FakeApiKeyGateway:
 
     async def delete_key(self, key_id: str) -> None:
         self.keys.pop(key_id, None)
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+class _FakeCollections:
+    """Kiracı süzgeci RLS gibi: başka kiracının koleksiyonu yokmuş gibi davranır."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _with_counts(self, c: Collection) -> Collection:
+        docs = [d for d in self._w.documents.values() if d.collection_id == c.id]
+        return replace(c, document_count=len(docs), ready_count=sum(d.status is DocumentStatus.READY for d in docs),
+                       total_bytes=sum(d.size_bytes for d in docs))
+
+    async def list(self):
+        return [self._with_counts(c) for c in self._w.collections.values() if c.tenant_id == self._t]
+
+    async def get(self, collection_id):
+        c = self._w.collections.get(collection_id)
+        return self._with_counts(c) if c and c.tenant_id == self._t else None
+
+    async def count(self):
+        return sum(c.tenant_id == self._t for c in self._w.collections.values())
+
+    def _taken(self, name, except_id=None):
+        return any(c.tenant_id == self._t and c.name == name and c.id != except_id for c in self._w.collections.values())
+
+    async def create(self, name, description, groups):
+        if self._taken(name):
+            raise AppError("collection_name_taken", 409, "x")
+        c = Collection(uuid4(), self._t, name, description, tuple(groups), _now(), _now())
+        self._w.collections[c.id] = c
+        return c.id
+
+    async def update(self, collection_id, name, description, groups):
+        if self._taken(name, collection_id):
+            raise AppError("collection_name_taken", 409, "x")
+        c = self._w.collections[collection_id]
+        self._w.collections[collection_id] = replace(c, name=name, description=description,
+                                                     allowed_groups=tuple(groups), updated_at=_now())
+        self._w.chunk_acl[collection_id] = tuple(groups)
+
+    async def delete(self, collection_id):
+        if (c := self._w.collections.get(collection_id)) and c.tenant_id == self._t:
+            del self._w.collections[collection_id]
+            for d in [d for d in self._w.documents.values() if d.collection_id == collection_id]:
+                del self._w.documents[d.id]       # bileşik FK CASCADE
+
+
+class _FakeDocuments:
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _mine(self):
+        return [d for d in self._w.documents.values() if d.tenant_id == self._t]
+
+    async def list(self, collection_id):
+        return [d for d in self._mine() if d.collection_id == collection_id]
+
+    async def get(self, document_id):
+        d = self._w.documents.get(document_id)
+        return d if d and d.tenant_id == self._t else None
+
+    async def get_by_filename(self, collection_id, filename, *, lock=False):
+        return next((d for d in self._mine() if d.collection_id == collection_id and d.filename == filename), None)
+
+    async def count_in_collection(self, collection_id):
+        return len(await self.list(collection_id))
+
+    async def create(self, document_id, collection_id, filename, mime_type, object_key, size_bytes, sha256, uploaded_by):
+        if await self.get_by_filename(collection_id, filename):
+            raise AppError("document_conflict", 409, "x")
+        self._w.documents[document_id] = Document(document_id, self._t, collection_id, filename, mime_type,
+                                                  object_key, size_bytes, sha256, 1, DocumentStatus.PENDING,
+                                                  None, None, 0, _now(), _now())
+
+    async def new_version(self, document_id, expected_version, mime_type, object_key, size_bytes, sha256, uploaded_by):
+        d = await self.get(document_id)
+        if d is None or d.version != expected_version:
+            raise AppError("document_conflict", 409, "x")
+        self._w.documents[document_id] = replace(d, version=d.version + 1, mime_type=mime_type, object_key=object_key,
+                                                 size_bytes=size_bytes, sha256=sha256, status=DocumentStatus.PENDING,
+                                                 error=None, updated_at=_now())
+
+    async def delete(self, document_id):
+        if await self.get(document_id):
+            del self._w.documents[document_id]
+
+
+class FakeObjectStore:
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+        self.fail = False
+
+    async def put(self, key, file, size, content_type):
+        if self.fail:
+            raise AppError("storage_unavailable", 502, "x")
+        file.seek(0)
+        self.objects[key] = file.read()
+
+    async def delete_prefix(self, prefix):
+        if self.fail:
+            raise AppError("storage_unavailable", 502, "x")
+        keys = [k for k in self.objects if k.startswith(prefix)]
+        for k in keys:
+            del self.objects[k]
+        return len(keys)
+
+
+class FakeIngestQueue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[UUID, UUID, int]] = []
+        self.fail = False
+
+    async def enqueue(self, tenant_id, document_id, version):
+        if self.fail:
+            raise AppError("queue_unavailable", 502, "x")
+        if (tenant_id, document_id, version) not in self.jobs:      # deterministik iş kimliği
+            self.jobs.append((tenant_id, document_id, version))
+
+    async def positions(self, jobs):
+        order = [(d, v) for _, d, v in self.jobs]
+        return {j: order.index(j) + 1 for j in jobs if j in order}

@@ -8,6 +8,12 @@ http:
     strip-api:
       stripPrefix:
         prefixes: ["/api"]
+    # Gövde üst sınırı (doküman yükleme; üçüncü hat — uygulama kiracı sınırını Content-Length ile
+    # gövde okunmadan, okurken de denetler). Kiracı document_max_bytes 2× kuralıyla en çok 100 MB.
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 104857600
+        memRequestBodyBytes: 1048576
     # Kapalı yol: hiçbir kaynağa izin verme → 403 (Traefik'te doğrudan "reddet" yok)
     deny:
       ipAllowList:
@@ -25,9 +31,11 @@ http:
         || Path(`/api/tenants/me`)
         || Path(`/api/users`) || PathPrefix(`/api/users/`)
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
+        || Path(`/api/collections`) || PathPrefix(`/api/collections/`)
+        || PathPrefix(`/api/documents/`)
         )
       entryPoints: [web]
-      middlewares: [strip-api]
+      middlewares: [body-limit, strip-api]
       service: portal-api
       priority: 50
     # /api ile başlayan geri kalan her şey (segmentsiz /apimetrics dahil): backchannel-logout

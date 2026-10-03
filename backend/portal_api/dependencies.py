@@ -1,16 +1,21 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
 from fastapi import Depends, Request
+from minio import Minio
 
 from portal_api.config import get_portal_settings
+from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
+from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.ports import (
     ApiKeyGateway,
     IdentityProvider,
     IdentityUsers,
+    IngestQueue,
     LoginStateStore,
+    ObjectStore,
     RateLimiter,
     SessionStore,
     TenantDirectory,
@@ -21,6 +26,8 @@ from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.auth_service import AuthService
+from portal_api.services.collections_service import CollectionsService
+from portal_api.services.documents_service import DocumentsService
 from portal_api.services.me_service import MeService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
@@ -133,3 +140,32 @@ def get_api_keys_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ApiKeysService:
     return ApiKeysService(scope, gateway, limiter)
+
+
+def get_object_store(request: Request) -> ObjectStore:
+    s = get_portal_settings()
+    if getattr(request.app.state, "minio", None) is None:
+        if not s.minio_secret_key:
+            raise RuntimeError("MINIO_SECRET_KEY tanımlı değil (portal-docs kullanıcısı, infra/.env)")
+        request.app.state.minio = Minio(s.minio_endpoint, access_key=s.minio_access_key,
+                                        secret_key=s.minio_secret_key, secure=s.minio_secure)
+    return MinioObjectStore(request.app.state.minio, s.minio_bucket)
+
+
+def get_ingest_queue(request: Request) -> IngestQueue:
+    return ArqIngestQueue(request.app.state.arq)
+
+
+def get_collections_service(
+    scope: TenantScope = Depends(get_scope), store: ObjectStore = Depends(get_object_store)
+) -> CollectionsService:
+    return CollectionsService(scope, store)
+
+
+def get_documents_service(
+    scope: TenantScope = Depends(get_scope),
+    store: ObjectStore = Depends(get_object_store),
+    queue: IngestQueue = Depends(get_ingest_queue),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> DocumentsService:
+    return DocumentsService(scope, store, queue, limiter)
