@@ -145,6 +145,9 @@ GET    /collections/{id}/documents       → [{id, filename, mime_type, size_byt
                                               created_at, updated_at}]
 POST   /collections/{id}/documents       (admin) multipart `file` → 202 {document, replaced, unchanged}
 DELETE /documents/{id}                   (admin) → 204
+
+POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, document_id, filename,
+                                              heading_path, page_from, page_to, score}]}
 ```
 
 - **Görünürlük:** owner/admin kiracının tüm koleksiyonlarını görür; member yalnızca
@@ -171,6 +174,13 @@ DELETE /documents/{id}                   (admin) → 204
 - **Silme:** parçalar ve doküman satırı aynı işlemde **hemen** silinir (aramadan çıkar);
   MinIO nesneleri ardından silinir, başarısız olursa süpürücü toplar (docs/02 › Silme davranışı).
   Koleksiyon silme tüm dokümanlarıyla aynı kural.
+
+- **Arama denemesi (1.4):** koleksiyonu görebilen herkes arar (görünürlük kuralı aynı, görmediği
+  → 404). rag-service'e giden gruplar: member için kendi grupları; owner/admin için kendi grupları +
+  koleksiyonun grupları (doküman listesinde gördüğünü aramada da görür). `query` 1–500 karakter,
+  `top_k` 1–20 (varsayılan 8; ayrıca `context_chunks` tavanı). Kısıt `search_per_minute`
+  (`rate_limited`). `score` sıralama içindir (RRF; yeniden sıralayıcı varsa onun skoru), mutlak
+  bir güven değeri değildir — portal göstermez.
 
 **Doküman hata kodları** (`documents.error`, `status = failed`):
 
@@ -224,14 +234,20 @@ PUT    /assistants/{id}
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | MinIO'ya ulaşılamıyor |
+| `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `queue_unavailable` | 502 | İndeksleme kuyruğuna ulaşılamıyor (yüklemede dönmez: doküman `pending` kalır, süpürücü atar) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
-| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme) |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme, arama) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
 
 ## rag-service (8200)
+
+Yalnızca iç ağ: ters proxy izin listesinde yok. Her istek `X-Hisar-Service-Token` başlığı
+taşır (`RAG_SERVICE_TOKEN`, portal-api ve 1.5'te agent-service ile ortak sır); yoksa / yanlışsa
+`not_authenticated` (401). Çağıran servis `tenant_id` ve `user_groups`'u kendi doğruladığı
+kimlikten koyar — rag-service bunlara güvenir, bu yüzden dışarı açılmaz.
 
 ```
 POST /search
@@ -251,18 +267,18 @@ POST /search
       "filename": "cerceve-sozlesme-2024.pdf",
       "heading_path": ["Bölüm 4", "Madde 12"],
       "page_from": 14,
-      "score": 0.87
+      "page_to": 14,
+      "score": 0.0325
     }
   ]
 }
 ```
 
-```
-POST /ingest     → kuyruğa iş atar, {job_id}
-GET  /jobs/{id}  → {status, progress, error}
-```
-
-`user_groups` zorunlu. Servis hem koleksiyon ACL'ini hem parça ACL'ini uygular.
+`user_groups` zorunlu (boş liste = grupsuz kullanıcı). Servis hem koleksiyon ACL'ini hem parça
+ACL'ini uygular. `top_k` 1–50, kiracının `context_chunks` kısıtıyla tavanlanır. İsteğe bağlı
+`lists` (`vector`, `turkish`, `simple`; varsayılan üçü) yalnızca ölçüm içindir (`make eval-search`).
+Hata kodları: `not_authenticated` (401), `validation_error` (422), `embedding_unavailable` (502).
+İndeksleme rag-service'te değil: yükleme portal-api'de, işleme ingest-worker'da (1.3).
 
 ## agent-service (8300)
 

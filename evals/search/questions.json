@@ -1,0 +1,220 @@
+{
+ "_note": "Arama değerlendirme seti (docs/06 › Kalite ölçümü). Beklenen: dosya + başlığın son öğesi. Sorular dokümandaki kelimeleri birebir tekrar etmez: çekim, eş anlam, günlük dil.",
+ "questions": [
+  {
+   "q": "Yıllık izin kaç gün?",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 2 — Yıllık ücretli izin süreleri"
+  },
+  {
+   "q": "10 yıldır çalışıyorum, kaç gün iznim var?",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 2 — Yıllık ücretli izin süreleri"
+  },
+  {
+   "q": "izinlerimi parça parça kullanabilir miyim",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 3 — İznin bölünerek kullanılması"
+  },
+  {
+   "q": "izin isteğini ne kadar önce girmeliyim",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 4 — İzin talebi ve onay süreci"
+  },
+  {
+   "q": "düğün için kaç gün izin verilir",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 5 — Mazeret izinleri"
+  },
+  {
+   "q": "babalık izni",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 5 — Mazeret izinleri"
+  },
+  {
+   "q": "hastalandım raporu kime ve ne zaman vermeliyim",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 6 — Hastalık izni ve rapor"
+  },
+  {
+   "q": "maaşsız izin alabilir miyim",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 7 — Ücretsiz izin"
+  },
+  {
+   "q": "kullanmadığım izinler sonraki yıla geçer mi",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 8 — Kullanılmayan izinler"
+  },
+  {
+   "q": "işten ayrılınca kalan izinlerin parası ödenir mi",
+   "file": "izin-yonetmeligi.md",
+   "heading": "Madde 8 — Kullanılmayan izinler"
+  },
+  {
+   "q": "deneme süresi ne kadar",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 2 — Deneme süresi"
+  },
+  {
+   "q": "haftada kaç saat çalışıyoruz",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 3 — Çalışma süresi ve mesai"
+  },
+  {
+   "q": "fazla mesai ücreti nasıl hesaplanır",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 4 — Fazla çalışma ücreti"
+  },
+  {
+   "q": "maaşlar ayın kaçında yatıyor",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 5 — Ücret ve ödeme günü"
+  },
+  {
+   "q": "evden çalışma hakkım var mı",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 6 — Uzaktan çalışma"
+  },
+  {
+   "q": "istifa edersem ihbar süresi kaç hafta",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+  },
+  {
+   "q": "fesih bildirimi",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+  },
+  {
+   "q": "ayrıldıktan sonra rakip firmada çalışabilir miyim",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 8 — Rekabet yasağı"
+  },
+  {
+   "q": "KVKK başvurusu nereye yapılır",
+   "file": "gizlilik-politikasi.md",
+   "heading": "1. Veri sorumlusu"
+  },
+  {
+   "q": "sağlık verileri işleniyor mu",
+   "file": "gizlilik-politikasi.md",
+   "heading": "2. İşlenen kişisel veriler"
+  },
+  {
+   "q": "kamera kayıtları ne kadar süre tutuluyor",
+   "file": "gizlilik-politikasi.md",
+   "heading": "3. Verilerin saklanma süreleri"
+  },
+  {
+   "q": "veriler yurt dışına gönderiliyor mu",
+   "file": "gizlilik-politikasi.md",
+   "heading": "4. Verilerin yurt dışına aktarılması"
+  },
+  {
+   "q": "verilerimin silinmesini isteyebilir miyim",
+   "file": "gizlilik-politikasi.md",
+   "heading": "5. İlgili kişinin hakları"
+  },
+  {
+   "q": "veri sızıntısı olursa kurula kaç saatte bildirilir",
+   "file": "gizlilik-politikasi.md",
+   "heading": "6. Veri ihlali bildirimi"
+  },
+  {
+   "q": "çerez tercihlerimi nasıl değiştiririm",
+   "file": "gizlilik-politikasi.md",
+   "heading": "7. Çerezler"
+  },
+  {
+   "q": "şifre en az kaç karakter olmalı",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Parola kuralları"
+  },
+  {
+   "q": "telefonumu kaybettim iki adımlı doğrulamaya giremiyorum",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Çok faktörlü kimlik doğrulama"
+  },
+  {
+   "q": "laptopum çalındı ne yapmalıyım",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Dizüstü bilgisayarlar ve disk şifreleme"
+  },
+  {
+   "q": "bilgisayara program yükleyebilir miyim",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Yazılım kurulumu"
+  },
+  {
+   "q": "şüpheli mail geldi",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Oltalama e-postaları"
+  },
+  {
+   "q": "yedekler kaç gün saklanıyor",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Yedekleme"
+  },
+  {
+   "q": "6698 sayılı kanun",
+   "file": "gizlilik-politikasi.md",
+   "heading": "1. Veri sorumlusu"
+  },
+  {
+   "q": "kvkk@sirket.example",
+   "file": "gizlilik-politikasi.md",
+   "heading": "1. Veri sorumlusu"
+  },
+  {
+   "q": "VPN erişimi",
+   "file": "bilgi-guvenligi.md",
+   "heading": "Çok faktörlü kimlik doğrulama"
+  },
+  {
+   "q": "yüzde elli zam",
+   "file": "is-sozlesmesi.md",
+   "heading": "Madde 4 — Fazla çalışma ücreti"
+  },
+  {
+   "q": "otel gecelik ücreti sınırı",
+   "file": "seyahat-harcirah.md",
+   "heading": "Madde 3 — Konaklama"
+  },
+  {
+   "q": "hafta sonu iş seyahatine gidersem izin kazanır mıyım",
+   "file": "seyahat-harcirah.md",
+   "heading": "Madde 6 — Seyahat sırasında izin"
+  },
+  {
+   "q": "harcırah fişlerini ne zamana kadar teslim etmeliyim",
+   "file": "seyahat-harcirah.md",
+   "heading": "Madde 5 — Masraf beyanı ve geri ödeme"
+  },
+  {
+   "q": "izinsiz işe gelmezsem ne olur",
+   "file": "disiplin-yonetmeligi.md",
+   "heading": "Madde 3 — Ücret kesintisi cezası"
+  },
+  {
+   "q": "disiplin cezasına itiraz süresi",
+   "file": "disiplin-yonetmeligi.md",
+   "heading": "Madde 6 — İtiraz"
+  },
+  {
+   "q": "savunma vermek için kaç günüm var",
+   "file": "disiplin-yonetmeligi.md",
+   "heading": "Madde 5 — Savunma hakkı"
+  },
+  {
+   "q": "geç kalırsam uyarı alır mıyım",
+   "file": "disiplin-yonetmeligi.md",
+   "heading": "Madde 2 — Uyarı ve kınama"
+  },
+  {
+   "q": "yurt dışı gündelik avro",
+   "file": "seyahat-harcirah.md",
+   "heading": "Madde 2 — Gündelik tutarları"
+  }
+ ]
+}

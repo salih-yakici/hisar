@@ -329,6 +329,8 @@ services:
       MINIO_ACCESS_KEY: portal-docs
       MINIO_SECRET_KEY: ${MINIO_PORTAL_DOCS_SECRET}
       MINIO_BUCKET: ${MINIO_BUCKET}
+      RAG_SERVICE_URL: http://rag-service:8200
+      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
     networks: [default, edge]
@@ -359,6 +361,31 @@ services:
       postgres: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/health')"]
+      interval: 15s
+      start_period: 20s
+
+  # Hibrit arama (1.4). Yalnızca iç ağ: edge'de yok, ters proxy'de yolu yok; servis belirteciyle çağrılır
+  rag-service:
+    <<: *restart
+    profiles: [app]
+    image: hisar-backend:local
+    command: ["uvicorn", "rag_service.main:app", "--host", "0.0.0.0", "--port", "8200"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LITELLM_BASE_URL: http://litellm:4000
+      SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # sorgu gömmesi: yalnızca embedding modeli
+      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
+      RERANKER: ${RERANKER:-none}                        # yerelde yeniden sıralayıcı yok (docs/04)
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health')"]
       interval: 15s
       start_period: 20s
 

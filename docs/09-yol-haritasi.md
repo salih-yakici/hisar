@@ -25,7 +25,8 @@
 | 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de — **✅ 2026-10-03** (E2E konteyner yığınında 11/11; request_id ile Loki'de bulundu; arka kanal çıkışı iç ağdan çalışıyor) |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor — **✅ 2026-10-03** (konteyner yığınında E2E 13/13: yükle → ready, taranmış PDF sebepli failed, yeni sürüm, silme; çapraz kiracı API + DB testleri) |
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
-| 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor — *not:* Türkçe kökleyici tutarsız ("izin" → iz, "izinler" → izin; 1.3'te ölçüldü) → `simple` FTS sütunu da gerekir (docs/06) |
+| 1.4 | Hibrit arama + yeniden sıralama; portalda "Arama dene" | Recall@8 ölçülebiliyor — **✅ 2026-10-03** (`make eval-search`: 43 soruda Recall@8 1,00, MRR 0,92; F5 köksüz liste turkish FTS'ten iyi, docs/06 › Ölçüm sonuçları. rag-service iç ağda; portal paneli 1440×900 / 390×844, dört durum, E2E 13/13. Yeniden sıralayıcı sunucuda — 1.9) |
+|  | ↳ *Kalıplar (docs/14):* yeniden sıralayıcı stratejisi (yerelde `none`), servisler arası belirteç | |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |

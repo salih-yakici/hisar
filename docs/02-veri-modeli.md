@@ -72,6 +72,7 @@ CREATE TABLE chunks (
   embedding      vector(1024) NOT NULL,
   embedding_model text NOT NULL DEFAULT 'bge-m3',   -- geçiş için (ADR-011)
   tsv            tsvector GENERATED ALWAYS AS (to_tsvector('turkish', content)) STORED,
+  tsv_simple     tsvector GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED,  -- göç 0010
   is_active      boolean NOT NULL DEFAULT true
 );
 ```
@@ -161,6 +162,7 @@ durum oluşmaz.)*
 CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64);
 CREATE INDEX ON chunks USING gin (tsv);
+CREATE INDEX ON chunks USING gin (tsv_simple);   -- göç 0010: köksüz eşleşme (docs/06 › Arama)
 CREATE INDEX ON chunks (tenant_id, collection_id) WHERE is_active;
 CREATE INDEX ON documents (tenant_id, collection_id, status);
 ```

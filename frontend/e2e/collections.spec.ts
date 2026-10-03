@@ -51,6 +51,18 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   await expect(page.locator("li, tr").filter({ hasText: "tarama.pdf" }).filter({ visible: true })).toHaveCount(0)
   await expect(page.getByText("1 / 1 doküman hazır")).toBeVisible()
 
+  // Arama dene (1.4): klavyeyle sor, doğru madde kaynağıyla ilk sırada
+  await page.getByRole("tab", { name: "Arama dene" }).click()
+  await page.getByLabel("Bir soru sor").fill("haftalık saati aşarsam zamlı mı ödenir")
+  await page.getByLabel("Bir soru sor").press("Enter")
+  await expect(page.getByText(/parça bulundu/)).toBeVisible({ timeout: 30_000 })
+  const first = page.getByRole("region", { name: "Arama dene" }).getByRole("listitem").first()
+  await expect(first).toContainText("izin.txt")
+  await expect(first).toContainText("MADDE 8 Fazla Mesai")
+  await expect(first.locator("mark").first()).toBeVisible() // eşleşen kelime vurgulu
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "42-arama-dene")
+
   // Liste kartı
   await page.getByRole("link", { name: "Koleksiyonlar" }).first().click()
   await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible()

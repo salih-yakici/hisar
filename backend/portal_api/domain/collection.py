@@ -65,6 +65,15 @@ def can_view(principal: Principal, collection: Collection) -> bool:
     return not collection.allowed_groups or bool(set(collection.allowed_groups) & set(principal.groups))
 
 
+def search_groups(principal: Principal, collection: Collection) -> tuple[str, ...]:
+    """Aramada rag-service'e giden gruplar. owner/admin koleksiyonun tüm dokümanlarını zaten görür
+    (doküman listesi); aramada da aynısını görsün diye koleksiyonun grupları eklenir. member yalnızca kendi
+    gruplarıyla arar — asistanın ona vereceği cevabın kaynağı da bu olur."""
+    if is_manager(principal):
+        return tuple(dict.fromkeys((*principal.groups, *collection.allowed_groups)))
+    return principal.groups
+
+
 def clean_name(raw: str) -> str:
     name = " ".join(unicodedata.normalize("NFC", raw).split())
     if not 1 <= len(name) <= NAME_MAX:

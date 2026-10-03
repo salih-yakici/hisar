@@ -1,0 +1,50 @@
+"""RagServiceClient: istek biçimi, belirteç ve hata eşlemesi."""
+import json
+import uuid
+
+import httpx
+import pytest
+
+from hisar_core.errors import AppError
+from portal_api.adapters.rag_client import RagServiceClient
+
+T, C, D = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+
+def _client(handler):
+    return RagServiceClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://rag:8200/", "tok")
+
+
+async def test_sends_contract_and_token():
+    seen = {}
+
+    def handler(request):
+        seen["token"] = request.headers["x-hisar-service-token"]
+        seen["body"] = json.loads(request.content)
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"chunks": [{"content": "c", "document_id": str(D), "filename": "a.pdf",
+                                                     "heading_path": ["B"], "page_from": 1, "page_to": 2,
+                                                     "score": 0.1}]})
+
+    hits = await _client(handler).search(T, [C], "izin", ("ik",), 5)
+    assert seen["url"] == "http://rag:8200/search" and seen["token"] == "tok"
+    assert seen["body"] == {"tenant_id": str(T), "collection_ids": [str(C)], "query": "izin",
+                            "user_groups": ["ik"], "top_k": 5}
+    assert hits[0].document_id == D and hits[0].heading_path == ("B",)
+
+
+@pytest.mark.parametrize("status,code", [(422, "validation_error"), (401, "search_unavailable"),
+                                         (502, "search_unavailable")])
+async def test_error_mapping(status, code):
+    with pytest.raises(AppError) as e:
+        await _client(lambda r: httpx.Response(status, json={})).search(T, [C], "x", (), 8)
+    assert e.value.code == code
+
+
+async def test_connection_error_is_search_unavailable():
+    def handler(request):
+        raise httpx.ConnectError("yok")
+
+    with pytest.raises(AppError) as e:
+        await _client(handler).search(T, [C], "x", (), 8)
+    assert e.value.code == "search_unavailable"

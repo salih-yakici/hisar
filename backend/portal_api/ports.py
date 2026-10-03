@@ -10,6 +10,7 @@ from uuid import UUID
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
 from portal_api.domain.collection import Collection, Document
+from portal_api.domain.search import SearchHit
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from hisar_core.identity import Role
@@ -183,6 +184,15 @@ class IngestQueue(Protocol):
 
     async def positions(self, jobs: list[tuple[UUID, int]]) -> dict[tuple[UUID, int], int]:
         """Bekleyen işlerin küresel sıradaki yeri (1 = sıradaki). Yalnızca sayı döner."""
+        ...
+
+
+class SearchGateway(Protocol):
+    """rag-service (docs/03). Kiracı, koleksiyon ve grup süzgeci karşı tarafta da uygulanır."""
+
+    async def search(self, tenant_id: UUID, collection_ids: list[UUID], query: str, groups: tuple[str, ...],
+                     top_k: int) -> list[SearchHit]:
+        """Ulaşılamazsa AppError(search_unavailable)."""
         ...
 
 

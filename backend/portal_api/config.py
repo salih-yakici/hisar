@@ -30,6 +30,10 @@ class PortalSettings(CoreSettings):
     minio_bucket: str = "documents"
     minio_secure: bool = False
 
+    # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
+    rag_service_url: str = "http://localhost:8200"
+    rag_service_token: str | None = None
+
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"

@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -40,14 +40,17 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 	  -d "{\"streams\":[{\"stream\":{\"service\":\"alarm-test\",\"level\":\"error\",\"env\":\"$${HISAR_ENV:-local}\"},\"values\":[$${lines%,}]}]}" \
 	  && echo ">> 25 satır gönderildi. ~2 dk içinde ErrorLogBurst (service=alarm-test) Alertmanager'da ve e-postada (yerelde Mailpit)."
 
-up-app: ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service (1.2c) → http://portal.localhost:8088
+up-app: ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
 	$(COMPOSE) --profile app up -d --build
+
+eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerçek gömme; make up gerekir)
+	cd ../backend && uv run python ../evals/search/run_eval.py
 
 proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline karşı; 3. tur Z1)
 	@bash traefik/check-routes.sh
 
 down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
-	$(COMPOSE) --profile app stop traefik portal portal-api agent-service
+	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service ingest-worker
 
 up-all: ## Çekirdek + app + observability + monitoring + demo
 	$(COMPOSE) --profile app --profile observability --profile monitoring --profile demo up -d --build

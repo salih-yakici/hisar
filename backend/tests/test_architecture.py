@@ -39,7 +39,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"agent_service", "portal_api"} <= set(SERVICES)
+    assert {"agent_service", "portal_api", "rag_service", "ingest_worker"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -117,3 +117,10 @@ def test_ingest_settings_have_no_foreign_secrets():
 
     forbidden = _SECRETS_FORBIDDEN_IN_AGENT - {"redis_url"}          # kuyruk için gerekli (kendi ACL kullanıcısı)
     assert forbidden.isdisjoint(IngestSettings.model_fields)
+
+
+def test_rag_settings_have_no_foreign_secrets():
+    """Z4: rag-service yalnızca servis belirtecini ve gömme için sistem anahtarını taşır."""
+    from rag_service.config import RagSettings
+
+    assert _SECRETS_FORBIDDEN_IN_AGENT.isdisjoint(RagSettings.model_fields)

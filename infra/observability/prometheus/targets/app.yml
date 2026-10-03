@@ -4,5 +4,7 @@
   labels: {service: portal-api}
 - targets: ["agent-service:9464"]
   labels: {service: agent-service}
+- targets: ["rag-service:9464"]
+  labels: {service: rag-service}
 - targets: ["traefik:8082"]
   labels: {service: traefik}

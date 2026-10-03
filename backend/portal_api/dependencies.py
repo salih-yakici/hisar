@@ -8,6 +8,7 @@ from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.minio_store import MinioObjectStore
+from portal_api.adapters.rag_client import RagServiceClient
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.ports import (
     ApiKeyGateway,
@@ -17,6 +18,7 @@ from portal_api.ports import (
     LoginStateStore,
     ObjectStore,
     RateLimiter,
+    SearchGateway,
     SessionStore,
     TenantDirectory,
     TenantScope,
@@ -29,6 +31,7 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.me_service import MeService
+from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
 from portal_api.services.users_service import UsersService
@@ -169,3 +172,16 @@ def get_documents_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> DocumentsService:
     return DocumentsService(scope, store, queue, limiter)
+
+
+def get_search_gateway(request: Request) -> SearchGateway:
+    s = get_portal_settings()
+    return RagServiceClient(request.app.state.http, s.rag_service_url, s.rag_service_token or "")
+
+
+def get_search_service(
+    scope: TenantScope = Depends(get_scope),
+    gateway: SearchGateway = Depends(get_search_gateway),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> SearchService:
+    return SearchService(scope, gateway, limiter)

@@ -56,32 +56,67 @@ hangi bölümde olduğu bilinmeden yorumlanamaz.
 
 ## Arama
 
-Tek başına vektör araması yetmez. Beş adım:
+Tek başına vektör araması yetmez. Altı adım (rag-service, 1.4):
 
 ```
-1. Vektör araması    → pgvector cosine, top 50
-2. Tam metin araması → Postgres FTS (turkish), top 50
-3. Birleştirme       → RRF (reciprocal rank fusion, k=60)
-4. Yeniden sıralama  → reranker modeli, top 8
-5. Bağlam derleme    → kaynak referanslarıyla
+1. Vektör araması         → pgvector cosine, top 50 (süzgeçli HNSW: iterative_scan)
+2. Tam metin (turkish)    → Snowball kökleri, top 50
+3. Tam metin (simple, F5) → köksüz sütunda ilk 5 harf önek eşleşmesi, top 50
+4. Birleştirme            → ağırlıklı RRF (k=60; vektör 1, FTS listeleri 0,5)
+5. Yeniden sıralama       → reranker modeli, top_k (yerelde yok: RRF sırası olduğu gibi)
+6. Bağlam derleme         → kaynak referanslarıyla (1.5, agent-service)
 ```
 
-**1.3'te ölçülen Türkçe kök bulma sorunu (1.4'te çözülecek):** Postgres `turkish` (Snowball)
-kökleyicisi tutarsız: "izin" → `iz` (eki iyelik sanıyor), "izinler" → `izin`; ikisi
-eşleşmez. Bu yüzden FTS yalnız `turkish` yapılandırmasıyla kurulmaz: ikinci bir `simple`
-(köksüz) `tsvector` sütunu + iki sorgu, RRF'de ayrı liste olarak birleşir. Büyük/küçük
-harf ("İzin"/"izin") doğru katlanıyor.
+FTS sorgusunda terimler VEYA'lanır (doğal dil sorusunda tüm kelimeler geçmez), sıralamayı
+`ts_rank_cd` yapar.
 
-Dördüncü adımı atlama. Yeniden sıralayıcı cevap kalitesindeki en büyük tek
+**Türkçe kök bulma sorunu ve F5 listesi:** Postgres `turkish` (Snowball) kökleyicisi
+tutarsız: "izin" → `iz` (eki iyelik sanıyor), "izinler" → `izin`; ikisi eşleşmez. Kökleme
+kelime başına bağlamsız olduğu için köksüz tam eşleşme (`simple`) bunu çözmez — aynı yüzey
+biçimini zaten ikisi de bulur. Çözüm, Türkçe bilgi erişiminde bilinen güçlü taban çizgisi
+**F5**: sorgu kelimesinin ilk 5 harfi önek olarak aranır (`'izin':*` → "izinleri", "izinli").
+`tsv_simple` sütunu (göç 0010) bu listeye hizmet eder; 3 harften kısa kelimeler alınmaz (her
+şeyle eşleşir). Ters yön ("izinler" sorgusu, dokümanda "izin") F5'te de kaçar; onu vektör
+listesi yakalar. Büyük/küçük harf ("İzin"/"izin") doğru katlanıyor.
+
+Yeniden sıralama adımını atlama. Yeniden sıralayıcı cevap kalitesindeki en büyük tek
 iyileştirmedir ve GPU'da neredeyse bedava çalışır.
 
 ### RRF formülü
 
 ```
-score(d) = Σ 1 / (k + rank_i(d))    k = 60
+score(d) = Σ w_i / (k + rank_i(d))    k = 60, w_vektör = 1, w_FTS = FTS_WEIGHT (0,5)
 ```
 
-Her iki listedeki sıralamadan beslenir; skorları normalize etmeye gerek kalmaz.
+Listelerdeki sıralamadan beslenir; skorları normalize etmeye gerek kalmaz.
+
+### Ölçüm sonuçları (1.4, `make eval-search`)
+
+Derlem `evals/search/`: 6 Türkçe kurum dokümanı (izin, iş sözleşmesi, KVKK, bilgi güvenliği,
+seyahat, disiplin — ortak kelimeli şaşırtıcılar dahil), 42 parça, 43 soru (çekim, eş anlam,
+günlük dil ve tam terim: kanun no, e-posta, "VPN"). Yerel: bge-m3, yeniden sıralayıcı yok.
+
+| Listeler | Recall@8 | MRR |
+|---|---|---|
+| yalnız vektör | 1,00 | 0,98 |
+| yalnız turkish FTS | 0,91 | 0,64 |
+| yalnız simple F5 | 0,98 | 0,75 |
+| vektör + turkish (eşit RRF) | 1,00 | 0,90 |
+| vektör + turkish + F5, eşit ağırlık | 1,00 | 0,88 |
+| **vektör + turkish + F5, FTS 0,5 (varsayılan)** | **1,00** | **0,92** |
+
+Okuma:
+- **F5 işe yarıyor:** köksüz önek listesi tek başına turkish FTS'ten belirgin iyi (0,98 / 0,75'e
+  karşı 0,91 / 0,64) — kökleyici sorunu sayıyla görünür.
+- **Bu derlemde vektör tek başına en iyi.** bge-m3 tam terimleri bile buluyor. Eşit ağırlıklı
+  RRF zayıf FTS sıralamalarıyla doğru parçayı aşağı itiyor; FTS ağırlığı 0,5 bu kaybın yarısını
+  geri alıyor. Hibrit yine de kalır: büyük koleksiyonlarda (binlerce parça) gömmenin kaçırdığı
+  ürün kodu, sözleşme numarası, kişi adı gibi terimleri FTS yakalar; 42 parçalık sette bu
+  durum oluşmuyor. Ağırlığı 43 soruya göre daha fazla oynatmak aşırı uyum olur.
+- **Recall@8 doygun:** 42 parçada ilk 8 derlemin %19'u; ayırt eden metrik şimdilik MRR. Set,
+  ilk gerçek müşteri koleksiyonuyla (izinli, anonimleştirilmiş sorular) büyütülmeli.
+- Sunucuda (1.9) yeniden sıralayıcıyla aynı betik koşulur; reranker RRF sırasını yeniden kurar,
+  ağırlık kararı o zaman tekrar değerlendirilir.
 
 ### Filtreler
 

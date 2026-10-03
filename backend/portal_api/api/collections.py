@@ -3,11 +3,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from hisar_core.identity import Principal
-from portal_api.api.schemas import CollectionCreateIn, CollectionOut, CollectionUpdateIn
+from portal_api.api.schemas import (CollectionCreateIn, CollectionOut, CollectionUpdateIn, SearchChunkOut, SearchIn,
+                                    SearchOut)
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_collections_service
+from portal_api.dependencies import get_collections_service, get_search_service
 from portal_api.domain.collection import Collection
 from portal_api.services.collections_service import CollectionsService
+from portal_api.services.search_service import SearchService
 
 router = APIRouter(prefix="/collections")
 
@@ -44,3 +46,12 @@ async def delete(collection_id: UUID, principal: Principal = Depends(current_pri
                  svc: CollectionsService = Depends(get_collections_service)):
     await svc.delete(principal, collection_id)
     return Response(status_code=204)
+
+
+@router.post("/{collection_id}/search", response_model=SearchOut)
+async def search(collection_id: UUID, body: SearchIn, principal: Principal = Depends(current_principal),
+                 svc: SearchService = Depends(get_search_service)):
+    hits = await svc.search(principal, collection_id, body.query, body.top_k)
+    return SearchOut(chunks=[SearchChunkOut(content=h.content, document_id=h.document_id, filename=h.filename,
+                                            heading_path=list(h.heading_path), page_from=h.page_from,
+                                            page_to=h.page_to, score=h.score) for h in hits])

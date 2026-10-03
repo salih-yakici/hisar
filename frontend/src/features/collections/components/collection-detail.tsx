@@ -8,15 +8,17 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatNumber } from "@/lib/format"
 import { useCollections, useDocuments } from "../hooks/use-collections"
 import { hasActiveDocuments } from "../status"
 import { CollectionFormDialog } from "./collection-form-dialog"
 import { DeleteCollectionButton } from "./delete-collection-dialog"
 import { DocumentsTable } from "./documents-table"
+import { SearchPanel } from "./search-panel"
 import { UploadArea } from "./upload-area"
 
-/** Koleksiyon detayı: başlık, erişim grupları, yükleme ve doküman listesi (dört durum). */
+/** Koleksiyon detayı: başlık, erişim grupları; sekmeler: dokümanlar (yükleme + liste) ve arama denemesi. */
 export function CollectionDetail({ collectionId, canManage }: { collectionId: string; canManage: boolean }) {
   const collections = useCollections()
   const documents = useDocuments(collectionId)
@@ -92,23 +94,41 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
         </div>
       </div>
 
-      {canManage && <UploadArea collectionId={collectionId} />}
+      <Tabs defaultValue="documents" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="documents">Dokümanlar</TabsTrigger>
+          <TabsTrigger value="search">Arama dene</TabsTrigger>
+        </TabsList>
+        <TabsContent value="documents" className="flex flex-col gap-6">
+          {canManage && <UploadArea collectionId={collectionId} />}
 
-      {documents.isPending ? (
-        <LoadingSkeleton rows={3} />
-      ) : documents.isError ? (
-        <ErrorState error={documents.error} onRetry={() => documents.refetch()} />
-      ) : docs.length === 0 ? (
-        <EmptyState
-          description={
-            canManage
-              ? "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
-              : "Bu koleksiyonda henüz doküman yok."
-          }
-        />
-      ) : (
-        <DocumentsTable documents={docs} canManage={canManage} />
-      )}
+          {documents.isPending ? (
+            <LoadingSkeleton rows={3} />
+          ) : documents.isError ? (
+            <ErrorState error={documents.error} onRetry={() => documents.refetch()} />
+          ) : docs.length === 0 ? (
+            <EmptyState
+              description={
+                canManage
+                  ? "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
+                  : "Bu koleksiyonda henüz doküman yok."
+              }
+            />
+          ) : (
+            <DocumentsTable documents={docs} canManage={canManage} />
+          )}
+        </TabsContent>
+        <TabsContent value="search">
+          {documents.isPending ? (
+            <LoadingSkeleton rows={2} />
+          ) : (
+            <SearchPanel
+              collectionId={collectionId}
+              readyCount={documents.isSuccess ? ready : collection.ready_count}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
 
       {canManage && editing && (
         <CollectionFormDialog open={editing} onOpenChange={setEditing} collection={collection} />

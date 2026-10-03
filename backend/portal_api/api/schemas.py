@@ -105,6 +105,25 @@ class CollectionUpdateIn(BaseModel):
     allowed_groups: list[str] | None = Field(default=None, max_length=20)
 
 
+class SearchIn(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    top_k: int = Field(default=8, ge=1, le=20)
+
+
+class SearchChunkOut(BaseModel):
+    content: str
+    document_id: UUID
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+    page_to: int | None
+    score: float
+
+
+class SearchOut(BaseModel):
+    chunks: list[SearchChunkOut]
+
+
 class DocumentOut(BaseModel):
     id: UUID
     collection_id: UUID

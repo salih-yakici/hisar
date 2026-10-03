@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
+from hisar_core.embeddings import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from hisar_core.limits import Limit
 from ingest_worker.domain.chunking import Chunk
 
@@ -82,10 +83,6 @@ class ObjectStore(Protocol):
         ...
 
     async def delete(self, keys: list[str]) -> None: ...
-
-
-class EmbeddingUnavailable(Exception):
-    """Geçici: model yanıt vermedi / zaman aşımı. Yeniden denenir."""
 
 
 class Embedder(Protocol):

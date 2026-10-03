@@ -1,7 +1,14 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
-import type { Collection, CollectionCreateIn, CollectionUpdateIn, DocumentItem, DocumentUpload } from "./types"
+import type {
+  Collection,
+  CollectionCreateIn,
+  CollectionUpdateIn,
+  DocumentItem,
+  DocumentUpload,
+  SearchResult,
+} from "./types"
 
 export const collectionKeys = {
   all: ["collections"] as const,
@@ -39,3 +46,6 @@ export const uploadDocument = (vars: { collectionId: string; file: File; onProgr
   })
 
 export const deleteDocument = (id: string) => api.delete<void>(`/documents/${encodeURIComponent(id)}`)
+
+export const searchCollection = ({ collectionId, query }: { collectionId: string; query: string }) =>
+  api.post<SearchResult>(`/collections/${encodeURIComponent(collectionId)}/search`, { query })

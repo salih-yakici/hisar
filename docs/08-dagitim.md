@@ -97,6 +97,7 @@ Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-web
 |---|---|---|
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4) |
+| `rag-service` | `hisar-backend` | `uvicorn rag_service.main:app` (8200); yalnızca iç ağ, ters proxy'de yolu yok; servis belirteci |
 | `ingest-worker` | `hisar-backend` | `arq ingest_worker.main.WorkerSettings`; tek eşzamanlı iş; sağlık: `arq --check` |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
@@ -178,7 +179,8 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
-| `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker |
+| `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker, rag-service (sorgu gömmesi) |
+| `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | 1.5'te ✅ | — | rag-service |
 | `MINIO_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
 | `MINIO_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
 | `REDIS_INGEST_PASSWORD` (ACL `ingest`: yalnızca `arq:*`) | ❌ | ❌ | — | ingest-worker |
@@ -249,7 +251,7 @@ compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse'ta (ADR-005
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api, agent-service (+1.3'ten sonra rag/ingest) | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api, agent-service, rag-service (ingest-worker: kuyruk metrikleri) | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
 | Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |

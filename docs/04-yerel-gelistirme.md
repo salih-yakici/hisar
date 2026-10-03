@@ -31,7 +31,8 @@ cp .env.example .env         # düzenle
 cd infra && make init && make up && make up-obs    # obs: langfuse + clickhouse
 make up-mon                                         # izleme: prometheus, loki, alloy, alertmanager, grafana (ADR-016)
 make migrate && make ingest-key                     # bir kez: sistem indeksleme anahtarı → .env SYSTEM_INGEST_KEY
-make up-app                                         # portal, portal-api, agent-service, ingest-worker (http://portal.localhost:8088)
+make up-app                                         # portal, portal-api, agent-service, rag-service, ingest-worker (http://portal.localhost:8088)
+make eval-search                                    # arama ölçümü: Recall@8 / MRR (geçici Postgres, gerçek gömme)
 cd backend && uv sync && alembic upgrade head
 uv run uvicorn portal_api.main:app --reload --port 8100
 uv run uvicorn rag_service.main:app --reload --port 8200
@@ -87,7 +88,7 @@ kiracı şart — tek kiracıyla sızıntı hataları görünmez.
 curl http://localhost:4000/v1/models                     # strong, medium, embedding
 curl http://localhost:8100/health
 curl -X POST http://localhost:8200/search \
-  -H 'content-type: application/json' \
+  -H 'content-type: application/json' -H "x-hisar-service-token: $RAG_SERVICE_TOKEN" \
   -d '{"tenant_id":"...","collection_ids":["..."],"query":"deneme","user_groups":[]}'
 ```
 

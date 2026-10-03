@@ -186,7 +186,8 @@ class _FakeUoW:
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
-                Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20}
+                Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
+                Limit.SEARCH_PER_MINUTE: 60}
 
 
 class _FakeUsers:
@@ -570,3 +571,21 @@ class FakeIngestQueue:
     async def positions(self, jobs):
         order = [(d, v) for _, d, v in self.jobs]
         return {j: order.index(j) + 1 for j in jobs if j in order}
+
+
+class FakeSearchGateway:
+    """rag-service yerine: çağrıları kaydeder, sabit bir sonuç döner."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+        self.down = False
+
+    async def search(self, tenant_id, collection_ids, query, groups, top_k):
+        from hisar_core.errors import AppError
+        from portal_api.domain.search import SearchHit
+
+        if self.down:
+            raise AppError("search_unavailable", 502, "kapalı")
+        self.calls.append({"tenant_id": tenant_id, "collection_ids": collection_ids, "query": query,
+                           "groups": groups, "top_k": top_k})
+        return [SearchHit("Yıllık izin on dört gündür.", uuid4(), "izin.md", ("İzin", "Madde 3"), 2, 2, 0.0328)]

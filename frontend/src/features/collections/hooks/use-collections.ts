@@ -7,9 +7,15 @@ import {
   deleteCollection,
   deleteDocument,
   documentsQueryOptions,
+  searchCollection,
   updateCollection,
   uploadDocument,
 } from "../api"
+
+/** Arama denemesi önbelleğe girmez: her sorgu yeni çağrı, sonuç yalnızca panelde yaşar. */
+export function useSearchCollection() {
+  return useMutation({ mutationFn: searchCollection })
+}
 
 export function useCollections() {
   return useQuery(collectionsQueryOptions)

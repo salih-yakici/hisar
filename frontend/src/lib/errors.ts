@@ -43,6 +43,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   unsupported_document_type: "Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle.",
   document_conflict: "Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene.",
   storage_unavailable: "Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
+  search_unavailable: "Arama şu an çalışmıyor. Birkaç dakika sonra tekrar dene.",
   queue_unavailable: "İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   user_limit_reached: "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.",
   idempotency_key_reused: "Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene.",

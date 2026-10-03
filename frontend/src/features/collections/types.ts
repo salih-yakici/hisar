@@ -6,3 +6,5 @@ export type CollectionUpdateIn = components["schemas"]["CollectionUpdateIn"]
 export type DocumentItem = components["schemas"]["DocumentOut"]
 export type DocumentUpload = components["schemas"]["DocumentUploadOut"]
 export type DocumentStatus = "pending" | "processing" | "ready" | "failed"
+export type SearchResult = components["schemas"]["SearchOut"]
+export type SearchChunk = components["schemas"]["SearchChunkOut"]
