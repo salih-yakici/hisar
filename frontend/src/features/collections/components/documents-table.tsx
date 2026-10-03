@@ -1,0 +1,83 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { formatBytes, formatDateTime, formatNumber } from "@/lib/format"
+import type { DocumentItem } from "../types"
+import { DeleteDocumentButton } from "./delete-document-dialog"
+import { DocumentStatus } from "./document-status"
+
+const TYPE_LABEL: Record<string, string> = {
+  "application/pdf": "PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PPTX",
+  "text/html": "HTML",
+  "text/markdown": "MD",
+  "text/plain": "TXT",
+}
+
+const typeLabel = (mime: string) => TYPE_LABEL[mime] ?? mime
+
+/** docs/10: ad, tip, sayfa, durum, tarih. Dar ekranda kart listesi (işlem butonları görünür kalır). */
+export function DocumentsTable({ documents, canManage }: { documents: DocumentItem[]; canManage: boolean }) {
+  return (
+    <>
+      <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
+        {documents.map((d) => (
+          <li key={d.id} className="flex flex-col gap-2 p-4">
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <span className="min-w-0 break-words">{d.filename}</span>
+              {canManage && <DeleteDocumentButton document={d} />}
+            </div>
+            <DocumentStatus document={d} />
+            <span className="text-xs text-muted-foreground">
+              {typeLabel(d.mime_type)} · {formatBytes(d.size_bytes)}
+              {d.page_count != null && ` · ${formatNumber(d.page_count)} sayfa`} · {formatDateTime(d.updated_at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden rounded-lg border bg-card md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Ad</TableHead>
+              <TableHead>Tür</TableHead>
+              <TableHead className="text-right">Boyut</TableHead>
+              <TableHead className="text-right">Sayfa</TableHead>
+              <TableHead>Durum</TableHead>
+              <TableHead>Güncelleme</TableHead>
+              {canManage && (
+                <TableHead>
+                  <span className="sr-only">İşlemler</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {documents.map((d) => (
+              <TableRow key={d.id}>
+                <TableCell className="max-w-72">
+                  <span className="block truncate" title={d.filename}>
+                    {d.filename}
+                  </span>
+                  {d.version > 1 && <span className="text-xs text-muted-foreground">Sürüm {d.version}</span>}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{typeLabel(d.mime_type)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBytes(d.size_bytes)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatNumber(d.page_count)}</TableCell>
+                <TableCell className="max-w-80 whitespace-normal">
+                  <DocumentStatus document={d} />
+                </TableCell>
+                <TableCell className="text-muted-foreground">{formatDateTime(d.updated_at)}</TableCell>
+                {canManage && (
+                  <TableCell className="text-right">
+                    <DeleteDocumentButton document={d} />
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  )
+}

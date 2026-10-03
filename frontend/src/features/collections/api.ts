@@ -1,0 +1,41 @@
+import { queryOptions } from "@tanstack/react-query"
+
+import { api, apiUpload } from "@/lib/api-client"
+import type { Collection, CollectionCreateIn, CollectionUpdateIn, DocumentItem, DocumentUpload } from "./types"
+
+export const collectionKeys = {
+  all: ["collections"] as const,
+  documents: (id: string) => ["collections", id, "documents"] as const,
+}
+
+/** İşlenen doküman varken liste kendini yeniler (docs/10: durum canlı, ekran kilitlenmez). */
+export const ACTIVE_POLL_MS = 2000
+
+export const collectionsQueryOptions = queryOptions({
+  queryKey: collectionKeys.all,
+  queryFn: ({ signal }) => api.get<Collection[]>("/collections", { signal }),
+})
+
+export const documentsQueryOptions = (collectionId: string) =>
+  queryOptions({
+    queryKey: collectionKeys.documents(collectionId),
+    queryFn: ({ signal }) =>
+      api.get<DocumentItem[]>(`/collections/${encodeURIComponent(collectionId)}/documents`, { signal }),
+    refetchInterval: (query) =>
+      query.state.data?.some((d) => d.status === "pending" || d.status === "processing") ? ACTIVE_POLL_MS : false,
+    refetchIntervalInBackground: false,
+  })
+
+export const createCollection = (body: CollectionCreateIn) => api.post<Collection>("/collections", body)
+
+export const updateCollection = ({ id, body }: { id: string; body: CollectionUpdateIn }) =>
+  api.patch<Collection>(`/collections/${encodeURIComponent(id)}`, body)
+
+export const deleteCollection = (id: string) => api.delete<void>(`/collections/${encodeURIComponent(id)}`)
+
+export const uploadDocument = (vars: { collectionId: string; file: File; onProgress?: (f: number) => void }) =>
+  apiUpload<DocumentUpload>(`/collections/${encodeURIComponent(vars.collectionId)}/documents`, vars.file, {
+    onProgress: vars.onProgress,
+  })
+
+export const deleteDocument = (id: string) => api.delete<void>(`/documents/${encodeURIComponent(id)}`)

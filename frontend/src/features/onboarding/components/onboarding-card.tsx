@@ -59,6 +59,13 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
       </div>
       <div className="shrink-0">
         {step.status === "soon" && <StatusBadge tone="neutral">Yakında</StatusBadge>}
+        {step.status === "todo" && step.id === "collection" && (
+          <Button asChild size="sm" variant="outline">
+            <Link to="/koleksiyonlar" search={{ olustur: true }}>
+              Koleksiyon oluştur
+            </Link>
+          </Button>
+        )}
         {step.status === "todo" && step.id === "key" && (
           <Button asChild size="sm">
             <Link to="/anahtarlar" search={{ olustur: true }}>

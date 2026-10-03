@@ -1,0 +1,65 @@
+/** 1.3 kabul ölçütü: durum `ready` oluyor — gerçek yığında (MinIO, Arq işçisi, LiteLLM gömme). */
+import { expect, test } from "@playwright/test"
+
+import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { scannedPdfBytes } from "./fixtures.ts"
+
+const TXT =
+  "MADDE 7 Yıllık İzin\nÇalışan bir yıllık kıdemden sonra on dört gün izin kullanır.\n\n" +
+  "MADDE 8 Fazla Mesai\nHaftalık kırk beş saati aşan çalışma yüzde elli zamlı ödenir.\n"
+
+test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürüm → sil", async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const name = `E2E ${info.project.name} ${Date.now().toString(36)}`
+
+  await page.goto("/koleksiyonlar")
+  await page
+    .getByRole("button", { name: /koleksiyon(unu)? oluştur/i })
+    .first()
+    .click()
+  await page.getByLabel("Ad").fill(name)
+  await page.getByLabel("Erişim grupları").fill("IK") // tr-TR'de "ık" olmamalı
+  await page.getByRole("dialog").getByRole("button", { name: "Koleksiyon oluştur" }).click()
+  await expect(page.getByRole("heading", { name })).toBeVisible() // doğrudan detaya geçti
+  await expect(page.getByText("ik", { exact: true }).first()).toBeVisible()
+
+  const input = page.locator('input[type="file"]')
+  await input.setInputFiles([
+    { name: "izin.txt", mimeType: "text/plain", buffer: Buffer.from(TXT) },
+    { name: "tarama.pdf", mimeType: "application/pdf", buffer: scannedPdfBytes() },
+    { name: "kurulum.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
+  ])
+  await expect(page.getByText("Bu dosya türü desteklenmiyor", { exact: false })).toBeVisible() // istemcide
+
+  const row = (file: string) => page.locator("li, tr").filter({ hasText: file }).filter({ visible: true }).first()
+  await expect(row("izin.txt")).toContainText("Hazır", { timeout: 60_000 })
+  await expect(row("tarama.pdf")).toContainText("Taranmış PDF", { timeout: 60_000 })
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "40-koleksiyon-detay")
+
+  // Aynı ad → yeni sürüm
+  await input.setInputFiles([
+    { name: "izin.txt", mimeType: "text/plain", buffer: Buffer.from(TXT + "\nMADDE 9 Ek\nYeni madde.\n") },
+  ])
+  await expect(page.getByText("Yeni sürüm yüklendi.")).toBeVisible()
+  await expect(row("izin.txt")).toContainText("Hazır", { timeout: 60_000 })
+
+  // Doküman sil
+  await row("tarama.pdf").getByRole("button", { name: "tarama.pdf dokümanını sil" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Dokümanı sil" }).click()
+  await expect(page.getByText("“tarama.pdf” silindi.")).toBeVisible()
+  await expect(page.locator("li, tr").filter({ hasText: "tarama.pdf" }).filter({ visible: true })).toHaveCount(0)
+  await expect(page.getByText("1 / 1 doküman hazır")).toBeVisible()
+
+  // Liste kartı
+  await page.getByRole("link", { name: "Koleksiyonlar" }).first().click()
+  await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible()
+  await snap(page, info, "41-koleksiyonlar")
+
+  // Koleksiyonu sil
+  await page.getByRole("link", { name: new RegExp(name) }).click()
+  await page.getByRole("button", { name: "Sil", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Koleksiyonu sil" }).click()
+  await expect(page).toHaveURL(/\/koleksiyonlar$/)
+  await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveCount(0)
+})

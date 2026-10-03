@@ -26,7 +26,7 @@ describe("OnboardingCard", () => {
     renderCard({ keyCount: 0 })
     const link = await screen.findByRole("link", { name: "Anahtar oluştur" })
     expect(link).toHaveAttribute("href", "/anahtarlar?olustur=true")
-    expect(screen.getAllByText("Yakında")).toHaveLength(2)
+    expect(screen.getAllByText("Yakında")).toHaveLength(2) // collectionCount verilmedi
     expect(screen.getByText(/0\/3 tamamlandı/)).toBeInTheDocument()
   })
 
@@ -51,5 +51,19 @@ describe("OnboardingCard", () => {
 
     renderCard({ keyCount: 0 }, "t2")
     expect(await screen.findByText("Başlarken")).toBeInTheDocument()
+  })
+})
+
+describe("OnboardingCard 1.3", () => {
+  it("koleksiyon verisi gelince 2. adım çalışır; eylemi oluşturmaya götürür", async () => {
+    renderCard({ keyCount: 1, collectionCount: 0 })
+    const link = await screen.findByRole("link", { name: "Koleksiyon oluştur" })
+    expect(link).toHaveAttribute("href", "/koleksiyonlar?olustur=true")
+    expect(screen.getAllByText("Yakında")).toHaveLength(1)
+  })
+
+  it("hazır dokümanlı koleksiyon varsa 2/3", async () => {
+    renderCard({ keyCount: 1, collectionCount: 1 })
+    expect(await screen.findByText(/2\/3 tamamlandı/)).toBeInTheDocument()
   })
 })

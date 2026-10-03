@@ -1,0 +1,26 @@
+import { z } from "zod"
+
+import { groupsField } from "@/lib/groups"
+
+/** Backend CollectionCreateIn ile hizalı (ad 1–80, açıklama ≤ 500, gruplar kullanıcılarla aynı kural). */
+export const collectionSchema = z.object({
+  name: z.string().trim().min(1, "Koleksiyona bir ad ver.").max(80, "En fazla 80 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(500, "En fazla 500 karakter.")
+    .transform((v) => v || null),
+  allowed_groups: groupsField,
+})
+
+export type CollectionFormInput = z.input<typeof collectionSchema>
+export type CollectionFormValues = z.output<typeof collectionSchema>
+
+/** İstemci ön denetimi (sunucu yine denetler): yalnızca kullanıcıya hızlı geri bildirim. */
+export const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".xlsx", ".pptx", ".html", ".htm", ".md", ".markdown", ".txt"]
+export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.join(",")
+
+export function isAcceptedFile(name: string): boolean {
+  const lower = name.toLowerCase()
+  return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext))
+}

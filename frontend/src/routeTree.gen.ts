@@ -14,6 +14,8 @@ import { Route as BaslangicRouteImport } from './routes/baslangic'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
+import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
+import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -39,18 +41,33 @@ const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
   path: '/kullanicilar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppKoleksiyonlarIndexRoute = AppKoleksiyonlarIndexRouteImport.update({
+  id: '/koleksiyonlar/',
+  path: '/koleksiyonlar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKoleksiyonlarCollectionIdRoute =
+  AppKoleksiyonlarCollectionIdRouteImport.update({
+    id: '/koleksiyonlar/$collectionId',
+    path: '/koleksiyonlar/$collectionId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/baslangic': typeof BaslangicRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRoutesByTo {
   '/baslangic': typeof BaslangicRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/': typeof AppIndexRoute
+  '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +76,26 @@ export interface FileRoutesById {
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/baslangic' | '/anahtarlar' | '/kullanicilar'
+  fullPaths:
+    | '/'
+    | '/baslangic'
+    | '/anahtarlar'
+    | '/kullanicilar'
+    | '/koleksiyonlar/$collectionId'
+    | '/koleksiyonlar/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/baslangic' | '/anahtarlar' | '/kullanicilar' | '/'
+  to:
+    | '/baslangic'
+    | '/anahtarlar'
+    | '/kullanicilar'
+    | '/'
+    | '/koleksiyonlar/$collectionId'
+    | '/koleksiyonlar'
   id:
     | '__root__'
     | '/_app'
@@ -72,6 +103,8 @@ export interface FileRouteTypes {
     | '/_app/anahtarlar'
     | '/_app/kullanicilar'
     | '/_app/'
+    | '/_app/koleksiyonlar/$collectionId'
+    | '/_app/koleksiyonlar/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -116,6 +149,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKullanicilarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/koleksiyonlar/': {
+      id: '/_app/koleksiyonlar/'
+      path: '/koleksiyonlar'
+      fullPath: '/koleksiyonlar/'
+      preLoaderRoute: typeof AppKoleksiyonlarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/koleksiyonlar/$collectionId': {
+      id: '/_app/koleksiyonlar/$collectionId'
+      path: '/koleksiyonlar/$collectionId'
+      fullPath: '/koleksiyonlar/$collectionId'
+      preLoaderRoute: typeof AppKoleksiyonlarCollectionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -123,12 +170,16 @@ interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
+  AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
   AppIndexRoute: AppIndexRoute,
+  AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
+  AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

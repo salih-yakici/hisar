@@ -60,3 +60,50 @@ export const api = {
   patch: <T>(path: string, body?: unknown, o?: RequestOptions) => apiRequest<T>("PATCH", path, { ...o, body }),
   delete: <T>(path: string, o?: RequestOptions) => apiRequest<T>("DELETE", path, o),
 }
+
+/**
+ * Çok parçalı dosya yükleme, ilerleme bildirimiyle (fetch yükleme ilerlemesi vermez → XHR).
+ * apiRequest ile aynı kurallar: CSRF başlığı, aynı köken çerezi, hata → ApiError.
+ */
+export function apiUpload<T>(
+  path: string,
+  file: File,
+  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal; headers?: Record<string, string> } = {}
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", `${API_BASE}${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader("X-Hisar-CSRF", "1")
+    xhr.setRequestHeader("Accept", "application/json")
+    for (const [name, value] of Object.entries(options.headers ?? {})) xhr.setRequestHeader(name, value)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) options.onProgress?.(e.loaded / e.total)
+    }
+    xhr.onerror = () => reject(new ApiError(0, "network_error", null))
+    xhr.onabort = () => reject(new DOMException("Yükleme iptal edildi", "AbortError"))
+    xhr.onload = () => {
+      let payload: unknown
+      try {
+        payload = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        payload = null
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(payload as T)
+      const body = payload as Partial<ApiErrorBody> | null
+      const fallback = xhr.status >= 502 && xhr.status <= 504 ? "service_unavailable" : "unexpected_error"
+      reject(
+        new ApiError(
+          xhr.status,
+          body?.error?.code ?? fallback,
+          body?.error?.request_id ?? null,
+          body?.error?.details ?? []
+        )
+      )
+    }
+    options.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
+    const form = new FormData()
+    form.append("file", file, file.name)
+    xhr.send(form)
+  })
+}

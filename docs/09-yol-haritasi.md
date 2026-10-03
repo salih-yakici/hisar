@@ -23,7 +23,7 @@
 | 1.2 | Portal: kabuk, giriş/başvuru yönlendirmesi, anahtarlar, kullanıcılar, onboarding 1. adım | Uçtan uca: kayıt → onay → giriş → anahtar → davet, iki ekran boyutunda — **✅ 2026-10-03** (Playwright, gerçek yığın, 11 test; açık arayüz maddeleri aşağıda) |
 | 1.2b | Gözlemlenebilirlik: yapılandırılmış log, Prometheus + Loki + Grafana, alarmlar (ADR-016) | Bir `request_id` ile isteğin logları tek sorguda; test alarmı e-postayla gelir; her alarm kuralı `promtool` testinden geçer; müşteri kullanıcısı Grafana'ya giremez — **✅ 2026-10-03** (alarmlar e-postayla geldi, 11 metrik kuralı promtool testli, müşteri Grafana'dan reddedildi; request_id araması panoda doğrulandı, uygulama logunun Loki'ye akışı 1.2c'de) |
 | 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de — **✅ 2026-10-03** (E2E konteyner yığınında 11/11; request_id ile Loki'de bulundu; arka kanal çıkışı iç ağdan çalışıyor) |
-| 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
+| 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor — **✅ 2026-10-03** (konteyner yığınında E2E 13/13: yükle → ready, taranmış PDF sebepli failed, yeni sürüm, silme; çapraz kiracı API + DB testleri) |
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor — *not:* Türkçe kökleyici tutarsız ("izin" → iz, "izinler" → izin; 1.3'te ölçüldü) → `simple` FTS sütunu da gerekir (docs/06) |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |

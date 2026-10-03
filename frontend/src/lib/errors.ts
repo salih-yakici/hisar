@@ -66,6 +66,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   internal_error: "Beklenmeyen bir hata oluştu. Tekrar dene; sürerse istek kimliğiyle destekle iletişime geç.",
 }
 
+/** Koddan Türkçe mesaj (ör. doküman hata kodu `documents.error`); bilinmeyen kod genel mesaj. */
+export function messageForCode(code: string): string {
+  return ERROR_MESSAGES[code] ?? ERROR_MESSAGES.unexpected_error
+}
+
 export function errorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : "unexpected_error"
   return ERROR_MESSAGES[code] ?? ERROR_MESSAGES.unexpected_error

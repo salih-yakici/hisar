@@ -99,6 +99,12 @@ Başarısız dokümanda hata sebebi görünür olmalı — "işlenemedi" yetmez.
 
 Erişim grupları buradan yönetilir. Boş liste = kiracıdaki herkes.
 
+Uygulama (1.3): `/koleksiyonlar` kart ızgarası, `/koleksiyonlar/$id` detay. Yükleme
+sürükle-bırak + dosya seç, birden çok dosya **sırayla** (ilerleme çubuğu; desteklenmeyen tür
+istemcide reddedilir, sunucu yine denetler). İşlenen doküman varken liste 2 sn'de bir yenilenir;
+`pending` iken sıradaki yer, `failed` iken Türkçe sebep (`lib/errors.ts`, doküman hata kodları).
+Dar ekranda tablo yerine kart listesi. Onboarding 2. adımı: hazır dokümanı olan koleksiyon.
+
 ### Katalog
 Şablon kartları: ad, açıklama, hangi doküman tipi için, örnek sorular,
 **doğrulanmış rozeti**. Kart üstünde "Kullan" ve "Önizle".

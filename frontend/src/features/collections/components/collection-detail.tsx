@@ -1,0 +1,118 @@
+import { useState } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { ArrowLeftIcon } from "lucide-react"
+
+import { EmptyState } from "@/components/shared/empty-state"
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { PageHeader } from "@/components/shared/page-header"
+import { StatusBadge } from "@/components/shared/status-badge"
+import { Button } from "@/components/ui/button"
+import { formatNumber } from "@/lib/format"
+import { useCollections, useDocuments } from "../hooks/use-collections"
+import { hasActiveDocuments } from "../status"
+import { CollectionFormDialog } from "./collection-form-dialog"
+import { DeleteCollectionButton } from "./delete-collection-dialog"
+import { DocumentsTable } from "./documents-table"
+import { UploadArea } from "./upload-area"
+
+/** Koleksiyon detayı: başlık, erişim grupları, yükleme ve doküman listesi (dört durum). */
+export function CollectionDetail({ collectionId, canManage }: { collectionId: string; canManage: boolean }) {
+  const collections = useCollections()
+  const documents = useDocuments(collectionId)
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+
+  const back = (
+    <Link
+      to="/koleksiyonlar"
+      className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+    >
+      <ArrowLeftIcon aria-hidden className="size-3.5" /> Koleksiyonlar
+    </Link>
+  )
+  if (collections.isPending) return <LoadingSkeleton rows={4} />
+  if (collections.isError) return <ErrorState error={collections.error} onRetry={() => collections.refetch()} />
+  const collection = collections.data.find((c) => c.id === collectionId)
+  if (!collection) {
+    return (
+      <div className="flex flex-col gap-4">
+        {back}
+        <EmptyState
+          description="Bu koleksiyon bulunamadı: silinmiş ya da erişimin yok."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/koleksiyonlar">Koleksiyonlara dön</Link>
+            </Button>
+          }
+        />
+      </div>
+    )
+  }
+
+  const docs = documents.data ?? []
+  const ready = docs.filter((d) => d.status === "ready").length
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        {back}
+        <PageHeader
+          title={collection.name}
+          description={collection.description ?? undefined}
+          actions={
+            canManage ? (
+              <>
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  Düzenle
+                </Button>
+                <DeleteCollectionButton collection={collection} onDeleted={() => navigate({ to: "/koleksiyonlar" })} />
+              </>
+            ) : undefined
+          }
+        />
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+          <span>Erişim:</span>
+          {collection.allowed_groups.length ? (
+            collection.allowed_groups.map((g) => (
+              <StatusBadge key={g} tone="neutral">
+                <span className="font-mono" translate="no">
+                  {g}
+                </span>
+              </StatusBadge>
+            ))
+          ) : (
+            <StatusBadge tone="neutral">Kurumdaki herkes</StatusBadge>
+          )}
+          {documents.isSuccess && (
+            <span className="ml-auto tabular-nums" aria-live="polite">
+              {formatNumber(ready)} / {formatNumber(docs.length)} doküman hazır
+              {hasActiveDocuments(docs) && " · işleniyor"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {canManage && <UploadArea collectionId={collectionId} />}
+
+      {documents.isPending ? (
+        <LoadingSkeleton rows={3} />
+      ) : documents.isError ? (
+        <ErrorState error={documents.error} onRetry={() => documents.refetch()} />
+      ) : docs.length === 0 ? (
+        <EmptyState
+          description={
+            canManage
+              ? "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
+              : "Bu koleksiyonda henüz doküman yok."
+          }
+        />
+      ) : (
+        <DocumentsTable documents={docs} canManage={canManage} />
+      )}
+
+      {canManage && editing && (
+        <CollectionFormDialog open={editing} onOpenChange={setEditing} collection={collection} />
+      )}
+    </div>
+  )
+}
