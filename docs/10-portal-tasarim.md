@@ -76,6 +76,11 @@ sayfaları `ui_locales=tr` ile Türkçe açılır.
 asistan var mı. 1.2'de 1. adım çalışır; 2. ve 3. adım arka uçları (1.3, 1.6)
 gelene kadar görünür ama devre dışıdır.
 
+Uygulama (1.2): Genel bakışın üstünde "Başlarken" kartı, yalnızca owner/admin görür.
+Adımlar `features/onboarding/steps.ts` saf fonksiyonundan; 1. adım
+`/anahtarlar?olustur=true` ile oluşturma diyaloğunu açar. "Kılavuzu gizle" tarayıcıya
+özgü bir kolaylıktır (localStorage, kiracı başına), ilerleme değildir.
+
 ### API anahtarları
 Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
 (1.2'de son kullanım yok, bütçe toplamdır — bkz. docs/09 › Açık arayüz maddeleri.)

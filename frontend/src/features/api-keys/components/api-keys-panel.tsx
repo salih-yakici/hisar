@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -9,9 +9,23 @@ import { CreateKeyDialog } from "./create-key-dialog"
 import { KeysTable } from "./keys-table"
 
 /** Veri bağlayan bileşen: dört durum paylaşılan bileşenlerle (docs/14 frontend kural 3). */
-export function ApiKeysPanel({ canManage }: { canManage: boolean }) {
+export function ApiKeysPanel({
+  canManage,
+  openCreate = false,
+  onCreateOpened,
+}: {
+  canManage: boolean
+  /** Diyalog açık başlasın (onboarding bağlantısı) */
+  openCreate?: boolean
+  onCreateOpened?: () => void
+}) {
   const keys = useApiKeys()
-  const [dialog, setDialog] = useState({ open: false, session: 0 })
+  const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
+  useEffect(() => {
+    if (openCreate) onCreateOpened?.()
+    // yalnızca ilk çizimde
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const openDialog = () => setDialog((d) => ({ open: true, session: d.session + 1 }))
 
