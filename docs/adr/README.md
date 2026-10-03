@@ -497,3 +497,33 @@ ayrı ve ağsız konteynerde ya da bu bağlamalar kaldırılır, Alloy root olma
 **Geri dönüş koşulu.** Loki + Prometheus sunucuda 2 GB belleği veya log hacmi günde
 20 GB'ı aşarsa VictoriaLogs/VictoriaMetrics değerlendirilir (Grafana ve Alertmanager
 kalır).
+
+---
+
+## ADR-017 — Doküman ayrıştırma: hafif kütüphaneler + kayıt defteri, OCR sonra
+
+**Sorun.** docs/06 Docling/Unstructured diyor; ikisi de ağır (torch/transformers,
+imaj +2–3 GB, CPU'da sayfa başına saniyeler, model ağırlıklarını ilk açılışta internetten
+indirir — veri binadan çıkmasa da bağımlılık dışarıya bağlanır). Pilot ölçeğinde ve tek
+eşzamanlı indeksleme işiyle (docs/11) bu maliyetin karşılığı henüz ölçülmedi.
+
+**Karar.**
+1. **Kayıt defteri (Strategy, docs/14):** `tür → ayrıştırıcı`. Her ayrıştırıcı aynı çıktıyı
+   üretir: blok listesi (`başlık(seviye) | paragraf | tablo`, sayfa numarasıyla).
+2. Başlangıç seti: **pdfplumber** (PDF metin + tablo), **python-docx** (DOCX; başlık stilleri
+   → hiyerarşi), **openpyxl** (XLSX; sayfa = başlık, satırlar tablo), **python-pptx** (PPTX;
+   slayt başlığı = başlık), HTML/MD/TXT standart kütüphaneyle.
+3. **Tür tespiti** uzantı + içerik imzası (PDF `%PDF`, OOXML zip içi `[Content_Types].xml`
+   ve kök klasör); tarayıcının MIME türüne güvenilmez.
+4. **Taranmış PDF:** metin katmanı yoksa doküman `failed`, sebep `scanned_pdf` — kullanıcı
+   neden olduğunu görür (docs/10). OCR (Tesseract, `tur`) ayrı adım.
+5. **Token tahmini:** tokenizer dosyası indirmek dışarı bağlantı gerektirdiği için parça
+   boyutu Türkçe için kalibre edilmiş karakter tahminiyle (≈ 3,5 karakter/token) hesaplanır;
+   bge-m3'ün 8192 token penceresi 800 token hedefinin çok üstünde, kesilme riski yok.
+
+**Reddedilenler.** Docling ve Unstructured şimdilik (yukarıdaki maliyet). Kendi PDF
+ayrıştırıcısı yazmak.
+
+**Geri dönüş koşulu.** 1.4'teki değerlendirme setinde Recall@8 tablo ağırlıklı
+dokümanlarda hedefin altında kalırsa Docling kayıt defterine **yeni bir kayıt** olarak
+eklenir (ör. yalnızca PDF için); çağıran kod değişmez. Taranmış doküman talebi gelince OCR.

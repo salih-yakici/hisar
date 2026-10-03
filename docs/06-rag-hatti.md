@@ -11,12 +11,14 @@ Senkron yapma. 200 sayfalık PDF dakikalar sürer; istek zaman aşımına uğrar
 
 ## Ayrıştırma
 
-| Format | Araç |
+| Format | Araç (ADR-017) |
 |---|---|
-| PDF (metin) | Docling veya Unstructured |
-| PDF (taranmış) | OCR → Tesseract (`tur` dil paketi) |
-| DOCX, PPTX, XLSX | Unstructured |
-| HTML, MD, TXT | Doğrudan |
+| PDF (metin) | pdfplumber — metin + tablo |
+| PDF (taranmış) | Şimdilik `failed: scanned_pdf`; OCR (Tesseract, `tur`) sonraki adım |
+| DOCX, PPTX, XLSX | python-docx, python-pptx, openpyxl |
+| HTML, MD, TXT | Standart kütüphane |
+
+Kayıt defteri: yeni ayrıştırıcı = yeni kayıt (ör. Recall@8 gerektirirse Docling).
 
 Tablo yapısını koruyan bir ayrıştırıcı seç. Sözleşme ve İK dokümanlarında bilginin
 önemli kısmı tablolarda; düz metne çevrilirse satır-sütun ilişkisi kaybolur.

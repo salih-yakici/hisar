@@ -122,3 +122,14 @@ Bütçe aşımında LiteLLM 429 döner. Portal bunu anlamlı mesaja çevirmeli.
 
 LiteLLM `/metrics` uç noktasından Prometheus formatında metrik yayınlar.
 Takip edilecekler: istek sayısı, hata oranı, p95 gecikme, anahtar başına harcama.
+
+## Sistem indeksleme anahtarı (ADR-009 istisnası, 1.3)
+
+ingest-worker gömme çağrılarını müşteri anahtarıyla değil `SYSTEM_INGEST_KEY` ile yapar:
+indeksleme platform maliyetidir, müşteri bütçesinden düşmez. Anahtar:
+
+- yalnızca `embedding` modeline izinli, takıma bağlı değil, `key_alias = system/ingest`
+- her çağrıda `metadata.tenant_id` (maliyet atfı), `metadata.document_id`
+- operatör aracıyla bir kez üretilir: `make ingest-key` → değer yalnızca bir kez yazdırılır,
+  `.env`'e `SYSTEM_INGEST_KEY` olarak girer; yalnızca ingest-worker'a verilir (Z4)
+- müşteri anahtar listesinde görünmez (takım filtresi)

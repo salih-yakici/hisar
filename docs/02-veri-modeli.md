@@ -78,6 +78,18 @@ CREATE TABLE chunks (
 
 `heading_path` kritik: "madde 7.3 hangi bölümde" bilgisi cevabın doğruluğunu belirler.
 
+**Göç 0008 (1.3) ekleri:**
+
+| Tablo | Ek | Neden |
+|---|---|---|
+| `collections` | `updated_at`; `UNIQUE (tenant_id, name)`; `UNIQUE (tenant_id, id)` | ad benzersiz; bileşik FK hedefi |
+| `documents` | `size_bytes bigint`, `sha256 text`, `uploaded_by uuid`, `attempts int`, `processing_started_at`, `updated_at`; `UNIQUE (tenant_id, collection_id, filename)`; `UNIQUE (tenant_id, id)`; FK `(tenant_id, collection_id) → collections(tenant_id, id)` | sürüm = aynı ad; değişmemiş içerik tespiti; süpürücü (takılı `processing`) |
+| `chunks` | FK `(tenant_id, document_id) → documents(tenant_id, id)`, `(tenant_id, collection_id) → collections(tenant_id, id)` | **çapraz kiracı bağı veritabanında imkânsız**: FK denetimi RLS'i atlar; tek sütunlu FK başka kiracının koleksiyonunu kabul ederdi |
+
+MinIO nesne anahtarı: `t/<tenant_id>/c/<collection_id>/d/<document_id>/v<version>` (dosya adı
+anahtarda yok — kullanıcı girdisi yol olmasın). Eski sürümün nesnesi yeni sürüm `ready`
+olunca silinir.
+
 Parola tutulmaz — kimlik Keycloak'ta (ADR-013). `users.role` ve `users.groups`
 doğruluk kaynağıdır; Keycloak yalnızca kimliği doğrular (ADR-014 notu).
 
@@ -304,10 +316,11 @@ değişmezlik garantisi yoktur. Müşteriye gösterilecek denetim izi burada tut
 ## Silme davranışı
 
 Müşteri doküman silerse:
-1. `chunks` satırları **hemen** silinir (indeksten çıkar)
-2. MinIO nesnesi silinir
-3. `documents` satırı silinir
-4. `audit_log`'a silme kaydı düşer
+1. `chunks` ve `documents` satırları aynı işlemde **hemen** silinir (indeksten çıkar)
+2. `audit_log`'a silme kaydı düşer (aynı işlem)
+3. MinIO nesneleri (tüm sürümler, `t/<t>/c/<c>/d/<d>/` öneki) işlem sonrası silinir;
+   başarısız olursa **süpürücü** (ingest-worker'da periyodik iş) DB'de karşılığı olmayan
+   önekleri toplar. İşlenmekte olan dokümanın işi, satır yoksa sessizce biter.
 
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.

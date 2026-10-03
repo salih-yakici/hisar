@@ -131,17 +131,61 @@ DELETE /api-keys/{id}                        (admin)
   başarı dönmek — ADR-015'in "bir kişi tek kiracıda" kuralını kullanıcıya açıklayamaz;
   davet eden neden kişinin gelmediğini bilemez. Toplu tarama günlük sınırla pratik değil.
 
-### Devamı (1.3+)
+### Koleksiyonlar ve dokümanlar (1.3)
 
 ```
-GET    /collections
-POST   /collections                     → {name, description, allowed_groups}
-DELETE /collections/{id}
+GET    /collections                      → [{id, name, description, allowed_groups, document_count,
+                                              ready_count, total_bytes, created_at, updated_at}]
+POST   /collections   {name, description?, allowed_groups?}      (admin) → 201
+PATCH  /collections/{id} {name?, description?, allowed_groups?}  (admin) → 200
+DELETE /collections/{id}                                          (admin) → 204
 
-POST   /collections/{id}/documents      → multipart upload → {document_id, status}
-GET    /collections/{id}/documents      → liste + durum
-DELETE /documents/{id}
+GET    /collections/{id}/documents       → [{id, filename, mime_type, size_bytes, version, status,
+                                              error, page_count, chunk_count, queue_position,
+                                              created_at, updated_at}]
+POST   /collections/{id}/documents       (admin) multipart `file` → 202 {document, replaced, unchanged}
+DELETE /documents/{id}                   (admin) → 204
+```
 
+- **Görünürlük:** owner/admin kiracının tüm koleksiyonlarını görür; member yalnızca
+  `allowed_groups` boş olanları veya grubu kesişenleri. Görmediği koleksiyon → 404.
+- **Ad:** 1–80 karakter, kiracıda benzersiz (`collection_name_taken`); açıklama ≤ 500;
+  `allowed_groups` kullanıcı gruplarıyla aynı kural (≤ 20, `^[a-z0-9][a-z0-9_-]{0,40}$`).
+  Gruplar değişince koleksiyonun tüm parçalarının `acl_groups`'u aynı işlemde güncellenir.
+- **Kısıtlar (docs/11):** `collections_per_tenant` (`collection_limit_reached`),
+  `documents_per_collection` (`document_limit_reached`), `document_max_bytes`
+  (`document_too_large`, 413 — gövde okunurken sınır aşılınca kesilir, tamamı belleğe
+  alınmaz), `upload_per_hour` (`rate_limited`). `chunks_per_tenant` işçide denetlenir
+  (doküman `failed`, sebep `chunk_limit_reached`).
+- **Tür:** uzantı **ve** içerik imzası birlikte (`unsupported_document_type`, 415):
+  PDF, DOCX, XLSX, PPTX, HTML, MD, TXT (ADR-017). Tarayıcının bildirdiği MIME türüne güvenilmez.
+- **Sürüm:** koleksiyonda aynı adlı doküman varsa yeni sürüm olur (`version+1`,
+  `replaced: true`); eski parçalar yeni sürüm `ready` olana kadar aranabilir kalır
+  (docs/02 › Sürüm davranışı). İçerik aynıysa (sha256) yeni sürüm açılmaz: `unchanged: true`, 200.
+- **Idempotency:** `Idempotency-Key` desteklenir (aynı anahtar + aynı içerik özeti → ilk
+  yanıt; farklı içerik → `idempotency_key_reused`).
+- **Durum:** `pending` → `processing` → `ready` | `failed`. `failed` olunca `error`
+  aşağıdaki doküman hata kodlarından biridir; portal Türkçesini gösterir ("işlenemedi" yetmez,
+  docs/10). `queue_position`: `pending` iken küresel sıradaki yeri (1 = sıradaki), aksi halde null
+  — yalnızca sayı; başka kiracının dokümanına dair bilgi taşımaz.
+- **Silme:** parçalar ve doküman satırı aynı işlemde **hemen** silinir (aramadan çıkar);
+  MinIO nesneleri ardından silinir, başarısız olursa süpürücü toplar (docs/02 › Silme davranışı).
+  Koleksiyon silme tüm dokümanlarıyla aynı kural.
+
+**Doküman hata kodları** (`documents.error`, `status = failed`):
+
+| Kod | Ne zaman |
+|---|---|
+| `scanned_pdf` | PDF'te metin katmanı yok (taranmış); OCR henüz yok (ADR-017) |
+| `encrypted_document` | Parolalı / şifreli dosya |
+| `empty_document` | Ayrıştırma sonrası metin yok |
+| `parse_failed` | Dosya bozuk veya biçim okunamadı |
+| `chunk_limit_reached` | Kiracının `chunks_per_tenant` sınırı doluyor |
+| `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
+
+### Devamı (1.4+)
+
+```
 GET    /usage?from=&to=&group_by=       → LiteLLM spend verisinden
 GET    /catalog/assistants              → katalog şablonları
 POST   /assistants                      → {from_template?, definition}
@@ -172,8 +216,14 @@ PUT    /assistants/{id}
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
+| `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
+| `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
+| `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
+| `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
+| `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
+| `storage_unavailable` | 502 | MinIO'ya ulaşılamıyor |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
-| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet) |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
