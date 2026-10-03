@@ -118,7 +118,8 @@ Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt 
 |---|---|---|
 | `portal.*/api/…` | portal-api (`/api` öneki silinir) | **İzin listesi** (3. tur Z1): yalnızca sözleşmedeki uçlar; `/api` altındaki geri kalan her şey 403 (backchannel, metrics, docs dahil) |
 | `portal.*/*` | portal (statik) | |
-| `api.*` | litellm | Yalnızca `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
+| `api.*` | agent-service | Yalnızca `/v1/chat/completions`: `assistant:<slug>` ajanı çalıştırır, düz model adı müşterinin anahtarıyla LiteLLM'e aktarılır (tek adres, tek anahtar) |
+| `api.*` | litellm | Yalnızca `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
 
 Kodlanmış yol karakterleri (`%2F`, `%00`, `%3B`…) giriş noktasında 400. İkinci hat uygulamada:
 konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapalı (`EXPOSE_API_DOCS=false`).

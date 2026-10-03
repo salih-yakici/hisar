@@ -22,9 +22,9 @@ DOC = uuid.uuid4()
 
 @pytest.fixture(autouse=True)
 def no_prefetch(monkeypatch):
-    """Döngü mekaniği testleri ön aramasız varyantla; ön arama ayrı testte."""
+    """Döngü mekaniği testleri ön aramasız ve kaynak korumasız varyantla; ikisi ayrı testlerde."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani",
-                        replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False))
+                        replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False, require_sources=False))
 
 
 def tool_call(name, args, cid="c1"):
@@ -206,3 +206,32 @@ async def test_prefetch_search_grounds_model_before_first_call(monkeypatch):
     assert search.calls[0][2] == "Yıllık izin kaç gün?"
     assert out.body["metadata"]["steps"][0]["tool"] == "search_documents"
     assert out.body["metadata"]["sources"][0]["n"] == 1
+
+
+class EmptySearch(Search):
+    async def search(self, caller, collection_ids, query, top_k):
+        self.calls.append((caller.key, collection_ids, query, top_k))
+        return []
+
+
+async def test_ungrounded_answer_is_replaced(monkeypatch):
+    """Arama boş döndü ama model genel bilgiden cevap uydurdu: kullanıcıya sabit "bulunamadı" gider."""
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    model = ScriptedModel(answer("Genellikle 20-30 gündür [1]."))
+    out = await runner(model, search=EmptySearch()).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
+    assert out.body["metadata"]["sources"] == []
+
+
+async def test_no_accessible_collection_explains_why(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    out = await runner(ScriptedModel(answer("uydurma"))).handle(
+        CALLER, body(metadata={"collection_ids": [str(uuid.uuid4())]}))
+    assert out.body["choices"][0]["message"]["content"] == assistants.NO_COLLECTIONS_ANSWER
+
+
+async def test_calculate_only_answer_is_kept(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    model = ScriptedModel(tool_call("calculate", {"expression": "45*1.5"}), answer("67.5 saat."))
+    out = await runner(model, search=EmptySearch()).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == "67.5 saat."

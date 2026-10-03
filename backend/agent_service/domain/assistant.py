@@ -18,6 +18,21 @@ class AssistantDefinition:
     # Döngüden önce kullanıcının sorusuyla arama yapılır ve sonuç modele hazır verilir. Küçük modeller
     # talimata rağmen aramadan "bilgiden" cevap uydurur (1.5'te yerel 14B'de ölçüldü, docs/07).
     prefetch_search: bool = True
+    # Hiç kaynak bulunmadıysa modelin metni yerine sabit "bulunamadı" cevabı (docs/07 › Kaynaksız cevap).
+    # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
+    require_sources: bool = True
+
+
+NO_COLLECTIONS_ANSWER = (
+    "Erişebildiğim bir doküman koleksiyonu yok, bu yüzden cevap veremiyorum. API anahtarıyla gelen "
+    "istekler yalnızca erişim grubu olmayan koleksiyonlarda arar."
+)
+NOT_FOUND_ANSWER = (
+    "Dokümanlarda bu soruya cevap bulamadım. Soruyu farklı kelimelerle sormayı deneyebilir ya da ilgili "
+    "dokümanın koleksiyona yüklendiğini kontrol edebilirsin."
+)
+# Kaynak üretmeden de dayanaklı cevap verebilen araçlar: başarılıysa koruma devreye girmez
+GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate")
 
 
 DOCUMENT_ASSISTANT = AssistantDefinition(

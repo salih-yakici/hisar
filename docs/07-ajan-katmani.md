@@ -23,6 +23,12 @@ LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING=false`): veri yurt dış�
 tarafından yapılır ve sonuç modele bir araç çağrısı gibi verilir; model ek arama yapabilir.
 Kaynağı olmayan `[n]` atıfları portal göstermez.
 
+**Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
+uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırma hiçbir kaynak üretmediyse
+ve kaynaksız dayanaklı bir araç (`list_documents`, `calculate`) başarılı olmadıysa modelin metni
+yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir koleksiyon hiç yoksa
+nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
+
 İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
 Asistan tablosu, katalog ve çatallama 1.6.
 

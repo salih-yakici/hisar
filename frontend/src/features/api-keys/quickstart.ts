@@ -3,7 +3,13 @@ export const MODEL_ALIASES = [
   { alias: "strong", use: "Genel amaçlı, en yetenekli model" },
   { alias: "medium", use: "Hızlı ve ucuz; sınıflandırma, özet" },
   { alias: "embedding", use: "Vektör gömme (1024 boyut)" },
+  {
+    alias: "assistant:dokuman-asistani",
+    use: "Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir",
+  },
 ] as const
+
+export const ASSISTANT_MODEL = "assistant:dokuman-asistani"
 
 export function quickstartExamples(baseUrl: string) {
   return {
@@ -34,5 +40,14 @@ const yanit = await client.chat.completions.create({
   messages: [{ role: "user", content: "Merhaba" }],
 })
 console.log(yanit.choices[0].message.content)`,
+    assistant: `curl ${baseUrl}/chat/completions \\
+  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${ASSISTANT_MODEL}",
+    "messages": [{"role": "user", "content": "Yıllık izin kaç gün?"}]
+  }'
+# Yanıtta metadata.sources: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası.
+# Aramayı belirli koleksiyonlarla sınırlamak için: "metadata": {"collection_ids": ["<koleksiyon-id>"]}`,
   }
 }

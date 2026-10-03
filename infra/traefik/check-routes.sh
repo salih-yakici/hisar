@@ -29,6 +29,10 @@ check spa  GET  "$P" /kullanicilar
 check open GET  "$A" /health/liveliness
 check open GET  "$A" /v1/models
 check open POST "$A" /v1/chat/completions
+# Sohbet agent-service'e gidiyor mu (LiteLLM değil): anahtarsız istekte bizim hata kodumuz döner
+body=$(curl -s -X POST -H "Host: $A" -H "Content-Type: application/json" -d '{}' "$BASE/v1/chat/completions")
+if [[ $body == *'"missing_api_key"'* ]]; then printf "  ok   agent  POST   %-22s %s\n" "$A" "/v1/chat/completions → agent-service"
+else printf "  HATA agent  POST   %-22s %s (agent-service yanıtı değil)\n" "$A" "/v1/chat/completions"; fail=1; fi
 check open GET  "$A" //v1/models          # sanitizePath → /v1/models (izinli yola normalleşme atlatma değil)
 # --- kapalı olmalı (3. tur Z1 atlatmaları dahil)
 for path in /api/metrics /apimetrics /api%2Fmetrics /api%2fmetrics /api//metrics /api/metrics/ \
@@ -42,7 +46,8 @@ for path in /api/auth/backchannel-logout /api%2Fauth/backchannel-logout /apiauth
   check deny POST "$P" "$path"
 done
 for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/files /v1/batches \
-            /v1/assistants /v1/fine_tuning/jobs /V1/models /v1%2Fmodels /v1/../key/list; do
+            /v1/assistants /v1/fine_tuning/jobs /V1/models /v1%2Fmodels /v1/../key/list \
+            /health /v1/chat/completions/x /docs /openapi.json; do
   check deny GET "$A" "$path"
 done
 (( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }

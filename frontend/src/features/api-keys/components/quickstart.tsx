@@ -24,6 +24,7 @@ export function Quickstart() {
           <TabsTrigger value="curl">curl</TabsTrigger>
           <TabsTrigger value="python">Python</TabsTrigger>
           <TabsTrigger value="typescript">TypeScript</TabsTrigger>
+          <TabsTrigger value="assistant">Asistan</TabsTrigger>
         </TabsList>
         <TabsContent value="curl">
           <CodeBlock code={examples.curl} label="Terminal" />
@@ -34,10 +35,17 @@ export function Quickstart() {
         <TabsContent value="typescript">
           <CodeBlock code={examples.typescript} label="TypeScript" />
         </TabsContent>
+        <TabsContent value="assistant" className="flex flex-col gap-2">
+          <CodeBlock code={examples.assistant} label="Terminal" />
+          <p className="text-xs text-muted-foreground">
+            API anahtarıyla gelen istekler yalnızca erişim grubu olmayan koleksiyonlarda arar. Gruplu koleksiyonlar
+            portaldaki “Asistana sor” ile, kullanıcının gruplarına göre kullanılır.
+          </p>
+        </TabsContent>
       </Tabs>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-medium">Modeller</h3>
+        <h3 className="text-[13px] font-medium">Modeller ve asistanlar</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
           {MODEL_ALIASES.map((m) => (
             <div key={m.alias} className="contents">

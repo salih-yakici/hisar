@@ -18,6 +18,11 @@ http:
     deny:
       ipAllowList:
         sourceRange: ["255.255.255.255/32"]
+    # Sohbet isteği gövdesi: uzun konuşma geçmişi dahil 10 MB yeter (girdi tokeni kısıtı ayrıca)
+    chat-body-limit:
+      buffering:
+        maxRequestBodyBytes: 10485760
+        memRequestBodyBytes: 1048576
 
   routers:
     # --- portal.* ---
@@ -52,11 +57,19 @@ http:
       service: portal
       priority: 10
 
-    # --- api.* (LiteLLM): yalnızca müşterinin kullandığı OpenAI uyumlu uçlar (Ö12, 3. tur Ö7) ---
+    # --- api.* : müşterinin OpenAI uyumlu uçları (Ö12, 3. tur Ö7) ---
+    # Sohbet agent-service'ten geçer (docs/03): `assistant:<slug>` ajanı çalıştırır, düz model adı
+    # (strong, medium) müşterinin anahtarıyla LiteLLM'e aynen aktarılır. Tek adres, tek anahtar.
+    agent-public:
+      rule: Host(`{{ env "API_HOST" }}`) && Path(`/v1/chat/completions`)
+      entryPoints: [web]
+      middlewares: [chat-body-limit]
+      service: agent-service
+      priority: 60
     litellm-public:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
-        Path(`/v1/chat/completions`) || Path(`/v1/completions`) || Path(`/v1/embeddings`)
+        Path(`/v1/completions`) || Path(`/v1/embeddings`)
         || Path(`/v1/models`) || Path(`/health/liveliness`)
         )
       entryPoints: [web]
@@ -79,3 +92,6 @@ http:
     litellm:
       loadBalancer:
         servers: [{url: "http://litellm:4000"}]
+    agent-service:
+      loadBalancer:
+        servers: [{url: "http://agent-service:8300"}]

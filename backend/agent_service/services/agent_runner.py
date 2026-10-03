@@ -17,7 +17,8 @@ from typing import TypedDict
 from langgraph.graph import END, StateGraph
 
 from agent_service.domain.agent import AgentResult, Step, conversation, requested_collections
-from agent_service.domain.assistant import ASSISTANT_PREFIX, BUILTIN_ASSISTANTS, AssistantDefinition
+from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS, GROUNDED_WITHOUT_SOURCES,
+                                            NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition)
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.ports import DocumentLibrary, DocumentSearch, ModelGateway, TenantLimits
@@ -140,6 +141,11 @@ class AgentRunner:
                                               config={"recursion_limit": 2 * max_turns + 4})
         result.answer = final["answer"] or ""
         result.sources = toolbox.sources
+        if assistant.require_sources and not result.sources and not any(
+                step.ok and step.tool in GROUNDED_WITHOUT_SOURCES for step in result.steps):
+            # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
+            result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
+            log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
         return result
 
 

@@ -356,11 +356,14 @@ services:
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       LANGSMITH_TRACING: "false"                         # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
       LANGCHAIN_TRACING_V2: "false"
+      FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+    # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08)
+    networks: [default, edge]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
