@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -19,6 +19,23 @@ up-obs: ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
 
 up-mon: ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
 	$(COMPOSE) --profile monitoring up -d
+
+kc-grafana: ## Var olan realm'e Grafana girişi: platform-operator rolü + hisar-grafana istemcisi (idempotent)
+	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh
+
+kc-operator: ## Kullanıcıya platform-operator rolü (Grafana erişimi): make kc-operator email=<e-posta>
+	@test -n "$(email)" || (echo "email=<kullanıcı> gerekli" && exit 1)
+	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh operator "$(email)"
+
+alarm-test: ## Alarm kurallarının promtool birim testleri (metrik kuralları, ADR-016)
+	$(COMPOSE) --profile monitoring run --rm --no-deps --entrypoint promtool prometheus check rules /etc/prometheus/rules/services.yml /etc/prometheus/rules/infrastructure.yml /etc/prometheus/rules/gpu.yml
+	$(COMPOSE) --profile monitoring run --rm --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/tests/rules_test.yml
+
+alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (service=alarm-test) → ErrorLogBurst → e-posta
+	@now=$$(date +%s)000000000; lines=""; for i in $$(seq 1 25); do lines="$$lines[\"$$now\",\"{\\\"level\\\":\\\"error\\\",\\\"event\\\":\\\"alarm.test $$i\\\"}\"],"; done; \
+	curl -sf -H 'Content-Type: application/json' http://127.0.0.1:3100/loki/api/v1/push \
+	  -d "{\"streams\":[{\"stream\":{\"service\":\"alarm-test\",\"level\":\"error\",\"env\":\"$${HISAR_ENV:-local}\"},\"values\":[$${lines%,}]}]}" \
+	  && echo ">> 25 satır gönderildi. ~2 dk içinde ErrorLogBurst (service=alarm-test) Alertmanager'da ve e-postada (yerelde Mailpit)."
 
 up-all: ## Çekirdek + observability + monitoring + demo
 	$(COMPOSE) --profile observability --profile monitoring --profile demo up -d

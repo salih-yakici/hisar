@@ -224,8 +224,10 @@ compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse'ta (ADR-005
 
 ### Alarmlar
 
-Kurallar dosyada, her biri `promtool` ile test edilir. Eşik değiştirmek = kural
-dosyası + test PR'ı.
+Kurallar dosyada (`infra/observability/prometheus/rules/`, `loki/rules/`). Metrik
+kuralları `make alarm-test` (promtool birim testi, tetiklenir/tetiklenmez durumu ve
+Türkçe metin), log kuralları `make alarm-fire` (sentetik log → e-posta) ile denenir.
+Eşik değiştirmek = kural dosyası + test PR'ı.
 
 | Alarm | Koşul | Süre | Önem |
 |---|---|---|---|
@@ -243,6 +245,10 @@ dosyası + test PR'ı.
 | `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
 | `KeycloakAdminEventOutsideFlow` | Aşağıdaki yönetim olayları (Z11/Y9) | anında | kritik |
+
+Grafana erişimi: `platform-operator` realm rolü (`make kc-operator email=…`); var olan
+realm'e istemci `make kc-grafana` ile eklenir. Rol ve istemci değişikliği de
+`KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
 
 Yönlendirme: kritik ve uyarı e-postayla (yerelde Mailpit, sunucuda kurum SMTP'si).
 Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.

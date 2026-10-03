@@ -467,8 +467,10 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
    127.0.0.1'e bağlı; sunucuda ters proxy arkasında, operatör alt alan adı.
 8. **Alarmlar kod olarak.** Kurallar `infra/observability/` altında dosya: Prometheus
    kuralları (metrik) + Loki ruler (log) → Alertmanager → e-posta (yerelde Mailpit,
-   sunucuda kurum SMTP'si; Slack/Teams aynı yere eklenir). **Her kuralın `promtool`
-   birim testi var**; eşikler docs/08 tablosundan, kod sabiti değil (kural 9).
+   sunucuda kurum SMTP'si; Slack/Teams aynı yere eklenir). **Her metrik kuralının
+   `promtool` birim testi var** (`make alarm-test`); Loki kuralları promtool ile test
+   edilemez, canlı tetiklenir (`make alarm-fire`). Eşikler docs/08 tablosundan, kod
+   sabiti değil (kural 9).
 9. **GPU sunucusu.** vLLM `/metrics` + NVIDIA `dcgm-exporter` (GPU kullanım, bellek,
    sıcaklık) + node-exporter; o makinedeki Alloy logları sanal sunucudaki Loki'ye
    iter, Prometheus özel ağdan kazır. `compose.gpu.yml`'de; yerelde kapalı, kurallar

@@ -1,0 +1,40 @@
+# Servis alarmları (docs/08 › Alarmlar). Eşik değişikliği = bu dosya + tests/ PR'ı.
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} yanıt vermiyor"
+          description: "{{ $labels.instance }} adresi 2 dakikadır kazınamıyor."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # Düşük trafikte tek hata %100 görünmesin: dakikada 6+ istek varsa değerlendirilir
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum by (service) (rate(hisar_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum by (service) (rate(hisar_http_request_duration_seconds_count[5m]))
+          ) > 0.01
+          and sum by (service) (rate(hisar_http_request_duration_seconds_count[5m])) > 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} 5xx oranı {{ $value | humanizePercentage }}"
+          description: "Son 5 dakikada isteklerin %1'inden fazlası sunucu hatası. Loki: {service=\"{{ $labels.service }}\", level=\"error\"}"
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # Model çağrıları (sohbet/akış) saniyeler sürer: onların gecikmesi vLLM TTFT ile izlenir
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(hisar_http_request_duration_seconds_bucket{route!~"/v1/chat/.*"}[5m]))
+          ) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} p95 gecikme {{ $value | humanizeDuration }}"
+          description: "Model çağrısı dışındaki isteklerin %5'i 1 saniyeden uzun sürüyor."
+          runbook: docs/08-dagitim.md#izleme-adr-016

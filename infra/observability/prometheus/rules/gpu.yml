@@ -1,0 +1,36 @@
+# GPU sunucusu (1.9'da veri gelir). Eşikler docs/08: kuyruk > 50, KV cache > %90, sıcaklık > 85 °C.
+groups:
+  - name: gpu
+    rules:
+      - alert: VllmQueueDeep
+        expr: sum by (instance, model_name) (vllm:num_requests_waiting) > 50
+        for: 2m
+        labels: {severity: critical, service: vllm}
+        annotations:
+          summary: "vLLM kuyruğunda {{ $value }} istek bekliyor ({{ $labels.model_name }})"
+          description: "Darboğaz: GPU yetişmiyor. Kiracı hız sınırlarını ve eşzamanlılığı (docs/11) gözden geçir."
+
+      # vLLM v1'de ad değişti (gpu_cache_usage_perc → kv_cache_usage_perc); ikisi de izlenir
+      - alert: VllmKvCacheFull
+        expr: max by (instance, model_name) (vllm:kv_cache_usage_perc or vllm:gpu_cache_usage_perc) > 0.9
+        for: 5m
+        labels: {severity: warning, service: vllm}
+        annotations:
+          summary: "vLLM KV cache {{ $value | humanizePercentage }} dolu"
+          description: "İstekler kuyruğa düşmeye başlar. Uzun bağlamlı istekleri ve request_input_tokens kısıtını incele."
+
+      - alert: GpuTemperatureHigh
+        expr: max by (instance, gpu) (DCGM_FI_DEV_GPU_TEMP) > 85
+        for: 5m
+        labels: {severity: critical, service: gpu}
+        annotations:
+          summary: "GPU {{ $labels.gpu }} sıcaklığı {{ $value }} °C"
+          description: "Termal kısıtlama başlar, performans düşer. Soğutma/veri merkezi ekibine haber ver."
+
+      - alert: GpuSaturated
+        expr: avg by (instance, gpu) (DCGM_FI_DEV_GPU_UTIL) > 95
+        for: 15m
+        labels: {severity: warning, service: gpu}
+        annotations:
+          summary: "GPU {{ $labels.gpu }} 15 dakikadır %{{ $value }} kullanımda"
+          description: "Sürekli doygunluk: kapasite sınırı. İkinci GPU tetikleyicisini (docs/09) değerlendir."

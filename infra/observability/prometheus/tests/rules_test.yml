@@ -1,0 +1,205 @@
+# promtool test rules (make alarm-test). Her alarm: tetiklenir + tetiklenmez durumu.
+rule_files:
+  - ../rules/services.yml
+  - ../rules/infrastructure.yml
+  - ../rules/gpu.yml
+
+evaluation_interval: 1m
+
+tests:
+  # --- ServiceDown: 2 dk sürmeli
+  - interval: 1m
+    input_series:
+      - series: 'up{job="app", service="portal-api", instance="pa:8100"}'
+        values: "1 0 0 0 0"
+      - series: 'up{job="app", service="agent-service", instance="as:8300"}'
+        values: "1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: app, service: portal-api, instance: "pa:8100"}
+            exp_annotations:
+              summary: "portal-api yanıt vermiyor"
+              description: "pa:8100 adresi 2 dakikadır kazınamıyor."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- HighErrorRate: %5 hata, yeterli trafik → alarm; düşük trafikte tek hata → yok
+  - interval: 1m
+    input_series:
+      # portal-api: dakikada 60 istek, 3'ü 5xx (%5)
+      - series: 'hisar_http_request_duration_seconds_count{service="portal-api", status="200"}'
+        values: "0+57x15"
+      - series: 'hisar_http_request_duration_seconds_count{service="portal-api", status="500"}'
+        values: "0+3x15"
+      # agent-service: dakikada 1 istek, hepsi 5xx — trafik eşiği altında
+      - series: 'hisar_http_request_duration_seconds_count{service="agent-service", status="502"}'
+        values: "0+1x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: {severity: warning, service: portal-api}
+            exp_annotations:
+              summary: "portal-api 5xx oranı 5%"
+              description: 'Son 5 dakikada isteklerin %1''inden fazlası sunucu hatası. Loki: {service="portal-api", level="error"}'
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- HighLatency: yavaş rota alarm; yavaş sohbet rotası hariç
+  - interval: 1m
+    input_series:
+      - series: 'hisar_http_request_duration_seconds_bucket{service="portal-api", route="/users", le="1"}'
+        values: "0+1x20"
+      - series: 'hisar_http_request_duration_seconds_bucket{service="portal-api", route="/users", le="2.5"}'
+        values: "0+10x20"
+      - series: 'hisar_http_request_duration_seconds_bucket{service="portal-api", route="/users", le="+Inf"}'
+        values: "0+10x20"
+      - series: 'hisar_http_request_duration_seconds_bucket{service="agent-service", route="/v1/chat/completions", le="1"}'
+        values: "0+0x20"
+      - series: 'hisar_http_request_duration_seconds_bucket{service="agent-service", route="/v1/chat/completions", le="+Inf"}'
+        values: "0+10x20"
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: HighLatency
+        exp_alerts:
+          - exp_labels: {severity: warning, service: portal-api}
+            exp_annotations:
+              summary: "portal-api p95 gecikme 2.417s"
+              description: "Model çağrısı dışındaki isteklerin %5'i 1 saniyeden uzun sürüyor."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- PostgresConnectionsHigh
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_activity_count{datname="hisar", state="active"}'
+        values: "50 85 85 85 85 85 85 85"
+      - series: 'pg_settings_max_connections'
+        values: "100 100 100 100 100 100 100 100"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PostgresConnectionsHigh
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: PostgresConnectionsHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, service: postgres}
+            exp_annotations:
+              summary: "Postgres bağlantı kullanımı: 85%"
+              description: "Bağlantı havuzu sızıntısı veya ani yük. pg_stat_activity'ye bak."
+
+  # --- ContainerRestarting: 3 başlangıç → alarm, 1 → yok
+  - interval: 1m
+    input_series:
+      - series: 'container_start_time_seconds{name="hisar-litellm-1"}'
+        values: "100 100 400 400 700 700 1000 1000"
+      - series: 'container_start_time_seconds{name="hisar-redis-1"}'
+        values: "100 100 100 100 500 500 500 500"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ContainerRestarting
+        exp_alerts:
+          - exp_labels: {severity: warning, name: hisar-litellm-1}
+            exp_annotations:
+              summary: "hisar-litellm-1 15 dakikada 3 kez yeniden başladı"
+              description: "Çökme döngüsü. Loki'de konteynerin son logları."
+
+  # --- ContainerMemoryHigh: sınırı olan konteyner; sınırsız (0) olan alarm vermez
+  - interval: 1m
+    input_series:
+      - series: 'container_memory_working_set_bytes{name="hisar-keycloak-1"}'
+        values: "950x15"
+      - series: 'container_spec_memory_limit_bytes{name="hisar-keycloak-1"}'
+        values: "1000x15"
+      - series: 'container_memory_working_set_bytes{name="hisar-loki-1"}'
+        values: "950x15"
+      - series: 'container_spec_memory_limit_bytes{name="hisar-loki-1"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ContainerMemoryHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, name: hisar-keycloak-1}
+            exp_annotations:
+              summary: "hisar-keycloak-1 bellek kullanımı: sınırın 95%"
+              description: "OOM ile öldürülmeden önce sınırı veya sızıntıyı incele."
+
+  # --- DiskAlmostFull: %90 dolu → alarm; tmpfs yok sayılır
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="gpu-1", mountpoint="/data", fstype="ext4"}'
+        values: "10x15"
+      - series: 'node_filesystem_size_bytes{instance="gpu-1", mountpoint="/data", fstype="ext4"}'
+        values: "100x15"
+      - series: 'node_filesystem_avail_bytes{instance="gpu-1", mountpoint="/run", fstype="tmpfs"}'
+        values: "1x15"
+      - series: 'node_filesystem_size_bytes{instance="gpu-1", mountpoint="/run", fstype="tmpfs"}'
+        values: "100x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: gpu-1, mountpoint: /data, fstype: ext4}
+            exp_annotations:
+              summary: "gpu-1 /data 90% dolu"
+              description: "Disk dolarsa Postgres ve Loki yazamaz. Önce eski log ve yedekleri temizle; model ağırlıkları yeniden indirilebilir."
+
+  # --- GPU: darboğaz senaryosu (kuyruk + KV cache + sıcaklık + doygunluk)
+  - interval: 1m
+    input_series:
+      - series: 'vllm:num_requests_waiting{instance="gpu-1:8000", model_name="strong"}'
+        values: "10 60 70 80 90 90"
+      - series: 'vllm:kv_cache_usage_perc{instance="gpu-1:8000", model_name="strong"}'
+        values: "0.5 0.95 0.95 0.95 0.95 0.95 0.95 0.95"
+      - series: 'DCGM_FI_DEV_GPU_TEMP{instance="gpu-1:9400", gpu="0"}'
+        values: "70 88 88 88 88 88 88 88"
+      - series: 'DCGM_FI_DEV_GPU_UTIL{instance="gpu-1:9400", gpu="0"}'
+        values: "99x20"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: VllmQueueDeep
+        exp_alerts:
+          - exp_labels: {severity: critical, service: vllm, instance: "gpu-1:8000", model_name: strong}
+            exp_annotations:
+              summary: "vLLM kuyruğunda 90 istek bekliyor (strong)"
+              description: "Darboğaz: GPU yetişmiyor. Kiracı hız sınırlarını ve eşzamanlılığı (docs/11) gözden geçir."
+      - eval_time: 7m
+        alertname: VllmKvCacheFull
+        exp_alerts:
+          - exp_labels: {severity: warning, service: vllm, instance: "gpu-1:8000", model_name: strong}
+            exp_annotations:
+              summary: "vLLM KV cache 95% dolu"
+              description: "İstekler kuyruğa düşmeye başlar. Uzun bağlamlı istekleri ve request_input_tokens kısıtını incele."
+      - eval_time: 7m
+        alertname: GpuTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: critical, service: gpu, instance: "gpu-1:9400", gpu: "0"}
+            exp_annotations:
+              summary: "GPU 0 sıcaklığı 88 °C"
+              description: "Termal kısıtlama başlar, performans düşer. Soğutma/veri merkezi ekibine haber ver."
+      - eval_time: 10m
+        alertname: GpuSaturated
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: GpuSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, service: gpu, instance: "gpu-1:9400", gpu: "0"}
+            exp_annotations:
+              summary: "GPU 0 15 dakikadır %99 kullanımda"
+              description: "Sürekli doygunluk: kapasite sınırı. İkinci GPU tetikleyicisini (docs/09) değerlendir."
+
+  # --- vLLM eski metrik adıyla da çalışır
+  - interval: 1m
+    input_series:
+      - series: 'vllm:gpu_cache_usage_perc{instance="gpu-1:8001", model_name="embedding"}'
+        values: "0.97x10"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: VllmKvCacheFull
+        exp_alerts:
+          - exp_labels: {severity: warning, service: vllm, instance: "gpu-1:8001", model_name: embedding}
+            exp_annotations:
+              summary: "vLLM KV cache 97% dolu"
+              description: "İstekler kuyruğa düşmeye başlar. Uzun bağlamlı istekleri ve request_input_tokens kısıtını incele."

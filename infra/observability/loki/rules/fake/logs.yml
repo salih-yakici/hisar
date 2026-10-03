@@ -1,0 +1,40 @@
+# Log tabanlı alarmlar (docs/08 › Alarmlar). Loki ruler → Alertmanager.
+# promtool Loki kurallarını test edemez: make alarm-test bunları canlı tetikler.
+# ("fake" = auth_enabled: false iken Loki'nin tek kiracı dizini.)
+groups:
+  - name: logs
+    interval: 1m
+    rules:
+      - alert: ErrorLogBurst
+        expr: sum by (service) (count_over_time({level="error"}[5m])) > 20
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} 5 dakikada {{ $value }} hata satırı"
+          description: 'Grafana › Explore › Loki: {service="{{ $labels.service }}", level="error"}'
+
+      - alert: LoginFailureSpike
+        expr: sum(count_over_time({service="keycloak"} |= "type=\"LOGIN_ERROR\"" [5m])) > 20
+        labels: {severity: warning, service: keycloak}
+        annotations:
+          summary: "5 dakikada {{ $value }} başarısız giriş"
+          description: "Parola deneme saldırısı olabilir. ipAddress alanına göre grupla; portal giriş hız sınırı (docs/11) çalışıyor mu?"
+
+      # security Z11/Y9 (docs/08 › Keycloak yönetim olayları): kimlik altyapısında yapı değişikliği.
+      # Beklenen değişiklik (ör. operatörün istemci eklemesi) de alarm üretir — bilinçli: operatör onaylar.
+      # Onay akışının (ORGANIZATION, ORGANIZATION_MEMBERSHIP) ve davet akışının olayları (USER CREATE,
+      # execute-actions-email, doğrulanmamış hesabın kimlik bilgisi silme, oturum kapatma) hariç; kimlik bilgisi silmenin kimden geldiği ayrılamıyor (Y3, 1.9 FGAP).
+      - alert: KeycloakAdminEventOutsideFlow
+        expr: |
+          sum by (op, rtype, rpath) (count_over_time(
+            {service="keycloak"} |= "operationType="
+            | json
+            | line_format "{{.message}}"
+            | regexp `operationType="(?P<op>[A-Z_]+)".*resourceType="(?P<rtype>[A-Z_]+)", resourcePath="(?P<rpath>[^"]*)"`
+            | rtype=~"REALM|CLIENT|CLIENT_SCOPE|CLIENT_SCOPE_MAPPING|PROTOCOL_MAPPER|IDENTITY_PROVIDER|IDENTITY_PROVIDER_MAPPER|AUTH_FLOW|AUTH_EXECUTION|AUTH_EXECUTION_FLOW|AUTHENTICATOR_CONFIG|REQUIRED_ACTION|COMPONENT|REALM_ROLE|CLIENT_ROLE|REALM_ROLE_MAPPING|CLIENT_ROLE_MAPPING"
+              or rpath=~".*/reset-password"
+              or (op="DELETE" and rtype="USER")
+            [5m])) > 0
+        labels: {severity: critical, service: keycloak}
+        annotations:
+          summary: "Keycloak yönetim olayı: {{ $labels.op }} {{ $labels.rtype }}"
+          description: "Kaynak: {{ $labels.rpath }}. Beklenen bir operatör işlemi değilse kimlik altyapısı ele geçirilmiş olabilir (docs/08 › Keycloak yönetim olayları)."
