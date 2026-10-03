@@ -46,8 +46,14 @@ Veri kaynağı: LiteLLM `/spend/logs`, kendi `documents` ve `collections` tablol
 
 ### Kayıt ve başvuru (ADR-014)
 
-Giriş ve kayıt Keycloak sayfalarında (portal parola formu göstermez).
-Portal `/auth/me` cevabına göre yönlendirir:
+Oturumu olmayan ziyaretçi önce **karşılama sayfasına** (`/hos-geldin`) gelir: Hisar'ın ne
+olduğu, üç adımda nasıl başlanacağı (hesap aç → kurum başvurusu, elle onay → anahtar/doküman/
+asistan) ve iki düğme: **Hesap oluştur** (doğrudan Keycloak kayıt formu, `/auth/register`) ve
+**Giriş yap** (`/auth/login`). Korumalı bir sayfadan gelindiyse yol `?next=` ile taşınır; yalnızca
+uygulama içi yol kabul edilir (`safeNext`). Oturumu olan karşılamada kalmaz, panele gider.
+
+Giriş ve kayıt formları Keycloak sayfalarında (portal parola formu göstermez).
+Girişten sonra portal `/auth/me` cevabına göre yönlendirir:
 
 | Durum | Ekran |
 |---|---|

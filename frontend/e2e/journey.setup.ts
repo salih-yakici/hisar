@@ -8,6 +8,7 @@ import { expect, test as setup } from "@playwright/test"
 
 import {
   approveTenant,
+  expectNoHorizontalScroll,
   freshIdentity,
   OWNER_STATE,
   resetSignupBudget,
@@ -21,11 +22,15 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   resetSignupBudget()
   const id = freshIdentity()
 
-  // 1. Portal oturumsuz → Keycloak giriş sayfası (Türkçe)
+  // 1. Portal oturumsuz → karşılama sayfası → "Hesap oluştur" doğrudan Keycloak kayıt formu (Türkçe)
   await page.goto("/")
+  await expect(page).toHaveURL(/\/hos-geldin$/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("verin binadan çıkmadan")
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "00-hos-geldin")
+  await page.getByRole("link", { name: "Hesap oluştur" }).click()
   await expect(page).toHaveURL(/localhost:8180\/realms\/hisar/)
   await expect(page.locator("html")).toHaveAttribute("lang", "tr")
-  await page.getByRole("link", { name: "Kayıt ol" }).click()
 
   // 2. Kayıt formu (e-posta kullanıcı adıdır)
   await page.locator("#email").fill(id.email)

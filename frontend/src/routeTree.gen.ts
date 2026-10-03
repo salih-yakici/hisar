@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as BaslangicRouteImport } from './routes/baslangic'
+import { Route as HosGeldinRouteImport } from './routes/hos-geldin'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
@@ -24,6 +25,11 @@ const AppRoute = AppRouteImport.update({
 const BaslangicRoute = BaslangicRouteImport.update({
   id: '/baslangic',
   path: '/baslangic',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HosGeldinRoute = HosGeldinRouteImport.update({
+  id: '/hos-geldin',
+  path: '/hos-geldin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -56,6 +62,7 @@ const AppKoleksiyonlarCollectionIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/baslangic': typeof BaslangicRoute
+  '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/baslangic': typeof BaslangicRoute
+  '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/': typeof AppIndexRoute
@@ -73,6 +81,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/baslangic': typeof BaslangicRoute
+  '/hos-geldin': typeof HosGeldinRoute
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/': typeof AppIndexRoute
@@ -84,6 +93,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/baslangic'
+    | '/hos-geldin'
     | '/anahtarlar'
     | '/kullanicilar'
     | '/koleksiyonlar/$collectionId'
@@ -91,6 +101,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/baslangic'
+    | '/hos-geldin'
     | '/anahtarlar'
     | '/kullanicilar'
     | '/'
@@ -100,6 +111,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/baslangic'
+    | '/hos-geldin'
     | '/_app/anahtarlar'
     | '/_app/kullanicilar'
     | '/_app/'
@@ -110,6 +122,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   BaslangicRoute: typeof BaslangicRoute
+  HosGeldinRoute: typeof HosGeldinRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -126,6 +139,13 @@ declare module '@tanstack/react-router' {
       path: '/baslangic'
       fullPath: '/baslangic'
       preLoaderRoute: typeof BaslangicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hos-geldin': {
+      id: '/hos-geldin'
+      path: '/hos-geldin'
+      fullPath: '/hos-geldin'
+      preLoaderRoute: typeof HosGeldinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -187,6 +207,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   BaslangicRoute: BaslangicRoute,
+  HosGeldinRoute: HosGeldinRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
