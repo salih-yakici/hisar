@@ -11,6 +11,8 @@ export const VISIBLE_LIMITS: { key: string; label: string; unit: Unit }[] = [
   { key: "request_input_tokens", label: "İstek başına girdi", unit: "tokens" },
   { key: "keys_per_tenant", label: "API anahtarı", unit: "count" },
   { key: "key_create_per_day", label: "Günlük anahtar oluşturma", unit: "per_day" },
+  { key: "users_per_tenant", label: "Kullanıcı", unit: "count" },
+  { key: "invites_per_day", label: "Günlük davet", unit: "per_day" },
   { key: "agent_calls_per_minute", label: "Asistan çağrısı", unit: "per_minute" },
   { key: "agent_concurrency", label: "Eşzamanlı asistan", unit: "count" },
   { key: "search_per_minute", label: "Doküman araması", unit: "per_minute" },

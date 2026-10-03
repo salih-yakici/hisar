@@ -4,7 +4,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from portal_api.services.users_service import UsersService
 
-from ..fakes import FakeIdentityUsers, FakeWorld
+from ..fakes import FakeIdentityUsers, FakeRateLimiter, FakeWorld
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def ids():
 
 @pytest.fixture
 def svc(world, ids):
-    return UsersService(world, ids)
+    return UsersService(world, ids, FakeRateLimiter())
 
 
 @pytest.fixture
@@ -124,3 +124,25 @@ async def test_unverified_preexisting_account_is_reclaimed_not_bound_as_is(svc, 
     attacker_kc = ids.existing("ali@acme.test", verified=False)
     u = await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "ali@acme.test", Role.ADMIN, [])
     assert ids.reclaimed == [attacker_kc] and ids.emails_sent == [attacker_kc] and u.subject == attacker_kc
+
+
+# --- security Y5: davet kısıtları (docs/03, docs/11) ---
+
+async def test_user_limit_rejects_before_touching_keycloak(svc, world, ids, acme):
+    world.users_per_tenant = 3                                         # acme'de zaten 3 kişi var
+    with pytest.raises(AppError) as e:
+        await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "dorduncu@acme.test", Role.MEMBER, [])
+    assert e.value.code == "user_limit_reached" and e.value.status == 409
+    assert ids.emails_sent == [] and "dorduncu@acme.test" not in ids.accounts
+
+
+async def test_invites_per_day_is_per_tenant(svc, world, ids, acme):
+    for i in range(20):                                                # invites_per_day varsayılanı
+        await svc.invite(_as(acme, "kc-admin", Role.ADMIN), f"k{i}@acme.test", Role.MEMBER, [])
+    with pytest.raises(AppError) as e:
+        await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "fazla@acme.test", Role.MEMBER, [])
+    assert e.value.code == "rate_limited" and "fazla@acme.test" not in ids.accounts
+
+    other = world.add_tenant("baska")
+    world.add_user(other, "kc-o2", role=Role.OWNER)
+    await svc.invite(_as(other, "kc-o2", Role.OWNER), "yeni@baska.test", Role.MEMBER, [])   # etkilenmez

@@ -33,6 +33,8 @@ class Limit(StrEnum):
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
     KEY_CREATE_PER_DAY = "key_create_per_day"
     KEYS_PER_TENANT = "keys_per_tenant"
+    INVITES_PER_DAY = "invites_per_day"
+    USERS_PER_TENANT = "users_per_tenant"
 
 
 _GLOBAL = {

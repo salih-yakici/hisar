@@ -41,6 +41,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.8'den önce |
 | Onboarding tamamlama oranı | docs/10 "tamamlama oranı takip edilir" der; ölçüm yok. İlerleme veriden türetildiği için oran da sunucuda hesaplanabilir (anahtarı/koleksiyonu/asistanı olan etkin kiracı oranı) — istemci izleme kodu gerekmez | 1.7 (kullanım raporu) |
 | Aylık bütçe | Bütçe şu an toplam (`max_budget`); docs/10 "aylık" diyor. LiteLLM `budget_duration: 30d` ile aylık sıfırlanır — sözleşme (docs/03) + backend + form birlikte değişir | 1.7 (kota/kullanım ile) |
+| Kısıt geçersiz kılmayı kaldırma | `scripts.limits` yalnızca `show`/`set`; varsayılana dönmek için satırı silen `reset` yok. 2× kuralı yüzünden düşürülmüş kısıt adım adım geri yükseltiliyor ve satır varsayılana sabitlenmiş kalıyor (toml değişse de izlemez) | 1.3'ten önce (operatör aracı) |
 | Prettier genişliği | `.prettierrc` 80 sütun, yazılan kod ~120; `prettier --check` neredeyse her dosyada uyarır. Karar (120'ye çek + tek seferlik biçimleme) ayrı PR | 1.2 bitmeden |
 
 ### Açık güvenlik maddeleri — hedef aşamaya bağlı
@@ -51,7 +52,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | Madde | Ne | Hedef |
 |---|---|---|
 | 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | 1.8'den önce (demo alt alanı) |
-| 2. tur Y5 | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | 1.2 |
+| ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı, `idempotency_keys` süpürücü | 1.3 (Arq ile) |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
 | 1. tur Ö4 | `hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi | 1.9 |

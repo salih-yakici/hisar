@@ -4,16 +4,17 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
+from hisar_core.limits import Limit
 from portal_api.domain.tenant import User
 from portal_api.domain.users import ensure_not_last_owner, normalize_groups, require_can_assign
-from portal_api.ports import IdentityUsers, TenantScope
+from portal_api.ports import IdentityUsers, RateLimiter, TenantScope
 
 
 class UsersService:
     """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle, doğruluk kaynağı users tablosu."""
 
-    def __init__(self, scope: TenantScope, identities: IdentityUsers) -> None:
-        self._scope, self._identities = scope, identities
+    def __init__(self, scope: TenantScope, identities: IdentityUsers, limiter: RateLimiter) -> None:
+        self._scope, self._identities, self._limiter = scope, identities, limiter
 
     async def list(self, actor: Principal) -> list[User]:
         async with self._scope(actor.tenant_id) as uow:
@@ -23,6 +24,7 @@ class UsersService:
         require_can_assign(actor, role)
         groups_ = normalize_groups(groups)
         email = email.strip().lower()
+        await self._check_invite_limits(actor)   # Keycloak'tan ÖNCE: reddedilen davet hesap açmaz, e-posta atmaz
         keycloak_id, needs_setup = await self._identities.ensure_user(email)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.create(keycloak_id, email, role, groups_)
@@ -53,6 +55,17 @@ class UsersService:
             await uow.users.delete(user_id)
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user",
                                    detail={"by": actor.subject})
+
+    async def _check_invite_limits(self, actor: Principal) -> None:
+        """security Y5 (docs/03, docs/11). Toplam sayı yarışa açık bir üst sınırdır; kesinlik gerekmez."""
+        async with self._scope(actor.tenant_id) as uow:
+            limits = await uow.effective_limits()
+            count = len(await uow.users.list())
+        max_users, per_day = limits[Limit.USERS_PER_TENANT], limits[Limit.INVITES_PER_DAY]
+        if count >= max_users:
+            raise AppError("user_limit_reached", 409, f"Kullanıcı sınırı ({max_users}) dolu")
+        if not await self._limiter.hit(f"invite:{actor.tenant_id}", per_day, 86400):
+            raise AppError("rate_limited", 429, "Günlük davet sınırı doldu")
 
     @staticmethod
     async def _get(uow, user_id: UUID) -> User:

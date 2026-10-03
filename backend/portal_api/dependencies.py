@@ -115,9 +115,11 @@ def get_identity_users(request: Request) -> IdentityUsers:
 
 
 def get_users_service(
-    scope: TenantScope = Depends(get_scope), identities: IdentityUsers = Depends(get_identity_users)
+    scope: TenantScope = Depends(get_scope),
+    identities: IdentityUsers = Depends(get_identity_users),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> UsersService:
-    return UsersService(scope, identities)
+    return UsersService(scope, identities, limiter)
 
 
 def get_api_key_gateway(request: Request) -> ApiKeyGateway:

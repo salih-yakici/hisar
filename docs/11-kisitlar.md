@@ -49,6 +49,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_calls_per_minute` | tenant | 30 | agent-service | 1.5 |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
 | `keys_per_tenant` | tenant | 50 | portal-api `POST /api-keys` (security Y2) | 1.1 |
+| `invites_per_day` | tenant | 20 | portal-api `POST /users` (security Y5) | 1.2 |
+| `users_per_tenant` | tenant | 50 | portal-api `POST /users` (security Y5) | 1.2 |
 | `login_per_minute_per_ip` | global | 10 | portal-api `/auth/login`, `/auth/callback` | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 

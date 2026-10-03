@@ -120,6 +120,16 @@ DELETE /api-keys/{id}                        (admin)
   gönderilir — hesap gerçek sahibine devredilir. Doğrulanmamış e-postalı token hiçbir
   kiracıya bağlanmaz. Silme Keycloak hesabını silmez, üyeliği
   kaldırır; açık oturumlar bir sonraki istekte düşer.
+- `POST /users` kısıtları (security Y5, docs/11): kiracı başına günlük
+  `invites_per_day` (aşılırsa `rate_limited`) ve toplam `users_per_tenant`
+  (`user_limit_reached`). İkisi de Keycloak'a dokunmadan önce denetlenir: reddedilen
+  davet hesap açmaz, e-posta göndermez.
+- **Kabul edilen sızıntı:** `user_in_other_tenant`, davet edenin bir e-postanın
+  *bir başka* kurumda kayıtlı olduğunu öğrenmesini sağlar (hangi kurum olduğunu
+  değil). Davet yalnızca owner/admin'e açık, günlük `invites_per_day` ile sınırlı ve
+  her deneme denetim kaydına (`user.invited` başarılıysa) düşer. Alternatif — sessizce
+  başarı dönmek — ADR-015'in "bir kişi tek kiracıda" kuralını kullanıcıya açıklayamaz;
+  davet eden neden kişinin gelmediğini bilemez. Toplu tarama günlük sınırla pratik değil.
 
 ### Devamı (1.3+)
 
@@ -161,8 +171,9 @@ PUT    /assistants/{id}
 | `idempotency_in_progress` | 409 | Aynı `Idempotency-Key` ile ilk istek sürüyor |
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
+| `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
-| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar) |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
 

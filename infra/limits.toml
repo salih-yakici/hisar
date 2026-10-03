@@ -28,3 +28,5 @@ search_per_minute = 60
 agent_calls_per_minute = 30
 key_create_per_day = 10
 keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)
+invites_per_day = 20                 # security Y5: davet taraması / e-posta bombası
+users_per_tenant = 50                # security Y5

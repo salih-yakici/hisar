@@ -28,6 +28,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // anahtarlar
   key_name_taken: "Bu adla bir anahtar zaten var. Farklı bir ad seç.",
   key_limit_reached: "Anahtar sınırına ulaştın. Kullanmadığın bir anahtarı silip tekrar dene.",
+  user_limit_reached: "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.",
   idempotency_key_reused: "Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene.",
   idempotency_in_progress: "Aynı istek hâlâ işleniyor. Birkaç saniye bekleyip listeyi yenile.",
   // genel

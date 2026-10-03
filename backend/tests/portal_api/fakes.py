@@ -109,6 +109,7 @@ class FakeWorld:
         self.audit: list[tuple[UUID, str, str | None, dict]] = []
         self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
         self.keys_per_tenant = 50
+        self.users_per_tenant = 50
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
 
@@ -172,7 +173,8 @@ class _FakeUoW:
         self.idempotency = _FakeIdempotency(world, tenant_id)
 
     async def effective_limits(self):
-        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant}
+        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
+                Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant}
 
 
 class _FakeUsers:
