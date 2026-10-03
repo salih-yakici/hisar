@@ -8,3 +8,7 @@ export type DocumentUpload = components["schemas"]["DocumentUploadOut"]
 export type DocumentStatus = "pending" | "processing" | "ready" | "failed"
 export type SearchResult = components["schemas"]["SearchOut"]
 export type SearchChunk = components["schemas"]["SearchChunkOut"]
+export type ChatIn = components["schemas"]["ChatIn"]
+export type ChatOut = components["schemas"]["ChatOut"]
+export type ChatSource = components["schemas"]["ChatSourceOut"]
+export type ChatStep = components["schemas"]["ChatStepOut"]

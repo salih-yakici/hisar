@@ -19,13 +19,17 @@ import type { DocumentItem } from "../types"
 export function DeleteDocumentButton({ document: d }: { document: DocumentItem }) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteDocument()
-  const confirm = () =>
-    remove.mutate(d.id, {
-      onSuccess: () => {
-        setOpen(false)
-        toast.success(`“${d.filename}” silindi.`)
-      },
-    })
+  // mutateAsync: liste yenilenince satır (ve bu diyalog) sökülür; mutate'in onSuccess'i sökülmüş gözlemcide
+  // çağrılmaz, bildirim hiç çıkmazdı (E2E'de aralıklı yakalandı). await sonrası her durumda çalışır.
+  const confirm = async () => {
+    try {
+      await remove.mutateAsync(d.id)
+    } catch {
+      return // hata diyalogda gösterilir (remove.isError)
+    }
+    setOpen(false)
+    toast.success(`“${d.filename}” silindi.`)
+  }
   return (
     <AlertDialog
       open={open}

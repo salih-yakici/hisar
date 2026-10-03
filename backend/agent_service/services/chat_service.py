@@ -4,7 +4,6 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.token_cap import apply_output_cap
 from agent_service.ports import ModelGateway, TenantLimits
-from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
 Handler = Callable[[CallerKey, dict], Awaitable[ChatOutcome]]
@@ -38,8 +37,3 @@ class ChatService:
         if body.get("stream"):
             return Stream(await self._models.open_stream(caller, body))
         return Completion(await self._models.complete(caller, body))
-
-
-async def assistant_not_available(caller: CallerKey, body: dict) -> ChatOutcome:
-    """Asistan tablosu ve ajan döngüsü 1.5'te; o zamana kadar hiçbir asistan yok."""
-    raise AppError("assistant_not_found", 404, "Asistan bulunamadı")

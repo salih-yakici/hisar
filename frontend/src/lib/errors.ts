@@ -44,6 +44,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   document_conflict: "Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene.",
   storage_unavailable: "Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   search_unavailable: "Arama şu an çalışmıyor. Birkaç dakika sonra tekrar dene.",
+  assistant_unavailable: "Asistan şu an yanıt vermiyor. Birkaç dakika sonra tekrar dene.",
+  agent_busy: "Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene.",
   queue_unavailable: "İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   user_limit_reached: "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.",
   idempotency_key_reused: "Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene.",

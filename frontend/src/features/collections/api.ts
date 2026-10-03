@@ -7,6 +7,8 @@ import type {
   CollectionUpdateIn,
   DocumentItem,
   DocumentUpload,
+  ChatIn,
+  ChatOut,
   SearchResult,
 } from "./types"
 
@@ -49,3 +51,6 @@ export const deleteDocument = (id: string) => api.delete<void>(`/documents/${enc
 
 export const searchCollection = ({ collectionId, query }: { collectionId: string; query: string }) =>
   api.post<SearchResult>(`/collections/${encodeURIComponent(collectionId)}/search`, { query })
+
+export const askAssistant = ({ collectionId, messages }: { collectionId: string; messages: ChatIn["messages"] }) =>
+  api.post<ChatOut>(`/collections/${encodeURIComponent(collectionId)}/chat`, { messages })

@@ -17,6 +17,11 @@ class ApiKey:
     spend: float
     blocked: bool
     created_at: datetime | None
+    # metadata.purpose: "portal-chat" = portalın kısa ömürlü sohbet anahtarı (docs/03); listede görünmez
+    purpose: str | None = None
+
+
+PORTAL_CHAT_PURPOSE = "portal-chat"
 
 
 def request_fingerprint(body: dict) -> str:

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  askAssistant,
   collectionKeys,
   collectionsQueryOptions,
   createCollection,
@@ -15,6 +16,11 @@ import {
 /** Arama denemesi önbelleğe girmez: her sorgu yeni çağrı, sonuç yalnızca panelde yaşar. */
 export function useSearchCollection() {
   return useMutation({ mutationFn: searchCollection })
+}
+
+/** Asistana sor: sohbet yalnızca panelde yaşar, önbelleğe girmez. */
+export function useAskAssistant() {
+  return useMutation({ mutationFn: askAssistant })
 }
 
 export function useCollections() {

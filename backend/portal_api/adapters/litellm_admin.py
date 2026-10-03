@@ -2,13 +2,14 @@
 
 TeamAdmin (operatör: takım kurma, askıya alma) ve ApiKeyGateway (web: anahtarlar).
 """
+import secrets
 from datetime import datetime
 from uuid import UUID
 
 import httpx
 
 from hisar_core.errors import AppError
-from portal_api.domain.api_key import ApiKey
+from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE, ApiKey
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 _PAGE = 100
@@ -27,6 +28,7 @@ def _key(d: dict) -> ApiKey:
         spend=float(d.get("spend") or 0.0),
         blocked=bool(d.get("blocked")),
         created_at=datetime.fromisoformat(created.replace("Z", "+00:00")) if created else None,
+        purpose=(d.get("metadata") or {}).get("purpose"),
     )
 
 
@@ -125,6 +127,19 @@ class LiteLLMAdmin:
         await self._ok(r)
         body = r.json()
         return _key(body), body["key"]
+
+    async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
+                              ttl_s: int) -> tuple[str, str]:
+        """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
+        kullanıcının grupları metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar)."""
+        r = await self._request("POST", "/key/generate", json={
+            "team_id": team_id, "duration": f"{ttl_s}s",
+            "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}",
+            "metadata": {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)},
+        })
+        await self._ok(r)
+        body = r.json()
+        return body.get("token") or body.get("token_id") or "", body["key"]
 
     async def delete_key(self, key_id: str) -> None:
         await self._ok(await self._request("POST", "/key/delete", json={"keys": [key_id]}))

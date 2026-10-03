@@ -76,3 +76,25 @@ async def test_validation(svc, override):
     app, _ = svc
     r = await _post(app, _body(**override))
     assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
+
+
+async def test_caller_key_header_selects_embedding_key(monkeypatch):
+    """ADR-009: agent-service'ten gelen aramada gömme müşterinin anahtarıyla."""
+    from starlette.requests import Request
+
+    from rag_service.dependencies import get_embedder
+
+    monkeypatch.setenv("SYSTEM_INGEST_KEY", "sk-sistem")
+    get_rag_settings.cache_clear()
+
+    class _State:
+        http = None
+
+    def req(headers):
+        scope = {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+                 "app": type("A", (), {"state": _State()})()}
+        return Request(scope)
+
+    assert get_embedder(req({"x-hisar-caller-key": "sk-musteri"}))._key == "sk-musteri"
+    assert get_embedder(req({}))._key == "sk-sistem"
+    get_rag_settings.cache_clear()

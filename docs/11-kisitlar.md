@@ -39,14 +39,14 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `ingest_pause_queue_depth` | global | 20 | ingest-worker ön kontrolü | 1.3 |
 | `request_input_tokens` | tenant | 100 000 | agent-service | 1.5 |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
-| `agent_max_turns` | tenant | 8 | agent-service | 1.5 |
-| `agent_concurrency` | tenant | 3 | agent-service semaforu | 1.5 |
-| `tool_call_timeout_s` | tenant | 30 | agent-service | 1.5 |
+| `agent_max_turns` | tenant | 8 | agent-service | **1.5 — uygulanıyor** |
+| `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |
+| `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | 1.6 |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `search_per_minute` | tenant | 60 | portal-api arama denemesi (1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
-| `agent_calls_per_minute` | tenant | 30 | agent-service | 1.5 |
+| `agent_calls_per_minute` | tenant | 30 | portal-api "Asistana sor" (API tarafında anahtarın `rpm_limit`'i; agent-service'te Redis 1.9) | **1.5 — portalda uygulanıyor** |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
 | `keys_per_tenant` | tenant | 50 | portal-api `POST /api-keys` (security Y2) | 1.1 |
 | `invites_per_day` | tenant | 20 | portal-api `POST /users` (security Y5) | 1.2 |

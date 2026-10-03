@@ -160,6 +160,23 @@ export interface paths {
         patch: operations["update_collections__collection_id__patch"];
         trace?: never;
     };
+    "/collections/{collection_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_collections__collection_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{collection_id}/documents": {
         parameters: {
             query?: never;
@@ -354,6 +371,57 @@ export interface components {
             spend: number;
             /** Status */
             status: string;
+        };
+        /** ChatIn */
+        ChatIn: {
+            /** Messages */
+            messages: components["schemas"]["ChatMessageIn"][];
+        };
+        /** ChatMessageIn */
+        ChatMessageIn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** ChatOut */
+        ChatOut: {
+            /** Answer */
+            answer: string;
+            /** Sources */
+            sources: components["schemas"]["ChatSourceOut"][];
+            /** Steps */
+            steps: components["schemas"]["ChatStepOut"][];
+        };
+        /** ChatSourceOut */
+        ChatSourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /** Heading Path */
+            heading_path: string[];
+            /** N */
+            n: number;
+            /** Page From */
+            page_from: number | null;
+        };
+        /** ChatStepOut */
+        ChatStepOut: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Ok */
+            ok: boolean;
+            /** Tool */
+            tool: string;
         };
         /** CollectionCreateIn */
         CollectionCreateIn: {
@@ -937,6 +1005,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_collections__collection_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
                 };
             };
             /** @description Validation Error */

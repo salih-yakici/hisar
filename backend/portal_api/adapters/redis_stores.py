@@ -97,3 +97,34 @@ class RedisRateLimiter:
             pipe.expire(key, window_s, nx=True)
             count, _ = await pipe.execute()
         return count <= limit
+
+
+class RedisChatKeyStore:
+    """Portal sohbet anahtarı (docs/03): ham anahtar yalnızca burada, ömrü LiteLLM anahtarından kısa.
+    Son anahtar kimliği daha uzun tutulur: yenisi üretilince eskisi LiteLLM'den silinir."""
+
+    ID_TTL_S = 7 * 86400
+
+    def __init__(self, redis: Redis) -> None:
+        self._redis = redis
+
+    @staticmethod
+    def _keys(tenant_id, subject: str) -> tuple[str, str]:
+        base = f"chatkey:{tenant_id}:{_digest(subject)}"
+        return base, f"{base}:id"
+
+    async def get(self, tenant_id, subject: str) -> str | None:
+        raw = await self._redis.get(self._keys(tenant_id, subject)[0])
+        return raw.decode() if isinstance(raw, bytes) else raw
+
+    async def put(self, tenant_id, subject: str, key_id: str, secret: str, ttl_s: int) -> str | None:
+        secret_key, id_key = self._keys(tenant_id, subject)
+        previous = await self._redis.get(id_key)
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.set(secret_key, secret, ex=ttl_s)
+            pipe.set(id_key, key_id, ex=self.ID_TTL_S)
+            await pipe.execute()
+        return previous.decode() if isinstance(previous, bytes) else previous
+
+    async def drop(self, tenant_id, subject: str) -> None:
+        await self._redis.delete(self._keys(tenant_id, subject)[0])

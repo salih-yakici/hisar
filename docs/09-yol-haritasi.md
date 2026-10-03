@@ -27,7 +27,8 @@
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama; portalda "Arama dene" | Recall@8 ölçülebiliyor — **✅ 2026-10-03** (`make eval-search`: 43 soruda Recall@8 1,00, MRR 0,92; F5 köksüz liste turkish FTS'ten iyi, docs/06 › Ölçüm sonuçları. rag-service iç ağda; portal paneli 1440×900 / 390×844, dört durum, E2E 13/13. Yeniden sıralayıcı sunucuda — 1.9) |
 |  | ↳ *Kalıplar (docs/14):* yeniden sıralayıcı stratejisi (yerelde `none`), servisler arası belirteç | |
-| 1.5 | Ajan çalışma zamanı + yerleşik araçlar | Salt okunur ajan çalışıyor |
+| 1.5 | Ajan çalışma zamanı + yerleşik araçlar; portalda "Asistana sor" | Salt okunur ajan çalışıyor — **✅ 2026-10-03** (LangGraph döngüsü, 4 araç: search/list/get_document, calculate; harcama kiracının kısa ömürlü portal anahtarına (ADR-009); yerel 14B'de doğru ve kaynaklı cevap; E2E 13/13. compare/extract 1.6+, agent_calls_per_minute agent-service'te 1.9) |
+|  | ↳ *Kalıplar (docs/14):* ajan durum grafiği, araç kutusu (şema + yürütme + kaynak numaralama), ön arama | |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır |

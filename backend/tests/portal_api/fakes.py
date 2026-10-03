@@ -187,7 +187,7 @@ class _FakeUoW:
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
-                Limit.SEARCH_PER_MINUTE: 60}
+                Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30}
 
 
 class _FakeUsers:
@@ -422,6 +422,7 @@ class FakeApiKeyGateway:
         self.aliases: set[str] = set()
         self.create_calls = 0
         self.fail_next = False
+        self.chat_secrets: dict[str, tuple[str, tuple[str, ...], int]] = {}
 
     async def list_keys(self, team_id: str) -> list[ApiKey]:
         return [k for k in self.keys.values() if k.team_id == team_id]
@@ -442,6 +443,14 @@ class FakeApiKeyGateway:
                      0.0, False, datetime.now(timezone.utc))
         self.keys[key.id] = key
         return key, secret
+
+    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s):
+        secret = "sk-chat-" + secrets.token_urlsafe(8)
+        key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
+                     0.0, False, datetime.now(timezone.utc), purpose="portal-chat")
+        self.keys[key.id] = key
+        self.chat_secrets[secret] = (key.id, tuple(groups), ttl_s)
+        return key.id, secret
 
     async def delete_key(self, key_id: str) -> None:
         self.keys.pop(key_id, None)
@@ -589,3 +598,44 @@ class FakeSearchGateway:
         self.calls.append({"tenant_id": tenant_id, "collection_ids": collection_ids, "query": query,
                            "groups": groups, "top_k": top_k})
         return [SearchHit("Yıllık izin on dört gündür.", uuid4(), "izin.md", ("İzin", "Madde 3"), 2, 2, 0.0328)]
+
+
+class FakeChatKeyStore:
+    def __init__(self) -> None:
+        self.secrets: dict[tuple, str] = {}
+        self.ids: dict[tuple, str] = {}
+
+    async def get(self, tenant_id, subject):
+        return self.secrets.get((tenant_id, subject))
+
+    async def put(self, tenant_id, subject, key_id, secret, ttl_s):
+        previous = self.ids.get((tenant_id, subject))
+        self.secrets[(tenant_id, subject)], self.ids[(tenant_id, subject)] = secret, key_id
+        return previous
+
+    async def drop(self, tenant_id, subject):
+        self.secrets.pop((tenant_id, subject), None)
+
+
+class FakeAssistantGateway:
+    """agent-service yerine: hangi anahtar/asistan/koleksiyonla çağrıldığını kaydeder.
+    Yalnızca `valid` kümesindeki anahtarları kabul eder (silinmiş anahtar → invalid_api_key)."""
+
+    def __init__(self, gateway: "FakeApiKeyGateway") -> None:
+        self._gateway = gateway
+        self.calls: list[dict] = []
+        self.down = False
+
+    async def ask(self, api_key, assistant, collection_ids, messages):
+        from hisar_core.errors import AppError
+        from portal_api.domain.chat import ChatAnswer, ChatSource, ChatStep
+
+        if self.down:
+            raise AppError("assistant_unavailable", 502, "kapalı")
+        entry = self._gateway.chat_secrets.get(api_key)
+        if entry is None or entry[0] not in self._gateway.keys:
+            raise AppError("invalid_api_key", 401, "x")
+        self.calls.append({"key": api_key, "assistant": assistant, "collection_ids": collection_ids,
+                           "messages": messages, "groups": entry[1]})
+        return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
+                          (ChatStep("search_documents", {"query": "yıllık izin"}, True),))

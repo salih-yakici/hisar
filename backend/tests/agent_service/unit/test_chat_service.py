@@ -6,13 +6,18 @@ import pytest
 
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
-from agent_service.services.chat_service import ChatService, assistant_not_available
+from agent_service.services.chat_service import ChatService
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
 from ..fakes import FakeTenantLimits
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
+
+
+async def assistant_not_available(caller: CallerKey, body: dict):
+    """Önek işleyicisi sahtesi (gerçeği AgentRunner.handle)."""
+    raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
 
 
 class FakeModelGateway:

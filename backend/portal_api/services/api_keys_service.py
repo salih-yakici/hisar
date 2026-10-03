@@ -6,7 +6,7 @@ from datetime import datetime
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.api_key import ApiKey, request_fingerprint
+from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE, ApiKey, request_fingerprint
 from portal_api.ports import ApiKeyGateway, RateLimiter, TenantScope
 
 IDEMPOTENCY_SCOPE = "api_keys.create"
@@ -26,7 +26,7 @@ class ApiKeysService:
         self._scope, self._gateway, self._limiter = scope, gateway, limiter
 
     async def list(self, actor: Principal) -> list[ApiKey]:
-        return await self._gateway.list_keys(await self._team(actor))
+        return _customer_keys(await self._gateway.list_keys(await self._team(actor)))
 
     async def create(self, actor: Principal, name: str, max_budget: float | None, rpm_limit: int | None,
                      idempotency_key: str | None) -> CreatedKey:
@@ -45,7 +45,7 @@ class ApiKeysService:
             raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
 
         try:
-            if len(await self._gateway.list_keys(team)) >= max_keys:
+            if len(_customer_keys(await self._gateway.list_keys(team))) >= max_keys:
                 raise AppError("key_limit_reached", 409, f"Anahtar sınırı ({max_keys}) dolu; kullanılmayanı sil")
             if not await self._limiter.hit(f"keycreate:{actor.tenant_id}", per_day, 86400):
                 raise AppError("rate_limited", 429, "Günlük anahtar oluşturma sınırı doldu")
@@ -84,6 +84,12 @@ class ApiKeysService:
         if idempotency_key:
             async with self._scope(actor.tenant_id) as uow:
                 await uow.idempotency.release(IDEMPOTENCY_SCOPE, idempotency_key)
+
+
+def _customer_keys(keys: list[ApiKey]) -> list[ApiKey]:
+    """Portalın kısa ömürlü sohbet anahtarları müşterinin listesinde görünmez, sınıra sayılmaz.
+    Askıya almada ise hepsi engellenir (gateway düzeyinde filtre yok)."""
+    return [k for k in keys if k.purpose != PORTAL_CHAT_PURPOSE]
 
 
 def _from_dict(d: dict) -> ApiKey:

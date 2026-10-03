@@ -3,11 +3,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from hisar_core.identity import Principal
-from portal_api.api.schemas import (CollectionCreateIn, CollectionOut, CollectionUpdateIn, SearchChunkOut, SearchIn,
+from portal_api.api.schemas import (ChatIn, ChatOut, ChatSourceOut, ChatStepOut, CollectionCreateIn, CollectionOut, CollectionUpdateIn, SearchChunkOut, SearchIn,
                                     SearchOut)
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_collections_service, get_search_service
+from portal_api.dependencies import get_chat_service, get_collections_service, get_search_service
 from portal_api.domain.collection import Collection
+from portal_api.domain.chat import ChatMessage
+from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.search_service import SearchService
 
@@ -55,3 +57,15 @@ async def search(collection_id: UUID, body: SearchIn, principal: Principal = Dep
     return SearchOut(chunks=[SearchChunkOut(content=h.content, document_id=h.document_id, filename=h.filename,
                                             heading_path=list(h.heading_path), page_from=h.page_from,
                                             page_to=h.page_to, score=h.score) for h in hits])
+
+
+@router.post("/{collection_id}/chat", response_model=ChatOut)
+async def chat(collection_id: UUID, body: ChatIn, principal: Principal = Depends(current_principal),
+               svc: ChatService = Depends(get_chat_service)):
+    result = await svc.ask(principal, collection_id, [ChatMessage(m.role, m.content) for m in body.messages])
+    return ChatOut(
+        answer=result.answer,
+        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
+                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
+        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+    )

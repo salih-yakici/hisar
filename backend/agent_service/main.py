@@ -1,17 +1,24 @@
-from collections.abc import AsyncIterator
+import os
+
+# LangSmith (LangChain bulut izleme) ZORLA kapalı: langgraph bağımlılığıyla gelir; veri yurt dışına çıkmaz
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+
+from collections.abc import AsyncIterator  # noqa: E402
 from contextlib import asynccontextmanager
 
-import httpx
-from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import async_sessionmaker
+import httpx  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
-from agent_service.api import chat, health
-from hisar_core import errors, metrics
-from agent_service.config import get_agent_settings
-from hisar_core.config import docs_urls
-from hisar_core.db import make_engine
-from hisar_core.limits import load_defaults
-from hisar_core.log import configure_logging
+from agent_service.api import chat, health  # noqa: E402
+from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
+from hisar_core import errors, metrics  # noqa: E402
+from agent_service.config import get_agent_settings  # noqa: E402
+from hisar_core.config import docs_urls  # noqa: E402
+from hisar_core.db import make_engine  # noqa: E402
+from hisar_core.limits import load_defaults  # noqa: E402
+from hisar_core.log import configure_logging  # noqa: E402
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -22,6 +29,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
+        app.state.agent_gate = ConcurrencyGate()
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         try:

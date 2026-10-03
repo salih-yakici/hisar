@@ -3,6 +3,7 @@
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
 """
+import re
 from collections.abc import AsyncIterator
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'i yanıt vermiyor")
+_GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 
 
 class LiteLLMKeyVerifier:
@@ -32,7 +34,15 @@ class LiteLLMKeyVerifier:
             tenant_id = UUID(str((info.get("metadata") or {}).get("tenant_id")))
         except ValueError:
             raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
-        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"))
+        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"),
+                         user_groups=_groups((info.get("metadata") or {}).get("user_groups")))
+
+
+def _groups(raw: object) -> tuple[str, ...]:
+    """metadata.user_groups yalnızca master key'le yazılır (portal sohbet anahtarı); biçim yine denetlenir."""
+    if not isinstance(raw, list):
+        return ()
+    return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
 
 
 class LiteLLMGateway:

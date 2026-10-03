@@ -1,0 +1,142 @@
+"""Yerleşik salt okunur araçlar (docs/07): şema + yürütme + kaynak numaralama.
+
+Araç çıktısı modele gider, loga gitmez (kural 4). Kaynak numaraları bir çalıştırma boyunca
+süreklidir: modelin [n] atıfları cevaptaki metadata.sources ile eşleşir.
+"""
+from __future__ import annotations
+
+from uuid import UUID
+
+from agent_service.domain.agent import Source
+from agent_service.domain.caller import CallerKey
+from agent_service.domain.calculator import HELP, CalculationError, calculate
+from agent_service.ports import DocumentLibrary, DocumentSearch
+
+DOCUMENT_CHAR_BUDGET = 8000
+SEARCH_TOP_K_MAX = 8
+
+SCHEMAS: dict[str, dict] = {
+    "search_documents": {
+        "description": "Kurumun dokümanlarında anlamsal ve kelime araması yapar; en ilgili parçaları kaynak "
+                       "numarası, dosya adı, bölüm ve sayfa bilgisiyle döner. Her soruda önce bunu kullan.",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "Aranacak soru veya anahtar kelimeler (Türkçe)"},
+            "top_k": {"type": "integer", "description": "Kaç parça (1-8, varsayılan 6)"},
+        }, "required": ["query"]},
+    },
+    "list_documents": {
+        "description": "Asistanın erişebildiği hazır dokümanları kimlik, dosya adı ve sayfa sayısıyla listeler. "
+                       "Hangi dokümanların olduğunu öğrenmek için kullan.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+    "get_document": {
+        "description": "Bir dokümanın metnini bölüm başlıklarıyla döner; istenirse sayfa aralığıyla sınırlanır. "
+                       "Arama parçaları yetmediğinde, belge kimliği list_documents veya aramadan alınarak kullanılır.",
+        "parameters": {"type": "object", "properties": {
+            "document_id": {"type": "string", "description": "Doküman kimliği (uuid)"},
+            "page_from": {"type": "integer"}, "page_to": {"type": "integer"},
+        }, "required": ["document_id"]},
+    },
+    "calculate": {
+        "description": "Tarih, süre ve sayı hesabını kesin yapar. " + HELP,
+        "parameters": {"type": "object", "properties": {
+            "expression": {"type": "string", "description": "Örn: gun_ekle(ay_ekle(tarih('2024-03-14'), 36), -90)"},
+        }, "required": ["expression"]},
+    },
+}
+
+
+class ToolError(Exception):
+    """Modele "araç başarısız" olarak döner; döngü sürer."""
+
+
+class Toolbox:
+    def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
+                 search: DocumentSearch, library: DocumentLibrary) -> None:
+        self._caller, self._names, self._collections = caller, tools, collection_ids
+        self._search, self._library = search, library
+        self.sources: list[Source] = []
+        self._source_index: dict[tuple, int] = {}
+
+    def schemas(self) -> list[dict]:
+        return [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
+
+    async def run(self, name: str, args: dict) -> str:
+        if name not in self._names or name not in SCHEMAS:
+            raise ToolError(f"Bilinmeyen araç: {name}")
+        match name:
+            case "search_documents":
+                return await self._search_documents(args)
+            case "list_documents":
+                return await self._list_documents()
+            case "get_document":
+                return await self._get_document(args)
+            case "calculate":
+                try:
+                    return calculate(str(args.get("expression", "")))
+                except CalculationError as exc:
+                    raise ToolError(str(exc)) from None
+        raise ToolError(name)  # pragma: no cover
+
+    def _cite(self, document_id: UUID, filename: str, heading_path: tuple[str, ...], page: int | None) -> int:
+        key = (document_id, heading_path, page)
+        if key not in self._source_index:
+            n = len(self.sources) + 1
+            self._source_index[key] = n
+            self.sources.append(Source(n, document_id, filename, heading_path, page))
+        return self._source_index[key]
+
+    async def _search_documents(self, args: dict) -> str:
+        query = str(args.get("query", "")).strip()
+        if not query:
+            raise ToolError("query boş olamaz")
+        if not self._collections:
+            return "Erişilebilir koleksiyon yok."
+        top_k = _int(args.get("top_k"), 6, 1, SEARCH_TOP_K_MAX)
+        hits = await self._search.search(self._caller, self._collections, query[:500], top_k)
+        if not hits:
+            return "Sonuç yok."
+        blocks = []
+        for h in hits:
+            n = self._cite(h.document_id, h.filename, h.heading_path, h.page_from)
+            where = " › ".join(h.heading_path)
+            page = f" · s.{h.page_from}" if h.page_from is not None else ""
+            blocks.append(f"[{n}] {h.filename}{' · ' + where if where else ''}{page} (doküman {h.document_id})\n"
+                          f"{h.content}")
+        return "\n\n".join(blocks)
+
+    async def _list_documents(self) -> str:
+        docs = await self._library.list_documents(self._caller.tenant_id, self._collections)
+        if not docs:
+            return "Hazır doküman yok."
+        return "\n".join(f"- {d.id} · {d.filename}" + (f" · {d.page_count} sayfa" if d.page_count else "")
+                         for d in docs)
+
+    async def _get_document(self, args: dict) -> str:
+        try:
+            document_id = UUID(str(args.get("document_id", "")))
+        except ValueError:
+            raise ToolError("document_id geçerli bir uuid değil") from None
+        page_from = _int(args.get("page_from"), None, 1, 100_000)
+        page_to = _int(args.get("page_to"), None, 1, 100_000)
+        doc = await self._library.read_document(self._caller.tenant_id, self._collections, self._caller.user_groups,
+                                                document_id, page_from, page_to)
+        if doc is None:
+            raise ToolError("Doküman bulunamadı veya erişim yok")
+        parts, used = [], 0
+        for heading_path, page, content in doc.sections:
+            n = self._cite(doc.info.id, doc.info.filename, heading_path, page)
+            block = f"[{n}] {' › '.join(heading_path) or doc.info.filename}\n{content}"
+            if used + len(block) > DOCUMENT_CHAR_BUDGET:
+                parts.append("(kısaltıldı: sayfa aralığı vererek devamını iste)")
+                break
+            parts.append(block)
+            used += len(block)
+        return f"{doc.info.filename}\n\n" + "\n\n".join(parts) if parts else "Doküman boş."
+
+
+def _int(value: object, default: int | None, low: int, high: int) -> int | None:
+    try:
+        return max(low, min(high, int(value)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default

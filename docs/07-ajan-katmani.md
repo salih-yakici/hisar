@@ -9,15 +9,32 @@ Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanı
 
 `max_tool_calls` ile sınırla. Model döngüye girerse maliyeti sen ödersin.
 
+**1.5 uygulaması.** LangGraph yalnızca durum grafiği olarak kullanılır (`model` ve `tools`
+düğümleri, koşullu kenar); model çağrısı LangChain sarmalayıcısıyla değil, var olan
+`ModelGateway` (LiteLLM, müşteri anahtarı) ile OpenAI `tools` biçiminde yapılır. Tur sınırı
+`agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
+araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
+sınırlı; hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
+`agent_concurrency` (süreç içi semafor; tek örnek varsayımı, 1.9'da çok örnekte Redis).
+LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING=false`): veri yurt dışına çıkmaz.
+
+**Ön arama (`prefetch_search`).** Yerel 14B model talimata rağmen aramadan cevap uydurdu
+("yılda 2,5 gün" — ölçüldü). Bu yüzden döngüden önce kullanıcının sorusuyla arama ajan
+tarafından yapılır ve sonuç modele bir araç çağrısı gibi verilir; model ek arama yapabilir.
+Kaynağı olmayan `[n]` atıfları portal göstermez.
+
+İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
+Asistan tablosu, katalog ve çatallama 1.6.
+
 ## Yerleşik araçlar
 
 | Araç | İmza | Yazma |
 |---|---|---|
-| `search_documents` | `(query, collection_ids?, top_k?)` | hayır |
+| `search_documents` | `(query, top_k?)` — koleksiyonlar asistandan/istekten | hayır |
 | `get_document` | `(document_id, page_from?, page_to?)` | hayır |
 | `list_documents` | `(collection_id)` | hayır |
-| `compare_documents` | `(doc_a, doc_b)` | hayır |
-| `extract_fields` | `(document_id, schema)` | hayır |
+| `compare_documents` | `(doc_a, doc_b)` | hayır — 1.6+ |
+| `extract_fields` | `(document_id, schema)` | hayır — 1.6+ |
 | `calculate` | `(expression)` | hayır |
 
 ### calculate neden zorunlu

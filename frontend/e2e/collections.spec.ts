@@ -9,7 +9,7 @@ const TXT =
   "MADDE 8 Fazla Mesai\nHaftalık kırk beş saati aşan çalışma yüzde elli zamlı ödenir.\n"
 
 test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürüm → sil", async ({ page }, info) => {
-  test.setTimeout(120_000)
+  test.setTimeout(360_000) // asistan adımı yerel modelde dakikaya yakın sürebilir
   const name = `E2E ${info.project.name} ${Date.now().toString(36)}`
 
   await page.goto("/koleksiyonlar")
@@ -62,6 +62,20 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   await expect(first.locator("mark").first()).toBeVisible() // eşleşen kelime vurgulu
   await expectNoHorizontalScroll(page)
   await snap(page, info, "42-arama-dene")
+
+  // Asistana sor (1.5): gerçek ajan + yerel model. Model metni değişken; adım ve kaynak bağı sabittir.
+  await page.getByRole("tab", { name: "Asistana sor" }).click()
+  const chatInput = page.getByPlaceholder(/Sorunu yaz/)
+  await chatInput.fill("Fazla mesai ücreti nasıl ödenir?")
+  await chatInput.press("Enter")
+  await expect(page.getByText("Asistan dokümanlarda arıyor…")).toBeVisible()
+  const reply = page.getByRole("region", { name: "Asistana sor" }).getByText("Asistan", { exact: true })
+  await expect(reply).toBeVisible({ timeout: 240_000 })
+  await expect(page.getByText(/adım attı/)).toBeVisible()
+  await page.getByText(/adım attı/).click()
+  await expect(page.getByText(/Dokümanlarda aradı/).first()).toBeVisible()
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "43-asistana-sor")
 
   // Liste kartı
   await page.getByRole("link", { name: "Koleksiyonlar" }).first().click()

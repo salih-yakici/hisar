@@ -10,6 +10,7 @@ from uuid import UUID
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
 from portal_api.domain.collection import Collection, Document
+from portal_api.domain.chat import ChatAnswer, ChatMessage
 from portal_api.domain.search import SearchHit
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
@@ -196,6 +197,27 @@ class SearchGateway(Protocol):
         ...
 
 
+class AssistantGateway(Protocol):
+    """agent-service (OpenAI uyumlu). Anahtar kiracının portal sohbet anahtarıdır (ADR-009)."""
+
+    async def ask(self, api_key: str, assistant: str, collection_ids: list[UUID],
+                  messages: list[ChatMessage]) -> ChatAnswer:
+        """Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
+        ...
+
+
+class ChatKeyStore(Protocol):
+    """Portal sohbet anahtarlarının kısa ömürlü deposu (Redis). Ham anahtar yalnızca burada."""
+
+    async def get(self, tenant_id: UUID, subject: str) -> str | None: ...
+
+    async def put(self, tenant_id: UUID, subject: str, key_id: str, secret: str, ttl_s: int) -> str | None:
+        """Kaydeder; bu kullanıcının bir önceki anahtar kimliğini (varsa) döner — silinsin diye."""
+        ...
+
+    async def drop(self, tenant_id: UUID, subject: str) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -247,6 +269,11 @@ class ApiKeyGateway(Protocol):
         ...
 
     async def delete_key(self, key_id: str) -> None: ...
+
+    async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
+                              ttl_s: int) -> tuple[str, str]:
+        """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat."""
+        ...
 
 
 class Notifier(Protocol):

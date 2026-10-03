@@ -180,7 +180,7 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
 | `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker, rag-service (sorgu gömmesi) |
-| `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | 1.5'te ✅ | — | rag-service |
+| `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | ✅ (ajan araçları) | — | rag-service |
 | `MINIO_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
 | `MINIO_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
 | `REDIS_INGEST_PASSWORD` (ACL `ingest`: yalnızca `arq:*`) | ❌ | ❌ | — | ingest-worker |

@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatNumber } from "@/lib/format"
 import { useCollections, useDocuments } from "../hooks/use-collections"
 import { hasActiveDocuments } from "../status"
+import { ChatPanel } from "./chat-panel"
 import { CollectionFormDialog } from "./collection-form-dialog"
 import { DeleteCollectionButton } from "./delete-collection-dialog"
 import { DocumentsTable } from "./documents-table"
@@ -97,6 +98,7 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
       <Tabs defaultValue="documents" className="gap-4">
         <TabsList>
           <TabsTrigger value="documents">Dokümanlar</TabsTrigger>
+          <TabsTrigger value="chat">Asistana sor</TabsTrigger>
           <TabsTrigger value="search">Arama dene</TabsTrigger>
         </TabsList>
         <TabsContent value="documents" className="flex flex-col gap-6">
@@ -116,6 +118,13 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
             />
           ) : (
             <DocumentsTable documents={docs} canManage={canManage} />
+          )}
+        </TabsContent>
+        <TabsContent value="chat">
+          {documents.isPending ? (
+            <LoadingSkeleton rows={2} />
+          ) : (
+            <ChatPanel collectionId={collectionId} readyCount={documents.isSuccess ? ready : collection.ready_count} />
           )}
         </TabsContent>
         <TabsContent value="search">

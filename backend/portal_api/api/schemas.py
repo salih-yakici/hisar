@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -122,6 +123,35 @@ class SearchChunkOut(BaseModel):
 
 class SearchOut(BaseModel):
     chunks: list[SearchChunkOut]
+
+
+class ChatMessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatIn(BaseModel):
+    messages: list[ChatMessageIn] = Field(min_length=1, max_length=20)
+
+
+class ChatSourceOut(BaseModel):
+    n: int
+    document_id: UUID
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+
+
+class ChatStepOut(BaseModel):
+    tool: str
+    arguments: dict
+    ok: bool
+
+
+class ChatOut(BaseModel):
+    answer: str
+    sources: list[ChatSourceOut]
+    steps: list[ChatStepOut]
 
 
 class DocumentOut(BaseModel):

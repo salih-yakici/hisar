@@ -22,9 +22,15 @@ def get_index(request: Request) -> ChunkIndex:
     return PgChunkIndex(request.app.state.sessions)
 
 
+CALLER_KEY_HEADER = "x-hisar-caller-key"
+
+
 def get_embedder(request: Request) -> QueryEmbedder:
+    """Çağıranın müşteri anahtarı geldiyse gömme onunla (agent-service, ADR-009); yoksa sistem anahtarı
+    (portal "Arama dene", docs/05). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
     s = get_rag_settings()
-    return LiteLLMQueryEmbedder(request.app.state.http, s.system_ingest_key or "", s.embedding_dimensions)
+    key = request.headers.get(CALLER_KEY_HEADER, "").strip() or s.system_ingest_key or ""
+    return LiteLLMQueryEmbedder(request.app.state.http, key, s.embedding_dimensions)
 
 
 def get_limits(request: Request) -> TenantLimits:

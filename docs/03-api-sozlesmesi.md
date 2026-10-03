@@ -148,6 +148,7 @@ DELETE /documents/{id}                   (admin) → 204
 
 POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, document_id, filename,
                                               heading_path, page_from, page_to, score}]}
+POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, steps}
 ```
 
 - **Görünürlük:** owner/admin kiracının tüm koleksiyonlarını görür; member yalnızca
@@ -181,6 +182,15 @@ POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, 
   `top_k` 1–20 (varsayılan 8; ayrıca `context_chunks` tavanı). Kısıt `search_per_minute`
   (`rate_limited`). `score` sıralama içindir (RRF; yeniden sıralayıcı varsa onun skoru), mutlak
   bir güven değeri değildir — portal göstermez.
+
+- **Asistana sor (1.5):** koleksiyonu görebilen herkes. `messages`: 1–20 ileti, `role`
+  `user`/`assistant`, içerik ≤ 4000 karakter, son ileti `user`. portal-api agent-service'i
+  `assistant:dokuman-asistani` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
+  takımında, portal-api'nin ürettiği **kısa ömürlü portal sohbet anahtarı** (1 saat,
+  `metadata.purpose = portal-chat`, `user_groups` = aramadaki gruplar). Harcama kiracıya yazılır
+  (ADR-009); anahtar Redis'te saklanır, anahtarlar listesinde görünmez, sayılmaz, kiracı askıya
+  alınınca diğerleriyle engellenir. Kısıt `agent_calls_per_minute` (`rate_limited`). Hatalar:
+  `assistant_unavailable` (502, agent-service / model yanıt vermiyor), `agent_busy` (429).
 
 **Doküman hata kodları** (`documents.error`, `status = failed`):
 
@@ -235,6 +245,8 @@ PUT    /assistants/{id}
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | MinIO'ya ulaşılamıyor |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
+| `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
+| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |
 | `queue_unavailable` | 502 | İndeksleme kuyruğuna ulaşılamıyor (yüklemede dönmez: doküman `pending` kalır, süpürücü atar) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme, arama) |
@@ -277,6 +289,8 @@ POST /search
 `user_groups` zorunlu (boş liste = grupsuz kullanıcı). Servis hem koleksiyon ACL'ini hem parça
 ACL'ini uygular. `top_k` 1–50, kiracının `context_chunks` kısıtıyla tavanlanır. İsteğe bağlı
 `lists` (`vector`, `turkish`, `simple`; varsayılan üçü) yalnızca ölçüm içindir (`make eval-search`).
+İsteğe bağlı `X-Hisar-Caller-Key`: sorgu gömmesi bu müşteri anahtarıyla yapılır (agent-service,
+ADR-009); yoksa sistem anahtarı (portal "Arama dene").
 Hata kodları: `not_authenticated` (401), `validation_error` (422), `embedding_unavailable` (502).
 İndeksleme rag-service'te değil: yükleme portal-api'de, işleme ingest-worker'da (1.3).
 
@@ -313,7 +327,30 @@ Uygulama kuralları:
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
 - Düz model adı (`strong`, `medium`, ...) LiteLLM'e aynen geçirilir; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
-- `assistant:<slug>` asistan tablosu gelene kadar (1.5) `assistant_not_found` döner.
+- `assistant:<slug>` (1.5): ajan çalışır (docs/07). 1.5'te tek şablon kodda tanımlı:
+  `assistant:dokuman-asistani`; asistan tablosu ve katalog 1.6'da. Bilinmeyen slug →
+  `assistant_not_found`.
+
+**Asistan isteği (1.5).** İsteğe bağlı `metadata.collection_ids` (≤ 20) aramayı o
+koleksiyonlarla sınırlar; yoksa kiracının çağırana açık tüm koleksiyonları. Her durumda kiracı
+ve grup süzgeci uygulanır (yabancı kimlik boş sonuç verir). Çağıranın grupları anahtar
+metadata'sından gelir (`metadata.user_groups`; yalnızca master key'le yazılabilir — portal
+sohbet anahtarı). Müşteri uygulamasının anahtarında grup yok: yalnızca grupsuz koleksiyonlar.
+`tools`/`tool_choice` alanları yok sayılır (araçları asistan tanımı belirler). `stream: true`
+desteklenir: ajan tamamlanınca cevap SSE olarak gönderilir (1.5'te parça parça değil).
+
+Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
+
+```json
+"metadata": {
+  "sources": [{"n": 1, "document_id": "uuid", "filename": "izin.pdf",
+               "heading_path": ["Madde 2"], "page_from": 3}],
+  "steps": [{"tool": "search_documents", "arguments": {"query": "yıllık izin"}, "ok": true}]
+}
+```
+
+`usage` ajanın tüm model çağrılarının toplamıdır. Araç girdileri yanıtta döner ama araç
+çıktıları ve içerik loglanmaz (kural 4).
 
 ```
 GET  /health                → {"status": "ok"}
@@ -327,6 +364,7 @@ POST /v1/chat/completions   → OpenAI uyumlu
 | `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
 | `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `quota_exceeded` | 429 | LiteLLM bütçe veya hız sınırı (429) |
 | `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
@@ -336,7 +374,6 @@ POST /v1/chat/completions   → OpenAI uyumlu
 tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda
 `request_token_limit_exceeded` döner — kesilmiş cevap değil.
 
-Yanıt, araç çağrıldıysa kaynak referanslarını `metadata.sources` içinde döndürür.
 
 ## Asistan tanımı şeması
 

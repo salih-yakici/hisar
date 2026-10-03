@@ -1,0 +1,60 @@
+"""Ajan çalıştırmasının girdisi ve çıktısı (docs/03 › Asistan isteği)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from uuid import UUID
+
+MAX_COLLECTIONS = 20
+
+
+@dataclass(frozen=True)
+class Source:
+    """Cevapta [n] ile atıf yapılan kaynak."""
+
+    n: int
+    document_id: UUID
+    filename: str
+    heading_path: tuple[str, ...]
+    page_from: int | None
+
+
+@dataclass(frozen=True)
+class Step:
+    """Ajanın attığı bir araç adımı. Çıktı burada YOK (kural 4: müşteri verisi)."""
+
+    tool: str
+    arguments: dict
+    ok: bool
+
+
+@dataclass
+class AgentResult:
+    answer: str
+    steps: list[Step] = field(default_factory=list)
+    sources: list[Source] = field(default_factory=list)
+    usage: dict[str, int] = field(default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0,
+                                                           "total_tokens": 0})
+
+
+def conversation(messages: object) -> list[dict]:
+    """İstemcinin iletilerinden yalnızca user/assistant metinleri: sistem promptu asistandan gelir,
+    istemci onu ezemez; araç iletileri istemciden kabul edilmez."""
+    out: list[dict] = []
+    for m in messages if isinstance(messages, list) else []:
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
+            out.append({"role": m["role"], "content": m["content"]})
+    return out
+
+
+def requested_collections(body: dict) -> tuple[UUID, ...] | None:
+    """metadata.collection_ids: geçersiz kimlikler atılır; alan yoksa None (= çağırana açık hepsi)."""
+    raw = (body.get("metadata") or {}).get("collection_ids") if isinstance(body.get("metadata"), dict) else None
+    if raw is None:
+        return None
+    ids: list[UUID] = []
+    for value in raw if isinstance(raw, list) else []:
+        try:
+            ids.append(UUID(str(value)))
+        except ValueError:
+            continue
+    return tuple(dict.fromkeys(ids))[:MAX_COLLECTIONS]

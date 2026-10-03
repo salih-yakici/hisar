@@ -33,6 +33,9 @@ class PortalSettings(CoreSettings):
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"
     rag_service_token: str | None = None
+    # Asistana sor (1.5): agent-service, kiracının portal sohbet anahtarıyla. Ajan birkaç model turu sürer.
+    agent_service_url: str = "http://localhost:8300"
+    agent_timeout_s: float = 180.0
 
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
