@@ -35,7 +35,8 @@ Detay: `docs/01-mimari.md`
 | Gateway | LiteLLM | Sanal anahtar, kota, kayıt kutudan çıkıyor |
 | Vektör | pgvector | Postgres zaten var; RLS ile kiracı izolasyonu |
 | Ajan çalışma zamanı | LangGraph | MIT, çok kiracılı ticari kullanıma açık |
-| İzleme | Langfuse (self-hosted) | Cloud sürümü ASLA — veri yurt dışına çıkar |
+| AI izleme | Langfuse (self-hosted) | Cloud sürümü ASLA — veri yurt dışına çıkar |
+| Metrik, log, alarm | Prometheus + Loki + Alloy + Alertmanager + Grafana (self-hosted) | Tek ekran, alarmlar kod olarak; SaaS ASLA (ADR-016) |
 | Nesne deposu | MinIO | Ham dosya ve sürümler |
 | Backend | Python 3.12 + FastAPI | |
 | Frontend | React + TypeScript + Vite | |

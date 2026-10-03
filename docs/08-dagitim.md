@@ -199,17 +199,50 @@ Faz 1'de dağıtım elle tetiklenir. Aşamalı yayın Faz 2 işi.
 Veritabanı göçü dağıtımdan ÖNCE çalışır ve geriye uyumlu olmalı (önce sütun ekle,
 sonra kod dağıt, sonra eski sütunu kaldır).
 
-## İzleme
+## İzleme (ADR-016)
 
-| Kaynak | Metrik |
-|---|---|
-| vLLM | Kuyruk derinliği, KV cache doluluk, TTFT, TPOT |
-| LiteLLM | İstek, hata oranı, anahtar başına harcama |
-| node-exporter | GPU doluluk, sıcaklık, disk, bellek |
-| Servisler | p95 gecikme, hata oranı |
+Prometheus (metrik) + Loki (log) + Alloy (toplayıcı) + Alertmanager (alarm) +
+Grafana (görüntü), hepsi kendi sunucumuzda. Yapılandırma `infra/observability/`;
+compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse'ta (ADR-005).
 
-Uyarı eşikleri: kuyruk > 50, KV cache > %90, GPU sıcaklık > 85°C, disk > %85,
-5xx oranı > %1.
+### Kaynaklar
+
+| Kaynak | Metrik | Log | Nerede |
+|---|---|---|---|
+| portal-api, agent-service (+1.3'ten sonra rag/ingest) | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
+| Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
+| Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |
+| Konteynerler | CPU, bellek, yeniden başlama (Alloy'un yerleşik cAdvisor'ı) | stdout/stderr | Her makine |
+| vLLM | Kuyruk, KV cache, TTFT, TPOT (`/metrics`) | Konteyner çıktısı | GPU sunucusu |
+| GPU | Kullanım, bellek, sıcaklık, güç (NVIDIA `dcgm-exporter`) | — | GPU sunucusu |
+| Makine | Disk, bellek, CPU (node-exporter) | — | Her sunucu |
+| Ollama (yalnızca yerel) | — | `~/.ollama/logs/server.log` | Geliştirici makinesi |
+
+### Alarmlar
+
+Kurallar dosyada, her biri `promtool` ile test edilir. Eşik değiştirmek = kural
+dosyası + test PR'ı.
+
+| Alarm | Koşul | Süre | Önem |
+|---|---|---|---|
+| `ServiceDown` | Kazınan hedef yanıt vermiyor | 2 dk | kritik |
+| `HighErrorRate` | Servis 5xx oranı > %1 | 5 dk | uyarı |
+| `HighLatency` | Servis p95 > 1 sn | 10 dk | uyarı |
+| `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |
+| `ContainerRestarting` | Konteyner 15 dk'da 3+ kez yeniden başladı | — | uyarı |
+| `ContainerMemoryHigh` | Konteyner bellek sınırının > %90'ı | 10 dk | uyarı |
+| `DiskAlmostFull` | Disk > %85 | 10 dk | kritik |
+| `VllmQueueDeep` | Bekleyen istek > 50 | 2 dk | kritik |
+| `VllmKvCacheFull` | KV cache > %90 | 5 dk | uyarı |
+| `GpuTemperatureHigh` | GPU > 85 °C | 5 dk | kritik |
+| `GpuSaturated` | GPU kullanımı > %95 | 15 dk | uyarı (darboğaz) |
+| `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
+| `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
+| `KeycloakAdminEventOutsideFlow` | Aşağıdaki yönetim olayları (Z11/Y9) | anında | kritik |
+
+Yönlendirme: kritik ve uyarı e-postayla (yerelde Mailpit, sunucuda kurum SMTP'si).
+Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 
 ## Yedekleme
 

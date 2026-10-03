@@ -428,3 +428,64 @@ Risk sınıfı değişmez: aynı süreç zaten LiteLLM master key'i taşır. Dar
 için, organizasyona bağlı IdP'den gelen kullanıcıların ilk girişte üye
 yapılması kiracı bazında açık bir ayarla (varsayılan kapalı) değerlendirilir.
 
+
+---
+
+## ADR-016 — Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda
+
+**Sorun.** Loglar on konteynerin `docker logs` çıktısına dağılmış; uygulama logu
+yapılandırılmamış, satırlarda `request_id`/kiracı yok — müşteri "şu istek kimliğinde
+hata aldım" dediğinde izi sürülemiyor. Metrik toplanmıyor; GPU darboğazı (kuyruk,
+KV cache, sıcaklık) ya da servis hatası için alarm yok. docs/08 neyin izleneceğini
+yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırılmamıştı.
+
+**Karar.**
+1. **Her şey kendi sunucumuzda.** Prometheus (metrik), Loki (log), Alloy (toplayıcı),
+   Alertmanager (alarm yönlendirme), Grafana (görüntü). Grafana Cloud, Datadog,
+   New Relic, Sentry SaaS ve benzeri **ASLA** — loglarda kiracı kimliği, IP ve hata
+   ayrıntısı var; veri binadan çıkmaz (ADR-005 ile aynı ilke).
+2. **Üç sinyal, üç yer.** Metrik → Prometheus, log → Loki, yapay zekâ izi (istek,
+   token, gecikme; içerik kapalı) → Langfuse (ADR-005, değişmez). Grafana metrik ve
+   logu tek ekranda birleştirir.
+3. **Toplama.** Uygulamalar yalnızca **stdout'a JSON satır** yazar; konteyner içinde
+   log dosyası yok. Alloy Docker konteynerlerinin çıktısını okur; konteyner dışı
+   kaynaklar (yerelde Ollama) salt okunur dosya bağlamasıyla.
+4. **Log içeriği.** Her satır: `ts`, `level`, `service`, `event`, `request_id`,
+   bilindiğinde `tenant_id`. **Asla:** istek/yanıt gövdesi, prompt/yanıt, araç çıktısı
+   (kural 4), API anahtarı, token, parola, çerez, `Authorization` başlığı. Kişi e-postası
+   yerine kimlik (`subject`/`user_id`). İki savunma hattı: `hisar_core` maskeleme
+   filtresi + Alloy'da ikinci maskeleme (`sk-…`, `Bearer …`).
+5. **Loki etiketleri düşük kardinaliteli:** `service`, `level`, `env`. `tenant_id`
+   ve `request_id` etiket değil, satır içi alan (sorguda süzülür).
+6. **Saklama.** Log ve metrik 30 gün (yerelde 7). Kalıcı kayıt `audit_log`'dur
+   (Postgres); log onun yerine geçmez. Loglar kişisel veri içerebilir (IP, kimlik):
+   KVKK kapsamında, erişim yalnızca platform operatörü.
+7. **Erişim.** Grafana girişi Keycloak OIDC ile (ADR-013): `hisar-grafana` istemcisi,
+   yalnızca realm rolü `platform-operator` girer (rol eşlemesi katı; müşteri
+   kullanıcıları aynı realm'de olsa da giremez). Grafana'nın yerel giriş formu kapalı;
+   `.env`'deki yönetici yalnızca hazırlık ve acil durum için. Portlar yerelde
+   127.0.0.1'e bağlı; sunucuda ters proxy arkasında, operatör alt alan adı.
+8. **Alarmlar kod olarak.** Kurallar `infra/observability/` altında dosya: Prometheus
+   kuralları (metrik) + Loki ruler (log) → Alertmanager → e-posta (yerelde Mailpit,
+   sunucuda kurum SMTP'si; Slack/Teams aynı yere eklenir). **Her kuralın `promtool`
+   birim testi var**; eşikler docs/08 tablosundan, kod sabiti değil (kural 9).
+9. **GPU sunucusu.** vLLM `/metrics` + NVIDIA `dcgm-exporter` (GPU kullanım, bellek,
+   sıcaklık) + node-exporter; o makinedeki Alloy logları sanal sunucudaki Loki'ye
+   iter, Prometheus özel ağdan kazır. `compose.gpu.yml`'de; yerelde kapalı, kurallar
+   sentetik veriyle test edilir. (Düzeltme: GPU metriği node-exporter'dan gelmez.)
+
+**Reddedilenler.**
+- **ELK / OpenSearch** — tam metin arama güçlü, ama 2 GB+ bellek; bu ölçekte fazla.
+- **Promtail** — desteği bitti; yerine Alloy.
+- **Yalnızca Grafana'nın kendi alarmları** — arayüzden tıklanan kural kod incelemesine
+  ve `promtool` testine girmez.
+- **VictoriaMetrics / VictoriaLogs** — daha hafif, ama ekosistem küçük. Geri dönüş
+  koşuluna bakın.
+
+**Bilinen risk.** Alloy'un Docker soketini okuması kök yetkisine yakındır. Yerelde
+salt okunur bağlama + Alloy'un dışa portu yok. Sunucuda (1.9) soket yalnızca
+konteyner listesi ve log uçlarını açan bir soket vekilinin arkasında olur.
+
+**Geri dönüş koşulu.** Loki + Prometheus sunucuda 2 GB belleği veya log hacmi günde
+20 GB'ı aşarsa VictoriaLogs/VictoriaMetrics değerlendirilir (Grafana ve Alertmanager
+kalır).
