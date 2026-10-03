@@ -67,6 +67,14 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` | 1.9 (pilot) |
 | 2. tur Y13 | Üretimde `/docs` ve `/openapi.json` kapalı | 1.9 |
 | ~~Z11 / Y9~~ | Keycloak yönetim olayları alarmı (docs/08) | **✅ 1.2b** — `KeycloakAdminEventOutsideFlow`, canlı doğrulandı (istemci/rol/rol atama/parola sıfırlama) |
+| 3. tur Y2 | Operatör hesabı müşteri realm'inde (kayıt açık, MFA yok); `manage-users` ile `platform-operator` atanabilir → ayrı `hisar-ops` realm'i (kayıt kapalı, OTP/WebAuthn) veya koşullu OTP + FGAP'ta rol atama yasağı. 2. tur Y3 bununla **kötüleşti** | 1.9 (Y3 ile) |
+| 3. tur Y3 | `KeycloakAdminEventOutsideFlow` boşlukları: `USER UPDATE` (operatör e-postası değiştirip parola sıfırlatma), `GROUP_MEMBERSHIP`, impersonation, `CLIENT_INITIAL_ACCESS_MODEL`, `USER_LOGIN_FAILURE`; istisnaları `realmId` ile sınırla; `events/config` sapma denetimi | 1.9 |
+| 3. tur Y4 | İzleme API'leri kimliksiz ve uygulama konteynerlerine açık (Alertmanager silence, Loki delete/push/query, Prometheus lifecycle) → ayrı `monitoring` ağı, lifecycle kapalı, Alertmanager küme portu kapalı, Loki önünde kimlik doğrulayan vekil, GPU Alloy için basic auth/mTLS | Ağ ayrımı **2.5'ten önce kesin** (http aracı SSRF); gerisi 1.9 |
+| 3. tur Y5 | Alloy fiilen root: Docker/containerd soketi, `/var/lib/docker` (konteyner sırları okunabilir) → soket vekili, cAdvisor ayrı/ağsız, root olmayan Alloy (ADR-016 risk metni düzeltildi) | 1.9 |
+| 3. tur Ö5 | LiteLLM her kimliksiz isteği `ERROR` + traceback yazar → 21 istekle `ErrorLogBurst` tetiklenir (alarm yorgunluğu); auth hatalarını Alloy'da `warn`'a indir, kimliksiz trafik için oran alarmı | 1.9 |
+| 3. tur Ö6 | Keycloak `LOGIN_ERROR user_not_found` olayı kullanıcının yazdığını (bazen parola) `username` olarak kaydeder → HMAC ile takma ad; aydınlatma metni/VERBİS'e log işleme; silme talebi akışına Loki silme adımı | 1.9 (KVKK) |
+| 3. tur Ö9 | Konteyner sertleştirme: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` + tmpfs (app profili); sunucuda `GF_SECURITY_COOKIE_SECURE=true` | 1.9 |
+| 3. tur Ö10 | LiteLLM istemcileri traefik IP'si olarak görüyor (`use_x_forwarded_for`); Alertmanager SMTP TLS'siz (sunucuda TLS); `OLLAMA_DEBUG` açıkken Ollama logu prompt içerir; Open WebUI debug log kapalı tutulmalı | 1.9 |
 
 ## Aşama 2 — Kısıt gevşetme
 

@@ -64,7 +64,10 @@ SELECT format('ALTER ROLE hisar_ops WITH LOGIN NOBYPASSRLS PASSWORD %L', :'pw') 
 EOSQL
 
 # İzleme rolü (ADR-016): postgres-exporter. pg_monitor = istatistik görünümleri; hisar
-# veritabanına CONNECT yok (aşağıda yalnızca hisar rollerine verilir) → kiracı verisi göremez.
+# veritabanına CONNECT yok (aşağıda yalnızca hisar rollerine verilir) → tablo okuyamaz.
+# DİKKAT (3. tur Ö1): pg_read_all_stats ile pg_stat_activity.query küme genelinde görünür.
+# Uygulama sorguları parametreli (değer metinde yok); LiteLLM/Keycloak sorgularında literal
+# olabilir. Exporter'ın varsayılan kolektörleri sorgu metnini dışa aktarmaz — risk kabul edildi.
 : "${MONITOR_DB_PASSWORD:?}"
 "${PSQL[@]}" --dbname postgres -v pw="$MONITOR_DB_PASSWORD" <<'EOSQL'
 SELECT 'CREATE ROLE hisar_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'

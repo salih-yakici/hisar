@@ -13,8 +13,15 @@ ID=$("$K" get clients "${C[@]}" -r hisar -q clientId=hisar-portal --fields id --
 [[ -n "$ID" ]] || { echo "hisar-portal istemcisi yok" >&2; exit 1; }
 
 U="$KC_PORTAL_CONTAINER_URL"
+REDIRECTS="\"$U/api/auth/callback\",\"$U/api/auth/login\""
+POST_LOGOUT="$U/*"
+# Geliştirme adresleri yalnızca yerelde (3. tur Ö8: sunucuda make kc-portal üretim istemcisine eklemesin)
+if [[ "${HISAR_ENV:-}" == "local" ]]; then
+  REDIRECTS="\"http://localhost:8100/auth/callback\",\"http://localhost:8100/auth/login\",$REDIRECTS"
+  POST_LOGOUT="http://localhost:5173/*##$POST_LOGOUT"
+fi
 "$K" update "clients/$ID" "${C[@]}" -r hisar \
-  -s "redirectUris=[\"http://localhost:8100/auth/callback\",\"http://localhost:8100/auth/login\",\"$U/api/auth/callback\",\"$U/api/auth/login\"]" \
-  -s "attributes.\"post.logout.redirect.uris\"=http://localhost:5173/*##$U/*" \
+  -s "redirectUris=[$REDIRECTS]" \
+  -s "attributes.\"post.logout.redirect.uris\"=$POST_LOGOUT" \
   -s 'attributes."backchannel.logout.url"=http://portal-api:8100/auth/backchannel-logout'
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api"

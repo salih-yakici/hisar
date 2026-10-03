@@ -4,6 +4,17 @@
 entryPoints:
   web:
     address: ":8080"
+    http:
+      # 3. tur Z1: /api%2Fmetrics kapalı kuralı atlatıp uvicorn'da /metrics'e çözülüyordu.
+      # Kodlanmış yol ayraçları ve kontrol karakterleri reddedilir (400).
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
   ops:
     address: ":8082"          # ping + metrikler; dışarı yayınlanmaz, Prometheus iç ağdan kazır
 

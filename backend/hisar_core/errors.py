@@ -31,9 +31,9 @@ def _body(code: str, message: str, request_id: str) -> dict:
     return {"error": {"code": code, "message": message, "request_id": request_id}}
 
 
-def install(app: FastAPI, service: str) -> None:
+def install(app: FastAPI, service: str, metrics_port: int | None = None) -> None:
     """İstek kimliği + istek logu + metrik ara katmanı ve hata işleyicileri."""
-    metrics.install(app)
+    metrics.install(app, metrics_port)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):

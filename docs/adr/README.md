@@ -464,8 +464,9 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
    KVKK kapsamında, erişim yalnızca platform operatörü.
 7. **Erişim.** Grafana girişi Keycloak OIDC ile (ADR-013): `hisar-grafana` istemcisi,
    yalnızca realm rolü `platform-operator` girer (rol eşlemesi katı; müşteri
-   kullanıcıları aynı realm'de olsa da giremez). Grafana'nın yerel giriş formu kapalı;
-   `.env`'deki yönetici yalnızca hazırlık ve acil durum için. Portlar yerelde
+   kullanıcıları aynı realm'de olsa da giremez). Rol `Editor` (panolar + Explore; servis hesabı
+   belirteci üretemez). Yerel giriş formu ve basic auth kapalı (3. tur Y1); `.env`'deki yönetici
+   API ile de kullanılamaz, acil durumda `grafana cli admin reset-admin-password`. Portlar yerelde
    127.0.0.1'e bağlı; sunucuda ters proxy arkasında, operatör alt alan adı.
 8. **Alarmlar kod olarak.** Kurallar `infra/observability/` altında dosya: Prometheus
    kuralları (metrik) + Loki ruler (log) → Alertmanager → e-posta (yerelde Mailpit,
@@ -486,9 +487,12 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
 - **VictoriaMetrics / VictoriaLogs** — daha hafif, ama ekosistem küçük. Geri dönüş
   koşuluna bakın.
 
-**Bilinen risk.** Alloy'un Docker soketini okuması kök yetkisine yakındır. Yerelde
-salt okunur bağlama + Alloy'un dışa portu yok. Sunucuda (1.9) soket yalnızca
-konteyner listesi ve log uçlarını açan bir soket vekilinin arkasında olur.
+**Bilinen risk (3. tur Y5 ile düzeltildi).** Alloy fiilen kök yetkisindedir: soketi `:ro`
+bağlamak Docker API'sini kısıtlamaz (konteyner oluşturma/exec mümkün); `/var/lib/docker`
+bağlaması her konteynerin `config.v2.json`'ındaki ortam değişkenlerini (sırları) okutur;
+containerd soketi ikinci bir kontrol düzlemidir; Alloy root çalışır. Arayüzü yerelde
+127.0.0.1:12345. 1.9'da: Docker soket vekili (yalnızca konteyner listesi + log), cAdvisor
+ayrı ve ağsız konteynerde ya da bu bağlamalar kaldırılır, Alloy root olmayan + `cap_drop: ALL`.
 
 **Geri dönüş koşulu.** Loki + Prometheus sunucuda 2 GB belleği veya log hacmi günde
 20 GB'ı aşarsa VictoriaLogs/VictoriaMetrics değerlendirilir (Grafana ve Alertmanager

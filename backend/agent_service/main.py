@@ -6,8 +6,9 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.api import chat, health
-from hisar_core import errors
+from hisar_core import errors, metrics
 from agent_service.config import get_agent_settings
+from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
@@ -30,12 +31,13 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 transport=transport,
             ) as client:
                 app.state.http = client
-                yield
+                with metrics.serve(settings.metrics_port):
+                    yield
         finally:
             await engine.dispose()
 
-    app = FastAPI(title="Hisar agent-service", lifespan=lifespan)
-    errors.install(app, "agent-service")
+    app = FastAPI(title="Hisar agent-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    errors.install(app, "agent-service", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(chat.router)
     return app

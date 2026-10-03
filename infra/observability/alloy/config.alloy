@@ -45,8 +45,21 @@ loki.process "pipeline" {
     expression = "(sk-[A-Za-z0-9_\\-]{8,})"
     replace    = "sk-***"
   }
+  // Authorization: Bearer/Basic kimlik bilgisi (3. tur Y6: Basic eksikti)
   stage.replace {
-    expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=\\-]+)"
+    expression = "(?i)(?:bearer|basic)\\s+([A-Za-z0-9._~+/=\\-]+)"
+    replace    = "***"
+  }
+  // DSN içindeki parola (postgresql://u:parola@, redis://kullanıcı:parola@)
+  stage.replace {
+    expression = "(?i)[a-z][a-z0-9+.\\-]*://[^:/\\s@]+:([^@\\s]+)@"
+    replace    = "***"
+  }
+  // anahtar=değer / "anahtar":"değer" — ad sır adıyla biter (refresh_token, x-api-key, client_secret);
+  // error_code, max_tokens gibi işletim alanları eşleşmez. Üçüncü taraf loglar (Postgres, LiteLLM,
+  // Keycloak) yalnızca bu katmandan geçer.
+  stage.replace {
+    expression = "(?i)(?:^|[^A-Za-z0-9_-])(?:[A-Za-z0-9-]*[_-])?(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)\\\\?\"?\\s*[:=]\\s*\\\\?\"?([^\\s\"&,;}\\\\]+)"
     replace    = "***"
   }
   // Sorgu dizesindeki sırlar (Traefik erişim logu RequestPath'i sorguyla yazar: /api/auth/callback?code=…)

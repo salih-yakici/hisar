@@ -114,9 +114,14 @@ Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt 
 
 | Yol | Hedef | Kural |
 |---|---|---|
-| `portal.*/api/*` | portal-api (`/api` öneki silinir) | `/api/auth/backchannel-logout`, `/api/metrics`, `/api/docs`, `/api/openapi.json` **kapalı** (Y6, ADR-016) |
+| `portal.*/api/…` | portal-api (`/api` öneki silinir) | **İzin listesi** (3. tur Z1): yalnızca sözleşmedeki uçlar; `/api` altındaki geri kalan her şey 403 (backchannel, metrics, docs dahil) |
 | `portal.*/*` | portal (statik) | |
-| `api.*/v1/*`, `/health/liveliness` | litellm | yönetim yolları (`/key/*`, `/ui`, …) **kapalı** (Ö12) |
+| `api.*` | litellm | Yalnızca `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
+
+Kodlanmış yol karakterleri (`%2F`, `%00`, `%3B`…) giriş noktasında 400. İkinci hat uygulamada:
+konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapalı (`EXPOSE_API_DOCS=false`).
+Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve `tests/test_proxy_allowlist.py`
+(yeni uç izin listesine eklenmeden test geçmez).
 
 ### Ters proxy kuralları (security Z11, Ö12)
 

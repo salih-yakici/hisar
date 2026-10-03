@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Ters proxy yönlendirme regresyon testi (3. tur Z1). Çalışan app profiline karşı: make proxy-test
+# Her satır: <beklenen kod sınıfı> <yöntem> <host> <yol>.  "deny" = 400 veya 403 (asla 2xx/3xx).
+set -uo pipefail
+BASE="http://127.0.0.1:${PROXY_PORT:-8088}"
+P="${PORTAL_HOST:-portal.localhost}"; A="${API_HOST:-api.localhost}"
+fail=0
+check() {
+  local want=$1 method=$2 host=$3 path=$4
+  local code; code=$(curl -s -o /dev/null -w '%{http_code}' -X "$method" -H "Host: $host" --path-as-is "$BASE$path")
+  local ok=0
+  case $want in
+    open) [[ $code =~ ^(2|3|401|404|405|422) ]] && ok=1 ;;   # proxy geçirdi, uygulama yanıtladı
+    deny) [[ $code == 400 || $code == 403 ]] && ok=1 ;;
+    spa)  [[ $code == 200 ]] && ok=1 ;;
+  esac
+  if (( ok )); then printf "  ok   %-4s %-6s %-22s %s\n" "$code" "$method" "$host" "$path"
+  else printf "  HATA %-4s %-6s %-22s %s (beklenen: %s)\n" "$code" "$method" "$host" "$path" "$want"; fail=1; fi
+}
+# --- açık olmalı
+check open GET  "$P" /api/health
+check open GET  "$P" /api/auth/me
+check open GET  "$P" /api/auth/login
+check open GET  "$P" /api/tenants/me
+check open GET  "$P" /api/users
+check open GET  "$P" /api/api-keys
+check spa  GET  "$P" /
+check spa  GET  "$P" /kullanicilar
+check open GET  "$A" /health/liveliness
+check open GET  "$A" /v1/models
+check open POST "$A" /v1/chat/completions
+check open GET  "$A" //v1/models          # sanitizePath → /v1/models (izinli yola normalleşme atlatma değil)
+# --- kapalı olmalı (3. tur Z1 atlatmaları dahil)
+for path in /api/metrics /apimetrics /api%2Fmetrics /api%2fmetrics /api//metrics /api/metrics/ \
+            /api/x/../metrics /api/%6detrics /api/docs /apidocs /api%2Fdocs /api/redoc /api%2Fredoc \
+            /api/openapi.json /apiopenapi.json /api%2Fopenapi.json /api/bilinmeyen /api/users%2F..%2Fmetrics \
+            /api/health%3Bx /api/auth/me%00; do
+  check deny GET "$P" "$path"
+done
+for path in /api/auth/backchannel-logout /api%2Fauth/backchannel-logout /apiauth/backchannel-logout \
+            /api/auth/backchannel-logout/; do
+  check deny POST "$P" "$path"
+done
+for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/files /v1/batches \
+            /v1/assistants /v1/fine_tuning/jobs /V1/models /v1%2Fmodels /v1/../key/list; do
+  check deny GET "$A" "$path"
+done
+(( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }
+echo "yönlendirme testi geçti"

@@ -32,8 +32,19 @@ class CoreSettings(BaseSettings):
     litellm_base_url: str = "http://localhost:4000"
     litellm_timeout_s: float = 120.0
 
+    # 3. tur Z1 (ikinci savunma hattı): konteynerde ters proxy yapılandırması bozulsa bile
+    # /metrics ve API belgeleri dışarıdan ulaşılamaz. metrics_port verilirse /metrics ana
+    # uygulamada YOK, ayrı iç portta; expose_api_docs=false ise /docs ve /openapi.json yok.
+    metrics_port: int | None = None
+    expose_api_docs: bool = True
+
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"
+
+
+def docs_urls(expose: bool) -> dict:
+    """FastAPI belge uçları; kapalıysa hiç tanımlanmaz (scripts/openapi.py app.openapi() kullanır)."""
+    return {} if expose else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
 
 @lru_cache

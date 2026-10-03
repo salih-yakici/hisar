@@ -4,3 +4,8 @@ test-results
 playwright-report
 e2e/.auth
 *.local
+# 3. tur Ö4: Vite .env* dosyalarındaki VITE_* değerlerini pakete gömer; derleme bağlamına girmesin
+.env*
+.git
+e2e
+.tanstack

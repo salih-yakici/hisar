@@ -12,5 +12,6 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31.6-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-headers.conf /etc/nginx/hisar-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

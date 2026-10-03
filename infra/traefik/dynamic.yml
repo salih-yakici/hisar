@@ -1,4 +1,8 @@
-# Yönlendirme kuralları. Ana makine adları ortamdan: PORTAL_HOST, API_HOST.
+# Yönlendirme kuralları (docs/08 › Uygulama konteynerleri). Ana makine adları ortamdan.
+#
+# İZİN LİSTESİ (3. tur Z1): kapalı yol listesi atlatılabiliyordu (/apimetrics, /api%2Fmetrics).
+# Yalnızca aşağıdaki portal-api yolları açık; /api altındaki geri kalan her şey 403.
+# Yeni uç eklenince bu liste güncellenir — tests/test_proxy_allowlist.py OpenAPI ile karşılaştırır.
 http:
   middlewares:
     strip-api:
@@ -11,30 +15,42 @@ http:
 
   routers:
     # --- portal.* ---
-    portal-api-closed:
-      rule: >-
-        Host(`{{ env "PORTAL_HOST" }}`) && (Path(`/api/auth/backchannel-logout`)
-        || PathPrefix(`/api/metrics`) || PathPrefix(`/api/docs`) || PathPrefix(`/api/redoc`)
-        || Path(`/api/openapi.json`))
-      entryPoints: [web]
-      middlewares: [deny]
-      service: portal-api
-      priority: 100
     portal-api:
-      rule: Host(`{{ env "PORTAL_HOST" }}`) && PathPrefix(`/api`)
+      rule: >-
+        Host(`{{ env "PORTAL_HOST" }}`) && (
+        Path(`/api/health`)
+        || Path(`/api/auth/login`) || Path(`/api/auth/register`) || Path(`/api/auth/callback`)
+        || Path(`/api/auth/logout`) || Path(`/api/auth/me`)
+        || Path(`/api/signup`)
+        || Path(`/api/tenants/me`)
+        || Path(`/api/users`) || PathPrefix(`/api/users/`)
+        || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
+        )
       entryPoints: [web]
       middlewares: [strip-api]
       service: portal-api
       priority: 50
+    # /api ile başlayan geri kalan her şey (segmentsiz /apimetrics dahil): backchannel-logout
+    # (Y6, Keycloak iç ağdan gelir), /metrics, /docs, /openapi.json, bilinmeyen uçlar
+    portal-api-closed:
+      rule: Host(`{{ env "PORTAL_HOST" }}`) && PathPrefix(`/api`)
+      entryPoints: [web]
+      middlewares: [deny]
+      service: portal-api
+      priority: 20
     portal:
       rule: Host(`{{ env "PORTAL_HOST" }}`)
       entryPoints: [web]
       service: portal
       priority: 10
 
-    # --- api.* (LiteLLM): yalnızca müşteri yolları (Ö12) ---
+    # --- api.* (LiteLLM): yalnızca müşterinin kullandığı OpenAI uyumlu uçlar (Ö12, 3. tur Ö7) ---
     litellm-public:
-      rule: Host(`{{ env "API_HOST" }}`) && (PathPrefix(`/v1/`) || Path(`/health/liveliness`))
+      rule: >-
+        Host(`{{ env "API_HOST" }}`) && (
+        Path(`/v1/chat/completions`) || Path(`/v1/completions`) || Path(`/v1/embeddings`)
+        || Path(`/v1/models`) || Path(`/health/liveliness`)
+        )
       entryPoints: [web]
       service: litellm
       priority: 50

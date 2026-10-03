@@ -6,8 +6,9 @@ from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core import errors
+from hisar_core import errors, metrics
 from portal_api.config import get_portal_settings
+from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
@@ -32,13 +33,15 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
             async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client:
                 app.state.http = client
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
-                yield
+                with metrics.serve(settings.metrics_port):
+                    yield
         finally:
             await app.state.redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)])
-    errors.install(app, "portal-api")
+    app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
+                  **docs_urls(settings.expose_api_docs))
+    errors.install(app, "portal-api", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(signup.router)

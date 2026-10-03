@@ -59,7 +59,7 @@ async def test_unhandled_error_is_logged_with_request_id_and_hidden_from_client(
     assert body["code"] == "internal_error" and "parola" not in r.text
     errors = [e for e in _lines(caplog) if e["event"] == "http.unhandled_error"]
     assert errors and errors[0]["request_id"] == body["request_id"]
-    assert errors[0]["exc_type"] == "RuntimeError" and "Traceback" in errors[0]["traceback"]
+    assert errors[0]["exc_type"] == "RuntimeError" and "in patla" in errors[0]["traceback"]   # çerçeveler korunur
     access = [e for e in _lines(caplog) if e["event"] == "http.request"]
     assert access[0]["status"] == 500 and access[0]["error_code"] == "internal_error"
 
@@ -90,3 +90,25 @@ async def test_metrics_use_route_template_and_no_tenant_label(litellm, caplog):
     assert any('route="unmatched"' in s for s in series)          # ham yol etikete girmez
     assert "12345" not in text and "tenant" not in text and "sk-acme" not in text
     assert not [e for e in _lines(caplog) if e.get("path") == "/metrics"]   # kazıma loglanmaz
+
+
+async def test_container_mode_hides_metrics_and_docs_from_main_app(litellm, monkeypatch, unused_tcp_port):
+    """3. tur Z1, ikinci hat: proxy atlatılsa bile ana uygulamada /metrics, /docs, /openapi.json yok;
+    metrikler ayrı iç portta."""
+    from agent_service.config import get_agent_settings
+
+    monkeypatch.setenv("METRICS_PORT", str(unused_tcp_port))
+    monkeypatch.setenv("EXPOSE_API_DOCS", "false")
+    get_agent_settings.cache_clear()
+    try:
+        app = _app(litellm)
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
+                for path in ("/metrics", "/docs", "/redoc", "/openapi.json"):
+                    assert (await c.get(path)).status_code == 404, path
+                await c.get("/health")
+            async with httpx.AsyncClient() as plain:
+                text = (await plain.get(f"http://127.0.0.1:{unused_tcp_port}/metrics")).text
+        assert "hisar_http_request_duration_seconds" in text
+    finally:
+        get_agent_settings.cache_clear()

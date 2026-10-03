@@ -88,7 +88,7 @@ services:
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
         --user monitor on ">$${REDIS_MONITOR_PASSWORD}" -@all +info +ping +hello +auth "+client|setinfo"
-        "+config|get" "+client|list" "+slowlog|get" "+slowlog|len" "+latency|latest" +select
+        "+config|get" "+client|list" "+slowlog|len" "+latency|latest"
     volumes: [redisdata:/data]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:
@@ -185,6 +185,7 @@ services:
       KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # ADR-016
       GRAFANA_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
       KC_PORTAL_CONTAINER_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}   # ensure-portal.sh
+      HISAR_ENV: ${HISAR_ENV:-local}         # ensure-portal.sh: geliştirme adresleri yalnızca local
       KC_PORTAL_BACKCHANNEL_URI: ${KC_PORTAL_BACKCHANNEL_URI}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
       KC_SMTP_PORT: ${KC_SMTP_PORT}
@@ -307,6 +308,8 @@ services:
       # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
       # IP başına hız sınırları (giriş, kayıt) herkes için tek kovaya düşer (Ö6)
       FORWARDED_ALLOW_IPS: 172.30.240.250
+      METRICS_PORT: "9464"          # /metrics ana uygulamada yok (3. tur Z1, ikinci hat)
+      EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
     networks: [default, edge]
@@ -328,6 +331,8 @@ services:
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
     depends_on:
@@ -451,6 +456,12 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"                      # giriş yalnızca Keycloak (ADR-016 md. 7)
+      # 3. tur Y1: basic auth kapalı — yoksa curl -u admin:… Keycloak'ı atlar. Acil durum:
+      # docker compose exec grafana grafana cli admin reset-admin-password …
+      GF_AUTH_BASIC_ENABLED: "false"
+      # 3. tur Ö9: rol kaldırılınca oturum uzun yaşamasın
+      GF_AUTH_LOGIN_MAXIMUM_INACTIVE_LIFETIME_DURATION: 1h
+      GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION: 12h
       GF_AUTH_OAUTH_AUTO_LOGIN: "true"
       GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
       GF_AUTH_GENERIC_OAUTH_NAME: Hisar
@@ -458,11 +469,12 @@ services:
       GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}
       GF_AUTH_GENERIC_OAUTH_SCOPES: openid email profile
       GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
-      GF_AUTH_GENERIC_OAUTH_AUTH_URL: ${KC_HOSTNAME}/realms/hisar/protocol/openid-connect/auth
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: ${KC_HOSTNAME}/realms/hisar/protocol/openid-connect/auth?ui_locales=tr
       GF_AUTH_GENERIC_OAUTH_TOKEN_URL: http://keycloak:8080/realms/hisar/protocol/openid-connect/token
       GF_AUTH_GENERIC_OAUTH_API_URL: http://keycloak:8080/realms/hisar/protocol/openid-connect/userinfo
       # Yalnızca platform-operator; değilse rol çözülmez ve katı mod girişi reddeder
-      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(realm_access.roles[*], 'platform-operator') && 'Admin'"
+      # Editor: panolar + Explore yeter; Admin servis hesabı belirteci üretebilirdi (3. tur Ö9)
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(realm_access.roles[*], 'platform-operator') && 'Editor'"
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
       GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "false"
       GF_AUTH_SIGNOUT_REDIRECT_URL: ${KC_HOSTNAME}/realms/hisar/protocol/openid-connect/logout?client_id=hisar-grafana&post_logout_redirect_uri=${GRAFANA_ROOT_URL:-http://localhost:3001}/login

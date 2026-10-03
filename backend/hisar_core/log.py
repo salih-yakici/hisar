@@ -11,29 +11,74 @@ import logging
 import os
 import re
 import sys
+import traceback
 from contextvars import ContextVar
 from datetime import UTC, datetime
+from types import TracebackType
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 tenant_id_var: ContextVar[str | None] = ContextVar("tenant_id", default=None)
 
-# Sızmaması gerekenlerin biçimleri. Değer gizlenir, iz (ne olduğu) kalır.
+# Sızmaması gerekenlerin biçimleri. Değer gizlenir, iz (ne olduğu) kalır. (3. tur Y6 ile genişledi)
+_SECRET_NAMES = r"(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)"
 _REDACTIONS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"sk-[A-Za-z0-9_\-]{8,}"), "sk-***"),                                    # LiteLLM anahtarı
-    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=\-]+"), "Bearer ***"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]+"), r"\1 ***"),           # Authorization şemaları
     (re.compile(r"eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*"), "jwt-***"),  # JWT
-    (re.compile(r"(?i)\b(password|passwd|secret|client_secret|token|code|cookie|authorization)"
-                r"(\"?\s*[:=]\s*\"?)[^\s\"&,;}]+"), r"\1\2***"),
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^:/\s@]+:)[^@\s]+@"), r"\1***@"),        # DSN parolası
 ]
+# anahtar=değer / "anahtar": "değer". Ad, sır adıyla BİTMELİ (refresh_token, x-api-key) ya da tam
+# code/state olmalı — error_code, max_tokens, request_output_tokens maskelenmez (alarmlar error_code süzer).
+_KEY_VALUE = re.compile(
+    r"(?i)(?<![\w-])((?:[\w-]*[_-])?" + _SECRET_NAMES + r"|code|state|session_state)"
+    r"(\\?\"?\s*[:=]\s*)(\\?\"[^\"\\]*\\?\"|[^\s\"&,;}]+)"
+)
+
+
+def _mask_value(m: re.Match[str]) -> str:
+    value = m.group(3)
+    quoted = value.startswith(("\"", '\\"'))
+    return f"{m.group(1)}{m.group(2)}{'\"***\"' if quoted else '***'}"
+
 
 # LogRecord'un kendi alanları; geri kalanı `extra=` ile gelen yapılandırılmış alanlardır
 _RESERVED = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime", "color_message"}
 
 
+# Mesajı veri taşıyabilen istisnalar (3. tur Z2): SQL parametreleri ve DETAIL satırları (e-posta,
+# doküman metni), pydantic input_value, çözülemeyen bayt dizisi, sözlükte aranan değer.
+# Modül adına göre tanınır: hisar_core bu kütüphaneleri import etmek zorunda kalmasın.
+_DATA_BEARING_MODULES = ("sqlalchemy", "asyncpg", "pydantic", "pydantic_core")
+_DATA_BEARING_TYPES = (UnicodeError, KeyError)
+HIDDEN = "[mesaj gizlendi: veri içerebilir]"
+
+
+def _carries_data(exc: BaseException) -> bool:
+    if isinstance(exc, _DATA_BEARING_TYPES):
+        return True
+    return any(cls.__module__.split(".")[0] in _DATA_BEARING_MODULES for cls in type(exc).__mro__)
+
+
+def safe_traceback(exc: BaseException) -> str:
+    """Zincir (__cause__/__context__) dahil traceback; veri taşıyabilen istisnanın mesajı gizli.
+    Çerçeveler (dosya:satır, kod satırı) korunur — hata ayıklama için yeterli, yerel değişken yok."""
+    parts: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        tb: TracebackType | None = current.__traceback__
+        message = HIDDEN if _carries_data(current) else str(current)
+        block = "".join(traceback.format_tb(tb)) if tb else ""
+        parts.append(f"{type(current).__module__}.{type(current).__qualname__}: {message}\n{block}")
+        current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+    return "\n-- neden --\n".join(reversed(parts))
+
+
 def redact(text: str) -> str:
     for pattern, replacement in _REDACTIONS:
         text = pattern.sub(replacement, text)
-    return text
+    return _KEY_VALUE.sub(_mask_value, text)
 
 
 class JsonFormatter(logging.Formatter):
@@ -56,9 +101,9 @@ class JsonFormatter(logging.Formatter):
         for key, value in vars(record).items():
             if key not in _RESERVED and not key.startswith("_"):
                 entry[key] = value
-        if record.exc_info:
-            entry["exc_type"] = record.exc_info[0].__name__ if record.exc_info[0] else None
-            entry["traceback"] = self.formatException(record.exc_info)
+        if record.exc_info and record.exc_info[1] is not None:
+            entry["exc_type"] = type(record.exc_info[1]).__name__
+            entry["traceback"] = safe_traceback(record.exc_info[1])
         return redact(json.dumps(entry, ensure_ascii=False, default=str))
 
 

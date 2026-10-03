@@ -1,8 +1,8 @@
-# Uygulama konteynerleri (1.2c, compose profili app). Geliştirme biçiminde (host'ta uvicorn)
-# bu hedefler kapalı görünür — docs/04 › İki çalışma biçimi.
-- targets: ["portal-api:8100"]
+# Uygulama konteynerleri (1.2c, compose profili app). Metrikler ayrı iç portta (METRICS_PORT 9464;
+# 3. tur Z1). Geliştirme biçiminde (host'ta uvicorn) bu hedefler kapalı görünür — docs/04.
+- targets: ["portal-api:9464"]
   labels: {service: portal-api}
-- targets: ["agent-service:8300"]
+- targets: ["agent-service:9464"]
   labels: {service: agent-service}
 - targets: ["traefik:8082"]
   labels: {service: traefik}

@@ -50,3 +50,101 @@ def test_line_carries_context_and_structured_fields():
 def test_structured_fields_are_redacted_too():
     line = _format("litellm.error", detail="Bearer sk-AbCdEf123456789 geçersiz")
     assert "sk-AbCdEf123456789" not in json.dumps(line)
+
+
+# --- 3. tur Z2: istisna mesajındaki veri loga düşmez ---
+
+def _format_exc(exc: BaseException) -> dict:
+    try:
+        raise exc
+    except BaseException:
+        import sys
+
+        record = logging.LogRecord("hisar.http", logging.ERROR, __file__, 1, "http.unhandled_error", None, sys.exc_info())
+    return json.loads(JsonFormatter("portal-api").format(record))
+
+
+SECRET = "GIZLI MUSTERI BELGE ICERIGI musteri@ornek.com"
+
+
+def test_sqlalchemy_statement_error_parameters_are_hidden():
+    from sqlalchemy.exc import IntegrityError
+
+    exc = IntegrityError("INSERT INTO chunks (content) VALUES ($1)", (SECRET,), Exception(f"DETAIL: Key (email)=({SECRET})"))
+    line = _format_exc(exc)
+    assert SECRET not in json.dumps(line, ensure_ascii=False)
+    assert line["exc_type"] == "IntegrityError" and "[mesaj gizlendi" in line["traceback"]
+
+
+def test_chained_cause_message_is_hidden_too():
+    from sqlalchemy.exc import DataError
+
+    try:
+        try:
+            raise DataError("UPDATE users SET email=$1", (SECRET,), ValueError(SECRET))
+        except DataError as inner:
+            raise RuntimeError("kayıt başarısız") from inner
+    except RuntimeError as outer:
+        line = _format_exc(outer)
+    dump = json.dumps(line, ensure_ascii=False)
+    assert SECRET not in dump and "kayıt başarısız" in dump and "DataError" in dump
+
+
+def test_pydantic_input_value_is_hidden():
+    from pydantic import BaseModel
+
+    class M(BaseModel):
+        n: int
+
+    try:
+        M(n=SECRET)
+    except Exception as exc:
+        line = _format_exc(exc)
+    assert SECRET not in json.dumps(line, ensure_ascii=False)
+
+
+def test_ordinary_error_keeps_message_and_frames():
+    line = _format_exc(ConnectionError("bağlantı reddedildi: litellm:4000"))
+    assert "bağlantı reddedildi" in line["traceback"] and "test_log.py" in line["traceback"]
+
+
+def test_engine_hides_sql_parameters():
+    from hisar_core.db import make_engine
+
+    engine = make_engine("postgresql+asyncpg://u:p@localhost:1/db")
+    assert engine.sync_engine.hide_parameters is True
+
+
+# --- 3. tur Y6: maskeleme açıkları ---
+
+@pytest.mark.parametrize(
+    ("raw", "leak"),
+    [
+        ("Authorization: Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="),
+        ("refresh_token=opaque-refresh-123", "opaque-refresh-123"),
+        ('{"access_token": "opaque-access-456"}', "opaque-access-456"),
+        ("api_key=ak-777-gizli", "ak-777-gizli"),
+        ("x-api-key: xk-888-gizli", "xk-888-gizli"),
+        ("code_verifier=pkce-verifier-999", "pkce-verifier-999"),
+        ("pwd=kisa-parola", "kisa-parola"),
+        ("postgresql+asyncpg://hisar_app:Dsn-Parola-1@postgres:5432/hisar", "Dsn-Parola-1"),
+        ("redis://portal:Redis-Parola-2@redis:6379/0", "Redis-Parola-2"),
+        ('password="iki kelimeli parola"', "kelimeli parola"),
+        ('{\\"client_secret\\":\\"kacisli-sir\\"}', "kacisli-sir"),
+    ],
+)
+def test_redact_y6_gaps(raw, leak):
+    assert leak not in redact(raw)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"error_code": "invalid_login_state", "status": 400}',
+        '{"max_tokens": 8000, "request_output_tokens": 8000}',
+        "keys_per_tenant=50 api_key_id=abc",
+    ],
+)
+def test_redact_keeps_operational_fields(text):
+    """Alarmlar error_code'a göre süzer; kısıt adları ve kimlikler maskelenmez."""
+    assert redact(text) == text

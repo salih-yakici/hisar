@@ -14,6 +14,8 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
     url = url or get_settings().database_url
     if not url:
         raise RuntimeError("DATABASE_URL tanımlı değil (infra/.env)")
+    # 3. tur Z2: hata mesajında SQL parametreleri (e-posta, 1.3'te doküman metni) olmasın
+    kwargs.setdefault("hide_parameters", True)
     return create_async_engine(url, **kwargs)
 
 
