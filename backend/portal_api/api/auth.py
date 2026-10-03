@@ -22,7 +22,7 @@ def _to_idp(start: LoginStart) -> RedirectResponse:
     response = RedirectResponse(start.authorize_url, 302)
     response.set_cookie(
         LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
-        samesite="lax", secure=s.session_cookie_secure, path="/auth/callback",
+        samesite="lax", secure=s.session_cookie_secure, path=s.callback_cookie_path,
     )
     return response
 
@@ -55,7 +55,7 @@ async def callback(
         SESSION_COOKIE, sid, max_age=s.session_max_s, httponly=True,
         samesite="lax", secure=s.session_cookie_secure, path="/",
     )
-    response.delete_cookie(LOGIN_COOKIE, path="/auth/callback")
+    response.delete_cookie(LOGIN_COOKIE, path=s.callback_cookie_path)
     return response
 
 

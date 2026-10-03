@@ -22,7 +22,7 @@
 |  | ↳ *Kalıplar (docs/14):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
 | 1.2 | Portal: kabuk, giriş/başvuru yönlendirmesi, anahtarlar, kullanıcılar, onboarding 1. adım | Uçtan uca: kayıt → onay → giriş → anahtar → davet, iki ekran boyutunda — **✅ 2026-10-03** (Playwright, gerçek yığın, 11 test; açık arayüz maddeleri aşağıda) |
 | 1.2b | Gözlemlenebilirlik: yapılandırılmış log, Prometheus + Loki + Grafana, alarmlar (ADR-016) | Bir `request_id` ile isteğin logları tek sorguda; test alarmı e-postayla gelir; her alarm kuralı `promtool` testinden geçer; müşteri kullanıcısı Grafana'ya giremez — **✅ 2026-10-03** (alarmlar e-postayla geldi, 11 metrik kuralı promtool testli, müşteri Grafana'dan reddedildi; request_id araması panoda doğrulandı, uygulama logunun Loki'ye akışı 1.2c'de) |
-| 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de |
+| 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de — **✅ 2026-10-03** (E2E konteyner yığınında 11/11; request_id ile Loki'de bulundu; arka kanal çıkışı iç ağdan çalışıyor) |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor |
 |  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama | Recall@8 ölçülebiliyor |
@@ -58,7 +58,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı, `idempotency_keys` süpürücü | 1.3 (Arq ile) |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
 | 1. tur Ö4 | `hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi | 1.9 |
-| 1. tur Ö6 | Ters proxy arkasında `client_ip` (`--proxy-headers`, IPv6 /64), giriş/callback ayrı kova | 1.9 |
+| 1. tur Ö6 | Ters proxy arkasında `client_ip`: **güvenilen vekil 1.2c'de yapıldı** (edge ağı, `FORWARDED_ALLOW_IPS`); kalan: IPv6 /64 kovası, giriş/callback ayrı kova | 1.9 |
 | 1. tur Ö10 | SMTP STARTTLS + kimlik doğrulama (davet e-postaları parola bağlantısı taşır) | 1.9 |
 | 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
 | 1. tur Ö13, 2. tur Y14 | İmaj sürümlerini sabitle; "özet Bearer olarak reddedilir" canlı testi | 1.9 |

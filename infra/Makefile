@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal db-service-roles test test-live limits limit-set tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -23,6 +23,9 @@ up-mon: ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (A
 kc-grafana: ## Var olan realm'e Grafana girişi: platform-operator rolü + hisar-grafana istemcisi (idempotent)
 	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh
 
+kc-portal: ## Var olan realm'e konteyner adresleri: hisar-portal yönlendirmeleri + arka kanal portal-api (idempotent)
+	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-portal.sh
+
 kc-operator: ## Kullanıcıya platform-operator rolü (Grafana erişimi): make kc-operator email=<e-posta>
 	@test -n "$(email)" || (echo "email=<kullanıcı> gerekli" && exit 1)
 	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh operator "$(email)"
@@ -37,8 +40,14 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 	  -d "{\"streams\":[{\"stream\":{\"service\":\"alarm-test\",\"level\":\"error\",\"env\":\"$${HISAR_ENV:-local}\"},\"values\":[$${lines%,}]}]}" \
 	  && echo ">> 25 satır gönderildi. ~2 dk içinde ErrorLogBurst (service=alarm-test) Alertmanager'da ve e-postada (yerelde Mailpit)."
 
-up-all: ## Çekirdek + observability + monitoring + demo
-	$(COMPOSE) --profile observability --profile monitoring --profile demo up -d
+up-app: ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service (1.2c) → http://portal.localhost:8088
+	$(COMPOSE) --profile app up -d --build
+
+down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
+	$(COMPOSE) --profile app stop traefik portal portal-api agent-service
+
+up-all: ## Çekirdek + app + observability + monitoring + demo
+	$(COMPOSE) --profile app --profile observability --profile monitoring --profile demo up -d --build
 
 down: ## Durdur (veri korunur)
 	$(COMPOSE) --profile observability --profile demo down

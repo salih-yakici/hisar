@@ -48,13 +48,15 @@
       "frontchannelLogout": false,
       "redirectUris": [
         "${KC_PORTAL_REDIRECT_URI:http://localhost:8100/auth/callback}",
-        "${KC_PORTAL_LOGIN_URI:http://localhost:8100/auth/login}"
+        "${KC_PORTAL_LOGIN_URI:http://localhost:8100/auth/login}",
+        "${KC_PORTAL_CONTAINER_URL:http://portal.localhost:8088}/api/auth/callback",
+        "${KC_PORTAL_CONTAINER_URL:http://portal.localhost:8088}/api/auth/login"
       ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}",
-        "backchannel.logout.url": "${KC_PORTAL_BACKCHANNEL_URI:http://host.docker.internal:8100/auth/backchannel-logout}",
+        "post.logout.redirect.uris": "${KC_PORTAL_POST_LOGOUT_URI:http://localhost:5173/*}##${KC_PORTAL_CONTAINER_URL:http://portal.localhost:8088}/*",
+        "backchannel.logout.url": "${KC_PORTAL_BACKCHANNEL_URI:http://portal-api:8100/auth/backchannel-logout}",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "true"
       },

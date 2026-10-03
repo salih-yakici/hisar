@@ -1,0 +1,40 @@
+# Ters proxy (docs/08 › Uygulama konteynerleri, Ters proxy kuralları).
+# Docker sağlayıcısı YOK: internete bakan bileşen Docker soketini görmez (kök yetkisine eşdeğer).
+# Yönlendirme dosyadan: dynamic.yml.
+entryPoints:
+  web:
+    address: ":8080"
+  ops:
+    address: ":8082"          # ping + metrikler; dışarı yayınlanmaz, Prometheus iç ağdan kazır
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+ping:
+  entryPoint: ops
+
+metrics:
+  prometheus:
+    entryPoint: ops
+    addRoutersLabels: true
+
+api:
+  dashboard: false
+
+log:
+  level: WARN
+  format: json
+
+# Başlıklar loglanmaz (çerez, Authorization). Sorgu dizesi RequestPath'te kalır: Alloy maskeler.
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: drop
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false

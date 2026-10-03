@@ -1,0 +1,57 @@
+# Yönlendirme kuralları. Ana makine adları ortamdan: PORTAL_HOST, API_HOST.
+http:
+  middlewares:
+    strip-api:
+      stripPrefix:
+        prefixes: ["/api"]
+    # Kapalı yol: hiçbir kaynağa izin verme → 403 (Traefik'te doğrudan "reddet" yok)
+    deny:
+      ipAllowList:
+        sourceRange: ["255.255.255.255/32"]
+
+  routers:
+    # --- portal.* ---
+    portal-api-closed:
+      rule: >-
+        Host(`{{ env "PORTAL_HOST" }}`) && (Path(`/api/auth/backchannel-logout`)
+        || PathPrefix(`/api/metrics`) || PathPrefix(`/api/docs`) || PathPrefix(`/api/redoc`)
+        || Path(`/api/openapi.json`))
+      entryPoints: [web]
+      middlewares: [deny]
+      service: portal-api
+      priority: 100
+    portal-api:
+      rule: Host(`{{ env "PORTAL_HOST" }}`) && PathPrefix(`/api`)
+      entryPoints: [web]
+      middlewares: [strip-api]
+      service: portal-api
+      priority: 50
+    portal:
+      rule: Host(`{{ env "PORTAL_HOST" }}`)
+      entryPoints: [web]
+      service: portal
+      priority: 10
+
+    # --- api.* (LiteLLM): yalnızca müşteri yolları (Ö12) ---
+    litellm-public:
+      rule: Host(`{{ env "API_HOST" }}`) && (PathPrefix(`/v1/`) || Path(`/health/liveliness`))
+      entryPoints: [web]
+      service: litellm
+      priority: 50
+    litellm-closed:
+      rule: Host(`{{ env "API_HOST" }}`)
+      entryPoints: [web]
+      middlewares: [deny]
+      service: litellm
+      priority: 10
+
+  services:
+    portal-api:
+      loadBalancer:
+        servers: [{url: "http://portal-api:8100"}]
+    portal:
+      loadBalancer:
+        servers: [{url: "http://portal:8080"}]
+    litellm:
+      loadBalancer:
+        servers: [{url: "http://litellm:4000"}]

@@ -21,7 +21,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log"]
 
-PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops")}
+PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
 
 @pytest.fixture(scope="session")
@@ -43,6 +43,7 @@ def pg():
         .with_env("LANGFUSE_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("OWUI_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("HISAR_OPS_PASSWORD", PASSWORDS["ops"])
+        .with_env("MONITOR_DB_PASSWORD", PASSWORDS["monitor"])   # izleme rolü (ADR-016)
         .with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")
     )
     with container:

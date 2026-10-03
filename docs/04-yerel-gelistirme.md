@@ -38,10 +38,24 @@ uv run arq ingest_worker.WorkerSettings
 cd ../frontend && npm install && npm run dev
 ```
 
+## İki çalışma biçimi
+
+| | Konteyner (varsayılan, 1.2c) | Geliştirme (Vite + uvicorn host'ta) |
+|---|---|---|
+| Komut | `make up-app` | `npm run dev` + `uv run uvicorn …` |
+| Portal | http://portal.localhost:8088 | http://localhost:5173 |
+| Ne zaman | Uçtan uca deneme, izleme, E2E | Arayüz geliştirme (anında yenileme) |
+| Loglar Loki'de / metrikler Prometheus'ta | ✅ | ❌ (host süreçleri toplanmaz) |
+| Keycloak arka kanal çıkışı | ✅ (`portal-api:8100`) | ❌ — Keycloak tek adres kabul eder; portal çıkışı yine çalışır |
+
+İkisi aynı anda çalışmaz (aynı veritabanı, aynı Keycloak istemcisi). Var olan
+realm'e konteyner adresleri `make kc-portal` ile eklenir (idempotent).
+
 ## Servis adresleri
 
 | Servis | Yerel adres |
 |---|---|
+| Portal (konteyner) | http://portal.localhost:8088 — `make up-app`; LiteLLM dışa yüzü http://api.localhost:8088/v1 |
 | Portal (Vite) | http://localhost:5173 |
 | portal-api | http://localhost:8100 |
 | rag-service | http://localhost:8200 |
@@ -111,7 +125,8 @@ npm test             # Vitest: birim + mimari/DNA kuralları
 npm run lint         # ESLint
 npm run format:check # Prettier (120 sütun); düzeltmek için npm run format
 npm run gen:api      # portal-api openapi.json → src/lib/api-types.gen.ts (portal-api çalışıyor olmalı)
-npm run e2e          # Playwright, gerçek yığına karşı
+npm run e2e          # Playwright, gerçek yığına karşı (geliştirme biçimi)
+E2E_BASE_URL=http://portal.localhost:8088 npm run e2e   # konteyner biçimi (make up-app)
 ```
 
 **Uçtan uca (`npm run e2e`).** Önkoşul: `cd infra && make up` (Mailpit dahil) ve

@@ -49,6 +49,12 @@ loki.process "pipeline" {
     expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=\\-]+)"
     replace    = "***"
   }
+  // Sorgu dizesindeki sırlar (Traefik erişim logu RequestPath'i sorguyla yazar: /api/auth/callback?code=…)
+  stage.replace {
+    // JSON içinde & → \u0026 olarak kodlanır (Traefik): ikisi de yakalanır
+    expression = "(?i)(?:[?&]|\\\\u0026)(?:code|state|session_state|token|access_token|id_token|refresh_token)=([^&\\s\"\\\\]+)"
+    replace    = "***"
+  }
   stage.replace {
     expression = "(eyJ[A-Za-z0-9_\\-]{5,}\\.[A-Za-z0-9_\\-]{5,}\\.[A-Za-z0-9_\\-]*)"
     replace    = "jwt-***"

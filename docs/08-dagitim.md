@@ -91,6 +91,33 @@ yönetim API'si veya yeni dosya + bakım penceresiyle.
 
 Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-webui.
 
+### Uygulama konteynerleri (1.2c)
+
+| Servis | İmaj | Not |
+|---|---|---|
+| `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
+| `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4) |
+| `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
+| `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
+
+**Ağ ve istemci IP'si (Ö6).** `edge` ağı yalnızca traefik ve arkasındaki servisler; traefik
+sabit adreste (`172.30.240.250`) ve YALNIZCA `edge`'de. portal-api `X-Forwarded-For`'a
+yalnızca o adresten güvenir (`FORWARDED_ALLOW_IPS`). Aksi halde herkes traefik'in IP'si
+görünür ve IP başına hız sınırları (giriş, kayıt) tek kovaya düşer — bir kişi sınırı
+doldurunca herkes kaydolamaz. Sahte `X-Forwarded-For` denendi: etkisiz.
+
+Compose profili `app`. Servisler `env_file` almaz; adresler (postgres, redis, keycloak,
+litellm) servis adlarıyla compose'da kurulur, sırlar `.env`'deki parolalardan (Z4).
+Göç (`make migrate`) uygulama konteynerinden ayrıdır; konteyner açılışta göç ÇALIŞTIRMAZ.
+
+Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt alan adları):
+
+| Yol | Hedef | Kural |
+|---|---|---|
+| `portal.*/api/*` | portal-api (`/api` öneki silinir) | `/api/auth/backchannel-logout`, `/api/metrics`, `/api/docs`, `/api/openapi.json` **kapalı** (Y6, ADR-016) |
+| `portal.*/*` | portal (statik) | |
+| `api.*/v1/*`, `/health/liveliness` | litellm | yönetim yolları (`/key/*`, `/ui`, …) **kapalı** (Ö12) |
+
 ### Ters proxy kuralları (security Z11, Ö12)
 
 Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.
@@ -249,6 +276,14 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 Grafana erişimi: `platform-operator` realm rolü (`make kc-operator email=…`); var olan
 realm'e istemci `make kc-grafana` ile eklenir. Rol ve istemci değişikliği de
 `KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
+
+**Loga sır sızarsa.** Maskeleme üç katmanda (uygulama, Alloy, Traefik sorgu dizesi için
+Alloy) ama yeni bir biçim kaçabilir. Bulununca: (1) maskeleme kuralını düzelt ve testini
+ekle, (2) Loki silme isteği — `POST /loki/api/v1/delete?query=<seçici>&start=&end=`
+(`deletion_mode: filter-and-delete`; sıkıştırmada uygulanır), (3) sızan değer geçerliyse
+döndür (anahtar sil, istemci sırrı yenile). 1.2c'de bulunan: Traefik JSON'unda `&` →
+`\u0026` kodlandığı için `?code=` maskesi kaçıyordu; düzeltildi, eski satırlar için
+silme isteği verildi (değerler tek kullanımlık ve tüketilmişti).
 
 **Sunucuda ağ (1.9).** GPU sunucusundaki Alloy, sanal sunucudaki Loki'ye özel ağdan iter;
 sanal sunucudaki Prometheus GPU sunucusunun 8001/8003 (vLLM), 9400 (dcgm), 9100 (node)

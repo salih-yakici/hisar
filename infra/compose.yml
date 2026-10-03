@@ -150,6 +150,7 @@ services:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
+    networks: [default, edge]
     extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
@@ -183,6 +184,7 @@ services:
       KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
       KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # ADR-016
       GRAFANA_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
+      KC_PORTAL_CONTAINER_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}   # ensure-portal.sh
       KC_PORTAL_BACKCHANNEL_URI: ${KC_PORTAL_BACKCHANNEL_URI}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
       KC_SMTP_PORT: ${KC_SMTP_PORT}
@@ -263,6 +265,92 @@ services:
       start_period: 60s
       retries: 10
 
+  # ---------- profil: app (1.2c, docs/08 › Uygulama konteynerleri) ----------
+  # env_file YOK (Z4): her servise yalnızca kendi değişkenleri; iç adresler servis adıyla.
+  traefik:
+    <<: *restart
+    profiles: [app]
+    image: traefik:v3.7.13
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    environment:
+      PORTAL_HOST: ${PORTAL_HOST:-portal.localhost}
+      API_HOST: ${API_HOST:-api.localhost}
+    volumes:
+      - ./traefik:/etc/traefik:ro
+    ports: ["127.0.0.1:${PROXY_PORT:-8088}:8080"]
+    networks:
+      # YALNIZCA edge: default'ta da olsaydı portal-api'ye oradan ulaşır, güvenilen adres tutmazdı
+      edge: {ipv4_address: 172.30.240.250}
+    depends_on: [portal, portal-api]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--entryPoints.ops.address=:8082", "--ping.entryPoint=ops"]
+      interval: 15s
+
+  portal-api:
+    <<: *restart
+    profiles: [app]
+    build: {context: ../backend}
+    image: hisar-backend:local
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://portal:${REDIS_PORTAL_PASSWORD}@redis:6379/0
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}         # yalnızca portal-api (Z4)
+      KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
+      KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
+      PORTAL_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}
+      PORTAL_API_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}/api
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
+      # IP başına hız sınırları (giriş, kayıt) herkes için tek kovaya düşer (Ö6)
+      FORWARDED_ALLOW_IPS: 172.30.240.250
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    networks: [default, edge]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health')"]
+      interval: 15s
+      start_period: 20s
+
+  agent-service:
+    <<: *restart
+    profiles: [app]
+    image: hisar-backend:local
+    command: ["uvicorn", "agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/health')"]
+      interval: 15s
+      start_period: 20s
+
+  portal:
+    <<: *restart
+    profiles: [app]
+    build:
+      context: ../frontend
+      args:
+        VITE_PUBLIC_API_URL: http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}/v1
+    image: hisar-portal:local
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+
   # ---------- profil: monitoring (ADR-016) ----------
   # Metrik + log + alarm. Yapılandırma infra/observability/. Portlar yalnızca 127.0.0.1.
   prometheus:
@@ -281,7 +369,9 @@ services:
       - ./observability/prometheus:/etc/prometheus:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
-    extra_hosts: ["host.docker.internal:host-gateway"]   # 1.2c'ye kadar host'taki servisler
+    # edge: traefik yalnızca orada (IP güveni); metriklerine Prometheus oradan ulaşır
+    networks: [default, edge]
+    extra_hosts: ["host.docker.internal:host-gateway"]   # geliştirme biçiminde host'taki servisler
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
       interval: 15s
@@ -430,6 +520,13 @@ services:
       ENABLE_SIGNUP: "false"
       DATABASE_URL: postgresql://owui_user:${OWUI_DB_PASSWORD}@postgres:5432/owui_demo
     ports: ["127.0.0.1:8080:8080"]
+
+# edge: yalnızca traefik ve arkasındaki servisler. Sabit alt ağ: portal-api X-Forwarded-For'a
+# yalnızca traefik'in adresinden güvenir.
+networks:
+  edge:
+    ipam:
+      config: [{subnet: 172.30.240.0/24, ip_range: 172.30.240.0/25}]   # dinamik adresler .0–.127; traefik .250
 
 volumes:
   pgdata:

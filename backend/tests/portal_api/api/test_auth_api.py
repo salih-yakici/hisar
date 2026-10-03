@@ -26,6 +26,26 @@ async def test_login_sets_binding_cookie_scoped_to_callback(client):
     assert "httponly" in cookie and "path=/auth/callback" in cookie and "samesite=lax" in cookie
 
 
+@pytest.mark.parametrize(
+    ("api_url", "path"),
+    [("http://localhost:8100", "/auth/callback"), ("http://portal.localhost:8088/api", "/api/auth/callback"),
+     ("https://portal.hisar.test/api/", "/api/auth/callback")],
+)
+async def test_binding_cookie_path_follows_proxy_prefix(client, monkeypatch, api_url, path):
+    """1.2c: ters proxy portal-api'yi /api önekiyle sunar. Çerez yolu /auth/callback kalırsa tarayıcı
+    /api/auth/callback'e göndermez → her giriş invalid_login_state (E2E konteyner koşusunda bulundu)."""
+    from portal_api.config import get_portal_settings
+
+    monkeypatch.setenv("PORTAL_API_URL", api_url)
+    get_portal_settings.cache_clear()
+    try:
+        r = await client.get("/auth/login")
+        cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("hisar_login=")).lower()
+        assert f"path={path};" in cookie or cookie.endswith(f"path={path}")
+    finally:
+        get_portal_settings.cache_clear()
+
+
 async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessions):
     """Saldırgan kendi tarayıcısında girişi başlatır; callback bağlantısını kurban açar."""
     import httpx

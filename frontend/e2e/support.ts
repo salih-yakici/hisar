@@ -88,7 +88,7 @@ export function retireTenant(slug: string) {
 }
 
 /**
- * Yerel koşular hep 127.0.0.1'den: kayıt sınırı (signup_per_hour_per_ip, saatte 5) koşular
+ * Yerel koşular hep aynı adresten (geliştirmede 127.0.0.1, konteynerde Docker ağ geçidi): kayıt sınırı (signup_per_hour_per_ip, saatte 5) koşular
  * arasında birikmesin diye sayaç bakım kullanıcısıyla sıfırlanır — sınırın kendisi değişmez
  * (backend canlı testlerindeki giriş sayacı sıfırlamasıyla aynı). Parola konteyner ortamından
  * okunur, ana makinenin komut satırına düşmez.
@@ -105,7 +105,7 @@ export function resetSignupBudget() {
       "redis",
       "sh",
       "-c",
-      'REDISCLI_AUTH="$REDIS_ADMIN_PASSWORD" redis-cli --no-auth-warning --user admin DEL rl:signup:127.0.0.1',
+      'REDISCLI_AUTH="$REDIS_ADMIN_PASSWORD"; export REDISCLI_AUTH; redis-cli --no-auth-warning --user admin --scan --pattern "rl:signup:*" | xargs -r redis-cli --no-auth-warning --user admin DEL',
     ],
     { stdio: "pipe", timeout: 30_000 }
   )

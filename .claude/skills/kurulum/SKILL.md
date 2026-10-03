@@ -33,6 +33,7 @@ infra/
 |---|---|---|
 | (varsayılan) | postgres, redis (ACL), minio (+ minio-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
+| `app` | traefik, portal, portal-api, agent-service | Uygulama konteynerleri (1.2c) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
 | `monitoring` | prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
 | `demo` | open-webui | Demo gösterimi |
@@ -211,3 +212,8 @@ erken başlatır.
 | Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |
 | ADR-010 rolleri yok | `postgres/init/` yalnızca boş volume'da çalışır; `make clean` sonrası yeniden init |
 | Volume çakışması | `COMPOSE_PROJECT_NAME` ayarlanmamış |
+| Konteyner portalında her giriş `invalid_login_state` | Giriş çerezi yolu `PORTAL_API_URL`'in önekini (`/api`) izlemiyor; `callback_cookie_path` |
+| `Address already in use` (edge ağı) | Sabit IP dinamik aralıkta; `ip_range` alt yarı, traefik `.250` |
+| `--profile app down` sonrası her şey durdu | `down` profildeki + varsayılan servisleri kaldırır; uygulama için `make down-app` |
+| Hız sınırı herkes için birden doldu | portal-api istemci IP'si yerine traefik'i görüyor: traefik yalnızca `edge`'de mi, `FORWARDED_ALLOW_IPS` doğru mu |
+| `ServiceDown traefik` | Prometheus `edge` ağında değil |
