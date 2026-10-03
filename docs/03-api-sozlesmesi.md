@@ -175,6 +175,7 @@ PUT    /assistants/{id}
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
+| `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
 
 ## rag-service (8200)

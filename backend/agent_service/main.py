@@ -10,6 +10,7 @@ from hisar_core import errors
 from agent_service.config import get_agent_settings
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
+from hisar_core.log import configure_logging
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -40,4 +41,5 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     return app
 
 
+configure_logging("agent-service")  # yalnızca uvicorn giriş noktası; testler create_app() kullanır
 app = create_app()

@@ -10,6 +10,7 @@ from hisar_core import errors
 from portal_api.config import get_portal_settings
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
+from hisar_core.log import configure_logging
 from portal_api.api import api_keys, auth, health, signup, tenants, users
 from portal_api.api.security import require_csrf
 
@@ -47,4 +48,5 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     return app
 
 
+configure_logging("portal-api")  # yalnızca uvicorn giriş noktası; testler create_app() kullanır
 app = create_app()

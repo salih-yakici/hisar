@@ -47,6 +47,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   network_error: "Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.",
   service_unavailable: "Portal servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   unexpected_error: "Beklenmeyen bir hata oluştu. Tekrar dene; sürerse destekle iletişime geç.",
+  internal_error: "Beklenmeyen bir hata oluştu. Tekrar dene; sürerse istek kimliğiyle destekle iletişime geç.",
 }
 
 export function errorMessage(error: unknown): string {
