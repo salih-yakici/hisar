@@ -250,6 +250,12 @@ Grafana erişimi: `platform-operator` realm rolü (`make kc-operator email=…`)
 realm'e istemci `make kc-grafana` ile eklenir. Rol ve istemci değişikliği de
 `KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
 
+**Sunucuda ağ (1.9).** GPU sunucusundaki Alloy, sanal sunucudaki Loki'ye özel ağdan iter;
+sanal sunucudaki Prometheus GPU sunucusunun 8001/8003 (vLLM), 9400 (dcgm), 9100 (node)
+portlarını özel ağdan kazır. Loki'nin 3100'ü yalnızca özel ağ arayüzüne açılır, dışarıya asla.
+Alarm hattının kendisi (Prometheus/Alertmanager düşerse) için dışarıdan "ölü adam" denetimi
+1.9'da eklenir; yoksa izleme düştüğünde kimse haber almaz.
+
 Yönlendirme: kritik ve uyarı e-postayla (yerelde Mailpit, sunucuda kurum SMTP'si).
 Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 

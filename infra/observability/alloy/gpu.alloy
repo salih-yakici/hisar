@@ -1,0 +1,48 @@
+// GPU sunucusu toplayıcısı (ADR-016 md. 9): bu makinenin konteyner logları → sanal
+// sunucudaki Loki. Metrikleri Prometheus özel ağdan kendisi kazır (targets/gpu.yml).
+// vLLM istek içeriğini loglamaz (--disable-log-requests varsayılanı 1.9'da doğrulanır).
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    target_label = "host"
+    replacement  = constants.hostname
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.pipeline.receiver]
+}
+
+loki.process "pipeline" {
+  stage.replace {
+    expression = "(sk-[A-Za-z0-9_\\-]{8,})"
+    replace    = "sk-***"
+  }
+  stage.replace {
+    expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=\\-]+)"
+    replace    = "***"
+  }
+  stage.static_labels {
+    values = {env = sys.env("HISAR_ENV")}
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = sys.env("LOKI_PUSH_URL")
+  }
+}

@@ -11,6 +11,7 @@
 #        HOST_IP=10.0.10.21
 #        STRONG_MODEL_DIR=<model dizini>
 #        EMBED_MODEL_DIR=<gömme modeli dizini>
+#        LOKI_PUSH_URL=http://<sanal sunucu özel IP>:3100/loki/api/v1/push   # izleme (ADR-016)
 #   4. make gpu-up
 #
 # Doğrulama:
@@ -100,3 +101,38 @@
 #     image: prom/node-exporter:latest
 #     restart: unless-stopped
 #     ports: ["${HOST_IP}:9100:9100"]
+#     # Disk, bellek, CPU (DiskAlmostFull alarmı). Sürüm 1.9'da sabitlenir.
+#     command: ["--path.rootfs=/host"]
+#     volumes: ["/:/host:ro,rslave"]
+#
+#   # ---------- izleme (ADR-016) ----------
+#   # GPU kullanım, bellek, sıcaklık, güç (GpuTemperatureHigh, GpuSaturated). node-exporter GPU VERMEZ.
+#   # İmaj: nvcr.io/nvidia/k8s/dcgm-exporter — sürümü sunucudaki sürücü/CUDA ile uyumlu seçilir (1.9).
+#   dcgm-exporter:
+#     image: nvcr.io/nvidia/k8s/dcgm-exporter:<sürücüyle-uyumlu-sürüm>
+#     restart: unless-stopped
+#     cap_add: [SYS_ADMIN]
+#     ports: ["${HOST_IP}:9400:9400"]
+#     deploy:
+#       resources:
+#         reservations:
+#           devices:
+#             - driver: nvidia
+#               count: all
+#               capabilities: [gpu]
+#
+#   # vLLM ve makine logları → sanal sunucudaki Loki (observability/alloy/gpu.alloy)
+#   alloy:
+#     image: grafana/alloy:v1.20.1
+#     restart: unless-stopped
+#     command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+#     environment:
+#       LOKI_PUSH_URL: ${LOKI_PUSH_URL}       # ör. http://10.0.10.20:3100/loki/api/v1/push (özel ağ)
+#       HISAR_ENV: ${HISAR_ENV:-prod}
+#     volumes:
+#       - ./observability/alloy/gpu.alloy:/etc/alloy/config.alloy:ro
+#       - /var/run/docker.sock:/var/run/docker.sock:ro   # 1.9: soket vekili arkasına (ADR-016)
+#       - alloydata:/var/lib/alloy
+#
+# volumes:
+#   alloydata:
