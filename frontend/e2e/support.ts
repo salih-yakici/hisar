@@ -1,0 +1,125 @@
+/** E2E yardımcıları: Mailpit (yerel e-posta), operatör aracı, ekran görüntüsü adları. */
+import { execFileSync } from "node:child_process"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
+import type { Page, TestInfo } from "@playwright/test"
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025"
+export const AUTH_DIR = "e2e/.auth"
+export const OWNER_STATE = `${AUTH_DIR}/owner.json`
+const RUN_FILE = `${AUTH_DIR}/run.json`
+
+export interface RunInfo {
+  email: string
+  slug: string
+  company: string
+}
+
+export function saveRun(run: RunInfo) {
+  mkdirSync(AUTH_DIR, { recursive: true })
+  writeFileSync(RUN_FILE, JSON.stringify(run, null, 2))
+}
+
+export function loadRun(): RunInfo {
+  return JSON.parse(readFileSync(RUN_FILE, "utf8")) as RunInfo
+}
+
+/** Bu koşuya özgü, tahmin edilemez test değerleri (parola dosyaya/loga yazılmaz). */
+export function freshIdentity() {
+  const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  return {
+    email: `e2e-${stamp}@portal.test`,
+    password: `E2e-${crypto.randomUUID()}`,
+    company: `E2E Deneme ${stamp.toUpperCase()}`,
+    stamp,
+  }
+}
+
+/** Mailpit'te alıcıya gelen son iletideki ilk eşleşen bağlantı; gelene kadar yoklar. */
+export async function waitForMailLink(to: string, pattern: RegExp, timeoutMs = 30_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}&limit=1`)
+    const list = (await res.json()) as { messages: { ID: string }[] }
+    if (list.messages.length) {
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${list.messages[0].ID}`)).json()) as { Text: string }
+      const match = msg.Text.match(pattern)
+      if (match) return match[0].replace(/&amp;/g, "&")
+    }
+    await new Promise((r) => setTimeout(r, 1000))
+  }
+  throw new Error(`Mailpit: ${to} için ileti gelmedi`)
+}
+
+export async function mailCount(to: string): Promise<number> {
+  const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)
+  return ((await res.json()) as { messages_count: number }).messages_count
+}
+
+/** Operatör onayı — gerçek CLI (docs/04 › make tenant-approve). */
+export function approveTenant(slug: string) {
+  execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", "approve", slug], {
+    stdio: "pipe",
+    timeout: 60_000,
+  })
+}
+
+/**
+ * Koşunun kiracısını emekliye ayır: etkinse askıya al, bekliyorsa reddet. Askıdaki kiracı
+ * `active_tenants` (pilot kapasitesi, global 3) sayısına girmez; aksi halde her koşu bir yer
+ * kapar ve iki koşudan sonra onay `capacity_full` ile düşer.
+ */
+export function retireTenant(slug: string) {
+  const cli = (...args: string[]) =>
+    execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", ...args], {
+      stdio: "pipe",
+      timeout: 60_000,
+    })
+  try {
+    cli("suspend", slug, "--reason", "E2E koşusu bitti")
+  } catch {
+    try {
+      cli("reject", slug, "--reason", "E2E koşusu yarıda kaldı")
+    } catch {
+      // Başvuru hiç oluşmadıysa (ör. kayıt sınırı) temizlenecek kiracı yok
+      console.warn(`E2E temizlik: ${slug} için kiracı/başvuru bulunamadı`)
+    }
+  }
+}
+
+/**
+ * Yerel koşular hep 127.0.0.1'den: kayıt sınırı (signup_per_hour_per_ip, saatte 5) koşular
+ * arasında birikmesin diye sayaç bakım kullanıcısıyla sıfırlanır — sınırın kendisi değişmez
+ * (backend canlı testlerindeki giriş sayacı sıfırlamasıyla aynı). Parola konteyner ortamından
+ * okunur, ana makinenin komut satırına düşmez.
+ */
+export function resetSignupBudget() {
+  execFileSync(
+    "docker",
+    [
+      "compose",
+      "--project-directory",
+      "../infra",
+      "exec",
+      "-T",
+      "redis",
+      "sh",
+      "-c",
+      'REDISCLI_AUTH="$REDIS_ADMIN_PASSWORD" redis-cli --no-auth-warning --user admin DEL rl:signup:127.0.0.1',
+    ],
+    { stdio: "pipe", timeout: 30_000 }
+  )
+}
+
+/** docs/12 bitti tanımı: ekranlar iki boyutta görülür. test-results/ekranlar/<proje>/<ad>.png */
+export async function snap(page: Page, info: TestInfo, name: string) {
+  const path = `test-results/ekranlar/${info.project.name}/${name}.png`
+  mkdirSync(dirname(path), { recursive: true })
+  await page.screenshot({ path, fullPage: true })
+}
+
+/** Sayfa düzeyinde yatay kaydırma yok (DNA › mobil). */
+export async function expectNoHorizontalScroll(page: Page) {
+  const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
+  if (scroll > width) throw new Error(`Yatay kaydırma: ${scroll} > ${width}`)
+}

@@ -1,0 +1,62 @@
+/**
+ * Yol haritası 1.2 kabul ölçütünün ilk yarısı, gerçek yığında:
+ * kayıt (Keycloak) → e-posta doğrulama (Mailpit) → kurum başvurusu → operatör onayı (CLI) → giriş.
+ * Oturum OWNER_STATE'e yazılır; desktop/mobile projeleri bununla devam eder.
+ */
+import { rmSync } from "node:fs"
+import { expect, test as setup } from "@playwright/test"
+
+import {
+  approveTenant,
+  freshIdentity,
+  OWNER_STATE,
+  resetSignupBudget,
+  saveRun,
+  snap,
+  waitForMailLink,
+} from "./support.ts"
+
+setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page }, info) => {
+  rmSync("e2e/.auth/run.json", { force: true }) // önceki koşunun kaydı temizliği yanıltmasın
+  resetSignupBudget()
+  const id = freshIdentity()
+
+  // 1. Portal oturumsuz → Keycloak giriş sayfası (Türkçe)
+  await page.goto("/")
+  await expect(page).toHaveURL(/localhost:8180\/realms\/hisar/)
+  await expect(page.locator("html")).toHaveAttribute("lang", "tr")
+  await page.getByRole("link", { name: "Kayıt ol" }).click()
+
+  // 2. Kayıt formu (e-posta kullanıcı adıdır)
+  await page.locator("#email").fill(id.email)
+  await page.locator("#firstName").fill("Uçtan")
+  await page.locator("#lastName").fill("Uca")
+  await page.locator("#password").fill(id.password)
+  await page.locator("#password-confirm").fill(id.password)
+  await page.locator("#kc-form-buttons input[type=submit], #kc-form-buttons button[type=submit]").first().click()
+
+  // 3. E-posta doğrulama: bağlantı Mailpit'ten, aynı tarayıcı oturumunda açılır
+  const link = await waitForMailLink(id.email, /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/)
+  await page.goto(link)
+
+  // 4. Kurum başvurusu (kısa ad kurum adından önerilir)
+  await expect(page.getByRole("heading", { name: "Kurumunu kaydet" })).toBeVisible()
+  await snap(page, info, "01-basvuru-formu")
+  await page.getByLabel("Kurum adı").fill(id.company)
+  const slug = await page.getByLabel("Kısa ad").inputValue()
+  expect(slug).toMatch(/^e2e-deneme-/)
+  saveRun({ email: id.email, slug, company: id.company }) // yarıda kalsa da teardown temizler
+  await page.getByRole("button", { name: "Başvuruyu gönder" }).click()
+
+  // 5. Bekleme ekranı → operatör onayı
+  await expect(page.getByRole("heading", { name: "Başvurun inceleniyor" })).toBeVisible()
+  await snap(page, info, "02-bekleme")
+  approveTenant(slug)
+
+  // 6. Onay sonrası: eski oturum → kendiliğinden yeniden giriş (parola sorulmaz) → panel
+  await page.reload()
+  await expect(page.getByRole("heading", { name: "Genel bakış" })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(id.company)).toBeVisible()
+
+  await page.context().storageState({ path: OWNER_STATE })
+})

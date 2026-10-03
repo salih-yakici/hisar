@@ -102,6 +102,7 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      root.style.colorScheme = resolvedTheme // yerel denetimler (kaydırma çubuğu, select) temaya uyar
 
       if (restoreTransitions) {
         restoreTransitions()

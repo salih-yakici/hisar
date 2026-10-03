@@ -26,7 +26,7 @@ export function EditUserButton({ user, actorRole }: { user: User; actorRole: Rol
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="max-md:h-11">
+        <Button variant="ghost" size="sm">
           <span aria-hidden="true">Düzenle</span>
           <span className="sr-only">{user.email} kişisini düzenle</span>
         </Button>

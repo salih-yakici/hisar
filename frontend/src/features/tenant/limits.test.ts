@@ -4,9 +4,9 @@ import { formatLimit, visibleLimits } from "./limits"
 
 describe("kısıt gösterimi", () => {
   it("birimler Türkçe ve tr-TR biçimli", () => {
-    expect(formatLimit(100000, "tokens")).toBe("100.000 token")
-    expect(formatLimit(52428800, "bytes")).toBe("50 MB")
-    expect(formatLimit(30, "per_minute")).toBe("30 / dakika")
+    expect(formatLimit(100000, "tokens")).toBe("100.000\u00a0token")
+    expect(formatLimit(52428800, "bytes")).toBe("50\u00a0MB")
+    expect(formatLimit(30, "per_minute")).toBe("30\u00a0/\u00a0dakika")
   })
 
   it("platform iç kısıtları gösterilmez, bilinmeyen anahtar atlanır", () => {

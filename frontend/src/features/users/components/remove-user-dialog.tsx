@@ -39,7 +39,7 @@ export function RemoveUserButton({ user }: { user: User }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive max-md:h-11">
+        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
           <span aria-hidden="true">Çıkar</span>
           <span className="sr-only">{user.email} kişisini kurumdan çıkar</span>
         </Button>

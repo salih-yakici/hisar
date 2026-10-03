@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 
+import { useDocumentTitle } from "@/hooks/use-document-title"
+
 /** DNA › Tipografi: sayfa başlığı 24px/500, açıklama ikincil ton. */
 export function PageHeader({
   title,
@@ -10,6 +12,7 @@ export function PageHeader({
   description?: string
   actions?: ReactNode
 }) {
+  useDocumentTitle(title)
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">

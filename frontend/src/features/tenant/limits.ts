@@ -25,17 +25,17 @@ export const VISIBLE_LIMITS: { key: string; label: string; unit: Unit }[] = [
 export function formatLimit(value: number, unit: Unit): string {
   switch (unit) {
     case "tokens":
-      return `${formatNumber(value)} token`
+      return `${formatNumber(value)}\u00a0token`
     case "bytes":
-      return `${formatNumber(Math.round(value / 1024 / 1024))} MB`
+      return `${formatNumber(Math.round(value / 1024 / 1024))}\u00a0MB`
     case "per_minute":
-      return `${formatNumber(value)} / dakika`
+      return `${formatNumber(value)}\u00a0/\u00a0dakika`
     case "per_hour":
-      return `${formatNumber(value)} / saat`
+      return `${formatNumber(value)}\u00a0/\u00a0saat`
     case "per_day":
-      return `${formatNumber(value)} / gün`
+      return `${formatNumber(value)}\u00a0/\u00a0gün`
     case "seconds":
-      return `${formatNumber(value)} sn`
+      return `${formatNumber(value)}\u00a0sn`
     default:
       return formatNumber(value)
   }

@@ -111,6 +111,20 @@ npm run gen:api      # portal-api openapi.json → src/lib/api-types.gen.ts (por
 npm run e2e          # Playwright, gerçek yığına karşı
 ```
 
+**Uçtan uca (`npm run e2e`).** Önkoşul: `cd infra && make up` (Mailpit dahil) ve
+sistemde Google Chrome (`channel: "chrome"`; Playwright tarayıcı indirmesi gerekmez).
+portal-api ve Vite açık değilse kendisi başlatır. Her koşu:
+
+1. Yeni bir hesapla Keycloak'ta kayıt olur, doğrulama bağlantısını Mailpit'ten alır,
+   kurum başvurusu yapar, `portal_api.cli approve` ile onaylar (setup).
+2. Aynı oturumla 1440×900 ve 390×844'te genel bakış, anahtar ve kullanıcı akışlarını,
+   hata/yükleniyor durumlarını ve klavyeyi dener; sonra çıkış.
+3. Kiracıyı askıya alır (cleanup) — yoksa her koşu `active_tenants` (3) yerini kapar.
+
+Kayıt sınırı (`signup_per_hour_per_ip`) yerel koşularda birikmesin diye setup sayaç
+anahtarını bakım kullanıcısıyla sıfırlar; sınırın kendisi değişmez. Ekran görüntüleri:
+`test-results/ekranlar/<proje>/`, rapor: `npx playwright show-report`.
+
 ## Testler
 
 ```bash

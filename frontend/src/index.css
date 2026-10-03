@@ -139,6 +139,7 @@
   }
   html {
     @apply font-sans;
+    touch-action: manipulation; /* çift dokunma yakınlaştırması yok (Vercel › Targets) */
     -webkit-text-size-adjust: 100%;
   }
   body {

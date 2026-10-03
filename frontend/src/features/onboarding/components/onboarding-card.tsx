@@ -25,7 +25,7 @@ export function OnboardingCard({ tenantId, data }: { tenantId: string; data: Onb
             Üç adımda çalışan bir asistanın olur. {done}/{total} tamamlandı.
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={dismiss} className="max-md:h-11">
+        <Button variant="ghost" size="sm" onClick={dismiss}>
           Kılavuzu gizle
         </Button>
       </div>
@@ -60,7 +60,7 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
       <div className="shrink-0">
         {step.status === "soon" && <StatusBadge tone="neutral">Yakında</StatusBadge>}
         {step.status === "todo" && step.id === "key" && (
-          <Button asChild size="sm" className="max-md:h-11">
+          <Button asChild size="sm">
             <Link to="/anahtarlar" search={{ olustur: true }}>
               Anahtar oluştur
             </Link>
