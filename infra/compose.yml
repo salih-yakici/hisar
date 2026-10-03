@@ -280,6 +280,9 @@ services:
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
     extra_hosts: ["host.docker.internal:host-gateway"]   # 1.2c'ye kadar host'taki servisler
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
 
   loki:
     <<: *restart
@@ -293,6 +296,7 @@ services:
       - ./observability/loki/rules:/etc/loki/rules:ro
       - lokidata:/loki
     ports: ["127.0.0.1:3100:3100"]
+    # İmajda kabuk yok (distroless): sağlık kontrolü yerine Prometheus kazıması + ServiceDown alarmı
 
   # Docker soketi salt okunur: kök yetkisine yakın (ADR-016 › Bilinen risk). Sunucuda soket vekili.
   alloy:
@@ -313,6 +317,9 @@ services:
       - ${OLLAMA_LOG_DIR:-./observability/alloy/empty}:/host/ollama:ro
       - alloydata:/var/lib/alloy
     ports: ["127.0.0.1:12345:12345"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 15s
     depends_on: [loki, prometheus]
 
   alertmanager:
@@ -337,6 +344,9 @@ services:
       - ./observability/alertmanager:/etc/alertmanager:ro
       - alertmanagerdata:/alertmanager
     ports: ["127.0.0.1:9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
 
   grafana:
     <<: *restart
@@ -374,6 +384,10 @@ services:
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      start_period: 30s
 
   # pg_monitor yetkili, kiracı tablolarına SELECT'i olmayan rol (02-service-roles.sh)
   postgres-exporter:
@@ -386,6 +400,9 @@ services:
       DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
       DATA_SOURCE_USER: hisar_monitor
       DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9187/metrics"]
+      interval: 30s
 
   # Redis ACL'de yalnızca INFO benzeri okuma komutları olan "monitor" kullanıcısı
   redis-exporter:
@@ -396,6 +413,7 @@ services:
       REDIS_ADDR: redis://redis:6379
       REDIS_USER: monitor
       REDIS_PASSWORD: ${REDIS_MONITOR_PASSWORD}
+    # İmajda kabuk yok: Prometheus kazıması + ServiceDown alarmı
 
   # ---------- profil: demo ----------
   open-webui:

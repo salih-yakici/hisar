@@ -16,6 +16,8 @@ infra/
 ├── compose.gpu.yml          GPU sunucusu: vLLM + node-exporter (ŞU AN YORUMDA)
 ├── .env.example             Tüm değişkenler, sırlar yer tutucu
 ├── Makefile                 Komutlar
+├── observability/           İzleme (ADR-016): prometheus/ (kurallar + promtool testleri),
+│                            loki/, alloy/, alertmanager/, grafana/ (veri kaynakları, panolar)
 ├── litellm/
 │   ├── config.ollama.yaml   Yerel (Ollama)
 │   └── config.vllm.yaml     Sunucu (vLLM)
@@ -99,8 +101,10 @@ değiştirilir. Uygulama kodunda hiçbir değişiklik olmaz.
 
 Taşınabilirliği sağlayan dört kural:
 
-1. **Host yolu yok.** Tüm kalıcı veri adlandırılmış volume'da. Tek istisna
-   `compose.gpu.yml` içindeki `/data/models` — model ağırlıkları zaten makineye ait.
+1. **Host yolu yok.** Tüm kalıcı veri adlandırılmış volume'da. İstisnalar:
+   `compose.gpu.yml` içindeki `/data/models` — model ağırlıkları zaten makineye ait;
+   Alloy'un **salt okunur** sistem bağlamaları (Docker/containerd soketi, `/sys`,
+   `/var/lib/docker`, yerelde Ollama log dizini) — veri değil, toplama kaynağı (ADR-016).
 2. **Sır dosyada değil ortamda.** `.env` commit edilmez; `.env.example` edilir.
 3. **Port yalnızca `127.0.0.1`'e bağlı.** Dışarı açılması gerekiyorsa ters proxy
    üzerinden. Compose dosyasını değiştirmeden ortam değişir.
@@ -138,6 +142,7 @@ make nuke      # clean + yerel imajları sil
 | `litellm_user` | `litellm` | LiteLLM |
 | `langfuse_user` | `langfuse` | Langfuse |
 | `owui_user` | `owui_demo` | Open WebUI |
+| `hisar_monitor` | `postgres` (yalnızca `pg_monitor` istatistikleri; `hisar`'a CONNECT yok) | postgres-exporter (ADR-016) |
 
 Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlanabilir;
 `hisar` veritabanına `CONNECT` yalnızca `hisar_*` rollerinde. Var olan kurulumda
@@ -165,6 +170,7 @@ var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
 |---|---|---|
 | `portal` | `sess:*` `login:*` `rl:*` — yalnızca kullandığı komutlar (açık liste, Y10) | portal-api |
 | `health` | — (yalnızca PING) | sağlık kontrolü |
+| `monitor` | — (INFO, CONFIG GET, CLIENT LIST, SLOWLOG, LATENCY; anahtar okuyamaz) | redis-exporter (ADR-016) |
 | `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
 
 Yeni servis Redis kullanacaksa (Arq, 1.3): `compose.yml` redis komutuna kendi
@@ -178,7 +184,8 @@ deseninde dışlama yoktur.
 2. Opsiyonelse `profiles:` ver — varsayılana ekleme
 3. Kalıcı veri varsa adlandırılmış volume
 4. Portu `127.0.0.1`'e bağla
-5. `healthcheck` ekle
+5. `healthcheck` ekle (imajda kabuk yoksa — Loki, redis-exporter — Prometheus kazıması
+   + `ServiceDown` alarmı yerine geçer; compose'da yorumla belirt)
 6. Değişkenleri `.env.example`'a ekle (sır yerine yer tutucu)
 7. `docs/08-dagitim.md` tablosunu güncelle
 

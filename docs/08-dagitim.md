@@ -80,7 +80,8 @@ Kritik noktalar:
 
 Tek `docker-compose.yml`: traefik, portal-api, rag-service, agent-service,
 ingest-worker, litellm, keycloak, postgres, redis, minio, langfuse (+ langfuse-worker, clickhouse), open-webui,
-prometheus, grafana.
+izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
+GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
 
 **Keycloak sunucuda:** `start --optimized` (yerelde `start-dev`), `KC_HOSTNAME`
 dış adres (`auth.` alt alan adı, ters proxy arkasında TLS), `COMPOSE_PROFILES`
