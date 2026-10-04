@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -20,3 +21,13 @@ class PgAuditLog:
             {"t": self._tenant_id, "u": user_id, "a": actor_type, "act": action, "r": resource,
              "d": json.dumps(detail or {}, ensure_ascii=False)},
         )
+
+    async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]:
+        """Son olaylar: yalnızca eylem ve zaman (ayrıntı, kişi kimliği dönmez)."""
+        rows = await self._s.execute(
+            text("""SELECT action, created_at FROM audit_log
+                     WHERE tenant_id = :t AND NOT (action LIKE ANY(CAST(:ex AS text[])))
+                     ORDER BY created_at DESC LIMIT :n"""),
+            {"t": self._tenant_id, "ex": [f"{p}%" for p in exclude_prefixes] or ["\x00%"], "n": limit},
+        )
+        return [(r.action, r.created_at) for r in rows]

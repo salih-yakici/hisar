@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -239,3 +239,35 @@ class AssistantDraftIn(BaseModel):
 
 class AssistantChatIn(ChatIn):
     draft: AssistantDraftIn | None = None
+
+
+class MetricsOut(BaseModel):
+    requests: int
+    failed: int
+    prompt_tokens: int
+    completion_tokens: int
+    tokens: int
+    spend: float
+
+
+class UsageDayOut(BaseModel):
+    day: date
+    metrics: MetricsOut
+    by_model: dict[str, int]          # model takma adı → istek sayısı
+
+
+class NamedUsageOut(BaseModel):
+    name: str
+    kind: str
+    metrics: MetricsOut
+
+
+class UsageOut(BaseModel):
+    start: date
+    end: date
+    totals: MetricsOut
+    previous: MetricsOut              # aynı uzunlukta bir önceki dönem (değişim rozeti)
+    daily: list[UsageDayOut]
+    by_model: list[NamedUsageOut]
+    by_key: list[NamedUsageOut]
+    by_assistant: list[NamedUsageOut]

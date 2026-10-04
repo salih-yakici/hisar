@@ -361,6 +361,10 @@ class _FakeAudit:
     async def append(self, action, resource=None, detail=None, actor_type="system", user_id=None) -> None:
         self._w.audit.append((self._t, action, resource, detail or {}))
 
+    async def recent(self, limit, exclude_prefixes=()):
+        mine = [a for t, a, _, _ in self._w.audit if t == self._t and not a.startswith(tuple(exclude_prefixes))]
+        return [(a, _now()) for a in reversed(mine)][:limit]
+
 
 class FakeOrgs:
     """OrganizationAdmin: idempotentliği gerçekçi taklit eder; `fail_once` ile yarıda keser."""
@@ -691,3 +695,32 @@ class FakeAssistantGateway:
                            "messages": messages, "groups": entry[1]})
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
                           (ChatStep("search_documents", {"query": "yıllık izin"}, True),))
+
+
+class FakeUsageSource:
+    """UsageSource: istenen takım/etiketleri kaydeder."""
+
+    def __init__(self) -> None:
+        self.team_calls: list[str] = []
+        self.tag_calls: list[list[str]] = []
+
+    async def team_days(self, team_id, start, end):
+        from portal_api.domain.usage import DayUsage, Metrics
+
+        self.team_calls.append(team_id)
+        return [DayUsage(end, Metrics(requests=4, prompt_tokens=40, completion_tokens=10, spend=0.2),
+                         {"strong": Metrics(requests=4)}, {})]
+
+    async def tag_totals(self, tags, start, end):
+        from portal_api.domain.usage import Metrics
+
+        self.tag_calls.append(list(tags))
+        return {t: Metrics(requests=1) for t in tags}
+
+
+class FakeServiceProbe:
+    def __init__(self) -> None:
+        self.state = {"gateway": (True, None), "search": (True, None), "agent": (False, None), "ingest": (True, 2)}
+
+    async def check(self):
+        return dict(self.state)

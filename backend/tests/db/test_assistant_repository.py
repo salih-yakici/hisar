@@ -36,3 +36,14 @@ async def test_create_rebind_update_delete(app_engine, tenants):
     async with scope(acme) as uow:
         await uow.assistants.delete(aid)
         assert await uow.assistants.get(aid) is None
+
+
+async def test_audit_recent_hides_detail_and_filters(app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with scope(acme) as uow:
+        await uow.audit.append("auth.login", actor_type="user", detail={"email": "x@y"})
+        await uow.audit.append("collection.created", actor_type="user", detail={"by": "kc-1"})
+    async with scope(acme) as uow:
+        rows = await uow.audit.recent(5, exclude_prefixes=("auth.",))
+    assert rows[0][0] == "collection.created" and all(not a.startswith("auth.") for a, _ in rows)

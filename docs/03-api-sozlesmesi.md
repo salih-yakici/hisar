@@ -236,9 +236,24 @@ POST   /assistants/{id}/chat {messages, draft?: {definition, collection_ids}} �
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
 
+### Kullanım, servis durumu, etkinlik (1.10.2, ADR-018)
+
 ```
-GET    /usage?from=&to=&group_by=       → LiteLLM spend verisinden (sonraki aşama)
+GET /usage?start=YYYY-MM-DD&end=YYYY-MM-DD   (owner/admin) → {start, end, totals, previous, daily[{day, metrics,
+                                              by_model}], by_model[], by_key[], by_assistant[]}
+GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
+GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)
 ```
+
+- **Kaynak:** LiteLLM `/team/daily/activity?team_ids=<kurumun takımı>` ve `/tag/daily/activity?tags=<kurumun
+  etiketleri>` (ücretsiz uçlar). Varsayılan son 30 gün, en çok 400 gün; `previous` aynı uzunlukta bir önceki
+  dönem (değişim rozeti).
+- **Ham yanıt aktarılmaz:** model kırılımı yalnızca takma adlarla (`model_groups`: strong, medium) — iç model
+  adı (`models` kırılımı) okunmaz (kural 3). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
+  sohbet anahtarları "Portal sohbeti" tek satırında. Asistan kırılımı agent-service'in her model çağrısına
+  koyduğu kiracıya özgü etiketten: `t:<tenant_id>:assistant:<slug>` — portal yalnızca kendi etiketlerini sorgular.
+- `/status` yalnızca çalışıyor/çalışmıyor ve işleme kuyruğu uzunluğu döner (hata metni, adres yok).
+- `/activity` yalnızca eylem adı ve zaman; kim/ne ayrıntısı dönmez.
 
 ### portal-api hata kodları
 

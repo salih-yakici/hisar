@@ -1,0 +1,36 @@
+import { formatSpend } from "@/lib/format"
+import { formatCompact } from "../metrics"
+import type { NamedUsage } from "../types"
+
+/** Kırılım listesi (asistan, anahtar, model): ad, istek çubuğu, token, harcama. */
+export function UsageBreakdown({ title, items, empty }: { title: string; items: NamedUsage[]; empty: string }) {
+  const max = Math.max(1, ...items.map((i) => i.metrics.requests))
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {items.map((it) => (
+            <li key={`${it.kind}-${it.name}`} className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate">{it.name}</span>
+                <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                  {formatCompact(it.metrics.requests)} istek · {formatCompact(it.metrics.tokens)} token
+                  {it.metrics.spend > 0 && ` · ${formatSpend(it.metrics.spend)}`}
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-chart-1"
+                  style={{ width: `${Math.max(2, (it.metrics.requests / max) * 100)}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

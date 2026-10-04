@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date, datetime
 from contextlib import AbstractAsyncContextManager
 from typing import Any, BinaryIO
 from typing import Protocol
@@ -14,6 +15,7 @@ from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document
 from portal_api.domain.chat import ChatAnswer, ChatMessage
 from portal_api.domain.search import SearchHit
+from portal_api.domain.usage import DayUsage, Metrics
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from hisar_core.identity import Role
@@ -123,6 +125,8 @@ class AuditLog(Protocol):
 
     async def append(self, action: str, resource: str | None = None, detail: dict[str, Any] | None = None,
                      actor_type: str = "system", user_id: UUID | None = None) -> None: ...
+
+    async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]: ...
 
 
 class IdempotencyStore(Protocol):
@@ -239,6 +243,22 @@ class ChatKeyStore(Protocol):
         ...
 
     async def drop(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None: ...
+
+
+class UsageSource(Protocol):
+    """LiteLLM günlük kullanımı (ADR-018). Her çağrı tek takıma / kurumun kendi etiketlerine süzülü."""
+
+    async def team_days(self, team_id: str, start: date, end: date) -> list[DayUsage]: ...
+
+    async def tag_totals(self, tags: list[str], start: date, end: date) -> dict[str, Metrics]: ...
+
+
+class ServiceProbe(Protocol):
+    """Panel › servis durumu: iç servislerin sağlığı ve indeksleme kuyruğu (yalnızca durum, ayrıntı yok)."""
+
+    async def check(self) -> dict[str, tuple[bool, int | None]]:
+        """ad → (çalışıyor mu, kuyruk/sayı varsa)"""
+        ...
 
 
 class TenantUnitOfWork(Protocol):

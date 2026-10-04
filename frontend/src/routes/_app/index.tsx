@@ -1,27 +1,43 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { BotIcon, CoinsIcon, MessagesSquareIcon, SparklesIcon } from "lucide-react"
 
-import { PageHeader } from "@/components/shared/page-header"
-import { KeysSummary } from "@/features/api-keys/components/keys-summary"
+import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useApiKeys } from "@/features/api-keys/hooks/use-api-keys"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useCollections } from "@/features/collections/hooks/use-collections"
 import { OnboardingCard } from "@/features/onboarding/components/onboarding-card"
+import { QuickActions } from "@/features/overview/components/quick-actions"
+import { RecentActivity } from "@/features/overview/components/recent-activity"
+import { ServiceStatusCard } from "@/features/overview/components/service-status"
+import { WelcomeBanner } from "@/features/overview/components/welcome-banner"
 import { TenantPanel } from "@/features/tenant/components/tenant-panel"
+import { StatCard } from "@/features/usage/components/stat-card"
+import { UsageBreakdown } from "@/features/usage/components/usage-breakdown"
+import { UsageTrendChart } from "@/features/usage/components/usage-trend-chart"
+import { useUsage } from "@/features/usage/hooks/use-usage"
+import { formatCompact, percentChange } from "@/features/usage/metrics"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { ErrorState } from "@/components/shared/error-state"
+import { formatSpend } from "@/lib/format"
 
 export const Route = createFileRoute("/_app/")({
   component: OverviewPage,
 })
 
 function OverviewPage() {
+  useDocumentTitle("Panel")
   const me = useMe()
+  const canManage = me.role === "owner" || me.role === "admin"
   const keys = useApiKeys()
   const collections = useCollections()
   const assistants = useAssistants()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const usage = useUsage("30g", canManage)
+  const u = usage.data
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Genel bakış" description="Kurumunun durumu ve kısıtları." />
+      <WelcomeBanner tenantName={me.tenant?.name ?? "Hisar"} canManage={canManage} />
+
       {/* İlerleme veriden: liste gelmeden kart çizilmez (yanlış "0/3" parlaması olmasın) */}
       {canManage && me.tenant && keys.isSuccess && collections.isSuccess && assistants.isSuccess && (
         <OnboardingCard
@@ -33,7 +49,64 @@ function OverviewPage() {
           }}
         />
       )}
-      <KeysSummary />
+
+      {canManage &&
+        (usage.isPending ? (
+          <LoadingSkeleton rows={2} />
+        ) : usage.isError ? (
+          <ErrorState error={usage.error} onRetry={() => usage.refetch()} />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <StatCard
+              label="İstek (30 gün)"
+              icon={MessagesSquareIcon}
+              value={formatCompact(u!.totals.requests)}
+              change={percentChange(u!.totals.requests, u!.previous.requests)}
+              spark={u!.daily.map((d) => d.metrics.requests)}
+            />
+            <StatCard
+              label="Token (30 gün)"
+              icon={SparklesIcon}
+              value={formatCompact(u!.totals.tokens)}
+              change={percentChange(u!.totals.tokens, u!.previous.tokens)}
+              spark={u!.daily.map((d) => d.metrics.tokens)}
+            />
+            <StatCard
+              label="Harcama (30 gün)"
+              icon={CoinsIcon}
+              value={formatSpend(u!.totals.spend)}
+              change={percentChange(u!.totals.spend, u!.previous.spend)}
+              hint={u!.totals.spend === 0 ? "Yerel modeller ücretlendirilmiyor" : undefined}
+            />
+            <StatCard
+              label="Asistan"
+              icon={BotIcon}
+              value={String(assistants.data?.length ?? "—")}
+              hint={`${collections.data?.length ?? 0} koleksiyon · ${keys.data?.length ?? 0} anahtar`}
+            />
+          </div>
+        ))}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {canManage && u ? <UsageTrendChart daily={u.daily} /> : <QuickActions canManage={canManage} />}
+        </div>
+        <ServiceStatusCard />
+      </div>
+
+      {canManage && <QuickActions canManage={canManage} />}
+
+      {canManage && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <UsageBreakdown
+            title="Asistanlara göre"
+            items={u?.by_assistant ?? []}
+            empty="Bu dönemde asistan çağrısı yok. Bir asistanı portaldan dene ya da API ile çağır."
+          />
+          <RecentActivity />
+        </div>
+      )}
+
       <TenantPanel />
     </div>
   )

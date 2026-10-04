@@ -8,8 +8,10 @@ from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
+from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
+from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.adapters.redis_stores import (RedisChatKeyStore, RedisLoginStateStore, RedisRateLimiter,
                                              RedisSessionStore)
 from portal_api.ports import (
@@ -23,7 +25,9 @@ from portal_api.ports import (
     ObjectStore,
     RateLimiter,
     SearchGateway,
+    ServiceProbe,
     SessionStore,
+    UsageSource,
     TenantDirectory,
     TenantScope,
 )
@@ -40,6 +44,7 @@ from portal_api.services.me_service import MeService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
+from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
 
 
@@ -214,3 +219,25 @@ def get_chat_service(
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
     return AssistantsService(scope, request.app.state.catalog)
+
+
+def get_usage_source(request: Request) -> UsageSource:
+    s = get_portal_settings()
+    return LiteLLMUsage(request.app.state.http, s.litellm_base_url, s.litellm_master_key or "")
+
+
+def get_usage_service(
+    scope: TenantScope = Depends(get_scope),
+    usage: UsageSource = Depends(get_usage_source),
+    keys: ApiKeyGateway = Depends(get_api_key_gateway),
+) -> UsageService:
+    return UsageService(scope, usage, keys)
+
+
+def get_service_probe(request: Request) -> ServiceProbe:
+    s = get_portal_settings()
+    return HttpServiceProbe(request.app.state.http, {
+        "gateway": f"{s.litellm_base_url.rstrip('/')}/health/liveliness",
+        "search": f"{s.rag_service_url.rstrip('/')}/health",
+        "agent": f"{s.agent_service_url.rstrip('/')}/health",
+    }, request.app.state.arq)

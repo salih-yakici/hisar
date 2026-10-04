@@ -298,3 +298,9 @@ async def test_unknown_tenant_assistant_is_404():
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(), store=Store(STORED)).handle(CALLER, body(model="assistant:baskasi"))
     assert e.value.code == "assistant_not_found"
+
+
+async def test_model_calls_carry_tenant_scoped_assistant_tag():
+    model = ScriptedModel(answer("ok"))
+    await runner(model).handle(CALLER, body())
+    assert model.calls[0][1]["metadata"] == {"tags": [f"t:{TENANT}:assistant:dokuman-asistani"]}

@@ -17,7 +17,11 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const me = useMe()
   return (
-    <AppShell headerEnd={<UserMenu />} tenantName={me.tenant?.name}>
+    <AppShell
+      headerEnd={<UserMenu />}
+      tenantName={me.tenant?.name}
+      canManage={me.role === "owner" || me.role === "admin"}
+    >
       <Outlet />
     </AppShell>
   )

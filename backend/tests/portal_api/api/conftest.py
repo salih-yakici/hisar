@@ -8,7 +8,8 @@ from portal_api import dependencies as deps
 from portal_api.main import create_app
 
 from ..fakes import (FakeApiKeyGateway, FakeAssistantGateway, FakeChatKeyStore, FakeIdentityUsers, FakeIdP, FakeIngestQueue, FakeLoginStateStore,
-                     FakeObjectStore, FakeRateLimiter, FakeSearchGateway, FakeSessionStore, FakeWorld)
+                     FakeObjectStore, FakeRateLimiter, FakeSearchGateway, FakeServiceProbe, FakeSessionStore, FakeUsageSource,
+                     FakeWorld)
 
 CSRF = {"X-Hisar-CSRF": "1"}
 
@@ -64,12 +65,17 @@ def chat_keys():
 
 
 @pytest.fixture
+def usage():
+    return FakeUsageSource()
+
+
+@pytest.fixture
 def limiter():
     return FakeRateLimiter()
 
 
 @pytest.fixture
-async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys):
+async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -86,6 +92,8 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_search_gateway: lambda: search,
         deps.get_assistant_gateway: lambda: assistants,
         deps.get_chat_key_store: lambda: chat_keys,
+        deps.get_usage_source: lambda: usage,
+        deps.get_service_probe: lambda: FakeServiceProbe(),
     })
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:

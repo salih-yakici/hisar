@@ -40,6 +40,7 @@ http:
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/catalog/assistants`)
+        || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
         )
       entryPoints: [web]
       middlewares: [body-limit, strip-api]

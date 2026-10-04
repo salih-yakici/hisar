@@ -126,6 +126,8 @@ class AgentRunner:
                           "messages": [{"role": "system", "content": assistant.system_prompt}, *state["messages"]]}
             if max_tokens:
                 body["max_tokens"] = max_tokens
+            # Kullanım analitiği (ADR-018): kiracıya özgü etiket — portal yalnızca kendi etiketlerini sorgular
+            body["metadata"] = {"tags": [f"t:{tenant}:assistant:{assistant.slug}"]}
             if with_tools:
                 body["tools"] = toolbox.schemas()
             response = await self._models.complete(caller, body)

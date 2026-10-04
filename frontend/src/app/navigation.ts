@@ -1,4 +1,5 @@
 import {
+  BarChart3Icon,
   BookOpenIcon,
   BotIcon,
   KeyRoundIcon,
@@ -11,11 +12,13 @@ import {
 /** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür; Analitik,
  * Playground, MCP ve Koruma kuralları kendi adımlarında eklenir (docs/09 › 1.10). */
 export interface NavItem {
-  to: "/" | "/koleksiyonlar" | "/asistanlar" | "/asistanlar/katalog" | "/anahtarlar" | "/kullanicilar"
+  to: "/" | "/analitik" | "/koleksiyonlar" | "/asistanlar" | "/asistanlar/katalog" | "/anahtarlar" | "/kullanicilar"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
   exact?: boolean
+  /** Yalnızca owner/admin görür (arayüz kolaylığı; yetki backend'de) */
+  managerOnly?: boolean
 }
 
 export interface NavGroup {
@@ -24,7 +27,13 @@ export interface NavGroup {
 }
 
 export const NAV_GROUPS: NavGroup[] = [
-  { label: "Genel", items: [{ to: "/", label: "Panel", icon: LayoutDashboardIcon, exact: true }] },
+  {
+    label: "Genel",
+    items: [
+      { to: "/", label: "Panel", icon: LayoutDashboardIcon, exact: true },
+      { to: "/analitik", label: "Analitik", icon: BarChart3Icon, managerOnly: true },
+    ],
+  },
   { label: "Bilgi", items: [{ to: "/koleksiyonlar", label: "Koleksiyonlar", icon: LibraryIcon }] },
   {
     label: "Asistanlar",

@@ -1,0 +1,114 @@
+"""Kurum kullanım raporu (ADR-018): LiteLLM günlük kullanımından, kurumun takımına süzülmüş."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
+
+from hisar_core.errors import AppError
+
+MAX_RANGE_DAYS = 400
+PORTAL_CHAT_LABEL = "Portal sohbeti"
+
+
+@dataclass(frozen=True)
+class Metrics:
+    requests: int = 0
+    failed: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    spend: float = 0.0
+
+    @property
+    def tokens(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+    def __add__(self, other: Metrics) -> Metrics:
+        return Metrics(self.requests + other.requests, self.failed + other.failed,
+                       self.prompt_tokens + other.prompt_tokens, self.completion_tokens + other.completion_tokens,
+                       round(self.spend + other.spend, 6))
+
+
+@dataclass(frozen=True)
+class DayUsage:
+    day: date
+    metrics: Metrics
+    by_model: dict[str, Metrics] = field(default_factory=dict)     # takma ad (strong, medium) — iç ad DEĞİL
+    by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict)   # anahtar özeti → (takma ad, ölçü)
+
+
+@dataclass(frozen=True)
+class NamedUsage:
+    name: str
+    metrics: Metrics
+    kind: str = ""          # anahtarlar: customer | portal
+
+
+@dataclass(frozen=True)
+class UsageReport:
+    start: date
+    end: date
+    totals: Metrics
+    previous: Metrics
+    daily: list[DayUsage]
+    by_model: list[NamedUsage]
+    by_key: list[NamedUsage]
+    by_assistant: list[NamedUsage]
+
+
+def clean_range(start: date | None, end: date | None, today: date) -> tuple[date, date]:
+    end = end or today
+    start = start or end - timedelta(days=29)
+    if start > end:
+        raise AppError("validation_error", 422, "Başlangıç bitişten sonra olamaz")
+    if (end - start).days + 1 > MAX_RANGE_DAYS:
+        raise AppError("validation_error", 422, f"En fazla {MAX_RANGE_DAYS} günlük aralık")
+    return start, end
+
+
+def previous_range(start: date, end: date) -> tuple[date, date]:
+    length = (end - start).days + 1
+    return start - timedelta(days=length), start - timedelta(days=1)
+
+
+def fill_days(days: list[DayUsage], start: date, end: date) -> list[DayUsage]:
+    """Kullanımsız günler de sıfırla görünür (grafik ve ısı haritası boşluksuz)."""
+    by_day = {d.day: d for d in days}
+    out, cur = [], start
+    while cur <= end:
+        out.append(by_day.get(cur, DayUsage(cur, Metrics())))
+        cur += timedelta(days=1)
+    return out
+
+
+def total(days: list[DayUsage]) -> Metrics:
+    acc = Metrics()
+    for d in days:
+        acc = acc + d.metrics
+    return acc
+
+
+def by_model(days: list[DayUsage]) -> list[NamedUsage]:
+    acc: dict[str, Metrics] = {}
+    for d in days:
+        for name, m in d.by_model.items():
+            acc[name] = acc.get(name, Metrics()) + m
+    return sorted((NamedUsage(n, m) for n, m in acc.items()), key=lambda u: -u.metrics.requests)
+
+
+def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str]) -> list[NamedUsage]:
+    """Anahtar adları kurumun anahtar listesinden; portal sohbet anahtarları tek satırda toplanır.
+    Silinmiş anahtarın adı listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
+    acc: dict[tuple[str, str], Metrics] = {}
+    for d in days:
+        for key_hash, (alias, m) in d.by_key.items():
+            if key_hash in portal_keys or "/portal-sohbet-" in alias:
+                ident = (PORTAL_CHAT_LABEL, "portal")
+            else:
+                ident = (names.get(key_hash) or (alias.split("/", 1)[1] if "/" in alias else alias) or "Silinmiş anahtar",
+                         "customer")
+            acc[ident] = acc.get(ident, Metrics()) + m
+    return sorted((NamedUsage(n, m, k) for (n, k), m in acc.items()), key=lambda u: -u.metrics.requests)
+
+
+def with_spend_rounded(m: Metrics) -> Metrics:
+    return replace(m, spend=round(m.spend, 4))

@@ -26,10 +26,12 @@ export function AppShell({
   children,
   headerEnd,
   tenantName,
+  canManage = false,
 }: {
   children: ReactNode
   headerEnd?: ReactNode
   tenantName?: string
+  canManage?: boolean
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const active = activeItem(pathname)
@@ -57,33 +59,35 @@ export function AppShell({
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          {NAV_GROUPS.map((group) => (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {group.items.map((item) => {
-                    const isActive = active?.to === item.to
-                    return (
-                      <SidebarMenuItem key={item.to}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActive}
-                          tooltip={item.label}
-                          className="data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
-                        >
-                          <Link to={item.to} aria-current={isActive ? "page" : undefined}>
-                            <item.icon aria-hidden />
-                            <span>{item.label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+          {NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => canManage || !i.managerOnly) }))
+            .filter((g) => g.items.length)
+            .map((group) => (
+              <SidebarGroup key={group.label}>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => {
+                      const isActive = active?.to === item.to
+                      return (
+                        <SidebarMenuItem key={item.to}>
+                          <SidebarMenuButton
+                            asChild
+                            isActive={isActive}
+                            tooltip={item.label}
+                            className="data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
+                          >
+                            <Link to={item.to} aria-current={isActive ? "page" : undefined}>
+                              <item.icon aria-hidden />
+                              <span>{item.label}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
         </SidebarContent>
         <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">

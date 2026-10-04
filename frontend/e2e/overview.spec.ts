@@ -2,23 +2,35 @@ import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, loadRun, snap } from "./support.ts"
 
-test.describe("Genel bakış", () => {
-  test("kurum, kısıtlar, onboarding; klavye ile içeriğe atla", async ({ page }, info) => {
+test.describe("Panel", () => {
+  test("karşılama, kullanım, servis durumu, kurum, onboarding; klavye ile içeriğe atla", async ({ page }, info) => {
     const run = loadRun()
     await page.goto("/")
-    await expect(page.getByRole("heading", { name: "Genel bakış" })).toBeVisible()
-    await expect(page.getByText(run.company)).toBeVisible()
+    await expect(page.getByRole("heading", { name: `Hoş geldin, ${run.company}` })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Servis durumu" })).toBeVisible()
+    await expect(page.getByText("İstek (30 gün)")).toBeVisible() // LiteLLM kullanımı (yönetici)
+    await expect(page.getByRole("heading", { name: "Hızlı erişim" })).toBeVisible()
     await expect(page.getByText(run.slug, { exact: true })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Başlarken" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Kısıtlar" })).toBeVisible()
-    await expect(page).toHaveTitle("Genel bakış · Hisar")
+    await expect(page).toHaveTitle("Panel · Hisar")
     await expectNoHorizontalScroll(page)
     if (info.project.name === "mobile") {
       // DNA › Boyutlar: mobilde dokunma hedefi 44px
       const box = await page.getByRole("button", { name: "Kılavuzu gizle" }).boundingBox()
       expect(box?.height).toBeGreaterThanOrEqual(44)
     }
-    await snap(page, info, "10-genel-bakis")
+    await snap(page, info, "10-panel")
+
+    // Analitik: ısı haritası ve dönem seçici
+    await page.goto("/analitik") // mobilde kenar çubuğu menü düğmesinin arkasında
+    await expect(page.getByRole("heading", { name: "Aktivite" })).toBeVisible()
+    await page.getByRole("tab", { name: "30 gün" }).click()
+    await expect(page.getByRole("tab", { name: "30 gün" })).toHaveAttribute("aria-selected", "true")
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "12-analitik")
+    await page.goto("/")
+    await expect(page.getByRole("heading", { name: "Servis durumu" })).toBeVisible() // sayfa yerleşsin
 
     // İlk Tab "İçeriğe atla"; Enter odağı ana içeriğe taşır
     await page.keyboard.press("Tab")

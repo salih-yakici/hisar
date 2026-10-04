@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "ActivityOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "at"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
       "ApiKeyCreateIn": {
         "properties": {
           "max_budget": {
@@ -989,6 +1008,66 @@
         "title": "MeOut",
         "type": "object"
       },
+      "MetricsOut": {
+        "properties": {
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "spend": {
+            "title": "Spend",
+            "type": "number"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requests",
+          "failed",
+          "prompt_tokens",
+          "completion_tokens",
+          "tokens",
+          "spend"
+        ],
+        "title": "MetricsOut",
+        "type": "object"
+      },
+      "NamedUsageOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/MetricsOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "metrics"
+        ],
+        "title": "NamedUsageOut",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "owner",
@@ -1095,6 +1174,35 @@
           "chunks"
         ],
         "title": "SearchOut",
+        "type": "object"
+      },
+      "ServiceStatusOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue"
+          }
+        },
+        "required": [
+          "name",
+          "ok"
+        ],
+        "title": "ServiceStatusOut",
         "type": "object"
       },
       "SignupIn": {
@@ -1287,6 +1395,92 @@
         "title": "TenantStatus",
         "type": "string"
       },
+      "UsageDayOut": {
+        "properties": {
+          "by_model": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Model",
+            "type": "object"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/MetricsOut"
+          }
+        },
+        "required": [
+          "day",
+          "metrics",
+          "by_model"
+        ],
+        "title": "UsageDayOut",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "by_assistant": {
+            "items": {
+              "$ref": "#/components/schemas/NamedUsageOut"
+            },
+            "title": "By Assistant",
+            "type": "array"
+          },
+          "by_key": {
+            "items": {
+              "$ref": "#/components/schemas/NamedUsageOut"
+            },
+            "title": "By Key",
+            "type": "array"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/NamedUsageOut"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/MetricsOut"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MetricsOut"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "totals",
+          "previous",
+          "daily",
+          "by_model",
+          "by_key",
+          "by_assistant"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
       "UserInviteIn": {
         "properties": {
           "email": {
@@ -1425,6 +1619,29 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/activity": {
+      "get": {
+        "description": "Panel › son etkinlikler (owner/admin): eylem ve zaman; kim/ne ayrıntısı dönmez.",
+        "operationId": "activity_activity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityOut"
+                  },
+                  "title": "Response Activity Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Activity"
+      }
+    },
     "/api-keys": {
       "get": {
         "operationId": "list_keys_api_keys_get",
@@ -2433,6 +2650,29 @@
         "summary": "Submit"
       }
     },
+    "/status": {
+      "get": {
+        "description": "Panel › servis durumu. Oturum açmış her kurum kullanıcısı görür; yalnızca çalışıyor/çalışmıyor.",
+        "operationId": "status_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceStatusOut"
+                  },
+                  "title": "Response Status Status Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status"
+      }
+    },
     "/tenants/me": {
       "get": {
         "operationId": "me_tenants_me_get",
@@ -2449,6 +2689,70 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "usage_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage"
       }
     },
     "/users": {

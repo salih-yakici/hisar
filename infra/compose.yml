@@ -88,7 +88,7 @@ services:
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*" "~arq:*" "~chatkey:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
-        +watch +unwatch +exists +psetex +zadd +zrank +zscore
+        +watch +unwatch +exists +psetex +zadd +zrank +zscore +zcard
         --user ingest on ">$${REDIS_INGEST_PASSWORD}" "~arq:*"
         -@all +get +set +del +exists +incr +incrby +expire +pexpire +psetex +setex +zadd +zrem +zrangebyscore
         +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize

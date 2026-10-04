@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from datetime import date
+
+from hisar_core.identity import Principal, Role
+from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE
+from portal_api.domain.usage import (NamedUsage, UsageReport, by_key, by_model, clean_range, fill_days,
+                                     previous_range, total)
+from portal_api.ports import ApiKeyGateway, TenantScope, UsageSource
+
+
+def assistant_tag(tenant_id, slug: str) -> str:
+    """agent-service'in her model çağrısına koyduğu etiket (kiracıya özgü: başkası sorgulayamaz)."""
+    return f"t:{tenant_id}:assistant:{slug}"
+
+
+class UsageService:
+    """Kurum kullanım raporu (ADR-018, docs/03 › Kullanım). Harcama iş bilgisidir: owner/admin."""
+
+    def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway) -> None:
+        self._scope, self._usage, self._keys = scope, usage, keys
+
+    async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> UsageReport:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        start, end = clean_range(start, end, today)
+        async with self._scope(actor.tenant_id) as uow:
+            team = await uow.tenants.litellm_team()
+            assistants = await uow.assistants.list()
+        if team is None:
+            empty = fill_days([], start, end)
+            return UsageReport(start, end, total(empty), total([]), empty, [], [], [])
+        prev_start, prev_end = previous_range(start, end)
+        days = await self._usage.team_days(team, prev_start, end)
+        current = fill_days([d for d in days if d.day >= start], start, end)
+        previous = [d for d in days if d.day < start]
+        keys = await self._keys.list_keys(team)
+        names = {k.id: k.name for k in keys}
+        portal = {k.id for k in keys if k.purpose == PORTAL_CHAT_PURPOSE}
+        tags = {assistant_tag(actor.tenant_id, a.slug): a.name for a in assistants}
+        tag_totals = await self._usage.tag_totals(list(tags), start, end)
+        per_assistant = sorted((NamedUsage(tags[t], m) for t, m in tag_totals.items()),
+                               key=lambda u: -u.metrics.requests)
+        return UsageReport(start, end, total(current), total(previous), current, by_model(current),
+                           by_key(current, names, portal), per_assistant)

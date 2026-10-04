@@ -88,7 +88,10 @@ async def test_metrics_use_route_template_and_no_tenant_label(litellm, caplog):
     assert any('route="/v1/chat/completions"' in s and 'service="agent-service"' in s and 'status="200"' in s
                for s in series)
     assert any('route="unmatched"' in s for s in series)          # ham yol etikete girmez
-    assert "12345" not in text and "tenant" not in text and "sk-acme" not in text
+    # Kayıt defteri süreç geneli (diğer servislerin testleri de yazar): yalnızca bu servisin serileri
+    mine = [line for line in text.splitlines() if 'service="agent-service"' in line]
+    assert mine and not [line for line in mine if "12345" in line.split("}")[0] or "tenant" in line]
+    assert "sk-acme" not in text
     assert not [e for e in _lines(caplog) if e.get("path") == "/metrics"]   # kazıma loglanmaz
 
 
