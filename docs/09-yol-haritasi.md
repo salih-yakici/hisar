@@ -33,7 +33,7 @@
 |  | ↳ *Kalıplar (docs/14):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
 |  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
-| 1.8 | Open WebUI demo instance | Satış gösterimi hazır |
+| 1.8 | Open WebUI demo instance | Satış gösterimi hazır — **ertelendi** (karar 2026-10-04): kurulup kurulmayacağı en sonda kararlaştırılacak; portaldaki "Asistana sor" ve asistan test sohbeti şimdilik gösterim için yeterli |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
@@ -42,9 +42,9 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 | Madde | Ne | Hedef |
 |---|---|---|
-| Keycloak teması | Giriş/kayıt/e-posta sayfaları varsayılan Keycloak teması (koyu arka plan, mavi düğme); DNA'ya uyan özel tema (renk, Inter, sade düzen) | 1.8'den önce (müşteri gösterimi) |
+| Keycloak teması | Giriş/kayıt/e-posta sayfaları varsayılan Keycloak teması (koyu arka plan, mavi düğme); DNA'ya uyan özel tema (renk, Inter, sade düzen) | 1.9'dan önce (pilot müşteriler giriş sayfasını görür) |
 | Anahtar "son kullanım" | docs/10 tabloda ister; LiteLLM `/key/list` bunu vermiyor, portal-api'de alan yok. Kaynak: LiteLLM harcama kayıtları (`/spend/logs`) veya Langfuse | 1.7 (kullanım ekranıyla) |
-| Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.8'den önce |
+| Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.9'dan önce |
 | Onboarding tamamlama oranı | docs/10 "tamamlama oranı takip edilir" der; ölçüm yok. İlerleme veriden türetildiği için oran da sunucuda hesaplanabilir (anahtarı/koleksiyonu/asistanı olan etkin kiracı oranı) — istemci izleme kodu gerekmez | 1.7 (kullanım raporu) |
 | Aylık bütçe | Bütçe şu an toplam (`max_budget`); docs/10 "aylık" diyor. LiteLLM `budget_duration: 30d` ile aylık sıfırlanır — sözleşme (docs/03) + backend + form birlikte değişir | 1.7 (kota/kullanım ile) |
 | ~~Kısıt geçersiz kılmayı kaldırma~~ | `make limit-reset t= k= r=` — satırı siler, varsayılanı izler, audit_log | **✅ 1.3.0** |
@@ -57,7 +57,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 | Madde | Ne | Hedef |
 |---|---|---|
-| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | 1.8'den önce (demo alt alanı) |
+| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | Open WebUI kurulursa, ondan önce (demo alt alanı) |
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
