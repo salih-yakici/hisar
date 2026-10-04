@@ -1,192 +1,121 @@
 # Tasarım DNA'sı
 
-Portal, geliştiriciler ve BT yöneticileri için bir kontrol panelidir. Pazarlama
-sitesi değil. Kullanıcı günde birkaç kez girip bir iş yapıp çıkar.
-
-Bundan çıkan tek cümlelik duruş: **sessiz, yoğun, net.** Dikkat çekmeye çalışmaz,
-bilgiyi hızlı okutur.
+Portalın görsel dilinin tek kaynağı. Değerler `frontend/src/index.css`'te birebir karşılığını bulur;
+yeni renk ya da ölçü uydurulmaz. 1.10'da (2026-10-04) yeniden yazıldı: taban tema **shadcnblocks
+"vtron"** (`npx shadcn add @shadcnblocks/theme/vtron`), örnek ekranlar shadcnblocks Admin Kit kalıpları.
 
 ## Konumlanma
 
 | | Tercih | Neden |
 |---|---|---|
-| Yoğunluk | Sıkışık | Tablo ve liste ağırlıklı; az kaydırma |
-| Derinlik | Kenarlık, gölge değil | Gölge yoğun arayüzde gürültü yaratır |
-| Renk | Nötr taban, tek vurgu | Renk anlam taşımalı, dekorasyon değil |
-| Hareket | Az ve hızlı | Her gün kullanılan araçta animasyon yorar |
-| Ton | Olgun, abartısız | Kurumsal alıcı ciddiyet bekler |
+| Kişilik | Canlı, modern, "AI-native bulut" | Vitrin ve günlük araç aynı ürün |
+| Renk | Elektrik mavisi vurgu + 5 renkli grafik paleti | Marka tanınırlığı; veri renkle okunur |
+| Derinlik | İnce kenarlık + yumuşak gölge, üzerine gelince yükselme | Kartlar dokunulabilir hissettirir |
+| Köşe | Belirgin yuvarlak (1.3rem kart) | vtron kimliği |
+| Yoğunluk | Ferah panel, sıkışık tablo | Panel nefes alır, listeler tarar |
+| Hareket | Kısa ve anlamlı (yükselme, ilerleme, kayan grafik) | Canlılık; yorgunluk değil |
 
 ## Renk
 
-Tailwind zinc ölçeği taban, tek indigo vurgu. CSS değişkeni olarak tanımlanır.
+Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu iki tema.
 
-### Açık tema
-```css
---bg-page:        #FAFAFA;
---bg-surface:     #FFFFFF;
---bg-raised:      #F4F4F5;
---border:         #E4E4E7;
---border-strong:  #D4D4D8;
---text-primary:   #18181B;
---text-secondary: #52525B;
---text-muted:     #A1A1AA;
---accent:         #4F46E5;
---accent-hover:   #4338CA;
---accent-bg:      #EEF2FF;
---success:        #16A34A;
---warning:        #CA8A04;
---danger:         #DC2626;
---info:           #0284C7;
-```
+| Rol | Açık | Koyu | Kullanım |
+|---|---|---|---|
+| primary | `oklch(0.573 0.234 264)` elektrik mavisi | aynı ton | Birincil buton, aktif gezinme, bağlantı, odak, grafik-1 |
+| background | neredeyse beyaz | saf siyah | Sayfa zemini |
+| card | beyaz | `oklch(0.168 0 0)` | Kart yüzeyi |
+| muted-foreground | gri-lacivert | gri-lacivert | İkincil metin, etiket |
+| accent / accent-soft | açık mavi tonu | koyu mavi tonu | Üzerine gelme, seçili satır, yumuşak vurgu zemini |
+| chart-1…5 | mavi, camgöbeği, limon, yeşil, mercan | (koyu modda daha parlak) | Grafikler, üretilmiş kart görselleri |
+| success / warning / destructive / info | yeşil / amber / kırmızı / mavi | | **Yalnızca durum** (hazır, işleniyor, hata, bilgi) |
 
-### Koyu tema
-```css
---bg-page:        #09090B;
---bg-surface:     #18181B;
---bg-raised:      #27272A;
---border:         #27272A;
---border-strong:  #3F3F46;
---text-primary:   #FAFAFA;
---text-secondary: #A1A1AA;
---text-muted:     #71717A;
---accent:         #6366F1;
---accent-hover:   #818CF8;
---accent-bg:      #1E1B4B;
---success:        #22C55E;
---warning:        #EAB308;
---danger:         #EF4444;
---info:           #38BDF8;
-```
+### Tema uyarlamaları (vtron'dan bilinçli sapmalar)
 
-### Kullanım kuralı
-
-Vurgu rengi **seyrek** kullanılır: birincil buton, aktif navigasyon öğesi, odak
-halkası, bağlantı. Başka hiçbir yerde değil.
-
-Durum renkleri yalnızca durum için: yeşil `ready`, sarı `processing`, kırmızı
-`failed`. Dekoratif kullanım yok.
-
-Rozet ve etiketlerde metin rengi, dolgunun aynı ailesinden koyu tonu olur.
-Siyah veya gri metin renkli dolgu üstüne konmaz.
+- vtron açık temada `muted-foreground` metinle aynı koyulukta: ikincil metin hiyerarşisi kaybolur →
+  gri-lacivert.
+- vtron `secondary` lacivert, `accent` beyaz: nötr rozetler okunmaz, üzerine gelme görünmez → nötr ve
+  mavi tonlu yüzey.
+- vtron `destructive` turuncu: hata uyarıdan ayrılmaz → kırmızı.
+- vtron gölgeleri tamamen şeffaf → kart ve açılır katman için yumuşak, mavi tonlu gölge.
 
 ## Tipografi
 
-| Kullanım | Boyut | Ağırlık | Satır yüksekliği |
-|---|---|---|---|
-| Sayfa başlığı | 24px | 500 | 1.3 |
-| Bölüm başlığı | 18px | 500 | 1.4 |
-| Kart başlığı | 15px | 500 | 1.4 |
-| Gövde | 14px | 400 | 1.6 |
-| Tablo hücresi | 13px | 400 | 1.5 |
-| Yardım metni, etiket | 12px | 400 | 1.5 |
+Font: **Open Sans** (kendi sunucumuzdan, `@fontsource-variable/open-sans`). Mono: **JetBrains Mono**.
 
-**İki ağırlık: 400 ve 500.** 600 ve 700 kullanılmaz — yoğun arayüzde ağır durur.
+| Kullanım | Boyut | Ağırlık |
+|---|---|---|
+| Landing başlığı | 44–64px | 700 izinli **yalnızca landing hero'da** |
+| Sayfa başlığı | 24–28px | 600 |
+| Bölüm başlığı | 18px | 600 |
+| Kart başlığı | 15–16px | 600 |
+| Büyük sayı (özet kart) | 28–32px, tabular | 600 |
+| Gövde | 14px / 1.6 | 400 |
+| Etiket, yardım | 12–13px | 400–500 |
+| Üst etiket (eyebrow) | 11–12px, mono, `uppercase tracking-widest` | 500 |
 
-Font: `Inter`, yedek `system-ui, -apple-system, Segoe UI, sans-serif`.
+Kural: 800/900 kullanılmaz. Büyük harf yalnızca kısa üst etiketlerde (kod gibi: `KVKK · TÜRKİYE`);
+cümle, düğme ve rozet cümle düzeninde. `lang="tr"` kökte olduğu için `İ/ı` doğru dönüşür.
 
-Monospace: `JetBrains Mono`, yedek `ui-monospace, SFMono-Regular, monospace`.
-Nerede kullanılır: API anahtarları, UUID'ler, model adları, kod örnekleri,
-dosya adları, token sayıları.
+## Boşluk ve ölçü
 
-Hiçbir yerde 12px altına inilmez. Büyük harf (ALL CAPS) kullanılmaz; rozet
-metinleri de cümle düzeninde yazılır.
+Taban 4px. Sayfa kenarı 16 / 24 / 32px (mobil / tablet / masaüstü). Kart iç boşluğu 20–24px. Bölüm
+arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256px, daraltılmış simge modu.
 
-## Boşluk
-
-Taban birim **4px**. Ölçek: 4, 8, 12, 16, 24, 32, 48, 64.
-
-| Öğe | Değer |
-|---|---|
-| Kart iç boşluğu | 20px |
-| Bölüm arası | 32px |
-| Form alanları arası | 16px |
-| Tablo hücre yatay | 12px |
-| Sayfa kenar boşluğu | 24px |
-
-## Yüzey ve kenar
+## Yüzey, kenar, köşe
 
 | Öğe | Değer |
 |---|---|
-| Kontrol köşesi (buton, input) | 6px |
-| Kart köşesi | 8px |
-| Rozet | 9999px (pill) |
-| Kenarlık | 1px `--border` |
+| Kart | `rounded-xl` (1.3rem), `border`, `bg-card`; tıklanabilirse `hover:shadow-md hover:-translate-y-0.5` |
+| Kontrol (buton, input) | `rounded-md` |
+| Rozet | pill |
+| Açılır katman | `shadow-lg` |
 
-**Gölge kullanılmaz.** Tek istisna açılır katmanlar: dropdown, popover, modal.
-Orada da hafif: `0 4px 12px rgb(0 0 0 / 0.08)`.
+## Ekran kalıpları
 
-Derinlik kenarlık ve arka plan tonuyla anlatılır, gölgeyle değil.
+| Kalıp | Nerede | Anatomi |
+|---|---|---|
+| **Görsel kart ızgarası** | Koleksiyonlar, Katalog, Asistanlar, MCP marketplace | Üstte üretilmiş görsel (addan, `GeneratedArt`) + durum rozeti + mono kod + başlık; altında 2 sütun ölçü, ilerleme çubuğu |
+| **Panel** | Genel bakış | Karşılama satırı, 4 özet kart (sayı + değişim rozeti + küçük trend), ana grafik, hızlı erişim kutuları, servis durumu, son etkinlik |
+| **Analitik** | Kullanım | Aktivite ısı haritası (5 ton yeşil-mavi), modele göre yığın sütun, tablo, CSV |
+| **Çok adımlı form** | Asistan oluştur/düzenle | Üstte numaralı adımlar (tamam ✓, etkin dolu daire), sağda canlı özet/test |
+| **Playground** | Asistan deneme | Solda yapılandırma paneli, sağda sohbet, "Kodu al" |
 
-## Boyutlar
+## Kart görseli
 
-| Öğe | Yükseklik |
-|---|---|
-| Buton, input, select | 36px |
-| Küçük buton | 28px |
-| Tablo satırı | 44px |
-| Üst başlık çubuğu | 56px |
-| Kenar çubuğu genişliği | 240px (daraltılmış 56px) |
-
-Tıklama hedefi asla 24px altına inmez; mobilde 44px.
+Lisanslı illüstrasyon kullanılmaz. Her öğe için **addan türetilen soyut manzara** (`components/shared/
+generated-art.tsx`): tema grafik renkleri, deterministik, dekoratif (`aria-hidden`). Üstüne metin
+konursa alttan karartma degrade ile okunurluk sağlanır.
 
 ## Hareket
 
 | Durum | Süre | Eğri |
 |---|---|---|
-| Hover, renk | 120ms | ease-out |
+| Hover, renk, gölge | 150ms | ease-out |
 | Giriş/çıkış (dropdown, modal) | 180ms | ease-out |
-| Düzen değişimi | 200ms | ease-in-out |
+| Kart yükselme | 200ms | ease-out |
+| Landing animasyonu | ≤ 6sn döngü | linear/ease-in-out |
 
-`transition: all` **yasak** — her zaman özellik adı yazılır.
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-```
-
-İskelet yükleyicide nabız animasyonu var, spinner yok. Spinner yalnızca
-buton içi işlemlerde.
+`transition: all` **yasak** — özellik adı yazılır. `prefers-reduced-motion` tüm animasyonu kapatır.
+İskelet yükleyicide nabız; spinner yalnızca buton içinde.
 
 ## Bileşen alışkanlıkları
 
-**Tablolar** çizgili değil; satırlar ince alt kenarlıkla ayrılır. Sıralanabilir
-sütunlar başlıkta ok gösterir. Sayfalama altta, sayfa boyutu seçicisiyle.
-
-**Boş durumlar** üç parçalı: tek cümlelik açıklama, birincil buton, isteğe bağlı
-ikincil bağlantı. İkon kullanılmaz.
-
-**Rozetler** metin + ince kenarlık + açık dolgu. Yalnızca durum ve tip için.
-
-**Formlar** tek sütun. Etiket üstte, yardım metni altta, hata metni alanın
-hemen altında kırmızı. Alan kenarlığı hata durumunda kırmızıya döner.
-
-**Modal** yalnızca onay ve tek adımlı işlem için. Çok alanlı form modala
-konmaz, sayfaya veya yan panele açılır.
-
-**Kod ve anahtarlar** monospace, `--bg-raised` üstünde, kopyala butonuyla.
+**Boş durumlar** üç parçalı: tek cümle açıklama, birincil eylem, isteğe bağlı ikincil bağlantı.
+**Formlar** tek sütun; etiket üstte, yardım altta, hata hemen altta. Çok alanlı akış modala konmaz.
+**Kod ve anahtarlar** mono, ikincil yüzeyde, kopyala düğmesiyle. **Grafikler** recharts; renkler
+yalnızca `--chart-*`, eksenler `muted-foreground`, ızgara `border`.
 
 ## Yapılmayacaklar
 
-- Degrade arka plan (özellikle mor-mavi "AI" degradesi)
-- Derinlik için gölge
-- Birden fazla vurgu rengi
-- Arayüzde emoji
-- 600/700 font ağırlığı
-- `transition: all`
-- Dekoratif illüstrasyon ve 3D görsel
-- Büyük harfle yazılmış etiketler
+- Örnek ekranların birebir kopyası (kalıp alınır, içerik ve görsel bizim)
+- Lisanssız stok görsel ve illüstrasyon
+- Mor-pembe "AI" degrade arka planlar (vurgu mavi; degrade yalnızca üretilmiş görselde ve hero ışımasında)
+- Emoji
+- 800/900 font ağırlığı; landing dışında 700
+- `transition-all`
+- Durum renklerini dekorasyon için kullanmak
 
 ## Doğrulama
 
-Bu DNA'yı bir referansa karşı sınamak isterseniz:
-
-```bash
-git clone https://github.com/senlindesign/taste-skill ~/.claude/skills/taste
-claude mcp add playwright -s user -- npx -y @playwright/mcp@latest --isolated
-/taste https://linear.app
-```
-
-Çıkan tokenları yukarıdakilerle karşılaştırın, farklı olanları tartışın.
-**Skill bir kerelik araçtır**; çıktı bu dosyaya işlendikten sonra
-`rm -rf ~/.claude/skills/taste` ile kaldırılabilir. Bu dosya kalıcıdır.
+Her ekran tarayıcıda 1440×900 ve 390×844, açık ve koyu temada, klavye ile denenir; yatay taşma yok.
+`frontend/src/architecture.test.ts` bu dosyanın denetlenebilir kurallarını uygular.

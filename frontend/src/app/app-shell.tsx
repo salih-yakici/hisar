@@ -1,25 +1,38 @@
 import type { ReactNode } from "react"
 import { Link, useRouterState } from "@tanstack/react-router"
+import { CastleIcon, ShieldCheckIcon } from "lucide-react"
 
-import { NAV_ITEMS } from "@/app/navigation"
+import { NAV_GROUPS, activeItem } from "@/app/navigation"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 
-/** Kabuk: kenar çubuğu 240/56px, başlık çubuğu 56px (DNA › Boyutlar). */
-export function AppShell({ children, headerEnd }: { children: ReactNode; headerEnd?: ReactNode }) {
+/** Kabuk (DNA › Kabuk): bölümlü kenar çubuğu, yapışkan başlık, geniş içerik alanı. */
+export function AppShell({
+  children,
+  headerEnd,
+  tenantName,
+}: {
+  children: ReactNode
+  headerEnd?: ReactNode
+  tenantName?: string
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const active = activeItem(pathname)
   return (
     <SidebarProvider>
       <a
@@ -29,47 +42,68 @@ export function AppShell({ children, headerEnd }: { children: ReactNode; headerE
         İçeriğe atla
       </a>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="h-14 justify-center px-4">
-          <span className="truncate text-[15px] font-medium group-data-[collapsible=icon]:hidden">Hisar</span>
+        <SidebarHeader className="px-3 pt-4 pb-2">
+          <Link
+            to="/"
+            className="flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
+              <CastleIcon aria-hidden className="size-5" />
+            </span>
+            <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+              <span className="text-[15px] font-semibold">Hisar</span>
+              <span className="truncate text-xs text-muted-foreground">{tenantName ?? "AI-native bulut"}</span>
+            </span>
+          </Link>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {NAV_ITEMS.map((item) => {
-                  const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      {/* DNA: vurgu rengi aktif gezinme öğesinde (seyrek kullanım) */}
-                      <SidebarMenuButton
-                        asChild
-                        isActive={active}
-                        tooltip={item.label}
-                        className="data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
-                      >
-                        <Link to={item.to} aria-current={active ? "page" : undefined}>
-                          <item.icon aria-hidden />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {NAV_GROUPS.map((group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => {
+                    const isActive = active?.to === item.to
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActive}
+                          tooltip={item.label}
+                          className="data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
+                        >
+                          <Link to={item.to} aria-current={isActive ? "page" : undefined}>
+                            <item.icon aria-hidden />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </SidebarContent>
+        <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">
+            <ShieldCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
+            <span>Verin bu veri merkezinden çıkmaz</span>
+          </div>
+        </SidebarFooter>
+        <SidebarRail />
       </Sidebar>
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md">
           {/* DNA › Boyutlar: dokunma hedefi mobilde 44px, masaüstünde 36px */}
           <SidebarTrigger aria-label="Gezinmeyi aç veya kapat" className="size-11 md:size-9" />
+          {active && <span className="truncate text-sm font-medium">{active.label}</span>}
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             {headerEnd}
           </div>
         </header>
-        <main id="icerik" tabIndex={-1} className="flex flex-1 flex-col gap-8 p-6 outline-none">
+        <main id="icerik" tabIndex={-1} className="flex flex-1 flex-col gap-8 p-4 outline-none sm:p-6 lg:p-8">
           {children}
         </main>
       </SidebarInset>

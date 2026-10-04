@@ -61,7 +61,7 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   // 6. Onay sonrası: eski oturum → kendiliğinden yeniden giriş (parola sorulmaz) → panel
   await page.reload()
   await expect(page.getByRole("heading", { name: "Genel bakış" })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(id.company)).toBeVisible()
+  await expect(page.getByRole("main").getByText(id.company)).toBeVisible() // kenar çubuğunda da yazar
 
   await page.context().storageState({ path: OWNER_STATE })
 })

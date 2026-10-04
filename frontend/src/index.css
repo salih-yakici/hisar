@@ -1,23 +1,27 @@
 /*
- * Tema — docs/design-dna.md'nin birebir karşılığı. Yeni renk UYDURULMAZ (docs/12 bitti tanımı).
+ * Tema — docs/design-dna.md'nin birebir karşılığı. Taban: shadcnblocks "vtron" (tweakcn),
+ * `npx shadcn add @shadcnblocks/theme/vtron` (components.json › registries).
  *
- * shadcn değişken adları korunur (bileşenler bunları kullanır), değerleri DNA'dan gelir:
- *   primary  = vurgu (indigo) — yalnızca birincil buton, aktif gezinme, odak halkası, bağlantı
- *   accent   = shadcn'de HOVER ARKA PLANI; DNA'nın vurgusu DEĞİL → bg-raised (nötr)
- * Durum renkleri (success/warning/danger/info) yalnızca durum için.
+ * vtron'dan alınanlar: elektrik mavisi primary, koyu modda saf siyah zemin, 1.3rem köşe,
+ * grafik paleti (chart-1…5), Open Sans. Uyarlananlar (DNA › Tema uyarlamaları):
+ *   muted-foreground  vtron'da metinle aynı koyulukta → ikincil metin hiyerarşisi için gri-lacivert
+ *   secondary/accent  vtron'da lacivert/beyaz → nötr ve mavi tonlu yüzey (rozet, hover okunur kalsın)
+ *   destructive       vtron'da turuncu → kırmızı (hata uyarıdan ayrılsın)
+ *   gölgeler          vtron'da şeffaf → kart ve açılır katman için yumuşak, mavi tonlu gölge
+ * Durum renkleri (success/warning/info) yalnızca durum için.
  */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/open-sans";
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Open Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -37,11 +41,16 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
   /* DNA'ya özgü */
-  --color-subtle: var(--text-muted);
+  --color-subtle: var(--text-subtle);
   --color-border-strong: var(--border-strong);
-  --color-accent-soft: var(--accent-bg);
+  --color-accent-soft: var(--accent-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -55,82 +64,114 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Köşeler: kontrol 6px, kart 8px, rozet pill (DNA › Yüzey ve kenar) */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
+  /* vtron köşe ölçeği: --radius 1.3rem; kontroller biraz daha az yuvarlak */
+  --radius-xs: calc(var(--radius) - 0.85rem);
+  --radius-sm: calc(var(--radius) - 0.7rem);
+  --radius-md: calc(var(--radius) - 0.55rem);
+  --radius-lg: calc(var(--radius) - 0.3rem);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 0.4rem);
 
-  /* Açılır katmanlar dışında gölge yok (DNA) */
-  --shadow-popover: 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-popover: var(--shadow-lg);
 }
 
-:root,
-.dark {
-  /* DNA açık tema (.dark aşağıda paleti ezer; eşleme her iki kökte de çözülür) */
-  --bg-page: #fafafa;
-  --bg-surface: #ffffff;
-  --bg-raised: #f4f4f5;
-  --border-hex: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #a1a1aa;
-  --accent-hex: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-bg: #eef2ff;
-  --success: #16a34a;
-  --warning: #ca8a04;
-  --danger: #dc2626;
-  --info: #0284c7;
+:root {
+  --background: oklch(0.9911 0 0);
+  --foreground: oklch(0.1994 0.047 270.65);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.1994 0.047 270.65);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.1994 0.047 270.65);
+  --primary: oklch(0.5729 0.2337 264.37);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.965 0.006 270);
+  --secondary-foreground: oklch(0.1994 0.047 270.65);
+  --muted: oklch(0.965 0.006 270);
+  --muted-foreground: oklch(0.5 0.03 270);
+  --accent: oklch(0.955 0.03 264);
+  --accent-foreground: oklch(0.5729 0.2337 264.37);
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.9212 0.0033 17.22);
+  --border-strong: oklch(0.86 0.006 270);
+  --input: oklch(0.88 0.004 270);
+  --ring: oklch(0.5784 0.2303 263.89);
+  --chart-1: oklch(0.5729 0.2337 264.37);
+  --chart-2: oklch(0.7677 0.1312 194.14);
+  --chart-3: oklch(0.86 0.17 111.42);
+  --chart-4: oklch(0.7439 0.1679 169.56);
+  --chart-5: oklch(0.6411 0.2446 28.57);
 
-  --background: var(--bg-page);
-  --foreground: var(--text-primary);
-  --card: var(--bg-surface);
-  --card-foreground: var(--text-primary);
-  --popover: var(--bg-surface);
-  --popover-foreground: var(--text-primary);
-  --primary: var(--accent-hex);
-  --primary-foreground: #ffffff;
-  --secondary: var(--bg-raised);
-  --secondary-foreground: var(--text-primary);
-  --muted: var(--bg-raised);
-  --muted-foreground: var(--text-secondary);
-  --accent: var(--bg-raised);
-  --accent-foreground: var(--text-primary);
-  --destructive: var(--danger);
-  --border: var(--border-hex);
-  --input: var(--border-hex);
-  --ring: var(--accent-hex);
-  --radius: 8px;
+  --text-subtle: oklch(0.68 0.02 270);
+  --accent-soft: oklch(0.955 0.03 264);
+  --success: oklch(0.6 0.15 155);
+  --warning: oklch(0.68 0.15 75);
+  --info: oklch(0.62 0.13 230);
 
-  --sidebar: var(--bg-surface);
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--accent-hex);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--bg-raised);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-hex);
-  --sidebar-ring: var(--accent-hex);
+  --sidebar: oklch(0.985 0.002 270);
+  --sidebar-foreground: oklch(0.1994 0.047 270.65);
+  --sidebar-primary: oklch(0.5729 0.2337 264.37);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.03 264);
+  --sidebar-accent-foreground: oklch(0.5729 0.2337 264.37);
+  --sidebar-border: oklch(0.93 0.004 270);
+  --sidebar-ring: oklch(0.5784 0.2303 263.89);
+
+  --radius: 1.3rem;
+  --shadow-xs: 0 1px 2px oklch(0.2 0.05 270 / 0.04);
+  --shadow-sm: 0 1px 3px oklch(0.2 0.05 270 / 0.06), 0 1px 2px oklch(0.2 0.05 270 / 0.04);
+  --shadow-md: 0 6px 16px -4px oklch(0.45 0.15 264 / 0.12), 0 2px 4px oklch(0.2 0.05 270 / 0.04);
+  --shadow-lg: 0 16px 40px -12px oklch(0.45 0.15 264 / 0.22), 0 4px 10px oklch(0.2 0.05 270 / 0.06);
 }
 
 .dark {
-  /* DNA koyu tema */
-  --bg-page: #09090b;
-  --bg-surface: #18181b;
-  --bg-raised: #27272a;
-  --border-hex: #27272a;
-  --border-strong: #3f3f46;
-  --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --accent-hex: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-bg: #1e1b4b;
-  --success: #22c55e;
-  --warning: #eab308;
-  --danger: #ef4444;
-  --info: #38bdf8;
+  --background: oklch(0 0 0);
+  --foreground: oklch(1 0 0);
+  --card: oklch(0.1684 0 0);
+  --card-foreground: oklch(0.9 0 0);
+  --popover: oklch(0.13 0 0);
+  --popover-foreground: oklch(1 0 0);
+  --primary: oklch(0.5683 0.2366 264.25);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.23 0.005 270);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.209 0 0);
+  --muted-foreground: oklch(0.65 0.02 276.11);
+  --accent: oklch(0.188 0.0868 261.98);
+  --accent-foreground: oklch(0.72 0.17 264);
+  --destructive: oklch(0.64 0.2 25);
+  --border: oklch(0.2746 0.013 279.07);
+  --border-strong: oklch(0.36 0.02 279);
+  --input: oklch(0.3 0.04 270);
+  --ring: oklch(0.5784 0.2303 263.89);
+  --chart-1: oklch(0.6 0.22 264.37);
+  --chart-2: oklch(0.7677 0.1312 194.14);
+  --chart-3: oklch(0.9649 0.1962 111.42);
+  --chart-4: oklch(0.8439 0.1679 169.56);
+  --chart-5: oklch(0.6411 0.2446 28.57);
+
+  --text-subtle: oklch(0.5 0.02 276);
+  --accent-soft: oklch(0.188 0.0868 261.98);
+  --success: oklch(0.72 0.16 155);
+  --warning: oklch(0.8 0.15 80);
+  --info: oklch(0.75 0.12 230);
+
+  --sidebar: oklch(0.1 0 0);
+  --sidebar-foreground: oklch(0.8853 0 0);
+  --sidebar-primary: oklch(0.5784 0.2303 263.89);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.188 0.0868 261.98);
+  --sidebar-accent-foreground: oklch(0.75 0.15 264);
+  --sidebar-border: oklch(0.22 0.02 269);
+  --sidebar-ring: oklch(0.5784 0.2303 263.89);
+
+  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 3px oklch(0 0 0 / 0.5);
+  --shadow-md: 0 8px 20px -6px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(0.3 0.05 264 / 0.25);
+  --shadow-lg: 0 18px 44px -12px oklch(0 0 0 / 0.7), 0 0 30px -10px oklch(0.57 0.23 264 / 0.35);
 }
 
 @layer base {

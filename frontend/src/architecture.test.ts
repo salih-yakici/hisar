@@ -79,19 +79,26 @@ describe("frontend mimari kuralı", () => {
   })
 })
 
-describe("tasarım DNA'sı (docs/design-dna.md › Yapılmayacaklar)", () => {
+describe("tasarım DNA'sı (docs/design-dna.md › Yapılmayacaklar, Tipografi)", () => {
   const all = files(SRC).filter((p) => !p.endsWith(".test.ts") && !p.endsWith("routeTree.gen.ts"))
 
   it("transition-all yok — her zaman özellik adı yazılır", () => {
     expect(all.filter((p) => /\btransition-all\b|transition:\s*all/.test(readFileSync(p, "utf8"))).map(rel)).toEqual([])
   })
 
-  it("yalnızca 400 ve 500 ağırlık (600/700 yok)", () => {
-    const heavy = /\bfont-(semibold|bold|extrabold|black)\b|font-weight:\s*(600|700|800|900)/
-    expect(all.filter((p) => heavy.test(readFileSync(p, "utf8"))).map(rel)).toEqual([])
+  it("800/900 ağırlık yok; 700 yalnızca landing", () => {
+    const heaviest = /\bfont-(extrabold|black)\b|font-weight:\s*(800|900)/
+    const bold = /\bfont-bold\b|font-weight:\s*700/
+    expect(all.filter((p) => heaviest.test(readFileSync(p, "utf8"))).map(rel)).toEqual([])
+    expect(all.filter((p) => bold.test(readFileSync(p, "utf8")) && !rel(p).includes("landing")).map(rel)).toEqual([])
   })
 
-  it("büyük harf etiket yok", () => {
-    expect(all.filter((p) => /\buppercase\b/.test(readFileSync(p, "utf8"))).map(rel)).toEqual([])
+  it("büyük harf yalnızca harf aralıklı üst etiketlerde (uppercase + tracking-)", () => {
+    const offenders = all.filter((p) =>
+      readFileSync(p, "utf8")
+        .split("\n")
+        .some((line) => /\buppercase\b/.test(line) && !/\btracking-/.test(line))
+    )
+    expect(offenders.map(rel)).toEqual([])
   })
 })
