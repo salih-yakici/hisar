@@ -119,6 +119,7 @@ Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt 
 | `portal.*/api/…` | portal-api (`/api` öneki silinir) | **İzin listesi** (3. tur Z1): yalnızca sözleşmedeki uçlar; `/api` altındaki geri kalan her şey 403 (backchannel, metrics, docs dahil) |
 | `portal.*/*` | portal (statik) | |
 | `api.*` | agent-service | Yalnızca `/v1/chat/completions`: `assistant:<slug>` ajanı çalıştırır, düz model adı müşterinin anahtarıyla LiteLLM'e aktarılır (tek adres, tek anahtar) |
+| — | mcp-egress | LiteLLM'in MCP istemcisinin tek çıkışı (squid, ADR-021): iç/özel adresler reddedilir; yalnızca `egress` (internal) ve `outbound` ağlarında |
 | `api.*` | portal-api | Yalnızca `/v1/embed/sessions` ve `/embed/v1/*` (gömme, ADR-020): çerezsiz yüz, kimlik `Authorization` başlığında |
 | `api.*` | litellm | Yalnızca `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
 

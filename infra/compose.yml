@@ -160,17 +160,52 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LANGFUSE_HOST: http://langfuse:3000
       JSON_LOGS: "True"            # Loki ayrıştırır; içerik zaten kapalı (ADR-005)
+      # MCP çıkışı (ADR-021): dış istekler yalnızca mcp-egress vekilinden; iç adresleri o reddeder.
+      # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
+      HTTP_PROXY: http://mcp-egress:3128
+      HTTPS_PROXY: http://mcp-egress:3128
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,${MODEL_HOSTS:-}
     volumes:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
-    networks: [default, edge]
+    # metrics/monitoring ağlarında DEĞİL: MCP istemcisi izleme API'lerine ulaşamaz (3. tur Y4, ADR-021)
+    networks: [default, edge, egress]
     extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
       interval: 15s
       start_period: 60s
       retries: 10
+
+  # MCP çıkış vekili (ADR-021): LiteLLM'in MCP istemcisi dışarıya yalnızca buradan çıkar; iç/özel adresler
+  # ağ düzeyinde reddedilir (DNS hilesi dahil). Önbellek yok, yalnızca istek satırı loglanır.
+  mcp-egress:
+    <<: *restart
+    image: ubuntu/squid:6.6-24.04_edge
+    volumes:
+      - ./mcp-egress/squid.conf:/etc/squid/squid.conf:ro
+    networks:
+      egress: {ipv4_address: 172.30.241.250}
+      outbound: {}
+      mcp-demo: {}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 15s
+      retries: 5
+
+  # Demo MCP sunucusu (yalnızca geliştirme): "Kurum İK sistemi"; okuma ve yazma aracı (infra/mcp-demo)
+  mcp-demo:
+    <<: *restart
+    profiles: [dev]
+    image: python:3.12-slim
+    command: ["python", "-u", "/srv/server.py"]
+    volumes:
+      - ./mcp-demo/server.py:/srv/server.py:ro
+    networks: [mcp-demo]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      interval: 15s
 
   # Kimlik (ADR-013). Yerelde start-dev; sunucuda `start --optimized` + ters proxy (08-dagitim)
   keycloak:
@@ -296,6 +331,7 @@ services:
     networks:
       # YALNIZCA edge: default'ta da olsaydı portal-api'ye oradan ulaşır, güvenilen adres tutmazdı
       edge: {ipv4_address: 172.30.240.250}
+      metrics: {}              # yalnızca Prometheus kazısı (:8082)
     depends_on: [portal, portal-api]
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping", "--entryPoints.ops.address=:8082", "--ping.entryPoint=ops"]
@@ -337,7 +373,7 @@ services:
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, edge]
+    networks: [default, edge, metrics]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -368,7 +404,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08)
-    networks: [default, edge]
+    networks: [default, edge, metrics]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -394,6 +430,7 @@ services:
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+    networks: [default, metrics]          # metrics: Prometheus kazısı (:9464)
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -458,13 +495,12 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=${OBS_RETENTION:-7d}
       - --web.enable-remote-write-receiver     # Alloy'un konteyner metrikleri
-      - --web.enable-lifecycle
     volumes:
       - ./observability/prometheus:/etc/prometheus:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
-    # edge: traefik yalnızca orada (IP güveni); metriklerine Prometheus oradan ulaşır
-    networks: [default, edge]
+    # metrics: kazıdığı servisler; LiteLLM bu ağda değil (Y4, ADR-021)
+    networks: [metrics, monitoring]
     extra_hosts: ["host.docker.internal:host-gateway"]   # geliştirme biçiminde host'taki servisler
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
@@ -474,6 +510,8 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: grafana/loki:3.7.8
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
+    networks: [monitoring]
     command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
     environment:
       LOKI_RETENTION: ${OBS_RETENTION:-7d}
@@ -489,6 +527,8 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: grafana/alloy:v1.20.1
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
+    networks: [monitoring]
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-hisar}
@@ -512,6 +552,8 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: prom/alertmanager:v0.34.1
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
+    networks: [monitoring]
     environment:
       ALERT_SMTP_HOST: ${ALERT_SMTP_HOST}
       ALERT_SMTP_TLS: ${ALERT_SMTP_TLS:-false}
@@ -538,6 +580,8 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: grafana/grafana:13.2.3
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
+    networks: [monitoring]
     depends_on: [prometheus, loki]
     environment:
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
@@ -587,6 +631,7 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: prometheuscommunity/postgres-exporter:v0.20.1
+    networks: [default, metrics]
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -602,6 +647,7 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: oliver006/redis_exporter:v1.93.0
+    networks: [default, metrics]
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_USER: monitor
@@ -628,6 +674,17 @@ networks:
   edge:
     ipam:
       config: [{subnet: 172.30.240.0/24, ip_range: 172.30.240.0/25}]   # dinamik adresler .0–.127; traefik .250
+  # ADR-021: LiteLLM ↔ mcp-egress yalnızca. internal: dışarıya rota yok; squid bu alt ağı tanır (src ACL)
+  egress:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.241.0/24, ip_range: 172.30.241.0/25}]
+  outbound: {}         # yalnızca mcp-egress: genel internete çıkış
+  mcp-demo:            # yalnızca geliştirme: mcp-egress ↔ demo MCP sunucusu
+    internal: true
+  # Y4: izleme. Uygulama konteynerleri yalnızca metrics'te (Prometheus kazısı); monitoring'e erişemez
+  metrics: {}
+  monitoring: {}
 
 volumes:
   pgdata:
