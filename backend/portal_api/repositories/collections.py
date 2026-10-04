@@ -13,6 +13,7 @@ _SELECT = """
     SELECT c.id, c.tenant_id, c.name, c.description, c.allowed_groups, c.created_at, c.updated_at,
            count(d.id) AS document_count,
            count(d.id) FILTER (WHERE d.status = 'ready') AS ready_count,
+           count(d.id) FILTER (WHERE d.status = 'failed') AS failed_count,
            coalesce(sum(d.size_bytes), 0) AS total_bytes
       FROM collections c
       LEFT JOIN documents d ON d.tenant_id = c.tenant_id AND d.collection_id = c.id
@@ -23,7 +24,7 @@ _SELECT = """
 
 def _collection(r) -> Collection:
     return Collection(r.id, r.tenant_id, r.name, r.description, tuple(r.allowed_groups), r.created_at,
-                      r.updated_at, r.document_count, r.ready_count, int(r.total_bytes))
+                      r.updated_at, r.document_count, r.ready_count, int(r.total_bytes), r.failed_count)
 
 
 class PgCollectionRepository:

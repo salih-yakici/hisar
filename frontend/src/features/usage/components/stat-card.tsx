@@ -32,7 +32,9 @@ export function StatCard({
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="truncate text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-[28px]">{value}</span>
+          <span className="truncate text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-[28px]">
+            {value}
+          </span>
           {change !== undefined && (
             <span
               className={cn(

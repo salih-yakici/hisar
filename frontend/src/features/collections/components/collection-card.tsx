@@ -1,52 +1,71 @@
 import { Link } from "@tanstack/react-router"
 
+import { ProgressMeter } from "@/components/shared/progress-meter"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visual-card"
 import { formatBytes, formatDate, formatNumber } from "@/lib/format"
 import type { Collection } from "../types"
 
-/** docs/10: ad, doküman sayısı, toplam boyut, erişim grupları, son güncelleme. Kartın tamamı bağlantı. */
+/** Koleksiyon kartı (DNA › Görsel kart ızgarası): hazırlık durumu, doküman/boyut, hazır oranı, gruplar. */
 export function CollectionCard({ collection: c }: { collection: Collection }) {
+  const processing = c.document_count - c.ready_count - c.failed_count
+  const badge =
+    c.document_count === 0 ? (
+      <GlassBadge>Boş</GlassBadge>
+    ) : processing > 0 ? (
+      <GlassBadge tone="warning">İşleniyor</GlassBadge>
+    ) : c.failed_count > 0 ? (
+      <GlassBadge tone="warning">{c.failed_count} işlenemedi</GlassBadge>
+    ) : (
+      <GlassBadge tone="success">Hazır</GlassBadge>
+    )
   return (
-    <Link
-      to="/koleksiyonlar/$collectionId"
-      params={{ collectionId: c.id }}
-      className="group flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-5 transition-[border-color] duration-[120ms] outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-ring/50"
+    <VisualCard
+      seed={c.id}
+      badge={badge}
+      code={`KOL-${c.id.slice(0, 4)}`}
+      title={c.name}
+      titleLink={(t) => (
+        <Link to="/koleksiyonlar/$collectionId" params={{ collectionId: c.id }} className={STRETCHED_LINK}>
+          {t}
+        </Link>
+      )}
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="truncate text-[15px] font-medium">{c.name}</h2>
-        <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">{c.description || "Açıklama yok"}</p>
-      </div>
-      <dl className="grid grid-cols-2 gap-2 text-[13px]">
+      <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">{c.description || "Açıklama yok"}</p>
+      <ProgressMeter
+        label="Aramaya hazır"
+        value={c.ready_count}
+        max={c.document_count}
+        detail={
+          c.document_count
+            ? `${formatNumber(c.ready_count)} / ${formatNumber(c.document_count)} doküman`
+            : "Doküman yok"
+        }
+      />
+      <div className="border-t" />
+      <dl className="grid grid-cols-2 gap-3">
         <div>
-          <dt className="text-xs text-muted-foreground">Doküman</dt>
-          <dd className="tabular-nums">
-            {formatNumber(c.ready_count)}
-            {c.document_count !== c.ready_count && (
-              <span className="text-muted-foreground"> / {formatNumber(c.document_count)}</span>
-            )}
-          </dd>
+          <dt className="text-xs text-muted-foreground">Toplam boyut</dt>
+          <dd className="font-semibold tabular-nums">{formatBytes(c.total_bytes)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Boyut</dt>
-          <dd className="tabular-nums">{formatBytes(c.total_bytes)}</dd>
+          <dt className="text-xs text-muted-foreground">Güncelleme</dt>
+          <dd className="font-semibold tabular-nums">{formatDate(c.updated_at)}</dd>
         </div>
       </dl>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-        <span className="flex flex-wrap gap-1">
-          {c.allowed_groups.length ? (
-            c.allowed_groups.map((g) => (
-              <StatusBadge key={g} tone="neutral">
-                <span className="font-mono" translate="no">
-                  {g}
-                </span>
-              </StatusBadge>
-            ))
-          ) : (
-            <StatusBadge tone="neutral">Herkes</StatusBadge>
-          )}
-        </span>
-        <span className="text-xs text-muted-foreground">{formatDate(c.updated_at)}</span>
+      <div className="mt-auto flex flex-wrap gap-1">
+        {c.allowed_groups.length ? (
+          c.allowed_groups.map((g) => (
+            <StatusBadge key={g} tone="neutral">
+              <span className="font-mono" translate="no">
+                {g}
+              </span>
+            </StatusBadge>
+          ))
+        ) : (
+          <StatusBadge tone="neutral">Kurumdaki herkes</StatusBadge>
+        )}
       </div>
-    </Link>
+    </VisualCard>
   )
 }

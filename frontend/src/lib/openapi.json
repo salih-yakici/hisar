@@ -649,6 +649,10 @@
             "title": "Document Count",
             "type": "integer"
           },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -679,6 +683,7 @@
           "allowed_groups",
           "document_count",
           "ready_count",
+          "failed_count",
           "total_bytes",
           "created_at",
           "updated_at"

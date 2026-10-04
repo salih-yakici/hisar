@@ -18,7 +18,8 @@ router = APIRouter(prefix="/collections")
 
 def collection_out(c: Collection) -> CollectionOut:
     return CollectionOut(id=c.id, name=c.name, description=c.description, allowed_groups=list(c.allowed_groups),
-                         document_count=c.document_count, ready_count=c.ready_count, total_bytes=c.total_bytes,
+                         document_count=c.document_count, ready_count=c.ready_count, failed_count=c.failed_count,
+                         total_bytes=c.total_bytes,
                          created_at=c.created_at, updated_at=c.updated_at)
 
 

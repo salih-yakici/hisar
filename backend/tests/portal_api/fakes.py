@@ -523,6 +523,7 @@ class _FakeCollections:
     def _with_counts(self, c: Collection) -> Collection:
         docs = [d for d in self._w.documents.values() if d.collection_id == c.id]
         return replace(c, document_count=len(docs), ready_count=sum(d.status is DocumentStatus.READY for d in docs),
+                       failed_count=sum(d.status is DocumentStatus.FAILED for d in docs),
                        total_bytes=sum(d.size_bytes for d in docs))
 
     async def list(self):

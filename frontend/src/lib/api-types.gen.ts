@@ -651,6 +651,8 @@ export interface components {
             description: string | null;
             /** Document Count */
             document_count: number;
+            /** Failed Count */
+            failed_count: number;
             /**
              * Id
              * Format: uuid

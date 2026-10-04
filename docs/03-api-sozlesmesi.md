@@ -135,7 +135,7 @@ DELETE /api-keys/{id}                        (admin)
 
 ```
 GET    /collections                      → [{id, name, description, allowed_groups, document_count,
-                                              ready_count, total_bytes, created_at, updated_at}]
+                                              ready_count, failed_count, total_bytes, created_at, updated_at}]
 POST   /collections   {name, description?, allowed_groups?}      (admin) → 201
 PATCH  /collections/{id} {name?, description?, allowed_groups?}  (admin) → 200
 DELETE /collections/{id}                                          (admin) → 204

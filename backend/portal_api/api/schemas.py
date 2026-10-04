@@ -89,6 +89,7 @@ class CollectionOut(BaseModel):
     allowed_groups: list[str]
     document_count: int
     ready_count: int
+    failed_count: int
     total_bytes: int
     created_at: datetime
     updated_at: datetime

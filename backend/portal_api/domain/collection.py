@@ -33,6 +33,7 @@ class Collection:
     document_count: int = 0
     ready_count: int = 0
     total_bytes: int = 0
+    failed_count: int = 0          # kalıcı hata (taranmış PDF vb.) — "işleniyor" sayılmaz
 
 
 @dataclass(frozen=True)
