@@ -1,0 +1,95 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response
+
+from hisar_core.assistants import Definition, Template
+from hisar_core.identity import Principal
+from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantUpdateIn, ChatOut,
+                                    ChatSourceOut, ChatStepOut, DefinitionIO, TemplateOut)
+from portal_api.api.security import current_principal
+from portal_api.dependencies import get_assistants_service, get_chat_service
+from portal_api.domain.assistant import Assistant, is_verified
+from portal_api.domain.chat import ChatMessage
+from portal_api.services.assistants_service import AssistantsService
+from portal_api.services.chat_service import ChatService
+
+router = APIRouter()
+
+
+def _definition_out(d: Definition) -> DefinitionIO:
+    return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
+                        temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
+                        max_tool_calls=d.max_tool_calls)
+
+
+def _definition_in(d: DefinitionIO) -> Definition:
+    return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls)
+
+
+def _template_out(t: Template) -> TemplateOut:
+    return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
+                       document_types=list(t.document_types), example_questions=list(t.example_questions),
+                       verified=t.verified, definition=_definition_out(t.definition))
+
+
+def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
+    template = catalog.get(a.template_slug or "")
+    return AssistantOut(id=a.id, slug=a.slug, model_name=f"assistant:{a.slug}", name=a.name,
+                        description=a.description, template_slug=a.template_slug,
+                        template_name=template.name if template else None, verified=is_verified(a, catalog),
+                        definition=_definition_out(a.definition), collection_ids=list(a.collection_ids),
+                        created_at=a.created_at, updated_at=a.updated_at)
+
+
+@router.get("/catalog/assistants", response_model=list[TemplateOut])
+async def catalog(principal: Principal = Depends(current_principal),
+                  svc: AssistantsService = Depends(get_assistants_service)):
+    return [_template_out(t) for t in svc.catalog()]
+
+
+@router.get("/assistants", response_model=list[AssistantOut])
+async def list_assistants(principal: Principal = Depends(current_principal),
+                          svc: AssistantsService = Depends(get_assistants_service)):
+    return [_assistant_out(a, svc.templates) for a in await svc.list(principal)]
+
+
+@router.post("/assistants", response_model=AssistantOut, status_code=201)
+async def create(body: AssistantCreateIn, principal: Principal = Depends(current_principal),
+                 svc: AssistantsService = Depends(get_assistants_service)):
+    created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None)
+    return _assistant_out(created, svc.templates)
+
+
+@router.get("/assistants/{assistant_id}", response_model=AssistantOut)
+async def get(assistant_id: UUID, principal: Principal = Depends(current_principal),
+              svc: AssistantsService = Depends(get_assistants_service)):
+    return _assistant_out(await svc.get(principal, assistant_id), svc.templates)
+
+
+@router.put("/assistants/{assistant_id}", response_model=AssistantOut)
+async def update(assistant_id: UUID, body: AssistantUpdateIn, principal: Principal = Depends(current_principal),
+                 svc: AssistantsService = Depends(get_assistants_service)):
+    updated = await svc.update(principal, assistant_id, body.name, body.description,
+                               _definition_in(body.definition), body.collection_ids)
+    return _assistant_out(updated, svc.templates)
+
+
+@router.delete("/assistants/{assistant_id}", status_code=204)
+async def delete(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                 svc: AssistantsService = Depends(get_assistants_service)):
+    await svc.delete(principal, assistant_id)
+    return Response(status_code=204)
+
+
+@router.post("/assistants/{assistant_id}/chat", response_model=ChatOut)
+async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
+               svc: ChatService = Depends(get_chat_service)):
+    draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    result = await svc.ask_assistant(principal, assistant_id,
+                                     [ChatMessage(m.role, m.content) for m in body.messages], draft)
+    return ChatOut(
+        answer=result.answer,
+        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
+                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
+        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+    )

@@ -11,6 +11,7 @@ import logging
 import time
 import uuid
 from collections import defaultdict
+from dataclasses import replace
 from collections.abc import AsyncIterator
 from typing import TypedDict
 
@@ -21,7 +22,8 @@ from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS
                                             NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition)
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
-from agent_service.ports import DocumentLibrary, DocumentSearch, ModelGateway, TenantLimits
+from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch, ModelGateway, TenantLimits
+from hisar_core.assistants import DRAFT_SLUG, Definition
 from agent_service.services.toolbox import Toolbox, ToolError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -53,35 +55,68 @@ class _State(TypedDict):
 
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
-                 library: DocumentLibrary, gate: ConcurrencyGate) -> None:
+                 library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore) -> None:
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
+        self._store = store
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
         slug = str(body.get("model", ""))[len(ASSISTANT_PREFIX):]
-        assistant = BUILTIN_ASSISTANTS.get(slug)
-        if assistant is None:
-            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         messages = conversation(body.get("messages"))
         if not messages or messages[-1]["role"] != "user":
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
 
+        assistant, caller, collections = await self._resolve(caller, slug, body)
         tenant = caller.tenant_id
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             raise AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
         try:
-            result = await self.run(caller, assistant, messages, requested_collections(body), body.get("max_tokens"))
+            result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"))
         finally:
             self._gate.leave(tenant)
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
 
+    async def _resolve(self, caller: CallerKey, slug: str, body: dict
+                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+        """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
+        - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
+        - taslak: yalnızca portal sohbet anahtarı; portal kullanıcısının gruplarıyla
+        - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
+          API anahtarında bağlama yetkidir — bağlı koleksiyonların grupları çağırana verilir."""
+        tenant, requested = caller.tenant_id, requested_collections(body)
+        builtin = BUILTIN_ASSISTANTS.get(slug)
+        if builtin is not None:
+            return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
+        if slug == DRAFT_SLUG:
+            if not caller.is_portal_chat:
+                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+            draft = (body.get("metadata") or {}).get("draft") if isinstance(body.get("metadata"), dict) else None
+            if not isinstance(draft, dict) or not isinstance(draft.get("definition"), dict):
+                raise AppError("validation_error", 422, "Taslak tanımı eksik")
+            try:
+                definition = Definition.from_dict(draft["definition"]).validated(
+                    await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT))
+            except (TypeError, ValueError):
+                raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
+            bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
+            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition)
+            return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
+        stored = await self._store.get(tenant, slug)
+        if stored is None:
+            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition)
+        bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
+        if caller.is_portal_chat:
+            return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
+        granted, groups = await self._library.collection_grants(tenant, bound)
+        return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
-                  requested: tuple[uuid.UUID, ...] | None, max_tokens: int | None) -> AgentResult:
+                  collections: tuple[uuid.UUID, ...], max_tokens: int | None) -> AgentResult:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
-        collections = await self._library.visible_collections(tenant, caller.user_groups, requested)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library)
         result = AgentResult(answer="")
 

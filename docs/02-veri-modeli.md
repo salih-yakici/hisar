@@ -217,16 +217,32 @@ SELECT set_config('app.tenant_id', :tenant_id, true);   -- true = LOCAL
 ## Asistan ve araç tabloları
 
 ```sql
-CREATE TABLE assistants (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id     uuid REFERENCES tenants(id) ON DELETE CASCADE,  -- NULL = katalog şablonu
-  slug          text NOT NULL,
-  name          text NOT NULL,
-  definition    jsonb NOT NULL,         -- şema: docs/07-ajan-katmani.md
-  forked_from   uuid REFERENCES assistants(id),
-  version       int NOT NULL DEFAULT 1,
-  created_at    timestamptz NOT NULL DEFAULT now()
+CREATE TABLE assistants (                    -- göç 0011
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id        uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  slug             text NOT NULL,          -- API'de assistant:<slug>; kiracıda benzersiz, değişmez
+  name             text NOT NULL,
+  description      text,
+  template_slug    text,                   -- catalog/<slug>.yaml (şablonlar tabloda DEĞİL)
+  template_version int,
+  definition       jsonb NOT NULL,         -- {model, system_prompt, tools, temperature, output_format, max_tool_calls}
+  created_by       uuid,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, slug), UNIQUE (tenant_id, id)
 );
+
+CREATE TABLE assistant_collections (         -- göç 0011: bilgi tabanı bağı
+  tenant_id      uuid NOT NULL,
+  assistant_id   uuid NOT NULL,
+  collection_id  uuid NOT NULL,
+  PRIMARY KEY (tenant_id, assistant_id, collection_id),
+  FOREIGN KEY (tenant_id, assistant_id)  REFERENCES assistants (tenant_id, id)  ON DELETE CASCADE,
+  FOREIGN KEY (tenant_id, collection_id) REFERENCES collections (tenant_id, id) ON DELETE CASCADE
+);
+
+-- 1.6 kararı: katalog şablonları catalog/*.yaml'da (sürümlü, kod incelemesiyle değişir); tabloda
+-- yalnızca kiracının asistanları var → tenant_id NOT NULL, RLS'te NULL istisnası yok.
 
 CREATE TABLE tools (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),

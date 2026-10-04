@@ -28,6 +28,7 @@ class Limit(StrEnum):
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
     CONTEXT_CHUNKS = "context_chunks"
     TOOLS_PER_ASSISTANT = "tools_per_assistant"
+    ASSISTANTS_PER_TENANT = "assistants_per_tenant"
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"

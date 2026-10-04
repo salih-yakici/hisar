@@ -1,7 +1,9 @@
 from functools import lru_cache
 from urllib.parse import urlparse
 
-from hisar_core.config import CoreSettings
+from pathlib import Path
+
+from hisar_core.config import INFRA_DIR, CoreSettings
 
 
 class PortalSettings(CoreSettings):
@@ -36,6 +38,8 @@ class PortalSettings(CoreSettings):
     # Asistana sor (1.5): agent-service, kiracının portal sohbet anahtarıyla. Ajan birkaç model turu sürer.
     agent_service_url: str = "http://localhost:8300"
     agent_timeout_s: float = 180.0
+    # Asistan kataloğu (catalog/*.yaml); konteynerde salt okunur bağlanır
+    catalog_dir: Path = INFRA_DIR.parent / "catalog"
 
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"

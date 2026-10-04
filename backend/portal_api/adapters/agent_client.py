@@ -15,14 +15,13 @@ class AgentServiceClient:
     def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float) -> None:
         self._http, self._url, self._timeout = http, base_url.rstrip("/"), timeout_s
 
-    async def ask(self, api_key: str, assistant: str, collection_ids: list[UUID],
-                  messages: list[ChatMessage]) -> ChatAnswer:
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
         try:
             r = await self._http.post(
                 f"{self._url}/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
                 json={"model": assistant, "messages": [{"role": m.role, "content": m.content} for m in messages],
-                      "metadata": {"collection_ids": [str(c) for c in collection_ids]}},
+                      "metadata": metadata},
                 timeout=self._timeout,
             )
         except httpx.HTTPError as exc:

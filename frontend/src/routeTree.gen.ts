@@ -15,6 +15,9 @@ import { Route as HosGeldinRouteImport } from './routes/hos-geldin'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
+import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
+import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
+import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
 import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
 
@@ -47,6 +50,22 @@ const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
   path: '/kullanicilar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAsistanlarIndexRoute = AppAsistanlarIndexRouteImport.update({
+  id: '/asistanlar/',
+  path: '/asistanlar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAsistanlarAssistantIdRoute =
+  AppAsistanlarAssistantIdRouteImport.update({
+    id: '/asistanlar/$assistantId',
+    path: '/asistanlar/$assistantId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppAsistanlarKatalogRoute = AppAsistanlarKatalogRouteImport.update({
+  id: '/asistanlar/katalog',
+  path: '/asistanlar/katalog',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKoleksiyonlarIndexRoute = AppKoleksiyonlarIndexRouteImport.update({
   id: '/koleksiyonlar/',
   path: '/koleksiyonlar/',
@@ -65,7 +84,10 @@ export interface FileRoutesByFullPath {
   '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
+  '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRoutesByTo {
@@ -74,7 +96,10 @@ export interface FileRoutesByTo {
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/': typeof AppIndexRoute
+  '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
+  '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRoutesById {
@@ -85,7 +110,10 @@ export interface FileRoutesById {
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
+  '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
 }
 export interface FileRouteTypes {
@@ -96,7 +124,10 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/anahtarlar'
     | '/kullanicilar'
+    | '/asistanlar/$assistantId'
+    | '/asistanlar/katalog'
     | '/koleksiyonlar/$collectionId'
+    | '/asistanlar/'
     | '/koleksiyonlar/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -105,7 +136,10 @@ export interface FileRouteTypes {
     | '/anahtarlar'
     | '/kullanicilar'
     | '/'
+    | '/asistanlar/$assistantId'
+    | '/asistanlar/katalog'
     | '/koleksiyonlar/$collectionId'
+    | '/asistanlar'
     | '/koleksiyonlar'
   id:
     | '__root__'
@@ -115,7 +149,10 @@ export interface FileRouteTypes {
     | '/_app/anahtarlar'
     | '/_app/kullanicilar'
     | '/_app/'
+    | '/_app/asistanlar/$assistantId'
+    | '/_app/asistanlar/katalog'
     | '/_app/koleksiyonlar/$collectionId'
+    | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
   fileRoutesById: FileRoutesById
 }
@@ -169,6 +206,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKullanicilarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/asistanlar/': {
+      id: '/_app/asistanlar/'
+      path: '/asistanlar'
+      fullPath: '/asistanlar/'
+      preLoaderRoute: typeof AppAsistanlarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/asistanlar/$assistantId': {
+      id: '/_app/asistanlar/$assistantId'
+      path: '/asistanlar/$assistantId'
+      fullPath: '/asistanlar/$assistantId'
+      preLoaderRoute: typeof AppAsistanlarAssistantIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/asistanlar/katalog': {
+      id: '/_app/asistanlar/katalog'
+      path: '/asistanlar/katalog'
+      fullPath: '/asistanlar/katalog'
+      preLoaderRoute: typeof AppAsistanlarKatalogRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/koleksiyonlar/': {
       id: '/_app/koleksiyonlar/'
       path: '/koleksiyonlar'
@@ -190,7 +248,10 @@ interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
+  AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
   AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
+  AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
   AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
 }
 
@@ -198,7 +259,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
+  AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,
   AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
+  AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
   AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
 }
 

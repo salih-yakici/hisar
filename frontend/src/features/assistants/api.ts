@@ -1,0 +1,54 @@
+import { queryOptions } from "@tanstack/react-query"
+
+import { api } from "@/lib/api-client"
+import type { ChatMessageIn, ChatReply } from "@/lib/chat"
+import type {
+  Assistant,
+  AssistantCreateIn,
+  AssistantDraft,
+  AssistantUpdateIn,
+  CollectionChoice,
+  Template,
+} from "./types"
+
+export const assistantKeys = {
+  all: ["assistants"] as const,
+  one: (id: string) => ["assistants", id] as const,
+  catalog: ["catalog", "assistants"] as const,
+}
+
+export const catalogQueryOptions = queryOptions({
+  queryKey: assistantKeys.catalog,
+  queryFn: ({ signal }) => api.get<Template[]>("/catalog/assistants", { signal }),
+  staleTime: 5 * 60_000, // katalog dosyadan; sürüm değişmeden değişmez
+})
+
+export const assistantsQueryOptions = queryOptions({
+  queryKey: assistantKeys.all,
+  queryFn: ({ signal }) => api.get<Assistant[]>("/assistants", { signal }),
+})
+
+export const assistantQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: assistantKeys.one(id),
+    queryFn: ({ signal }) => api.get<Assistant>(`/assistants/${encodeURIComponent(id)}`, { signal }),
+  })
+
+/** Bilgi tabanı seçimi için koleksiyonlar. Anahtar koleksiyon ekranıyla aynı: önbellek ortak. */
+export const collectionChoicesQueryOptions = queryOptions({
+  queryKey: ["collections"] as const,
+  queryFn: ({ signal }) => api.get<CollectionChoice[]>("/collections", { signal }),
+})
+
+export const createAssistant = (body: AssistantCreateIn) => api.post<Assistant>("/assistants", body)
+
+export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdateIn }) =>
+  api.put<Assistant>(`/assistants/${encodeURIComponent(id)}`, body)
+
+export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
+
+export const chatWithAssistant = (vars: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft }) =>
+  api.post<ChatReply>(`/assistants/${encodeURIComponent(vars.id)}/chat`, {
+    messages: vars.messages,
+    ...(vars.draft ? { draft: vars.draft } : {}),
+  })

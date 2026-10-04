@@ -87,10 +87,10 @@ Her müşteri için ayrı ayrı, kanıt biriktikten sonra ilerlenir.
 
 ## Şablon ve çatallama
 
-Katalog şablonu: `tenant_id = NULL`, `knowledge_bases` boş.
+Katalog şablonu `catalog/<slug>.yaml` (1.6 kararı: tabloda değil, sürümlü dosya).
 
-Müşteri çatallar → kopya oluşur, `forked_from` dolar, `tenant_id` atanır, müşteri
-kendi koleksiyonunu bağlar ve promptu düzenler.
+Müşteri çatallar → kiracıya kopya oluşur (`assistants`), `template_slug`/`template_version`
+dolar, müşteri kendi koleksiyonunu bağlar (`assistant_collections`) ve promptu düzenler.
 
 Arayüzde ayrım görünür olsun:
 - **Doğrulanmış şablon** — değerlendirme seti var, siz garanti ediyorsunuz

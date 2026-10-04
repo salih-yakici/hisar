@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from hisar_core.assistants import Definition
+
 ASSISTANT_PREFIX = "assistant:"
 
 
@@ -21,6 +23,14 @@ class AssistantDefinition:
     # Hiç kaynak bulunmadıysa modelin metni yerine sabit "bulunamadı" cevabı (docs/07 › Kaynaksız cevap).
     # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
     require_sources: bool = True
+
+    @classmethod
+    def from_definition(cls, slug: str, name: str, d: Definition) -> AssistantDefinition:
+        """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Ön arama yalnızca arama aracı
+        verilmişse; kaynak koruması her zaman (docs/07)."""
+        return cls(slug=slug, name=name, model=d.model, system_prompt=d.system_prompt, tools=d.tools,
+                   temperature=d.temperature, max_tool_calls=d.max_tool_calls,
+                   prefetch_search="search_documents" in d.tools, require_sources=True)
 
 
 NO_COLLECTIONS_ANSWER = (

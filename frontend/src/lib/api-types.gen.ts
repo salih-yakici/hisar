@@ -39,6 +39,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assistants */
+        get: operations["list_assistants_assistants_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_assistants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_assistants__assistant_id__get"];
+        /** Update */
+        put: operations["update_assistants__assistant_id__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_assistants__assistant_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_assistants__assistant_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -116,6 +170,23 @@ export interface paths {
         };
         /** Register */
         get: operations["register_auth_register_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/assistants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_catalog_assistants_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -372,6 +443,74 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** AssistantChatIn */
+        AssistantChatIn: {
+            draft?: components["schemas"]["AssistantDraftIn"] | null;
+            /** Messages */
+            messages: components["schemas"]["ChatMessageIn"][];
+        };
+        /** AssistantCreateIn */
+        AssistantCreateIn: {
+            /** Collection Ids */
+            collection_ids?: string[];
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Template Slug */
+            template_slug: string;
+        };
+        /** AssistantDraftIn */
+        AssistantDraftIn: {
+            /** Collection Ids */
+            collection_ids?: string[];
+            definition: components["schemas"]["DefinitionIO"];
+        };
+        /** AssistantOut */
+        AssistantOut: {
+            /** Collection Ids */
+            collection_ids: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            definition: components["schemas"]["DefinitionIO"];
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Name */
+            model_name: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Template Name */
+            template_name: string | null;
+            /** Template Slug */
+            template_slug: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** AssistantUpdateIn */
+        AssistantUpdateIn: {
+            /** Collection Ids */
+            collection_ids?: string[];
+            definition: components["schemas"]["DefinitionIO"];
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+        };
         /** ChatIn */
         ChatIn: {
             /** Messages */
@@ -470,6 +609,34 @@ export interface components {
             description?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** DefinitionIO */
+        DefinitionIO: {
+            /**
+             * Max Tool Calls
+             * @default 8
+             */
+            max_tool_calls: number;
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "strong" | "medium";
+            /**
+             * Output Format
+             * @default markdown
+             * @enum {string}
+             */
+            output_format: "markdown" | "text";
+            /** System Prompt */
+            system_prompt: string;
+            /**
+             * Temperature
+             * @default 0.2
+             */
+            temperature: number;
+            /** Tools */
+            tools: string[];
         };
         /** DocumentOut */
         DocumentOut: {
@@ -597,6 +764,24 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            definition: components["schemas"]["DefinitionIO"];
+            /** Description */
+            description: string;
+            /** Document Types */
+            document_types: string[];
+            /** Example Questions */
+            example_questions: string[];
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
+            /** Version */
+            version: number;
         };
         /** TenantMeOut */
         TenantMeOut: {
@@ -767,6 +952,189 @@ export interface operations {
             };
         };
     };
+    list_assistants_assistants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"][];
+                };
+            };
+        };
+    };
+    create_assistants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_assistants__assistant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_assistants__assistant_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_assistants__assistant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_assistants__assistant_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     callback_auth_callback_get: {
         parameters: {
             query?: {
@@ -897,6 +1265,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_catalog_assistants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
         };

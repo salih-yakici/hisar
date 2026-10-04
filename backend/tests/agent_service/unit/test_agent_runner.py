@@ -9,7 +9,8 @@ import pytest
 from agent_service.domain import assistant as assistants
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
-from agent_service.ports import DocumentInfo, DocumentText, SearchHit
+from agent_service.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
+from hisar_core.assistants import Definition
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -54,7 +55,8 @@ class ScriptedModel:
 
 class Limits:
     def __init__(self, **over):
-        self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30} | {
+        self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
+                       Limit.TOOLS_PER_ASSISTANT: 6} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -74,6 +76,11 @@ class Search:
 class Library:
     def __init__(self):
         self.visible_args = None
+        self.grants_args = None
+
+    async def collection_grants(self, tenant_id, collection_ids):
+        self.grants_args = (tenant_id, collection_ids)
+        return tuple(c for c in collection_ids if c == COL), ("hukuk",)
 
     async def visible_collections(self, tenant_id, groups, requested):
         self.visible_args = (tenant_id, groups, requested)
@@ -89,8 +96,17 @@ class Library:
         return DocumentText(info, ((("Madde 2",), 3, "Yıllık izin on dört gündür."),))
 
 
-def runner(model, limits=None, search=None, library=None, gate=None):
-    return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate())
+class Store:
+    def __init__(self, *assistants):
+        self.items = {a.slug: a for a in assistants}
+
+    async def get(self, tenant_id, slug):
+        return self.items.get(slug)
+
+
+def runner(model, limits=None, search=None, library=None, gate=None, store=None):
+    return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate(),
+                       store or Store())
 
 
 def body(**kw):
@@ -235,3 +251,50 @@ async def test_calculate_only_answer_is_kept(monkeypatch):
     model = ScriptedModel(tool_call("calculate", {"expression": "45*1.5"}), answer("67.5 saat."))
     out = await runner(model, search=EmptySearch()).handle(CALLER, body())
     assert out.body["choices"][0]["message"]["content"] == "67.5 saat."
+
+
+DEF = Definition("medium", "Sen İK asistanısın.", ("search_documents",), 0.1)
+STORED = StoredAssistant("ik", "İK", DEF, (COL, uuid.uuid4()))
+
+
+async def test_api_key_gets_bound_collections_and_their_groups():
+    """Bağlama yetkidir (docs/03): API anahtarı gruplu bağlı koleksiyonda da arar."""
+    api_caller = CallerKey(key="sk-app", tenant_id=TENANT, alias="app", team_id="t")
+    model, search, library = ScriptedModel(answer("Cevap [1].")), Search(), Library()
+    out = await runner(model, search=search, library=library, store=Store(STORED)).handle(
+        api_caller, body(model="assistant:ik"))
+    assert library.grants_args == (TENANT, STORED.collection_ids) and library.visible_args is None
+    assert search.calls[0][1] == (COL,)                                       # var olan bağlı koleksiyon
+    sent = model.calls[0][1]
+    assert sent["model"] == "medium" and sent["messages"][0]["content"] == "Sen İK asistanısın."
+    assert out.body["model"] == "assistant:ik"
+
+
+async def test_portal_chat_intersects_bound_with_user_groups():
+    portal = CallerKey(key="sk-chat", tenant_id=TENANT, alias="p", team_id="t", user_groups=("ik",),
+                       purpose="portal-chat")
+    library = Library()
+    await runner(ScriptedModel(answer("x [1]")), library=library, store=Store(STORED)).handle(
+        portal, body(model="assistant:ik"))
+    assert library.visible_args == (TENANT, ("ik",), STORED.collection_ids) and library.grants_args is None
+
+
+async def test_draft_only_from_portal_chat_key_and_validated():
+    draft = {"draft": {"definition": DEF.to_dict() | {"system_prompt": "Taslak"}, "collection_ids": [str(COL)]}}
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel()).handle(CALLER, body(model="assistant:taslak", metadata=draft))
+    assert e.value.code == "assistant_not_found"                              # müşteri anahtarı taslak çalıştıramaz
+    portal = replace(CALLER, purpose="portal-chat")
+    model = ScriptedModel(answer("ok [1]"))
+    await runner(model).handle(portal, body(model="assistant:taslak", metadata=draft))
+    assert model.calls[0][1]["messages"][0]["content"] == "Taslak"
+    bad = {"draft": {"definition": DEF.to_dict() | {"tools": ["rm_rf"]}}}
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel()).handle(portal, body(model="assistant:taslak", metadata=bad))
+    assert e.value.code == "validation_error"
+
+
+async def test_unknown_tenant_assistant_is_404():
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel(), store=Store(STORED)).handle(CALLER, body(model="assistant:baskasi"))
+    assert e.value.code == "assistant_not_found"

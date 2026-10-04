@@ -54,3 +54,19 @@ async def test_chunk_cannot_point_to_other_tenants_document(superuser_engine):
                                            VALUES (:a, :ca, :d, 1, 0, 'x', array_fill(0, ARRAY[1024])::vector)"""),
                                    {"a": a, "ca": col_a, "d": doc_b})
         await conn.rollback()
+
+
+async def test_assistant_cannot_bind_other_tenants_collection(app_sessions, tenants):
+    """Bileşik FK (göç 0011): RLS'i atlayan FK denetimi bile başka kiracının koleksiyonunu kabul etmez."""
+    import pytest
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from hisar_core.db import tenant_session
+
+    acme, globex = tenants["acme"], tenants["globex"]
+    with pytest.raises(IntegrityError):
+        async with tenant_session(app_sessions, acme["tenant"]) as s:
+            await s.execute(text("INSERT INTO assistant_collections (tenant_id, assistant_id, collection_id) "
+                                 "VALUES (:t, :a, :c)"),
+                            {"t": acme["tenant"], "a": acme["assistant"], "c": globex["collection"]})

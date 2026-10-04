@@ -18,6 +18,12 @@ _VISIBLE = text(f"""
      ORDER BY c.name
 """)
 
+_GRANTS = text("""
+    SELECT c.id, c.allowed_groups FROM collections c
+     WHERE c.tenant_id = :t AND c.id = ANY(CAST(:ids AS uuid[]))
+     ORDER BY c.name
+""")
+
 _LIST = text("""
     SELECT d.id, d.collection_id, d.filename, d.page_count,
            (SELECT count(*) FROM chunks ch WHERE ch.tenant_id = d.tenant_id AND ch.document_id = d.id
@@ -54,6 +60,14 @@ class DbDocumentLibrary:
             rows = await s.execute(_VISIBLE, {"t": tenant_id, "groups": list(groups),
                                               "requested": None if requested is None else list(requested)})
             return tuple(r.id for r in rows)
+
+    async def collection_grants(self, tenant_id: UUID,
+                                collection_ids: tuple[UUID, ...]) -> tuple[tuple[UUID, ...], tuple[str, ...]]:
+        if not collection_ids:
+            return (), ()
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(_GRANTS, {"t": tenant_id, "ids": list(collection_ids)})).all()
+        return tuple(r.id for r in rows), tuple(dict.fromkeys(g for r in rows for g in r.allowed_groups))
 
     async def list_documents(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> list[DocumentInfo]:
         if not collection_ids:

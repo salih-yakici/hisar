@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agent_service.dependencies import get_tenant_guard, get_tenant_limits
+from agent_service.dependencies import get_assistant_store, get_tenant_guard, get_tenant_limits
 from agent_service.main import create_app
 
 from ..fakes import FakeTenantGuard, FakeTenantLimits
@@ -84,7 +84,13 @@ def _app(litellm):
     app = create_app(transport=httpx.MockTransport(litellm))
     app.dependency_overrides[get_tenant_limits] = lambda: FakeTenantLimits()
     app.dependency_overrides[get_tenant_guard] = lambda: GUARD
+    app.dependency_overrides[get_assistant_store] = lambda: _NoAssistants()
     return app
+
+
+class _NoAssistants:
+    async def get(self, tenant_id, slug):
+        return None
 
 
 @pytest.fixture
@@ -178,7 +184,7 @@ async def test_gateway_down():
     assert r.json()["error"]["code"] == "gateway_unavailable"
 
 
-async def test_assistant_model_not_found_until_runtime(client, litellm):
+async def test_unknown_assistant_is_404_and_never_reaches_model(client, litellm):
     r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="assistant:sozlesme-inceleme"))
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "assistant_not_found"

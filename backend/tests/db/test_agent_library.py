@@ -51,3 +51,17 @@ async def test_list_and_read_only_ready_visible_documents(library, app_engine, t
     assert await library.read_document(acme, (cid,), (), did, 4, 9) is None  # sayfa 3 aralık dışında
     assert await library.read_document(acme, (uuid.uuid4(),), (), did, None, None) is None
     assert await library.read_document(globex, (cid,), (), did, None, None) is None   # çapraz kiracı
+
+
+async def test_assistant_store_and_grants(app_engine, tenants):
+    from agent_service.adapters.assistant_store_db import DbAssistantStore
+
+    acme, globex = tenants["acme"], tenants["globex"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    store, library = DbAssistantStore(sessions), DbDocumentLibrary(sessions)
+    stored = await store.get(acme["tenant"], "dokuman")                     # conftest tohumu
+    assert stored.collection_ids == (acme["collection"],)
+    assert await store.get(globex["tenant"], "yok") is None
+    ik_c, _ = await _collection(app_engine, acme["tenant"], ("ik",))
+    ids, groups = await library.collection_grants(acme["tenant"], (ik_c, globex["collection"]))
+    assert ids == (ik_c,) and groups == ("ik",)                              # yabancı koleksiyon düşer

@@ -1,0 +1,102 @@
+import { Controller, useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
+
+import { FormField } from "@/components/shared/form-field"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { applyServerError } from "@/lib/form-errors"
+import { useCollectionChoices, useCreateAssistant } from "../hooks/use-assistants"
+import { forkSchema, type ForkValues } from "../schemas"
+import type { Template } from "../types"
+import { CollectionPicker } from "./collection-picker"
+
+/** "Kullan" → üç tık: ad, koleksiyonlar, oluştur (docs/10 › Katalog). Talimat sonra, düzenleme ekranında. */
+export function ForkDialog({
+  template,
+  onOpenChange,
+}: {
+  template: Template | null
+  onOpenChange: (o: boolean) => void
+}) {
+  return (
+    <Dialog open={template !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto">
+        {template && <ForkForm template={template} onDone={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ForkForm({ template, onDone }: { template: Template; onDone: () => void }) {
+  const create = useCreateAssistant()
+  const collections = useCollectionChoices()
+  const navigate = useNavigate()
+  const form = useForm<ForkValues>({
+    resolver: zodResolver(forkSchema),
+    defaultValues: { name: template.name, collection_ids: [] },
+    mode: "onSubmit",
+  })
+  const { errors } = form.formState
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (create.isPending) return
+    try {
+      const a = await create.mutateAsync({ template_slug: template.slug, ...values })
+      toast.success(`“${a.name}” oluşturuldu.`)
+      onDone()
+      await navigate({ to: "/asistanlar/$assistantId", params: { assistantId: a.id } })
+    } catch (error) {
+      applyServerError(form, error, { assistant_limit_reached: "name" }, ["name", "collection_ids"])
+    }
+  })
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{template.name}</DialogTitle>
+        <DialogDescription>
+          Ad ver, dokümanlarının olduğu koleksiyonları seç. Talimatı sonra düzenleyebilirsin.
+        </DialogDescription>
+      </DialogHeader>
+      <FormField id="fork-name" label="Asistanın adı" error={errors.name?.message}>
+        {(aria) => <Input id="fork-name" autoComplete="off" {...aria} {...form.register("name")} />}
+      </FormField>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm leading-none font-medium">Bilgi tabanı (koleksiyonlar)</span>
+        {collections.isPending ? (
+          <LoadingSkeleton rows={2} />
+        ) : (
+          <Controller
+            control={form.control}
+            name="collection_ids"
+            render={({ field }) => (
+              <CollectionPicker collections={collections.data ?? []} value={field.value} onChange={field.onChange} />
+            )}
+          />
+        )}
+        {errors.collection_ids?.message && <p className="text-xs text-destructive">{errors.collection_ids.message}</p>}
+      </div>
+      {errors.root && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.root.message}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="submit" disabled={create.isPending}>
+          {create.isPending ? "Oluşturuluyor…" : "Asistanı oluştur"}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}

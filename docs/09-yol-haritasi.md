@@ -29,7 +29,8 @@
 |  | ↳ *Kalıplar (docs/14):* yeniden sıralayıcı stratejisi (yerelde `none`), servisler arası belirteç | |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar; portalda "Asistana sor" | Salt okunur ajan çalışıyor — **✅ 2026-10-03** (LangGraph döngüsü, 4 araç: search/list/get_document, calculate; harcama kiracının kısa ömürlü portal anahtarına (ADR-009); yerel 14B'de doğru ve kaynaklı cevap; E2E 13/13. compare/extract 1.6+, agent_calls_per_minute agent-service'te 1.9) |
 |  | ↳ *Kalıplar (docs/14):* ajan durum grafiği, araç kutusu (şema + yürütme + kaynak numaralama), ön arama | |
-| 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor |
+| 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor — **✅ 2026-10-04** (catalog/*.yaml üç önizleme şablonu; üç tıkla asistan, form düzenleme, kaydetmeden canlı test, koleksiyon yeniden bağlama; API'de `assistant:<slug>`, bağlı gruplu koleksiyonda da arar; onboarding 3. adımı; E2E 15/15) |
+|  | ↳ *Kalıplar (docs/14):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |

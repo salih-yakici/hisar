@@ -204,14 +204,40 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
 | `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
-### Devamı (1.4+)
+### Katalog ve asistanlar (1.6)
 
 ```
-GET    /usage?from=&to=&group_by=       → LiteLLM spend verisinden
-GET    /catalog/assistants              → katalog şablonları
-POST   /assistants                      → {from_template?, definition}
-GET    /assistants
-PUT    /assistants/{id}
+GET    /catalog/assistants              → [{slug, version, name, description, document_types,
+                                            example_questions, verified, definition}]
+GET    /assistants                      → [{id, slug, model_name, name, description, template_slug,
+                                            template_name, verified, definition, collection_ids, ...}]
+POST   /assistants  {template_slug, name, collection_ids?, description?}   (admin) → 201
+GET    /assistants/{id}
+PUT    /assistants/{id} {name, description?, definition, collection_ids}   (admin)
+DELETE /assistants/{id}                                                    (admin) → 204
+POST   /assistants/{id}/chat {messages, draft?: {definition, collection_ids}} → {answer, sources, steps}
+```
+
+- **Katalog** `catalog/*.yaml`'dan (portal-api açılışta doğrular; hatalı şablon servisi başlatmaz).
+  Tabloda şablon yok: "Kullan" şablonu kiracıya **kopyalar**, sonraki şablon değişikliği asistanı
+  değiştirmez (`template_version` hangi sürümden olduğunu gösterir).
+- **Slug** addan üretilir, kiracıda benzersiz (`-2`, `-3`), sonradan değişmez: API'de model adı
+  `assistant:<slug>` (`model_name`). `dokuman-asistani` ve `taslak` ayrılmıştır.
+- **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
+  aynı. Talimat/araç/model değiştiyse "özel asistan".
+- **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
+  ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8.
+- **Bilgi tabanı** her zaman değiştirilebilir (tek kaydetme, docs/10); kiracıda olmayan koleksiyon →
+  `collection_not_found` (bileşik FK da engeller). Kısıt `assistants_per_tenant` (`assistant_limit_reached`).
+- **Erişim:** listeleme ve sohbet herkes; oluşturma/düzenleme/silme owner/admin. **Bağlama yetkidir:**
+  API anahtarıyla çağrılan asistan bağlı koleksiyonların hepsinde arar (grubu olsa da). Portalda
+  kullanıcı yalnızca kendi gruplarının gördüğü bağlı koleksiyonlarda; yönetici hepsinde.
+- **Test sohbeti** kayıtlı asistanla ya da `draft` ile (yalnızca owner/admin): kaydedilmemiş tanım
+  agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
+  portal sohbet anahtarından kabul eder.
+
+```
+GET    /usage?from=&to=&group_by=       → LiteLLM spend verisinden (sonraki aşama)
 ```
 
 ### portal-api hata kodları
@@ -239,6 +265,10 @@ PUT    /assistants/{id}
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
+| `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
+| `tool_limit_reached` | 409 | Asistanda `tools_per_assistant`'tan fazla araç |
+| `template_not_found` | 404 | Katalogda olmayan şablon |
+| `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
@@ -327,15 +357,17 @@ Uygulama kuralları:
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
 - Düz model adı (`strong`, `medium`, ...) LiteLLM'e aynen geçirilir; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
-- `assistant:<slug>` (1.5): ajan çalışır (docs/07). 1.5'te tek şablon kodda tanımlı:
-  `assistant:dokuman-asistani`; asistan tablosu ve katalog 1.6'da. Bilinmeyen slug →
-  `assistant_not_found`.
+- `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `dokuman-asistani` (kodda), sonra
+  kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
+  Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
+  (`metadata.collection_ids` yalnızca daraltır).
 
 **Asistan isteği (1.5).** İsteğe bağlı `metadata.collection_ids` (≤ 20) aramayı o
 koleksiyonlarla sınırlar; yoksa kiracının çağırana açık tüm koleksiyonları. Her durumda kiracı
 ve grup süzgeci uygulanır (yabancı kimlik boş sonuç verir). Çağıranın grupları anahtar
 metadata'sından gelir (`metadata.user_groups`; yalnızca master key'le yazılabilir — portal
-sohbet anahtarı). Müşteri uygulamasının anahtarında grup yok: yalnızca grupsuz koleksiyonlar.
+sohbet anahtarı). Müşteri uygulamasının anahtarında grup yok: yerleşik asistan yalnızca grupsuz
+koleksiyonlarda arar; kiracının asistanı ise bağlı koleksiyonlarının hepsinde (bağlama yetkidir).
 `tools`/`tool_choice` alanları yok sayılır (araçları asistan tanımı belirler). `stream: true`
 desteklenir: ajan tamamlanınca cevap SSE olarak gönderilir (1.5'te parça parça değil).
 

@@ -1,0 +1,137 @@
+"""HTTP sözleşmesi: katalog ve asistanlar (docs/03 › Asistanlar, 1.6)."""
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_documents_api import _admin, _collection
+
+
+async def _setup(client, idp, world, slug="acme", groups=()):
+    t = await _admin(client, idp, world, slug, groups=groups)
+    world.team_ids[t.id] = f"team-{slug}"
+    return t
+
+
+async def _create(client, col_ids, name="İK Asistanı", template="ik-politika"):
+    r = await client.post("/assistants", json={"template_slug": template, "name": name, "collection_ids": col_ids},
+                          headers=CSRF)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_catalog_lists_yaml_templates(client, idp, world):
+    await _setup(client, idp, world)
+    r = await client.get("/catalog/assistants")
+    assert r.status_code == 200
+    slugs = {t["slug"]: t for t in r.json()}
+    assert {"genel-dokuman", "ik-politika", "sozlesme-inceleme"} <= set(slugs)
+    ik = slugs["ik-politika"]
+    assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
+
+
+async def test_fork_template_with_collections_three_clicks(client, idp, world):
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", ["ik"])
+    a = await _create(client, [col["id"]], "İK Asistanı")
+    assert a["slug"] == "ik-asistani" and a["model_name"] == "assistant:ik-asistani"
+    assert a["template_slug"] == "ik-politika" and a["template_name"] == "İK politika asistanı"
+    assert a["collection_ids"] == [col["id"]] and a["verified"] is False
+    assert "calculate" in a["definition"]["tools"]
+    # Aynı ad → benzersiz slug; liste herkese açık
+    b = await _create(client, [], "İK Asistanı")
+    assert b["slug"] == "ik-asistani-2"
+    assert [x["slug"] for x in (await client.get("/assistants")).json()] == ["ik-asistani", "ik-asistani-2"]
+
+
+async def test_reserved_slug_is_never_taken(client, idp, world):
+    await _setup(client, idp, world)
+    a = await _create(client, [], "Doküman asistanı", "genel-dokuman")
+    assert a["slug"] == "dokuman-asistani-1"
+
+
+async def test_update_rebinds_collections_and_edits_definition(client, idp, world):
+    await _setup(client, idp, world)
+    hukuk, ik = await _collection(client, "Hukuk"), await _collection(client, "İK")
+    a = await _create(client, [hukuk["id"]])
+    d = a["definition"] | {"system_prompt": "Kısa cevap ver.", "tools": ["search_documents"], "model": "medium"}
+    r = await client.put(f"/assistants/{a['id']}", json={"name": "Yeni ad", "description": "x", "definition": d,
+                                                          "collection_ids": [ik["id"]]}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    u = r.json()
+    assert u["collection_ids"] == [ik["id"]] and u["definition"]["model"] == "medium"
+    assert u["slug"] == a["slug"]                                             # slug değişmez (API adı)
+    bad = d | {"tools": ["search_documents", "delete_everything"]}
+    r = await client.put(f"/assistants/{a['id']}", json={"name": "x", "definition": bad, "collection_ids": []},
+                         headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"
+
+
+async def test_limits_and_unknowns(client, idp, world):
+    await _setup(client, idp, world)
+    r = await client.post("/assistants", json={"template_slug": "yok", "name": "x"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "template_not_found")
+    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x",
+                                               "collection_ids": ["00000000-0000-0000-0000-000000000001"]},
+                          headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")
+    world.assistants_per_tenant = 1
+    await _create(client, [])
+    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "ikinci"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "assistant_limit_reached")
+
+
+async def test_member_can_list_and_chat_but_not_manage(client, idp, world, assistants):
+    t = await _setup(client, idp, world)
+    a = await _create(client, [])
+    world.add_user(t, "u-uye", role=Role.MEMBER, groups=("ik",))
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert len((await client.get("/assistants")).json()) == 1
+    r = await client.post(f"/assistants/{a['id']}/chat", json={"messages": [{"role": "user", "content": "izin?"}]},
+                          headers=CSRF)
+    assert r.status_code == 200 and assistants.calls[-1]["assistant"] == "assistant:ik-asistani"
+    assert assistants.calls[-1]["groups"] == ("ik",)
+    assert (await client.delete(f"/assistants/{a['id']}", headers=CSRF)).json()["error"]["code"] == "forbidden"
+    r = await client.post(f"/assistants/{a['id']}/chat", json={
+        "messages": [{"role": "user", "content": "x"}],
+        "draft": {"definition": a["definition"], "collection_ids": []}}, headers=CSRF)
+    assert r.json()["error"]["code"] == "forbidden"                          # taslak yalnızca yönetici
+
+
+async def test_draft_chat_sends_unsaved_definition_and_bound_groups(client, idp, world, assistants):
+    await _setup(client, idp, world, groups=("yonetim",))
+    ik = await _collection(client, "İK", ["ik"])
+    a = await _create(client, [])
+    draft = {"definition": a["definition"] | {"system_prompt": "Taslak talimat"}, "collection_ids": [ik["id"]]}
+    r = await client.post(f"/assistants/{a['id']}/chat", json={"messages": [{"role": "user", "content": "x"}],
+                                                                 "draft": draft}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    call = assistants.calls[-1]
+    assert call["assistant"] == "assistant:taslak"
+    assert call["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimat"
+    assert call["metadata"]["draft"]["collection_ids"] == [ik["id"]]
+    assert call["groups"] == ("yonetim", "ik")                                # yönetici bağlı koleksiyonu görür
+    # Kaydedilmedi
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["system_prompt"] != "Taslak talimat"
+
+
+async def test_cross_tenant_assistant_is_404(client, idp, world, assistants):
+    await _setup(client, idp, world, "acme")
+    a = await _create(client, [])
+    await _setup(client, idp, world, "rakip")
+    for method, url, body in [("get", f"/assistants/{a['id']}", None), ("delete", f"/assistants/{a['id']}", None),
+                              ("post", f"/assistants/{a['id']}/chat", {"messages": [{"role": "user", "content": "x"}]})]:
+        kwargs = {"headers": CSRF} if method != "get" else {}
+        if body:
+            kwargs["json"] = body
+        r = await getattr(client, method)(url, **kwargs)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
+    assert (await client.get("/assistants")).json() == [] and assistants.calls == []
+
+
+async def test_rival_collection_cannot_be_bound(client, idp, world):
+    await _setup(client, idp, world, "acme")
+    acme_col = await _collection(client)
+    await _setup(client, idp, world, "rakip")
+    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x",
+                                               "collection_ids": [acme_col["id"]]}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")

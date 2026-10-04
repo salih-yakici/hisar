@@ -1,0 +1,33 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+import {
+  assistantKeys,
+  assistantQueryOptions,
+  assistantsQueryOptions,
+  catalogQueryOptions,
+  chatWithAssistant,
+  collectionChoicesQueryOptions,
+  createAssistant,
+  deleteAssistant,
+  updateAssistant,
+} from "../api"
+
+export const useCatalog = () => useQuery(catalogQueryOptions)
+export const useAssistants = () => useQuery(assistantsQueryOptions)
+export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
+export const useCollectionChoices = () => useQuery(collectionChoicesQueryOptions)
+
+function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: assistantKeys.all }),
+  })
+}
+
+export const useCreateAssistant = () => useInvalidatingMutation(createAssistant)
+export const useUpdateAssistant = () => useInvalidatingMutation(updateAssistant)
+export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
+
+/** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
+export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })

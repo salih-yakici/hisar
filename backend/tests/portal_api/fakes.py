@@ -119,6 +119,8 @@ class FakeWorld:
         self.document_max_bytes = 52428800
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
+        self.assistants: dict[UUID, tuple[UUID, "Assistant"]] = {}   # id → (tenant_id, asistan)
+        self.assistants_per_tenant = 20
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -162,12 +164,13 @@ class FakeWorld:
     async def __call__(self, tenant_id: UUID):
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
-                    dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl))
+                    dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
+                    dict(self.assistants))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
-             self.idempotency, self.collections, self.documents, self.chunk_acl) = snapshot
+             self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants) = snapshot
             raise
 
 
@@ -180,6 +183,7 @@ class _FakeUoW:
         self.idempotency = _FakeIdempotency(world, tenant_id)
         self.collections = _FakeCollections(world, tenant_id)
         self.documents = _FakeDocuments(world, tenant_id)
+        self.assistants = _FakeAssistants(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -187,7 +191,53 @@ class _FakeUoW:
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
-                Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30}
+                Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30,
+                Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6}
+
+
+class _FakeAssistants:
+    """AssistantRepository: kiracı süzgeci RLS gibi; koleksiyon bağı yalnızca aynı kiracı (bileşik FK gibi)."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _mine(self):
+        return {i: a for i, (t, a) in self._w.assistants.items() if t == self._t}
+
+    async def list(self):
+        return sorted(self._mine().values(), key=lambda a: a.created_at)
+
+    async def get(self, assistant_id):
+        return self._mine().get(assistant_id)
+
+    async def count(self):
+        return len(self._mine())
+
+    async def slugs_like(self, base):
+        return {a.slug for a in self._mine().values() if a.slug == base or a.slug.startswith(base + "-")}
+
+    async def create(self, slug, name, description, template_slug, template_version, definition, created_by):
+        from portal_api.domain.assistant import Assistant
+
+        aid = uuid4()
+        self._w.assistants[aid] = (self._t, Assistant(aid, slug, name, description, template_slug, template_version,
+                                                      definition, (), _now(), _now()))
+        return aid
+
+    async def update(self, assistant_id, name, description, definition):
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, name=name, description=description, definition=definition,
+                                                       updated_at=_now()))
+
+    async def set_collections(self, assistant_id, collection_ids):
+        for cid in collection_ids:
+            c = self._w.collections.get(cid)
+            assert c is not None and c.tenant_id == self._t, "bileşik FK ihlali"
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, collection_ids=tuple(collection_ids)))
+
+    async def delete(self, assistant_id):
+        self._w.assistants.pop(assistant_id, None)
 
 
 class _FakeUsers:
@@ -605,16 +655,17 @@ class FakeChatKeyStore:
         self.secrets: dict[tuple, str] = {}
         self.ids: dict[tuple, str] = {}
 
-    async def get(self, tenant_id, subject):
-        return self.secrets.get((tenant_id, subject))
+    async def get(self, tenant_id, subject, groups):
+        return self.secrets.get((tenant_id, subject, tuple(sorted(groups))))
 
-    async def put(self, tenant_id, subject, key_id, secret, ttl_s):
-        previous = self.ids.get((tenant_id, subject))
-        self.secrets[(tenant_id, subject)], self.ids[(tenant_id, subject)] = secret, key_id
+    async def put(self, tenant_id, subject, groups, key_id, secret, ttl_s):
+        k = (tenant_id, subject, tuple(sorted(groups)))
+        previous = self.ids.get(k)
+        self.secrets[k], self.ids[k] = secret, key_id
         return previous
 
-    async def drop(self, tenant_id, subject):
-        self.secrets.pop((tenant_id, subject), None)
+    async def drop(self, tenant_id, subject, groups):
+        self.secrets.pop((tenant_id, subject, tuple(sorted(groups))), None)
 
 
 class FakeAssistantGateway:
@@ -626,7 +677,7 @@ class FakeAssistantGateway:
         self.calls: list[dict] = []
         self.down = False
 
-    async def ask(self, api_key, assistant, collection_ids, messages):
+    async def ask(self, api_key, assistant, messages, metadata):
         from hisar_core.errors import AppError
         from portal_api.domain.chat import ChatAnswer, ChatSource, ChatStep
 
@@ -635,7 +686,8 @@ class FakeAssistantGateway:
         entry = self._gateway.chat_secrets.get(api_key)
         if entry is None or entry[0] not in self._gateway.keys:
             raise AppError("invalid_api_key", 401, "x")
-        self.calls.append({"key": api_key, "assistant": assistant, "collection_ids": collection_ids,
+        self.calls.append({"key": api_key, "assistant": assistant, "metadata": metadata,
+                           "collection_ids": [UUID(c) for c in metadata.get("collection_ids", [])],
                            "messages": messages, "groups": entry[1]})
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
                           (ChatStep("search_documents", {"query": "yıllık izin"}, True),))

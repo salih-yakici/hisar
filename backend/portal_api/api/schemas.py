@@ -174,3 +174,61 @@ class DocumentUploadOut(BaseModel):
     document: DocumentOut
     replaced: bool
     unchanged: bool
+
+
+class DefinitionIO(BaseModel):
+    model: Literal["strong", "medium"]
+    system_prompt: str = Field(min_length=1, max_length=8000)
+    tools: list[str] = Field(max_length=10)
+    temperature: float = Field(default=0.2, ge=0, le=1)
+    output_format: Literal["markdown", "text"] = "markdown"
+    max_tool_calls: int = Field(default=8, ge=1, le=8)
+
+
+class TemplateOut(BaseModel):
+    slug: str
+    version: int
+    name: str
+    description: str
+    document_types: list[str]
+    example_questions: list[str]
+    verified: bool
+    definition: DefinitionIO
+
+
+class AssistantOut(BaseModel):
+    id: UUID
+    slug: str
+    model_name: str                 # API'de kullanılacak ad: assistant:<slug>
+    name: str
+    description: str | None
+    template_slug: str | None
+    template_name: str | None
+    verified: bool
+    definition: DefinitionIO
+    collection_ids: list[UUID]
+    created_at: datetime
+    updated_at: datetime
+
+
+class AssistantCreateIn(BaseModel):
+    template_slug: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+class AssistantUpdateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    definition: DefinitionIO
+    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+class AssistantDraftIn(BaseModel):
+    definition: DefinitionIO
+    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+class AssistantChatIn(ChatIn):
+    draft: AssistantDraftIn | None = None

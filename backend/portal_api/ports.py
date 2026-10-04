@@ -8,7 +8,9 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
+from hisar_core.assistants import Definition
 from portal_api.domain.api_key import ApiKey
+from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document
 from portal_api.domain.chat import ChatAnswer, ChatMessage
 from portal_api.domain.search import SearchHit
@@ -197,25 +199,46 @@ class SearchGateway(Protocol):
         ...
 
 
+class AssistantRepository(Protocol):
+    async def list(self) -> list[Assistant]: ...
+
+    async def get(self, assistant_id: UUID) -> Assistant | None: ...
+
+    async def count(self) -> int: ...
+
+    async def slugs_like(self, base: str) -> set[str]: ...
+
+    async def create(self, slug: str, name: str, description: str | None, template_slug: str | None,
+                     template_version: int | None, definition: Definition, created_by: UUID | None) -> UUID: ...
+
+    async def update(self, assistant_id: UUID, name: str, description: str | None, definition: Definition) -> None:
+        ...
+
+    async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
+
+    async def delete(self, assistant_id: UUID) -> None: ...
+
+
 class AssistantGateway(Protocol):
     """agent-service (OpenAI uyumlu). Anahtar kiracının portal sohbet anahtarıdır (ADR-009)."""
 
-    async def ask(self, api_key: str, assistant: str, collection_ids: list[UUID],
-                  messages: list[ChatMessage]) -> ChatAnswer:
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
         """Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
         ...
 
 
 class ChatKeyStore(Protocol):
-    """Portal sohbet anahtarlarının kısa ömürlü deposu (Redis). Ham anahtar yalnızca burada."""
+    """Portal sohbet anahtarlarının kısa ömürlü deposu (Redis). Ham anahtar yalnızca burada.
+    Anahtar (kiracı, kullanıcı, grup kümesi) başına: gruplar anahtarın metadata'sındadır."""
 
-    async def get(self, tenant_id: UUID, subject: str) -> str | None: ...
+    async def get(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> str | None: ...
 
-    async def put(self, tenant_id: UUID, subject: str, key_id: str, secret: str, ttl_s: int) -> str | None:
-        """Kaydeder; bu kullanıcının bir önceki anahtar kimliğini (varsa) döner — silinsin diye."""
+    async def put(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
+                  ttl_s: int) -> str | None:
+        """Kaydeder; aynı (kullanıcı, gruplar) için bir önceki anahtar kimliğini (varsa) döner — silinsin diye."""
         ...
 
-    async def drop(self, tenant_id: UUID, subject: str) -> None: ...
+    async def drop(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None: ...
 
 
 class TenantUnitOfWork(Protocol):
@@ -227,6 +250,7 @@ class TenantUnitOfWork(Protocol):
     idempotency: IdempotencyStore
     collections: CollectionRepository
     documents: DocumentRepository
+    assistants: AssistantRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

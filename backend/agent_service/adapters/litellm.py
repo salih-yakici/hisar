@@ -35,7 +35,8 @@ class LiteLLMKeyVerifier:
         except ValueError:
             raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
         return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"),
-                         user_groups=_groups((info.get("metadata") or {}).get("user_groups")))
+                         user_groups=_groups((info.get("metadata") or {}).get("user_groups")),
+                         purpose=_purpose((info.get("metadata") or {}).get("purpose")))
 
 
 def _groups(raw: object) -> tuple[str, ...]:
@@ -43,6 +44,10 @@ def _groups(raw: object) -> tuple[str, ...]:
     if not isinstance(raw, list):
         return ()
     return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
+
+
+def _purpose(raw: object) -> str | None:
+    return raw if raw in ("portal-chat",) else None
 
 
 class LiteLLMGateway:

@@ -140,6 +140,12 @@ Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
 Sağ panelde canlı test sohbeti. Değişiklik kaydedilmeden denenebilir.
 Yanıtta kaynak referansları gösterilir — hangi dokümanın hangi sayfasından geldiği.
 
+Uygulama (1.6): `/asistanlar` liste, `/asistanlar/katalog` şablon kartları + çatallama diyaloğu,
+`/asistanlar/$id` düzenleme. Formda talimat varsayılan gizli ("Talimatı düzenle"), "Şablondaki
+talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değilse kayıtlıyla; altında
+"Uygulamandan kullan" (`assistant:<slug>` + curl). Çıktı formatı seçimi 1.7'ye kaldı (şimdilik
+markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
+
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.

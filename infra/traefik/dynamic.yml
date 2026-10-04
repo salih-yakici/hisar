@@ -38,6 +38,8 @@ http:
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
         || Path(`/api/collections`) || PathPrefix(`/api/collections/`)
         || PathPrefix(`/api/documents/`)
+        || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
+        || Path(`/api/catalog/assistants`)
         )
       entryPoints: [web]
       middlewares: [body-limit, strip-api]

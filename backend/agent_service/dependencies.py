@@ -2,6 +2,7 @@
 import httpx
 from fastapi import Depends, Request
 
+from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -9,7 +10,7 @@ from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
-from agent_service.ports import DocumentLibrary, DocumentSearch, KeyVerifier, ModelGateway, TenantGuard, TenantLimits
+from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch, KeyVerifier, ModelGateway, TenantGuard, TenantLimits
 from agent_service.services.agent_runner import AgentRunner
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
@@ -40,14 +41,19 @@ def get_document_library(request: Request) -> DocumentLibrary:
     return DbDocumentLibrary(request.app.state.sessions)
 
 
+def get_assistant_store(request: Request) -> AssistantStore:
+    return DbAssistantStore(request.app.state.sessions)
+
+
 def get_agent_runner(
     request: Request,
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     search: DocumentSearch = Depends(get_document_search),
     library: DocumentLibrary = Depends(get_document_library),
+    store: AssistantStore = Depends(get_assistant_store),
 ) -> AgentRunner:
-    return AgentRunner(models, limits, search, library, request.app.state.agent_gate)
+    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store)
 
 
 def get_chat_service(

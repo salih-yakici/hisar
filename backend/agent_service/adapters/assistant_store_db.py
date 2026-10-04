@@ -1,0 +1,34 @@
+"""AssistantStore'un Postgres uygulaması: tenant_session (RLS) + açık tenant_id (kural 1)."""
+from __future__ import annotations
+
+import json
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from agent_service.ports import StoredAssistant
+from hisar_core.assistants import Definition
+from hisar_core.db import tenant_session
+
+_GET = text("""
+    SELECT a.slug, a.name, a.definition,
+           coalesce(array_agg(ac.collection_id) FILTER (WHERE ac.collection_id IS NOT NULL), '{}') AS collection_ids
+      FROM assistants a
+      LEFT JOIN assistant_collections ac ON ac.tenant_id = a.tenant_id AND ac.assistant_id = a.id
+     WHERE a.tenant_id = :t AND a.slug = :slug
+     GROUP BY a.id
+""")
+
+
+class DbAssistantStore:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(_GET, {"t": tenant_id, "slug": slug})).first()
+        if row is None:
+            return None
+        definition = row.definition if isinstance(row.definition, dict) else json.loads(row.definition)
+        return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids))

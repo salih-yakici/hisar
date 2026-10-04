@@ -1,6 +1,6 @@
 /**
  * Onboarding ilerlemesi AYRI SAKLANMAZ, veriden türetilir (docs/10 › Onboarding).
- * 1.3'ten beri 2. adım da çalışır (hazır dokümanı olan koleksiyon); 3. adım (asistan, 1.6) "yakında".
+ * 2. adım: hazır dokümanı olan koleksiyon (1.3); 3. adım: en az bir asistan (1.6).
  */
 export type StepStatus = "done" | "todo" | "soon"
 
@@ -15,7 +15,6 @@ export interface OnboardingData {
   keyCount: number
   /** Hazır dokümanı olan koleksiyon sayısı ("aç ve doküman yükle" ikisi birden) */
   collectionCount?: number
-  /** 1.6'da gelir */
   assistantCount?: number
 }
 

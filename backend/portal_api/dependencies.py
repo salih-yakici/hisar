@@ -31,6 +31,7 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.api_keys_service import ApiKeysService
+from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
@@ -209,3 +210,7 @@ def get_chat_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
     return ChatService(scope, keys, assistants, key_store, limiter)
+
+
+def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
+    return AssistantsService(scope, request.app.state.catalog)

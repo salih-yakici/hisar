@@ -6,6 +6,7 @@ from uuid import UUID
 from dataclasses import dataclass
 
 from agent_service.domain.caller import CallerKey
+from hisar_core.assistants import Definition
 from hisar_core.limits import Limit
 
 
@@ -74,8 +75,28 @@ class DocumentLibrary(Protocol):
     async def visible_collections(self, tenant_id: UUID, groups: tuple[str, ...],
                                   requested: tuple[UUID, ...] | None) -> tuple[UUID, ...]: ...
 
+    async def collection_grants(self, tenant_id: UUID,
+                                collection_ids: tuple[UUID, ...]) -> tuple[tuple[UUID, ...], tuple[str, ...]]:
+        """Asistana bağlı koleksiyonlar API anahtarı için yetkidir (docs/03): kiracıda var olanlar ve
+        erişim gruplarının birleşimi (parça ACL'i bu gruplarla geçer)."""
+        ...
+
     async def list_documents(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> list[DocumentInfo]: ...
 
     async def read_document(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], groups: tuple[str, ...],
                             document_id: UUID, page_from: int | None, page_to: int | None) -> DocumentText | None:
         ...
+
+
+@dataclass(frozen=True)
+class StoredAssistant:
+    slug: str
+    name: str
+    definition: Definition
+    collection_ids: tuple[UUID, ...]
+
+
+class AssistantStore(Protocol):
+    """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
+
+    async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None: ...

@@ -26,7 +26,7 @@ async def test_sends_openai_request_with_key_and_collections():
             "sources": [{"n": 1, "document_id": str(D), "filename": "a.pdf", "heading_path": ["B"], "page_from": 2}],
             "steps": [{"tool": "calculate", "arguments": {"expression": "1+1"}, "ok": True}]}})
 
-    out = await _client(handler).ask("sk-chat", "assistant:dokuman-asistani", [C], MSGS)
+    out = await _client(handler).ask("sk-chat", "assistant:dokuman-asistani", MSGS, {"collection_ids": [str(C)]})
     assert seen["auth"] == "Bearer sk-chat" and seen["url"] == "http://agent:8300/v1/chat/completions"
     assert seen["body"] == {"model": "assistant:dokuman-asistani", "messages": [{"role": "user", "content": "izin?"}],
                             "metadata": {"collection_ids": [str(C)]}}
@@ -40,7 +40,7 @@ async def test_sends_openai_request_with_key_and_collections():
 async def test_error_mapping(status, code, expected):
     handler = lambda r: httpx.Response(status, json={"error": {"code": code}})  # noqa: E731
     with pytest.raises(AppError) as e:
-        await _client(handler).ask("sk", "assistant:x", [C], MSGS)
+        await _client(handler).ask("sk", "assistant:x", MSGS, {})
     assert e.value.code == expected
 
 
@@ -49,5 +49,5 @@ async def test_connection_error():
         raise httpx.ReadTimeout("yavaş")
 
     with pytest.raises(AppError) as e:
-        await _client(handler).ask("sk", "assistant:x", [C], MSGS)
+        await _client(handler).ask("sk", "assistant:x", MSGS, {})
     assert e.value.code == "assistant_unavailable"

@@ -3,11 +3,13 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal
+from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from portal_api.domain.assistant import clean_collection_ids
 from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatMessage, clean_messages
-from portal_api.domain.collection import can_view, search_groups
+from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
 
 log = logging.getLogger("hisar.chat")
@@ -17,7 +19,8 @@ CHAT_KEY_CACHE_S = 3300          # Redis'te bundan önce düşer: süresi dolmak
 
 
 class ChatService:
-    """Asistana sor (docs/03): koleksiyonda doküman asistanıyla sohbet, harcama kiracıya (ADR-009)."""
+    """Portal sohbeti (docs/03): koleksiyonda "Asistana sor" ve asistan test sohbeti.
+    Harcama kiracıya (ADR-009): kiracı takımında kısa ömürlü portal sohbet anahtarı."""
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, limiter: RateLimiter) -> None:
@@ -25,41 +28,80 @@ class ChatService:
         self._store, self._limiter = key_store, limiter
 
     async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> ChatAnswer:
+        """Koleksiyonda yerleşik doküman asistanı (1.5)."""
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             collection = await uow.collections.get(collection_id)
             if collection is None or not can_view(actor, collection):
                 raise AppError("not_found", 404, "Koleksiyon bulunamadı")
-            per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
-            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
-        if team is None:
-            raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
+            team, slug, per_minute = await _tenant_context(uow)
+        groups = search_groups(actor, collection)
+        return await self._send(actor, team, slug, per_minute, groups, PORTAL_ASSISTANT, messages,
+                                {"collection_ids": [str(collection.id)]})
+
+    async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                            draft: tuple[Definition, list[UUID]] | None = None) -> ChatAnswer:
+        """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
+        owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder."""
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = await uow.assistants.get(assistant_id)
+            if assistant is None:
+                raise AppError("not_found", 404, "Asistan bulunamadı")
+            collection_ids = assistant.collection_ids
+            definition = None
+            if draft is not None:
+                actor.require_role(Role.OWNER, Role.ADMIN)
+                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT])
+                collection_ids = clean_collection_ids(draft[1])
+            collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
+            team, slug, per_minute = await _tenant_context(uow)
+        groups = _assistant_groups(actor, collections)
+        if definition is None:
+            return await self._send(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages, {})
+        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
+        return await self._send(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata)
+
+    async def _send(self, actor: Principal, team: str, slug: str, per_minute: int, groups: tuple[str, ...],
+                    model: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
         if not await self._limiter.hit(f"agent:{actor.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
-
-        groups = search_groups(actor, collection)
-        key = await self._key(actor, team, tenant.slug, groups)
+        key = await self._key(actor, team, slug, groups)
         try:
-            return await self._assistants.ask(key, PORTAL_ASSISTANT, [collection.id], messages)
+            return await self._assistants.ask(key, model, messages, metadata)
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
         # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-        await self._store.drop(actor.tenant_id, actor.subject)
-        key = await self._key(actor, team, tenant.slug, groups)
-        return await self._assistants.ask(key, PORTAL_ASSISTANT, [collection.id], messages)
+        await self._store.drop(actor.tenant_id, actor.subject, groups)
+        key = await self._key(actor, team, slug, groups)
+        return await self._assistants.ask(key, model, messages, metadata)
 
     async def _key(self, actor: Principal, team: str, slug: str, groups: tuple[str, ...]) -> str:
-        """Kullanıcı başına kısa ömürlü anahtar. Gruplar anahtara yazıldığı için grup değişince
-        (en geç CHAT_KEY_CACHE_S içinde) yeni anahtar gelir."""
-        cached = await self._store.get(actor.tenant_id, actor.subject)
+        """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
+        cached = await self._store.get(actor.tenant_id, actor.subject, groups)
         if cached:
             return cached
         key_id, secret = await self._keys.create_chat_key(team, actor.tenant_id, slug, groups, CHAT_KEY_TTL_S)
-        previous = await self._store.put(actor.tenant_id, actor.subject, key_id, secret, CHAT_KEY_CACHE_S)
+        previous = await self._store.put(actor.tenant_id, actor.subject, groups, key_id, secret, CHAT_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
                 await self._keys.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
             except AppError:
                 log.warning("chat_key.cleanup_deferred")
         return secret
+
+
+async def _tenant_context(uow) -> tuple[str, str, int]:
+    tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+    if team is None:
+        raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
+    return team, tenant.slug, (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
+
+
+def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[str, ...]:
+    """Koleksiyon kuralıyla aynı: yönetici bağlı koleksiyonların tamamını görür; üye kendi gruplarıyla."""
+    if not is_manager(actor):
+        return actor.groups
+    extra = (g for c in collections for g in c.allowed_groups)
+    return tuple(dict.fromkeys((*actor.groups, *extra)))

@@ -19,7 +19,8 @@ BACKEND = Path(__file__).resolve().parents[2]
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
-TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log"]
+TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
+                 "assistant_collections"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -141,6 +142,16 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                  "array_fill(0.1::real, ARRAY[1024])::vector)"),
             {"t": ids["tenant"], "c": ids["collection"], "d": ids["document"],
              "content": f"{slug} gizli sözleşme maddesi"},
+        )
+        ids["assistant"] = uuid.uuid4()
+        await s.execute(
+            text("INSERT INTO assistants (id, tenant_id, slug, name, definition) "
+                 "VALUES (:id, :t, 'dokuman', 'Doküman', '{}'::jsonb)"),
+            {"id": ids["assistant"], "t": ids["tenant"]},
+        )
+        await s.execute(
+            text("INSERT INTO assistant_collections (tenant_id, assistant_id, collection_id) VALUES (:t, :a, :c)"),
+            {"t": ids["tenant"], "a": ids["assistant"], "c": ids["collection"]},
         )
         await s.execute(
             text("INSERT INTO audit_log (tenant_id, user_id, actor_type, action) "

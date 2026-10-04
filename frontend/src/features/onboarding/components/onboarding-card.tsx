@@ -66,6 +66,11 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
             </Link>
           </Button>
         )}
+        {step.status === "todo" && step.id === "assistant" && (
+          <Button asChild size="sm" variant="outline">
+            <Link to="/asistanlar/katalog">Asistan seç</Link>
+          </Button>
+        )}
         {step.status === "todo" && step.id === "key" && (
           <Button asChild size="sm">
             <Link to="/anahtarlar" search={{ olustur: true }}>

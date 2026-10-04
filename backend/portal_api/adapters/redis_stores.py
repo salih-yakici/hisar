@@ -101,7 +101,9 @@ class RedisRateLimiter:
 
 class RedisChatKeyStore:
     """Portal sohbet anahtarı (docs/03): ham anahtar yalnızca burada, ömrü LiteLLM anahtarından kısa.
-    Son anahtar kimliği daha uzun tutulur: yenisi üretilince eskisi LiteLLM'den silinir."""
+    (kullanıcı, grup kümesi) başına ayrı anahtar — gruplar anahtar metadata'sında olduğu için yönetici
+    farklı gruplu koleksiyonlarda farklı anahtar kullanır. Son anahtar kimliği daha uzun tutulur:
+    yenisi üretilince eskisi LiteLLM'den silinir."""
 
     ID_TTL_S = 7 * 86400
 
@@ -109,16 +111,17 @@ class RedisChatKeyStore:
         self._redis = redis
 
     @staticmethod
-    def _keys(tenant_id, subject: str) -> tuple[str, str]:
-        base = f"chatkey:{tenant_id}:{_digest(subject)}"
+    def _keys(tenant_id, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
+        base = f"chatkey:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
         return base, f"{base}:id"
 
-    async def get(self, tenant_id, subject: str) -> str | None:
-        raw = await self._redis.get(self._keys(tenant_id, subject)[0])
+    async def get(self, tenant_id, subject: str, groups: tuple[str, ...]) -> str | None:
+        raw = await self._redis.get(self._keys(tenant_id, subject, groups)[0])
         return raw.decode() if isinstance(raw, bytes) else raw
 
-    async def put(self, tenant_id, subject: str, key_id: str, secret: str, ttl_s: int) -> str | None:
-        secret_key, id_key = self._keys(tenant_id, subject)
+    async def put(self, tenant_id, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
+                  ttl_s: int) -> str | None:
+        secret_key, id_key = self._keys(tenant_id, subject, groups)
         previous = await self._redis.get(id_key)
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.set(secret_key, secret, ex=ttl_s)
@@ -126,5 +129,5 @@ class RedisChatKeyStore:
             await pipe.execute()
         return previous.decode() if isinstance(previous, bytes) else previous
 
-    async def drop(self, tenant_id, subject: str) -> None:
-        await self._redis.delete(self._keys(tenant_id, subject)[0])
+    async def drop(self, tenant_id, subject: str, groups: tuple[str, ...]) -> None:
+        await self._redis.delete(self._keys(tenant_id, subject, groups)[0])
