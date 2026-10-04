@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
-from portal_api.api.assistants import chat_out
+from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import ChatOut, PlaygroundChatIn
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_chat_service
@@ -18,3 +19,12 @@ async def chat(body: PlaygroundChatIn, principal: Principal = Depends(current_pr
     result = await svc.ask_model(principal, ModelSettings(body.model, body.system_prompt, body.temperature),
                                  [ChatMessage(m.role, m.content) for m in body.messages])
     return chat_out(result)
+
+
+@router.post("/chat/stream", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
+async def chat_stream(body: PlaygroundChatIn, principal: Principal = Depends(current_principal),
+                      svc: ChatService = Depends(get_chat_service)):
+    """Akışlı düz model (SSE)."""
+    return await sse_response(await svc.stream_model(
+        principal, ModelSettings(body.model, body.system_prompt, body.temperature),
+        [ChatMessage(m.role, m.content) for m in body.messages]))

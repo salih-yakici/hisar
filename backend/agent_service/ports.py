@@ -25,6 +25,10 @@ class ModelGateway(Protocol):
         """Hata durumu akış BAŞLAMADAN yükselir."""
         ...
 
+    async def stream_chat(self, caller: CallerKey, body: dict) -> AsyncIterator[dict]:
+        """Ayrıştırılmış akış parçaları (chat.completion.chunk); akış ortası hata AppError."""
+        ...
+
 
 class TenantLimits(Protocol):
     async def get(self, tenant_id: UUID, limit: Limit) -> int:

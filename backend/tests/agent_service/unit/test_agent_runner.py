@@ -52,6 +52,21 @@ class ScriptedModel:
     async def open_stream(self, caller, body):  # pragma: no cover
         raise AssertionError
 
+    async def stream_chat(self, caller, body):
+        """Aynı betik, akış olarak: metin kelime kelime, araç çağrıları tek parça, sonda kullanım."""
+        self.calls.append((caller.key, body))
+        self.streamed = getattr(self, "streamed", 0) + 1
+        message = self.script.pop(0) if self.script else answer("son")
+
+        async def chunks():
+            for word in (message.get("content") or "").split(" "):
+                if word:
+                    yield {"choices": [{"index": 0, "delta": {"content": word + " "}}]}
+            for i, call in enumerate(message.get("tool_calls") or []):
+                yield {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": i, **call}]}}]}
+            yield {"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}
+        return chunks()
+
 
 class Limits:
     def __init__(self, **over):
@@ -191,14 +206,71 @@ async def test_unknown_assistant_and_last_message_must_be_user(bad):
     assert e.value.code in ("assistant_not_found", "validation_error")
 
 
-async def test_stream_sends_answer_and_metadata_as_sse():
-    out = await runner(ScriptedModel(answer("Merhaba"))).handle(CALLER, body(stream=True))
-    assert isinstance(out, Stream)
-    raw = b"".join([c async for c in out.chunks]).decode()
-    events = [json.loads(line[6:]) for line in raw.split("\n\n") if line.startswith("data: {")]
-    assert events[0]["choices"][0]["delta"]["content"] == "Merhaba"
-    assert events[-1]["choices"][0]["finish_reason"] == "stop" and "metadata" in events[-1]
-    assert raw.endswith("data: [DONE]\n\n")
+def _events(raw: bytes) -> list[dict]:
+    return [json.loads(line[6:]) for line in raw.decode().split("\n\n") if line.startswith("data: {")]
+
+
+async def test_stream_sends_tokens_steps_and_authoritative_answer():
+    gate = ConcurrencyGate()
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Yıllık izin on dört gündür [1]."))
+    r = AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), gate, Store())
+    out = await r.handle(CALLER, body(stream=True))
+    assert isinstance(out, Stream) and not gate.try_enter(TENANT, 1)          # akış sürerken kapı tutulur
+    raw = b"".join([c async for c in out.chunks])
+    events = _events(raw)
+    assert events[0]["choices"][0]["delta"] == {"role": "assistant"}
+    deltas = [e["choices"][0]["delta"]["content"] for e in events if e.get("choices") and
+              e["choices"][0]["delta"].get("content")]
+    assert len(deltas) > 3 and "".join(deltas).strip() == "Yıllık izin on dört gündür [1]."   # parça parça
+    steps = [e["hisar"] for e in events if "hisar" in e]
+    assert steps[0]["type"] == "step" and steps[0]["tool"] == "search_documents" and steps[0]["ok"]
+    final = events[-1]
+    assert final["choices"][0]["finish_reason"] == "stop" and final["metadata"]["answer"].startswith("Yıllık izin")
+    assert final["metadata"]["sources"][0]["filename"] == "izin.md" and final["usage"]["total_tokens"] == 30
+    assert raw.endswith(b"data: [DONE]\n\n") and gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
+
+
+async def test_ungrounded_text_is_not_streamed(monkeypatch):
+    """Kaynak koruması devreye girecekse model metni akmaz; yalnızca yetkili sabit cevap gelir."""
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani",
+                        replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False))
+    model = ScriptedModel(answer("Genel bilgiden uydurma bir cevap"))
+    library = Library()
+    library.visible_collections = lambda *a: _none()                          # erişilebilir koleksiyon yok
+    out = await runner(model, library=library).handle(CALLER, body(stream=True))
+    events = _events(b"".join([c async for c in out.chunks]))
+    assert not any(e.get("choices") and e["choices"][0]["delta"].get("content") for e in events)
+    assert events[-1]["metadata"]["answer"] == assistants.NO_COLLECTIONS_ANSWER
+
+
+async def _none():
+    return ()
+
+
+async def test_stream_off_by_platform_or_assistant_falls_back_to_single_chunk():
+    for r in (AgentRunner(ScriptedModel(answer("Merhaba")), Limits(), Search(), Library(), ConcurrencyGate(), Store(),
+                          streaming=False),
+              AgentRunner(ScriptedModel(answer("Merhaba")), Limits(), Search(), Library(), ConcurrencyGate(),
+                          Store(StoredAssistant("ik", "İK", replace(DEF, stream=False), ())))):
+        model = "assistant:ik" if r._store.items else "assistant:dokuman-asistani"
+        out = await r.handle(CALLER, body(stream=True, model=model))
+        events = _events(b"".join([c async for c in out.chunks]))
+        contents = [e["choices"][0]["delta"]["content"] for e in events if e["choices"][0]["delta"].get("content")]
+        assert len(contents) == 1 and contents[0] == events[-1]["metadata"].get("answer", contents[0])  # tek parça
+        assert getattr(r._models, "streamed", 0) == 0
+
+
+async def test_stream_error_becomes_error_chunk_and_releases_gate():
+    class Broken(ScriptedModel):
+        async def stream_chat(self, caller, body):
+            raise AppError("gateway_unavailable", 502, "kapalı")
+
+    gate = ConcurrencyGate()
+    out = await AgentRunner(Broken(), Limits(agent_concurrency=1), Search(), Library(), gate, Store()).handle(
+        CALLER, body(stream=True))
+    events = _events(b"".join([c async for c in out.chunks]))
+    assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı"}}
+    assert gate.try_enter(TENANT, 1)
 
 
 def test_calculator_dates_and_safety():

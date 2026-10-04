@@ -851,6 +851,7 @@ class FakeAssistantGateway:
         self._gateway = gateway
         self.calls: list[dict] = []
         self.down = False
+        self.fail_mid_stream = False
 
     async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         from hisar_core.errors import AppError
@@ -868,6 +869,20 @@ class FakeAssistantGateway:
             return ChatAnswer("Merhaba!", (), (), ChatUsage(12, 3))
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
                           (ChatStep("search_documents", {"query": "yıllık izin"}, True),), ChatUsage(900, 40))
+
+    async def stream(self, api_key, assistant, messages, metadata, system=None, temperature=None):
+        """Gerçek akış gibi: önce adım, sonra kelime kelime metin, sonda yetkili cevap."""
+        from portal_api.domain.chat import ChatDelta, ChatProgress, ChatStep
+        self.streams = getattr(self, "streams", 0) + 1
+        answer = await self.ask(api_key, assistant, messages, metadata, system, temperature)
+        if self.fail_mid_stream:
+            yield ChatDelta("Yarım ")
+            raise AppError("assistant_unavailable", 502, "kesildi")
+        for step in answer.steps:
+            yield ChatProgress(step)
+        for word in answer.answer.split(" "):
+            yield ChatDelta(word + " ")
+        yield answer
 
 
 class FakeUsageSource:

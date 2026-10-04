@@ -22,6 +22,9 @@ export interface ChatReply {
   duration_ms?: number
 }
 
+/** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */
+export type ChatProgress = { kind: "delta"; text: string } | { kind: "step"; step: ChatStepRef }
+
 export interface ChatMessageIn {
   role: "user" | "assistant"
   content: string

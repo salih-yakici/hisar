@@ -371,6 +371,7 @@ services:
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
       PUBLIC_API_URL: http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
+      CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
@@ -390,6 +391,7 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
     environment:
+      CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       RAG_SERVICE_URL: http://rag-service:8200           # ajan araçları (1.5)

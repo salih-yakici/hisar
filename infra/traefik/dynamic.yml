@@ -41,7 +41,7 @@ http:
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`)
         || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
-        || Path(`/api/playground/chat`)
+        || Path(`/api/playground/chat`) || Path(`/api/playground/chat/stream`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`)
         )
@@ -49,6 +49,15 @@ http:
       middlewares: [body-limit, strip-api]
       service: portal-api
       priority: 50
+    # Sohbet akışları (SSE): `buffering` yanıtı da tamponlar (ölçüldü: 128 parça tek seferde) → bu yollarda
+    # yok; gövde sınırı uygulamada (hisar_core.body_limit). Yalnızca .../chat/stream yolları; diğerleri yukarıda.
+    portal-api-stream:
+      rule: >-
+        Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/(assistants/[0-9a-f-]{36}|assistants/preview|playground|collections/[0-9a-f-]{36})/chat/stream$`)
+      entryPoints: [web]
+      middlewares: [strip-api]
+      service: portal-api
+      priority: 60
     # /api ile başlayan geri kalan her şey (segmentsiz /apimetrics dahil): backchannel-logout
     # (Y6, Keycloak iç ağdan gelir), /metrics, /docs, /openapi.json, bilinmeyen uçlar
     portal-api-closed:
@@ -69,7 +78,7 @@ http:
     agent-public:
       rule: Host(`{{ env "API_HOST" }}`) && Path(`/v1/chat/completions`)
       entryPoints: [web]
-      middlewares: [chat-body-limit]
+      # buffering yok: müşterinin stream: true yanıtı tamponlanırdı; gövde sınırı agent-service'te
       service: agent-service
       priority: 60
     # Gömme (ADR-020): müşteri arka ucu oturum açar (API anahtarı), iframe + widget + sohbet (opak belirteç).

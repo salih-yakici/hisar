@@ -2,7 +2,8 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
-import type { ChatMessageIn, ChatReply } from "@/lib/chat"
+import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat"
+import { streamChat } from "@/lib/chat-stream"
 import type {
   Assistant,
   AssistantCreateIn,
@@ -56,25 +57,40 @@ export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdat
 
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
 
-export const chatWithAssistant = (vars: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft }) =>
-  api.post<ChatReply>(`/assistants/${encodeURIComponent(vars.id)}/chat`, {
-    messages: vars.messages,
-    ...(vars.draft ? { draft: vars.draft } : {}),
-  })
+type Progress = { onProgress?: (p: ChatProgress) => void }
+
+/** `onProgress` verilirse akış ucu (cevap yazıldıkça); yoksa tek seferlik. */
+export const chatWithAssistant = ({
+  onProgress,
+  ...vars
+}: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft } & Progress) => {
+  const path = `/assistants/${encodeURIComponent(vars.id)}/chat`
+  const body = { messages: vars.messages, ...(vars.draft ? { draft: vars.draft } : {}) }
+  return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
+}
 
 /** Kaydedilmemiş asistanı dene (adım adım formun son adımı, oluşturmadan önce). */
-export const previewChat = (vars: { messages: ChatMessageIn[]; draft: AssistantDraft }) =>
-  api.post<ChatReply>("/assistants/preview/chat", vars)
+export const previewChat = ({
+  onProgress,
+  ...vars
+}: { messages: ChatMessageIn[]; draft: AssistantDraft } & Progress) =>
+  onProgress
+    ? streamChat("/assistants/preview/chat/stream", vars, onProgress)
+    : api.post<ChatReply>("/assistants/preview/chat", vars)
 
 export type PlaygroundModel = "strong" | "medium"
 
 /** Playground'da düz model: doküman ve araç yok (docs/03 › Playground). */
-export const playgroundChat = (body: {
+export const playgroundChat = ({
+  onProgress,
+  ...body
+}: {
   model: PlaygroundModel
   system_prompt?: string
   temperature: number
   messages: ChatMessageIn[]
-}) => api.post<ChatReply>("/playground/chat", body)
+} & Progress) =>
+  onProgress ? streamChat("/playground/chat/stream", body, onProgress) : api.post<ChatReply>("/playground/chat", body)
 
 export type EmbedSettings = components["schemas"]["EmbedSettingsOut"]
 

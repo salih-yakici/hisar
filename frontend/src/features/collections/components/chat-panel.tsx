@@ -15,7 +15,7 @@ export function ChatPanel({ collectionId, readyCount }: { collectionId: string; 
   return (
     <ChatConversation
       key={collectionId}
-      send={(messages) => ask.mutateAsync({ collectionId, messages })}
+      send={(messages, onProgress) => ask.mutateAsync({ collectionId, messages, onProgress })}
       intro="Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."
       examples={EXAMPLES}
     />

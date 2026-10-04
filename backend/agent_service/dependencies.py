@@ -56,7 +56,8 @@ def get_agent_runner(
     store: AssistantStore = Depends(get_assistant_store),
 ) -> AgentRunner:
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
-                       DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http))
+                       DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
+                       streaming=get_agent_settings().chat_streaming)
 
 
 def get_chat_service(

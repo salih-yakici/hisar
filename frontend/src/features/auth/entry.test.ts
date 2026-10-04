@@ -12,6 +12,7 @@ const me = (p: Partial<Me>): Me => ({
   tenant: null,
   role: null,
   signup: null,
+  features: { chat_streaming: true },
   ...p,
 })
 const signup = (status: NonNullable<Me["signup"]>["status"]) => ({ tenant_id: "t", slug: "acme", status })

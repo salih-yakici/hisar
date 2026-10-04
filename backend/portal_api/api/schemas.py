@@ -26,12 +26,17 @@ class SignupOut(BaseModel):
     status: TenantStatus
 
 
+class FeaturesOut(BaseModel):
+    chat_streaming: bool = True
+
+
 class MeOut(BaseModel):
     email: str
     email_verified: bool
     tenant: TenantOut | None
     role: Role | None
     signup: SignupOut | None
+    features: FeaturesOut = FeaturesOut()
 
 
 class TenantMeOut(TenantOut):
@@ -193,6 +198,7 @@ class DefinitionIO(BaseModel):
     max_tool_calls: int = Field(default=8, ge=1, le=8)
     skills: list[str] = Field(default_factory=list, max_length=6)
     mcp: list[str] = Field(default_factory=list, max_length=5)   # onaylı MCP bağlantılarının kısa adları
+    stream: bool = True                                           # cevap yazıldıkça aksın
 
 
 class SkillOut(BaseModel):

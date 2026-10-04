@@ -51,6 +51,21 @@ class ChatAnswer:
 
 
 @dataclass(frozen=True)
+class ChatDelta:
+    """Akışta cevabın yeni parçası (yazıldıkça)."""
+    text: str
+
+
+@dataclass(frozen=True)
+class ChatProgress:
+    """Akışta tamamlanan araç adımı (ör. dokümanlarda arama, bağlı sistem sorgusu)."""
+    step: ChatStep
+
+
+ChatEvent = ChatDelta | ChatProgress | ChatAnswer     # son olay her zaman ChatAnswer (yetkili cevap)
+
+
+@dataclass(frozen=True)
 class ModelSettings:
     """Playground'da düz model (docs/03 › Playground): doküman yok, araç yok."""
     model: str

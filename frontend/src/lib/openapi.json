@@ -844,6 +844,11 @@
             "title": "Skills",
             "type": "array"
           },
+          "stream": {
+            "default": true,
+            "title": "Stream",
+            "type": "boolean"
+          },
           "system_prompt": {
             "maxLength": 8000,
             "minLength": 1,
@@ -1232,6 +1237,17 @@
           "date"
         ],
         "title": "EvaluationOut",
+        "type": "object"
+      },
+      "FeaturesOut": {
+        "properties": {
+          "chat_streaming": {
+            "default": true,
+            "title": "Chat Streaming",
+            "type": "boolean"
+          }
+        },
+        "title": "FeaturesOut",
         "type": "object"
       },
       "GuardrailCustomRuleIO": {
@@ -1889,6 +1905,12 @@
           "email_verified": {
             "title": "Email Verified",
             "type": "boolean"
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeaturesOut",
+            "default": {
+              "chat_streaming": true
+            }
           },
           "role": {
             "anyOf": [
@@ -2846,6 +2868,41 @@
         "summary": "Preview Chat"
       }
     },
+    "/assistants/preview/chat/stream": {
+      "post": {
+        "description": "Akışlı deneme (SSE): delta / step / done / error olayları (docs/03 › Akış).",
+        "operationId": "preview_chat_stream_assistants_preview_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPreviewChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Chat Stream"
+      }
+    },
     "/assistants/{assistant_id}": {
       "delete": {
         "operationId": "delete_assistants__assistant_id__delete",
@@ -3013,6 +3070,53 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/assistants/{assistant_id}/chat/stream": {
+      "post": {
+        "description": "Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça.",
+        "operationId": "chat_stream_assistants__assistant_id__chat_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
       }
     },
     "/assistants/{assistant_id}/embed": {
@@ -3518,6 +3622,53 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/collections/{collection_id}/chat/stream": {
+      "post": {
+        "description": "Akışlı \"Asistana sor\" (SSE).",
+        "operationId": "chat_stream_collections__collection_id__chat_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
       }
     },
     "/collections/{collection_id}/documents": {
@@ -4174,6 +4325,41 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/playground/chat/stream": {
+      "post": {
+        "description": "Akışlı düz model (SSE).",
+        "operationId": "chat_stream_playground_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaygroundChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
       }
     },
     "/signup": {

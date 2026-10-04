@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import replace
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from hisar_core.assistants import DRAFT_SLUG, Definition
@@ -10,7 +11,8 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import clean_collection_ids
-from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatMessage, ModelSettings, clean_messages
+from portal_api.domain.chat import (PORTAL_ASSISTANT, ChatAnswer, ChatDelta, ChatEvent, ChatMessage, ModelSettings,
+                                    clean_messages)
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
 
@@ -20,32 +22,90 @@ CHAT_KEY_TTL_S = 3600            # LiteLLM anahtarının ömrü
 CHAT_KEY_CACHE_S = 3300          # Redis'te bundan önce düşer: süresi dolmak üzere anahtar kullanılmaz
 
 
+@dataclass(frozen=True)
+class _Call:
+    """Doğrulanmış tek sohbet çağrısı: tek seferlik ya da akışlı gönderilir."""
+    actor: Principal
+    team: str
+    slug: str
+    per_minute: int
+    groups: tuple[str, ...]
+    model: str
+    messages: list[ChatMessage]
+    metadata: dict = field(default_factory=dict)
+    system: str | None = None
+    temperature: float | None = None
+    stream: bool = True           # asistan başına `stream` (düz modelde hep açık); platform anahtarı ayrıca
+
+    def extra(self) -> dict:
+        return {"system": self.system, "temperature": self.temperature} \
+            if self.system is not None or self.temperature is not None else {}
+
+
 class ChatService:
-    """Portal sohbeti (docs/03): koleksiyonda "Asistana sor" ve asistan test sohbeti.
-    Harcama kiracıya (ADR-009): kiracı takımında kısa ömürlü portal sohbet anahtarı."""
+    """Portal sohbeti (docs/03): koleksiyonda "Asistana sor", asistan denemesi, playground.
+    Harcama kiracıya (ADR-009): kiracı takımında kısa ömürlü portal sohbet anahtarı.
+    Her yöntemin `stream_*` eşi cevabı yazıldıkça iletir; doğrulama ve sınırlar akış başlamadan uygulanır."""
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
-                 key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None) -> None:
+                 key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None,
+                 streaming: bool = True) -> None:
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self._store, self._limiter = key_store, limiter
         self._skills = known_skills
+        self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
 
+    # --- tek seferlik ---------------------------------------------------------------------------------
     async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> ChatAnswer:
         """Koleksiyonda yerleşik doküman asistanı (1.5)."""
+        return await self._send(await self._collection_call(actor, collection_id, messages))
+
+    async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                            draft: tuple[Definition, list[UUID]] | None = None) -> ChatAnswer:
+        """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
+        owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder."""
+        return await self._send(await self._assistant_call(actor, assistant_id, messages, draft))
+
+    async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                          messages: list[ChatMessage]) -> ChatAnswer:
+        """Henüz kaydedilmemiş asistan (adım adım formun "Dene" adımı): yalnızca owner/admin."""
+        return await self._send(await self._preview_call(actor, definition, collection_ids, messages))
+
+    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
+        """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
+        göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
+        return await self._send(await self._model_call(actor, settings, messages))
+
+    # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
+    async def stream(self, actor: Principal, collection_id: UUID,
+                     messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+        return await self._open(await self._collection_call(actor, collection_id, messages))
+
+    async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                               draft: tuple[Definition, list[UUID]] | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(await self._assistant_call(actor, assistant_id, messages, draft))
+
+    async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                             messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+        return await self._open(await self._preview_call(actor, definition, collection_ids, messages))
+
+    async def stream_model(self, actor: Principal, settings: ModelSettings,
+                           messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+        return await self._open(await self._model_call(actor, settings, messages))
+
+    # --- çağrı planları -------------------------------------------------------------------------------
+    async def _collection_call(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> _Call:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             collection = await uow.collections.get(collection_id)
             if collection is None or not can_view(actor, collection):
                 raise AppError("not_found", 404, "Koleksiyon bulunamadı")
             team, slug, per_minute = await _tenant_context(uow)
-        groups = search_groups(actor, collection)
-        return await self._send(actor, team, slug, per_minute, groups, PORTAL_ASSISTANT, messages,
-                                {"collection_ids": [str(collection.id)]})
+        return _Call(actor, team, slug, per_minute, search_groups(actor, collection), PORTAL_ASSISTANT, messages,
+                     {"collection_ids": [str(collection.id)]})
 
-    async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                            draft: tuple[Definition, list[UUID]] | None = None) -> ChatAnswer:
-        """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
-        owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder."""
+    async def _assistant_call(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                              draft: tuple[Definition, list[UUID]] | None) -> _Call:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
@@ -56,73 +116,110 @@ class ChatService:
             if draft is not None:
                 actor.require_role(Role.OWNER, Role.ADMIN)
                 definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
-                                                              await _approved_mcp(uow))
+                                                await _approved_mcp(uow))
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
         groups = _assistant_groups(actor, collections)
         if definition is None:
-            return await self._send(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages, {})
+            return _Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages,
+                         stream=assistant.definition.stream)
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
-        return await self._send(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata)
+        return _Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,
+                     stream=definition.stream)
 
-    async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
-                          messages: list[ChatMessage]) -> ChatAnswer:
-        """Henüz kaydedilmemiş asistan (adım adım formun "Dene" adımı): yalnızca owner/admin."""
+    async def _preview_call(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                            messages: list[ChatMessage]) -> _Call:
         actor.require_role(Role.OWNER, Role.ADMIN)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
-                                                              await _approved_mcp(uow))
+                                              await _approved_mcp(uow))
             ids = clean_collection_ids(collection_ids)
             collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
-        return await self._send(actor, team, slug, per_minute, _assistant_groups(actor, collections),
-                                f"assistant:{DRAFT_SLUG}", messages, metadata)
+        return _Call(actor, team, slug, per_minute, _assistant_groups(actor, collections),
+                     f"assistant:{DRAFT_SLUG}", messages, metadata, stream=definition.stream)
 
-    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
-        """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
-        göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
+    async def _model_call(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> _Call:
         settings = settings.validated()
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)
-        return await self._send(actor, team, slug, per_minute, (), settings.model, messages, {},
-                                system=settings.system_prompt, temperature=settings.temperature)
+        return _Call(actor, team, slug, per_minute, (), settings.model, messages, {},
+                     system=settings.system_prompt, temperature=settings.temperature)
 
-    async def _send(self, actor: Principal, team: str, slug: str, per_minute: int, groups: tuple[str, ...],
-                    model: str, messages: list[ChatMessage], metadata: dict,
-                    system: str | None = None, temperature: float | None = None) -> ChatAnswer:
-        if not await self._limiter.hit(f"agent:{actor.tenant_id}", per_minute, 60):
-            raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+    # --- gönderim -------------------------------------------------------------------------------------
+    async def _send(self, call: _Call) -> ChatAnswer:
+        await self._admit(call)
         started = time.monotonic()
-        extra = {"system": system, "temperature": temperature} if system is not None or temperature is not None else {}
-        key = await self._key(actor, team, slug, groups)
+        key = await self._key(call)
         try:
-            answer = await self._assistants.ask(key, model, messages, metadata, **extra)
+            answer = await self._assistants.ask(key, call.model, call.messages, call.metadata, **call.extra())
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-            await self._store.drop(actor.tenant_id, actor.subject, groups)
-            key = await self._key(actor, team, slug, groups)
-            answer = await self._assistants.ask(key, model, messages, metadata, **extra)
+            await self._store.drop(call.actor.tenant_id, call.actor.subject, call.groups)
+            answer = await self._assistants.ask(await self._key(call), call.model, call.messages, call.metadata,
+                                                **call.extra())
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
-    async def _key(self, actor: Principal, team: str, slug: str, groups: tuple[str, ...]) -> str:
+    async def _open(self, call: _Call) -> AsyncIterator[ChatEvent]:
+        """Akış kapalıysa (platform ya da asistan) tek seferlik cevap tek parça olarak gelir — arayüz aynı."""
+        if not (self._streaming and call.stream):
+            answer = await self._send(call)
+            return _single(answer)
+        await self._admit(call)
+        return self._relay(call, await self._key(call))
+
+    async def _relay(self, call: _Call, key: str) -> AsyncIterator[ChatEvent]:
+        started, emitted = time.monotonic(), False
+        try:
+            async for event in self._assistants.stream(key, call.model, call.messages, call.metadata, **call.extra()):
+                emitted = True
+                yield _timed(event, started)
+            return
+        except AppError as exc:
+            if exc.code != "invalid_api_key" or emitted:
+                raise
+        await self._store.drop(call.actor.tenant_id, call.actor.subject, call.groups)
+        async for event in self._assistants.stream(await self._key(call), call.model, call.messages, call.metadata,
+                                                   **call.extra()):
+            yield _timed(event, started)
+
+    async def _admit(self, call: _Call) -> None:
+        if not await self._limiter.hit(f"agent:{call.actor.tenant_id}", call.per_minute, 60):
+            raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+
+    async def _key(self, call: _Call) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
-        cached = await self._store.get(actor.tenant_id, actor.subject, groups)
+        actor = call.actor
+        cached = await self._store.get(actor.tenant_id, actor.subject, call.groups)
         if cached:
             return cached
-        key_id, secret = await self._keys.create_chat_key(team, actor.tenant_id, slug, groups, CHAT_KEY_TTL_S)
-        previous = await self._store.put(actor.tenant_id, actor.subject, groups, key_id, secret, CHAT_KEY_CACHE_S)
+        key_id, secret = await self._keys.create_chat_key(call.team, actor.tenant_id, call.slug, call.groups,
+                                                          CHAT_KEY_TTL_S)
+        previous = await self._store.put(actor.tenant_id, actor.subject, call.groups, key_id, secret, CHAT_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
                 await self._keys.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
             except AppError:
                 log.warning("chat_key.cleanup_deferred")
         return secret
+
+
+async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
+    if answer.answer:
+        yield ChatDelta(answer.answer)
+    yield answer
+
+
+def _timed(event: ChatEvent, started: float) -> ChatEvent:
+    if isinstance(event, ChatAnswer):
+        return replace(event, duration_ms=round((time.monotonic() - started) * 1000))
+    return event
 
 
 async def _tenant_context(uow) -> tuple[str, str, int]:

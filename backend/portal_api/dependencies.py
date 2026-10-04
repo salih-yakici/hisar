@@ -225,7 +225,13 @@ def get_chat_service(
     key_store: ChatKeyStore = Depends(get_chat_key_store),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
-    return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills))
+    return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills),
+                       streaming=get_portal_settings().chat_streaming)
+
+
+def get_features() -> dict[str, bool]:
+    """Arayüzün bilmesi gereken platform anahtarları (/auth/me)."""
+    return {"chat_streaming": get_portal_settings().chat_streaming}
 
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:

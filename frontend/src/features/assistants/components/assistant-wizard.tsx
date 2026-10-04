@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, PlugIcon, SparklesIcon } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
+import type { ChatProgress } from "@/lib/chat"
 
 import { ChatConversation } from "@/components/shared/chat-conversation"
 import { CodeBlock } from "@/components/shared/code-block"
@@ -45,6 +46,7 @@ function fromTemplate(t: Template): Partial<WizardValues> {
     tools: d.tools,
     skills: d.skills ?? [],
     mcp: [],
+    stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
     output_format: d.output_format ?? "markdown",
@@ -62,6 +64,7 @@ function fromAssistant(a: Assistant): WizardValues {
     tools: d.tools,
     skills: d.skills ?? [],
     mcp: d.mcp ?? [],
+    stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
     output_format: d.output_format ?? "markdown",
@@ -77,6 +80,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     tools: v.tools,
     skills: v.skills,
     mcp: v.mcp,
+    stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
   }
@@ -129,6 +133,7 @@ function WizardBody({
         tools: [],
         skills: [],
         mcp: [],
+        stream: true,
         model: "strong",
         temperature: 0.2,
         output_format: "markdown",
@@ -554,6 +559,18 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
           <span>Tutarlı — doküman sorularında önerilen</span>
           <span>Yaratıcı</span>
         </div>
+        <Controller
+          control={form.control}
+          name="stream"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title="Cevabı yazıldıkça göster (akış)"
+              body="Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
+            />
+          )}
+        />
       </div>
       <FormField
         id="wz-prompt"
@@ -616,10 +633,13 @@ function StepTry({
     definition: definitionOf(values, assistant?.definition),
     collection_ids: values.collection_ids,
   }
-  const send = (messages: Parameters<typeof chat.mutateAsync>[0]["messages"]) =>
+  const send = (
+    messages: Parameters<typeof chat.mutateAsync>[0]["messages"],
+    onProgress?: (p: ChatProgress) => void
+  ) =>
     assistant
-      ? chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined })
-      : preview.mutateAsync({ messages, draft })
+      ? chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined, onProgress })
+      : preview.mutateAsync({ messages, draft, onProgress })
   return (
     <>
       <StepHead

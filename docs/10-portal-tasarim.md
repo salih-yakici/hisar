@@ -192,6 +192,12 @@ Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (p
 kutusu. Araçlar penceresi: okuma araçları seçilebilir, yazma araçları kilitli ve gerekçeli. Asistan formunun
 ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; cevap adımlarında "Bağlı sistemi sorguladı".
 
+### Akış (ADR-022)
+Tüm sohbet bileşenleri (koleksiyon, asistan formu, playground) akış ucunu kullanır: önce son adım ("Dokümanlarda
+aradı…", "Bağlı sistemi sorguladı…"), metin gelmeye başlayınca imleçli "Asistan yazıyor…" balonu, `done` ile
+kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış adımında
+"Cevabı yazıldıkça göster (akış)" anahtarı.
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

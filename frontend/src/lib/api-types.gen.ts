@@ -97,6 +97,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/preview/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Chat Stream
+         * @description Akışlı deneme (SSE): delta / step / done / error olayları (docs/03 › Akış).
+         */
+        post: operations["preview_chat_stream_assistants_preview_chat_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}": {
         parameters: {
             query?: never;
@@ -127,6 +147,26 @@ export interface paths {
         put?: never;
         /** Chat */
         post: operations["chat_assistants__assistant_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça.
+         */
+        post: operations["chat_stream_assistants__assistant_id__chat_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -317,6 +357,26 @@ export interface paths {
         put?: never;
         /** Chat */
         post: operations["chat_collections__collection_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{collection_id}/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Akışlı "Asistana sor" (SSE).
+         */
+        post: operations["chat_stream_collections__collection_id__chat_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -545,6 +605,26 @@ export interface paths {
          * @description Düz model (docs/03 › Playground): asistan denemesi `POST /assistants/{id}/chat` ile.
          */
         post: operations["chat_playground_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/playground/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Akışlı düz model (SSE).
+         */
+        post: operations["chat_stream_playground_chat_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -955,6 +1035,11 @@ export interface components {
             output_format: "markdown" | "text";
             /** Skills */
             skills?: string[];
+            /**
+             * Stream
+             * @default true
+             */
+            stream: boolean;
             /** System Prompt */
             system_prompt: string;
             /**
@@ -1101,6 +1186,14 @@ export interface components {
             passed: number;
             /** Total */
             total: number;
+        };
+        /** FeaturesOut */
+        FeaturesOut: {
+            /**
+             * Chat Streaming
+             * @default true
+             */
+            chat_streaming: boolean;
         };
         /** GuardrailCustomRuleIO */
         GuardrailCustomRuleIO: {
@@ -1347,6 +1440,12 @@ export interface components {
             email: string;
             /** Email Verified */
             email_verified: boolean;
+            /**
+             * @default {
+             *       "chat_streaming": true
+             *     }
+             */
+            features: components["schemas"]["FeaturesOut"];
             role: components["schemas"]["Role"] | null;
             signup: components["schemas"]["SignupOut"] | null;
             tenant: components["schemas"]["TenantOut"] | null;
@@ -1799,6 +1898,39 @@ export interface operations {
             };
         };
     };
+    preview_chat_stream_assistants_preview_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantPreviewChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_assistants__assistant_id__get: {
         parameters: {
             query?: never;
@@ -1916,6 +2048,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_assistants__assistant_id__chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2308,6 +2475,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_collections__collection_id__chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2818,6 +3020,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_playground_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

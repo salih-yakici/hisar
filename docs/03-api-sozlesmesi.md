@@ -204,6 +204,24 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
 | `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
+### Akış (ADR-022)
+
+Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collections/{id}/chat/stream`,
+`/assistants/{id}/chat/stream`, `/assistants/preview/chat/stream`, `/playground/chat/stream` — gövde aynı,
+yanıt `text/event-stream`:
+
+```
+data: {"type": "step", "tool": "search_documents", "ok": true, "arguments": {...}}
+data: {"type": "delta", "text": "Yıllık izin "}
+data: {"type": "done", "answer": "...", "sources": [...], "steps": [...], "usage": {...}, "duration_ms": 0}
+data: {"type": "error", "code": "assistant_unavailable", "message": "..."}      ← yalnızca akış ortasında
+```
+
+`done.answer` yetkili cevaptır (atıf onarımı / kaynak koruması sonrası). Akış öncesi hatalar normal HTTP hata
+yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
+`GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada
+`metadata.answer`, araç adımları `hisar` alanında); asistanın `stream` ayarı kapalıysa tek parça.
+
 ### Playground (1.10.5)
 
 ```
@@ -372,6 +390,7 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
 | `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
 | `mcp_already_reviewed` | 409 | Operatör: bağlantı zaten değerlendirilmiş |
+| `payload_too_large` | 413 | Akışlı uçta istek gövdesi sınırı (`stream_max_body_bytes`) aşıldı |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |

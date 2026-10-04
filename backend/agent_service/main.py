@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.api import chat, health  # noqa: E402
 from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
+from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core import errors, metrics  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from hisar_core.config import docs_urls  # noqa: E402
@@ -48,6 +49,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     app = FastAPI(title="Hisar agent-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
     errors.install(app, "agent-service", settings.metrics_port)
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)   # Traefik tamponlamadan (akış)
     app.include_router(health.router)
     app.include_router(chat.router)
     return app

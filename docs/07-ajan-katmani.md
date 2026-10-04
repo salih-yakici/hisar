@@ -117,6 +117,12 @@ Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli a
 mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
 Sayı `mcp_tools_per_assistant` ile sınırlı; bağlı sisteme ulaşılamazsa asistan araçsız sürer.
 
+## Akış (ADR-022)
+
+`stream: true` + platform ve asistan ayarı açıkken her model turu akışla çağrılır; metin parçaları anında
+iletilir, araç adımları `hisar` uzantısında. Dayanak yoksa (kaynak koruması devreye girecekse) metin akıtılmaz.
+Son parçada `metadata.answer` yetkili cevaptır. Ayar kapalıysa önceki gibi tek parça.
+
 ## Sınırlar
 
 - Asistan başına 5-6 araç. Fazlası model seçiminde hata oranını artırır.

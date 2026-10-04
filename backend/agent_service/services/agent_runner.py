@@ -24,6 +24,7 @@ from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
+from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import (AssistantStore, DocumentLibrary, DocumentSearch, McpDirectory, McpTools, ModelGateway,
                                  TenantLimits)
 from hisar_core.assistants import DRAFT_SLUG, Definition
@@ -60,10 +61,11 @@ class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
                  skills: dict | None = None, mcp_directory: McpDirectory | None = None,
-                 mcp_tools: McpTools | None = None) -> None:
+                 mcp_tools: McpTools | None = None, streaming: bool = True) -> None:
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._store, self._skills = store, skills or {}
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
+        self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -76,6 +78,9 @@ class AgentRunner:
         tenant = caller.tenant_id
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             raise AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
+        if body.get("stream") and self._streaming and assistant.stream:
+            # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally)
+            return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens")))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"))
         finally:
@@ -118,8 +123,56 @@ class AgentRunner:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
+    async def _stream_events(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
+                             collections: tuple[uuid.UUID, ...], max_tokens: int | None) -> AsyncIterator[bytes]:
+        """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
+        `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
+        queue: asyncio.Queue = asyncio.Queue()
+        model = f"{ASSISTANT_PREFIX}{assistant.slug}"
+        base = {"id": f"chatcmpl-hisar-{uuid.uuid4().hex}", "object": "chat.completion.chunk",
+                "created": int(time.time()), "model": model}
+
+        async def work() -> None:
+            try:
+                await queue.put(("done", await self.run(caller, assistant, messages, collections, max_tokens,
+                                                        sink=queue.put)))
+            except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
+                await queue.put(("error", exc))
+
+        def sse(payload: dict) -> bytes:
+            return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
+
+        task = asyncio.create_task(work())
+        try:
+            yield sse(base | {"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]})
+            while True:
+                item = await queue.get()
+                if isinstance(item, tuple):
+                    kind, value = item
+                    if kind == "done":
+                        final = _completion(model, value)
+                        yield sse(base | {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                                          "usage": final["usage"],
+                                          "metadata": final["metadata"] | {"answer": value.answer}})
+                    else:
+                        code, message = (value.code, value.message) if isinstance(value, AppError) else \
+                            ("internal_error", "Beklenmeyen hata")
+                        if not isinstance(value, AppError):
+                            log.exception("agent.stream_failed", exc_info=value)
+                        yield sse({"error": {"code": code, "message": message}})
+                    break
+                if item["type"] == "delta":
+                    yield sse(base | {"choices": [{"index": 0, "delta": {"content": item["text"]}, "finish_reason": None}]})
+                else:
+                    yield sse(base | {"choices": [{"index": 0, "delta": {}, "finish_reason": None}], "hisar": item})
+            yield b"data: [DONE]\n\n"
+        finally:
+            if not task.done():
+                task.cancel()                            # istemci koptu: model turu yarıda bırakılır
+            self._gate.leave(caller.tenant_id)
+
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
-                  collections: tuple[uuid.UUID, ...], max_tokens: int | None) -> AgentResult:
+                  collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None) -> AgentResult:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -137,11 +190,26 @@ class AgentRunner:
             body["metadata"] = {"tags": [f"t:{tenant}:assistant:{assistant.slug}"]}
             if with_tools:
                 body["tools"] = toolbox.schemas()
-            response = await self._models.complete(caller, body)
-            for k, v in (response.get("usage") or {}).items():
+            if sink is None:
+                response = await self._models.complete(caller, body)
+                usage, message = response.get("usage") or {}, response["choices"][0]["message"]
+            else:
+                acc = ChunkAccumulator()
+                async for chunk in await self._models.stream_chat(caller, body):
+                    text = acc.feed(chunk)
+                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
+                    if text and grounded():
+                        await sink({"type": "delta", "text": text})
+                usage, message = acc.usage, acc.message()
+            for k, v in usage.items():
                 if k in result.usage and isinstance(v, int):
                     result.usage[k] += v
-            return response["choices"][0]["message"]
+            return message
+
+        def grounded() -> bool:
+            return not assistant.require_sources or bool(toolbox.sources) or any(
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
+                for step in result.steps)
 
         async def model_node(state: _State) -> dict:
             message = await call_model(state, with_tools=state["turns"] < max_turns)
@@ -166,6 +234,8 @@ class AgentRunner:
                     output, ok = f"Araç başarısız: {exc.message}", False
                 step = toolbox.step_name(name)
                 result.steps.append(Step(step, _public_args(args), ok))
+                if sink is not None:
+                    await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args)})
                 # Araç adı ve sonucu loglanır, içerik ve girdi loglanmaz (kural 4)
                 log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
                 replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
@@ -176,6 +246,9 @@ class AgentRunner:
 
         if assistant.prefetch_search and "search_documents" in assistant.tools:
             messages = await self._prefetch(toolbox, result, messages, timeout_s)
+            if sink is not None:
+                last = result.steps[-1]
+                await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
 
         graph = StateGraph(_State)
         graph.add_node("model", model_node)

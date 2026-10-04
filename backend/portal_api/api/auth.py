@@ -5,9 +5,9 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from portal_api.config import get_portal_settings
 from hisar_core.errors import AppError
-from portal_api.api.schemas import LogoutOut, MeOut, SignupOut, TenantOut
+from portal_api.api.schemas import LogoutOut, FeaturesOut, MeOut, SignupOut, TenantOut
 from portal_api.api.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
-from portal_api.dependencies import get_auth_service, get_me_service
+from portal_api.dependencies import get_auth_service, get_features, get_me_service
 from portal_api.domain.session import SessionData
 from portal_api.services.auth_service import AuthService, LoginStart
 from portal_api.services.me_service import MeService
@@ -85,7 +85,8 @@ async def backchannel_logout(request: Request, auth: AuthService = Depends(get_a
 
 
 @router.get("/me", response_model=MeOut)
-async def me(session: SessionData = Depends(current_session), svc: MeService = Depends(get_me_service)):
+async def me(session: SessionData = Depends(current_session), svc: MeService = Depends(get_me_service),
+             features: dict[str, bool] = Depends(get_features)):
     view = await svc.describe(session)
     return MeOut(
         email=view.email,
@@ -94,4 +95,5 @@ async def me(session: SessionData = Depends(current_session), svc: MeService = D
         role=view.role,
         signup=SignupOut(tenant_id=view.signup.tenant_id, slug=view.signup.slug, status=view.signup.status)
         if view.signup else None,
+        features=FeaturesOut(**features),
     )

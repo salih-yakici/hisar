@@ -17,6 +17,10 @@ class AgentSettings(CoreSettings):
     rag_service_token: str | None = None
     # Skill yönergeleri (catalog/skills/*.yaml, 1.10.4); konteynerde salt okunur bağlanır
     catalog_dir: Path = INFRA_DIR.parent / "catalog"
+    # Platform anahtarı: asistan cevapları yazıldıkça aksın mı (asistan başına `stream` ile birlikte)
+    chat_streaming: bool = True
+    # İstek gövdesi üst sınırı: Traefik buffering yanıtı da tamponladığı için sınır uygulamada (akış)
+    max_body_bytes: int = 10_485_760
 
 
 @lru_cache

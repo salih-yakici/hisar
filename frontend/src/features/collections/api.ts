@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
+import type { ChatProgress } from "@/lib/chat"
+import { streamChat } from "@/lib/chat-stream"
 import type {
   Collection,
   CollectionCreateIn,
@@ -52,5 +54,17 @@ export const deleteDocument = (id: string) => api.delete<void>(`/documents/${enc
 export const searchCollection = ({ collectionId, query }: { collectionId: string; query: string }) =>
   api.post<SearchResult>(`/collections/${encodeURIComponent(collectionId)}/search`, { query })
 
-export const askAssistant = ({ collectionId, messages }: { collectionId: string; messages: ChatIn["messages"] }) =>
-  api.post<ChatOut>(`/collections/${encodeURIComponent(collectionId)}/chat`, { messages })
+export const askAssistant = ({
+  collectionId,
+  messages,
+  onProgress,
+}: {
+  collectionId: string
+  messages: ChatIn["messages"]
+  onProgress?: (p: ChatProgress) => void
+}) => {
+  const path = `/collections/${encodeURIComponent(collectionId)}/chat`
+  return onProgress
+    ? (streamChat(`${path}/stream`, { messages }, onProgress) as Promise<ChatOut>)
+    : api.post<ChatOut>(path, { messages })
+}

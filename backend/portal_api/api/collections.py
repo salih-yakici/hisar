@@ -1,10 +1,12 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (ChatIn, ChatOut, ChatSourceOut, ChatStepOut, CollectionCreateIn, CollectionOut, CollectionUpdateIn, SearchChunkOut, SearchIn,
                                     SearchOut)
+from portal_api.api.chat_io import sse_response
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_chat_service, get_collections_service, get_search_service
 from portal_api.domain.collection import Collection
@@ -70,3 +72,12 @@ async def chat(collection_id: UUID, body: ChatIn, principal: Principal = Depends
                                heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
         steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
     )
+
+
+@router.post("/{collection_id}/chat/stream", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}}})
+async def chat_stream(collection_id: UUID, body: ChatIn, principal: Principal = Depends(current_principal),
+                      svc: ChatService = Depends(get_chat_service)):
+    """Akışlı "Asistana sor" (SSE)."""
+    return await sse_response(await svc.stream(principal, collection_id,
+                                               [ChatMessage(m.role, m.content) for m in body.messages]))

@@ -15,6 +15,7 @@ from hisar_core.assistants import load_catalog, load_skills
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from hisar_core.limits import Limit, load_defaults
+from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.log import configure_logging
 from portal_api.api import (api_keys, assistants, auth, collections, documents, embed, guardrails, health, mcp,
                             overview, playground, signup, tenants, usage, users)
@@ -56,6 +57,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
                   **docs_urls(settings.expose_api_docs))
     errors.install(app, "portal-api", settings.metrics_port)
+    # Akışlı uçlar Traefik'te tamponsuz (buffering yanıtı da tutar): gövde sınırı burada
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
+                       applies=lambda path: path.endswith("/stream"))
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(signup.router)

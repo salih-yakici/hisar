@@ -23,7 +23,7 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import type { ChatMessageIn } from "@/lib/chat"
+import type { ChatMessageIn, ChatProgress } from "@/lib/chat"
 import { PUBLIC_API_URL } from "@/lib/config"
 import type { PlaygroundModel } from "../api"
 import {
@@ -143,8 +143,8 @@ function AssistantPlayground({
     temperature !== saved.temperature ||
     collectionIds.length !== assistant.collection_ids.length
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
-  const send = (messages: ChatMessageIn[]) =>
-    chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined })
+  const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
+    chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined, onProgress })
   const examples = catalog.data?.find((t) => t.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const reset = () => {
@@ -267,8 +267,8 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
   const [temperature, setTemperature] = useState(0.7)
   const [system, setSystem] = useState("")
   const chat = usePlaygroundChat()
-  const send = (messages: ChatMessageIn[]) =>
-    chat.mutateAsync({ model, temperature, messages, ...(system.trim() ? { system_prompt: system } : {}) })
+  const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
+    chat.mutateAsync({ model, temperature, messages, onProgress, ...(system.trim() ? { system_prompt: system } : {}) })
   return (
     <PlaygroundLayout
       settings={

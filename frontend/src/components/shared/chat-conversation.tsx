@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { citedNumbers, parseAnswer, type Inline } from "@/lib/answer-format"
-import { replyMeta, type ChatMessageIn, type ChatReply, type ChatSourceRef, type ChatStepRef } from "@/lib/chat"
+import {
+  replyMeta,
+  type ChatMessageIn,
+  type ChatProgress,
+  type ChatReply,
+  type ChatSourceRef,
+  type ChatStepRef,
+} from "@/lib/chat"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
@@ -26,7 +33,8 @@ export function ChatConversation({
   pendingLabel = "Asistan dokümanlarda arıyor…",
   showMeta = false,
 }: {
-  send: (messages: ChatMessageIn[]) => Promise<ChatReply>
+  /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
+  send: (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) => Promise<ChatReply>
   intro: string
   examples?: readonly string[]
   label?: string
@@ -37,6 +45,7 @@ export function ChatConversation({
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
+  const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
   const [error, setError] = useState<unknown>(null)
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
@@ -48,8 +57,16 @@ export function ChatConversation({
   async function run(history: Turn[]) {
     setPending(true)
     setError(null)
+    setLive({ text: "", steps: [] })
+    const onProgress = (p: ChatProgress) =>
+      setLive((cur) =>
+        p.kind === "delta" ? { ...cur, text: cur.text + p.text } : { ...cur, steps: [...cur.steps, p.step] }
+      )
     try {
-      const result = await send(history.slice(-HISTORY_MAX).map((t) => ({ role: t.role, content: t.content })))
+      const result = await send(
+        history.slice(-HISTORY_MAX).map((t) => ({ role: t.role, content: t.content })),
+        onProgress
+      )
       setTurns([...history, { role: "assistant", content: result.answer, result }])
     } catch (e) {
       setError(e)
@@ -115,10 +132,18 @@ export function ChatConversation({
             )
           )}
           {pending && (
-            <li className="flex flex-col gap-2" role="status" aria-live="polite">
-              <span className="text-[13px] text-muted-foreground">{pendingLabel}</span>
-              <Skeleton className="h-4 w-3/4 rounded-sm" />
-              <Skeleton className="h-4 w-1/2 rounded-sm" />
+            <li className="flex flex-col gap-2">
+              {live.text ? (
+                <StreamingAnswer text={live.text} />
+              ) : (
+                <div role="status" aria-live="polite" className="flex flex-col gap-2">
+                  <span className="text-[13px] text-muted-foreground">
+                    {live.steps.length ? stepLabel(live.steps[live.steps.length - 1]) + "…" : pendingLabel}
+                  </span>
+                  <Skeleton className="h-4 w-3/4 rounded-sm" />
+                  <Skeleton className="h-4 w-1/2 rounded-sm" />
+                </div>
+              )}
             </li>
           )}
         </ol>
@@ -163,6 +188,22 @@ export function ChatConversation({
         </div>
       </form>
     </section>
+  )
+}
+
+/** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
+function StreamingAnswer({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border bg-card p-4" aria-busy="true">
+      <span className="text-[13px] text-muted-foreground">Asistan yazıyor…</span>
+      <p className="text-sm leading-relaxed break-words whitespace-pre-line">
+        {text}
+        <span
+          aria-hidden
+          className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary/70 align-text-bottom motion-reduce:animate-none"
+        />
+      </p>
+    </div>
   )
 }
 

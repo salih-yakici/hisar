@@ -3,6 +3,7 @@
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
 """
+import json
 import re
 from collections.abc import AsyncIterator
 from uuid import UUID
@@ -73,6 +74,11 @@ class LiteLLMGateway:
             _raise_for_status(r)
         return _relay(r)
 
+    async def stream_chat(self, caller: CallerKey, body: dict) -> AsyncIterator[dict]:
+        """Model akışı ayrıştırılmış parçalar olarak (ajan döngüsü metni yazıldıkça iletir)."""
+        stream = await self.open_stream(caller, {**body, "stream": True, "stream_options": {"include_usage": True}})
+        return _chunks(stream)
+
     def _chat_request(self, caller: CallerKey, body: dict) -> httpx.Request:
         return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
 
@@ -106,6 +112,31 @@ async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
             yield chunk
     finally:
         await r.aclose()
+
+
+async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
+    """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
+    buffer = b""
+    async for raw in stream:
+        buffer += raw
+        while b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
+            line = line.strip()
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                return
+            try:
+                chunk = json.loads(data)
+            except ValueError:
+                continue
+            if isinstance(chunk, dict) and chunk.get("error"):
+                message = str((chunk["error"] or {}).get("message", "")) if isinstance(chunk["error"], dict) else ""
+                if message.startswith("Content blocked"):
+                    raise AppError("content_blocked", 400, "İleti kurumun koruma kuralına takıldı")
+                raise AppError("gateway_rejected", 502, "Model akışı yarıda kesildi")
+            yield chunk
 
 
 def _auth(key: str) -> dict[str, str]:

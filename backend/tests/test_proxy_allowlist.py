@@ -62,3 +62,18 @@ def test_prefixes_end_with_slash():
     """PathPrefix(`/api/users`) /api/usersX ile de eşleşir (segmentsiz önek atlatması)."""
     _, prefixes = _allow_rules()
     assert all(p.endswith("/") for p in prefixes), prefixes
+
+
+def test_stream_router_matches_only_chat_stream_paths():
+    """Tamponsuz akış yönlendiricisi (portal-api-stream) yalnızca .../chat/stream yollarını almalı."""
+    text = DYNAMIC.read_text()
+    block = text[text.index("    portal-api-stream:\n"): text.index("    portal-api-closed:")]
+    pattern = re.compile(re.search(r"PathRegexp\(`([^`]+)`\)", block).group(1))
+    uid = "8f0e2c1a-1b2c-4d5e-8f90-123456789abc"
+    for ok in (f"/api/assistants/{uid}/chat/stream", "/api/assistants/preview/chat/stream",
+               "/api/playground/chat/stream", f"/api/collections/{uid}/chat/stream"):
+        assert pattern.match(ok), ok
+    for bad in ("/api/metrics", f"/api/assistants/{uid}/chat", "/api/assistants/x/chat/stream",
+                "/api/documents/x/chat/stream", f"/api/assistants/{uid}/chat/stream/../../metrics", "/api/auth/me"):
+        assert not pattern.match(bad), bad
+    assert "buffering" not in block and "chat-body-limit" not in block

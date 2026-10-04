@@ -21,7 +21,7 @@ test("playground: düz modelle sohbet → süre/token → kod örneği", async (
   const input = page.getByRole("textbox", { name: "Modeli dene" })
   await input.fill("Merhaba, bugün nasılsın?")
   await input.press("Enter")
-  await expect(page.getByText("Model yazıyor…")).toBeVisible()
+  // Akış: metin yazıldıkça gelir (bekleme etiketi çok kısa görünebilir); sonda ölçü satırı
   const answer = page.getByRole("list", { name: "Sohbet" }).getByText(/çıktı token/)
   await expect(answer).toBeVisible({ timeout: 120_000 })
   await expectNoHorizontalScroll(page)

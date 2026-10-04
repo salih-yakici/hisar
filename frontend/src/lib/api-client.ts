@@ -108,3 +108,64 @@ export function apiUpload<T>(
     xhr.send(form)
   })
 }
+
+/** Akış olayları (portal-api SSE, docs/03 › Akış). Son olay `done` (yetkili cevap) ya da `error`. */
+export type StreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "step"; tool: string; ok: boolean; arguments: Record<string, unknown> }
+  | ({ type: "done" } & Record<string, unknown>)
+  | { type: "error"; code: string; message: string }
+
+/**
+ * POST + SSE: olaylar geldikçe `onEvent`; `done` gövdesini döner. Akış başlamadan hata → ApiError (aynı
+ * eşleme); akış ortasındaki `error` olayı → ApiError(502, kod).
+ */
+export async function apiStream<T>(
+  path: string,
+  body: unknown,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal
+): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { Accept: "text/event-stream", "Content-Type": "application/json", "X-Hisar-CSRF": "1" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === "AbortError") throw cause
+    throw new ApiError(0, "network_error", null)
+  }
+  if (!response.ok || !response.body) {
+    const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
+    const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
+    throw new ApiError(
+      response.status,
+      payload?.error?.code ?? fallback,
+      payload?.error?.request_id ?? response.headers.get("x-request-id"),
+      payload?.error?.details ?? []
+    )
+  }
+  const requestId = response.headers.get("x-request-id")
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ""
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    let cut: number
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut)
+      buffer = buffer.slice(cut + 2)
+      if (!block.startsWith("data: ")) continue
+      const event = JSON.parse(block.slice(6)) as StreamEvent
+      if (event.type === "error") throw new ApiError(502, event.code, requestId)
+      onEvent(event)
+      if (event.type === "done") return event as unknown as T // `type` alanı ChatOut'ta yok sayılır
+    }
+  }
+  throw new ApiError(502, "assistant_unavailable", requestId)
+}

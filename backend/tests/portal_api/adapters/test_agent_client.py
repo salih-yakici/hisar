@@ -70,3 +70,55 @@ async def test_plain_model_sends_system_and_temperature_and_reads_usage():
 async def test_missing_or_bad_usage_is_none():
     handler = lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "x"}}], "usage": "?"})  # noqa: E731
     assert (await _client(handler).ask("sk", "strong", MSGS, {})).usage is None
+
+
+def _sse(*payloads):
+    return "".join(f"data: {json.dumps(p, ensure_ascii=False)}\n\n" for p in payloads) + "data: [DONE]\n\n"
+
+
+async def test_stream_parses_steps_deltas_and_authoritative_answer():
+    from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatProgress
+    seen = {}
+
+    def handler(request):
+        seen.update(body=json.loads(request.content))
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=_sse(
+            {"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+            {"choices": [{"index": 0, "delta": {}}], "hisar": {"type": "step", "tool": "search_documents", "ok": True,
+                                                               "arguments": {"query": "izin"}}},
+            {"choices": [{"index": 0, "delta": {"content": "On dört "}}]},
+            {"choices": [{"index": 0, "delta": {"content": "gün [Madde 2]"}}]},
+            {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+             "metadata": {"answer": "On dört gün [1]", "steps": [], "sources": [
+                 {"n": 1, "document_id": str(D), "filename": "a.pdf", "heading_path": [], "page_from": None}]}}))
+
+    events = [e async for e in _client(handler).stream("sk", "assistant:ik", MSGS, {})]
+    assert seen["body"]["stream"] is True and seen["body"]["stream_options"] == {"include_usage": True}
+    assert isinstance(events[0], ChatProgress) and events[0].step.tool == "search_documents"
+    assert [e.text for e in events if isinstance(e, ChatDelta)] == ["On dört ", "gün [Madde 2]"]
+    final = events[-1]
+    assert isinstance(final, ChatAnswer) and final.answer == "On dört gün [1]"    # yetkili cevap (atıf onarımı)
+    assert final.sources[0].document_id == D and final.usage.completion_tokens == 3
+
+
+async def test_stream_plain_model_without_metadata_uses_collected_text():
+    handler = lambda r: httpx.Response(200, text=_sse(  # noqa: E731
+        {"choices": [{"index": 0, "delta": {"content": "Mer"}}]}, {"choices": [{"index": 0, "delta": {"content": "haba"}}]},
+        {"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 2}}))
+    events = [e async for e in _client(handler).stream("sk", "strong", MSGS, {}, system="Kısa", temperature=0.5)]
+    assert events[-1].answer == "Merhaba" and events[-1].usage.prompt_tokens == 2
+
+
+@pytest.mark.parametrize("status,payload,code", [
+    (401, None, "invalid_api_key"), (429, None, "agent_busy"),
+    (200, {"error": {"code": "content_blocked", "message": "koruma"}}, "content_blocked"),
+    (200, {"error": {"code": "gateway_unavailable", "message": "x"}}, "assistant_unavailable")])
+async def test_stream_errors(status, payload, code):
+    def handler(request):
+        if status != 200:
+            return httpx.Response(status, json={"error": {"code": "agent_busy" if status == 429 else "x"}})
+        return httpx.Response(200, text=_sse({"choices": [{"index": 0, "delta": {"content": "a"}}]}, payload))
+
+    with pytest.raises(AppError) as e:
+        [ev async for ev in _client(handler).stream("sk", "assistant:x", MSGS, {})]
+    assert e.value.code == code

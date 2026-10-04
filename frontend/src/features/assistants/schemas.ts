@@ -31,6 +31,7 @@ export const wizardSchema = z.object({
   tools: z.array(z.string()).max(6, "En fazla 6 araç."),
   skills: z.array(z.string()).max(6, "En fazla 6 skill."),
   mcp: z.array(z.string()).max(5, "En fazla 5 bağlı sistem."),
+  stream: z.boolean(),
   model: z.enum(["strong", "medium"]),
   temperature: z.number().min(0).max(1),
   output_format: z.enum(["markdown", "text"]),
@@ -42,7 +43,7 @@ export const WIZARD_STEPS = [
   { id: "temel", label: "Temel", fields: ["template_slug", "name", "description"] },
   { id: "bilgi", label: "Bilgi tabanı", fields: ["collection_ids"] },
   { id: "yetenek", label: "Yetenekler", fields: ["tools", "skills", "mcp"] },
-  { id: "davranis", label: "Davranış", fields: ["model", "temperature", "output_format", "system_prompt"] },
+  { id: "davranis", label: "Davranış", fields: ["model", "temperature", "output_format", "system_prompt", "stream"] },
   { id: "koruma", label: "Koruma", fields: [] },
   { id: "dene", label: "Dene ve yayınla", fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]

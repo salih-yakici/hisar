@@ -1,12 +1,14 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from fastapi.responses import StreamingResponse
 
 from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantPreviewChatIn,
                                     AssistantUpdateIn, ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut, DefinitionIO, EvaluationOut,
                                     SkillOut, TemplateOut)
+from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_assistants_service, get_chat_service
 from portal_api.domain.assistant import Assistant, is_verified
@@ -20,24 +22,15 @@ router = APIRouter()
 def _definition_out(d: Definition) -> DefinitionIO:
     return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
-                        max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp))
+                        max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
+                        stream=d.stream)
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
     return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
-                      tuple(d.skills), tuple(d.mcp))
+                      tuple(d.skills), tuple(d.mcp), d.stream)
 
 
-def chat_out(result) -> ChatOut:
-    return ChatOut(
-        answer=result.answer,
-        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
-                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
-        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
-        usage=ChatUsageOut(prompt_tokens=result.usage.prompt_tokens,
-                           completion_tokens=result.usage.completion_tokens) if result.usage else None,
-        duration_ms=result.duration_ms,
-    )
 
 
 def _template_out(t: Template) -> TemplateOut:
@@ -76,6 +69,16 @@ async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depe
     result = await svc.ask_preview(principal, _definition_in(body.draft.definition), body.draft.collection_ids,
                                    [ChatMessage(m.role, m.content) for m in body.messages])
     return chat_out(result)
+
+
+@router.post("/assistants/preview/chat/stream", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}}})
+async def preview_chat_stream(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
+                              svc: ChatService = Depends(get_chat_service)):
+    """Akışlı deneme (SSE): delta / step / done / error olayları (docs/03 › Akış)."""
+    return await sse_response(await svc.stream_preview(principal, _definition_in(body.draft.definition),
+                                                       body.draft.collection_ids,
+                                                       [ChatMessage(m.role, m.content) for m in body.messages]))
 
 
 @router.get("/assistants", response_model=list[AssistantOut])
@@ -120,3 +123,13 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
     return chat_out(result)
+
+
+@router.post("/assistants/{assistant_id}/chat/stream", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}}})
+async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
+                      svc: ChatService = Depends(get_chat_service)):
+    """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
+    draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    return await sse_response(await svc.stream_assistant(principal, assistant_id,
+                                                         [ChatMessage(m.role, m.content) for m in body.messages], draft))

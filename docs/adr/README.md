@@ -676,3 +676,27 @@ Kurumun VPN arkasındaki iç adresleri şimdilik bağlanamaz (genel HTTPS gereki
 aralıklar sonra. OAuth'lu bulut MCP'leri ve "bizim barındırdığımız" tek tık MCP sunucuları ertelendi.
 Küçük yerel model (7B) araç seçiminde zayıf; 14B aracı doğru çağırıyor (ölçüldü).
 
+## ADR-022 — Sohbet akışı: gerçek token akışı, tamponsuz yönlendirme, gövde sınırı uygulamada
+
+**Sorun.** Yerel donanımda güçlü model cevabı onlarca saniye sürüyor; cevabın tamamı bitene kadar boş
+ekran kabul edilemez. Ölçüm: Traefik'in `buffering` ara katmanı yanıtı da tamponluyordu — müşterinin
+`stream: true` isteğinde 128 parça tek seferde, en sonda geliyordu; asistan akışı ise zaten tek parçaydı.
+
+**Karar.**
+1. **agent-service gerçek akış:** araç turları önceki gibi; her model turu akışla çağrılır, metin parçaları
+   anında iletilir. Kaynaklı cevap koruması devreye girecekse (dayanak yok) model metni **akıtılmaz**, yalnızca
+   sabit cevap gelir. Son parçada `metadata.answer` **yetkili cevaptır** (atıf onarımı sonrası); araç adımları
+   `hisar` uzantısında (`{"type": "step"}`) — OpenAI SDK'ları bilinmeyen alanı yok sayar. Eşzamanlılık kapısı
+   akış bitince bırakılır; istemci koparsa model turu iptal edilir.
+2. **portal-api SSE:** `.../chat/stream` uçları (`delta`, `step`, `done` = ChatOut, `error`). İlk olay yanıt
+   başlamadan beklenir: doğrulama, dakikalık sınır ve açılış hataları normal HTTP hatası olur.
+3. **Yapılandırma:** platform anahtarı `CHAT_STREAMING` (portal-api + agent-service, varsayılan açık) ve
+   asistan başına `definition.stream` (varsayılan açık, asistan formunun Davranış adımı). Kapalıysa aynı uçlar
+   tek parça döner — arayüz ve API sözleşmesi değişmez. Arayüz her zaman akış ucunu çağırır.
+4. **Tamponsuz yönlendirme:** `agent-public` ve yeni `portal-api-stream` (yalnızca `.../chat/stream`
+   düzenli ifadesi) yönlendiricilerinde `buffering` yok; gövde üst sınırı uygulamada (`hisar_core.body_limit`,
+   saf ASGI: Content-Length varsa okumadan, yoksa okurken sayarak 413). Diğer portal yolları değişmedi.
+
+**Sınır.** Akış, atıf onarımı gibi metni sonradan değiştiren adımları canlı yansıtamaz; arayüz `done` ile
+gelen yetkili cevabı gösterir. Gömülü pencere (ADR-020) henüz tek parça.
+

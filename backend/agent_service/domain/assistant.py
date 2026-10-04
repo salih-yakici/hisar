@@ -24,6 +24,7 @@ class AssistantDefinition:
     # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
     require_sources: bool = True
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
+    stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -33,7 +34,8 @@ class AssistantDefinition:
         return cls(slug=slug, name=name, model=d.model, system_prompt=compose_system_prompt(d, skills or {}),
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
-                   prefetch_search="search_documents" in d.tools, require_sources=True, mcp=d.mcp)
+                   prefetch_search="search_documents" in d.tools, require_sources=True, mcp=d.mcp,
+                   stream=d.stream)
 
 
 NO_COLLECTIONS_ANSWER = (

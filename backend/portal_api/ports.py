@@ -1,7 +1,7 @@
 """portal-api'nin dış dünyaya bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from datetime import date, datetime
 from contextlib import AbstractAsyncContextManager
 from typing import Any, BinaryIO
@@ -13,7 +13,7 @@ from hisar_core.assistants import Definition
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document
-from portal_api.domain.chat import ChatAnswer, ChatMessage
+from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.mcp import McpConnection, McpTool
@@ -306,6 +306,11 @@ class AssistantGateway(Protocol):
                   system: str | None = None, temperature: float | None = None) -> ChatAnswer:
         """`assistant`: `assistant:<slug>` ya da düz model takma adı (playground; `system`/`temperature`
         yalnızca onda). Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
+        ...
+
+    def stream(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
+               system: str | None = None, temperature: float | None = None) -> AsyncIterator[ChatEvent]:
+        """Akış: ChatDelta / ChatProgress olayları, sonda ChatAnswer. Hatalar `ask` ile aynı AppError'lar."""
         ...
 
 

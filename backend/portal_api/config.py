@@ -48,6 +48,11 @@ class PortalSettings(CoreSettings):
     embed_messages_per_minute: int = 20
     embed_sessions_per_minute: int = 120
 
+    # Asistan cevapları yazıldıkça aksın mı (platform anahtarı; asistan başına `stream` ile birlikte)
+    chat_streaming: bool = True
+    # Akışlı uçlarda istek gövdesi üst sınırı (Traefik buffering yanıtı da tamponladığı için uygulamada)
+    stream_max_body_bytes: int = 10_485_760
+
     # MCP (ADR-021): yalnızca geliştirmede, vekilin izin verdiği demo sunucu adları (virgülle)
     mcp_dev_hosts: str = ""
 

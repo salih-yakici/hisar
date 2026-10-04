@@ -41,6 +41,7 @@ class Definition:
     max_tool_calls: int = MAX_TOOL_CALLS
     skills: tuple[str, ...] = ()          # catalog/skills/*.yaml — talimata eklenen hazır yönerge paketleri
     mcp: tuple[str, ...] = ()             # kiracının onaylı MCP bağlantılarının kısa adları (ADR-021)
+    stream: bool = True                   # cevap yazıldıkça akar (platform CHAT_STREAMING kapalıysa etkisiz)
 
     def to_dict(self) -> dict:
         return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp)}
@@ -51,7 +52,8 @@ class Definition:
                    tools=tuple(d.get("tools") or ()), temperature=float(d.get("temperature", 0.2)),
                    output_format=str(d.get("output_format", "markdown")),
                    max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
-                   skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()))
+                   skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()),
+                   stream=bool(d.get("stream", True)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
@@ -84,7 +86,7 @@ class Definition:
         if known_mcp is not None and (unknown_mcp := [m for m in mcp if m not in known_mcp]):
             raise AppError("validation_error", 422, f"Onaylı olmayan MCP bağlantısı: {', '.join(unknown_mcp)}")
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls, skills, mcp)
+                          self.max_tool_calls, skills, mcp, bool(self.stream))
 
 
 @dataclass(frozen=True)
