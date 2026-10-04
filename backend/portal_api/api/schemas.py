@@ -185,6 +185,12 @@ class DefinitionIO(BaseModel):
     max_tool_calls: int = Field(default=8, ge=1, le=8)
 
 
+class EvaluationOut(BaseModel):
+    passed: int
+    total: int
+    date: str
+
+
 class TemplateOut(BaseModel):
     slug: str
     version: int
@@ -193,6 +199,7 @@ class TemplateOut(BaseModel):
     document_types: list[str]
     example_questions: list[str]
     verified: bool
+    evaluation: EvaluationOut | None
     definition: DefinitionIO
 
 

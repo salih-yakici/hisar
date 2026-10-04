@@ -889,6 +889,29 @@
         "title": "DocumentUploadOut",
         "type": "object"
       },
+      "EvaluationOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passed",
+          "total",
+          "date"
+        ],
+        "title": "EvaluationOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1141,6 +1164,16 @@
             "title": "Document Types",
             "type": "array"
           },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "example_questions": {
             "items": {
               "type": "string"
@@ -1173,6 +1206,7 @@
           "document_types",
           "example_questions",
           "verified",
+          "evaluation",
           "definition"
         ],
         "title": "TemplateOut",

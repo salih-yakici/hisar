@@ -22,6 +22,7 @@ from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS
                                             NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition)
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
+from agent_service.domain.citations import repair_citations
 from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch, ModelGateway, TenantLimits
 from hisar_core.assistants import DRAFT_SLUG, Definition
 from agent_service.services.toolbox import Toolbox, ToolError
@@ -174,8 +175,8 @@ class AgentRunner:
         graph.add_edge("tools", "model")
         final = await graph.compile().ainvoke({"messages": messages, "turns": 0, "answer": None},
                                               config={"recursion_limit": 2 * max_turns + 4})
-        result.answer = final["answer"] or ""
         result.sources = toolbox.sources
+        result.answer = repair_citations(final["answer"] or "", result.sources)
         if assistant.require_sources and not result.sources and not any(
                 step.ok and step.tool in GROUNDED_WITHOUT_SOURCES for step in result.steps):
             # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez

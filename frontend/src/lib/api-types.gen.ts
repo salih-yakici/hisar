@@ -687,6 +687,15 @@ export interface components {
             /** Unchanged */
             unchanged: boolean;
         };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Date */
+            date: string;
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -772,6 +781,7 @@ export interface components {
             description: string;
             /** Document Types */
             document_types: string[];
+            evaluation: components["schemas"]["EvaluationOut"] | null;
             /** Example Questions */
             example_questions: string[];
             /** Name */

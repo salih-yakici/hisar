@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Response
 from hisar_core.assistants import Definition, Template
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantUpdateIn, ChatOut,
-                                    ChatSourceOut, ChatStepOut, DefinitionIO, TemplateOut)
+                                    ChatSourceOut, ChatStepOut, DefinitionIO, EvaluationOut, TemplateOut)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_assistants_service, get_chat_service
 from portal_api.domain.assistant import Assistant, is_verified
@@ -29,7 +29,9 @@ def _definition_in(d: DefinitionIO) -> Definition:
 def _template_out(t: Template) -> TemplateOut:
     return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
                        document_types=list(t.document_types), example_questions=list(t.example_questions),
-                       verified=t.verified, definition=_definition_out(t.definition))
+                       verified=t.verified, definition=_definition_out(t.definition),
+                       evaluation=EvaluationOut(passed=t.evaluation.passed, total=t.evaluation.total,
+                                                date=t.evaluation.date) if t.evaluation else None)
 
 
 def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:

@@ -69,6 +69,16 @@ class Definition:
 
 
 @dataclass(frozen=True)
+class Evaluation:
+    """Son değerlendirme özeti (evals/reports/<tarih>-<slug>.md). Rozet buna dayanır (docs/07)."""
+
+    passed: int
+    total: int
+    date: str
+    report: str
+
+
+@dataclass(frozen=True)
 class Template:
     slug: str
     version: int
@@ -78,6 +88,7 @@ class Template:
     document_types: tuple[str, ...] = ()
     example_questions: tuple[str, ...] = ()
     verified: bool = False
+    evaluation: Evaluation | None = None
 
 
 def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
@@ -97,10 +108,17 @@ def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
         name, description = str(raw.get("name", "")).strip(), str(raw.get("description", "")).strip()
         if not name or not description:
             raise RuntimeError(f"{path.name}: name ve description zorunlu")
+        evaluation = None
+        if raw.get("evaluation"):
+            e = raw["evaluation"]
+            evaluation = Evaluation(int(e["passed"]), int(e["total"]), str(e["date"]), str(e["report"]))
+        if raw.get("verified") and (evaluation is None or evaluation.total < 40):
+            # docs/07: değerlendirme seti (en az 40 senaryo) olmadan şablon doğrulanmış sayılmaz
+            raise RuntimeError(f"{path.name}: verified için en az 40 senaryoluk evaluation gerekli")
         templates[slug] = Template(
             slug=slug, version=int(raw.get("version", 1)), name=name, description=description,
             definition=definition, document_types=tuple(map(str, raw.get("document_types") or ())),
             example_questions=tuple(map(str, raw.get("example_questions") or ())),
-            verified=bool(raw.get("verified", False)),
+            verified=bool(raw.get("verified", False)), evaluation=evaluation,
         )
     return templates

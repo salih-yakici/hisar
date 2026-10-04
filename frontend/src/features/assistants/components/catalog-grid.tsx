@@ -3,6 +3,7 @@ import { useState } from "react"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
+import { formatDate } from "@/lib/format"
 import { TOOLS } from "../tools"
 import { useCatalog } from "../hooks/use-assistants"
 import type { Template } from "../types"
@@ -40,6 +41,11 @@ export function CatalogGrid({ canManage }: { canManage: boolean }) {
               </ul>
             )}
             <p className="text-xs text-muted-foreground">Araçlar: {t.definition.tools.map(toolLabel).join(", ")}</p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {t.evaluation
+                ? `Değerlendirme: ${t.evaluation.passed}/${t.evaluation.total} senaryo · ${formatDate(t.evaluation.date)}`
+                : "Henüz değerlendirme setinden geçmedi."}
+            </p>
             <div className="mt-auto pt-1">
               {canManage ? (
                 <Button onClick={() => setChosen(t)} aria-label={`${t.name} şablonunu kullan`}>

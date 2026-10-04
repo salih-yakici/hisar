@@ -1,0 +1,41 @@
+"""Katalog yükleyici: hatalı şablon servisi başlatmaz; doğrulanmış rozet değerlendirme ister (docs/07)."""
+from pathlib import Path
+
+import pytest
+
+from hisar_core.assistants import load_catalog
+
+CATALOG = Path(__file__).resolve().parents[3] / "catalog"
+
+BASE = """slug: {slug}
+version: 1
+name: Deneme
+description: Deneme şablonu
+model: strong
+tools: [search_documents]
+system_prompt: Kısa cevap ver.
+"""
+
+
+def test_repository_catalog_is_valid():
+    assert {"genel-dokuman", "ik-politika", "sozlesme-inceleme"} <= set(load_catalog(CATALOG, 6))
+
+
+@pytest.mark.parametrize("extra,message", [
+    ("verified: true\n", "evaluation"),
+    ("verified: true\nevaluation: {passed: 9, total: 10, date: '2026-10-04', report: x}\n", "evaluation"),
+    ("tools: [rm]\n", "Bilinmeyen araç"),
+])
+def test_invalid_templates_stop_startup(tmp_path, extra, message):
+    text = BASE.format(slug="deneme")
+    if extra.startswith("tools"):
+        text = text.replace("tools: [search_documents]\n", "")
+    (tmp_path / "deneme.yaml").write_text(text + extra, encoding="utf-8")
+    with pytest.raises(RuntimeError, match=message):
+        load_catalog(tmp_path, 6)
+
+
+def test_slug_must_match_filename(tmp_path):
+    (tmp_path / "baska.yaml").write_text(BASE.format(slug="deneme"), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="slug"):
+        load_catalog(tmp_path, 6)
