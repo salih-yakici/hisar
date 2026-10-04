@@ -302,6 +302,23 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak.
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
 
+### MCP bağlantıları (1.10.8, ADR-021)
+
+```
+GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url}]
+GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
+POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key, secret?}  → 201 (status: pending)
+GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
+PUT    /mcp/connections/{id}/tools {tools[]}   → yalnızca read_only araçlar (`mcp_write_tool_blocked`)
+DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra LiteLLM sunucusu)
+```
+
+- Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
+  sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
+- Onay operatörde (`make mcp-approve id=…`); onaysız bağlantının araçları okunmaz (`mcp_not_approved`).
+  Kurum başına `mcp_connections_per_tenant` (`mcp_connection_limit_reached`).
+- Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`).
+
 ### Kullanım, servis durumu, etkinlik (1.10.2, ADR-018)
 
 ```
@@ -346,6 +363,15 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
 | `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
 | `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
+| `mcp_url_not_public` | 422 | MCP adresi https/genel değil ya da iç adrese çözülüyor |
+| `mcp_url_unresolvable` | 422 | MCP alan adı çözülemedi |
+| `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |
+| `mcp_connection_exists` | 409 | Kurumda aynı kısa adlı bağlantı var |
+| `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
+| `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç açılmak istendi (kural 5) |
+| `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
+| `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
+| `mcp_already_reviewed` | 409 | Operatör: bağlantı zaten değerlendirilmiş |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |

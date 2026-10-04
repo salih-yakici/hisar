@@ -16,7 +16,7 @@ interface Action {
   title: string
   body: string
   icon: LucideIcon
-  to?: "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/playground"
+  to?: "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/playground" | "/mcp"
   soon?: boolean
 }
 
@@ -41,7 +41,7 @@ const ACTIONS: Action[] = [
   },
   { title: "Playground", body: "Asistanını ya da modeli dene, kodunu al.", icon: FlaskConicalIcon, to: "/playground" },
   { title: "API anahtarı", body: "OpenAI uyumlu API ile uygulamandan çağır.", icon: KeyRoundIcon, to: "/anahtarlar" },
-  { title: "MCP bağlantıları", body: "Kendi sistemlerini asistanlara bağla.", icon: PlugIcon, soon: true },
+  { title: "MCP bağlantıları", body: "Kendi sistemlerini asistanlara bağla.", icon: PlugIcon, to: "/mcp" },
 ]
 
 /** Hızlı erişim kutuları (panel): platformun servislerine kısa yollar. */

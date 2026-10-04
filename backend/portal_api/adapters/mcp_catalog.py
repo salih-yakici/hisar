@@ -1,0 +1,26 @@
+"""MCP marketplace kartları dosyadan (catalog/mcp/catalog.yaml): açılışta doğrulanır."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from portal_api.domain.mcp import CatalogServer
+
+
+def load_mcp_catalog(path: Path) -> dict[str, CatalogServer]:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    out: dict[str, CatalogServer] = {}
+    for s in raw["servers"]:
+        server = CatalogServer(
+            slug=s["slug"], name=s["name"], vendor=s["vendor"], category=s["category"], hosting=s["hosting"],
+            data_leaves=bool(s["data_leaves"]), connectable=bool(s["connectable"]), auth=s["auth"],
+            description=" ".join(str(s["description"]).split()), url=s.get("url"), dev_only=bool(s.get("dev_only")))
+        if server.hosting not in ("kurum-ici", "bulut") or server.auth not in ("none", "bearer", "api_key", "oauth"):
+            raise ValueError(f"mcp kataloğu: geçersiz kart {server.slug}")
+        if server.hosting == "bulut" and not server.data_leaves:
+            raise ValueError(f"mcp kataloğu: bulut kartı veri dışarı çıkar diye işaretli olmalı ({server.slug})")
+        if server.slug in out:
+            raise ValueError(f"mcp kataloğu: aynı slug iki kez ({server.slug})")
+        out[server.slug] = server
+    return out

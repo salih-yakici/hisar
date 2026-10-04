@@ -184,6 +184,14 @@ vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan 
 Üye salt okunur görür, önizleme yok. Asistan formunun ⑤ Koruma adımı kurum kurallarının özetini gösterir
 (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar.
 
+### MCP (1.10.8)
+`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Marketplace** (kurum içi / bulut grupları, "Özel MCP
+sunucusu ekle" kutusu, bulut kartlarında "veri dışarı çıkar" uyarısı, OAuth'lular "Yakında") ve
+**Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar; Araçlar,
+Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı), bulutta açık onay
+kutusu. Araçlar penceresi: okuma araçları seçilebilir, yazma araçları kilitli ve gerekçeli. Asistan formunun
+③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; cevap adımlarında "Bağlı sistemi sorguladı".
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

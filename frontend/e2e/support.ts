@@ -64,6 +64,18 @@ export function approveTenant(slug: string) {
   })
 }
 
+/** Operatör MCP onayı — gerçek CLI (make mcp-approve, ADR-021). */
+export function approveMcp(connectionId: string) {
+  execFileSync(
+    "uv",
+    ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", "mcp-approve", connectionId],
+    {
+      stdio: "pipe",
+      timeout: 90_000,
+    }
+  )
+}
+
 /**
  * Koşunun kiracısını emekliye ayır: etkinse askıya al, bekliyorsa reddet. Askıdaki kiracı
  * `active_tenants` (pilot kapasitesi, global 3) sayısına girmez; aksi halde her koşu bir yer

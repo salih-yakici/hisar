@@ -17,6 +17,7 @@ import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
 import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
+import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
@@ -62,6 +63,11 @@ const AppKorumaRoute = AppKorumaRouteImport.update({
 const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
   id: '/kullanicilar',
   path: '/kullanicilar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMcpRoute = AppMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/analitik': typeof AppAnalitikRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/analitik': typeof AppAnalitikRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/': typeof AppIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/_app/analitik': typeof AppAnalitikRoute
   '/_app/koruma': typeof AppKorumaRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
+  '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/_app/': typeof AppIndexRoute
   '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/analitik'
     | '/koruma'
     | '/kullanicilar'
+    | '/mcp'
     | '/playground'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/analitik'
     | '/koruma'
     | '/kullanicilar'
+    | '/mcp'
     | '/playground'
     | '/'
     | '/asistanlar/$assistantId'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/_app/analitik'
     | '/_app/koruma'
     | '/_app/kullanicilar'
+    | '/_app/mcp'
     | '/_app/playground'
     | '/_app/'
     | '/_app/asistanlar/$assistantId'
@@ -268,6 +280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKullanicilarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/mcp': {
+      id: '/_app/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof AppMcpRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/playground': {
       id: '/_app/playground'
       path: '/playground'
@@ -325,6 +344,7 @@ interface AppRouteChildren {
   AppAnalitikRoute: typeof AppAnalitikRoute
   AppKorumaRoute: typeof AppKorumaRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
+  AppMcpRoute: typeof AppMcpRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
@@ -340,6 +360,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalitikRoute: AppAnalitikRoute,
   AppKorumaRoute: AppKorumaRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
+  AppMcpRoute: AppMcpRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppIndexRoute: AppIndexRoute,
   AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,

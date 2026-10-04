@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-assistant proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-assistant proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -86,6 +86,15 @@ limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=
 	cd ../backend && uv run python -m scripts.limits set $(t) $(k) $(v) --reason "$(r)"
 limit-reset: ## Kiracı kısıtını varsayılana döndür (make limit-reset t=<id> k=<anahtar> r="<gerekçe>")
 	cd ../backend && uv run python -m scripts.limits reset $(t) $(k) --reason "$(r)"
+
+mcp-pending: ## Onay bekleyen MCP bağlantıları (ADR-021)
+	cd ../backend && uv run python -m portal_api.cli mcp-pending
+
+mcp-approve: ## MCP bağlantısını onayla: make mcp-approve id=<bağlantı-id>
+	cd ../backend && uv run python -m portal_api.cli mcp-approve $(id)
+
+mcp-reject: ## MCP bağlantısını reddet: make mcp-reject id=<bağlantı-id> r="<gerekçe>"
+	cd ../backend && uv run python -m portal_api.cli mcp-reject $(id) --reason "$(r)"
 
 tenant-pending: ## Onay bekleyen başvurular
 	cd ../backend && uv run python -m portal_api.cli pending

@@ -124,6 +124,8 @@ class FakeWorld:
         self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
+        self.mcp: dict[UUID, tuple[UUID, object]] = {}          # bağlantı → (tenant_id, McpConnection)
+        self.mcp_connections_per_tenant = 10
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -168,13 +170,13 @@ class FakeWorld:
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants), dict(self.guardrails), dict(self.embeds))
+                    dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails, self.embeds) = snapshot
+             self.guardrails, self.embeds, self.mcp) = snapshot
             raise
 
 
@@ -190,6 +192,7 @@ class _FakeUoW:
         self.assistants = _FakeAssistants(world, tenant_id)
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
+        self.mcp = _FakeMcp(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -199,7 +202,8 @@ class _FakeUoW:
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
                 Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30,
                 Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6,
-                Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant}
+                Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant,
+                Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant}
 
 
 class _FakeGuardrails:
@@ -231,6 +235,81 @@ class _FakeEmbeds:
         owner = self._w.assistants.get(assistant_id)
         assert owner and owner[0] == self._t, "bileşik FK: başka kiracının asistanı"
         self._w.embeds[(self._t, assistant_id)] = settings
+
+
+class _FakeMcp:
+    """McpRepository: RLS gibi kiracıya süzülü; kısa ad kiracıda benzersiz."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _mine(self):
+        return {i: c for i, (t, c) in self._w.mcp.items() if t == self._t}
+
+    async def list(self):
+        return sorted(self._mine().values(), key=lambda c: c.created_at)
+
+    async def get(self, connection_id):
+        return self._mine().get(connection_id)
+
+    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by):
+        from portal_api.domain.mcp import McpConnection
+        if any(c.slug == slug for c in self._mine().values()):
+            raise AppError("mcp_connection_exists", 409, "x")
+        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
+                          (), _now(), None)
+        self._w.mcp[c.id] = (self._t, c)
+        return c.id
+
+    async def set_status(self, connection_id, status, note):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
+
+    async def set_tools(self, connection_id, tools):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, enabled_tools=tuple(tools)))
+
+    async def delete(self, connection_id):
+        if connection_id in self._mine():
+            del self._w.mcp[connection_id]
+
+
+class FakeMcpGateway:
+    """LiteLLM MCP geçidi yerine: sunucular, araçları ve takım izinleri."""
+
+    def __init__(self) -> None:
+        from portal_api.domain.mcp import McpTool
+        self.servers: dict[str, dict] = {}                      # server_id → {name, url, auth, secret}
+        self.team_permissions: dict[str, dict] = {}
+        self.tools = [McpTool("izin_bakiyesi", "İzin bakiyesi", "Kalan izin", True),
+                      McpTool("izin_talebi_olustur", "İzin talebi", "Talep oluşturur", False)]
+        self.unreachable = False
+
+    async def create_server(self, server_name, url, auth, secret, description):
+        sid = f"srv-{len(self.servers) + 1}"
+        self.servers[sid] = {"name": server_name, "url": url, "auth": auth, "secret": secret}
+        return sid
+
+    async def delete_server(self, server_id):
+        self.servers.pop(server_id, None)
+
+    async def list_tools(self, server_name):
+        if self.unreachable:
+            raise AppError("mcp_unreachable", 502, "x")
+        return list(self.tools)
+
+    async def set_team_permissions(self, team_id, permissions):
+        self.team_permissions[team_id] = dict(permissions)
+
+
+class FakeResolver:
+    def __init__(self) -> None:
+        self.answers: dict[str, list[str]] = {}
+
+    async def resolve(self, host):
+        return self.answers.get(host, ["93.184.216.34"])
 
 
 class FakeEmbedSessionStore:
@@ -423,6 +502,7 @@ class _FakeAudit:
         self._w, self._t = world, tenant_id
 
     async def append(self, action, resource=None, detail=None, actor_type="system", user_id=None) -> None:
+        assert actor_type in ("user", "assistant", "system"), f"audit_log CHECK (göç 0001): {actor_type}"
         self._w.audit.append((self._t, action, resource, detail or {}))
 
     async def recent(self, limit, exclude_prefixes=()):

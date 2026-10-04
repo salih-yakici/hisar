@@ -30,6 +30,27 @@ class PgOpsDirectory:
             return [dict(r._mapping) for r in rows]
 
 
+class PgOpsMcpQueue:
+    """mcp_review_queue (göç 0014): operatörün kiracılar arası onay kuyruğu, hisar_ops ile salt okunur."""
+
+    def __init__(self, ro_engine: AsyncEngine) -> None:
+        self._engine = ro_engine
+
+    async def pending(self) -> list[dict]:
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(text("""
+                SELECT q.connection_id, q.tenant_id, d.slug AS tenant_slug, q.name, q.url, q.catalog_slug,
+                       q.hosting, q.created_at
+                  FROM mcp_review_queue q JOIN tenant_directory d ON d.tenant_id = q.tenant_id
+                 WHERE q.status = 'pending' ORDER BY q.created_at"""))
+            return [dict(r._mapping) for r in rows]
+
+    async def tenant_of(self, connection_id) -> object | None:
+        async with self._engine.connect() as conn:
+            return (await conn.execute(text("SELECT tenant_id FROM mcp_review_queue WHERE connection_id = :i"),
+                                       {"i": connection_id})).scalar_one_or_none()
+
+
 class PgProvisioningLock:
     """Oturum düzeyi danışma kilidi; dış çağrılar sürerken de tutulur."""
 

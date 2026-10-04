@@ -56,7 +56,7 @@ class ScriptedModel:
 class Limits:
     def __init__(self, **over):
         self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
-                       Limit.TOOLS_PER_ASSISTANT: 6} | {
+                       Limit.TOOLS_PER_ASSISTANT: 6, Limit.MCP_TOOLS_PER_ASSISTANT: 15} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -332,3 +332,80 @@ async def test_skills_are_appended_to_system_prompt():
     await r.handle(portal, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
     assert system.startswith("Temel.") and "En fazla üç cümle kullan." in system
+
+
+# --- MCP araçları (ADR-021) -----------------------------------------------------------------------------
+from agent_service.ports import McpServer, McpToolSpec  # noqa: E402
+
+MCP_DEF = Definition("medium", "Sen İK asistanısın.", (), 0.1, mcp=("ik-sistemi",))
+MCP_STORED = StoredAssistant("ik", "İK", MCP_DEF, ())
+SERVER = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi")
+
+
+class McpDir:
+    def __init__(self, servers=(SERVER,)):
+        self.servers, self.asked = list(servers), []
+
+    async def approved(self, tenant_id, slugs):
+        self.asked.append((tenant_id, slugs))
+        return [s for s in self.servers if s.slug in slugs]
+
+
+class McpClient:
+    """LiteLLM'in müşteri anahtarıyla gösterdiği araçlar: başka bağlantının aracı listede olsa da asistan
+    yalnızca kendi bağlantısının önekini alır."""
+
+    def __init__(self, down=False, specs=None):
+        self.down, self.calls = down, []
+        self.specs = specs or [McpToolSpec("hx_ik_sistemi-izin_bakiyesi", "Kalan izin",
+                                           {"type": "object", "properties": {"personel_no": {"type": "string"}}}),
+                               McpToolSpec("hbaska_crm-musteri", "başka bağlantı", {"type": "object"})]
+
+    async def list_tools(self, caller):
+        if self.down:
+            raise AppError("mcp_unreachable", 502, "x")
+        return list(self.specs)
+
+    async def call(self, caller, name, arguments):
+        self.calls.append((caller.key, name, arguments))
+        return "1002 numaralı personelin kalan izni: 20 gün", False
+
+
+def mcp_runner(model, directory=None, client=None, limits=None):
+    return AgentRunner(model, limits or Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
+                       directory or McpDir(), client or McpClient())
+
+
+async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
+    model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1002"}),
+                          answer("Kalan izniniz 20 gün."))
+    client = McpClient()
+    out = await mcp_runner(model, client=client).handle(CALLER, body(model="assistant:ik"))
+    sent = model.calls[0][1]
+    names = [t["function"]["name"] for t in sent["tools"]]
+    assert names == ["ik-sistemi__izin_bakiyesi"]                         # yalnızca kendi bağlantısının aracı
+    assert sent["tools"][0]["function"]["description"].startswith("[İK sistemi]")
+    assert "Bağlı sistemler (canlı veri): İK sistemi" in sent["messages"][0]["content"]
+    assert client.calls == [("sk-acme", "hx_ik_sistemi-izin_bakiyesi", {"personel_no": "1002"})]   # ADR-009
+    meta = out.body["metadata"]
+    assert meta["steps"][0]["tool"] == "mcp:İK sistemi/izin_bakiyesi" and meta["steps"][0]["ok"]
+    assert out.body["choices"][0]["message"]["content"] == "Kalan izniniz 20 gün."   # kaynaksız ama dayanaklı
+
+
+async def test_mcp_unreachable_or_unapproved_means_no_tools():
+    model = ScriptedModel(answer("uydurma"))
+    out = await mcp_runner(model, client=McpClient(down=True)).handle(CALLER, body(model="assistant:ik"))
+    assert not model.calls[0][1].get("tools")
+    assert out.body["choices"][0]["message"]["content"] == assistants.NO_COLLECTIONS_ANSWER   # dayanaksız → koruma
+    client = McpClient()
+    await mcp_runner(ScriptedModel(answer("x")), directory=McpDir(servers=()), client=client).handle(
+        CALLER, body(model="assistant:ik"))
+    assert client.calls == []
+
+
+async def test_mcp_tool_cap_from_limits():
+    specs = [McpToolSpec(f"hx_ik_sistemi-arac_{i}", "", {"type": "object"}) for i in range(5)]
+    model = ScriptedModel(answer("x"))
+    await mcp_runner(model, client=McpClient(specs=specs), limits=Limits(mcp_tools_per_assistant=2)).handle(
+        CALLER, body(model="assistant:ik"))
+    assert len(model.calls[0][1]["tools"]) == 2

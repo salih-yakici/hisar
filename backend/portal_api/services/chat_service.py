@@ -55,7 +55,8 @@ class ChatService:
             definition = None
             if draft is not None:
                 actor.require_role(Role.OWNER, Role.ADMIN)
-                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills)
+                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
+                                                              await _approved_mcp(uow))
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -71,7 +72,8 @@ class ChatService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
-            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills)
+            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
+                                                              await _approved_mcp(uow))
             ids = clean_collection_ids(collection_ids)
             collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -136,3 +138,8 @@ def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[
         return actor.groups
     extra = (g for c in collections for g in c.allowed_groups)
     return tuple(dict.fromkeys((*actor.groups, *extra)))
+
+
+async def _approved_mcp(uow) -> frozenset[str]:
+    """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
+    return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")

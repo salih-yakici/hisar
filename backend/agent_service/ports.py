@@ -96,6 +96,36 @@ class StoredAssistant:
     collection_ids: tuple[UUID, ...]
 
 
+@dataclass(frozen=True)
+class McpServer:
+    """Kiracının onaylı MCP bağlantısı (göç 0014): asistan tanımındaki kısa ad → LiteLLM sunucu adı."""
+    slug: str
+    name: str
+    server_name: str
+
+
+@dataclass(frozen=True)
+class McpToolSpec:
+    name: str                 # LiteLLM'deki ad: <sunucu>-<araç>
+    description: str
+    input_schema: dict
+
+
+class McpDirectory(Protocol):
+    async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]: ...
+
+
+class McpTools(Protocol):
+    """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca açılmış salt okunur
+    araçları gösterir ve çağırtır. Araç girdisi ve çıktısı loglanmaz (kural 4)."""
+
+    async def list_tools(self, caller: CallerKey) -> list[McpToolSpec]: ...
+
+    async def call(self, caller: CallerKey, name: str, arguments: dict) -> tuple[str, bool]:
+        """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable)."""
+        ...
+
+
 class AssistantStore(Protocol):
     """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
 

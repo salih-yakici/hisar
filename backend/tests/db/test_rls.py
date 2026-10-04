@@ -135,7 +135,8 @@ async def test_roles_cannot_bypass_rls(owner_engine):
 
 # Bilerek RLS'siz: kiracılar arası izdüşüm, hisar_app'e kapalı (ADR-014).
 # Buraya ekleme yapmak security onayı ister.
-NO_RLS_BY_DESIGN = {"tenant_directory", "tenant_members"}
+# Tetikleyiciyle beslenen izdüşümler: hisar_app okuyamaz (aşağıdaki test), yalnızca operatör rolü
+NO_RLS_BY_DESIGN = {"tenant_directory", "tenant_members", "mcp_review_queue"}
 
 
 async def test_every_tenant_table_has_forced_rls(owner_engine):
@@ -158,3 +159,11 @@ async def test_every_tenant_table_has_forced_rls(owner_engine):
                if r.relname not in NO_RLS_BY_DESIGN
                and not (r.relrowsecurity and r.relforcerowsecurity and r.policies)]
     assert missing == []
+
+
+async def test_app_role_cannot_read_mcp_review_queue(app_engine, tenants):
+    """Göç 0014: kiracılar arası MCP onay kuyruğu uygulama rolüne kapalı (yalnızca hisar_ops okur)."""
+    from sqlalchemy.exc import DBAPIError
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with app_engine.connect() as conn:
+            await conn.execute(text("SELECT count(*) FROM mcp_review_queue"))

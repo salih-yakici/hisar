@@ -289,6 +289,22 @@ CREATE TABLE assistant_embeds (
 );  -- RLS (göç 0013). Oturumlar tabloda değil: Redis embedsess:<belirteç özeti>, 15 dk
 ```
 
+## MCP bağlantıları (1.10.8, ADR-021)
+
+```sql
+CREATE TABLE mcp_connections (
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  slug text NOT NULL, name text NOT NULL, catalog_slug text, url text NOT NULL,
+  hosting text NOT NULL CHECK (hosting IN ('kurum-ici', 'bulut')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  review_note text, server_id text, server_name text NOT NULL UNIQUE,   -- LiteLLM sunucusu
+  enabled_tools text[] NOT NULL DEFAULT '{}',                           -- yalnızca readOnlyHint: true
+  created_by uuid, created_at, updated_at, reviewed_at timestamptz,
+  UNIQUE (tenant_id, slug)
+);  -- RLS. Kimlik bilgisi YOK (LiteLLM'de).
+CREATE TABLE mcp_review_queue (...);  -- tetikleyiciyle beslenen RLS'siz izdüşüm; yalnızca hisar_ops okur
+```
+
 ## Kısıtlar
 
 ```sql

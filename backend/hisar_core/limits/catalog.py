@@ -30,6 +30,8 @@ class Limit(StrEnum):
     TOOLS_PER_ASSISTANT = "tools_per_assistant"
     ASSISTANTS_PER_TENANT = "assistants_per_tenant"
     GUARDRAIL_RULES_PER_TENANT = "guardrail_rules_per_tenant"
+    MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
+    MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"

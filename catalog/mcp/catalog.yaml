@@ -1,0 +1,103 @@
+# MCP marketplace (ADR-021). Platform yönetir; kurum karttan bağlantı başvurusu yapar, operatör onaylar.
+#
+# hosting: kurum-ici → sunucu kurumun kendi veri merkezinde (veri binadan çıkmaz; erişim genel HTTPS adresinden)
+#          bulut     → üçüncü taraf hizmet; araç çağrısında soru ve sonuç o hizmete GİDER (data_leaves: true)
+# auth:    none | bearer | api_key (X-API-Key başlığı). oauth henüz yok → connectable: false ("yakında").
+# url:     sabitse kartta; boşsa kurum kendi adresini girer (https, genel adres).
+# Araçlar bağlantı anında sunucudan okunur; yalnızca readOnlyHint: true olanlar açılabilir (kural 5).
+version: 1
+servers:
+  - slug: kurum-api
+    name: Kurumunun kendi MCP sunucusu
+    vendor: Kurum
+    category: Kurum sistemleri
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    auth: bearer
+    description: >-
+      İK, ERP ya da CRM sistemin için yazdığın MCP sunucusu. Asistan sorulara bu sistemden canlı veriyle
+      cevap verir (ör. izin bakiyesi, sipariş durumu).
+  - slug: jira-dc
+    name: Jira Data Center
+    vendor: Atlassian
+    category: Proje yönetimi
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    auth: bearer
+    description: >-
+      Kendi sunucunda çalışan Jira için MCP sunucusu (kurumun kurar). Kayıt arama ve okuma araçları.
+  - slug: confluence-dc
+    name: Confluence Data Center
+    vendor: Atlassian
+    category: Bilgi tabanı
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    auth: bearer
+    description: >-
+      Kendi sunucunda çalışan Confluence için MCP sunucusu. Sayfa arama ve okuma; dokümanları ayrıca
+      koleksiyona yüklemeden canlı bilgi.
+  - slug: gitlab
+    name: GitLab (kendi sunucun)
+    vendor: GitLab
+    category: Yazılım
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    auth: bearer
+    description: >-
+      Kurum içi GitLab'ın MCP uç noktası. Proje, kayıt ve birleştirme isteği okuma.
+  - slug: veritabani
+    name: Veritabanı (salt okunur)
+    vendor: Kurum
+    category: Veri
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    auth: api_key
+    description: >-
+      Raporlama veritabanın için salt okunur sorgu araçları sunan MCP sunucusu. Yazma araçları açılamaz.
+  - slug: github
+    name: GitHub
+    vendor: GitHub
+    category: Yazılım
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: bearer
+    url: https://api.githubcopilot.com/mcp/
+    description: >-
+      GitHub'ın barındırdığı MCP sunucusu; kişisel erişim belirteciyle. Depo, kayıt ve PR okuma.
+  - slug: atlassian-cloud
+    name: Atlassian Cloud
+    vendor: Atlassian
+    category: Proje yönetimi
+    hosting: bulut
+    data_leaves: true
+    connectable: false
+    auth: oauth
+    description: Jira ve Confluence Cloud. OAuth ile bağlanır; yakında.
+  - slug: notion
+    name: Notion
+    vendor: Notion
+    category: Bilgi tabanı
+    hosting: bulut
+    data_leaves: true
+    connectable: false
+    auth: oauth
+    description: Notion sayfa ve veritabanları. OAuth ile bağlanır; yakında.
+  - slug: kurum-ik-demo
+    name: Kurum İK sistemi (demo)
+    vendor: Hisar
+    category: Kurum sistemleri
+    hosting: kurum-ici
+    data_leaves: false
+    connectable: true
+    dev_only: true
+    auth: bearer
+    url: http://mcp-demo:8000/
+    description: >-
+      Yalnızca geliştirme ortamı: izin bakiyesi (okuma) ve izin talebi (yazma) araçları olan örnek sunucu.
+      Belirteç: demo-anahtar.

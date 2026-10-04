@@ -1,0 +1,519 @@
+import { useState, type FormEvent } from "react"
+import { CloudIcon, LockIcon, PlugIcon, PlusIcon, ServerIcon, TriangleAlertIcon, WrenchIcon } from "lucide-react"
+import { cn } from "cn"
+import { toast } from "sonner"
+
+import { EmptyState } from "@/components/shared/empty-state"
+import { ErrorState } from "@/components/shared/error-state"
+import { FormField } from "@/components/shared/form-field"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { StatusBadge } from "@/components/shared/status-badge"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { errorMessage } from "@/lib/errors"
+import { formatDate } from "@/lib/format"
+import {
+  useConnect,
+  useDeleteConnection,
+  useMcpCatalog,
+  useMcpConnections,
+  useMcpTools,
+  useSaveTools,
+} from "../hooks/use-mcp"
+import type { McpCard, McpConnection } from "../types"
+
+export type McpTab = "marketplace" | "baglantilar"
+
+const STATUS: Record<McpConnection["status"], { label: string; tone: "warning" | "success" | "danger" }> = {
+  pending: { label: "Onay bekliyor", tone: "warning" },
+  approved: { label: "Onaylandı", tone: "success" },
+  rejected: { label: "Reddedildi", tone: "danger" },
+}
+
+/** MCP (docs/10, ADR-021): marketplace kartları + kurumun bağlantıları ve araçları. */
+export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
+  const [connecting, setConnecting] = useState<McpCard | "ozel" | null>(null)
+  const connections = useMcpConnections()
+  const pending = (connections.data ?? []).filter((c) => c.status === "pending").length
+  return (
+    <div className="flex flex-col gap-6">
+      <div role="tablist" aria-label="MCP" className="flex gap-1 self-start rounded-lg bg-secondary p-1">
+        {(
+          [
+            ["marketplace", "Marketplace"],
+            ["baglantilar", `Bağlantılarım${connections.data ? ` (${connections.data.length})` : ""}`],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            role="tab"
+            type="button"
+            aria-selected={tab === value}
+            onClick={() => onTab(value)}
+            className={cn(
+              "h-9 rounded-md px-4 text-sm transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              tab === value ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-start gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
+        <LockIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p className="text-muted-foreground">
+          Her bağlantı platform operatörünce onaylanır ve yalnızca dışarıdaki genel adreslere, çıkış vekili üzerinden
+          bağlanır. Asistanlar yalnızca senin açtığın <strong className="font-medium text-foreground">okuma</strong>{" "}
+          araçlarını kullanır; yazma yapan araçlar onay akışı gelene kadar kapalı.
+          {pending > 0 && ` ${pending} bağlantın onay bekliyor.`}
+        </p>
+      </div>
+
+      {tab === "marketplace" ? (
+        <Marketplace onConnect={setConnecting} />
+      ) : (
+        <Connections onAdd={() => onTab("marketplace")} />
+      )}
+
+      <ConnectDialog
+        target={connecting}
+        onClose={() => setConnecting(null)}
+        onDone={() => {
+          setConnecting(null)
+          onTab("baglantilar")
+        }}
+      />
+    </div>
+  )
+}
+
+function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }) {
+  const catalog = useMcpCatalog()
+  if (catalog.isPending) return <LoadingSkeleton rows={4} />
+  if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+  const groups = [
+    { title: "Kurumunun sunucularında", hosting: "kurum-ici" as const, icon: ServerIcon },
+    { title: "Bulut servisleri", hosting: "bulut" as const, icon: CloudIcon },
+  ]
+  return (
+    <div className="flex flex-col gap-8">
+      {groups.map((g) => (
+        <section key={g.hosting} aria-labelledby={`mcp-${g.hosting}`} className="flex flex-col gap-3">
+          <h2 id={`mcp-${g.hosting}`} className="flex items-center gap-2 text-base font-semibold">
+            <g.icon aria-hidden className="size-4 text-muted-foreground" /> {g.title}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {g.hosting === "kurum-ici" && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onConnect("ozel")}
+                  className="flex h-full w-full flex-col items-start gap-2 rounded-xl border border-dashed bg-card p-4 text-left transition-[border-color,background-color] duration-150 outline-none hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <PlusIcon aria-hidden className="size-5" />
+                  </span>
+                  <span className="font-medium">Özel MCP sunucusu ekle</span>
+                  <span className="text-[13px] text-muted-foreground">
+                    Adresini ve belirtecini gir; HTTPS üzerinden çalışan her MCP sunucusu.
+                  </span>
+                </button>
+              </li>
+            )}
+            {catalog.data
+              .filter((c) => c.hosting === g.hosting)
+              .map((c) => (
+                <li key={c.slug}>
+                  <CardTile card={c} onConnect={() => onConnect(c)} />
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function CardTile({ card, onConnect }: { card: McpCard; onConnect: () => void }) {
+  return (
+    <article className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold text-foreground">
+          {card.vendor.slice(0, 1)}
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h3 className="font-medium">{card.name}</h3>
+          <span className="text-xs text-muted-foreground">
+            {card.vendor} · {card.category}
+          </span>
+        </div>
+      </div>
+      <p className="text-[13px] text-muted-foreground">{card.description}</p>
+      {card.data_leaves && (
+        <p className="flex items-start gap-1.5 text-xs text-warning">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          Veri dışarı çıkar: sorular ve araç sonuçları {card.vendor}'a gider.
+        </p>
+      )}
+      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+        <StatusBadge tone={card.hosting === "bulut" ? "warning" : "success"}>
+          {card.hosting === "bulut" ? "Bulut" : "Kurum içi"}
+        </StatusBadge>
+        {card.connectable ? (
+          <Button size="sm" variant="outline" onClick={onConnect} aria-label={`${card.name} bağla`}>
+            <PlugIcon aria-hidden /> Bağla
+          </Button>
+        ) : (
+          <StatusBadge tone="neutral">Yakında</StatusBadge>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function ConnectDialog({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: McpCard | "ozel" | null
+  onClose: () => void
+  onDone: () => void
+}) {
+  return (
+    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto">
+        {target !== null && (
+          <ConnectForm key={target === "ozel" ? "ozel" : target.slug} target={target} onDone={onDone} />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () => void }) {
+  const card = target === "ozel" ? null : target
+  const [name, setName] = useState(card?.name ?? "")
+  const [url, setUrl] = useState(card?.url ?? "")
+  const [auth, setAuth] = useState<"none" | "bearer" | "api_key">(card && card.auth !== "oauth" ? card.auth : "bearer")
+  const [secret, setSecret] = useState("")
+  const [accepted, setAccepted] = useState(false)
+  const connect = useConnect()
+  const needsAck = card?.data_leaves ?? false
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    try {
+      await connect.mutateAsync({
+        name,
+        catalog_slug: card?.slug ?? null,
+        url: card?.url ? null : url,
+        auth,
+        secret: auth === "none" ? null : secret,
+      })
+    } catch {
+      return
+    }
+    toast.success("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
+    onDone()
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{card ? `${card.name} bağla` : "Özel MCP sunucusu"}</DialogTitle>
+        <DialogDescription>
+          Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.
+        </DialogDescription>
+      </DialogHeader>
+      <FormField id="mcp-ad" label="Bağlantı adı" help="Asistan formunda ve cevaplarda bu adla görünür.">
+        {(aria) => (
+          <Input id="mcp-ad" {...aria} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        )}
+      </FormField>
+      {card?.url ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">Adres</span>
+          <code className="rounded-md bg-secondary px-2 py-1.5 font-mono text-[13px] break-all" translate="no">
+            {card.url}
+          </code>
+        </div>
+      ) : (
+        <FormField
+          id="mcp-adres"
+          label="MCP adresi"
+          help="https ile, genel internetten erişilebilir (ör. https://mcp.firma.com.tr/mcp)."
+        >
+          {(aria) => (
+            <Input
+              id="mcp-adres"
+              {...aria}
+              value={url}
+              maxLength={300}
+              className="font-mono text-[13px]"
+              placeholder="https://"
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
+      {!card && (
+        <FormField id="mcp-kimlik" label="Kimlik doğrulama">
+          {(aria) => (
+            <NativeSelect
+              id="mcp-kimlik"
+              {...aria}
+              value={auth}
+              onChange={(e) => setAuth(e.target.value as typeof auth)}
+            >
+              <NativeSelectOption value="bearer">Bearer belirteci</NativeSelectOption>
+              <NativeSelectOption value="api_key">API anahtarı (X-API-Key)</NativeSelectOption>
+              <NativeSelectOption value="none">Yok</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </FormField>
+      )}
+      {auth !== "none" && (
+        <FormField id="mcp-belirtec" label={auth === "api_key" ? "API anahtarı" : "Belirteç"}>
+          {(aria) => (
+            <Input
+              id="mcp-belirtec"
+              {...aria}
+              type="password"
+              autoComplete="off"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
+      {needsAck && card && (
+        <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-[13px]">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-[var(--primary)]"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+          />
+          <span>
+            Bu araçları kullanan sorularda soru ve sonuçların <strong className="font-medium">{card.vendor}</strong>{" "}
+            hizmetine gideceğini, verinin veri merkezimizden çıkacağını anladım.
+          </span>
+        </label>
+      )}
+      {connect.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(connect.error)}
+        </p>
+      )}
+      <Button
+        type="submit"
+        disabled={
+          connect.isPending ||
+          name.trim().length < 3 ||
+          (!card?.url && !url.trim()) ||
+          (auth !== "none" && !secret) ||
+          (needsAck && !accepted)
+        }
+      >
+        {connect.isPending ? "Gönderiliyor…" : "Bağlantı başvurusu yap"}
+      </Button>
+    </form>
+  )
+}
+
+function Connections({ onAdd }: { onAdd: () => void }) {
+  const connections = useMcpConnections()
+  const [toolsFor, setToolsFor] = useState<McpConnection | null>(null)
+  if (connections.isPending) return <LoadingSkeleton rows={3} />
+  if (connections.isError) return <ErrorState error={connections.error} onRetry={() => connections.refetch()} />
+  if (connections.data.length === 0) {
+    return (
+      <EmptyState
+        description="Henüz MCP bağlantın yok. Marketplace'ten bir sistem seç ya da kendi sunucunu ekle."
+        action={<Button onClick={onAdd}>Marketplace'e git</Button>}
+      />
+    )
+  }
+  return (
+    <>
+      <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label="Bağlantılar">
+        {connections.data.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+            <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{c.name}</span>
+                <StatusBadge tone={STATUS[c.status].tone}>{STATUS[c.status].label}</StatusBadge>
+                {c.hosting === "bulut" && <StatusBadge tone="warning">Bulut</StatusBadge>}
+              </span>
+              <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
+                {c.url}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {c.status === "approved"
+                  ? c.enabled_tools.length
+                    ? `Açık araçlar: ${c.enabled_tools.join(", ")}`
+                    : "Henüz araç açılmadı"
+                  : c.status === "rejected"
+                    ? `Gerekçe: ${c.review_note ?? "—"}`
+                    : `Başvuru: ${formatDate(c.created_at)}`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {c.status === "approved" && (
+                <Button size="sm" variant="outline" onClick={() => setToolsFor(c)} aria-label={`${c.name} araçları`}>
+                  <WrenchIcon aria-hidden /> Araçlar
+                </Button>
+              )}
+              <DeleteButton connection={c} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Dialog open={toolsFor !== null} onOpenChange={(open) => !open && setToolsFor(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+          {toolsFor && <ToolsForm key={toolsFor.id} connection={toolsFor} onDone={() => setToolsFor(null)} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
+  const tools = useMcpTools(connection.id)
+  const save = useSaveTools()
+  const [selected, setSelected] = useState<string[]>(connection.enabled_tools)
+
+  async function onSave() {
+    try {
+      await save.mutateAsync({ id: connection.id, tools: selected })
+    } catch {
+      return
+    }
+    toast.success("Araçlar güncellendi.")
+    onDone()
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{connection.name} araçları</DialogTitle>
+        <DialogDescription>
+          Yalnızca sunucunun "salt okunur" işaretlediği araçlar açılabilir. Açtığın araçları bu bağlantıyı seçen tüm
+          asistanlar kullanır.
+        </DialogDescription>
+      </DialogHeader>
+      {tools.isPending ? (
+        <LoadingSkeleton rows={3} />
+      ) : tools.isError ? (
+        <ErrorState error={tools.error} onRetry={() => tools.refetch()} />
+      ) : tools.data.tools.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Sunucu araç bildirmedi.</p>
+      ) : (
+        <ul className="flex flex-col gap-2" aria-label="Araçlar">
+          {tools.data.tools.map((t) => (
+            <li key={t.name}>
+              <label
+                className={cn(
+                  "flex items-start gap-3 rounded-lg border p-3",
+                  t.read_only ? "cursor-pointer" : "cursor-not-allowed bg-secondary/40 opacity-80"
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-[var(--primary)]"
+                  disabled={!t.read_only}
+                  checked={selected.includes(t.name)}
+                  onChange={(e) =>
+                    setSelected((cur) => (e.target.checked ? [...cur, t.name] : cur.filter((x) => x !== t.name)))
+                  }
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span className="font-mono" translate="no">
+                      {t.name}
+                    </span>
+                    <StatusBadge tone={t.read_only ? "success" : "danger"}>
+                      {t.read_only ? "Okuma" : "Yazma"}
+                    </StatusBadge>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t.read_only ? t.description : `${t.description} — yazma araçları onay akışı gelince açılabilecek.`}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(save.error)}
+        </p>
+      )}
+      <Button onClick={() => void onSave()} disabled={save.isPending || tools.isPending}>
+        {save.isPending ? "Kaydediliyor…" : "Araçları kaydet"}
+      </Button>
+    </div>
+  )
+}
+
+function DeleteButton({ connection }: { connection: McpConnection }) {
+  const [open, setOpen] = useState(false)
+  const remove = useDeleteConnection()
+  const confirm = async () => {
+    try {
+      await remove.mutateAsync(connection.id)
+    } catch {
+      return
+    }
+    toast.success(`“${connection.name}” bağlantısı silindi.`)
+    setOpen(false)
+  }
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
+      <AlertDialogTrigger asChild>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-destructive hover:text-destructive"
+          aria-label={`${connection.name} bağlantısını sil`}
+        >
+          Sil
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>“{connection.name}” silinsin mi?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {remove.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(remove.error)}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
+            {remove.isPending ? "Siliniyor…" : "Bağlantıyı sil"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

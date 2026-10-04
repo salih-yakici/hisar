@@ -27,6 +27,10 @@ RESERVED_SLUGS = frozenset({"dokuman-asistani", "taslak"})
 DRAFT_SLUG = "taslak"
 
 
+MAX_MCP = 5
+MCP_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")
+
+
 @dataclass(frozen=True)
 class Definition:
     model: str
@@ -36,9 +40,10 @@ class Definition:
     output_format: str = "markdown"
     max_tool_calls: int = MAX_TOOL_CALLS
     skills: tuple[str, ...] = ()          # catalog/skills/*.yaml — talimata eklenen hazır yönerge paketleri
+    mcp: tuple[str, ...] = ()             # kiracının onaylı MCP bağlantılarının kısa adları (ADR-021)
 
     def to_dict(self) -> dict:
-        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills)}
+        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp)}
 
     @classmethod
     def from_dict(cls, d: dict) -> Definition:
@@ -46,9 +51,10 @@ class Definition:
                    tools=tuple(d.get("tools") or ()), temperature=float(d.get("temperature", 0.2)),
                    output_format=str(d.get("output_format", "markdown")),
                    max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
-                   skills=tuple(d.get("skills") or ()))
+                   skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()))
 
-    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None) -> Definition:
+    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
+                  known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached)."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
         if not prompt or len(prompt) > PROMPT_MAX:
@@ -72,8 +78,13 @@ class Definition:
             raise AppError("validation_error", 422, f"En fazla {MAX_SKILLS} skill")
         if known_skills is not None and (unknown_skills := [k for k in skills if k not in known_skills]):
             raise AppError("validation_error", 422, f"Bilinmeyen skill: {', '.join(unknown_skills)}")
+        mcp = tuple(dict.fromkeys(self.mcp))
+        if len(mcp) > MAX_MCP or not all(MCP_SLUG.fullmatch(m) for m in mcp):
+            raise AppError("validation_error", 422, f"En fazla {MAX_MCP} MCP bağlantısı")
+        if known_mcp is not None and (unknown_mcp := [m for m in mcp if m not in known_mcp]):
+            raise AppError("validation_error", 422, f"Onaylı olmayan MCP bağlantısı: {', '.join(unknown_mcp)}")
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls, skills)
+                          self.max_tool_calls, skills, mcp)
 
 
 @dataclass(frozen=True)

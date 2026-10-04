@@ -9,6 +9,8 @@ from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
+from portal_api.adapters.litellm_mcp import LiteLLMMcp
+from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
@@ -21,6 +23,8 @@ from portal_api.ports import (
     ChatKeyStore,
     EmbedSessionStore,
     GuardrailGateway,
+    HostResolver,
+    McpGateway,
     IdentityProvider,
     IdentityUsers,
     IngestQueue,
@@ -45,6 +49,7 @@ from portal_api.services.collections_service import CollectionsService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.guardrails_service import GuardrailsService
+from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
@@ -243,6 +248,22 @@ def get_embed_service(
     return EmbedService(scope, keys, assistants, key_store, sessions, limiter, max_ttl_s=s.embed_session_max_ttl_s,
                         messages_per_minute=s.embed_messages_per_minute,
                         sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url)
+
+
+def get_mcp_gateway(request: Request) -> McpGateway:
+    s = get_portal_settings()
+    return LiteLLMMcp(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+
+
+def get_host_resolver() -> HostResolver:
+    return SystemResolver()
+
+
+def get_mcp_service(request: Request, scope: TenantScope = Depends(get_scope),
+                    gateway: McpGateway = Depends(get_mcp_gateway),
+                    resolver: HostResolver = Depends(get_host_resolver)) -> McpService:
+    return McpService(scope, gateway, resolver, request.app.state.mcp_catalog,
+                      get_portal_settings().mcp_dev_host_set)
 
 
 def get_guardrail_gateway(request: Request) -> GuardrailGateway:

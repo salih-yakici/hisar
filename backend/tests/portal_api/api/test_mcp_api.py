@@ -1,0 +1,146 @@
+"""HTTP sözleşmesi: MCP marketplace ve bağlantılar (docs/03 › MCP, ADR-021)."""
+from hisar_core.identity import Role
+from portal_api.services.mcp_service import McpService
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _setup
+
+CUSTOM = {"name": "İK Sistemi", "url": "https://mcp.firma.com.tr/mcp", "auth": "bearer", "secret": "gizli-belirtec"}
+
+
+async def _connect(client, body=None):
+    r = await client.post("/mcp/connections", json=body or CUSTOM, headers=CSRF)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _operator(world, mcp_gw, resolver, app_catalog):
+    return McpService(world, mcp_gw, resolver, app_catalog)
+
+
+async def _approve(client, world, mcp_gw, resolver, tenant, connection_id):
+    catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    from uuid import UUID
+    return await _operator(world, mcp_gw, resolver, catalog).review(tenant.id, UUID(connection_id), True,
+                                                                     "operator:test")
+
+
+async def test_catalog_lists_cards_and_hides_dev_only(client, idp, world, mcp_gw, resolver):
+    await _setup(client, idp, world)
+    cards = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}
+    assert cards["github"]["hosting"] == "bulut" and cards["github"]["data_leaves"] is True
+    assert cards["kurum-api"]["data_leaves"] is False and cards["notion"]["connectable"] is False
+    catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    # Geliştirme kartı yalnızca demo ana makinesi tanımlıysa (sunucuda MCP_DEV_HOSTS boş)
+    assert "kurum-ik-demo" not in {c.slug for c in McpService(world, mcp_gw, resolver, catalog).catalog()}
+    dev = McpService(world, mcp_gw, resolver, catalog, frozenset({"mcp-demo"}))
+    assert "kurum-ik-demo" in {c.slug for c in dev.catalog()}
+
+
+async def test_connect_creates_inert_server_and_pending_row(client, idp, world, mcp_gw):
+    t = await _setup(client, idp, world)
+    body = await _connect(client)
+    assert body["status"] == "pending" and body["slug"] == "ik-sistemi" and body["hosting"] == "kurum-ici"
+    assert "secret" not in body and "server_id" not in body
+    (server,) = mcp_gw.servers.values()
+    assert server["url"] == CUSTOM["url"] and server["secret"] == "gizli-belirtec" and server["auth"] == "bearer"
+    assert server["name"] == f"h{t.id.hex[:10]}_ik_sistemi"                   # LiteLLM adda - kabul etmez
+    assert mcp_gw.team_permissions == {}                                        # onaysız: hiçbir takıma açık değil
+    audit = next(d for tid, a, _, d in world.audit if tid == t.id and a == "mcp.requested")
+    assert audit["host"] == "mcp.firma.com.tr" and "gizli" not in str(audit)
+
+
+async def test_connect_validations(client, idp, world, resolver, mcp_gw):
+    await _setup(client, idp, world)
+    cases = [
+        ({**CUSTOM, "url": "http://mcp.firma.com/"}, (422, "validation_error")),
+        ({**CUSTOM, "url": "https://keycloak:8080/"}, (422, "mcp_url_not_public")),
+        ({**CUSTOM, "url": "https://10.0.0.5/"}, (422, "mcp_url_not_public")),
+        ({**CUSTOM, "secret": ""}, (422, "validation_error")),
+        ({"name": "GitHub", "catalog_slug": "notion", "auth": "none"}, (409, "mcp_not_connectable")),
+        ({"name": "Xyz", "catalog_slug": "yok", "auth": "none"}, (404, "not_found")),
+    ]
+    for body, expected in cases:
+        r = await client.post("/mcp/connections", json=body, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == expected, body
+    resolver.answers["ic.firma.com.tr"] = ["192.168.1.10"]                    # genel ad, iç adrese çözülüyor
+    r = await client.post("/mcp/connections", json={**CUSTOM, "url": "https://ic.firma.com.tr/"}, headers=CSRF)
+    assert r.json()["error"]["code"] == "mcp_url_not_public"
+    assert mcp_gw.servers == {}
+
+
+async def test_catalog_card_uses_fixed_url_and_duplicate_name_conflicts(client, idp, world, mcp_gw):
+    await _setup(client, idp, world)
+    body = await _connect(client, {"name": "GitHub", "catalog_slug": "github", "url": "https://kotu.com/",
+                                   "auth": "none", "secret": "ghp_x"})
+    assert body["url"] == "https://api.githubcopilot.com/mcp/" and body["hosting"] == "bulut"
+    assert next(iter(mcp_gw.servers.values()))["auth"] == "bearer"            # kartın kimlik türü
+    r = await client.post("/mcp/connections", json={**CUSTOM, "name": "GitHub"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "mcp_connection_exists")
+
+
+async def test_limit(client, idp, world):
+    await _setup(client, idp, world)
+    world.mcp_connections_per_tenant = 1
+    await _connect(client)
+    r = await client.post("/mcp/connections", json={**CUSTOM, "name": "İkinci sistem"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "mcp_connection_limit_reached")
+
+
+async def test_approve_then_enable_only_read_only_tools(client, idp, world, mcp_gw, resolver):
+    t = await _setup(client, idp, world)
+    c = await _connect(client)
+    pending = (await client.get(f"/mcp/connections/{c['id']}/tools")).json()
+    assert pending["tools"] == []                                              # onaysızken araç okunmaz
+    r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
+    assert r.json()["error"]["code"] == "mcp_not_approved"
+
+    await _approve(client, world, mcp_gw, resolver, t, c["id"])
+    tools = {x["name"]: x for x in (await client.get(f"/mcp/connections/{c['id']}/tools")).json()["tools"]}
+    assert tools["izin_bakiyesi"]["read_only"] and not tools["izin_talebi_olustur"]["read_only"]
+    r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_talebi_olustur"]}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "mcp_write_tool_blocked")   # kural 5
+    r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["enabled_tools"] == ["izin_bakiyesi"]
+    (sid,) = mcp_gw.servers
+    assert mcp_gw.team_permissions["team-acme"] == {sid: ["izin_bakiyesi"]}
+
+    # Silme: önce takım izni kalkar, sonra LiteLLM sunucusu
+    r = await client.delete(f"/mcp/connections/{c['id']}", headers=CSRF)
+    assert r.status_code == 204 and mcp_gw.team_permissions["team-acme"] == {} and mcp_gw.servers == {}
+
+
+async def test_reject_removes_server(client, idp, world, mcp_gw, resolver):
+    t = await _setup(client, idp, world)
+    c = await _connect(client)
+    from uuid import UUID
+    svc = McpService(world, mcp_gw, resolver, client._transport.app.state.mcp_catalog)  # type: ignore[attr-defined]
+    reviewed = await svc.review(t.id, UUID(c["id"]), False, "operator:test", "adres doğrulanamadı")
+    assert reviewed.status == "rejected" and reviewed.review_note == "adres doğrulanamadı" and mcp_gw.servers == {}
+
+
+async def test_assistant_can_use_only_approved_connections(client, idp, world, mcp_gw, resolver):
+    t = await _setup(client, idp, world)
+    c = await _connect(client)
+    definition = {"model": "strong", "system_prompt": "İK asistanı.", "tools": ["search_documents"],
+                  "mcp": ["ik-sistemi"]}
+    body = {"template_slug": "ik-politika", "name": "İK canlı", "definition": definition}
+    r = await client.post("/assistants", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")          # henüz onaysız
+    await _approve(client, world, mcp_gw, resolver, t, c["id"])
+    r = await client.post("/assistants", json=body, headers=CSRF)
+    assert r.status_code == 201 and r.json()["definition"]["mcp"] == ["ik-sistemi"]
+
+
+async def test_members_and_other_tenants_cannot_manage(client, idp, world):
+    t = await _setup(client, idp, world)
+    c = await _connect(client)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/mcp/connections")).status_code == 403
+    assert (await client.post("/mcp/connections", json=CUSTOM, headers=CSRF)).status_code == 403
+    await _setup(client, idp, world, "rakip")
+    assert (await client.get("/mcp/connections")).json() == []
+    r = await client.delete(f"/mcp/connections/{c['id']}", headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")

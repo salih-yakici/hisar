@@ -268,6 +268,6 @@ function stepLabel(s: ChatStepRef): string {
     case "calculate":
       return `Hesapladı: ${String(a.expression ?? "")}`
     default:
-      return s.tool
+      return s.tool.startsWith("mcp:") ? `Bağlı sistemi sorguladı: ${s.tool.slice(4)}` : s.tool
   }
 }

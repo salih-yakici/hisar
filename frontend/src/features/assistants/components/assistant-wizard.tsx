@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, SparklesIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, PlugIcon, SparklesIcon } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
@@ -24,6 +24,7 @@ import {
   useCatalog,
   useCollectionChoices,
   useCreateAssistant,
+  useMcpConnections,
   usePreviewChat,
   useSkills,
   useUpdateAssistant,
@@ -43,6 +44,7 @@ function fromTemplate(t: Template): Partial<WizardValues> {
     template_slug: t.slug,
     tools: d.tools,
     skills: d.skills ?? [],
+    mcp: [],
     model: d.model,
     temperature: d.temperature ?? 0.2,
     output_format: d.output_format ?? "markdown",
@@ -59,6 +61,7 @@ function fromAssistant(a: Assistant): WizardValues {
     collection_ids: a.collection_ids,
     tools: d.tools,
     skills: d.skills ?? [],
+    mcp: d.mcp ?? [],
     model: d.model,
     temperature: d.temperature ?? 0.2,
     output_format: d.output_format ?? "markdown",
@@ -73,6 +76,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     system_prompt: v.system_prompt.trim(),
     tools: v.tools,
     skills: v.skills,
+    mcp: v.mcp,
     temperature: v.temperature,
     output_format: v.output_format,
   }
@@ -124,6 +128,7 @@ function WizardBody({
         collection_ids: [],
         tools: [],
         skills: [],
+        mcp: [],
         model: "strong",
         temperature: 0.2,
         output_format: "markdown",
@@ -439,7 +444,55 @@ function StepCapabilities({ form }: { form: Form }) {
         )}
         {errors.skills?.message && <p className="text-xs text-destructive">{errors.skills.message}</p>}
       </fieldset>
+      <McpPicker form={form} />
     </>
+  )
+}
+
+/** Bağlı sistemler (ADR-021): yalnızca onaylı ve en az bir salt okunur aracı açık bağlantılar. */
+function McpPicker({ form }: { form: Form }) {
+  const connections = useMcpConnections()
+  const usable = (connections.data ?? []).filter((c) => c.status === "approved" && c.enabled_tools.length > 0)
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <PlugIcon aria-hidden className="size-4 text-primary" /> Bağlı sistemler (MCP)
+      </legend>
+      {connections.isPending ? (
+        <LoadingSkeleton rows={1} />
+      ) : usable.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Onaylı bir MCP bağlantın yok.{" "}
+          <Link to="/mcp" className="text-primary underline-offset-2 hover:underline">
+            MCP ekranından
+          </Link>{" "}
+          İK, ERP gibi sistemlerini bağla; asistan canlı veriyle cevap versin.
+        </p>
+      ) : (
+        <Controller
+          control={form.control}
+          name="mcp"
+          render={({ field }) => (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {usable.map((c) => (
+                <ToggleCard
+                  key={c.slug}
+                  checked={field.value.includes(c.slug)}
+                  onChange={(on) =>
+                    field.onChange(on ? [...field.value, c.slug] : field.value.filter((v) => v !== c.slug))
+                  }
+                  title={c.name}
+                  body={`${c.enabled_tools.length} okuma aracı: ${c.enabled_tools.join(", ")}`}
+                />
+              ))}
+            </div>
+          )}
+        />
+      )}
+      {form.formState.errors.mcp?.message && (
+        <p className="text-xs text-destructive">{form.formState.errors.mcp.message}</p>
+      )}
+    </fieldset>
   )
 }
 
@@ -655,7 +708,12 @@ function Summary({ values, templates }: { values: WizardValues; templates: Templ
                 {skillNames.get(s) ?? s}
               </span>
             ))}
-            {!values.tools.length && !values.skills.length && (
+            {values.mcp.map((m) => (
+              <StatusBadge key={m} tone="success">
+                {m}
+              </StatusBadge>
+            ))}
+            {!values.tools.length && !values.skills.length && !values.mcp.length && (
               <span className="text-xs text-muted-foreground">Seçilmedi</span>
             )}
           </div>

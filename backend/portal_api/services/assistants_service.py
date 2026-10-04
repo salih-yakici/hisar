@@ -52,7 +52,7 @@ class AssistantsService:
                                f"Asistan sınırı ({limits[Limit.ASSISTANTS_PER_TENANT]}) dolu")
             await _require_collections(uow, ids)
             definition = (definition or template.definition).validated(limits[Limit.TOOLS_PER_ASSISTANT],
-                                                                      frozenset(self._skills))
+                                                                      frozenset(self._skills), await _approved_mcp(uow))
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             assistant_id = await uow.assistants.create(slug, name, description or template.description,
                                                        template.slug, template.version, definition, user_id)
@@ -70,7 +70,7 @@ class AssistantsService:
         async with self._scope(actor.tenant_id) as uow:
             current = _found(await uow.assistants.get(assistant_id))
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
-                                              frozenset(self._skills))
+                                              frozenset(self._skills), await _approved_mcp(uow))
             await _require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
             await uow.assistants.set_collections(assistant_id, ids)
@@ -110,3 +110,8 @@ def _unique_slug(base: str, taken: set[str]) -> str:
     while f"{base}-{n}" in taken:
         n += 1
     return f"{base}-{n}"
+
+
+async def _approved_mcp(uow) -> frozenset[str]:
+    """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
+    return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")

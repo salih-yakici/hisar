@@ -108,6 +108,15 @@ eklemez: agent-service tanımdaki `skills` listesini sırasıyla sistem promptun
 Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
 kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ MCP araç setleri, 1.10.8).
 
+## MCP araçları (1.10.8, ADR-021)
+
+Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin
+anahtarıyla** araçları listeler: LiteLLM takım izni yalnızca kurumun açtığı salt okunur araçları gösterir.
+Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli açıklamayla verilir; talimata
+"Bağlı sistemler (canlı veri): …" notu eklenir. Çağrı yine LiteLLM üzerinden (sunucuya giden trafik
+mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
+Sayı `mcp_tools_per_assistant` ile sınırlı; bağlı sisteme ulaşılamazsa asistan araçsız sürer.
+
 ## Sınırlar
 
 - Asistan başına 5-6 araç. Fazlası model seçiminde hata oranını artırır.

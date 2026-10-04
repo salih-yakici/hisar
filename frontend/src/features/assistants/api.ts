@@ -86,3 +86,11 @@ export const embedQueryOptions = (assistantId: string) =>
 
 export const saveEmbed = ({ id, body }: { id: string; body: { enabled: boolean; allowed_origins: string[] } }) =>
   api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
+
+export type McpConnectionChoice = components["schemas"]["McpConnectionOut"]
+
+/** Asistana bağlanabilecek MCP bağlantıları; anahtar MCP ekranıyla aynı (önbellek ortak). */
+export const mcpConnectionsQueryOptions = queryOptions({
+  queryKey: ["mcp", "connections"] as const,
+  queryFn: ({ signal }) => api.get<McpConnectionChoice[]>("/mcp/connections", { signal }),
+})

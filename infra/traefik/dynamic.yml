@@ -43,6 +43,7 @@ http:
         || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/chat`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
+        || PathPrefix(`/api/mcp/`)
         )
       entryPoints: [web]
       middlewares: [body-limit, strip-api]

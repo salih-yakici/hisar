@@ -630,3 +630,49 @@ localhost API'ye isteği engeller; testte müşteri sayfası da 127.0.0.1'de ça
 **Açık.** Gömülü pencerede koruma kuralları (ADR-019) zaten geçerli (kiracı takımı). Pencere temasında kurum
 rengi, sohbet geçmişinin oturum boyunca saklanması ve kullanıcı başına kota sonraki adımlar.
 
+## ADR-021 — MCP bağlantıları: LiteLLM MCP geçidi, çıkış vekili, operatör onayı, yalnızca okuma araçları
+
+**Sorun.** Kurumlar İK/ERP/Jira gibi sistemlerini asistanlara bağlamak istiyor (marketplace + özel MCP).
+LiteLLM'in MCP istemcisi kurumun verdiği adrese bağlanır: kötü niyetli ya da hatalı bir adres iç servislere
+(Postgres, Keycloak, izleme API'leri, host'taki Ollama — kimliksiz model silme — bulut metadata) istek
+attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
+
+**Karar.**
+1. **Çıkış vekili** `mcp-egress` (squid, `ubuntu/squid:6.6-24.04_edge`): LiteLLM'de `HTTP(S)_PROXY`; vekil
+   adı kendisi çözer, çözdüğü adrese bağlanır ve özel/döngü/bağlantı-yerel/CGNAT/çoklu yayın aralıklarını
+   **ağ düzeyinde** reddeder (DNS hilesi dahil); genel internete yalnızca TLS tüneli. `egress` ağı `internal`:
+   yalnızca LiteLLM ↔ vekil. `NO_PROXY` yalnızca LiteLLM'in kendi bağımlılıkları (host.docker.internal,
+   langfuse, model sunucuları); portal-api bu adları ve tüm iç adları MCP adresi olarak reddeder.
+   Ölçüldü: LiteLLM'in MCP istemcisi vekili kullanıyor (vekil kaydında görünüyor); vekil Postgres, Ollama,
+   metadata, keycloak ve 10.x isteklerini 403 ile reddediyor.
+2. **Ağ ayrımı (3. tur Y4):** izleme `monitoring` ağında (Loki, Alertmanager, Grafana, Alloy); uygulamalar
+   yalnızca `metrics` ağında (Prometheus kazısı, lifecycle kapalı); LiteLLM ikisinde de değil.
+3. **Doğruluk kaynağı bizim tablomuz** (`mcp_connections`, göç 0014, RLS). Kimlik bilgisi tabloda değil,
+   LiteLLM'de (kendi şifrelemesi). Başvuruda sunucu LiteLLM'de **etkisiz** kurulur (`allow_all_keys: false`,
+   hiçbir takımda yok). Yalnızca `http` taşıması — `stdio` (LiteLLM ana makinesinde komut) asla.
+   LiteLLM sunucu adında `-` kabul etmez (araç öneki ayracı): `h<kiracı10>_<kısa_ad>`.
+4. **Operatör onayı:** kiracılar arası kuyruk `mcp_review_queue` (tetikleyiciyle beslenen, RLS'siz izdüşüm —
+   `tenant_directory` deseni; hisar_app okuyamaz, hisar_ops okur). `make mcp-pending / mcp-approve /
+   mcp-reject`. LiteLLM'in kendi onay kuyruğu yalnızca yönetici olmayan kayıtlarda çalışıyor (master key ile
+   oluşturulan sunucu hemen etkin — ölçüldü), bu yüzden onay bizde.
+5. **Yalnızca okuma araçları (kural 5):** araçlar MCP protokol ucundan okunur (REST listesi `annotations`'ı
+   düşürüyor — ölçüldü); kurum yalnızca sunucunun `readOnlyHint: true` dediği araçları açabilir. Yazma ya da
+   işaretsiz araçlar onay akışına (3.2) kadar açılamaz. Kiracı takımının LiteLLM izni (`object_permission`:
+   `mcp_servers` + `mcp_tool_permissions`) her değişiklikte baştan yazılır; aracı açık olmayan sunucu hiç
+   verilmez (boş liste "hepsi" anlamına gelebilir). LiteLLM izinsiz aracı çağırtmıyor — ölçüldü.
+6. **Ajan:** asistan tanımında `mcp` (bağlantı kısa adları, onaylı olmalı). agent-service araçları LiteLLM'in
+   `/mcp` ucundan **müşterinin anahtarıyla** listeler/çağırır (ADR-009); modele kısa adla (`<bağlantı>__<araç>`)
+   verilir, sayısı `mcp_tools_per_assistant` ile sınırlı. Başarılı MCP adımı cevabı dayanaklı sayar. Araç
+   girdisi ve çıktısı loglanmaz (kural 4); adım özeti kullanıcının kendi sohbetinde görünür. Bağlı sisteme
+   ulaşılamazsa asistan araçsız sürer.
+7. **Katalog** `catalog/mcp/catalog.yaml`: kurum içi kartlar (kendi sunucun, Jira/Confluence DC, GitLab,
+   veritabanı) ve bulut kartları (GitHub; OAuth gerekenler "yakında"). Bulut kartı `data_leaves: true`
+   olmak zorunda; arayüzde "veri dışarı çıkar" uyarısı ve açık onay kutusu.
+
+**Bilinen sınırlar / açık.** Vekil işbirlikçi: LiteLLM'in `default` ağı internete çıkabildiği için koruma
+LiteLLM'in vekil ayarına uymasına dayanır (ölçüldü; LiteLLM sürüm yükseltmelerinde yeniden doğrulanır) —
+tam zorlama LiteLLM'in yalnızca internal ağlarda olmasını ister (model sunucusu yönlendirmesiyle 1.9).
+Kurumun VPN arkasındaki iç adresleri şimdilik bağlanamaz (genel HTTPS gerekir); kiracıya özgü onaylı iç
+aralıklar sonra. OAuth'lu bulut MCP'leri ve "bizim barındırdığımız" tek tık MCP sunucuları ertelendi.
+Küçük yerel model (7B) araç seçiminde zayıf; 14B aracı doğru çağırıyor (ölçüldü).
+

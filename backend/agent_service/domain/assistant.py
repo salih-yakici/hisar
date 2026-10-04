@@ -23,6 +23,7 @@ class AssistantDefinition:
     # Hiç kaynak bulunmadıysa modelin metni yerine sabit "bulunamadı" cevabı (docs/07 › Kaynaksız cevap).
     # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
     require_sources: bool = True
+    mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -32,7 +33,7 @@ class AssistantDefinition:
         return cls(slug=slug, name=name, model=d.model, system_prompt=compose_system_prompt(d, skills or {}),
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
-                   prefetch_search="search_documents" in d.tools, require_sources=True)
+                   prefetch_search="search_documents" in d.tools, require_sources=True, mcp=d.mcp)
 
 
 NO_COLLECTIONS_ANSWER = (

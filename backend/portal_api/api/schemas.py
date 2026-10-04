@@ -192,6 +192,7 @@ class DefinitionIO(BaseModel):
     output_format: Literal["markdown", "text"] = "markdown"
     max_tool_calls: int = Field(default=8, ge=1, le=8)
     skills: list[str] = Field(default_factory=list, max_length=6)
+    mcp: list[str] = Field(default_factory=list, max_length=5)   # onaylı MCP bağlantılarının kısa adları
 
 
 class SkillOut(BaseModel):
@@ -410,3 +411,55 @@ class EmbedSourceOut(BaseModel):
 class EmbedChatOut(BaseModel):
     answer: str
     sources: list[EmbedSourceOut]
+
+
+class McpCatalogOut(BaseModel):
+    slug: str
+    name: str
+    vendor: str
+    category: str
+    hosting: Literal["kurum-ici", "bulut"]
+    data_leaves: bool
+    connectable: bool
+    auth: Literal["none", "bearer", "api_key", "oauth"]
+    description: str
+    url: str | None
+
+
+class McpConnectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    catalog_slug: str | None = Field(default=None, max_length=60)
+    url: str | None = Field(default=None, max_length=300)
+    auth: Literal["none", "bearer", "api_key"] = "bearer"
+    secret: str | None = Field(default=None, max_length=4000)
+
+
+class McpConnectionOut(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    catalog_slug: str | None
+    url: str
+    hosting: Literal["kurum-ici", "bulut"]
+    status: Literal["pending", "approved", "rejected"]
+    review_note: str | None
+    enabled_tools: list[str]
+    created_at: datetime
+    reviewed_at: datetime | None
+
+
+class McpToolOut(BaseModel):
+    name: str
+    title: str | None
+    description: str
+    read_only: bool
+    enabled: bool
+
+
+class McpToolsOut(BaseModel):
+    connection: McpConnectionOut
+    tools: list[McpToolOut]
+
+
+class McpToolsIn(BaseModel):
+    tools: list[str] = Field(default_factory=list, max_length=50)

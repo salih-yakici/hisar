@@ -5,12 +5,13 @@ süreklidir: modelin [n] atıfları cevaptaki metadata.sources ile eşleşir.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from uuid import UUID
 
 from agent_service.domain.agent import Source
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.calculator import HELP, CalculationError, calculate
-from agent_service.ports import DocumentLibrary, DocumentSearch
+from agent_service.ports import DocumentLibrary, DocumentSearch, McpTools
 
 DOCUMENT_CHAR_BUDGET = 8000
 SEARCH_TOP_K_MAX = 8
@@ -50,18 +51,45 @@ class ToolError(Exception):
     """Modele "araç başarısız" olarak döner; döngü sürer."""
 
 
+@dataclass(frozen=True)
+class McpBinding:
+    """Modele verilen MCP aracı: kısa ad → LiteLLM'deki ad (ADR-021)."""
+    litellm_name: str
+    connection: str           # bağlantının görünen adı
+    tool: str
+    description: str
+    schema: dict
+
+    @property
+    def step(self) -> str:
+        return f"mcp:{self.connection}/{self.tool}"
+
+
 class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
-                 search: DocumentSearch, library: DocumentLibrary) -> None:
+                 search: DocumentSearch, library: DocumentLibrary,
+                 mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None) -> None:
         self._caller, self._names, self._collections = caller, tools, collection_ids
         self._search, self._library = search, library
+        self._mcp, self._mcp_client = mcp or {}, mcp_client
         self.sources: list[Source] = []
         self._source_index: dict[tuple, int] = {}
 
     def schemas(self) -> list[dict]:
-        return [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
+        builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
+        return builtin + [{"type": "function", "function": {
+            "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
+            for n, b in self._mcp.items()]
+
+    def step_name(self, name: str) -> str:
+        return self._mcp[name].step if name in self._mcp else name
 
     async def run(self, name: str, args: dict) -> str:
+        if name in self._mcp and self._mcp_client is not None:
+            text, failed = await self._mcp_client.call(self._caller, self._mcp[name].litellm_name, args)
+            if failed:
+                raise ToolError(text[:300] or "bağlı sistem hata döndü")
+            return text or "Sonuç boş."
         if name not in self._names or name not in SCHEMAS:
             raise ToolError(f"Bilinmeyen araç: {name}")
         match name:

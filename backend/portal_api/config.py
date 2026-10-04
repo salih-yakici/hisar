@@ -48,6 +48,13 @@ class PortalSettings(CoreSettings):
     embed_messages_per_minute: int = 20
     embed_sessions_per_minute: int = 120
 
+    # MCP (ADR-021): yalnızca geliştirmede, vekilin izin verdiği demo sunucu adları (virgülle)
+    mcp_dev_hosts: str = ""
+
+    @property
+    def mcp_dev_host_set(self) -> frozenset[str]:
+        return frozenset(h.strip().lower() for h in self.mcp_dev_hosts.split(",") if h.strip())
+
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"

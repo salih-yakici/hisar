@@ -16,6 +16,7 @@ from portal_api.domain.collection import Collection, Document
 from portal_api.domain.chat import ChatAnswer, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.embed import EmbedSession, EmbedSettings
+from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.search import SearchHit
 from portal_api.domain.usage import DayUsage, Metrics
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
@@ -233,6 +234,45 @@ class GuardrailRepository(Protocol):
         ...
 
 
+class McpRepository(Protocol):
+    async def list(self) -> list[McpConnection]: ...
+    async def get(self, connection_id: UUID) -> McpConnection | None: ...
+
+    async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
+                     server_name: str, server_id: str, created_by: UUID | None) -> UUID:
+        """Aynı kısa ad → AppError(mcp_connection_exists)."""
+        ...
+
+    async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None: ...
+    async def set_tools(self, connection_id: UUID, tools: tuple[str, ...]) -> None: ...
+    async def delete(self, connection_id: UUID) -> None: ...
+
+
+class McpGateway(Protocol):
+    """LiteLLM MCP geçidi (ADR-021), master key ile. Sunucu etkisiz kurulur: izni takım nesnesi verir."""
+
+    async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
+                            description: str) -> str:
+        """LiteLLM sunucu kimliği. Kimlik bilgisi yalnızca LiteLLM'de saklanır."""
+        ...
+
+    async def delete_server(self, server_id: str) -> None: ...
+
+    async def list_tools(self, server_name: str) -> list[McpTool]:
+        """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
+        ...
+
+    async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
+        """Takımın görebileceği sunucular ve her birinde çağırabileceği araçlar (tam liste, üzerine yazar)."""
+        ...
+
+
+class HostResolver(Protocol):
+    async def resolve(self, host: str) -> list[str]:
+        """Adın IP adresleri; çözülemezse boş liste."""
+        ...
+
+
 class EmbedRepository(Protocol):
     async def get(self, assistant_id: UUID) -> EmbedSettings:
         """Kayıt yoksa varsayılan (kapalı, adres yok)."""
@@ -311,6 +351,7 @@ class TenantUnitOfWork(Protocol):
     assistants: AssistantRepository
     guardrails: GuardrailRepository
     embeds: EmbedRepository
+    mcp: McpRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

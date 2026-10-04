@@ -10,6 +10,7 @@ import {
   createAssistant,
   deleteAssistant,
   embedQueryOptions,
+  mcpConnectionsQueryOptions,
   playgroundChat,
   previewChat,
   saveEmbed,
@@ -22,6 +23,7 @@ export const useAssistants = () => useQuery(assistantsQueryOptions)
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 export const useCollectionChoices = () => useQuery(collectionChoicesQueryOptions)
 export const useSkills = () => useQuery(skillsQueryOptions)
+export const useMcpConnections = () => useQuery(mcpConnectionsQueryOptions)
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from collections import defaultdict
@@ -23,9 +24,10 @@ from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
-from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch, ModelGateway, TenantLimits
+from agent_service.ports import (AssistantStore, DocumentLibrary, DocumentSearch, McpDirectory, McpTools, ModelGateway,
+                                 TenantLimits)
 from hisar_core.assistants import DRAFT_SLUG, Definition
-from agent_service.services.toolbox import Toolbox, ToolError
+from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
@@ -57,9 +59,11 @@ class _State(TypedDict):
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
-                 skills: dict | None = None) -> None:
+                 skills: dict | None = None, mcp_directory: McpDirectory | None = None,
+                 mcp_tools: McpTools | None = None) -> None:
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._store, self._skills = store, skills or {}
+        self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -119,12 +123,14 @@ class AgentRunner:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
-        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library)
+        mcp = await self._mcp_bindings(caller, assistant)
+        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
         result = AgentResult(answer="")
+        system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
 
         async def call_model(state: _State, with_tools: bool) -> dict:
             body: dict = {"model": assistant.model, "temperature": assistant.temperature,
-                          "messages": [{"role": "system", "content": assistant.system_prompt}, *state["messages"]]}
+                          "messages": [{"role": "system", "content": system_prompt}, *state["messages"]]}
             if max_tokens:
                 body["max_tokens"] = max_tokens
             # Kullanım analitiği (ADR-018): kiracıya özgü etiket — portal yalnızca kendi etiketlerini sorgular
@@ -158,9 +164,10 @@ class AgentRunner:
                     output, ok = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False
                 except AppError as exc:                    # alt servis (rag) hatası: döngü sürer
                     output, ok = f"Araç başarısız: {exc.message}", False
-                result.steps.append(Step(name, _public_args(args), ok))
+                step = toolbox.step_name(name)
+                result.steps.append(Step(step, _public_args(args), ok))
                 # Araç adı ve sonucu loglanır, içerik ve girdi loglanmaz (kural 4)
-                log.info("agent.tool", extra={"tool": name, "ok": ok})
+                log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
                 replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
             return {"messages": [*state["messages"], *replies], "turns": state["turns"] + 1}
 
@@ -181,12 +188,37 @@ class AgentRunner:
         result.sources = toolbox.sources
         result.answer = repair_citations(final["answer"] or "", result.sources)
         if assistant.require_sources and not result.sources and not any(
-                step.ok and step.tool in GROUNDED_WITHOUT_SOURCES for step in result.steps):
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
+                for step in result.steps):
             # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
             result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
             log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
         return result
 
+
+    async def _mcp_bindings(self, caller: CallerKey, assistant: AssistantDefinition) -> dict[str, McpBinding]:
+        """Asistanın onaylı bağlantılarındaki, takıma açılmış (salt okunur) araçlar. Bağlı sisteme ulaşılamazsa
+        asistan araçsız sürer — cevap yine dokümanlardan (ADR-021)."""
+        if not assistant.mcp or self._mcp_directory is None or self._mcp_tools is None:
+            return {}
+        servers = await self._mcp_directory.approved(caller.tenant_id, assistant.mcp)
+        if not servers:
+            return {}
+        try:
+            specs = await self._mcp_tools.list_tools(caller)
+        except AppError:
+            log.warning("agent.mcp_unavailable", extra={"servers": len(servers)})
+            return {}
+        cap = await self._limits.get(caller.tenant_id, Limit.MCP_TOOLS_PER_ASSISTANT)
+        out: dict[str, McpBinding] = {}
+        for spec in specs:
+            server = next((s for s in servers if spec.name.startswith(f"{s.server_name}-")), None)
+            if server is None or len(out) >= cap:
+                continue
+            tool = spec.name[len(server.server_name) + 1:]
+            short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{tool}")[:64]
+            out[short] = McpBinding(spec.name, server.name, tool, spec.description, spec.input_schema)
+        return out
 
     @staticmethod
     async def _prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int) -> list[dict]:
@@ -217,6 +249,14 @@ def _arguments(raw: object) -> dict:
     except json.JSONDecodeError:
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
+    if not mcp:
+        return ""
+    names = ", ".join(dict.fromkeys(b.connection for b in mcp.values()))
+    return (f"\n\nBağlı sistemler (canlı veri): {names}. Bu sistemlerdeki bilgiyle ilgili sorularda ilgili aracı "
+            "kullan ve cevabın hangi sistemden geldiğini belirt. Araç sonucunda olmayan bilgiyi uydurma.")
 
 
 def _public_args(args: dict) -> dict:

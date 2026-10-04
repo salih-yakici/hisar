@@ -190,3 +190,12 @@ Kapasite ölçümü sunucuda yapılır.
 
 **Türkçe tsvector boş dönüyor:** Postgres `turkish` dil yapılandırması varsayılan
 gelmez; göç dosyasında kontrol et, yoksa `simple` ile başla.
+
+
+## MCP geliştirme (1.10.8, ADR-021)
+
+`.env` içinde `MCP_DEV_HOSTS=mcp-demo` ve `COMPOSE_PROFILES` içinde `dev`: demo MCP sunucusu (`infra/mcp-demo`,
+"Kurum İK sistemi": `izin_bakiyesi` okuma, `izin_talebi_olustur` yazma; belirteç `demo-anahtar`) marketplace'te
+görünür. Bağla → `make mcp-pending` → `make mcp-approve id=<id>` → MCP ekranında okuma aracını aç → asistanın
+③ adımında bağlı sistemi seç. Sunucuda `MCP_DEV_HOSTS` boş bırakılır (vekil `mcp-demo` adını yine de tanır ama
+o adla konteyner yoktur).

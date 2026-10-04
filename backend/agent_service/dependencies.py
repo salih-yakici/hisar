@@ -5,6 +5,8 @@ from fastapi import Depends, Request
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
+from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
+from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
@@ -53,7 +55,8 @@ def get_agent_runner(
     library: DocumentLibrary = Depends(get_document_library),
     store: AssistantStore = Depends(get_assistant_store),
 ) -> AgentRunner:
-    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills)
+    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
+                       DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http))
 
 
 def get_chat_service(
