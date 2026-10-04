@@ -8,7 +8,9 @@ from hisar_core.errors import AppError
 
 MAX_MESSAGES = 20
 MAX_CONTENT = 4000
+MAX_SYSTEM = 8000
 PORTAL_ASSISTANT = "assistant:dokuman-asistani"
+PLAYGROUND_MODELS = ("strong", "medium")      # takma adlar (kural 3); embedding sohbet modeli değil
 
 
 @dataclass(frozen=True)
@@ -34,10 +36,36 @@ class ChatStep:
 
 
 @dataclass(frozen=True)
+class ChatUsage:
+    prompt_tokens: int
+    completion_tokens: int
+
+
+@dataclass(frozen=True)
 class ChatAnswer:
     answer: str
     sources: tuple[ChatSource, ...]
     steps: tuple[ChatStep, ...]
+    usage: ChatUsage | None = None
+    duration_ms: int = 0              # portal-api'nin ölçtüğü uçtan uca süre (playground)
+
+
+@dataclass(frozen=True)
+class ModelSettings:
+    """Playground'da düz model (docs/03 › Playground): doküman yok, araç yok."""
+    model: str
+    system_prompt: str | None
+    temperature: float
+
+    def validated(self) -> ModelSettings:
+        if self.model not in PLAYGROUND_MODELS:
+            raise AppError("validation_error", 422, "Model strong ya da medium olmalı")
+        if not 0 <= self.temperature <= 1:
+            raise AppError("validation_error", 422, "Sıcaklık 0 ile 1 arasında olmalı")
+        system = (self.system_prompt or "").strip()
+        if len(system) > MAX_SYSTEM:
+            raise AppError("validation_error", 422, f"Talimat en fazla {MAX_SYSTEM} karakter")
+        return ModelSettings(self.model, system or None, self.temperature)
 
 
 def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:

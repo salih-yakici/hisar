@@ -226,8 +226,10 @@ class AssistantRepository(Protocol):
 class AssistantGateway(Protocol):
     """agent-service (OpenAI uyumlu). Anahtar kiracının portal sohbet anahtarıdır (ADR-009)."""
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
-        """Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
+                  system: str | None = None, temperature: float | None = None) -> ChatAnswer:
+        """`assistant`: `assistant:<slug>` ya da düz model takma adı (playground; `system`/`temperature`
+        yalnızca onda). Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
         ...
 
 

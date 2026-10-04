@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
+import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
 import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
@@ -55,6 +56,11 @@ const AppAnalitikRoute = AppAnalitikRouteImport.update({
 const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
   id: '/kullanicilar',
   path: '/kullanicilar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
+  id: '/playground',
+  path: '/playground',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAsistanlarIndexRoute = AppAsistanlarIndexRouteImport.update({
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/playground': typeof AppPlaygroundRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/playground': typeof AppPlaygroundRoute
   '/': typeof AppIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/analitik': typeof AppAnalitikRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
+  '/_app/playground': typeof AppPlaygroundRoute
   '/_app/': typeof AppIndexRoute
   '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/anahtarlar'
     | '/analitik'
     | '/kullanicilar'
+    | '/playground'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/anahtarlar'
     | '/analitik'
     | '/kullanicilar'
+    | '/playground'
     | '/'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/_app/anahtarlar'
     | '/_app/analitik'
     | '/_app/kullanicilar'
+    | '/_app/playground'
     | '/_app/'
     | '/_app/asistanlar/$assistantId'
     | '/_app/asistanlar/katalog'
@@ -237,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKullanicilarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/playground': {
+      id: '/_app/playground'
+      path: '/playground'
+      fullPath: '/playground'
+      preLoaderRoute: typeof AppPlaygroundRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/asistanlar/': {
       id: '/_app/asistanlar/'
       path: '/asistanlar'
@@ -286,6 +305,7 @@ interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppAnalitikRoute: typeof AppAnalitikRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
+  AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
   AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
@@ -299,6 +319,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppAnalitikRoute: AppAnalitikRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
+  AppPlaygroundRoute: AppPlaygroundRoute,
   AppIndexRoute: AppIndexRoute,
   AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
   AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,

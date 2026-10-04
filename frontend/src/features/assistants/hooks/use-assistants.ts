@@ -9,6 +9,7 @@ import {
   collectionChoicesQueryOptions,
   createAssistant,
   deleteAssistant,
+  playgroundChat,
   previewChat,
   skillsQueryOptions,
   updateAssistant,
@@ -35,3 +36,4 @@ export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
 /** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })
 export const usePreviewChat = () => useMutation({ mutationFn: previewChat })
+export const usePlaygroundChat = () => useMutation({ mutationFn: playgroundChat })

@@ -204,6 +204,20 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
 | `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
+### Playground (1.10.5)
+
+```
+POST /playground/chat {model: strong|medium, system_prompt?, temperature 0–1, messages}
+     → {answer, sources: [], steps: [], usage: {prompt_tokens, completion_tokens}, duration_ms}
+```
+
+- Düz model: doküman ve araç yok. Portal sohbet anahtarı **boş grup kümesiyle** (hiçbir koleksiyonu
+  görmez); harcama kiracı takımına (ADR-009), dakikalık sınır asistan sohbetiyle ortak
+  (`agent_calls_per_minute`). Herkes kullanabilir.
+- `system_prompt` ≤ 8000, boşsa gönderilmez. `embedding` ve gerçek model adları reddedilir (kural 3).
+- Asistan denemesi ayrı uç değil: `POST /assistants/{id}/chat` (yönetici kaydetmeden model, sıcaklık ve
+  koleksiyon daraltmayı `draft` ile dener). Tüm sohbet yanıtları artık `usage` ve `duration_ms` taşır.
+
 ### Katalog ve asistanlar (1.6, 1.10.4)
 
 ```

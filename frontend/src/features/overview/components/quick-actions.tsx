@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router"
 import {
   ArrowUpRightIcon,
   BookOpenIcon,
-  BotIcon,
   FileUpIcon,
+  FlaskConicalIcon,
   KeyRoundIcon,
   PlugIcon,
   SearchIcon,
@@ -16,7 +16,7 @@ interface Action {
   title: string
   body: string
   icon: LucideIcon
-  to?: "/asistanlar/katalog" | "/koleksiyonlar" | "/asistanlar" | "/anahtarlar"
+  to?: "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/playground"
   soon?: boolean
 }
 
@@ -39,14 +39,14 @@ const ACTIONS: Action[] = [
     icon: SearchIcon,
     to: "/koleksiyonlar",
   },
-  { title: "Asistanlarım", body: "Dene, düzenle, uygulamana bağla.", icon: BotIcon, to: "/asistanlar" },
+  { title: "Playground", body: "Asistanını ya da modeli dene, kodunu al.", icon: FlaskConicalIcon, to: "/playground" },
   { title: "API anahtarı", body: "OpenAI uyumlu API ile uygulamandan çağır.", icon: KeyRoundIcon, to: "/anahtarlar" },
   { title: "MCP bağlantıları", body: "Kendi sistemlerini asistanlara bağla.", icon: PlugIcon, soon: true },
 ]
 
 /** Hızlı erişim kutuları (panel): platformun servislerine kısa yollar. */
 export function QuickActions({ canManage }: { canManage: boolean }) {
-  const items = canManage ? ACTIONS : ACTIONS.filter((a) => a.to === "/asistanlar" || a.to === "/koleksiyonlar")
+  const items = canManage ? ACTIONS : ACTIONS.filter((a) => a.to === "/koleksiyonlar" || a.to === "/playground")
   return (
     <section aria-labelledby="hizli-baslik" className="flex flex-col gap-3">
       <h2 id="hizli-baslik" className="text-base font-semibold">

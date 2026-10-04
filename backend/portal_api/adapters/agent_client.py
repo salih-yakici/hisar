@@ -6,7 +6,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
-from portal_api.domain.chat import ChatAnswer, ChatMessage, ChatSource, ChatStep
+from portal_api.domain.chat import ChatAnswer, ChatMessage, ChatSource, ChatStep, ChatUsage
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
 
@@ -15,13 +15,18 @@ class AgentServiceClient:
     def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float) -> None:
         self._http, self._url, self._timeout = http, base_url.rstrip("/"), timeout_s
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
+                  system: str | None = None, temperature: float | None = None) -> ChatAnswer:
+        wire = [{"role": m.role, "content": m.content} for m in messages]
+        body: dict = {"model": assistant, "messages": [{"role": "system", "content": system}, *wire] if system else wire,
+                      "metadata": metadata}
+        if temperature is not None:
+            body["temperature"] = temperature
         try:
             r = await self._http.post(
                 f"{self._url}/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
-                json={"model": assistant, "messages": [{"role": m.role, "content": m.content} for m in messages],
-                      "metadata": metadata},
+                json=body,
                 timeout=self._timeout,
             )
         except httpx.HTTPError as exc:
@@ -41,7 +46,17 @@ class AgentServiceClient:
             sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
                                      s.get("page_from")) for s in meta.get("sources", [])),
             steps=tuple(ChatStep(s["tool"], s.get("arguments") or {}, bool(s.get("ok"))) for s in meta.get("steps", [])),
+            usage=_usage(body.get("usage")),
         )
+
+
+def _usage(raw: object) -> ChatUsage | None:
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ChatUsage(int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0))
+    except (TypeError, ValueError):
+        return None
 
 
 def _error_code(r: httpx.Response) -> str:

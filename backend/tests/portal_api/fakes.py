@@ -682,9 +682,9 @@ class FakeAssistantGateway:
         self.calls: list[dict] = []
         self.down = False
 
-    async def ask(self, api_key, assistant, messages, metadata):
+    async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         from hisar_core.errors import AppError
-        from portal_api.domain.chat import ChatAnswer, ChatSource, ChatStep
+        from portal_api.domain.chat import ChatAnswer, ChatSource, ChatStep, ChatUsage
 
         if self.down:
             raise AppError("assistant_unavailable", 502, "kapalı")
@@ -693,9 +693,11 @@ class FakeAssistantGateway:
             raise AppError("invalid_api_key", 401, "x")
         self.calls.append({"key": api_key, "assistant": assistant, "metadata": metadata,
                            "collection_ids": [UUID(c) for c in metadata.get("collection_ids", [])],
-                           "messages": messages, "groups": entry[1]})
+                           "messages": messages, "groups": entry[1], "system": system, "temperature": temperature})
+        if not assistant.startswith("assistant:"):
+            return ChatAnswer("Merhaba!", (), (), ChatUsage(12, 3))
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
-                          (ChatStep("search_documents", {"query": "yıllık izin"}, True),))
+                          (ChatStep("search_documents", {"query": "yıllık izin"}, True),), ChatUsage(900, 40))
 
 
 class FakeUsageSource:

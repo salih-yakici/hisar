@@ -526,6 +526,11 @@
             "title": "Answer",
             "type": "string"
           },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/ChatSourceOut"
@@ -539,6 +544,16 @@
             },
             "title": "Steps",
             "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -615,6 +630,24 @@
           "ok"
         ],
         "title": "ChatStepOut",
+        "type": "object"
+      },
+      "ChatUsageOut": {
+        "properties": {
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt_tokens",
+          "completion_tokens"
+        ],
+        "title": "ChatUsageOut",
         "type": "object"
       },
       "CollectionCreateIn": {
@@ -1111,6 +1144,52 @@
           "metrics"
         ],
         "title": "NamedUsageOut",
+        "type": "object"
+      },
+      "PlaygroundChatIn": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageIn"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "model": {
+            "enum": [
+              "strong",
+              "medium"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "system_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Prompt"
+          },
+          "temperature": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "messages",
+          "model"
+        ],
+        "title": "PlaygroundChatIn",
         "type": "object"
       },
       "Role": {
@@ -2728,6 +2807,45 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/playground/chat": {
+      "post": {
+        "description": "Düz model (docs/03 › Playground): asistan denemesi `POST /assistants/{id}/chat` ile.",
+        "operationId": "chat_playground_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaygroundChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat"
       }
     },
     "/signup": {

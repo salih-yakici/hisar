@@ -17,9 +17,25 @@ export interface ChatReply {
   answer: string
   sources: ChatSourceRef[]
   steps: ChatStepRef[]
+  /** Model token kullanımı ve uçtan uca süre (playground'da gösterilir) */
+  usage?: { prompt_tokens: number; completion_tokens: number } | null
+  duration_ms?: number
 }
 
 export interface ChatMessageIn {
   role: "user" | "assistant"
   content: string
+}
+
+/** Cevabın altındaki ölçü satırı: "3,2 sn · 912 girdi → 40 çıktı token"; bilinmeyen parça atlanır. */
+export function replyMeta(r: ChatReply): string {
+  const parts: string[] = []
+  if (r.duration_ms) {
+    parts.push(`${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(r.duration_ms / 1000)} sn`)
+  }
+  if (r.usage) {
+    const nf = new Intl.NumberFormat("tr-TR")
+    parts.push(`${nf.format(r.usage.prompt_tokens)} girdi → ${nf.format(r.usage.completion_tokens)} çıktı token`)
+  }
+  return parts.join(" · ")
 }

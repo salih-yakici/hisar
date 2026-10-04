@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Response
 from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantPreviewChatIn,
-                                    AssistantUpdateIn, ChatOut, ChatSourceOut, ChatStepOut, DefinitionIO, EvaluationOut,
+                                    AssistantUpdateIn, ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut, DefinitionIO, EvaluationOut,
                                     SkillOut, TemplateOut)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_assistants_service, get_chat_service
@@ -28,12 +28,15 @@ def _definition_in(d: DefinitionIO) -> Definition:
                       tuple(d.skills))
 
 
-def _chat_out(result) -> ChatOut:
+def chat_out(result) -> ChatOut:
     return ChatOut(
         answer=result.answer,
         sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
                                heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
         steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+        usage=ChatUsageOut(prompt_tokens=result.usage.prompt_tokens,
+                           completion_tokens=result.usage.completion_tokens) if result.usage else None,
+        duration_ms=result.duration_ms,
     )
 
 
@@ -72,7 +75,7 @@ async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depe
     """Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı."""
     result = await svc.ask_preview(principal, _definition_in(body.draft.definition), body.draft.collection_ids,
                                    [ChatMessage(m.role, m.content) for m in body.messages])
-    return _chat_out(result)
+    return chat_out(result)
 
 
 @router.get("/assistants", response_model=list[AssistantOut])
@@ -116,4 +119,4 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
-    return _chat_out(result)
+    return chat_out(result)

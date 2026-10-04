@@ -374,6 +374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/playground/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Düz model (docs/03 › Playground): asistan denemesi `POST /assistants/{id}/chat` ile.
+         */
+        post: operations["chat_playground_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/signup": {
         parameters: {
             query?: never;
@@ -641,10 +661,16 @@ export interface components {
         ChatOut: {
             /** Answer */
             answer: string;
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
             /** Steps */
             steps: components["schemas"]["ChatStepOut"][];
+            usage?: components["schemas"]["ChatUsageOut"] | null;
         };
         /** ChatSourceOut */
         ChatSourceOut: {
@@ -672,6 +698,13 @@ export interface components {
             ok: boolean;
             /** Tool */
             tool: string;
+        };
+        /** ChatUsageOut */
+        ChatUsageOut: {
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
         };
         /** CollectionCreateIn */
         CollectionCreateIn: {
@@ -853,6 +886,23 @@ export interface components {
             metrics: components["schemas"]["MetricsOut"];
             /** Name */
             name: string;
+        };
+        /** PlaygroundChatIn */
+        PlaygroundChatIn: {
+            /** Messages */
+            messages: components["schemas"]["ChatMessageIn"][];
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "strong" | "medium";
+            /** System Prompt */
+            system_prompt?: string | null;
+            /**
+             * Temperature
+             * @default 0.2
+             */
+            temperature: number;
         };
         /**
          * Role
@@ -1871,6 +1921,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    chat_playground_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

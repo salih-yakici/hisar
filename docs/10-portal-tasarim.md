@@ -159,6 +159,17 @@ Son adımda dış `<form>` yok (sohbetin formu iç içe girmez). Hızlı yol "Ku
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
+### Playground (1.10.5)
+`/playground?mod=asistan|model&asistan=<id>` — LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
+- **Asistan:** asistan seç; yönetici model, yaratıcılık ve "Aramayı daralt" (bağlı koleksiyonlardan)
+  ayarlarını kaydetmeden dener ("Kaydedilmemiş ayar" rozeti, "Kayıtlı ayarlara dön", "Asistanı düzenle").
+  Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → düz model.
+- **Düz model:** model, yaratıcılık, isteğe bağlı talimat; dokümansız olduğu açıkça yazılır.
+- Her cevabın altında süre ve token. **Kodu al:** o anki ayarla curl / Python / TypeScript (asistanda
+  `assistant:<slug>`; kaydedilmemiş ayar varsa "API kayıtlı ayarlarla çalışır" uyarısı). Gömme 1.10.7'de.
+- Giriş noktaları: kenar çubuğu (Asistanlar › Playground), panelde hızlı erişim, asistan formunun son
+  adımında "Playground'da aç".
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

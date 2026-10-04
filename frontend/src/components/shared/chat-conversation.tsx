@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { citedNumbers, parseAnswer, type Inline } from "@/lib/answer-format"
-import type { ChatMessageIn, ChatReply, ChatSourceRef, ChatStepRef } from "@/lib/chat"
+import { replyMeta, type ChatMessageIn, type ChatReply, type ChatSourceRef, type ChatStepRef } from "@/lib/chat"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
@@ -23,11 +23,16 @@ export function ChatConversation({
   intro,
   examples = [],
   label = "Asistana sor",
+  pendingLabel = "Asistan dokümanlarda arıyor…",
+  showMeta = false,
 }: {
   send: (messages: ChatMessageIn[]) => Promise<ChatReply>
   intro: string
   examples?: readonly string[]
   label?: string
+  pendingLabel?: string
+  /** Cevabın altında süre ve token (playground) */
+  showMeta?: boolean
 }) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState("")
@@ -86,7 +91,7 @@ export function ChatConversation({
                   key={q}
                   variant="outline"
                   size="sm"
-                  className="h-auto py-1.5 text-left whitespace-normal"
+                  className="h-auto max-w-full py-1.5 text-left whitespace-normal"
                   onClick={() => submit(q)}
                 >
                   {q}
@@ -105,13 +110,13 @@ export function ChatConversation({
               </li>
             ) : (
               <li key={i}>
-                <AssistantAnswer result={turn.result} />
+                <AssistantAnswer result={turn.result} showMeta={showMeta} />
               </li>
             )
           )}
           {pending && (
             <li className="flex flex-col gap-2" role="status" aria-live="polite">
-              <span className="text-[13px] text-muted-foreground">Asistan dokümanlarda arıyor…</span>
+              <span className="text-[13px] text-muted-foreground">{pendingLabel}</span>
               <Skeleton className="h-4 w-3/4 rounded-sm" />
               <Skeleton className="h-4 w-1/2 rounded-sm" />
             </li>
@@ -161,7 +166,8 @@ export function ChatConversation({
   )
 }
 
-function AssistantAnswer({ result }: { result: ChatReply }) {
+function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: boolean }) {
+  const meta = showMeta ? replyMeta(result) : ""
   const cited = citedNumbers(result.answer)
   const sources = result.sources.filter((s) => cited.has(s.n))
   // Model kaynağı olmayan bir numara yazarsa gösterilmez (uydurma atıf, docs/06)
@@ -200,6 +206,7 @@ function AssistantAnswer({ result }: { result: ChatReply }) {
         </div>
       )}
       {result.steps.length > 0 && <Steps steps={result.steps} />}
+      {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
   )
 }

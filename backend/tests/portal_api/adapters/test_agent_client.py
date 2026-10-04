@@ -51,3 +51,22 @@ async def test_connection_error():
     with pytest.raises(AppError) as e:
         await _client(handler).ask("sk", "assistant:x", MSGS, {})
     assert e.value.code == "assistant_unavailable"
+
+
+async def test_plain_model_sends_system_and_temperature_and_reads_usage():
+    seen = {}
+
+    def handler(request):
+        seen.update(body=json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "selam"}}],
+                                         "usage": {"prompt_tokens": 11, "completion_tokens": 2, "total_tokens": 13}})
+
+    out = await _client(handler).ask("sk", "strong", MSGS, {}, system="Kısa yaz.", temperature=0.7)
+    assert seen["body"]["messages"] == [{"role": "system", "content": "Kısa yaz."}, {"role": "user", "content": "izin?"}]
+    assert seen["body"]["temperature"] == 0.7 and seen["body"]["model"] == "strong"
+    assert out.answer == "selam" and out.sources == () and (out.usage.prompt_tokens, out.usage.completion_tokens) == (11, 2)
+
+
+async def test_missing_or_bad_usage_is_none():
+    handler = lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "x"}}], "usage": "?"})  # noqa: E731
+    assert (await _client(handler).ask("sk", "strong", MSGS, {})).usage is None

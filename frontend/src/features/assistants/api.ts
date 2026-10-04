@@ -64,3 +64,13 @@ export const chatWithAssistant = (vars: { id: string; messages: ChatMessageIn[];
 /** Kaydedilmemiş asistanı dene (adım adım formun son adımı, oluşturmadan önce). */
 export const previewChat = (vars: { messages: ChatMessageIn[]; draft: AssistantDraft }) =>
   api.post<ChatReply>("/assistants/preview/chat", vars)
+
+export type PlaygroundModel = "strong" | "medium"
+
+/** Playground'da düz model: doküman ve araç yok (docs/03 › Playground). */
+export const playgroundChat = (body: {
+  model: PlaygroundModel
+  system_prompt?: string
+  temperature: number
+  messages: ChatMessageIn[]
+}) => api.post<ChatReply>("/playground/chat", body)

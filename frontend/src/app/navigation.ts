@@ -2,6 +2,7 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
+  FlaskConicalIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryIcon,
@@ -9,10 +10,17 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür; Analitik,
- * Playground, MCP ve Koruma kuralları kendi adımlarında eklenir (docs/09 › 1.10). */
+/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür; MCP ve Koruma kuralları kendi adımlarında eklenir (docs/09 › 1.10). */
 export interface NavItem {
-  to: "/" | "/analitik" | "/koleksiyonlar" | "/asistanlar" | "/asistanlar/katalog" | "/anahtarlar" | "/kullanicilar"
+  to:
+    | "/"
+    | "/analitik"
+    | "/koleksiyonlar"
+    | "/asistanlar"
+    | "/asistanlar/katalog"
+    | "/playground"
+    | "/anahtarlar"
+    | "/kullanicilar"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -40,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/asistanlar", label: "Asistanlar", icon: BotIcon },
       { to: "/asistanlar/katalog", label: "Katalog", icon: BookOpenIcon, exact: true },
+      { to: "/playground", label: "Playground", icon: FlaskConicalIcon },
     ],
   },
   { label: "Entegrasyon", items: [{ to: "/anahtarlar", label: "API anahtarları", icon: KeyRoundIcon }] },

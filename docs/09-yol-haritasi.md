@@ -36,7 +36,7 @@
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır — **ertelendi** (karar 2026-10-04): kurulup kurulmayacağı en sonda kararlaştırılacak; portaldaki "Asistana sor" ve asistan test sohbeti şimdilik gösterim için yeterli |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı — **bekletiliyor** (karar 2026-10-04: GPU kurulumu sonra) |
 | 1.10 | Portal yeniden tasarım + LiteLLM entegrasyonları (ADR-018) | Tasarım şablonuna göre yeni DNA; karşılama paneli (kullanım, hızlı erişim, servis durumu); Analitik ekranı; asistan düzenleme adım adım (stepper) |
-|  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · 1.10a Kullanım analitiği (günlük kullanım + asistan etiketleri) · 1.10b Bütçe ve limitler · 1.10c Güvenlik filtreleri (KVKK) · 1.10d MCP bağlantıları (ön koşul: ağ ayrımı) | |
+|  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · ✅ 1.10.5 playground (2026-10-04) · 1.10a Kullanım analitiği (günlük kullanım + asistan etiketleri) · 1.10b Bütçe ve limitler · 1.10c Güvenlik filtreleri (KVKK) · 1.10d MCP bağlantıları (ön koşul: ağ ayrımı) | |
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import time
+from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.assistants import DRAFT_SLUG, Definition
@@ -8,7 +10,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import clean_collection_ids
-from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatMessage, clean_messages
+from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatMessage, ModelSettings, clean_messages
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
 
@@ -77,20 +79,34 @@ class ChatService:
         return await self._send(actor, team, slug, per_minute, _assistant_groups(actor, collections),
                                 f"assistant:{DRAFT_SLUG}", messages, metadata)
 
+    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
+        """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
+        göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
+        settings = settings.validated()
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            team, slug, per_minute = await _tenant_context(uow)
+        return await self._send(actor, team, slug, per_minute, (), settings.model, messages, {},
+                                system=settings.system_prompt, temperature=settings.temperature)
+
     async def _send(self, actor: Principal, team: str, slug: str, per_minute: int, groups: tuple[str, ...],
-                    model: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+                    model: str, messages: list[ChatMessage], metadata: dict,
+                    system: str | None = None, temperature: float | None = None) -> ChatAnswer:
         if not await self._limiter.hit(f"agent:{actor.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+        started = time.monotonic()
+        extra = {"system": system, "temperature": temperature} if system is not None or temperature is not None else {}
         key = await self._key(actor, team, slug, groups)
         try:
-            return await self._assistants.ask(key, model, messages, metadata)
+            answer = await self._assistants.ask(key, model, messages, metadata, **extra)
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
-        # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-        await self._store.drop(actor.tenant_id, actor.subject, groups)
-        key = await self._key(actor, team, slug, groups)
-        return await self._assistants.ask(key, model, messages, metadata)
+            # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
+            await self._store.drop(actor.tenant_id, actor.subject, groups)
+            key = await self._key(actor, team, slug, groups)
+            answer = await self._assistants.ask(key, model, messages, metadata, **extra)
+        return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
     async def _key(self, actor: Principal, team: str, slug: str, groups: tuple[str, ...]) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""

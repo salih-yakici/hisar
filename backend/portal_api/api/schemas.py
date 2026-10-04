@@ -149,10 +149,17 @@ class ChatStepOut(BaseModel):
     ok: bool
 
 
+class ChatUsageOut(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+
+
 class ChatOut(BaseModel):
     answer: str
     sources: list[ChatSourceOut]
     steps: list[ChatStepOut]
+    usage: ChatUsageOut | None = None
+    duration_ms: int = 0
 
 
 class DocumentOut(BaseModel):
@@ -285,3 +292,9 @@ class UsageOut(BaseModel):
 
 class AssistantPreviewChatIn(ChatIn):
     draft: AssistantDraftIn
+
+
+class PlaygroundChatIn(ChatIn):
+    model: Literal["strong", "medium"]
+    system_prompt: str | None = Field(default=None, max_length=8000)
+    temperature: float = Field(default=0.2, ge=0, le=1)
