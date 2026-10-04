@@ -17,6 +17,7 @@ from hisar_core import errors, metrics  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from hisar_core.config import docs_urls  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
+from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
 
@@ -30,6 +31,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
         app.state.agent_gate = ConcurrencyGate()
+        app.state.skills = load_skills(settings.catalog_dir / "skills")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         try:

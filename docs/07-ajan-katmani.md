@@ -99,6 +99,15 @@ Arayüzde ayrım görünür olsun:
 Bu ayrım hem dürüst hem koruyucu. Özel asistan hata verdiğinde sözleşme
 tartışmasında fark yaratır.
 
+## Skill'ler (1.10.4)
+
+Skill, `catalog/skills/<slug>.yaml`'da duran hazır bir yönerge paketidir (ör. resmi yazışma dili,
+madde madde, tablo çıktısı, kısa cevap, adım adım, yönlendirme). Araç değildir, model çağrısı
+eklemez: agent-service tanımdaki `skills` listesini sırasıyla sistem promptunun sonuna ekler
+(`hisar_core.assistants.compose_system_prompt`). Bilinmeyen slug tanımı geçersiz kılar (portal 422).
+Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
+kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ MCP araç setleri, 1.10.8).
+
 ## Sınırlar
 
 - Asistan başına 5-6 araç. Fazlası model seçiminde hata oranını artırır.

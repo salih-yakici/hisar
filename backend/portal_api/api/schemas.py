@@ -184,6 +184,14 @@ class DefinitionIO(BaseModel):
     temperature: float = Field(default=0.2, ge=0, le=1)
     output_format: Literal["markdown", "text"] = "markdown"
     max_tool_calls: int = Field(default=8, ge=1, le=8)
+    skills: list[str] = Field(default_factory=list, max_length=6)
+
+
+class SkillOut(BaseModel):
+    slug: str
+    name: str
+    category: str
+    description: str
 
 
 class EvaluationOut(BaseModel):
@@ -224,6 +232,7 @@ class AssistantCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    definition: DefinitionIO | None = None            # adım adım form: özelleştirilmiş tanım
 
 
 class AssistantUpdateIn(BaseModel):
@@ -272,3 +281,7 @@ class UsageOut(BaseModel):
     by_model: list[NamedUsageOut]
     by_key: list[NamedUsageOut]
     by_assistant: list[NamedUsageOut]
+
+
+class AssistantPreviewChatIn(ChatIn):
+    draft: AssistantDraftIn

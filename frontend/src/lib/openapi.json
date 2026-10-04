@@ -258,6 +258,16 @@
             "title": "Collection Ids",
             "type": "array"
           },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefinitionIO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "anyOf": [
               {
@@ -404,6 +414,28 @@
           "updated_at"
         ],
         "title": "AssistantOut",
+        "type": "object"
+      },
+      "AssistantPreviewChatIn": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/AssistantDraftIn"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageIn"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages",
+          "draft"
+        ],
+        "title": "AssistantPreviewChatIn",
         "type": "object"
       },
       "AssistantUpdateIn": {
@@ -762,6 +794,14 @@
             ],
             "title": "Output Format",
             "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Skills",
+            "type": "array"
           },
           "system_prompt": {
             "maxLength": 8000,
@@ -1259,6 +1299,34 @@
           "status"
         ],
         "title": "SignupOut",
+        "type": "object"
+      },
+      "SkillOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "description"
+        ],
+        "title": "SkillOut",
         "type": "object"
       },
       "TemplateOut": {
@@ -1815,6 +1883,45 @@
         "summary": "Create"
       }
     },
+    "/assistants/preview/chat": {
+      "post": {
+        "description": "Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı.",
+        "operationId": "preview_chat_assistants_preview_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPreviewChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Chat"
+      }
+    },
     "/assistants/{assistant_id}": {
       "delete": {
         "operationId": "delete_assistants__assistant_id__delete",
@@ -2188,6 +2295,28 @@
           }
         },
         "summary": "Catalog"
+      }
+    },
+    "/catalog/skills": {
+      "get": {
+        "operationId": "skills_catalog_skills_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillOut"
+                  },
+                  "title": "Response Skills Catalog Skills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Skills"
       }
     },
     "/collections": {

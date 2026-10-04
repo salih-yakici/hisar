@@ -1,21 +1,29 @@
-import { Link, createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
-import { AssistantEditor } from "@/features/assistants/components/assistant-editor"
+import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
+import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 
+const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
+const searchSchema = z.object({ adim: z.enum(STEP_IDS).optional().catch(undefined) })
+
 export const Route = createFileRoute("/_app/asistanlar/$assistantId")({
+  validateSearch: searchSchema,
   component: AssistantPage,
 })
 
 function AssistantPage() {
   const { assistantId } = Route.useParams()
+  const { adim } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? "Asistan")
@@ -36,6 +44,16 @@ function AssistantPage() {
     }
     return <ErrorState error={assistant.error} onRetry={() => assistant.refetch()} />
   }
-  // key: başka asistana geçince form temiz başlar
-  return <AssistantEditor key={assistant.data.id} assistant={assistant.data} canManage={canManage} />
+  // Üye yalnızca dener: doğrudan son adım
+  const fallback = canManage ? 0 : WIZARD_STEPS.length - 1
+  const index = WIZARD_STEPS.findIndex((s) => s.id === adim)
+  return (
+    <AssistantWizard
+      key={assistant.data.id}
+      assistant={assistant.data}
+      step={index >= 0 ? index : fallback}
+      onStep={(i) => navigate({ search: { adim: WIZARD_STEPS[i].id } })}
+      canManage={canManage}
+    />
+  )
 }

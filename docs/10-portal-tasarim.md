@@ -146,6 +146,15 @@ talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değ
 "Uygulamandan kullan" (`assistant:<slug>` + curl). Çıktı formatı seçimi 1.7'ye kaldı (şimdilik
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
+Adım adım form (1.10.4): oluşturma (`/asistanlar/yeni?sablon=`, katalogda "Özelleştir") ve düzenleme
+(`/asistanlar/$id`) aynı altı adımlı form — ① Temel (şablon, ad, açıklama) ② Bilgi tabanı ③ Yetenekler
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
+⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla (sohbet + API parçası). Adım URL'de (`?adim=`);
+ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
+Oluşturmadan önce deneme kayıtsız önizlemeyle (`/assistants/preview/chat`); düzenlemede form kirliyse
+taslakla. Düzenlemede her adımda "Şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, sohbet açık.
+Son adımda dış `<form>` yok (sohbetin formu iç içe girmez). Hızlı yol "Kullan" diyaloğu korunur.
+
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.

@@ -120,6 +120,10 @@ export async function snap(page: Page, info: TestInfo, name: string) {
 
 /** Sayfa düzeyinde yatay kaydırma yok (DNA › mobil). */
 export async function expectNoHorizontalScroll(page: Page) {
-  const [scroll, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])
+  // Mobil öykünmede taşan içerik yerleşim görünümünü (innerWidth) de büyütür; görsel görünümle karşılaştır.
+  const [scroll, width] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    Math.ceil(window.visualViewport?.width ?? window.innerWidth),
+  ])
   if (scroll > width) throw new Error(`Yatay kaydırma: ${scroll} > ${width}`)
 }

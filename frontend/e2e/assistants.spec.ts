@@ -1,10 +1,11 @@
-/** 1.6 kabul ölçütü: müşteri kendi asistanını kuruyor — katalog → üç tık → düzenle → kaydet → sil. */
+/** 1.6 + 1.10.4 kabul ölçütü: katalogdan hızlı oluştur; adım adım formla özelleştir → düzenle → sil. */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
-test("asistan: katalogdan oluştur → taslak ayarı → kaydet → listede → sil", async ({ page }, info) => {
+test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → listede → sil", async ({ page }, info) => {
   const name = `E2E asistan ${info.project.name} ${Date.now().toString(36)}`
+  const next = () => page.getByRole("button", { name: "İleri" }).click()
 
   // Katalog: üç şablon, önizleme rozetiyle
   await page.goto("/asistanlar/katalog")
@@ -13,24 +14,44 @@ test("asistan: katalogdan oluştur → taslak ayarı → kaydet → listede → 
   await expectNoHorizontalScroll(page)
   await snap(page, info, "50-katalog")
 
-  // Üç tık: Kullan → ad → oluştur (koleksiyon bağlamadan da olur)
-  await page.getByRole("button", { name: "Doküman asistanı şablonunu kullan" }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Asistanın adı").fill(name)
-  await dialog.getByRole("button", { name: "Asistanı oluştur" }).click()
+  // ① Temel: şablon önceden seçili, Enter bir sonraki adıma geçer
+  await page.getByRole("link", { name: "Doküman asistanı şablonunu özelleştirerek oluştur" }).click()
+  await expect(page.getByRole("heading", { name: "Yeni asistan", level: 1 })).toBeVisible()
+  await expect(page.getByRole("radio", { name: /Doküman asistanı/ })).toHaveAttribute("aria-checked", "true")
+  await page.getByLabel("Asistanın adı").fill(name)
+  await page.getByLabel("Asistanın adı").press("Enter")
+  await expect(page).toHaveURL(/adim=bilgi/)
+
+  // ② Bilgi tabanı boş geçilebilir · ③ Yetenekler: skill ekle
+  await next()
+  await expect(page).toHaveURL(/adim=yetenek/)
+  await page.getByRole("checkbox", { name: /Kısa ve doğrudan/ }).check()
+  await expect(page.getByRole("complementary", { name: "Özet" })).toContainText("Kısa ve doğrudan")
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "51-asistan-yetenek")
+
+  // ④ Davranış: model · ⑤ Koruma · ⑥ Dene → oluştur
+  await next()
+  await page.getByLabel("Model", { exact: true }).selectOption("medium")
+  await expect(page.getByLabel("Talimat (sistem promptu)")).toHaveValue(/Türkçe cevap veren/)
+  await next()
+  await next()
+  await expect(page).toHaveURL(/adim=dene/)
+  await page.getByRole("button", { name: "Asistanı oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText(`“${name}” oluşturuldu.`)).toBeVisible()
-  await expect(page.getByText("Özel asistan")).toBeVisible()
   await expect(page.getByLabel("model", { exact: true })).toContainText("assistant:e2e-asistan-")
 
-  // Kaydedilmemiş değişiklik: dene paneli taslakla çalışır
-  await page.getByLabel("Model", { exact: true }).selectOption("medium")
-  await expect(page.getByText("Kaydedilmemiş ayarlarla deniyorsun.")).toBeVisible()
-  await page.getByRole("button", { name: "Talimatı düzenle" }).click()
-  await expect(page.getByLabel("Talimat (sistem promptu)")).toHaveValue(/Türkçe cevap veren/)
+  // Düzenle: kaydedilmemiş değişiklik dene adımında taslakla çalışır
+  await page.getByRole("button", { name: "Davranış" }).click()
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("medium") // oluştururken kaydedildi
+  await page.getByLabel("Çıktı biçimi").selectOption("text")
+  await expect(page.getByText("Kaydedilmemiş değişiklik var.")).toBeVisible()
+  await page.getByRole("button", { name: "Dene ve yayınla" }).click()
+  await expect(page.getByText(/Kaydedilmemiş ayarlarla deniyorsun/)).toBeVisible()
   await expectNoHorizontalScroll(page)
-  await snap(page, info, "51-asistan-duzenle")
-  await page.getByRole("button", { name: "Kaydet" }).click()
+  await snap(page, info, "52-asistan-dene")
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click()
   await expect(page.getByText(`“${name}” kaydedildi.`)).toBeVisible()
   await expect(page.getByText("Tüm değişiklikler kayıtlı.")).toBeVisible()
 
@@ -38,11 +59,12 @@ test("asistan: katalogdan oluştur → taslak ayarı → kaydet → listede → 
   await page.getByRole("link", { name: "Asistanlar" }).first().click()
   const card = page.locator("main ul > li").filter({ hasText: name }) // bildirimler (sonner) de li
   await expect(card).toContainText("Doküman asistanı")
-  await snap(page, info, "52-asistanlar")
+  await snap(page, info, "53-asistanlar")
 
-  // Sil
+  // Sil (kayıt kalıcı mı önce bak)
   await card.getByRole("link", { name }).click()
-  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("medium") // kayıt kalıcı
+  await page.getByRole("button", { name: "Yetenekler" }).click()
+  await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeChecked()
   await page.getByRole("button", { name: "Sil", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Asistanı sil" }).click()
   await expect(page).toHaveURL(/\/asistanlar$/)

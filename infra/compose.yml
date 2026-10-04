@@ -359,11 +359,13 @@ services:
       LANGSMITH_TRACING: "false"                         # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
       LANGCHAIN_TRACING_V2: "false"
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
+      CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08)
     networks: [default, edge]
     depends_on:

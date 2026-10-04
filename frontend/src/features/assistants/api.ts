@@ -8,6 +8,7 @@ import type {
   AssistantDraft,
   AssistantUpdateIn,
   CollectionChoice,
+  Skill,
   Template,
 } from "./types"
 
@@ -15,7 +16,14 @@ export const assistantKeys = {
   all: ["assistants"] as const,
   one: (id: string) => ["assistants", id] as const,
   catalog: ["catalog", "assistants"] as const,
+  skills: ["catalog", "skills"] as const,
 }
+
+export const skillsQueryOptions = queryOptions({
+  queryKey: assistantKeys.skills,
+  queryFn: ({ signal }) => api.get<Skill[]>("/catalog/skills", { signal }),
+  staleTime: 5 * 60_000,
+})
 
 export const catalogQueryOptions = queryOptions({
   queryKey: assistantKeys.catalog,
@@ -52,3 +60,7 @@ export const chatWithAssistant = (vars: { id: string; messages: ChatMessageIn[];
     messages: vars.messages,
     ...(vars.draft ? { draft: vars.draft } : {}),
   })
+
+/** Kaydedilmemiş asistanı dene (adım adım formun son adımı, oluşturmadan önce). */
+export const previewChat = (vars: { messages: ChatMessageIn[]; draft: AssistantDraft }) =>
+  api.post<ChatReply>("/assistants/preview/chat", vars)

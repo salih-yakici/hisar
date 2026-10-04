@@ -9,6 +9,8 @@ import {
   collectionChoicesQueryOptions,
   createAssistant,
   deleteAssistant,
+  previewChat,
+  skillsQueryOptions,
   updateAssistant,
 } from "../api"
 
@@ -16,6 +18,7 @@ export const useCatalog = () => useQuery(catalogQueryOptions)
 export const useAssistants = () => useQuery(assistantsQueryOptions)
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 export const useCollectionChoices = () => useQuery(collectionChoicesQueryOptions)
+export const useSkills = () => useQuery(skillsQueryOptions)
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
@@ -31,3 +34,4 @@ export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
 
 /** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })
+export const usePreviewChat = () => useMutation({ mutationFn: previewChat })

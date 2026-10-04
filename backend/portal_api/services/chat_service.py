@@ -23,9 +23,10 @@ class ChatService:
     Harcama kiracıya (ADR-009): kiracı takımında kısa ömürlü portal sohbet anahtarı."""
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
-                 key_store: ChatKeyStore, limiter: RateLimiter) -> None:
+                 key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None) -> None:
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self._store, self._limiter = key_store, limiter
+        self._skills = known_skills
 
     async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> ChatAnswer:
         """Koleksiyonda yerleşik doküman asistanı (1.5)."""
@@ -52,7 +53,7 @@ class ChatService:
             definition = None
             if draft is not None:
                 actor.require_role(Role.OWNER, Role.ADMIN)
-                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT])
+                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills)
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -61,6 +62,20 @@ class ChatService:
             return await self._send(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages, {})
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
         return await self._send(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata)
+
+    async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                          messages: list[ChatMessage]) -> ChatAnswer:
+        """Henüz kaydedilmemiş asistan (adım adım formun "Dene" adımı): yalnızca owner/admin."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills)
+            ids = clean_collection_ids(collection_ids)
+            collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
+            team, slug, per_minute = await _tenant_context(uow)
+        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
+        return await self._send(actor, team, slug, per_minute, _assistant_groups(actor, collections),
+                                f"assistant:{DRAFT_SLUG}", messages, metadata)
 
     async def _send(self, actor: Principal, team: str, slug: str, per_minute: int, groups: tuple[str, ...],
                     model: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:

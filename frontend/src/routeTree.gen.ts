@@ -19,6 +19,7 @@ import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
 import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
+import { Route as AppAsistanlarYeniRouteImport } from './routes/_app/asistanlar/yeni'
 import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
 
@@ -72,6 +73,11 @@ const AppAsistanlarKatalogRoute = AppAsistanlarKatalogRouteImport.update({
   path: '/asistanlar/katalog',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAsistanlarYeniRoute = AppAsistanlarYeniRouteImport.update({
+  id: '/asistanlar/yeni',
+  path: '/asistanlar/yeni',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKoleksiyonlarIndexRoute = AppKoleksiyonlarIndexRouteImport.update({
   id: '/koleksiyonlar/',
   path: '/koleksiyonlar/',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
+  '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
+  '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
+  '/_app/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
+    | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
     | '/asistanlar/'
     | '/koleksiyonlar/'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
+    | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
     | '/asistanlar'
     | '/koleksiyonlar'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/asistanlar/$assistantId'
     | '/_app/asistanlar/katalog'
+    | '/_app/asistanlar/yeni'
     | '/_app/koleksiyonlar/$collectionId'
     | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
@@ -246,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAsistanlarKatalogRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/asistanlar/yeni': {
+      id: '/_app/asistanlar/yeni'
+      path: '/asistanlar/yeni'
+      fullPath: '/asistanlar/yeni'
+      preLoaderRoute: typeof AppAsistanlarYeniRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/koleksiyonlar/': {
       id: '/_app/koleksiyonlar/'
       path: '/koleksiyonlar'
@@ -270,6 +289,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
   AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
+  AppAsistanlarYeniRoute: typeof AppAsistanlarYeniRoute
   AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
   AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
   AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
@@ -282,6 +302,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
   AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,
+  AppAsistanlarYeniRoute: AppAsistanlarYeniRoute,
   AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
   AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
   AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,

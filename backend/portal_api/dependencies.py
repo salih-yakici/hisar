@@ -208,17 +208,18 @@ def get_chat_key_store(request: Request) -> ChatKeyStore:
 
 
 def get_chat_service(
+    request: Request,
     scope: TenantScope = Depends(get_scope),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
     assistants: AssistantGateway = Depends(get_assistant_gateway),
     key_store: ChatKeyStore = Depends(get_chat_key_store),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
-    return ChatService(scope, keys, assistants, key_store, limiter)
+    return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills))
 
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog)
+    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills)
 
 
 def get_usage_source(request: Request) -> UsageSource:

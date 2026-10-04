@@ -1,0 +1,7 @@
+slug: madde-madde
+name: Madde madde özet
+category: Biçim
+description: Önce tek cümlelik özet, ardından kısa maddeler halinde ayrıntı verir.
+instruction: |
+  Cevaba tek cümlelik bir özetle başla, ardından ayrıntıları kısa maddeler halinde ver. Her madde tek
+  bir bilgi içersin ve kaynak numarasıyla bitsin.

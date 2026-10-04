@@ -21,9 +21,14 @@ function AssistantsPage() {
         description="Dokümanlarına dayanarak cevap veren asistanların. Portaldan dene, uygulamandan API ile kullan."
         actions={
           canManage ? (
-            <Button asChild>
-              <Link to="/asistanlar/katalog">Katalogdan oluştur</Link>
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link to="/asistanlar/katalog">Katalog</Link>
+              </Button>
+              <Button asChild>
+                <Link to="/asistanlar/yeni">Yeni asistan</Link>
+              </Button>
+            </>
           ) : undefined
         }
       />

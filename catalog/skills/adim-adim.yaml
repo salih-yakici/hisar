@@ -1,0 +1,7 @@
+slug: adim-adim
+name: Adım adım süreç
+category: Biçim
+description: Bir başvuru ya da işlem soruluyorsa numaralı adımlarla anlatır.
+instruction: |
+  Kullanıcı bir işlemin nasıl yapılacağını soruyorsa cevabı numaralı adımlar halinde ver; her adımda
+  kim, ne zaman ve hangi belgeyle sorularını cevapla. Dokümanda olmayan adım ekleme.

@@ -1,6 +1,8 @@
 from functools import lru_cache
 
-from hisar_core.config import CoreSettings
+from pathlib import Path
+
+from hisar_core.config import INFRA_DIR, CoreSettings
 
 
 class AgentSettings(CoreSettings):
@@ -13,6 +15,8 @@ class AgentSettings(CoreSettings):
     # Ajan araçları (1.5): rag-service iç ağda, servis belirteciyle. Model anahtarı değil.
     rag_service_url: str = "http://localhost:8200"
     rag_service_token: str | None = None
+    # Skill yönergeleri (catalog/skills/*.yaml, 1.10.4); konteynerde salt okunur bağlanır
+    catalog_dir: Path = INFRA_DIR.parent / "catalog"
 
 
 @lru_cache

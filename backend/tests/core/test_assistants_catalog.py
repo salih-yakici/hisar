@@ -39,3 +39,22 @@ def test_slug_must_match_filename(tmp_path):
     (tmp_path / "baska.yaml").write_text(BASE.format(slug="deneme"), encoding="utf-8")
     with pytest.raises(RuntimeError, match="slug"):
         load_catalog(tmp_path, 6)
+
+
+def test_skills_load_and_compose():
+    from hisar_core.assistants import Definition, compose_system_prompt, load_skills
+
+    skills = load_skills(CATALOG / "skills")
+    assert {"resmi-yazisma", "madde-madde", "kisa-cevap"} <= set(skills)
+    d = Definition("strong", "Temel talimat.", ("search_documents",), skills=("kisa-cevap", "silinmis"))
+    prompt = compose_system_prompt(d, skills)
+    assert prompt.startswith("Temel talimat.\n\nEk yönergeler:\n- ") and "üç cümle" in prompt
+    assert compose_system_prompt(Definition("strong", "x", ()), skills) == "x"
+
+
+def test_unknown_skill_rejected_on_validation():
+    from hisar_core.assistants import Definition
+    from hisar_core.errors import AppError
+
+    with pytest.raises(AppError):
+        Definition("strong", "x", (), skills=("yok",)).validated(6, frozenset({"kisa-cevap"}))

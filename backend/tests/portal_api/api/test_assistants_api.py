@@ -135,3 +135,39 @@ async def test_rival_collection_cannot_be_bound(client, idp, world):
     r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x",
                                                "collection_ids": [acme_col["id"]]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")
+
+
+async def test_skill_catalog_and_create_with_custom_definition(client, idp, world):
+    await _setup(client, idp, world)
+    skills = {s["slug"] for s in (await client.get("/catalog/skills")).json()}
+    assert {"resmi-yazisma", "kisa-cevap"} <= skills
+    col = await _collection(client)
+    tpl = next(t for t in (await client.get("/catalog/assistants")).json() if t["slug"] == "ik-politika")
+    definition = tpl["definition"] | {"model": "medium", "skills": ["kisa-cevap"], "tools": ["search_documents"]}
+    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "Özel İK",
+                                               "collection_ids": [col["id"]], "definition": definition}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    a = r.json()
+    assert a["definition"]["skills"] == ["kisa-cevap"] and a["definition"]["model"] == "medium"
+    bad = definition | {"skills": ["olmayan"]}
+    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x", "definition": bad},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"
+
+
+async def test_preview_chat_without_saved_assistant(client, idp, world, assistants):
+    t = await _setup(client, idp, world)
+    col = await _collection(client, "İK", ["ik"])
+    tpl = next(x for x in (await client.get("/catalog/assistants")).json() if x["slug"] == "genel-dokuman")
+    draft = {"definition": tpl["definition"] | {"skills": ["madde-madde"]}, "collection_ids": [col["id"]]}
+    r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
+                                                             "draft": draft}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    call = assistants.calls[-1]
+    assert call["assistant"] == "assistant:taslak" and call["metadata"]["draft"]["definition"]["skills"] == ["madde-madde"]
+    assert call["groups"] == ("ik",)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
+                                                             "draft": draft}, headers=CSRF)
+    assert r.json()["error"]["code"] == "forbidden"

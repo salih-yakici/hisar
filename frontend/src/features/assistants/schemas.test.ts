@@ -15,3 +15,24 @@ describe("asistan formları", () => {
     expect(editorSchema.safeParse({ ...base, model: "gpt-4" }).success).toBe(false)
   })
 })
+
+describe("adım adım form", () => {
+  it("her alan bir adıma ait; şablon ve ad zorunlu", async () => {
+    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+    const all = WIZARD_STEPS.flatMap((s) => s.fields as readonly string[])
+    expect(new Set(all)).toEqual(new Set(Object.keys(wizardSchema.shape)))
+    const r = wizardSchema.safeParse({
+      template_slug: "",
+      name: " ",
+      description: "",
+      collection_ids: [],
+      tools: [],
+      skills: [],
+      model: "strong",
+      temperature: 0.2,
+      output_format: "markdown",
+      system_prompt: "x",
+    })
+    expect(r.success).toBe(false)
+  })
+})

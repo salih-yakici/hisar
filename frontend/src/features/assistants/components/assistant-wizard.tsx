@@ -1,0 +1,715 @@
+import { useState, type FormEvent } from "react"
+import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react"
+import { toast } from "sonner"
+import { cn } from "cn"
+
+import { ChatConversation } from "@/components/shared/chat-conversation"
+import { CodeBlock } from "@/components/shared/code-block"
+import { FormField } from "@/components/shared/form-field"
+import { GeneratedArt } from "@/components/shared/generated-art"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { StatusBadge } from "@/components/shared/status-badge"
+import { Stepper } from "@/components/shared/stepper"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import { PUBLIC_API_URL } from "@/lib/config"
+import { applyServerError } from "@/lib/form-errors"
+import {
+  useAssistantChat,
+  useCatalog,
+  useCollectionChoices,
+  useCreateAssistant,
+  usePreviewChat,
+  useSkills,
+  useUpdateAssistant,
+} from "../hooks/use-assistants"
+import { WIZARD_STEPS, wizardSchema, type WizardValues } from "../schemas"
+import { MODELS, TOOLS } from "../tools"
+import type { Assistant, AssistantDraft, Definition, Template } from "../types"
+import { CollectionPicker } from "./collection-picker"
+import { DeleteAssistantButton } from "./delete-assistant-dialog"
+
+const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
+
+function fromTemplate(t: Template): Partial<WizardValues> {
+  const d = t.definition
+  return {
+    template_slug: t.slug,
+    tools: d.tools,
+    skills: d.skills ?? [],
+    model: d.model,
+    temperature: d.temperature ?? 0.2,
+    output_format: d.output_format ?? "markdown",
+    system_prompt: d.system_prompt,
+  }
+}
+
+function fromAssistant(a: Assistant): WizardValues {
+  const d = a.definition
+  return {
+    template_slug: a.template_slug ?? "",
+    name: a.name,
+    description: a.description ?? "",
+    collection_ids: a.collection_ids,
+    tools: d.tools,
+    skills: d.skills ?? [],
+    model: d.model,
+    temperature: d.temperature ?? 0.2,
+    output_format: d.output_format ?? "markdown",
+    system_prompt: d.system_prompt,
+  }
+}
+
+function definitionOf(v: WizardValues, base?: Definition): Definition {
+  return {
+    max_tool_calls: base?.max_tool_calls ?? 8,
+    model: v.model,
+    system_prompt: v.system_prompt.trim(),
+    tools: v.tools,
+    skills: v.skills,
+    temperature: v.temperature,
+    output_format: v.output_format,
+  }
+}
+
+/**
+ * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
+ * Sağda canlı özet; son adımda kaydetmeden deneme (oluşturmada önizleme ucu, düzenlemede taslak).
+ */
+type WizardProps = {
+  assistant?: Assistant
+  initialTemplate?: string
+  step: number
+  onStep: (index: number) => void
+  canManage: boolean
+}
+
+export function AssistantWizard(props: WizardProps) {
+  // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
+  const catalog = useCatalog()
+  if (catalog.isPending) return <LoadingSkeleton rows={6} />
+  return <WizardBody {...props} templates={catalog.data ?? []} />
+}
+
+function WizardBody({
+  assistant,
+  initialTemplate,
+  step,
+  onStep,
+  canManage,
+  templates,
+}: WizardProps & { templates: Template[] }) {
+  const editing = !!assistant
+  const navigate = useNavigate()
+  const create = useCreateAssistant()
+  const update = useUpdateAssistant()
+  const [reached, setReached] = useState(editing ? WIZARD_STEPS.length - 1 : step)
+
+  const template = templates.find((t) => t.slug === initialTemplate)
+  const defaults: WizardValues = assistant
+    ? fromAssistant(assistant)
+    : {
+        template_slug: "",
+        name: template?.name ?? "",
+        description: "",
+        collection_ids: [],
+        tools: [],
+        skills: [],
+        model: "strong",
+        temperature: 0.2,
+        output_format: "markdown",
+        system_prompt: "",
+        ...(template ? fromTemplate(template) : {}),
+      }
+  const form = useForm<WizardValues>({
+    resolver: zodResolver(wizardSchema),
+    defaultValues: defaults,
+    mode: "onSubmit",
+    reValidateMode: "onChange",
+  })
+  const values = useWatch({ control: form.control }) as WizardValues
+  const { isDirty } = form.formState
+  const pending = create.isPending || update.isPending
+
+  async function go(index: number) {
+    if (index > step) {
+      const fields = WIZARD_STEPS.slice(step, index).flatMap((s) => [...s.fields])
+      if (!(await form.trigger(fields))) return
+    }
+    setReached((r) => Math.max(r, index))
+    onStep(index)
+  }
+
+  const save = form.handleSubmit(
+    async (v) => {
+      if (pending) return
+      try {
+        if (assistant) {
+          const saved = await update.mutateAsync({
+            id: assistant.id,
+            body: {
+              name: v.name,
+              description: v.description || null,
+              definition: definitionOf(v, assistant.definition),
+              collection_ids: v.collection_ids,
+            },
+          })
+          toast.success(`“${saved.name}” kaydedildi.`)
+          form.reset(fromAssistant(saved))
+        } else {
+          const created = await create.mutateAsync({
+            template_slug: v.template_slug,
+            name: v.name,
+            description: v.description || null,
+            collection_ids: v.collection_ids,
+            definition: definitionOf(v),
+          })
+          toast.success(`“${created.name}” oluşturuldu.`)
+          await navigate({
+            to: "/asistanlar/$assistantId",
+            params: { assistantId: created.id },
+            search: { adim: "dene" },
+          })
+        }
+      } catch (error) {
+        applyServerError(form, error, { tool_limit_reached: "tools", assistant_limit_reached: "name" }, FIELD_NAMES)
+        const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
+        if (first >= 0) onStep(first)
+      }
+    },
+    (errors) => {
+      const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => f in errors))
+      if (first >= 0) onStep(first)
+    }
+  )
+
+  const last = step === WIZARD_STEPS.length - 1
+  const Shell = last ? "div" : "form"
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Link
+          to="/asistanlar"
+          className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+        >
+          <ArrowLeftIcon aria-hidden className="size-3.5" /> Asistanlar
+        </Link>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
+              {editing ? assistant.name : "Yeni asistan"}
+            </h1>
+            <p className="mt-1 text-muted-foreground">
+              {editing ? "Ayarları adım adım düzenle; kaydetmeden önce dene." : "Altı adımda kendi asistanını kur."}
+            </p>
+          </div>
+          {editing && canManage && (
+            <DeleteAssistantButton assistant={assistant} onDeleted={() => navigate({ to: "/asistanlar" })} />
+          )}
+        </div>
+      </div>
+
+      <Stepper steps={[...WIZARD_STEPS]} current={step} reached={reached} onSelect={(i) => void go(i)} />
+
+      {/* Son adımda dış form yok: sohbetin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu gönderir). */}
+      <Shell
+        {...(last
+          ? {}
+          : {
+              onSubmit: (e: FormEvent) => {
+                e.preventDefault()
+                void go(step + 1)
+              },
+              noValidate: true,
+            })}
+        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !last && "lg:grid-cols-[minmax(0,1fr)_320px]")}
+      >
+        <fieldset
+          disabled={pending || (!canManage && !last)}
+          className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
+        >
+          <legend className="sr-only">{WIZARD_STEPS[step].label}</legend>
+          {step === 0 && <StepBasics form={form} editing={editing} templates={templates} />}
+          {step === 1 && <StepKnowledge form={form} />}
+          {step === 2 && <StepCapabilities form={form} />}
+          {step === 3 && <StepBehavior form={form} templates={templates} />}
+          {step === 4 && <StepGuard />}
+          {step === 5 && <StepTry assistant={assistant} values={values} dirty={isDirty} canManage={canManage} />}
+          {form.formState.errors.root && (
+            <p role="alert" className="text-sm text-destructive">
+              {form.formState.errors.root.message}
+            </p>
+          )}
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-3 border-t pt-5">
+              {step > 0 && (
+                <Button type="button" variant="outline" onClick={() => onStep(step - 1)}>
+                  <ArrowLeftIcon aria-hidden /> Geri
+                </Button>
+              )}
+              {!last ? (
+                <Button type="submit">
+                  İleri <ArrowRightIcon aria-hidden />
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => void save()} disabled={pending || (editing && !isDirty)}>
+                  <CheckIcon aria-hidden />
+                  {pending ? "Kaydediliyor…" : editing ? "Kaydet" : "Asistanı oluştur"}
+                </Button>
+              )}
+              {editing && !last && isDirty && (
+                <Button type="button" variant="ghost" onClick={() => void save()}>
+                  Şimdi kaydet
+                </Button>
+              )}
+              <span className="text-[13px] text-muted-foreground" aria-live="polite">
+                {editing ? (isDirty ? "Kaydedilmemiş değişiklik var." : "Tüm değişiklikler kayıtlı.") : ""}
+              </span>
+            </div>
+          )}
+        </fieldset>
+        {!last && <Summary values={values} templates={templates} />}
+      </Shell>
+    </div>
+  )
+}
+
+type Form = UseFormReturn<WizardValues>
+
+function StepBasics({ form, editing, templates }: { form: Form; editing: boolean; templates: Template[] }) {
+  const { errors } = form.formState
+  const selected = useWatch({ control: form.control, name: "template_slug" })
+  return (
+    <>
+      <StepHead title="Temel bilgiler" body="Bir şablonla başla; adı ve açıklamayı sen belirle." />
+      {!editing && (
+        <div className="flex flex-col gap-2">
+          <span className="text-sm leading-none font-medium">Şablon</span>
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Şablon">
+            {templates.map((t) => {
+              const active = selected === t.slug
+              return (
+                <button
+                  key={t.slug}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    const name = form.getValues("name")
+                    form.reset({ ...form.getValues(), ...fromTemplate(t), name: name || t.name }, { keepDirty: true })
+                  }}
+                  className={cn(
+                    "flex flex-col overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    active ? "border-primary shadow-md ring-1 ring-primary" : "hover:border-border-strong"
+                  )}
+                >
+                  <span className="h-14">
+                    <GeneratedArt seed={`sablon-${t.slug}`} />
+                  </span>
+                  <span className="flex flex-col gap-0.5 p-3">
+                    <span className="flex items-center gap-1.5 text-sm font-medium">
+                      {active && <CheckIcon aria-hidden className="size-4 text-primary" />}
+                      {t.name}
+                    </span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {errors.template_slug?.message && <p className="text-xs text-destructive">{errors.template_slug.message}</p>}
+        </div>
+      )}
+      <FormField id="wz-name" label="Asistanın adı" error={errors.name?.message}>
+        {(aria) => <Input id="wz-name" autoComplete="off" {...aria} {...form.register("name")} />}
+      </FormField>
+      <FormField
+        id="wz-desc"
+        label="Açıklama (isteğe bağlı)"
+        error={errors.description?.message}
+        help="Asistanlar listesinde ve kartta görünür."
+      >
+        {(aria) => <Textarea id="wz-desc" rows={2} {...aria} {...form.register("description")} />}
+      </FormField>
+    </>
+  )
+}
+
+function StepKnowledge({ form }: { form: Form }) {
+  const collections = useCollectionChoices()
+  return (
+    <>
+      <StepHead
+        title="Bilgi tabanı"
+        body="Asistan cevap verirken bu koleksiyonlarda arar. API'den gelen istek bağlı koleksiyonların hepsinde arar; portalda her kullanıcı yalnızca kendi gruplarının gördüğünde."
+      />
+      {collections.isPending ? (
+        <LoadingSkeleton rows={2} />
+      ) : (
+        <Controller
+          control={form.control}
+          name="collection_ids"
+          render={({ field }) => (
+            <CollectionPicker collections={collections.data ?? []} value={field.value} onChange={field.onChange} />
+          )}
+        />
+      )}
+    </>
+  )
+}
+
+function StepCapabilities({ form }: { form: Form }) {
+  const skills = useSkills()
+  const { errors } = form.formState
+  const byCategory = new Map<string, NonNullable<typeof skills.data>>()
+  for (const s of skills.data ?? []) byCategory.set(s.category, [...(byCategory.get(s.category) ?? []), s])
+  return (
+    <>
+      <StepHead
+        title="Yetenekler"
+        body="Araçlar asistanın yapabildikleri; skill'ler nasıl cevap vereceğini belirleyen hazır yönergeler."
+      />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">Araçlar</legend>
+        <Controller
+          control={form.control}
+          name="tools"
+          render={({ field }) => (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {TOOLS.map((t) => (
+                <ToggleCard
+                  key={t.name}
+                  checked={field.value.includes(t.name)}
+                  onChange={(on) =>
+                    field.onChange(on ? [...field.value, t.name] : field.value.filter((v) => v !== t.name))
+                  }
+                  title={t.label}
+                  body={t.help}
+                />
+              ))}
+            </div>
+          )}
+        />
+        {errors.tools?.message && <p className="text-xs text-destructive">{errors.tools.message}</p>}
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+          <SparklesIcon aria-hidden className="size-4 text-primary" /> Skill'ler
+        </legend>
+        {skills.isPending ? (
+          <LoadingSkeleton rows={2} />
+        ) : (
+          <Controller
+            control={form.control}
+            name="skills"
+            render={({ field }) => (
+              <div className="flex flex-col gap-4">
+                {[...byCategory].map(([category, list]) => (
+                  <div key={category} className="flex flex-col gap-2">
+                    <span className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+                      {category}
+                    </span>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {list.map((s) => (
+                        <ToggleCard
+                          key={s.slug}
+                          checked={field.value.includes(s.slug)}
+                          onChange={(on) =>
+                            field.onChange(on ? [...field.value, s.slug] : field.value.filter((v) => v !== s.slug))
+                          }
+                          title={s.name}
+                          body={s.description}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          />
+        )}
+        {errors.skills?.message && <p className="text-xs text-destructive">{errors.skills.message}</p>}
+      </fieldset>
+    </>
+  )
+}
+
+function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
+  const { errors } = form.formState
+  const model = useWatch({ control: form.control, name: "model" })
+  const temperature = useWatch({ control: form.control, name: "temperature" })
+  const slug = useWatch({ control: form.control, name: "template_slug" })
+  const template = templates.find((t) => t.slug === slug)
+  return (
+    <>
+      <StepHead title="Davranış" body="Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır." />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <FormField
+          id="wz-model"
+          label="Model"
+          error={errors.model?.message}
+          help={MODELS.find((m) => m.value === model)?.help}
+        >
+          {(aria) => (
+            <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
+              {MODELS.map((m) => (
+                <NativeSelectOption key={m.value} value={m.value}>
+                  {m.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
+        </FormField>
+        <FormField
+          id="wz-format"
+          label="Çıktı biçimi"
+          error={errors.output_format?.message}
+          help="Markdown: başlık, madde, tablo."
+        >
+          {(aria) => (
+            <NativeSelect id="wz-format" {...aria} {...form.register("output_format")}>
+              <NativeSelectOption value="markdown">Biçimli (markdown)</NativeSelectOption>
+              <NativeSelectOption value="text">Düz metin</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </FormField>
+      </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
+          Yaratıcılık
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
+        </label>
+        <input
+          id="wz-temp"
+          type="range"
+          min={0}
+          max={1}
+          step={0.1}
+          className="w-full accent-[var(--primary)]"
+          {...form.register("temperature", { valueAsNumber: true })}
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>Tutarlı — doküman sorularında önerilen</span>
+          <span>Yaratıcı</span>
+        </div>
+      </div>
+      <FormField
+        id="wz-prompt"
+        label="Talimat (sistem promptu)"
+        error={errors.system_prompt?.message}
+        help="Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir."
+      >
+        {(aria) => (
+          <Textarea
+            id="wz-prompt"
+            rows={12}
+            className="font-mono text-[13px]"
+            {...aria}
+            {...form.register("system_prompt")}
+          />
+        )}
+      </FormField>
+      {template && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto w-fit px-0"
+          onClick={() => form.setValue("system_prompt", template.definition.system_prompt, { shouldDirty: true })}
+        >
+          Şablondaki talimata dön
+        </Button>
+      )}
+    </>
+  )
+}
+
+function StepGuard() {
+  return (
+    <>
+      <StepHead title="Koruma" body="Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK)." />
+      <div className="flex items-start gap-4 rounded-lg border border-dashed p-5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success/12 text-success">
+          <ShieldCheckIcon aria-hidden className="size-5" />
+        </span>
+        <div className="flex flex-col gap-1">
+          <span className="flex items-center gap-2 font-medium">
+            KVKK koruma paketi <StatusBadge tone="neutral">Yakında</StatusBadge>
+          </span>
+          <p className="text-sm text-muted-foreground">
+            TC kimlik no, IBAN, telefon ve e-posta gibi kişisel veriler modele gitmeden maskelenecek; kendi kurallarını
+            da ekleyebileceksin. Bu adım Koruma kuralları ekranı geldiğinde etkinleşir. Şimdilik doğrudan devam
+            edebilirsin.
+          </p>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function StepTry({
+  assistant,
+  values,
+  dirty,
+  canManage,
+}: {
+  assistant?: Assistant
+  values: WizardValues
+  dirty: boolean
+  canManage: boolean
+}) {
+  const preview = usePreviewChat()
+  const chat = useAssistantChat()
+  const draft: AssistantDraft = {
+    definition: definitionOf(values, assistant?.definition),
+    collection_ids: values.collection_ids,
+  }
+  const send = (messages: Parameters<typeof chat.mutateAsync>[0]["messages"]) =>
+    assistant
+      ? chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined })
+      : preview.mutateAsync({ messages, draft })
+  return (
+    <>
+      <StepHead
+        title="Dene ve yayınla"
+        body={
+          assistant && !dirty
+            ? "Kayıtlı ayarlarla deniyorsun."
+            : "Kaydedilmemiş ayarlarla deniyorsun; beğenince kaydet."
+        }
+      />
+      <ChatConversation
+        key={assistant?.id ?? "yeni"}
+        label="Asistanı dene"
+        send={send}
+        intro="Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir."
+      />
+      {assistant && (
+        <div className="flex flex-col gap-3 border-t pt-5">
+          <h3 className="text-base font-semibold">Uygulamandan kullan</h3>
+          <p className="text-[13px] text-muted-foreground">
+            OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.
+          </p>
+          <CodeBlock code={assistant.model_name} label="model" />
+          <CodeBlock
+            label="Terminal"
+            code={`curl ${PUBLIC_API_URL}/chat/completions \\
+  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "${assistant.model_name}", "messages": [{"role": "user", "content": "Merhaba"}]}'`}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+function Summary({ values, templates }: { values: WizardValues; templates: Template[] }) {
+  const collections = useCollectionChoices()
+  const skills = useSkills()
+  const template = templates.find((t) => t.slug === values.template_slug)
+  const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
+  const skillNames = new Map((skills.data ?? []).map((s) => [s.slug, s.name]))
+  return (
+    <aside
+      aria-label="Özet"
+      className="flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-20"
+    >
+      <div className="h-20">
+        <GeneratedArt seed={values.name || "yeni-asistan"} />
+      </div>
+      <div className="flex flex-col gap-4 p-5 text-sm">
+        <div>
+          <p className="truncate text-base font-semibold">{values.name || "Adsız asistan"}</p>
+          <p className="text-[13px] text-muted-foreground">
+            {template ? `${template.name} şablonundan` : "Şablon seçilmedi"}
+          </p>
+        </div>
+        <SummaryRow label="Bilgi tabanı" value={`${values.collection_ids.length} koleksiyon`}>
+          {values.collection_ids
+            .map((id) => names.get(id))
+            .filter(Boolean)
+            .join(", ")}
+        </SummaryRow>
+        <SummaryRow label="Model" value={MODELS.find((m) => m.value === values.model)?.label ?? values.model} />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-muted-foreground">Yetenekler</span>
+          <div className="flex flex-wrap gap-1">
+            {values.tools.map((t) => (
+              <StatusBadge key={t} tone="neutral">
+                {TOOLS.find((x) => x.name === t)?.label ?? t}
+              </StatusBadge>
+            ))}
+            {values.skills.map((s) => (
+              <span
+                key={s}
+                className="inline-flex h-5 items-center rounded-full border border-primary/30 bg-primary/10 px-2 text-xs text-primary"
+              >
+                {skillNames.get(s) ?? s}
+              </span>
+            ))}
+            {!values.tools.length && !values.skills.length && (
+              <span className="text-xs text-muted-foreground">Seçilmedi</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+function SummaryRow({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-medium">{value}</span>
+      {children && <span className="truncate text-xs text-muted-foreground">{children}</span>}
+    </div>
+  )
+}
+
+function StepHead({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="text-sm text-muted-foreground">{body}</p>
+    </div>
+  )
+}
+
+function ToggleCard({
+  checked,
+  onChange,
+  title,
+  body,
+}: {
+  checked: boolean
+  onChange: (on: boolean) => void
+  title: string
+  body: string
+}) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-[border-color,background-color] duration-150 has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        checked ? "border-primary/50 bg-primary/5" : "hover:border-border-strong"
+      )}
+    >
+      <input
+        type="checkbox"
+        className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{body}</span>
+      </span>
+    </label>
+  )
+}

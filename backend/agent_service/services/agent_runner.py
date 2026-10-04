@@ -56,9 +56,10 @@ class _State(TypedDict):
 
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
-                 library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore) -> None:
+                 library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
+                 skills: dict | None = None) -> None:
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
-        self._store = store
+        self._store, self._skills = store, skills or {}
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -97,16 +98,16 @@ class AgentRunner:
                 raise AppError("validation_error", 422, "Taslak tanımı eksik")
             try:
                 definition = Definition.from_dict(draft["definition"]).validated(
-                    await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT))
+                    await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT), frozenset(self._skills))
             except (TypeError, ValueError):
                 raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
-            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition)
+            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, self._skills)
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         stored = await self._store.get(tenant, slug)
         if stored is None:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition)
+        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, self._skills)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.is_portal_chat:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)

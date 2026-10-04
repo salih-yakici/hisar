@@ -39,7 +39,7 @@ http:
         || Path(`/api/collections`) || PathPrefix(`/api/collections/`)
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
-        || Path(`/api/catalog/assistants`)
+        || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`)
         || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
         )
       entryPoints: [web]

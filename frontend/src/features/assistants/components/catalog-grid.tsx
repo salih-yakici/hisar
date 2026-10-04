@@ -7,6 +7,8 @@ import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ProgressMeter } from "@/components/shared/progress-meter"
 import { GlassBadge, VisualCard } from "@/components/shared/visual-card"
+import { Link } from "@tanstack/react-router"
+
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { useCatalog } from "../hooks/use-assistants"
@@ -103,9 +105,20 @@ export function CatalogGrid({ canManage }: { canManage: boolean }) {
                 )}
                 <div className="mt-auto pt-1">
                   {canManage ? (
-                    <Button onClick={() => setChosen(t)} aria-label={`${t.name} şablonunu kullan`}>
-                      Kullan
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button onClick={() => setChosen(t)} aria-label={`${t.name} şablonunu kullan`}>
+                        Kullan
+                      </Button>
+                      <Button asChild variant="outline">
+                        <Link
+                          to="/asistanlar/yeni"
+                          search={{ sablon: t.slug }}
+                          aria-label={`${t.name} şablonunu özelleştirerek oluştur`}
+                        >
+                          Özelleştir
+                        </Link>
+                      </Button>
+                    </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">Asistanı kurum yöneticisi oluşturur.</p>
                   )}

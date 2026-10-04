@@ -2,10 +2,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from hisar_core.assistants import Definition, Template
+from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.identity import Principal
-from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantUpdateIn, ChatOut,
-                                    ChatSourceOut, ChatStepOut, DefinitionIO, EvaluationOut, TemplateOut)
+from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantPreviewChatIn,
+                                    AssistantUpdateIn, ChatOut, ChatSourceOut, ChatStepOut, DefinitionIO, EvaluationOut,
+                                    SkillOut, TemplateOut)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_assistants_service, get_chat_service
 from portal_api.domain.assistant import Assistant, is_verified
@@ -19,11 +20,21 @@ router = APIRouter()
 def _definition_out(d: Definition) -> DefinitionIO:
     return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
-                        max_tool_calls=d.max_tool_calls)
+                        max_tool_calls=d.max_tool_calls, skills=list(d.skills))
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
-    return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls)
+    return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
+                      tuple(d.skills))
+
+
+def _chat_out(result) -> ChatOut:
+    return ChatOut(
+        answer=result.answer,
+        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
+                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
+        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+    )
 
 
 def _template_out(t: Template) -> TemplateOut:
@@ -49,6 +60,21 @@ async def catalog(principal: Principal = Depends(current_principal),
     return [_template_out(t) for t in svc.catalog()]
 
 
+@router.get("/catalog/skills", response_model=list[SkillOut])
+async def skills(principal: Principal = Depends(current_principal),
+                 svc: AssistantsService = Depends(get_assistants_service)):
+    return [SkillOut(slug=k.slug, name=k.name, category=k.category, description=k.description) for k in svc.skills()]
+
+
+@router.post("/assistants/preview/chat", response_model=ChatOut)
+async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
+                       svc: ChatService = Depends(get_chat_service)):
+    """Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı."""
+    result = await svc.ask_preview(principal, _definition_in(body.draft.definition), body.draft.collection_ids,
+                                   [ChatMessage(m.role, m.content) for m in body.messages])
+    return _chat_out(result)
+
+
 @router.get("/assistants", response_model=list[AssistantOut])
 async def list_assistants(principal: Principal = Depends(current_principal),
                           svc: AssistantsService = Depends(get_assistants_service)):
@@ -58,7 +84,8 @@ async def list_assistants(principal: Principal = Depends(current_principal),
 @router.post("/assistants", response_model=AssistantOut, status_code=201)
 async def create(body: AssistantCreateIn, principal: Principal = Depends(current_principal),
                  svc: AssistantsService = Depends(get_assistants_service)):
-    created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None)
+    created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None,
+                               _definition_in(body.definition) if body.definition else None)
     return _assistant_out(created, svc.templates)
 
 
@@ -89,9 +116,4 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
-    return ChatOut(
-        answer=result.answer,
-        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
-                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
-        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
-    )
+    return _chat_out(result)

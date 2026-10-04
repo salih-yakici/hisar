@@ -21,6 +21,7 @@ PROMPT_MAX = 8000
 NAME_MAX = 80
 DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 8
+MAX_SKILLS = 6
 # Kiracı asistanına verilemez: yerleşik asistan ve kaydedilmemiş taslak (docs/03)
 RESERVED_SLUGS = frozenset({"dokuman-asistani", "taslak"})
 DRAFT_SLUG = "taslak"
@@ -34,18 +35,20 @@ class Definition:
     temperature: float = 0.2
     output_format: str = "markdown"
     max_tool_calls: int = MAX_TOOL_CALLS
+    skills: tuple[str, ...] = ()          # catalog/skills/*.yaml — talimata eklenen hazır yönerge paketleri
 
     def to_dict(self) -> dict:
-        return {**asdict(self), "tools": list(self.tools)}
+        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills)}
 
     @classmethod
     def from_dict(cls, d: dict) -> Definition:
         return cls(model=str(d.get("model", "strong")), system_prompt=str(d.get("system_prompt", "")),
                    tools=tuple(d.get("tools") or ()), temperature=float(d.get("temperature", 0.2)),
                    output_format=str(d.get("output_format", "markdown")),
-                   max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)))
+                   max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
+                   skills=tuple(d.get("skills") or ()))
 
-    def validated(self, max_tools: int) -> Definition:
+    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached)."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
         if not prompt or len(prompt) > PROMPT_MAX:
@@ -64,8 +67,46 @@ class Definition:
             raise AppError("validation_error", 422, "Sıcaklık 0–1 arası olmalı")
         if not 1 <= self.max_tool_calls <= MAX_TOOL_CALLS:
             raise AppError("validation_error", 422, f"Araç turu 1–{MAX_TOOL_CALLS} arası olmalı")
+        skills = tuple(dict.fromkeys(self.skills))
+        if len(skills) > MAX_SKILLS:
+            raise AppError("validation_error", 422, f"En fazla {MAX_SKILLS} skill")
+        if known_skills is not None and (unknown_skills := [k for k in skills if k not in known_skills]):
+            raise AppError("validation_error", 422, f"Bilinmeyen skill: {', '.join(unknown_skills)}")
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls)
+                          self.max_tool_calls, skills)
+
+
+@dataclass(frozen=True)
+class Skill:
+    """Hazır yönerge paketi (1.10.4): asistanın talimatına eklenir; araç değildir, kod çalıştırmaz."""
+
+    slug: str
+    name: str
+    category: str
+    description: str
+    instruction: str
+
+
+def load_skills(directory: Path) -> dict[str, Skill]:
+    skills: dict[str, Skill] = {}
+    for path in sorted(directory.glob("*.yaml")) if directory.is_dir() else []:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        slug = str(raw.get("slug", ""))
+        if not SLUG_PATTERN.match(slug) or path.stem != slug:
+            raise RuntimeError(f"skills/{path.name}: slug dosya adıyla aynı ve biçime uygun olmalı")
+        fields = {k: str(raw.get(k, "")).strip() for k in ("name", "category", "description", "instruction")}
+        if not all(fields.values()) or len(fields["instruction"]) > 1500:
+            raise RuntimeError(f"skills/{path.name}: name, category, description, instruction zorunlu (≤ 1500)")
+        skills[slug] = Skill(slug, **fields)
+    return skills
+
+
+def compose_system_prompt(definition: Definition, skills: dict[str, Skill]) -> str:
+    """Asistan talimatı + seçili skill yönergeleri. Bilinmeyen skill (katalogdan kaldırılmış) atlanır."""
+    extra = [skills[s].instruction for s in definition.skills if s in skills]
+    if not extra:
+        return definition.system_prompt
+    return definition.system_prompt + "\n\nEk yönergeler:\n" + "\n".join(f"- {e.strip()}" for e in extra)
 
 
 @dataclass(frozen=True)
@@ -93,6 +134,7 @@ class Template:
 
 def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
     """catalog/*.yaml → şablonlar. Hatalı şablon servisi başlatmaz (kısıt dosyasıyla aynı ilke)."""
+    known_skills = frozenset(load_skills(directory / "skills"))
     templates: dict[str, Template] = {}
     for path in sorted(directory.glob("*.yaml")):
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -102,7 +144,7 @@ def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
         if slug in templates:
             raise RuntimeError(f"{path.name}: yinelenen slug")
         try:
-            definition = Definition.from_dict(raw).validated(max_tools)
+            definition = Definition.from_dict(raw).validated(max_tools, known_skills)
         except AppError as exc:
             raise RuntimeError(f"{path.name}: {exc.message}") from None
         name, description = str(raw.get("name", "")).strip(), str(raw.get("description", "")).strip()

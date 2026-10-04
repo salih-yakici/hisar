@@ -304,3 +304,17 @@ async def test_model_calls_carry_tenant_scoped_assistant_tag():
     model = ScriptedModel(answer("ok"))
     await runner(model).handle(CALLER, body())
     assert model.calls[0][1]["metadata"] == {"tags": [f"t:{TENANT}:assistant:dokuman-asistani"]}
+
+
+async def test_skills_are_appended_to_system_prompt():
+    from hisar_core.assistants import Skill
+
+    skills = {"kisa-cevap": Skill("kisa-cevap", "Kısa", "Üslup", "d", "En fazla üç cümle kullan.")}
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("search_documents",),
+                                                    skills=("kisa-cevap",)), (COL,))
+    model = ScriptedModel(answer("ok [1]"))
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills)
+    portal = replace(CALLER, purpose="portal-chat")
+    await r.handle(portal, body(model="assistant:ik"))
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert system.startswith("Temel.") and "En fazla üç cümle kullan." in system

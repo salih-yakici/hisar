@@ -53,7 +53,7 @@ def get_agent_runner(
     library: DocumentLibrary = Depends(get_document_library),
     store: AssistantStore = Depends(get_assistant_store),
 ) -> AgentRunner:
-    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store)
+    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills)
 
 
 def get_chat_service(

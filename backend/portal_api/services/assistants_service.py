@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from hisar_core.assistants import Definition, Template
+from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
@@ -15,11 +15,14 @@ class AssistantsService:
     """Katalog ve kiracının asistanları (docs/03 › Asistanlar). Herkes listeler ve sohbet eder;
     oluşturma, düzenleme, silme owner/admin. Şablon kopyalanır: şablon sonradan değişse de asistan değişmez."""
 
-    def __init__(self, scope: TenantScope, catalog: dict[str, Template]) -> None:
-        self._scope, self._catalog = scope, catalog
+    def __init__(self, scope: TenantScope, catalog: dict[str, Template], skills: dict[str, Skill] | None = None) -> None:
+        self._scope, self._catalog, self._skills = scope, catalog, skills or {}
 
     def catalog(self) -> list[Template]:
         return list(self._catalog.values())
+
+    def skills(self) -> list[Skill]:
+        return list(self._skills.values())
 
     @property
     def templates(self) -> dict[str, Template]:
@@ -34,7 +37,8 @@ class AssistantsService:
             return _found(await uow.assistants.get(assistant_id))
 
     async def create(self, actor: Principal, template_slug: str, name: str, collection_ids: list[UUID],
-                     description: str | None, user_id: UUID | None) -> Assistant:
+                     description: str | None, user_id: UUID | None, definition: Definition | None = None) -> Assistant:
+        """Hızlı oluşturma (şablon olduğu gibi) ya da adım adım form (özelleştirilmiş tanım)."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         template = self._catalog.get(template_slug)
         if template is None:
@@ -47,7 +51,8 @@ class AssistantsService:
                 raise AppError("assistant_limit_reached", 409,
                                f"Asistan sınırı ({limits[Limit.ASSISTANTS_PER_TENANT]}) dolu")
             await _require_collections(uow, ids)
-            definition = template.definition.validated(limits[Limit.TOOLS_PER_ASSISTANT])
+            definition = (definition or template.definition).validated(limits[Limit.TOOLS_PER_ASSISTANT],
+                                                                      frozenset(self._skills))
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             assistant_id = await uow.assistants.create(slug, name, description or template.description,
                                                        template.slug, template.version, definition, user_id)
@@ -64,7 +69,8 @@ class AssistantsService:
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
             current = _found(await uow.assistants.get(assistant_id))
-            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT])
+            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
+                                              frozenset(self._skills))
             await _require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
             await uow.assistants.set_collections(assistant_id, ids)

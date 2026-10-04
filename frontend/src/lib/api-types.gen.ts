@@ -77,6 +77,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/preview/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Chat
+         * @description Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı.
+         */
+        post: operations["preview_chat_assistants_preview_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}": {
         parameters: {
             query?: never;
@@ -207,6 +227,23 @@ export interface paths {
         };
         /** Catalog */
         get: operations["catalog_catalog_assistants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Skills */
+        get: operations["skills_catalog_skills_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -520,6 +557,7 @@ export interface components {
         AssistantCreateIn: {
             /** Collection Ids */
             collection_ids?: string[];
+            definition?: components["schemas"]["DefinitionIO"] | null;
             /** Description */
             description?: string | null;
             /** Name */
@@ -567,6 +605,12 @@ export interface components {
             updated_at: string;
             /** Verified */
             verified: boolean;
+        };
+        /** AssistantPreviewChatIn */
+        AssistantPreviewChatIn: {
+            draft: components["schemas"]["AssistantDraftIn"];
+            /** Messages */
+            messages: components["schemas"]["ChatMessageIn"][];
         };
         /** AssistantUpdateIn */
         AssistantUpdateIn: {
@@ -697,6 +741,8 @@ export interface components {
              * @enum {string}
              */
             output_format: "markdown" | "text";
+            /** Skills */
+            skills?: string[];
             /** System Prompt */
             system_prompt: string;
             /**
@@ -874,6 +920,17 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** SkillOut */
+        SkillOut: {
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /** TemplateOut */
         TemplateOut: {
@@ -1172,6 +1229,39 @@ export interface operations {
             };
         };
     };
+    preview_chat_assistants_preview_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantPreviewChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_assistants__assistant_id__get: {
         parameters: {
             query?: never;
@@ -1452,6 +1542,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    skills_catalog_skills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillOut"][];
                 };
             };
         };

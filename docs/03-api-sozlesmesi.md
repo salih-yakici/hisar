@@ -204,18 +204,20 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
 | `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
-### Katalog ve asistanlar (1.6)
+### Katalog ve asistanlar (1.6, 1.10.4)
 
 ```
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
-                                            example_questions, verified, definition}]
+                                            example_questions, verified, evaluation, definition}]
+GET    /catalog/skills                  → [{slug, name, category, description}]
 GET    /assistants                      → [{id, slug, model_name, name, description, template_slug,
                                             template_name, verified, definition, collection_ids, ...}]
-POST   /assistants  {template_slug, name, collection_ids?, description?}   (admin) → 201
+POST   /assistants  {template_slug, name, collection_ids?, description?, definition?}  (admin) → 201
 GET    /assistants/{id}
 PUT    /assistants/{id} {name, description?, definition, collection_ids}   (admin)
 DELETE /assistants/{id}                                                    (admin) → 204
 POST   /assistants/{id}/chat {messages, draft?: {definition, collection_ids}} → {answer, sources, steps}
+POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}}  (admin) → {answer, sources, steps}
 ```
 
 - **Katalog** `catalog/*.yaml`'dan (portal-api açılışta doğrular; hatalı şablon servisi başlatmaz).
@@ -226,7 +228,12 @@ POST   /assistants/{id}/chat {messages, draft?: {definition, collection_ids}} �
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
   aynı. Talimat/araç/model değiştiyse "özel asistan".
 - **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
-  ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8.
+  ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
+  bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
+  ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
+- **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
+  özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
+  (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
 - **Bilgi tabanı** her zaman değiştirilebilir (tek kaydetme, docs/10); kiracıda olmayan koleksiyon →
   `collection_not_found` (bileşik FK da engeller). Kısıt `assistants_per_tenant` (`assistant_limit_reached`).
 - **Erişim:** listeleme ve sohbet herkes; oluşturma/düzenleme/silme owner/admin. **Bağlama yetkidir:**
