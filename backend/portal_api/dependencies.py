@@ -13,12 +13,13 @@ from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
 from portal_api.adapters.status_probe import HttpServiceProbe
-from portal_api.adapters.redis_stores import (RedisChatKeyStore, RedisLoginStateStore, RedisRateLimiter,
-                                             RedisSessionStore)
+from portal_api.adapters.redis_stores import (RedisChatKeyStore, RedisEmbedSessionStore, RedisLoginStateStore,
+                                             RedisRateLimiter, RedisSessionStore)
 from portal_api.ports import (
     ApiKeyGateway,
     AssistantGateway,
     ChatKeyStore,
+    EmbedSessionStore,
     GuardrailGateway,
     IdentityProvider,
     IdentityUsers,
@@ -42,6 +43,7 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.documents_service import DocumentsService
+from portal_api.services.embed_service import EmbedService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.me_service import MeService
 from portal_api.services.search_service import SearchService
@@ -223,6 +225,24 @@ def get_chat_service(
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
     return AssistantsService(scope, request.app.state.catalog, request.app.state.skills)
+
+
+def get_embed_session_store(request: Request) -> EmbedSessionStore:
+    return RedisEmbedSessionStore(request.app.state.redis)
+
+
+def get_embed_service(
+    scope: TenantScope = Depends(get_scope),
+    keys: ApiKeyGateway = Depends(get_api_key_gateway),
+    assistants: AssistantGateway = Depends(get_assistant_gateway),
+    key_store: ChatKeyStore = Depends(get_chat_key_store),
+    sessions: EmbedSessionStore = Depends(get_embed_session_store),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> EmbedService:
+    s = get_portal_settings()
+    return EmbedService(scope, keys, assistants, key_store, sessions, limiter, max_ttl_s=s.embed_session_max_ttl_s,
+                        messages_per_minute=s.embed_messages_per_minute,
+                        sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url)
 
 
 def get_guardrail_gateway(request: Request) -> GuardrailGateway:

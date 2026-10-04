@@ -4,6 +4,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.token_cap import apply_output_cap
 from agent_service.ports import ModelGateway, TenantLimits
+from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
 Handler = Callable[[CallerKey, dict], Awaitable[ChatOutcome]]
@@ -27,6 +28,9 @@ class ChatService:
         cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_OUTPUT_TOKENS)
         body = apply_output_cap(body, cap)
         model = str(body.get("model", ""))
+        if caller.is_embed and model != f"assistant:{caller.embed_assistant}":
+            # Gömme anahtarı (ADR-020) yalnızca kendi asistanını çağırır: düz model ya da başka asistan yok
+            raise AppError("model_not_allowed", 403, "Bu anahtar yalnızca gömülü asistanı çağırabilir")
         for prefix, handler in self._prefixed.items():
             if model.startswith(prefix):
                 return await handler(caller, body)

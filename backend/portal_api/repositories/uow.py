@@ -11,6 +11,7 @@ from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.audit import PgAuditLog
 from portal_api.repositories.collections import PgCollectionRepository
 from portal_api.repositories.documents import PgDocumentRepository
+from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.tenants import PgTenantRepository
@@ -27,6 +28,7 @@ class PgTenantUnitOfWork:
         self.documents = PgDocumentRepository(session, tenant_id)
         self.assistants = PgAssistantRepository(session, tenant_id)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
+        self.embeds = PgEmbedRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self._tenant_id = tenant_id
 

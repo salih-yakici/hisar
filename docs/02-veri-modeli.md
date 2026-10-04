@@ -275,6 +275,20 @@ CREATE TABLE tenant_guardrails (
 
 Doğruluk kaynağı bu tablo; LiteLLM'deki koruyucu + politika her kaydetmede buradan üretilir.
 
+## Gömme ayarları (1.10.7, ADR-020)
+
+```sql
+CREATE TABLE assistant_embeds (
+  tenant_id        uuid NOT NULL,
+  assistant_id     uuid NOT NULL,
+  enabled          boolean NOT NULL DEFAULT false,
+  allowed_origins  text[] NOT NULL DEFAULT '{}' CHECK (cardinality(allowed_origins) <= 10),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, assistant_id),
+  FOREIGN KEY (tenant_id, assistant_id) REFERENCES assistants (tenant_id, id) ON DELETE CASCADE
+);  -- RLS (göç 0013). Oturumlar tabloda değil: Redis embedsess:<belirteç özeti>, 15 dk
+```
+
 ## Kısıtlar
 
 ```sql

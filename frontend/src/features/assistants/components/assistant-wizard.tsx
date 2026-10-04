@@ -33,6 +33,7 @@ import { MODELS, TOOLS } from "../tools"
 import type { Assistant, AssistantDraft, Definition, Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
 import { DeleteAssistantButton } from "./delete-assistant-dialog"
+import { EmbedPanel } from "./embed-panel"
 
 const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
 
@@ -605,6 +606,7 @@ function StepTry({
           />
         </div>
       )}
+      {assistant && canManage && <EmbedPanel assistant={assistant} />}
     </>
   )
 }

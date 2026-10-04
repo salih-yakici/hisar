@@ -592,3 +592,41 @@ ve önizleme bunlarla aynı.
 LiteLLM koruyucu/politikasının silinmesi sonraki adım. Koruma kullanım özeti (`/guardrails/usage/*`)
 kiracıya süzülerek sonra.
 
+## ADR-020 — Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç
+
+**Sorun.** Müşteri asistanı kendi İK/ERP sayfasına koymak istiyor (iframe / SDK). API anahtarı tarayıcıya
+konamaz; harcama kiracıya yazılmalı (ADR-009); pencere yalnızca müşterinin izin verdiği sitelerde açılmalı;
+istenirse kullanıcının grubuna göre daralmalı.
+
+**Karar.**
+1. **Oturum müşterinin sunucusunda açılır:** `POST api.*/v1/embed/sessions` + `Authorization: Bearer <API
+   anahtarı>` → 15 dakikalık **opak belirteç** (`hes_…`). Redis'te yalnızca SHA-256 özeti (`embedsess:*`) ve
+   oturum özeti (kiracı, asistan, gruplar, izinli adresler) durur. İmzalı JWT değil: anında iptal (asistanın
+   gömmesi kapatılınca açık pencere bir sonraki soruda durur) ve sırrın dağıtılmaması için.
+2. **Tarayıcı LiteLLM anahtarı görmez.** Sohbet `POST api.*/embed/v1/chat` (belirteçle); portal-api kiracı
+   takımında **gömme anahtarı** üretir (`metadata.purpose = embed`, `embed.assistant`, kısa ömürlü,
+   (asistan, kısıt, gruplar) başına önbellekli — her sayfa açılışında LiteLLM anahtarı üretilmez) ve
+   agent-service'e onunla gider. agent-service bu anahtarla **yalnızca o asistanı** çalıştırır (düz model,
+   başka asistan, taslak → `model_not_allowed`). Gömme anahtarları müşterinin anahtar listesinde görünmez;
+   analitikte "Gömülü asistanlar" satırında toplanır.
+3. **Erişim:** `user_groups` verilmezse API anahtarıyla aynı ("bağlama yetkidir": bağlı koleksiyonların
+   hepsi). Verilirse (boş liste dahil) portal sohbeti gibi bağlı ∩ grupların gördüğü.
+4. **Çerçeveleme:** iframe sayfası `GET api.*/embed/v1/frame?t=…`; `Content-Security-Policy: frame-ancestors
+   <izinli adresler>` oturumdan, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, betik ve stil
+   yalnızca kendi kaynağından. Belirteç sayfada hemen adres çubuğundan silinir. İzinli adres asistan başına en
+   çok 10, https (geliştirme için localhost / *.localhost / *.test düz http), `https://*.alan` desteklenir.
+5. **SDK** (`/embed/v1/widget.js`, ~2 KB, bağımlılıksız): `Hisar.mount({target, getToken})`. Süre dolunca
+   iframe üst sayfaya `hisar:token-expired` gönderir, SDK `getToken` ile yenisini `postMessage` eder (yalnızca
+   oturumun izinli adreslerinden kabul edilir); sohbet kesilmez.
+6. **Yer:** uçlar portal-api'de (master key yalnız orada), traefik `api.*` üzerinde ayrı, çerezsiz yüz
+   (`portal-embed`: yalnızca `/v1/embed/sessions` ve `/embed/v1/`). CSRF muafiyeti yalnızca bu iki POST'ta;
+   kimlik `Authorization` başlığında, çerez okunmaz. Sınırlar yapılandırmadan: belirteç ömrü 900 sn,
+   oturum başına dakikada 20 ileti, kiracı başına dakikada 120 oturum; kiracının asistan sınırı ortak.
+
+**Ölçüldü (2026-10-04).** Uçtan uca E2E: izinli yerel sayfada SDK pencereyi açıp cevap aldı, aynı belirteçle
+izinsiz sayfada iframe içeriği yüklenmedi. Not: Chrome'un yerel ağ koruması "genel" görünen bir sayfadan
+localhost API'ye isteği engeller; testte müşteri sayfası da 127.0.0.1'de çalışır (sunucuda API genel adreste).
+
+**Açık.** Gömülü pencerede koruma kuralları (ADR-019) zaten geçerli (kiracı takımı). Pencere temasında kurum
+rengi, sohbet geçmişinin oturum boyunca saklanması ve kullanıcı başına kota sonraki adımlar.
+

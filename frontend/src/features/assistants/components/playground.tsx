@@ -478,7 +478,8 @@ function CodeDialog({ target, note }: { target: SnippetTarget; note?: string }) 
         </Tabs>
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
         <p className="text-xs text-muted-foreground">
-          İK, ERP gibi uygulamalara iframe ya da SDK ile gömme yakında bu pencerede.
+          İK, ERP gibi uygulamalara iframe ya da SDK ile gömmek için asistan sayfasının son adımındaki "Uygulamana göm"
+          bölümünü kullan.
         </p>
       </DialogContent>
     </Dialog>

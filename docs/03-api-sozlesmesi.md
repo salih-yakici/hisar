@@ -275,6 +275,33 @@ POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_b
 - Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
   `guardrail_conflict` (409). Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
 
+### Gömme (1.10.7, ADR-020)
+
+Portal (oturum çerezi, owner/admin):
+```
+GET /assistants/{id}/embed  → {enabled, allowed_origins[], widget_url, sessions_url, max_ttl_s}
+PUT /assistants/{id}/embed  {enabled, allowed_origins[]}   (en çok 10; açıkken en az 1)
+```
+
+`api.*` (çerezsiz; traefik `portal-embed`):
+```
+POST /v1/embed/sessions   Authorization: Bearer <API anahtarı>
+     {assistant: "<kısa ad>" | "assistant:<kısa ad>", user_groups?: string[], ttl_s?: 60–900}
+     → 201 {token: "hes_…", expires_at, frame_url, assistant}
+GET  /embed/v1/frame?t=<belirteç>[&theme=light|dark]   → HTML (CSP frame-ancestors = izinli adresler)
+GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name, expires_at, allowed_origins}
+POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages} → {answer, sources: [{n, filename, heading_path, page_from}]}
+GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?})
+```
+
+- Oturumu yalnızca müşterinin kendi API anahtarı açar; portalın sohbet/gömme/indeksleme anahtarları açamaz
+  (`invalid_api_key`). Asistan anahtarın kiracısında aranır; gömmesi kapalıysa `embed_disabled` (403).
+- `user_groups` yoksa bağlı koleksiyonların hepsi (API anahtarı gibi); varsa bağlı ∩ grupların gördüğü.
+- Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
+  `embed_disabled` alır. Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
+  `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak.
+- Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
+
 ### Kullanım, servis durumu, etkinlik (1.10.2, ADR-018)
 
 ```
@@ -319,6 +346,9 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
 | `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
 | `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
+| `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
+| `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
+| `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
 | `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |

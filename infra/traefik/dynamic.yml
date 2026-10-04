@@ -71,6 +71,17 @@ http:
       middlewares: [chat-body-limit]
       service: agent-service
       priority: 60
+    # Gömme (ADR-020): müşteri arka ucu oturum açar (API anahtarı), iframe + widget + sohbet (opak belirteç).
+    # portal-api çerezsiz yüzü; /api öneki yok. Çerezler portal alanına bağlı olduğundan burada okunmaz.
+    portal-embed:
+      rule: >-
+        Host(`{{ env "API_HOST" }}`) && (
+        Path(`/v1/embed/sessions`) || PathPrefix(`/embed/v1/`)
+        )
+      entryPoints: [web]
+      middlewares: [chat-body-limit]
+      service: portal-api
+      priority: 70
     litellm-public:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (

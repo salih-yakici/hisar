@@ -41,6 +41,13 @@ class PortalSettings(CoreSettings):
     # Asistan kataloğu (catalog/*.yaml); konteynerde salt okunur bağlanır
     catalog_dir: Path = INFRA_DIR.parent / "catalog"
 
+    # Gömme (ADR-020): iframe ve widget müşteri API'siyle aynı adreste (api.*); belirteç ömrü ve
+    # oturum başına dakikalık ileti sınırı yapılandırmadan (kural 9)
+    public_api_url: str = "http://api.localhost:8088"
+    embed_session_max_ttl_s: int = 900
+    embed_messages_per_minute: int = 20
+    embed_sessions_per_minute: int = 120
+
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"

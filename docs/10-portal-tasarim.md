@@ -155,6 +155,11 @@ Oluşturmadan önce deneme kayıtsız önizlemeyle (`/assistants/preview/chat`);
 taslakla. Düzenlemede her adımda "Şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, sohbet açık.
 Son adımda dış `<form>` yok (sohbetin formu iç içe girmez). Hızlı yol "Kullan" diyaloğu korunur.
 
+**Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,
+izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,
+API anahtarı ortam değişkeninden) ② sayfana pencereyi koy (SDK ya da iframe). Gömülü pencere portaldan
+bağımsız, kendi başına bir sayfa (vtron renkleri, açık/koyu, kaynak numaralı cevap).
+
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.

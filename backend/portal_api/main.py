@@ -15,7 +15,7 @@ from hisar_core.assistants import load_catalog, load_skills
 from portal_api.adapters.guardrail_pack import load_pack
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
-from portal_api.api import (api_keys, assistants, auth, collections, documents, guardrails, health, overview,
+from portal_api.api import (api_keys, assistants, auth, collections, documents, embed, guardrails, health, overview,
                             playground, signup, tenants, usage, users)
 from portal_api.api.security import require_csrf
 
@@ -67,6 +67,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(overview.router)
     app.include_router(playground.router)
     app.include_router(guardrails.router)
+    app.include_router(embed.router)
     return app
 
 

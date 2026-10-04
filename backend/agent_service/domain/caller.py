@@ -15,10 +15,22 @@ class CallerKey:
     user_groups: tuple[str, ...] = ()
     # metadata.purpose: "portal-chat" = portalın kısa ömürlü sohbet anahtarı (taslak deneme yalnızca bununla)
     purpose: str | None = None
+    # metadata.embed (ADR-020): gömme anahtarı yalnızca bu asistanı çağırır; restricted → grupla daralır
+    embed_assistant: str | None = None
+    embed_restricted: bool = False
 
     @property
     def is_portal_chat(self) -> bool:
         return self.purpose == "portal-chat"
+
+    @property
+    def is_embed(self) -> bool:
+        return self.purpose == "embed"
+
+    @property
+    def narrows_by_groups(self) -> bool:
+        """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı ve grup verilmiş gömme."""
+        return self.is_portal_chat or (self.is_embed and self.embed_restricted)
 
     def __repr__(self) -> str:  # anahtar loglara/izlere sızmasın
         return f"CallerKey(tenant_id={self.tenant_id}, team_id={self.team_id}, alias={self.alias!r})"

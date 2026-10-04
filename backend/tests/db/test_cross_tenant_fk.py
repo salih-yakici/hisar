@@ -70,3 +70,17 @@ async def test_assistant_cannot_bind_other_tenants_collection(app_sessions, tena
             await s.execute(text("INSERT INTO assistant_collections (tenant_id, assistant_id, collection_id) "
                                  "VALUES (:t, :a, :c)"),
                             {"t": acme["tenant"], "a": acme["assistant"], "c": globex["collection"]})
+
+
+async def test_embed_settings_cannot_point_to_other_tenants_assistant(superuser_engine):
+    """Göç 0013: gömme ayarı bileşik FK ile yalnızca kendi kiracısının asistanına yazılır."""
+    async with superuser_engine.begin() as conn:
+        a, b = await _tenant(conn, f"fk-a-{uuid.uuid4().hex[:6]}"), await _tenant(conn, f"fk-b-{uuid.uuid4().hex[:6]}")
+        asst_b = (await conn.execute(text(
+            "INSERT INTO assistants (tenant_id, slug, name, definition) VALUES (:t, 'ik-asistani', 'İK', '{}') RETURNING id"),
+            {"t": b})).scalar_one()
+        with pytest.raises(IntegrityError):
+            async with conn.begin_nested():
+                await conn.execute(text("INSERT INTO assistant_embeds (tenant_id, assistant_id) VALUES (:a, :x)"),
+                                   {"a": a, "x": asst_b})
+        await conn.rollback()

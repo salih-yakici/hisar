@@ -20,7 +20,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
-                 "assistant_collections", "tenant_guardrails"]
+                 "assistant_collections", "tenant_guardrails", "assistant_embeds"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -153,6 +153,10 @@ async def _seed_tenant(sessions, slug: str) -> dict:
             text("INSERT INTO assistant_collections (tenant_id, assistant_id, collection_id) VALUES (:t, :a, :c)"),
             {"t": ids["tenant"], "a": ids["assistant"], "c": ids["collection"]},
         )
+        await s.execute(
+            text("INSERT INTO assistant_embeds (tenant_id, assistant_id, enabled, allowed_origins) "
+                 "VALUES (:t, :a, true, :o)"),
+            {"t": ids["tenant"], "a": ids["assistant"], "o": [f"https://{slug}.test"]})
         await s.execute(
             text("INSERT INTO tenant_guardrails (tenant_id, settings, pack_version) VALUES (:t, :s, 1)"),
             {"t": ids["tenant"], "s": '{"enabled": true, "custom": [{"kind": "kelime", "label": "Gizli", '

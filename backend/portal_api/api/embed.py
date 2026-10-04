@@ -1,0 +1,104 @@
+"""Gömme (docs/03 › Gömme, ADR-020). İki yüz:
+- portal (oturum çerezi): asistanın gömme ayarı — GET/PUT /assistants/{id}/embed
+- api.* (çerezsiz): müşteri arka ucu oturum açar (API anahtarı), iframe sayfası ve sohbeti (opak belirteç)
+"""
+from html import escape
+from pathlib import Path
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi.responses import HTMLResponse
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from portal_api.api.schemas import (ChatIn, EmbedChatOut, EmbedSessionIn, EmbedSessionInfoOut, EmbedSessionOut,
+                                    EmbedSettingsIn, EmbedSettingsOut, EmbedSourceOut)
+from portal_api.api.security import current_principal
+from portal_api.dependencies import get_embed_service
+from portal_api.domain.chat import ChatMessage
+from portal_api.domain.embed import EmbedSettings, frame_ancestors
+from portal_api.services.embed_service import EmbedService
+
+router = APIRouter()
+STATIC = Path(__file__).resolve().parent.parent / "embed_static"
+_ASSETS = {"frame.js": "text/javascript", "frame.css": "text/css", "widget.js": "text/javascript"}
+_BASE_HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+
+
+def _settings_out(s: EmbedSettings, svc: EmbedService) -> EmbedSettingsOut:
+    base = svc.public_url
+    return EmbedSettingsOut(enabled=s.enabled, allowed_origins=list(s.origins), widget_url=f"{base}/embed/v1/widget.js",
+                            sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=svc.max_ttl_s)
+
+
+def _bearer(authorization: str | None) -> str:
+    scheme, _, value = (authorization or "").partition(" ")
+    return value.strip() if scheme.lower() == "bearer" else ""
+
+
+@router.get("/assistants/{assistant_id}/embed", response_model=EmbedSettingsOut)
+async def get_settings(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                       svc: EmbedService = Depends(get_embed_service)):
+    return _settings_out(await svc.get_settings(principal, assistant_id), svc)
+
+
+@router.put("/assistants/{assistant_id}/embed", response_model=EmbedSettingsOut)
+async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
+                        svc: EmbedService = Depends(get_embed_service)):
+    return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins), svc)
+
+
+@router.post("/v1/embed/sessions", response_model=EmbedSessionOut, status_code=201)
+async def create_session(body: EmbedSessionIn, authorization: str | None = Header(default=None),
+                         svc: EmbedService = Depends(get_embed_service)):
+    """Müşteri arka ucu çağırır (API anahtarı tarayıcıya inmesin). Belirteç tek asistan, kısa ömürlü."""
+    token, session = await svc.create_session(_bearer(authorization), body.assistant.removeprefix("assistant:"),
+                                              body.user_groups, body.ttl_s)
+    return EmbedSessionOut(token=token, expires_at=session.expires_at,
+                           frame_url=f"{svc.public_url}/embed/v1/frame?t={token}",
+                           assistant=f"assistant:{session.assistant_slug}")
+
+
+@router.get("/embed/v1/frame", response_class=HTMLResponse, include_in_schema=False)
+async def frame(t: str = Query(default="", max_length=100), theme: str = Query(default="auto", max_length=10),
+                svc: EmbedService = Depends(get_embed_service)):
+    """iframe sayfası. Çerçeveleyebilecek adresler oturumdan (CSP frame-ancestors); geçersiz belirteçte
+    içerik yok, yalnızca uyarı — o sayfa her yerde gösterilebilir."""
+    try:
+        session = await svc.session(t)
+        ancestors, title = frame_ancestors(session.origins), session.assistant_name
+    except AppError:
+        ancestors, title = "*", ""
+    csp = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
+           f"base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}")
+    theme = theme if theme in ("light", "dark", "auto") else "auto"
+    html = (STATIC / "frame.html").read_text(encoding="utf-8")
+    html = html.replace("{{title}}", escape(title or "Asistan")).replace("{{theme}}", theme)
+    return HTMLResponse(html, headers={**_BASE_HEADERS, "Content-Security-Policy": csp,
+                                       "Cache-Control": "no-store"})
+
+
+@router.get("/embed/v1/session", response_model=EmbedSessionInfoOut)
+async def session_info(authorization: str | None = Header(default=None),
+                       svc: EmbedService = Depends(get_embed_service)):
+    s = await svc.session(_bearer(authorization))
+    return EmbedSessionInfoOut(assistant_name=s.assistant_name, expires_at=s.expires_at,
+                               allowed_origins=list(s.origins))
+
+
+@router.post("/embed/v1/chat", response_model=EmbedChatOut)
+async def chat(body: ChatIn, authorization: str | None = Header(default=None),
+               svc: EmbedService = Depends(get_embed_service)):
+    result = await svc.chat(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages])
+    return EmbedChatOut(answer=result.answer, sources=[
+        EmbedSourceOut(n=s.n, filename=s.filename, heading_path=list(s.heading_path), page_from=s.page_from)
+        for s in result.sources])
+
+
+@router.get("/embed/v1/{asset}", include_in_schema=False)
+async def asset(asset: str):
+    if asset not in _ASSETS:
+        raise AppError("not_found", 404, "Bulunamadı")
+    return Response((STATIC / asset).read_bytes(), media_type=_ASSETS[asset],
+                    headers={**_BASE_HEADERS, "Cache-Control": "public, max-age=300",
+                             "Cross-Origin-Resource-Policy": "cross-origin"})

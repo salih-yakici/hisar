@@ -51,6 +51,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   collection_not_found: "Seçtiğin koleksiyonlardan biri bulunamadı; silinmiş olabilir. Listeyi yenileyip tekrar seç.",
   content_blocked:
     "Mesajın kurumun koruma kurallarına takıldı: kişisel veri ya da gizli bir ifade içeriyor. Bu bilgiyi çıkarıp tekrar dene.",
+  embed_disabled: "Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç.",
+  embed_session_invalid: "Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al.",
+  model_not_allowed: "Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir.",
   guardrail_unavailable: "Koruma kuralları model geçidine uygulanamadı. Değişikliklerin kaydedilmedi; tekrar dene.",
   guardrail_conflict: "Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir.",
   guardrail_rule_limit_reached: "Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene.",

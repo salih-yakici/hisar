@@ -13,7 +13,8 @@ LOGIN_COOKIE = "hisar_login"      # girişi başlatan tarayıcıya bağlar (secu
 CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
-_CSRF_EXEMPT = {"/auth/backchannel-logout"}
+# Çerezsiz uçlar (ADR-020): kimlik Authorization başlığında (API anahtarı / gömme belirteci), çerez okunmaz
+_CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat"}
 
 
 async def require_csrf(request: Request) -> None:

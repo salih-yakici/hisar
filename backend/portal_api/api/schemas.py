@@ -365,3 +365,48 @@ class GuardrailPreviewOut(BaseModel):
     text: str
     blocked_by: str | None
     findings: list[GuardrailFindingOut]
+
+
+class EmbedSettingsIn(BaseModel):
+    enabled: bool
+    allowed_origins: list[str] = Field(default_factory=list, max_length=20)
+
+
+class EmbedSettingsOut(BaseModel):
+    enabled: bool
+    allowed_origins: list[str]
+    widget_url: str           # <script src>: müşteri sayfası
+    sessions_url: str         # müşteri arka ucu: POST, API anahtarıyla
+    max_ttl_s: int
+
+
+class EmbedSessionIn(BaseModel):
+    assistant: str = Field(min_length=1, max_length=80, description="Asistan kısa adı ya da assistant:<kısa ad>")
+    user_groups: list[str] | None = Field(default=None, max_length=20,
+                                          description="Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar")
+    ttl_s: int | None = Field(default=None, ge=60, le=3600)
+
+
+class EmbedSessionOut(BaseModel):
+    token: str
+    expires_at: datetime
+    frame_url: str
+    assistant: str
+
+
+class EmbedSessionInfoOut(BaseModel):
+    assistant_name: str
+    expires_at: datetime
+    allowed_origins: list[str]
+
+
+class EmbedSourceOut(BaseModel):
+    n: int
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+
+
+class EmbedChatOut(BaseModel):
+    answer: str
+    sources: list[EmbedSourceOut]

@@ -22,6 +22,18 @@ class ApiKey:
 
 
 PORTAL_CHAT_PURPOSE = "portal-chat"
+EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
+INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, EMBED_PURPOSE, "system-ingest"})
+
+
+@dataclass(frozen=True)
+class VerifiedKey:
+    """Müşteri arka ucunun gönderdiği ham anahtarın LiteLLM'deki kaydı (gömme oturumu açarken)."""
+
+    tenant_id: str | None       # metadata.tenant_id (iddia; takım eşleşmesiyle doğrulanır, Z9)
+    team_id: str | None
+    blocked: bool
+    purpose: str | None
 
 
 def request_fingerprint(body: dict) -> str:

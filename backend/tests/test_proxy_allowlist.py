@@ -19,6 +19,13 @@ def _allow_rules() -> tuple[set[str], set[str]]:
     return set(re.findall(r"\bPath\(`([^`]+)`\)", block)), set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
 
 
+def _embed_rules() -> tuple[set[str], set[str]]:
+    """api.* üzerindeki portal-api yüzü (ADR-020): yalnızca gömme uçları, /api öneki yok."""
+    text = DYNAMIC.read_text()
+    block = text[text.index("    portal-embed:\n"): text.index("    litellm-public:")]
+    return set(re.findall(r"\bPath\(`([^`]+)`\)", block)), set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+
+
 def _allowed(path: str, exact: set[str], prefixes: set[str]) -> bool:
     return path in exact or any(path.startswith(p) for p in prefixes)
 
@@ -27,9 +34,13 @@ def test_every_public_endpoint_is_routed():
     exact, prefixes = _allow_rules()
     schema_paths = create_app().openapi()["paths"]
     missing = []
+    embed_exact, embed_prefixes = _embed_rules()
     for path in schema_paths:
-        concrete = "/api" + re.sub(r"\{[^}]+\}", "x", path)
-        if not _allowed(concrete, exact, prefixes):
+        concrete = re.sub(r"\{[^}]+\}", "x", path)
+        if path.startswith(("/v1/embed/", "/embed/v1/")):
+            if not _allowed(concrete, embed_exact, embed_prefixes):
+                missing.append(path)
+        elif not _allowed("/api" + concrete, exact, prefixes):
             missing.append(path)
     assert not missing, f"infra/traefik/dynamic.yml izin listesine ekle: {missing}"
 
@@ -38,6 +49,13 @@ def test_internal_paths_are_not_allowed():
     exact, prefixes = _allow_rules()
     leaked = [p for p in MUST_STAY_CLOSED if _allowed(p, exact, prefixes)]
     assert not leaked, f"izin listesinde olmaması gereken yol: {leaked}"
+
+
+def test_embed_face_exposes_only_embed_paths():
+    """api.* yüzünden yalnızca gömme uçları geçer; oturum çerezli uçlar (ör. /assistants) geçmez."""
+    exact, prefixes = _embed_rules()
+    assert all(p.startswith(("/v1/embed/", "/embed/v1/")) for p in exact | prefixes), (exact, prefixes)
+    assert all(p.endswith("/") for p in prefixes)
 
 
 def test_prefixes_end_with_slash():

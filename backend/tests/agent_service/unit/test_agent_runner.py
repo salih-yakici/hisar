@@ -279,6 +279,20 @@ async def test_portal_chat_intersects_bound_with_user_groups():
     assert library.visible_args == (TENANT, ("ik",), STORED.collection_ids) and library.grants_args is None
 
 
+@pytest.mark.parametrize("restricted", [False, True])
+async def test_embed_key_open_or_narrowed_by_groups(restricted):
+    """ADR-020: grup verilmemiş gömme API anahtarı gibi (bağlama yetkidir); grup verilmişse kesişim."""
+    embed = CallerKey(key="sk-gomme", tenant_id=TENANT, alias="e", team_id="t", user_groups=("ik",),
+                      purpose="embed", embed_assistant="ik", embed_restricted=restricted)
+    library = Library()
+    await runner(ScriptedModel(answer("x [1]")), library=library, store=Store(STORED)).handle(
+        embed, body(model="assistant:ik"))
+    if restricted:
+        assert library.visible_args == (TENANT, ("ik",), STORED.collection_ids) and library.grants_args is None
+    else:
+        assert library.grants_args == (TENANT, STORED.collection_ids) and library.visible_args is None
+
+
 async def test_draft_only_from_portal_chat_key_and_validated():
     draft = {"draft": {"definition": DEF.to_dict() | {"system_prompt": "Taslak"}, "collection_ids": [str(COL)]}}
     with pytest.raises(AppError) as e:

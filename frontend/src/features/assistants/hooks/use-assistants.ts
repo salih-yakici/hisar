@@ -9,8 +9,10 @@ import {
   collectionChoicesQueryOptions,
   createAssistant,
   deleteAssistant,
+  embedQueryOptions,
   playgroundChat,
   previewChat,
+  saveEmbed,
   skillsQueryOptions,
   updateAssistant,
 } from "../api"
@@ -37,3 +39,14 @@ export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })
 export const usePreviewChat = () => useMutation({ mutationFn: previewChat })
 export const usePlaygroundChat = () => useMutation({ mutationFn: playgroundChat })
+
+export const useEmbed = (assistantId: string, enabled = true) =>
+  useQuery({ ...embedQueryOptions(assistantId), enabled })
+
+export function useSaveEmbed() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveEmbed,
+    onSuccess: (data, vars) => queryClient.setQueryData(embedQueryOptions(vars.id).queryKey, data),
+  })
+}

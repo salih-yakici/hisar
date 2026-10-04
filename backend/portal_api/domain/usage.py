@@ -8,6 +8,7 @@ from hisar_core.errors import AppError
 
 MAX_RANGE_DAYS = 400
 PORTAL_CHAT_LABEL = "Portal sohbeti"
+EMBED_LABEL = "Gömülü asistanlar"
 
 
 @dataclass(frozen=True)
@@ -95,14 +96,17 @@ def by_model(days: list[DayUsage]) -> list[NamedUsage]:
     return sorted((NamedUsage(n, m) for n, m in acc.items()), key=lambda u: -u.metrics.requests)
 
 
-def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str]) -> list[NamedUsage]:
-    """Anahtar adları kurumun anahtar listesinden; portal sohbet anahtarları tek satırda toplanır.
+def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str],
+           embed_keys: frozenset[str] = frozenset()) -> list[NamedUsage]:
+    """Anahtar adları kurumun anahtar listesinden; portal sohbet ve gömme anahtarları birer satırda toplanır.
     Silinmiş anahtarın adı listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
     acc: dict[tuple[str, str], Metrics] = {}
     for d in days:
         for key_hash, (alias, m) in d.by_key.items():
             if key_hash in portal_keys or "/portal-sohbet-" in alias:
                 ident = (PORTAL_CHAT_LABEL, "portal")
+            elif key_hash in embed_keys or "/gomme-" in alias:
+                ident = (EMBED_LABEL, "embed")
             else:
                 ident = (names.get(key_hash) or (alias.split("/", 1)[1] if "/" in alias else alias) or "Silinmiş anahtar",
                          "customer")

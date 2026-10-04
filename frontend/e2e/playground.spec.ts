@@ -8,9 +8,8 @@ test("playground: düz modelle sohbet → süre/token → kod örneği", async (
 
   await page.goto("/playground")
   await expect(page.getByRole("heading", { name: "Playground", level: 1 })).toBeVisible()
-  // Yeni kiracının asistanı yok: boş durum düz modele yönlendirir
-  await expect(page.getByText("Henüz bir asistanın yok.", { exact: false })).toBeVisible()
-  await page.getByRole("button", { name: "Düz modeli dene" }).click()
+  // Asistan olsa da olmasa da tür seçici görünür (başka testler kiracıya asistan ekleyebilir)
+  await page.getByRole("button", { name: "Düz model", exact: true }).click()
   await expect(page).toHaveURL(/mod=model/)
   await expect(page.getByRole("button", { name: "Düz model" })).toHaveAttribute("aria-pressed", "true")
 

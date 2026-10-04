@@ -109,7 +109,7 @@ class AgentRunner:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, self._skills)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
-        if caller.is_portal_chat:
+        if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted

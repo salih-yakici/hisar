@@ -1,0 +1,165 @@
+/* Gömülü asistan iframe'i (ADR-020). Belirteç adres çubuğundan hemen silinir, yalnızca bellekte durur.
+ * Süresi dolunca üst sayfaya "hisar:token-expired" gönderilir; SDK getToken ile yenisini yollar.
+ * Üst sayfa mesajları yalnızca oturumun izinli adreslerinden kabul edilir. */
+(function () {
+  "use strict"
+  var params = new URLSearchParams(location.search)
+  var token = params.get("t") || ""
+  history.replaceState(null, "", location.pathname + (params.get("theme") ? "?theme=" + params.get("theme") : ""))
+
+  var log = document.getElementById("log")
+  var form = document.getElementById("form")
+  var input = document.getElementById("q")
+  var send = document.getElementById("send")
+  var statusEl = document.getElementById("status")
+  var intro = document.getElementById("intro")
+  var turns = []
+  var origins = []
+  var pendingRetry = null
+
+  function setStatus(text) {
+    statusEl.textContent = text || ""
+    statusEl.hidden = !text
+  }
+
+  function api(path, body) {
+    return fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: Object.assign({ Authorization: "Bearer " + token }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "omit",
+    }).then(function (r) {
+      return r.json().catch(function () { return {} }).then(function (data) {
+        if (!r.ok) {
+          var e = new Error((data.error && data.error.code) || "error")
+          e.code = (data.error && data.error.code) || "error"
+          throw e
+        }
+        return data
+      })
+    })
+  }
+
+  function originAllowed(origin) {
+    return origins.some(function (o) {
+      if (o.indexOf("://*.") === -1) return o === origin
+      var scheme = o.split("://")[0]
+      var suffix = o.split("://*")[1]
+      return origin.indexOf(scheme + "://") === 0 && origin.slice(-suffix.length) === suffix
+    })
+  }
+
+  function bubble(kind, text) {
+    if (intro) { intro.remove(); intro = null }
+    var el = document.createElement("div")
+    el.className = "msg " + kind
+    el.textContent = text
+    log.appendChild(el)
+    log.scrollTop = log.scrollHeight
+    return el
+  }
+
+  function sourceLabel(s) {
+    return [s.filename, (s.heading_path || []).join(" › "), s.page_from != null ? "s." + s.page_from : ""]
+      .filter(Boolean).join(" · ")
+  }
+
+  function answer(data) {
+    var el = bubble("bot", data.answer)
+    var cited = {}
+    ;(data.answer.match(/\[(\d+)\]/g) || []).forEach(function (m) { cited[m.slice(1, -1)] = true })
+    var used = (data.sources || []).filter(function (s) { return cited[String(s.n)] })
+    if (used.length) {
+      var ol = document.createElement("ol")
+      ol.className = "sources"
+      ol.setAttribute("aria-label", "Kaynaklar")
+      used.forEach(function (s) {
+        var li = document.createElement("li")
+        li.textContent = "[" + s.n + "] " + sourceLabel(s)
+        ol.appendChild(li)
+      })
+      el.appendChild(ol)
+    }
+  }
+
+  var MESSAGES = {
+    embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
+    embed_disabled: "Bu asistan şu an kullanıma kapalı.",
+    content_blocked: "Mesajın kurumun koruma kurallarına takıldı (kişisel veri içeriyor olabilir).",
+    rate_limited: "Çok hızlı soruyorsun; biraz bekleyip tekrar dene.",
+    agent_busy: "Asistan şu an yoğun; biraz sonra tekrar dene.",
+  }
+
+  function ask() {
+    send.disabled = true
+    input.disabled = true
+    var typing = document.createElement("p")
+    typing.className = "typing"
+    typing.textContent = "Asistan yazıyor…"
+    log.appendChild(typing)
+    log.scrollTop = log.scrollHeight
+    api("/embed/v1/chat", { messages: turns.slice(-20) }).then(function (data) {
+      typing.remove()
+      turns.push({ role: "assistant", content: data.answer })
+      answer(data)
+    }).catch(function (e) {
+      typing.remove()
+      if (e.code === "embed_session_invalid" && window.parent !== window) {
+        setStatus("Oturum yenileniyor…")
+        pendingRetry = setTimeout(function () {
+          pendingRetry = null
+          setStatus("")
+          bubble("err", MESSAGES.embed_session_invalid)
+        }, 6000)
+        window.parent.postMessage({ type: "hisar:token-expired" }, "*")
+        return
+      }
+      turns.pop()
+      bubble("err", MESSAGES[e.code] || "Bir sorun oluştu; tekrar dene.")
+    }).then(function () {
+      if (pendingRetry) return
+      send.disabled = false
+      input.disabled = false
+      input.focus()
+    })
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent || !originAllowed(e.origin)) return
+    var data = e.data || {}
+    if (data.type === "hisar:token" && typeof data.token === "string" && data.token.indexOf("hes_") === 0) {
+      token = data.token
+      if (pendingRetry) {
+        clearTimeout(pendingRetry)
+        pendingRetry = null
+        setStatus("")
+        ask()
+      }
+    }
+  })
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault()
+    var text = input.value.trim()
+    if (!text || send.disabled) return
+    turns.push({ role: "user", content: text })
+    bubble("user", text)
+    input.value = ""
+    ask()
+  })
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      form.requestSubmit()
+    }
+  })
+
+  api("/embed/v1/session").then(function (s) {
+    origins = s.allowed_origins || []
+    document.getElementById("title").textContent = s.assistant_name
+  }).catch(function () {
+    send.disabled = true
+    input.disabled = true
+    setStatus(MESSAGES.embed_session_invalid)
+  })
+})()

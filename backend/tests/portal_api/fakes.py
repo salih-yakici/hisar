@@ -123,6 +123,7 @@ class FakeWorld:
         self.assistants_per_tenant = 20
         self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
+        self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -167,13 +168,13 @@ class FakeWorld:
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants), dict(self.guardrails))
+                    dict(self.assistants), dict(self.guardrails), dict(self.embeds))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails) = snapshot
+             self.guardrails, self.embeds) = snapshot
             raise
 
 
@@ -188,6 +189,7 @@ class _FakeUoW:
         self.documents = _FakeDocuments(world, tenant_id)
         self.assistants = _FakeAssistants(world, tenant_id)
         self.guardrails = _FakeGuardrails(world, tenant_id)
+        self.embeds = _FakeEmbeds(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -213,6 +215,34 @@ class _FakeGuardrails:
         applied = _now()
         self._w.guardrails[self._t] = (settings, applied)
         return applied
+
+
+class _FakeEmbeds:
+    """EmbedRepository: bileşik FK gibi yalnızca kiracının asistanına yazar."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def get(self, assistant_id):
+        from portal_api.domain.embed import EmbedSettings
+        return self._w.embeds.get((self._t, assistant_id), EmbedSettings())
+
+    async def save(self, assistant_id, settings):
+        owner = self._w.assistants.get(assistant_id)
+        assert owner and owner[0] == self._t, "bileşik FK: başka kiracının asistanı"
+        self._w.embeds[(self._t, assistant_id)] = settings
+
+
+class FakeEmbedSessionStore:
+    def __init__(self) -> None:
+        self.sessions: dict[str, tuple] = {}
+
+    async def put(self, digest, session, ttl_s):
+        self.sessions[digest] = (session, ttl_s)
+
+    async def get(self, digest):
+        hit = self.sessions.get(digest)
+        return hit[0] if hit else None
 
 
 class FakeGuardrailGateway:
@@ -511,6 +541,8 @@ class FakeApiKeyGateway:
         self.create_calls = 0
         self.fail_next = False
         self.chat_secrets: dict[str, tuple[str, tuple[str, ...], int]] = {}
+        self.secrets: dict[str, tuple[str, str]] = {}          # ham müşteri anahtarı → (kimlik, tenant_id)
+        self.embed_meta: dict[str, tuple[str, bool]] = {}      # gömme anahtarı → (asistan, kısıtlı)
 
     async def list_keys(self, team_id: str) -> list[ApiKey]:
         return [k for k in self.keys.values() if k.team_id == team_id]
@@ -530,7 +562,31 @@ class FakeApiKeyGateway:
         key = ApiKey(secrets.token_hex(16), team_id, name, f"sk-...{secret[-4:]}", max_budget, rpm_limit,
                      0.0, False, datetime.now(timezone.utc))
         self.keys[key.id] = key
+        self.secrets[secret] = (key.id, str(tenant_id))
         return key, secret
+
+    async def verify_secret(self, secret):
+        from portal_api.domain.api_key import VerifiedKey
+        if secret in self.secrets:
+            key_id, tenant = self.secrets[secret]
+        elif secret in self.chat_secrets:
+            key_id, tenant = self.chat_secrets[secret][0], None
+        else:
+            return None
+        key = self.keys.get(key_id)
+        if key is None:
+            return None
+        tenant = tenant or next((t for s2, (i, t) in self.secrets.items() if i == key_id), None) or "chat"
+        return VerifiedKey(tenant, key.team_id, key.blocked, key.purpose)
+
+    async def create_embed_key(self, team_id, tenant_id, slug, assistant_slug, groups, restricted, ttl_s):
+        secret = "sk-embed-" + secrets.token_urlsafe(8)
+        key = ApiKey(secrets.token_hex(16), team_id, f"gomme-{assistant_slug}", "sk-...embd", None, None,
+                     0.0, False, datetime.now(timezone.utc), purpose="embed")
+        self.keys[key.id] = key
+        self.chat_secrets[secret] = (key.id, tuple(groups), ttl_s)
+        self.embed_meta[secret] = (assistant_slug, restricted)
+        return key.id, secret
 
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s):
         secret = "sk-chat-" + secrets.token_urlsafe(8)

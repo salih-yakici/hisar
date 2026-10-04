@@ -34,9 +34,15 @@ class LiteLLMKeyVerifier:
             tenant_id = UUID(str((info.get("metadata") or {}).get("tenant_id")))
         except ValueError:
             raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
+        meta = info.get("metadata") or {}
+        purpose = _purpose(meta.get("purpose"))
+        embed = meta.get("embed") if purpose == "embed" and isinstance(meta.get("embed"), dict) else {}
+        assistant = embed.get("assistant") if isinstance(embed.get("assistant"), str) else None
+        if purpose == "embed" and not assistant:        # bozuk gömme anahtarı hiçbir şey çağırmaz
+            raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
         return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"),
-                         user_groups=_groups((info.get("metadata") or {}).get("user_groups")),
-                         purpose=_purpose((info.get("metadata") or {}).get("purpose")))
+                         user_groups=_groups(meta.get("user_groups")), purpose=purpose,
+                         embed_assistant=assistant, embed_restricted=embed.get("restricted") is True)
 
 
 def _groups(raw: object) -> tuple[str, ...]:
@@ -47,7 +53,7 @@ def _groups(raw: object) -> tuple[str, ...]:
 
 
 def _purpose(raw: object) -> str | None:
-    return raw if raw in ("portal-chat",) else None
+    return raw if raw in ("portal-chat", "embed") else None
 
 
 class LiteLLMGateway:

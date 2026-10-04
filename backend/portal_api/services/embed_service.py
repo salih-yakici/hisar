@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal, Role
+from hisar_core.limits import Limit
+from portal_api.domain.api_key import INTERNAL_PURPOSES
+from portal_api.domain.chat import ChatAnswer, ChatMessage, clean_messages
+from portal_api.domain.embed import (EmbedSession, EmbedSettings, clean_groups, clean_settings, clean_ttl, new_token,
+                                     token_digest)
+from portal_api.ports import (ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter,
+                              TenantScope)
+from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
+
+log = logging.getLogger("hisar.embed")
+
+_INVALID_KEY = ("invalid_api_key", 401, "API anahtarı geçersiz")
+_INVALID_SESSION = ("embed_session_invalid", 401, "Oturumun süresi doldu; sayfayı yenile")
+
+
+class EmbedService:
+    """Asistanı müşteri uygulamasına gömme (docs/03 › Gömme, ADR-020).
+
+    Ayar: owner/admin, asistan başına (etkin + izinli adresler). Oturum: müşteri arka ucu API anahtarıyla
+    açar; tarayıcı yalnızca opak belirteci görür. Sohbet: belirteç → oturum → kiracı takımında kısa ömürlü
+    gömme anahtarı (harcama kiracıya, ADR-009); anahtar tarayıcıya hiç inmez.
+    """
+
+    def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
+                 key_store: ChatKeyStore, sessions: EmbedSessionStore, limiter: RateLimiter, *,
+                 max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str) -> None:
+        self._scope, self._keys, self._assistants = scope, keys, assistants
+        self.public_url, self.max_ttl_s = public_url.rstrip("/"), max_ttl_s
+        self._store, self._sessions, self._limiter = key_store, sessions, limiter
+        self._max_ttl, self._per_minute, self._sessions_per_minute = max_ttl_s, messages_per_minute, sessions_per_minute
+
+    async def get_settings(self, actor: Principal, assistant_id: UUID) -> EmbedSettings:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            await _assistant(uow, assistant_id)
+            return await uow.embeds.get(assistant_id)
+
+    async def save_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
+                            origins: list[str]) -> EmbedSettings:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        settings = clean_settings(enabled, origins)
+        async with self._scope(actor.tenant_id) as uow:
+            await _assistant(uow, assistant_id)
+            await uow.embeds.save(assistant_id, settings)
+            await uow.audit.append("assistant.embed_updated", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "enabled": settings.enabled,
+                                           "origins": list(settings.origins)})
+        return settings
+
+    async def create_session(self, secret: str, assistant_slug: str, groups: list[str] | None,
+                             ttl_s: int | None) -> tuple[str, EmbedSession]:
+        """Müşteri arka ucu: `Authorization: Bearer <API anahtarı>`. Portalın kendi anahtarları (sohbet,
+        gömme, indeksleme) oturum açamaz; anahtarın takımı kiracının takımı olmalı (Z9)."""
+        ttl = clean_ttl(ttl_s, self._max_ttl)
+        group_set, restricted = clean_groups(groups)
+        verified = await self._keys.verify_secret(secret) if secret else None
+        if verified is None or verified.blocked or verified.purpose in INTERNAL_PURPOSES or not verified.tenant_id:
+            raise AppError(*_INVALID_KEY)
+        try:
+            tenant_id = UUID(verified.tenant_id)
+        except ValueError:
+            raise AppError(*_INVALID_KEY) from None
+        if not await self._limiter.hit(f"embed-session:{tenant_id}", self._sessions_per_minute, 60):
+            raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
+        async with self._scope(tenant_id) as uow:
+            team = await uow.tenants.litellm_team()
+            if team is None or team != verified.team_id:
+                raise AppError(*_INVALID_KEY)
+            assistant = next((a for a in await uow.assistants.list() if a.slug == assistant_slug), None)
+            if assistant is None:
+                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+            settings = await uow.embeds.get(assistant.id)
+        if not settings.enabled:
+            raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı; portalda açılmalı")
+        token = new_token()
+        session = EmbedSession(tenant_id, assistant.id, assistant.slug, assistant.name, group_set, restricted,
+                               settings.origins, datetime.now(UTC) + timedelta(seconds=ttl))
+        await self._sessions.put(token_digest(token) or "", session, ttl)
+        return token, session
+
+    async def session(self, token: str) -> EmbedSession:
+        digest = token_digest(token)
+        session = await self._sessions.get(digest) if digest else None
+        if session is None or session.expires_at <= datetime.now(UTC):
+            raise AppError(*_INVALID_SESSION)
+        return session
+
+    async def chat(self, token: str, messages: list[ChatMessage]) -> ChatAnswer:
+        session = await self.session(token)
+        messages = clean_messages(messages)
+        if not await self._limiter.hit(f"embed:{token_digest(token)}", self._per_minute, 60):
+            raise AppError("rate_limited", 429, "Çok hızlı soruyorsun; biraz bekle")
+        async with self._scope(session.tenant_id) as uow:
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            settings = await uow.embeds.get(session.assistant_id)
+            per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
+        if team is None or not settings.enabled:          # sonradan kapatıldı / kurum askıda
+            raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
+        if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
+            raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+        model = f"assistant:{session.assistant_slug}"
+        key = await self._key(session, team, tenant.slug)
+        try:
+            return await self._assistants.ask(key, model, messages, {})
+        except AppError as exc:
+            if exc.code != "invalid_api_key":
+                raise
+        await self._store.drop(session.tenant_id, _subject(session), session.groups)
+        return await self._assistants.ask(await self._key(session, team, tenant.slug), model, messages, {})
+
+    async def _key(self, session: EmbedSession, team: str, slug: str) -> str:
+        """(asistan, kısıt, gruplar) başına kısa ömürlü anahtar; her oturum için yeni anahtar üretilmez."""
+        subject = _subject(session)
+        cached = await self._store.get(session.tenant_id, subject, session.groups)
+        if cached:
+            return cached
+        key_id, secret = await self._keys.create_embed_key(team, session.tenant_id, slug, session.assistant_slug,
+                                                           session.groups, session.restricted, CHAT_KEY_TTL_S)
+        previous = await self._store.put(session.tenant_id, subject, session.groups, key_id, secret, CHAT_KEY_CACHE_S)
+        if previous and previous != key_id:
+            try:
+                await self._keys.delete_key(previous)
+            except AppError:
+                log.warning("embed_key.cleanup_deferred")
+        return secret
+
+
+def _subject(session: EmbedSession) -> str:
+    return f"embed:{session.assistant_slug}:{'kisitli' if session.restricted else 'acik'}"
+
+
+async def _assistant(uow, assistant_id: UUID):
+    assistant = await uow.assistants.get(assistant_id)
+    if assistant is None:
+        raise AppError("not_found", 404, "Asistan bulunamadı")
+    return assistant

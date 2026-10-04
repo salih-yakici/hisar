@@ -25,6 +25,11 @@ KEYS = {
     # Z9: metadata başka kiracıyı iddia ediyor ama takım ACME'nin → reddedilmeli
     "sk-sahte-iddia": {"key_alias": "sahte", "team_id": TEAM, "metadata": {"tenant_id": OTHER}},
     "sk-takimsiz": {"key_alias": "takimsiz", "team_id": None, "metadata": {"tenant_id": ACME}},
+    # ADR-020: gömme anahtarı yalnızca kendi asistanını çağırır
+    "sk-gomme": {"key_alias": "acme/gomme-ik", "team_id": TEAM, "metadata": {
+        "tenant_id": ACME, "purpose": "embed", "embed": {"assistant": "ik", "restricted": False}}},
+    "sk-gomme-bozuk": {"key_alias": "acme/gomme-x", "team_id": TEAM, "metadata": {
+        "tenant_id": ACME, "purpose": "embed"}},
 }
 
 COMPLETION = {"id": "c1", "object": "chat.completion",
@@ -190,6 +195,19 @@ async def test_guardrail_block_is_content_blocked(client, stream, content, messa
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "content_blocked" and r.json()["error"]["message"] == message
     assert "gizli proje" not in r.text and "Content blocked" not in r.text
+
+
+@pytest.mark.parametrize("model", ["strong", "medium", "assistant:baska", "assistant:dokuman-asistani",
+                                   "assistant:taslak"])
+async def test_embed_key_calls_only_its_assistant(client, litellm, model):
+    r = await client.post("/v1/chat/completions", **_chat("sk-gomme", model=model))
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "model_not_allowed")
+    assert not litellm.keys_used_for("/v1/chat/completions")                       # modele hiç gitmedi
+
+
+async def test_embed_key_without_assistant_is_invalid(client):
+    r = await client.post("/v1/chat/completions", **_chat("sk-gomme-bozuk", model="assistant:ik"))
+    assert (r.status_code, r.json()["error"]["code"]) == (401, "invalid_api_key")
 
 
 async def test_gateway_down():

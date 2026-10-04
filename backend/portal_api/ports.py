@@ -10,11 +10,12 @@ from uuid import UUID
 
 from hisar_core.limits import Limit
 from hisar_core.assistants import Definition
-from portal_api.domain.api_key import ApiKey
+from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document
 from portal_api.domain.chat import ChatAnswer, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
+from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.search import SearchHit
 from portal_api.domain.usage import DayUsage, Metrics
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
@@ -232,6 +233,22 @@ class GuardrailRepository(Protocol):
         ...
 
 
+class EmbedRepository(Protocol):
+    async def get(self, assistant_id: UUID) -> EmbedSettings:
+        """Kayıt yoksa varsayılan (kapalı, adres yok)."""
+        ...
+
+    async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None: ...
+
+
+class EmbedSessionStore(Protocol):
+    """Gömme oturumları (ADR-020): anahtar belirtecin özeti, ömür = belirteç ömrü."""
+
+    async def put(self, digest: str, session: EmbedSession, ttl_s: int) -> None: ...
+
+    async def get(self, digest: str) -> EmbedSession | None: ...
+
+
 class GuardrailGateway(Protocol):
     """LiteLLM içerik filtresi (ADR-019): kiracı başına koruyucu + politika + takım bağı. Yeniden
     uygulanabilir. `params` None → bağ kaldırılır (kurallar kapalı)."""
@@ -293,6 +310,7 @@ class TenantUnitOfWork(Protocol):
     documents: DocumentRepository
     assistants: AssistantRepository
     guardrails: GuardrailRepository
+    embeds: EmbedRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
@@ -339,6 +357,15 @@ class ApiKeyGateway(Protocol):
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int) -> tuple[str, str]:
         """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat."""
+        ...
+
+    async def verify_secret(self, secret: str) -> VerifiedKey | None:
+        """Ham anahtarın kaydı (master key ile /key/info); yoksa None."""
+        ...
+
+    async def create_embed_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
+                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:
+        """Gömme anahtarı: metadata.purpose = embed, yalnızca bu asistan (agent-service zorlar)."""
         ...
 
 

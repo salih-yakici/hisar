@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import type { components } from "@/lib/api-types.gen"
 import type { ChatMessageIn, ChatReply } from "@/lib/chat"
 import type {
   Assistant,
@@ -74,3 +75,14 @@ export const playgroundChat = (body: {
   temperature: number
   messages: ChatMessageIn[]
 }) => api.post<ChatReply>("/playground/chat", body)
+
+export type EmbedSettings = components["schemas"]["EmbedSettingsOut"]
+
+export const embedQueryOptions = (assistantId: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(assistantId), "embed"] as const,
+    queryFn: ({ signal }) => api.get<EmbedSettings>(`/assistants/${encodeURIComponent(assistantId)}/embed`, { signal }),
+  })
+
+export const saveEmbed = ({ id, body }: { id: string; body: { enabled: boolean; allowed_origins: string[] } }) =>
+  api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)

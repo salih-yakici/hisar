@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from hisar_core.identity import Principal, Role
-from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE
+from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
 from portal_api.domain.usage import (NamedUsage, UsageReport, by_key, by_model, clean_range, fill_days,
                                      previous_range, total)
 from portal_api.ports import ApiKeyGateway, TenantScope, UsageSource
@@ -36,9 +36,10 @@ class UsageService:
         keys = await self._keys.list_keys(team)
         names = {k.id: k.name for k in keys}
         portal = {k.id for k in keys if k.purpose == PORTAL_CHAT_PURPOSE}
+        embed = frozenset(k.id for k in keys if k.purpose == EMBED_PURPOSE)
         tags = {assistant_tag(actor.tenant_id, a.slug): a.name for a in assistants}
         tag_totals = await self._usage.tag_totals(list(tags), start, end)
         per_assistant = sorted((NamedUsage(tags[t], m) for t, m in tag_totals.items()),
                                key=lambda u: -u.metrics.requests)
         return UsageReport(start, end, total(current), total(previous), current, by_model(current),
-                           by_key(current, names, portal), per_assistant)
+                           by_key(current, names, portal, embed), per_assistant)

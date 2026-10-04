@@ -6,7 +6,7 @@ from datetime import datetime
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE, ApiKey, request_fingerprint
+from portal_api.domain.api_key import INTERNAL_PURPOSES, ApiKey, request_fingerprint
 from portal_api.ports import ApiKeyGateway, RateLimiter, TenantScope
 
 IDEMPOTENCY_SCOPE = "api_keys.create"
@@ -89,7 +89,7 @@ class ApiKeysService:
 def _customer_keys(keys: list[ApiKey]) -> list[ApiKey]:
     """Portalın kısa ömürlü sohbet anahtarları müşterinin listesinde görünmez, sınıra sayılmaz.
     Askıya almada ise hepsi engellenir (gateway düzeyinde filtre yok)."""
-    return [k for k in keys if k.purpose != PORTAL_CHAT_PURPOSE]
+    return [k for k in keys if k.purpose not in INTERNAL_PURPOSES]
 
 
 def _from_dict(d: dict) -> ApiKey:

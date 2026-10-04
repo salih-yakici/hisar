@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
-from portal_api.domain.api_key import PORTAL_CHAT_PURPOSE, ApiKey
+from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, ApiKey, VerifiedKey
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 _PAGE = 100
@@ -136,6 +136,29 @@ class LiteLLMAdmin:
             "team_id": team_id, "duration": f"{ttl_s}s",
             "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}",
             "metadata": {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)},
+        })
+        await self._ok(r)
+        body = r.json()
+        return body.get("token") or body.get("token_id") or "", body["key"]
+
+    async def verify_secret(self, secret: str) -> VerifiedKey | None:
+        r = await self._request("GET", "/key/info", params={"key": secret})
+        if r.status_code in (400, 401, 403, 404):
+            return None
+        await self._ok(r)
+        info = r.json().get("info") or {}
+        meta = info.get("metadata") or {}
+        return VerifiedKey(tenant_id=str(meta["tenant_id"]) if meta.get("tenant_id") else None,
+                           team_id=info.get("team_id"), blocked=bool(info.get("blocked")),
+                           purpose=meta.get("purpose"))
+
+    async def create_embed_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
+                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:
+        r = await self._request("POST", "/key/generate", json={
+            "team_id": team_id, "duration": f"{ttl_s}s",
+            "key_alias": f"{slug}/gomme-{assistant_slug}-{secrets.token_hex(4)}",
+            "metadata": {"tenant_id": str(tenant_id), "purpose": EMBED_PURPOSE, "user_groups": list(groups),
+                         "embed": {"assistant": assistant_slug, "restricted": restricted}},
         })
         await self._ok(r)
         body = r.json()

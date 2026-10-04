@@ -1,0 +1,174 @@
+"""HTTP sözleşmesi: gömme (docs/03 › Gömme, ADR-020) — ayar, oturum, iframe, sohbet."""
+import hashlib
+
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create, _setup
+
+ORIGIN = "https://ik.firma.com"
+
+
+async def _ready(client, idp, world, gateway, slug="acme", origins=(ORIGIN,)):
+    """Kiracı + asistan (gömme açık) + müşteri API anahtarı."""
+    t = await _setup(client, idp, world, slug)
+    a = await _create(client, [], name="İK Asistanı")
+    r = await client.put(f"/assistants/{a['id']}/embed", json={"enabled": True, "allowed_origins": list(origins)},
+                         headers=CSRF)
+    assert r.status_code == 200, r.text
+    key = (await client.post("/api-keys", json={"name": "ik-uygulamasi"}, headers=CSRF)).json()["key"]
+    return t, a, key
+
+
+async def _session(client, key, assistant, **body):
+    return await client.post("/v1/embed/sessions", json={"assistant": assistant, **body},
+                             headers={"Authorization": f"Bearer {key}"})
+
+
+async def test_settings_default_validate_and_normalize(client, idp, world):
+    t = await _setup(client, idp, world)
+    a = await _create(client, [])
+    url = f"/assistants/{a['id']}/embed"
+    body = (await client.get(url)).json()
+    assert body["enabled"] is False and body["allowed_origins"] == []
+    assert body["widget_url"].endswith("/embed/v1/widget.js") and body["sessions_url"].endswith("/v1/embed/sessions")
+    for bad in (["http://ik.firma.com"], ["https://ik.firma.com/yol"], ["javascript:alert(1)"],
+                ["https://user@ik.firma.com"], [f"https://a{i}.firma.com" for i in range(11)]):
+        r = await client.put(url, json={"enabled": True, "allowed_origins": bad}, headers=CSRF)
+        assert r.json()["error"]["code"] == "validation_error", bad
+    r = await client.put(url, json={"enabled": True, "allowed_origins": []}, headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"                          # açık ama adres yok
+    r = await client.put(url, json={"enabled": True, "allowed_origins": [
+        "HTTPS://IK.Firma.com/", "https://*.erp.firma.com", "http://localhost:3000", "https://ik.firma.com"]},
+        headers=CSRF)
+    assert r.status_code == 200
+    assert r.json()["allowed_origins"] == ["https://ik.firma.com", "https://*.erp.firma.com", "http://localhost:3000"]
+    assert any(act == "assistant.embed_updated" for tid, act, _, _ in world.audit if tid == t.id)
+
+
+async def test_settings_admin_only_and_tenant_scoped(client, idp, world):
+    t = await _setup(client, idp, world)
+    a = await _create(client, [])
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(f"/assistants/{a['id']}/embed")).status_code == 403
+    await _setup(client, idp, world, "rakip")
+    r = await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+
+
+async def test_backend_opens_session_with_api_key(client, idp, world, gateway, embed_sessions):
+    t, a, key = await _ready(client, idp, world, gateway)
+    r = await _session(client, key, f"assistant:{a['slug']}")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["token"].startswith("hes_") and body["assistant"] == f"assistant:{a['slug']}"
+    assert body["frame_url"].endswith(f"/embed/v1/frame?t={body['token']}")
+    (session, ttl), = embed_sessions.sessions.values()
+    assert ttl == 900 and session.tenant_id == t.id and session.origins == (ORIGIN,) and not session.restricted
+    assert body["token"] not in embed_sessions.sessions                             # yalnızca özet saklanır
+
+
+async def test_session_rejections(client, idp, world, gateway):
+    t, a, key = await _ready(client, idp, world, gateway)
+    cases = [
+        ({}, a["slug"], {}, (401, "invalid_api_key")),                                       # anahtar yok
+        ({"Authorization": "Bearer sk-uydurma"}, a["slug"], {}, (401, "invalid_api_key")),
+        ({"Authorization": f"Bearer {key}"}, "yok-boyle", {}, (404, "assistant_not_found")),
+        ({"Authorization": f"Bearer {key}"}, a["slug"], {"ttl_s": 1800}, (422, "validation_error")),
+        ({"Authorization": f"Bearer {key}"}, a["slug"], {"user_groups": ["İK Ekibi"]}, (422, "validation_error")),
+    ]
+    for headers, assistant, extra, expected in cases:
+        r = await client.post("/v1/embed/sessions", json={"assistant": assistant, **extra}, headers=headers)
+        assert (r.status_code, r.json()["error"]["code"]) == expected, (headers, assistant, extra)
+    # Portalın kendi kısa ömürlü sohbet anahtarı oturum açamaz
+    _, chat_secret = await gateway.create_chat_key("team-acme", t.id, "acme", (), 3600)
+    r = await _session(client, chat_secret, a["slug"])
+    assert r.json()["error"]["code"] == "invalid_api_key"
+    # Gömme kapatılınca oturum açılmaz
+    await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False, "allowed_origins": [ORIGIN]},
+                     headers=CSRF)
+    r = await _session(client, key, a["slug"])
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "embed_disabled")
+
+
+async def test_key_of_other_tenant_cannot_reach_this_assistant(client, idp, world, gateway, embed_sessions):
+    acme, a, _ = await _ready(client, idp, world, gateway)
+    rival, _, rival_key = await _ready(client, idp, world, gateway, slug="rakip")
+    # Kısa ad aynı olsa bile anahtarın kiracısında aranır: rakibin kendi asistanı bulunur, acme'ninki değil
+    r = await _session(client, rival_key, a["slug"])
+    assert r.status_code == 201
+    (session, _), = embed_sessions.sessions.values()
+    assert session.tenant_id == rival.id and str(session.assistant_id) != a["id"]
+
+
+async def test_frame_sets_frame_ancestors_and_never_caches(client, idp, world, gateway):
+    _, a, key = await _ready(client, idp, world, gateway, origins=(ORIGIN, "https://*.erp.firma.com"))
+    token = (await _session(client, key, a["slug"])).json()["token"]
+    r = await client.get("/embed/v1/frame", params={"t": token, "theme": "dark"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    csp = r.headers["content-security-policy"]
+    assert "frame-ancestors https://ik.firma.com https://*.erp.firma.com" in csp and "script-src 'self'" in csp
+    assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
+    assert "İK Asistanı" in r.text and 'data-theme="dark"' in r.text and token not in r.text
+    bad = await client.get("/embed/v1/frame", params={"t": "hes_" + "x" * 40, "theme": "<script>"})
+    assert "frame-ancestors *" in bad.headers["content-security-policy"] and "İK Asistanı" not in bad.text
+    assert 'data-theme="auto"' in bad.text
+
+
+async def test_widget_chat_uses_embed_key_for_this_assistant_only(client, idp, world, gateway, assistants):
+    t, a, key = await _ready(client, idp, world, gateway)
+    token = (await _session(client, key, a["slug"])).json()["token"]
+    auth = {"Authorization": f"Bearer {token}"}                                    # CSRF başlığı yok: çerezsiz uç
+    info = (await client.get("/embed/v1/session", headers=auth)).json()
+    assert info["assistant_name"] == "İK Asistanı" and info["allowed_origins"] == [ORIGIN]
+    r = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "İzin?"}]}, headers=auth)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["answer"] == "On dört gün [1]." and "document_id" not in body["sources"][0]
+    call = assistants.calls[-1]
+    assert call["assistant"] == f"assistant:{a['slug']}" and gateway.embed_meta[call["key"]] == (a["slug"], False)
+    assert gateway.keys[gateway.chat_secrets[call["key"]][0]].team_id == "team-acme"   # harcama kiracıya
+    # İkinci oturum aynı kısa ömürlü anahtarı kullanır (her sayfa açılışında LiteLLM anahtarı üretilmez)
+    token2 = (await _session(client, key, a["slug"])).json()["token"]
+    await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "x"}]},
+                      headers={"Authorization": f"Bearer {token2}"})
+    assert assistants.calls[-1]["key"] == call["key"]
+    # Gömme anahtarları müşterinin anahtar listesinde görünmez
+    assert [k["name"] for k in (await client.get("/api-keys")).json()] == ["ik-uygulamasi"]
+
+
+async def test_groups_narrow_access(client, idp, world, gateway, assistants):
+    _, a, key = await _ready(client, idp, world, gateway)
+    token = (await _session(client, key, a["slug"], user_groups=["ik", "Yonetim"])).json()["token"]
+    await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "x"}]},
+                      headers={"Authorization": f"Bearer {token}"})
+    call = assistants.calls[-1]
+    assert call["groups"] == ("ik", "yonetim") and gateway.embed_meta[call["key"]] == (a["slug"], True)
+
+
+async def test_chat_rejects_bad_token_disabled_and_rate(client, idp, world, gateway, limiter):
+    _, a, key = await _ready(client, idp, world, gateway)
+    msg = {"messages": [{"role": "user", "content": "x"}]}
+    for headers in ({}, {"Authorization": "Bearer hes_yok" + "x" * 40}, {"Authorization": "Bearer sk-anahtar"}):
+        r = await client.post("/embed/v1/chat", json=msg, headers=headers)
+        assert (r.status_code, r.json()["error"]["code"]) == (401, "embed_session_invalid")
+    token = (await _session(client, key, a["slug"])).json()["token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    limiter.counts[f"embed:{hashlib.sha256(token.encode()).hexdigest()}"] = 20
+    r = await client.post("/embed/v1/chat", json=msg, headers=auth)
+    assert (r.status_code, r.json()["error"]["code"]) == (429, "rate_limited")
+    limiter.counts.clear()
+    await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False, "allowed_origins": [ORIGIN]},
+                     headers=CSRF)
+    r = await client.post("/embed/v1/chat", json=msg, headers=auth)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "embed_disabled")    # açık oturum da durur
+
+
+async def test_widget_script_is_served_cross_origin(client):
+    r = await client.get("/embed/v1/widget.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    assert r.headers["cross-origin-resource-policy"] == "cross-origin" and "Hisar" in r.text
+    assert (await client.get("/embed/v1/../main.py")).status_code == 404
+    assert (await client.get("/embed/v1/frame.html")).status_code == 404            # şablon doğrudan sunulmaz

@@ -133,6 +133,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_assistants__assistant_id__embed_get"];
+        /** Save Settings */
+        put: operations["save_settings_assistants__assistant_id__embed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -357,6 +375,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/embed/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_embed_v1_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/embed/v1/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Session Info */
+        get: operations["session_info_embed_v1_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guardrails": {
         parameters: {
             query?: never;
@@ -535,6 +587,26 @@ export interface paths {
         head?: never;
         /** Update */
         patch: operations["update_users__user_id__patch"];
+        trace?: never;
+    };
+    "/v1/embed/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Session
+         * @description Müşteri arka ucu çağırır (API anahtarı tarayıcıya inmesin). Belirteç tek asistan, kısa ömürlü.
+         */
+        post: operations["create_session_v1_embed_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -869,6 +941,85 @@ export interface components {
             replaced: boolean;
             /** Unchanged */
             unchanged: boolean;
+        };
+        /** EmbedChatOut */
+        EmbedChatOut: {
+            /** Answer */
+            answer: string;
+            /** Sources */
+            sources: components["schemas"]["EmbedSourceOut"][];
+        };
+        /** EmbedSessionIn */
+        EmbedSessionIn: {
+            /**
+             * Assistant
+             * @description Asistan kısa adı ya da assistant:<kısa ad>
+             */
+            assistant: string;
+            /** Ttl S */
+            ttl_s?: number | null;
+            /**
+             * User Groups
+             * @description Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar
+             */
+            user_groups?: string[] | null;
+        };
+        /** EmbedSessionInfoOut */
+        EmbedSessionInfoOut: {
+            /** Allowed Origins */
+            allowed_origins: string[];
+            /** Assistant Name */
+            assistant_name: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** EmbedSessionOut */
+        EmbedSessionOut: {
+            /** Assistant */
+            assistant: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Frame Url */
+            frame_url: string;
+            /** Token */
+            token: string;
+        };
+        /** EmbedSettingsIn */
+        EmbedSettingsIn: {
+            /** Allowed Origins */
+            allowed_origins?: string[];
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** EmbedSettingsOut */
+        EmbedSettingsOut: {
+            /** Allowed Origins */
+            allowed_origins: string[];
+            /** Enabled */
+            enabled: boolean;
+            /** Max Ttl S */
+            max_ttl_s: number;
+            /** Sessions Url */
+            sessions_url: string;
+            /** Widget Url */
+            widget_url: string;
+        };
+        /** EmbedSourceOut */
+        EmbedSourceOut: {
+            /** Filename */
+            filename: string;
+            /** Heading Path */
+            heading_path: string[];
+            /** N */
+            n: number;
+            /** Page From */
+            page_from: number | null;
         };
         /** EvaluationOut */
         EvaluationOut: {
@@ -1599,6 +1750,72 @@ export interface operations {
             };
         };
     };
+    get_settings_assistants__assistant_id__embed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_settings_assistants__assistant_id__embed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbedSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     callback_auth_callback_get: {
         parameters: {
             query?: {
@@ -2060,6 +2277,72 @@ export interface operations {
             };
         };
     };
+    chat_embed_v1_chat_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_info_embed_v1_session_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedSessionInfoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_guardrails_get: {
         parameters: {
             query?: never;
@@ -2430,6 +2713,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_session_v1_embed_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbedSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedSessionOut"];
                 };
             };
             /** @description Validation Error */
