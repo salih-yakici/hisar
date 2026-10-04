@@ -34,7 +34,9 @@
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
 |  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır — **ertelendi** (karar 2026-10-04): kurulup kurulmayacağı en sonda kararlaştırılacak; portaldaki "Asistana sor" ve asistan test sohbeti şimdilik gösterim için yeterli |
-| 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
+| 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı — **bekletiliyor** (karar 2026-10-04: GPU kurulumu sonra) |
+| 1.10 | Portal yeniden tasarım + LiteLLM entegrasyonları (ADR-018) | Tasarım şablonuna göre yeni DNA; karşılama paneli (kullanım, hızlı erişim, servis durumu); Analitik ekranı; asistan düzenleme adım adım (stepper) |
+|  | ↳ 1.10a Kullanım analitiği (günlük kullanım + asistan etiketleri) · 1.10b Bütçe ve limitler · 1.10c Güvenlik filtreleri (KVKK) · 1.10d MCP bağlantıları (ön koşul: ağ ayrımı) | |
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 

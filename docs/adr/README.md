@@ -527,3 +527,31 @@ ayrıştırıcısı yazmak.
 **Geri dönüş koşulu.** 1.4'teki değerlendirme setinde Recall@8 tablo ağırlıklı
 dokümanlarda hedefin altında kalırsa Docling kayıt defterine **yeni bir kayıt** olarak
 eklenir (ör. yalnızca PDF için); çağıran kod değişmez. Taranmış doküman talebi gelince OCR.
+
+## ADR-018 — LiteLLM özellikleri bizim portalımız üzerinden sunulur
+
+**Sorun.** LiteLLM (1.103) model geçidinin ötesine geçti: günlük kullanım analitiği, bütçe/limit,
+güvenlik filtreleri (guardrails, policies), MCP geçidi, A2A ajan kaydı, prompt yönetimi, RAG/vektör
+deposu, evals. Hangileri müşteriye, nasıl sunulacak?
+
+**Karar.**
+1. LiteLLM **çekirdek geçit** olarak kalır; müşteri LiteLLM arayüzünü görmez. Özellikler portal-api
+   üzerinden, master key yalnızca sunucuda, her yanıt kiracının takımına (`team_id`) süzülerek açılır.
+   LiteLLM yanıtı ham aktarılmaz (takım, iç model adı, başka kiracı sızmasın — security Ö9 ilkesi).
+2. Portale alınanlar (sırayla, karar 2026-10-04):
+   - **Kullanım analitiği:** `/team/daily/activity` (ücretsiz) + istek etiketleri (`assistant:<slug>`)
+     → karşılama paneli ve Analitik ekranı. `/*/spend/report` ücretli lisans ister, kullanılmaz.
+   - **Bütçe ve limitler:** takım `max_budget` / `tpm` / `rpm` (operatör belirler; security Y12),
+     panelde kullanım göstergesi.
+   - **Güvenlik filtreleri (KVKK):** kişisel veri maskeleme, yasaklı kelime; politikaları platform
+     yönetir, kurum portalda açar/kapatır. Filtre motoru kendi sunucumuzda çalışmalı (dış servis yok).
+   - **MCP bağlantıları:** müşterinin MCP sunucusu LiteLLM MCP geçidiyle, onay akışıyla (submissions /
+     approve). Aşama 3.1'i hızlandırır; ön koşul: izleme/uygulama ağ ayrımı (3. tur Y4, SSRF) ve yazma
+     araçlarında insan onayı (kural 5).
+3. Alınmayanlar: prompt yönetimi (asistan talimatları zaten bizde — iki kaynak çakışır), RAG/vektör
+   deposu ve evals (dış servislere bağlanır — veri binadan çıkar), web arama araçları (varsayılan kapalı),
+   SSO/SCIM/denetim (Keycloak ve kendi denetim kaydımız). A2A ajan kaydı ileride asistanları dışa
+   açmak için değerlendirilir; ajan çalışma zamanımızın yerine geçmez.
+
+**Doğrulama (2026-10-04).** Çalışan sürümde ücretsiz uçlar denendi; LiteLLM araç kaydı yalnızca araç
+adı/tanımını tutuyor, çağrı içeriği ve harcama kayıtlarında mesaj yok (kural 4 ile uyumlu).
