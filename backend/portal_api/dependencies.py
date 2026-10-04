@@ -8,6 +8,7 @@ from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
+from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
@@ -18,6 +19,7 @@ from portal_api.ports import (
     ApiKeyGateway,
     AssistantGateway,
     ChatKeyStore,
+    GuardrailGateway,
     IdentityProvider,
     IdentityUsers,
     IngestQueue,
@@ -40,6 +42,7 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.documents_service import DocumentsService
+from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.me_service import MeService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
@@ -220,6 +223,16 @@ def get_chat_service(
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
     return AssistantsService(scope, request.app.state.catalog, request.app.state.skills)
+
+
+def get_guardrail_gateway(request: Request) -> GuardrailGateway:
+    s = get_portal_settings()
+    return LiteLLMGuardrails(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+
+
+def get_guardrails_service(request: Request, scope: TenantScope = Depends(get_scope),
+                           gateway: GuardrailGateway = Depends(get_guardrail_gateway)) -> GuardrailsService:
+    return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
 
 
 def get_usage_source(request: Request) -> UsageSource:

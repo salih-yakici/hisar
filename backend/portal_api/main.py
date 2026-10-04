@@ -12,10 +12,11 @@ from portal_api.config import get_portal_settings
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
 from hisar_core.assistants import load_catalog, load_skills
+from portal_api.adapters.guardrail_pack import load_pack
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
-from portal_api.api import (api_keys, assistants, auth, collections, documents, health, overview, playground, signup,
-                            tenants, usage, users)
+from portal_api.api import (api_keys, assistants, auth, collections, documents, guardrails, health, overview,
+                            playground, signup, tenants, usage, users)
 from portal_api.api.security import require_csrf
 
 
@@ -32,6 +33,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         # Hatalı şablon servisi başlatmaz; platform araç tavanıyla doğrulanır (catalog/README.md)
         app.state.catalog = load_catalog(settings.catalog_dir, app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
         app.state.skills = load_skills(settings.catalog_dir / "skills")
+        app.state.guardrail_pack = load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
@@ -64,6 +66,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(usage.router)
     app.include_router(overview.router)
     app.include_router(playground.router)
+    app.include_router(guardrails.router)
     return app
 
 

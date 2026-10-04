@@ -555,3 +555,40 @@ deposu, evals. Hangileri müşteriye, nasıl sunulacak?
 
 **Doğrulama (2026-10-04).** Çalışan sürümde ücretsiz uçlar denendi; LiteLLM araç kaydı yalnızca araç
 adı/tanımını tutuyor, çağrı içeriği ve harcama kayıtlarında mesaj yok (kural 4 ile uyumlu).
+
+## ADR-019 — KVKK koruma kuralları: LiteLLM içerik filtresi, kiracı takımına bağlı politika
+
+**Sorun.** Kurumlar kişisel verinin (TCKN, IBAN, telefon…) modele ulaşmadan maskelenmesini ya da
+isteğin engellenmesini istiyor; hazır KVKK kuralları + kendi kuralları. Filtre nerede çalışmalı, kurallar
+nerede durmalı, "metni dene" gerçekle nasıl aynı kalır?
+
+**Karar.**
+1. **Motor: LiteLLM'in yerleşik içerik filtresi** (`litellm_content_filter`, ücretsiz, kendi sunucumuzda —
+   ADR-018). Kiracı başına bir koruyucu + bir politika (`hisar-<tenant_id>`) ve **kiracı takımına bağ**
+   (`/policies/attachments`). Böylece kiracının anahtarıyla yapılan **her** model çağrısı kapsanır:
+   API sohbeti, `/v1/completions`, asistanın kendi model çağrıları (doküman parçaları dahil), portal sohbeti.
+   agent-service içinde ayrı motor yazmak `/v1/completions`'ı ve gelecekteki yolları açıkta bırakırdı.
+2. **Doğruluk kaynağı bizim tablomuz** (`tenant_guardrails`, göç 0012, RLS). Kaydetme önce LiteLLM'e uygular,
+   sonra yazar; uygulanamazsa işlem geri alınır (`guardrail_unavailable`). Tüm adımlar yeniden uygulanabilir.
+   Kurallar kapatılınca yalnızca takım bağı kalkar.
+3. **KVKK paketi** `catalog/guardrails/kvkk.yaml` (platform yönetir, sürümlü, her desenin iki yönlü test
+   örneği): TCKN, VKN (bağlam ifadesiyle), IBAN, cep/sabit telefon, e-posta, kart, plaka ve IP (son ikisi
+   yanlış pozitif riski yüzünden varsayılan kapalı). Sağlama algoritması desenle yapılamaz; açıklamada yazılı.
+4. **Kurumun kuralları** yalnızca iki türde: kelime/ifade ve kalıp (`#` rakam, `?` harf). **Ham regex yok:**
+   desen paylaşılan geçitte Python `re` ile çalışır; tek bir felaket geri izlemeli desen (ReDoS) tüm
+   kiracıları yavaşlatır. Kalıptan üretilen desen iç içe niceleyici içermez. Sınır `guardrail_rules_per_tenant`.
+5. **Önizleme** portal-api'de aynı derleme kuralıyla (IGNORECASE, sırayla desenler sonra kelimeler) çalışır;
+   kaydetmeden, metin saklanmadan. Kural değerleri denetim kaydına yazılmaz (gizli proje adı olabilir).
+6. Asistanın sistem talimatı taranmaz (kurumun kendi metni); doküman parçaları ve model cevabı isteğe bağlı.
+   Engel, agent-service'te `content_blocked` (400) olur; desen etiketi yazılır, kelime yazılmaz.
+
+**Bulgular (2026-10-04, LiteLLM 1.103, canlı denendi).** Bağ yalnızca takım **adıyla** kurulabiliyor
+(kimlik reddediliyor) ve ad benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır
+(`guardrail_conflict`). Benzer ad (`acme-x`) eşleşmiyor. Başlatıcı `pattern_redaction_format` /
+`keyword_redaction_tag` ayarlarını geçirmiyor; etiketler varsayılan (`[TCKN_REDACTED]`, `[KEYWORD_REDACTED]`)
+ve önizleme bunlarla aynı.
+
+**Açık.** Asistan başına politika (etiketle bağ, `t:<tenant>:assistant:<slug>`) ve kiracı silinirken
+LiteLLM koruyucu/politikasının silinmesi sonraki adım. Koruma kullanım özeti (`/guardrails/usage/*`)
+kiracıya süzülerek sonra.
+

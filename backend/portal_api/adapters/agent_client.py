@@ -37,6 +37,8 @@ class AgentServiceClient:
         if code in ("agent_busy", "quota_exceeded", "rate_limited"):
             raise AppError("agent_busy" if code == "agent_busy" else "rate_limited", 429,
                            "Asistan şu an meşgul; biraz sonra tekrar dene")
+        if code == "content_blocked":       # koruma kuralı (ADR-019): mesaj bizim, ham LiteLLM değil
+            raise AppError("content_blocked", 400, _error_message(r) or "İleti kurumun koruma kuralına takıldı")
         if r.status_code >= 400:
             raise AppError(*_UNAVAILABLE, f"Asistan servisi HTTP {r.status_code} ({code})")
         body = r.json()
@@ -57,6 +59,13 @@ def _usage(raw: object) -> ChatUsage | None:
         return ChatUsage(int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0))
     except (TypeError, ValueError):
         return None
+
+
+def _error_message(r: httpx.Response) -> str:
+    try:
+        return str(r.json().get("error", {}).get("message", ""))[:200]
+    except ValueError:
+        return ""
 
 
 def _error_code(r: httpx.Response) -> str:

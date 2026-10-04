@@ -260,6 +260,21 @@ CREATE TABLE tools (
 `description` alanı araç kalitesini belirleyen tek şeydir. Boş veya anlamsız açıklama
 modelin aracı yanlış kullanmasına yol açar. Uygulama katmanında asgari uzunluk zorla.
 
+## Koruma kuralları (1.10.6, ADR-019)
+
+```sql
+CREATE TABLE tenant_guardrails (
+  tenant_id    uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  settings     jsonb NOT NULL,   -- {enabled, scan_output, scan_documents, entities{slug: {enabled, action}}, custom[]}
+  pack_version int NOT NULL,     -- catalog/guardrails/kvkk.yaml sürümü
+  applied_at   timestamptz,      -- LiteLLM'e son başarılı uygulama
+  updated_by   uuid,
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);  -- RLS: tenant_id = app.tenant_id (göç 0012)
+```
+
+Doğruluk kaynağı bu tablo; LiteLLM'deki koruyucu + politika her kaydetmede buradan üretilir.
+
 ## Kısıtlar
 
 ```sql

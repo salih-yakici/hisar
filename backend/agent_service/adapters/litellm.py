@@ -86,6 +86,10 @@ def _raise_for_status(r: httpx.Response) -> None:
         raise AppError("quota_exceeded", 429, "Bütçe veya hız sınırı aşıldı")
     if r.status_code >= 500:
         raise AppError(*_UNAVAILABLE)
+    blocked = _guardrail_block(r)
+    if blocked is not None:
+        suffix = f" ({blocked})" if blocked else ""
+        raise AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}")
     # Ham LiteLLM mesajı müşteriye aktarılmaz: takım, bütçe, iç model adı sızabilir (security Ö9)
     raise AppError("gateway_rejected", r.status_code, "İstek model geçidi tarafından reddedildi")
 
@@ -100,3 +104,18 @@ async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
 
 def _auth(key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
+
+
+def _guardrail_block(r: httpx.Response) -> str | None:
+    """Koruma kuralı engeli (ADR-019): LiteLLM içerik filtresi 400 "Content blocked". Desen etiketi
+    (TCKN, IBAN…) döner; kelime engelinde boş — kurumun gizli kelimesi yanıta yazılmaz."""
+    if r.status_code != 400:
+        return None
+    try:
+        error = r.json().get("error") or {}
+    except ValueError:
+        return None
+    if not str(error.get("message", "")).startswith("Content blocked"):
+        return None
+    pattern = str((error.get("provider_specific_fields") or {}).get("pattern") or "")
+    return pattern.upper() if re.fullmatch(r"[A-Za-z0-9_]{1,24}", pattern) else ""

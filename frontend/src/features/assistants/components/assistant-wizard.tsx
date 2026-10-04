@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, SparklesIcon } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
@@ -87,6 +87,8 @@ type WizardProps = {
   step: number
   onStep: (index: number) => void
   canManage: boolean
+  /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
+  guard?: ReactNode
 }
 
 export function AssistantWizard(props: WizardProps) {
@@ -102,6 +104,7 @@ function WizardBody({
   step,
   onStep,
   canManage,
+  guard,
   templates,
 }: WizardProps & { templates: Template[] }) {
   const editing = !!assistant
@@ -238,7 +241,7 @@ function WizardBody({
           {step === 1 && <StepKnowledge form={form} />}
           {step === 2 && <StepCapabilities form={form} />}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
-          {step === 4 && <StepGuard />}
+          {step === 4 && <StepGuard guard={guard} />}
           {step === 5 && <StepTry assistant={assistant} values={values} dirty={isDirty} canManage={canManage} />}
           {form.formState.errors.root && (
             <p role="alert" className="text-sm text-destructive">
@@ -529,25 +532,15 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
   )
 }
 
-function StepGuard() {
+function StepGuard({ guard }: { guard?: ReactNode }) {
   return (
     <>
       <StepHead title="Koruma" body="Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK)." />
-      <div className="flex items-start gap-4 rounded-lg border border-dashed p-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success/12 text-success">
-          <ShieldCheckIcon aria-hidden className="size-5" />
-        </span>
-        <div className="flex flex-col gap-1">
-          <span className="flex items-center gap-2 font-medium">
-            KVKK koruma paketi <StatusBadge tone="neutral">Yakında</StatusBadge>
-          </span>
-          <p className="text-sm text-muted-foreground">
-            TC kimlik no, IBAN, telefon ve e-posta gibi kişisel veriler modele gitmeden maskelenecek; kendi kurallarını
-            da ekleyebileceksin. Bu adım Koruma kuralları ekranı geldiğinde etkinleşir. Şimdilik doğrudan devam
-            edebilirsin.
-          </p>
-        </div>
-      </div>
+      {guard ?? (
+        <p className="text-sm text-muted-foreground">
+          Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.
+        </p>
+      )}
     </>
   )
 }

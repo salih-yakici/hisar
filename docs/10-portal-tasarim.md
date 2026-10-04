@@ -170,6 +170,15 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - Giriş noktaları: kenar çubuğu (Asistanlar › Playground), panelde hızlı erişim, asistan formunun son
   adımında "Playground'da aç".
 
+### Koruma kuralları (1.10.6)
+`/koruma` (Güvenlik › Koruma kuralları). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
+KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
+(kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
+(mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
+vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan alt çubuk: Vazgeç / Kaydet ve uygula.
+Üye salt okunur görür, önizleme yok. Asistan formunun ⑤ Koruma adımı kurum kurallarının özetini gösterir
+(rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar.
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

@@ -14,6 +14,7 @@ from portal_api.domain.api_key import ApiKey
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document
 from portal_api.domain.chat import ChatAnswer, ChatMessage
+from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.search import SearchHit
 from portal_api.domain.usage import DayUsage, Metrics
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
@@ -223,6 +224,24 @@ class AssistantRepository(Protocol):
     async def delete(self, assistant_id: UUID) -> None: ...
 
 
+class GuardrailRepository(Protocol):
+    async def get(self) -> tuple[GuardrailSettings, datetime | None] | None: ...
+
+    async def save(self, settings: GuardrailSettings, pack_version: int, updated_by: UUID | None) -> datetime:
+        """Ayarları yazar, `applied_at` = şimdi (çağıran LiteLLM'e uyguladıktan sonra)."""
+        ...
+
+
+class GuardrailGateway(Protocol):
+    """LiteLLM içerik filtresi (ADR-019): kiracı başına koruyucu + politika + takım bağı. Yeniden
+    uygulanabilir. `params` None → bağ kaldırılır (kurallar kapalı)."""
+
+    async def apply(self, tenant_id: UUID, team_alias: str, params: dict | None) -> None:
+        """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
+        değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable)."""
+        ...
+
+
 class AssistantGateway(Protocol):
     """agent-service (OpenAI uyumlu). Anahtar kiracının portal sohbet anahtarıdır (ADR-009)."""
 
@@ -273,6 +292,7 @@ class TenantUnitOfWork(Protocol):
     collections: CollectionRepository
     documents: DocumentRepository
     assistants: AssistantRepository
+    guardrails: GuardrailRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

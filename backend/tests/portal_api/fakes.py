@@ -121,6 +121,8 @@ class FakeWorld:
         self.team_ids: dict[UUID, str] = {}
         self.assistants: dict[UUID, tuple[UUID, "Assistant"]] = {}   # id → (tenant_id, asistan)
         self.assistants_per_tenant = 20
+        self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
+        self.guardrail_rules_per_tenant = 30
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -165,12 +167,13 @@ class FakeWorld:
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants))
+                    dict(self.assistants), dict(self.guardrails))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
-             self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants) = snapshot
+             self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
+             self.guardrails) = snapshot
             raise
 
 
@@ -184,6 +187,7 @@ class _FakeUoW:
         self.collections = _FakeCollections(world, tenant_id)
         self.documents = _FakeDocuments(world, tenant_id)
         self.assistants = _FakeAssistants(world, tenant_id)
+        self.guardrails = _FakeGuardrails(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -192,7 +196,37 @@ class _FakeUoW:
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
                 Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30,
-                Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6}
+                Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6,
+                Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant}
+
+
+class _FakeGuardrails:
+    """GuardrailRepository: kiracı başına tek satır (RLS gibi süzülü)."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def get(self):
+        return self._w.guardrails.get(self._t)
+
+    async def save(self, settings, pack_version, updated_by):
+        applied = _now()
+        self._w.guardrails[self._t] = (settings, applied)
+        return applied
+
+
+class FakeGuardrailGateway:
+    """LiteLLM içerik filtresi yerine: hangi kiracıya hangi parametre uygulandı."""
+
+    def __init__(self) -> None:
+        self.applied: dict = {}                     # tenant_id → (takım adı, parametreler | None)
+        self.down = False
+
+    async def apply(self, tenant_id, team_alias, params):
+        from hisar_core.errors import AppError
+        if self.down:
+            raise AppError("guardrail_unavailable", 502, "x")
+        self.applied[tenant_id] = (team_alias, params)
 
 
 class _FakeAssistants:

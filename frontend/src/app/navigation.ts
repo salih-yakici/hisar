@@ -6,11 +6,12 @@ import {
   KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryIcon,
+  ShieldCheckIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react"
 
-/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür; MCP ve Koruma kuralları kendi adımlarında eklenir (docs/09 › 1.10). */
+/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür; MCP kendi adımlarında eklenir (docs/09 › 1.10). */
 export interface NavItem {
   to:
     | "/"
@@ -20,6 +21,7 @@ export interface NavItem {
     | "/asistanlar/katalog"
     | "/playground"
     | "/anahtarlar"
+    | "/koruma"
     | "/kullanicilar"
   label: string
   icon: LucideIcon
@@ -52,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   { label: "Entegrasyon", items: [{ to: "/anahtarlar", label: "API anahtarları", icon: KeyRoundIcon }] },
+  { label: "Güvenlik", items: [{ to: "/koruma", label: "Koruma kuralları", icon: ShieldCheckIcon }] },
   { label: "Kurum", items: [{ to: "/kullanicilar", label: "Kullanıcılar", icon: UsersIcon }] },
 ]
 

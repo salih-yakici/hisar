@@ -49,6 +49,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   tool_limit_reached: "Bir asistana en fazla 6 araç verilebilir. Birkaç aracı kaldır.",
   template_not_found: "Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç.",
   collection_not_found: "Seçtiğin koleksiyonlardan biri bulunamadı; silinmiş olabilir. Listeyi yenileyip tekrar seç.",
+  content_blocked:
+    "Mesajın kurumun koruma kurallarına takıldı: kişisel veri ya da gizli bir ifade içeriyor. Bu bilgiyi çıkarıp tekrar dene.",
+  guardrail_unavailable: "Koruma kuralları model geçidine uygulanamadı. Değişikliklerin kaydedilmedi; tekrar dene.",
+  guardrail_conflict: "Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir.",
+  guardrail_rule_limit_reached: "Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene.",
   agent_busy: "Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene.",
   queue_unavailable: "İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.",
   user_limit_reached: "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.",

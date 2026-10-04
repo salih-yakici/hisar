@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
+import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -49,6 +50,7 @@ function AssistantPage() {
   const index = WIZARD_STEPS.findIndex((s) => s.id === adim)
   return (
     <AssistantWizard
+      guard={<GuardrailSummary />}
       key={assistant.data.id}
       assistant={assistant.data}
       step={index >= 0 ? index : fallback}

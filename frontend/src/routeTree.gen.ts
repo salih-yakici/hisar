@@ -15,6 +15,7 @@ import { Route as HosGeldinRouteImport } from './routes/hos-geldin'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
+import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
@@ -51,6 +52,11 @@ const AppAnahtarlarRoute = AppAnahtarlarRouteImport.update({
 const AppAnalitikRoute = AppAnalitikRouteImport.update({
   id: '/analitik',
   path: '/analitik',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKorumaRoute = AppKorumaRouteImport.update({
+  id: '/koruma',
+  path: '/koruma',
   getParentRoute: () => AppRoute,
 } as any)
 const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/playground': typeof AppPlaygroundRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/playground': typeof AppPlaygroundRoute
   '/': typeof AppIndexRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/hos-geldin': typeof HosGeldinRoute
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/analitik': typeof AppAnalitikRoute
+  '/_app/koruma': typeof AppKorumaRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/_app/': typeof AppIndexRoute
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/anahtarlar'
     | '/analitik'
+    | '/koruma'
     | '/kullanicilar'
     | '/playground'
     | '/asistanlar/$assistantId'
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/anahtarlar'
     | '/analitik'
+    | '/koruma'
     | '/kullanicilar'
     | '/playground'
     | '/'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/_app/anahtarlar'
     | '/_app/analitik'
+    | '/_app/koruma'
     | '/_app/kullanicilar'
     | '/_app/playground'
     | '/_app/'
@@ -240,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/analitik'
       fullPath: '/analitik'
       preLoaderRoute: typeof AppAnalitikRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/koruma': {
+      id: '/_app/koruma'
+      path: '/koruma'
+      fullPath: '/koruma'
+      preLoaderRoute: typeof AppKorumaRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/kullanicilar': {
@@ -304,6 +323,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppAnalitikRoute: typeof AppAnalitikRoute
+  AppKorumaRoute: typeof AppKorumaRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -318,6 +338,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppAnalitikRoute: AppAnalitikRoute,
+  AppKorumaRoute: AppKorumaRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppIndexRoute: AppIndexRoute,

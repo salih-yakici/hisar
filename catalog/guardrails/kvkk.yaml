@@ -1,0 +1,112 @@
+# KVKK koruma paketi (ADR-019). Platform yönetir; kurum her birini açar/kapatır ve eylemini seçer.
+#
+# Desenler LiteLLM içerik filtresinde Python `re` ile, büyük/küçük harf duyarsız derlenir; maskeleme
+# etiketi `[{label}_REDACTED]` (LiteLLM varsayılanı). Sağlama (TCKN/VKN algoritması) desenle yapılamaz: yanlış pozitif riski
+# açıklamada yazılı. Her desenin `examples.match` ve `examples.no_match` örnekleri testte koşar
+# (tests/portal_api/unit/test_guardrails_domain.py) — örnekler gerçek kişiye ait değildir.
+version: 1
+name: KVKK kişisel veri paketi
+description: >-
+  Türkiye'ye özgü kişisel verileri modele ulaşmadan maskeler: kimlik ve vergi numarası, IBAN,
+  telefon, e-posta, kart numarası, plaka ve IP adresi.
+entities:
+  - slug: tckn
+    name: T.C. kimlik numarası
+    label: TCKN
+    description: 11 hane, ilk hane 0 değil, son hane çift. Aynı biçimdeki başka numaralar da maskelenebilir.
+    default_enabled: true
+    default_action: MASK
+    pattern: '(?<!\d)[1-9]\d{9}[02468](?!\d)'
+    examples:
+      match: ["TC kimlik numaram 10000000146", "Kimlik: 12345678950."]
+      no_match: ["Sipariş 1234567895 hazır", "Tutar 2.500.000 TL", "Telefon 05321234567"]
+
+  - slug: vkn
+    name: Vergi kimlik numarası
+    label: VKN
+    description: Yanında "vergi no", "VKN" gibi bir ifade olan 10 haneli numara (ifadeyle birlikte maskelenir).
+    default_enabled: true
+    default_action: MASK
+    pattern: '\b(?:vkn|vergi\s+(?:kimlik\s+)?(?:no|numaras[ıi]))\s*[:.]?\s*\d{10}(?!\d)'
+    examples:
+      match: ["Vergi no: 1234567890", "VKN 9876543210", "vergi kimlik numarası 1112223334"]
+      no_match: ["Sipariş numarası 1234567890", "vergi dairesi Kadıköy"]
+
+  - slug: iban
+    name: IBAN (TR)
+    label: IBAN
+    description: TR ile başlayan 26 karakterlik IBAN; boşluklu ya da bitişik.
+    default_enabled: true
+    default_action: MASK
+    pattern: '\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b'
+    examples:
+      match: ["IBAN: TR33 0006 1005 1978 6457 8413 26", "TR330006100519786457841326"]
+      no_match: ["TR 34 plakalı araç", "DE89370400440532013000"]
+
+  - slug: telefon_cep
+    name: Cep telefonu
+    label: TELEFON
+    description: 5 ile başlayan 10 haneli Türk cep numarası; +90, 0090 ya da 0 önekli veya öneksiz.
+    default_enabled: true
+    default_action: MASK
+    pattern: '(?<!\d)(?:\+90|0090|0)?\s?\(?5\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)'
+    examples:
+      match: ["0532 123 45 67", "+90 (532) 123-45-67", "5321234567"]
+      no_match: ["Madde 5", "2024 yılında 3 gün"]
+
+  - slug: telefon_sabit
+    name: Sabit telefon
+    label: TELEFON
+    description: 0 ya da +90 önekli alan kodu (2xx, 3xx, 4xx, 8xx) ile sabit hat.
+    default_enabled: true
+    default_action: MASK
+    pattern: '(?<!\d)(?:\+90|0090|0)\s?\(?[2348]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)'
+    examples:
+      match: ["0212 555 66 77", "+90 312 444 55 66"]
+      no_match: ["Fatura 212 TL", "2125556677 numaralı sipariş"]
+
+  - slug: eposta
+    name: E-posta adresi
+    label: EPOSTA
+    description: kullanici@alan.uzanti biçimindeki adresler.
+    default_enabled: true
+    default_action: MASK
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+    examples:
+      match: ["ayse.yilmaz@ornek.com.tr", "destek+fatura@firma.io"]
+      no_match: ["@kullaniciadi", "e-posta adresi yok"]
+
+  - slug: kredi_karti
+    name: Kart numarası
+    label: KART
+    description: 4'lü gruplar halinde 16 haneli kart numarası (sağlama yapılmaz).
+    default_enabled: true
+    default_action: MASK
+    pattern: '(?<!\d)(?:\d{4}[ -]?){3}\d{4}(?!\d)'
+    examples:
+      match: ["4111 1111 1111 1111", "5500-0000-0000-0004"]
+      no_match: ["2024 2025 dönemi", "Sipariş 12345678"]
+
+  - slug: plaka
+    name: Araç plakası
+    label: PLAKA
+    description: >-
+      İl kodu + 1–3 harf + 2–4 rakam ("34 ABC 123"). Büyük/küçük harf duyarsız eşleştiği için
+      "12 ay 24" gibi ifadeleri de yakalayabilir: varsayılan kapalı.
+    default_enabled: false
+    default_action: MASK
+    pattern: '\b(?:0[1-9]|[1-7]\d|8[01])\s?[A-Z]{1,3}\s?\d{2,4}\b'
+    examples:
+      match: ["34 ABC 123 plakalı araç", "06A1234"]
+      no_match: ["Madde 4", "2024 yılı"]
+
+  - slug: ip
+    name: IP adresi
+    label: IP
+    description: IPv4 adresleri (ör. 192.168.1.10).
+    default_enabled: false
+    default_action: MASK
+    pattern: '\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b'
+    examples:
+      match: ["Sunucu 192.168.1.10 adresinde", "10.0.0.1"]
+      no_match: ["Sürüm 1.2.3", "Tutar 1.250,00"]

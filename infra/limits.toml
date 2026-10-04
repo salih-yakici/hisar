@@ -24,6 +24,7 @@ tool_call_timeout_s = 30
 context_chunks = 8
 tools_per_assistant = 6
 assistants_per_tenant = 20
+guardrail_rules_per_tenant = 30      # kurumun kendi koruma kuralları (ADR-019)
 upload_per_hour = 20
 search_per_minute = 60
 agent_calls_per_minute = 30

@@ -7,7 +7,7 @@ import pytest
 from portal_api import dependencies as deps
 from portal_api.main import create_app
 
-from ..fakes import (FakeApiKeyGateway, FakeAssistantGateway, FakeChatKeyStore, FakeIdentityUsers, FakeIdP, FakeIngestQueue, FakeLoginStateStore,
+from ..fakes import (FakeApiKeyGateway, FakeAssistantGateway, FakeChatKeyStore, FakeGuardrailGateway, FakeIdentityUsers, FakeIdP, FakeIngestQueue, FakeLoginStateStore,
                      FakeObjectStore, FakeRateLimiter, FakeSearchGateway, FakeServiceProbe, FakeSessionStore, FakeUsageSource,
                      FakeWorld)
 
@@ -70,12 +70,18 @@ def usage():
 
 
 @pytest.fixture
+def guardrail_gw():
+    return FakeGuardrailGateway()
+
+
+@pytest.fixture
 def limiter():
     return FakeRateLimiter()
 
 
 @pytest.fixture
-async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage):
+async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
+                 guardrail_gw):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -94,6 +100,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_chat_key_store: lambda: chat_keys,
         deps.get_usage_source: lambda: usage,
         deps.get_service_probe: lambda: FakeServiceProbe(),
+        deps.get_guardrail_gateway: lambda: guardrail_gw,
     })
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:

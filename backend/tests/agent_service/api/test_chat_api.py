@@ -60,6 +60,11 @@ class FakeLiteLLM:
             if key == "sk-kotasiz":
                 return httpx.Response(429, json={"error": {"message": "Budget has been exceeded"}})
             body = json.loads(request.content)
+            text = json.dumps(body["messages"], ensure_ascii=False)
+            if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
+                kind = {"pattern": "tckn"} if "10000000146" in text else {}
+                return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
+                                                           "provider_specific_fields": kind}})
             if body["model"] not in ("strong", "medium"):
                 return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
             if body.get("stream"):
@@ -173,6 +178,18 @@ async def test_unknown_model_rejected(client):
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "gateway_rejected"
     assert "Invalid model name" not in r.text      # Ö9: ham LiteLLM mesajı sızmaz
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("content,message", [
+    ("TC kimlik numaram 10000000146", "İleti kurumun koruma kuralına takıldı (TCKN)"),
+    ("gizli proje ne zaman?", "İleti kurumun koruma kuralına takıldı")])     # kelime yanıta yazılmaz
+async def test_guardrail_block_is_content_blocked(client, stream, content, message):
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "content_blocked" and r.json()["error"]["message"] == message
+    assert "gizli proje" not in r.text and "Content blocked" not in r.text
 
 
 async def test_gateway_down():

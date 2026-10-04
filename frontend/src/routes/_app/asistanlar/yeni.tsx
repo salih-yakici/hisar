@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
+import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -32,6 +33,7 @@ function NewAssistantPage() {
   )
   return (
     <AssistantWizard
+      guard={<GuardrailSummary />}
       initialTemplate={sablon}
       step={step}
       onStep={(i) => navigate({ search: (s) => ({ ...s, adim: WIZARD_STEPS[i].id }), replace: false })}

@@ -298,3 +298,70 @@ class PlaygroundChatIn(ChatIn):
     model: Literal["strong", "medium"]
     system_prompt: str | None = Field(default=None, max_length=8000)
     temperature: float = Field(default=0.2, ge=0, le=1)
+
+
+GuardrailAction = Literal["MASK", "BLOCK"]
+
+
+class GuardrailEntityRuleIn(BaseModel):
+    enabled: bool
+    action: GuardrailAction
+
+
+class GuardrailCustomRuleIO(BaseModel):
+    kind: Literal["kelime", "kalip"]
+    label: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=120)
+    action: GuardrailAction
+
+
+class GuardrailsIn(BaseModel):
+    enabled: bool
+    scan_output: bool = False
+    scan_documents: bool = True
+    entities: dict[str, GuardrailEntityRuleIn] = Field(default_factory=dict, max_length=50)
+    custom: list[GuardrailCustomRuleIO] = Field(default_factory=list, max_length=200)   # sınır serviste
+
+
+class GuardrailEntityOut(BaseModel):
+    slug: str
+    name: str
+    label: str
+    description: str
+    default_enabled: bool
+    enabled: bool
+    action: GuardrailAction
+
+
+class GuardrailPackOut(BaseModel):
+    name: str
+    version: int
+    description: str
+
+
+class GuardrailsOut(BaseModel):
+    enabled: bool
+    scan_output: bool
+    scan_documents: bool
+    entities: list[GuardrailEntityOut]
+    custom: list[GuardrailCustomRuleIO]
+    pack: GuardrailPackOut
+    applied_at: datetime | None
+    max_rules: int
+
+
+class GuardrailPreviewIn(BaseModel):
+    settings: GuardrailsIn
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class GuardrailFindingOut(BaseModel):
+    label: str
+    count: int
+    action: GuardrailAction
+
+
+class GuardrailPreviewOut(BaseModel):
+    text: str
+    blocked_by: str | None
+    findings: list[GuardrailFindingOut]

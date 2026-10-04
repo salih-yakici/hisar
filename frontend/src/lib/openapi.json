@@ -1009,6 +1009,317 @@
         "title": "EvaluationOut",
         "type": "object"
       },
+      "GuardrailCustomRuleIO": {
+        "properties": {
+          "action": {
+            "enum": [
+              "MASK",
+              "BLOCK"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "kelime",
+              "kalip"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "value",
+          "action"
+        ],
+        "title": "GuardrailCustomRuleIO",
+        "type": "object"
+      },
+      "GuardrailEntityOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "MASK",
+              "BLOCK"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "default_enabled": {
+            "title": "Default Enabled",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "label",
+          "description",
+          "default_enabled",
+          "enabled",
+          "action"
+        ],
+        "title": "GuardrailEntityOut",
+        "type": "object"
+      },
+      "GuardrailEntityRuleIn": {
+        "properties": {
+          "action": {
+            "enum": [
+              "MASK",
+              "BLOCK"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "action"
+        ],
+        "title": "GuardrailEntityRuleIn",
+        "type": "object"
+      },
+      "GuardrailFindingOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "MASK",
+              "BLOCK"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "count",
+          "action"
+        ],
+        "title": "GuardrailFindingOut",
+        "type": "object"
+      },
+      "GuardrailPackOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "description"
+        ],
+        "title": "GuardrailPackOut",
+        "type": "object"
+      },
+      "GuardrailPreviewIn": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/GuardrailsIn"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "settings",
+          "text"
+        ],
+        "title": "GuardrailPreviewIn",
+        "type": "object"
+      },
+      "GuardrailPreviewOut": {
+        "properties": {
+          "blocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "blocked_by",
+          "findings"
+        ],
+        "title": "GuardrailPreviewOut",
+        "type": "object"
+      },
+      "GuardrailsIn": {
+        "properties": {
+          "custom": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailCustomRuleIO"
+            },
+            "maxItems": 200,
+            "title": "Custom",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "entities": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GuardrailEntityRuleIn"
+            },
+            "maxProperties": 50,
+            "title": "Entities",
+            "type": "object"
+          },
+          "scan_documents": {
+            "default": true,
+            "title": "Scan Documents",
+            "type": "boolean"
+          },
+          "scan_output": {
+            "default": false,
+            "title": "Scan Output",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "GuardrailsIn",
+        "type": "object"
+      },
+      "GuardrailsOut": {
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "custom": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailCustomRuleIO"
+            },
+            "title": "Custom",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "max_rules": {
+            "title": "Max Rules",
+            "type": "integer"
+          },
+          "pack": {
+            "$ref": "#/components/schemas/GuardrailPackOut"
+          },
+          "scan_documents": {
+            "title": "Scan Documents",
+            "type": "boolean"
+          },
+          "scan_output": {
+            "title": "Scan Output",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "scan_output",
+          "scan_documents",
+          "entities",
+          "custom",
+          "pack",
+          "applied_at",
+          "max_rules"
+        ],
+        "title": "GuardrailsOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2787,6 +3098,98 @@
           }
         },
         "summary": "Delete"
+      }
+    },
+    "/guardrails": {
+      "get": {
+        "operationId": "get_guardrails_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get"
+      },
+      "put": {
+        "operationId": "save_guardrails_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardrailsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save"
+      }
+    },
+    "/guardrails/preview": {
+      "post": {
+        "operationId": "preview_guardrails_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardrailPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview"
       }
     },
     "/health": {

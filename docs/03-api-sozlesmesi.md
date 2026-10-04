@@ -257,6 +257,24 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
 
+### Koruma kuralları (1.10.6, ADR-019)
+
+```
+GET  /guardrails                 → {enabled, scan_output, scan_documents, entities: [{slug, name, label, description,
+                                    default_enabled, enabled, action}], custom: [{kind, label, value, action}],
+                                    pack: {name, version, description}, applied_at, max_rules}
+PUT  /guardrails  {enabled, scan_output?, scan_documents?, entities{slug: {enabled, action}}, custom[]}  (admin)
+POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_by, findings: [{label, count, action}]}
+```
+
+- Herkes görür (şeffaflık), owner/admin değiştirir ve önizler. Hiç kaydedilmemişse paket varsayılanları, kapalı.
+- `action`: `MASK` (etiketle değiştir: `[TCKN_REDACTED]`, kelimede `[KEYWORD_REDACTED]`) ya da `BLOCK` (istek
+  reddedilir; agent-service `content_blocked` 400). Kural kurum genelinde: tüm asistanlar, API, portal sohbeti.
+- `custom.kind`: `kelime` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `kalip` (3–40, en az bir `#` rakam /
+  `?` harf). Ham regex kabul edilmez. Etiket 2–24. Sınır `guardrail_rules_per_tenant` (`guardrail_rule_limit_reached`).
+- Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
+  `guardrail_conflict` (409). Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
+
 ### Kullanım, servis durumu, etkinlik (1.10.2, ADR-018)
 
 ```
@@ -298,6 +316,10 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `idempotency_in_progress` | 409 | Aynı `Idempotency-Key` ile ilk istek sürüyor |
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
+| `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
+| `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
+| `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
+| `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |

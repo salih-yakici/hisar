@@ -357,6 +357,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardrails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_guardrails_get"];
+        /** Save */
+        put: operations["save_guardrails_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_guardrails_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -843,6 +878,128 @@ export interface components {
             passed: number;
             /** Total */
             total: number;
+        };
+        /** GuardrailCustomRuleIO */
+        GuardrailCustomRuleIO: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "MASK" | "BLOCK";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "kelime" | "kalip";
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** GuardrailEntityOut */
+        GuardrailEntityOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "MASK" | "BLOCK";
+            /** Default Enabled */
+            default_enabled: boolean;
+            /** Description */
+            description: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** GuardrailEntityRuleIn */
+        GuardrailEntityRuleIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "MASK" | "BLOCK";
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** GuardrailFindingOut */
+        GuardrailFindingOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "MASK" | "BLOCK";
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+        };
+        /** GuardrailPackOut */
+        GuardrailPackOut: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** GuardrailPreviewIn */
+        GuardrailPreviewIn: {
+            settings: components["schemas"]["GuardrailsIn"];
+            /** Text */
+            text: string;
+        };
+        /** GuardrailPreviewOut */
+        GuardrailPreviewOut: {
+            /** Blocked By */
+            blocked_by: string | null;
+            /** Findings */
+            findings: components["schemas"]["GuardrailFindingOut"][];
+            /** Text */
+            text: string;
+        };
+        /** GuardrailsIn */
+        GuardrailsIn: {
+            /** Custom */
+            custom?: components["schemas"]["GuardrailCustomRuleIO"][];
+            /** Enabled */
+            enabled: boolean;
+            /** Entities */
+            entities?: {
+                [key: string]: components["schemas"]["GuardrailEntityRuleIn"];
+            };
+            /**
+             * Scan Documents
+             * @default true
+             */
+            scan_documents: boolean;
+            /**
+             * Scan Output
+             * @default false
+             */
+            scan_output: boolean;
+        };
+        /** GuardrailsOut */
+        GuardrailsOut: {
+            /** Applied At */
+            applied_at: string | null;
+            /** Custom */
+            custom: components["schemas"]["GuardrailCustomRuleIO"][];
+            /** Enabled */
+            enabled: boolean;
+            /** Entities */
+            entities: components["schemas"]["GuardrailEntityOut"][];
+            /** Max Rules */
+            max_rules: number;
+            pack: components["schemas"]["GuardrailPackOut"];
+            /** Scan Documents */
+            scan_documents: boolean;
+            /** Scan Output */
+            scan_output: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1891,6 +2048,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_guardrails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailsOut"];
+                };
+            };
+        };
+    };
+    save_guardrails_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_guardrails_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPreviewOut"];
+                };
             };
             /** @description Validation Error */
             422: {

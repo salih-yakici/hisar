@@ -42,6 +42,7 @@ http:
         || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`)
         || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/chat`)
+        || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         )
       entryPoints: [web]
       middlewares: [body-limit, strip-api]
