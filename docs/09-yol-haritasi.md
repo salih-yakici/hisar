@@ -31,7 +31,8 @@
 |  | ↳ *Kalıplar (docs/14):* ajan durum grafiği, araç kutusu (şema + yürütme + kaynak numaralama), ön arama | |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor — **✅ 2026-10-04** (catalog/*.yaml üç önizleme şablonu; üç tıkla asistan, form düzenleme, kaydetmeden canlı test, koleksiyon yeniden bağlama; API'de `assistant:<slug>`, bağlı gruplu koleksiyonda da arar; onboarding 3. adımı; E2E 15/15) |
 |  | ↳ *Kalıplar (docs/14):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
-| 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu |
+| 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
+|  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı |
 

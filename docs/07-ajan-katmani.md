@@ -109,5 +109,8 @@ tartışmasında fark yaratır.
 ## Değerlendirme
 
 Her katalog şablonunun değerlendirme seti olmalı (en az 40 senaryo, doğru
-cevaplarıyla). Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
+cevaplarıyla). Uygulama (1.7): `evals/assistants/<şablon>.yaml`, `make eval-assistant`, deterministik
+puanlama (evals/assistants/README.md). Katalog yükleyici `verified: true`'yu ≥ 40 senaryoluk
+`evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Atıf onarımı
+(`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.

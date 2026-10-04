@@ -46,8 +46,10 @@ from rag_service.services.search_service import SearchService  # noqa: E402
 
 CATALOG = HERE.parents[1] / "catalog"
 REPORTS = HERE.parent / "reports"
-REFUSAL = ("bulunamadı", "bulamadım", "yer almıyor", "düzenlenmemiş", "bilgi yok", "bilgi bulunmuyor",
-           "belirtilmemiş", "geçmiyor", "içermiyor", "mevcut değil")
+# Türkçe olumsuzluk çekimleri (2026-10-04 koşusunda "bulunmamaktadır", "bahsedilmemektedir" kaçırılmıştı)
+REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
+           "düzenlenmemiş", "bilgi yok", "belirtilmemiş", "belirtilmemektedir", "bahsedilmemiş",
+           "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
 
 
 class EvalSettings(CoreSettings):
@@ -176,12 +178,38 @@ def _report(template: str, results: list[dict], spec: dict, total_chunks: int, e
     return "\n".join(line for line in lines if line is not None) + "\n", summary
 
 
+def rescore(template: str, spec: dict, path: Path) -> int:
+    """Puanlayıcı düzeltildiğinde: kayıtlı cevaplar yeniden puanlanır. Kaynak/adım bilgisi olmayan eski
+    kayıtlarda atıf ve hesap sütunları eski değerini korur (yalnızca metin ölçütleri yeniden hesaplanır)."""
+    old = json.loads(path.read_text(encoding="utf-8"))
+    by_id = {s["id"]: s for s in spec["scenarios"]}
+    results = []
+    for r in old["results"]:
+        sc = score(by_id[r["id"]], r["answer"], r.get("sources", []), r.get("steps", []))
+        cite_ok = sc.cite_ok if "sources" in r else r["cite_ok"]
+        passed = sc.facts_ok and cite_ok is not False and sc.refused is not False
+        results.append({**r, "passed": passed, "cite_ok": cite_ok, "notes": sc.notes,
+                        "used_calculate": sc.used_calculate if "steps" in r else r["used_calculate"]})
+    elapsed = sum(r["seconds"] for r in results)
+    report, summary = _report(template, results, spec, old["summary"].get("chunks", 42), elapsed)
+    summary["date"] = old["summary"]["date"]
+    report = report.replace("# Değerlendirme:", "# Değerlendirme (yeniden puanlandı):", 1)
+    path.with_suffix(".md").write_text(report, encoding="utf-8")
+    path.write_text(json.dumps({"summary": summary, "results": results, "rescored_from": old["summary"]},
+                               ensure_ascii=False, indent=1), encoding="utf-8")
+    print(report)
+    return 0
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("template")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo")
+    ap.add_argument("--rescore", type=Path, help="kayıtlı sonuç JSON'unu modeli çağırmadan yeniden puanla")
     args = ap.parse_args()
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
+    if args.rescore:
+        return rescore(args.template, spec, args.rescore)
     scenarios = spec["scenarios"][: args.n or None]
     core, rag = EvalSettings(), RagSettings()
     if not core.litellm_master_key or not rag.system_ingest_key:
@@ -219,6 +247,7 @@ async def main() -> int:
                     sc = score(s, answer, sources, steps)
                     secs = time.perf_counter() - t0
                     results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": answer,
+                                    "sources": sources, "steps": steps,
                                     "passed": sc.passed, "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate,
                                     "notes": sc.notes, "seconds": round(secs, 1)})
                     print(f"[{i:2}/{len(scenarios)}] {s['id']} {'GEÇTİ' if sc.passed else 'KALDI'} "

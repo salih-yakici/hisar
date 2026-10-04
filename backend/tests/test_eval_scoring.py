@@ -34,3 +34,9 @@ def test_refusal_and_invention():
     assert score(s, "Dokümanlarda bu soruya cevap bulamadım.", [], []).passed
     assert not score(s, "Doğum izni 5 gün [2].", SRC, []).passed
     assert not score({"kind": "refuse"}, "Sigorta %80 öder.", [], []).passed
+
+
+def test_turkish_negation_forms_count_as_refusal():
+    for answer in ("Yönetmeliklerde hisse opsiyon planı hakkında bilgi bulunmamaktadır.",
+                   "Spor salonu üyeliği belgelerde açıkça bahsedilmemektedir."):
+        assert score({"kind": "refuse"}, answer, [], []).passed
