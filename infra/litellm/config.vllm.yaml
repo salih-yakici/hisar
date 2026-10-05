@@ -4,6 +4,12 @@ model_list:
       model: openai/strong
       api_base: os.environ/VLLM_STRONG_BASE
       api_key: dummy                 # vLLM'in kimlik doğrulaması yok; koruma ağ katmanında
+  # Değerlendirme yargıcı (ADR-024): tek GPU'da güçlü modelle aynı arka uç; ikinci model gelince ayrılır
+  - model_name: judge
+    litellm_params:
+      model: openai/strong
+      api_base: os.environ/VLLM_STRONG_BASE
+      api_key: dummy
   - model_name: medium
     litellm_params:
       model: openai/medium

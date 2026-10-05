@@ -68,7 +68,8 @@ services:
 
   # Platform Redis'i: oturum, giriş durumu, hız sınırı (ileride Arq). ACL ile servis başına
   # kullanıcı (security Z6); varsayılan kullanıcı kapalı. Langfuse burada DEĞİL (redis-langfuse).
-  # portal: kategori değil açık komut listesi — kodun kullandığı kadar (security Y10).
+  # portal: kategori değil açık komut listesi — kodun kullandığı kadar (security Y10). zrem/zrangebyscore/
+  # pexpire/setex/info/dbsize: süreç içindeki değerlendirme işçisi (Arq, ADR-024); anahtarlar yine yalnızca arq:*.
   redis:
     <<: *restart
     image: redis:7-alpine
@@ -89,6 +90,7 @@ services:
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
         +watch +unwatch +exists +psetex +zadd +zrank +zscore +zcard
+        +zrem +zrangebyscore +pexpire +setex +info +dbsize
         --user ingest on ">$${REDIS_INGEST_PASSWORD}" "~arq:*"
         -@all +get +set +del +exists +incr +incrby +expire +pexpire +psetex +setex +zadd +zrem +zrangebyscore
         +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
@@ -372,6 +374,7 @@ services:
       PUBLIC_API_URL: http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
+      EVAL_WORKER_ENABLED: "true"                        # asistan değerlendirmesi işçisi bu süreçte (ADR-024)
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ../catalog:/etc/hisar/catalog:ro

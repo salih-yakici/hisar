@@ -1,0 +1,175 @@
+"""HTTP sözleşmesi: asistan değerlendirmesi (ADR-024, docs/03 › Değerlendirme) + işçideki çalıştırıcı."""
+from uuid import UUID
+
+from hisar_core.identity import Role
+from portal_api.domain.evaluation import RunStatus
+from portal_api.services.chat_service import ChatService
+from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create, _setup
+
+CASES = {"cases": [
+    {"question": "Yıllık izin kaç gün?", "expected": "On dört gün", "must_include": ["dört"], "source": "izin"},
+    {"question": "Doğum izni kaç hafta?", "refuse": True},
+    {"question": "Fazla mesai ücreti?", "expected": "Yüzde elli zamlı", "tag": "ücret"},
+]}
+
+
+async def _ready(client, idp, world):
+    t = await _setup(client, idp, world)
+    a = await _create(client, [])
+    r = await client.put(f"/assistants/{a['id']}/eval/cases", json=CASES, headers=CSRF)
+    assert r.status_code == 200, r.text
+    return t, a
+
+
+def _runner(world, gateway, assistants, chat_keys, limiter):
+    sleeps: list[float] = []
+
+    async def sleep(s):
+        sleeps.append(s)
+    chat = ChatService(world, gateway, assistants, chat_keys, limiter, frozenset())
+    return EvalRunner(world, chat, sleep=sleep), sleeps
+
+
+async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):
+    t, a = await _ready(client, idp, world)
+    url = f"/assistants/{a['id']}/eval/cases"
+    saved = (await client.get(url)).json()
+    assert [c["question"] for c in saved] == [c["question"] for c in CASES["cases"]]
+    assert saved[0]["must_include"] == ["dört"] and saved[1]["refuse"] is True and saved[2]["tag"] == "ücret"
+    # Kimlik verilen satır korunur, verilmeyen yeni olur; listede olmayan silinir
+    r = await client.put(url, json={"cases": [saved[0], {"question": "Yeni soru?", "expected": "x"}]}, headers=CSRF)
+    after = r.json()
+    assert after[0]["id"] == saved[0]["id"] and after[1]["id"] not in {c["id"] for c in saved} and len(after) == 2
+    r = await client.put(url, json={"cases": [{"question": "Cevapsız?"}]}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    world.eval_cases_per_assistant = 1
+    r = await client.put(url, json=CASES, headers=CSRF)
+    assert r.json()["error"]["code"] == "eval_case_limit_reached"
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(url)).json()["error"]["code"] == "forbidden"
+
+
+async def test_import_reads_without_saving(client, idp, world):
+    _, a = await _ready(client, idp, world)
+    csv = "Soru;Beklenen cevap;Cevabı yok\nKaç gün?;14 gün;\nDoğum izni?;;evet\n".encode("utf-8-sig")
+    r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("set.csv", csv)}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert [(c["question"], c["refuse"]) for c in r.json()] == [("Kaç gün?", False), ("Doğum izni?", True)]
+    assert len((await client.get(f"/assistants/{a['id']}/eval/cases")).json()) == 3          # kaydedilmedi
+    loose = "Soru;Beklenen cevap\nSadece soru;\n".encode()                # eksik satır: düzenleyicide işaretlenir
+    r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("x.csv", loose)}, headers=CSRF)
+    assert r.status_code == 200 and r.json()[0]["expected"] == ""
+    r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("x.csv", b"Baslik\n1\n")},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"                     # Soru sütunu yok
+    r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("x.pdf", b"%PDF")}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (415, "unsupported_eval_file")
+
+
+async def test_run_executes_scores_and_reports(client, idp, world, gateway, assistants, chat_keys, limiter,
+                                               eval_queue):
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval/runs"
+    r = await client.post(base, json={}, headers=CSRF)
+    assert r.status_code == 202, r.text
+    run = r.json()
+    assert run["status"] == "queued" and run["total"] == 3 and eval_queue.jobs == [(t.id, UUID(run["id"]))]
+    r = await client.post(base, json={}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "eval_run_active")
+    # Kuyruktayken set değişse de koşu başlatıldığı andaki setle yürür
+    await client.put(f"/assistants/{a['id']}/eval/cases", json={"cases": CASES["cases"][:1]}, headers=CSRF)
+
+    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}',
+                                '{"karar": "dogru", "gerekce": "Uydurdu ama..."}',
+                                'okunamayan', 'yine okunamayan']
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    detail = (await client.get(f"{base}/{run['id']}")).json()
+    assert detail["run"]["status"] == "done" and detail["run"]["done"] == 3
+    first, refuse, third = detail["results"]
+    assert first["passed"] and first["verdict"] == "correct" and first["must_include_ok"] and first["source_ok"]
+    assert first["sources"][0]["filename"] == "izin.md" and first["answer"] == "On dört gün [1]."
+    assert not refuse["passed"] and refuse["refuse_ok"] is False and "cevap üretti" in refuse["reason"]
+    assert third["verdict"] == "error" and third["reason"].startswith("Yargıç cevabı okunamadı")
+    assert (detail["run"]["passed"], detail["run"]["failed"]) == (1, 2)
+    judge_calls = [c for c in assistants.calls if c["assistant"] == "judge"]
+    assert judge_calls[0]["temperature"] == 0.0 and "Beklenen cevap:\nOn dört gün" in judge_calls[0]["messages"][0].content
+    assert all(c["key"] in gateway.chat_secrets for c in assistants.calls)          # harcama kiracının anahtarında
+    # Yeniden çalıştırmak bir şey değiştirmez (bitmiş koşu)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    assert len((await client.get(base)).json()) == 1
+
+
+async def test_draft_run_rate_limit_retry_cancel_and_daily_limit(client, idp, world, gateway, assistants, chat_keys,
+                                                                 limiter):
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval/runs"
+    draft = {"definition": {**a["definition"], "temperature": 0.9}, "collection_ids": []}
+    run = (await client.post(base, json={"draft": draft}, headers=CSRF)).json()
+    assert run["draft"] is True
+    runner, sleeps = _runner(world, gateway, assistants, chat_keys, limiter)
+    limiter.counts[f"agent:{t.id}"] = 30                       # dakikalık sınır dolu: bekleyip yeniden dener
+
+    original = limiter.hit
+
+    async def hit(key, limit, window):
+        if sleeps and key == f"agent:{t.id}":
+            limiter.counts[key] = 0
+        return await original(key, limit, window)
+    limiter.hit = hit
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    assert sleeps == [15.0]                                      # bir kez bekledi
+    assert any(c["metadata"].get("draft", {}).get("definition", {}).get("temperature") == 0.9 for c in assistants.calls)
+
+    second = (await client.post(base, json={}, headers=CSRF)).json()
+    r = await client.post(f"{base}/{second['id']}/cancel", headers=CSRF)
+    assert r.json()["status"] == "cancelled"
+    assert await runner.execute(t.id, UUID(second["id"])) is RunStatus.CANCELLED
+    world.eval_runs_per_day = 2
+    r = await client.post(base, json={}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (429, "eval_run_limit_reached")
+
+
+async def test_fatal_error_fails_run_and_empty_set_and_cross_tenant(client, idp, world, gateway, assistants,
+                                                                     chat_keys, limiter):
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval/runs"
+    run = (await client.post(base, json={}, headers=CSRF)).json()
+    assistants.down = True                                       # tek tek soru hatası: koşu sürer
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    assert all(r["verdict"] == "error" for r in (await client.get(f"{base}/{run['id']}")).json()["results"])
+    assistants.down = False
+    second = (await client.post(base, json={}, headers=CSRF)).json()
+    await client.delete(f"/assistants/{a['id']}", headers=CSRF)  # asistan silindi → koşu düşer
+    assert await runner.execute(t.id, UUID(second["id"])) in (RunStatus.FAILED, RunStatus.CANCELLED)
+
+    b = await _create(client, [], name="Boş")
+    r = await client.post(f"/assistants/{b['id']}/eval/runs", json={}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "eval_set_empty")
+
+    await _setup(client, idp, world, "rakip")
+    for method, url in [("get", f"/assistants/{b['id']}/eval/cases"), ("get", f"/assistants/{b['id']}/eval/runs"),
+                        ("post", f"/assistants/{b['id']}/eval/runs"),
+                        ("get", f"/assistants/{b['id']}/eval/runs/{run['id']}")]:
+        kwargs = {"headers": CSRF, "json": {}} if method == "post" else {}
+        r = await getattr(client, method)(url, **kwargs)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
+
+
+async def test_recovery_requeues_lost_runs_of_every_tenant(client, idp, world, gateway, assistants, chat_keys,
+                                                           limiter, eval_queue):
+    t, a = await _ready(client, idp, world)
+    run = (await client.post(f"/assistants/{a['id']}/eval/runs", json={}, headers=CSRF)).json()
+    eval_queue.jobs.clear()                                    # Redis yeniden başladı: iş kayboldu
+    recovery = EvalRecovery(world, world, eval_queue)
+    assert await recovery.run() == 1 and eval_queue.jobs == [(t.id, UUID(run["id"]))]
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    await runner.execute(t.id, UUID(run["id"]))
+    eval_queue.jobs.clear()
+    assert await recovery.run() == 0                           # biten koşu geri konmaz

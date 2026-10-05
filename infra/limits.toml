@@ -34,3 +34,5 @@ key_create_per_day = 10
 keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)
 invites_per_day = 20                 # security Y5: davet taraması / e-posta bombası
 users_per_tenant = 50                # security Y5
+eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başına ~40 sn → 100 soru ~1 saat
+eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)

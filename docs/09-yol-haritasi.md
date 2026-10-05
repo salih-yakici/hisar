@@ -38,6 +38,8 @@
 | 1.10 | Portal yeniden tasarım + LiteLLM entegrasyonları (ADR-018) | Tasarım şablonuna göre yeni DNA; karşılama paneli (kullanım, hızlı erişim, servis durumu); Analitik ekranı; asistan düzenleme adım adım (stepper) |
 |  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · ✅ 1.10.5 playground (2026-10-04) · ✅ 1.10.6 KVKK koruma kuralları (2026-10-04, ADR-019) · ✅ 1.10.7 gömme: iframe / SDK (2026-10-04, ADR-020) · ✅ 1.10.8 MCP marketplace + bağlantılar (2026-10-04, ADR-021) · ✅ 1.10.9 landing page (2026-10-05) · ✅ 1.10a Kullanım analitiği (1.10.2) · 1.10b Bütçe ve limitler · ✅ 1.10c Güvenlik filtreleri (KVKK, 1.10.6) · ✅ 1.10d MCP bağlantıları (1.10.8) | |
 
+| 1.11 | Asistan değerlendirmesi: müşterinin altın seti (ADR-024) | ✅ 1.11.1 set yönetimi + Excel/CSV · ✅ 1.11.2 arka planda koşu (yargıç + kesin kontroller, kurtarma) · ✅ 1.11.3 rapor ve önceki koşuyla karşılaştırma (2026-10-05) · 1.11.4 dokümandan soru önerisi (sonra) |
+
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 ### Açık arayüz maddeleri

@@ -1,0 +1,51 @@
+import { queryOptions } from "@tanstack/react-query"
+
+import { api, apiUpload } from "@/lib/api-client"
+import type { EvalCase, EvalDraft, EvalRun, EvalRunDetail } from "./types"
+
+/** Çalışan koşu varken liste ve ayrıntı kendini yeniler (arka plan işi, ADR-024). */
+export const ACTIVE_POLL_MS = 3000
+export const isActive = (run: Pick<EvalRun, "status">) => run.status === "queued" || run.status === "running"
+
+const base = (assistantId: string) => `/assistants/${encodeURIComponent(assistantId)}/eval`
+
+export const evalKeys = {
+  cases: (assistantId: string) => ["evals", assistantId, "cases"] as const,
+  runs: (assistantId: string) => ["evals", assistantId, "runs"] as const,
+  run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
+}
+
+export const casesQueryOptions = (assistantId: string) =>
+  queryOptions({
+    queryKey: evalKeys.cases(assistantId),
+    queryFn: ({ signal }) => api.get<EvalCase[]>(`${base(assistantId)}/cases`, { signal }),
+  })
+
+export const runsQueryOptions = (assistantId: string) =>
+  queryOptions({
+    queryKey: evalKeys.runs(assistantId),
+    queryFn: ({ signal }) => api.get<EvalRun[]>(`${base(assistantId)}/runs`, { signal }),
+    refetchInterval: (query) => (query.state.data?.some(isActive) ? ACTIVE_POLL_MS : false),
+    refetchIntervalInBackground: false,
+  })
+
+export const runQueryOptions = (assistantId: string, runId: string) =>
+  queryOptions({
+    queryKey: evalKeys.run(assistantId, runId),
+    queryFn: ({ signal }) =>
+      api.get<EvalRunDetail>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}`, { signal }),
+    refetchInterval: (query) => (query.state.data && isActive(query.state.data.run) ? ACTIVE_POLL_MS : false),
+    refetchIntervalInBackground: false,
+  })
+
+export const saveCases = ({ assistantId, cases }: { assistantId: string; cases: EvalCase[] }) =>
+  api.put<EvalCase[]>(`${base(assistantId)}/cases`, { cases })
+
+export const importCases = ({ assistantId, file }: { assistantId: string; file: File }) =>
+  apiUpload<EvalCase[]>(`${base(assistantId)}/cases/import`, file)
+
+export const startRun = ({ assistantId, draft }: { assistantId: string; draft: EvalDraft | null }) =>
+  api.post<EvalRun>(`${base(assistantId)}/runs`, draft ? { draft } : {})
+
+export const cancelRun = ({ assistantId, runId }: { assistantId: string; runId: string }) =>
+  api.post<EvalRun>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}/cancel`)

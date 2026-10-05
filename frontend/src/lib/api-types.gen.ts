@@ -191,6 +191,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/eval/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cases */
+        get: operations["cases_assistants__assistant_id__eval_cases_get"];
+        /** Replace Cases */
+        put: operations["replace_cases_assistants__assistant_id__eval_cases_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/cases/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Cases
+         * @description Excel/CSV'yi okur ve doğrular; KAYDETMEZ (arayüz tabloya ekler, kullanıcı kaydeder).
+         */
+        post: operations["import_cases_assistants__assistant_id__eval_cases_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_assistants__assistant_id__eval_runs_get"];
+        put?: never;
+        /** Start */
+        post: operations["start_assistants__assistant_id__eval_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_assistants__assistant_id__eval_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_assistants__assistant_id__eval_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -1237,6 +1327,119 @@ export interface components {
             /** Page From */
             page_from: number | null;
         };
+        /** EvalCaseIO */
+        EvalCaseIO: {
+            /**
+             * Expected
+             * @default
+             */
+            expected: string;
+            /** Id */
+            id?: string | null;
+            /** Must Include */
+            must_include?: string[];
+            /** Question */
+            question: string;
+            /**
+             * Refuse
+             * @default false
+             */
+            refuse: boolean;
+            /** Source */
+            source?: string | null;
+            /** Tag */
+            tag?: string | null;
+        };
+        /** EvalCasesIn */
+        EvalCasesIn: {
+            /** Cases */
+            cases: components["schemas"]["EvalCaseIO"][];
+        };
+        /** EvalResultOut */
+        EvalResultOut: {
+            /** Answer */
+            answer: string;
+            /** Case Id */
+            case_id: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Expected */
+            expected: string;
+            /** Must Include Ok */
+            must_include_ok: boolean | null;
+            /** Passed */
+            passed: boolean;
+            /** Position */
+            position: number;
+            /** Question */
+            question: string;
+            /** Reason */
+            reason: string;
+            /** Refuse */
+            refuse: boolean;
+            /** Refuse Ok */
+            refuse_ok: boolean | null;
+            /** Source Ok */
+            source_ok: boolean | null;
+            /** Sources */
+            sources: components["schemas"]["EvalSourceOut"][];
+            /** Verdict */
+            verdict: string;
+        };
+        /** EvalRunDetailOut */
+        EvalRunDetailOut: {
+            /** Results */
+            results: components["schemas"]["EvalResultOut"][];
+            run: components["schemas"]["EvalRunOut"];
+        };
+        /** EvalRunIn */
+        EvalRunIn: {
+            draft?: components["schemas"]["AssistantDraftIn"] | null;
+        };
+        /** EvalRunOut */
+        EvalRunOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number;
+            /** Draft */
+            draft: boolean;
+            /** Error */
+            error: string | null;
+            /** Failed */
+            failed: number;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Partial */
+            partial: number;
+            /** Passed */
+            passed: number;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Total */
+            total: number;
+        };
+        /** EvalSourceOut */
+        EvalSourceOut: {
+            /** Filename */
+            filename: string;
+            /** Heading Path */
+            heading_path: string[];
+            /** N */
+            n: number;
+            /** Page From */
+            page_from: number | null;
+        };
         /** EvaluationOut */
         EvaluationOut: {
             /** Date */
@@ -2208,6 +2411,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbedSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cases_assistants__assistant_id__eval_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_cases_assistants__assistant_id__eval_cases_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalCasesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_cases_assistants__assistant_id__eval_cases_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_assistants__assistant_id__eval_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_assistants__assistant_id__eval_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_assistants__assistant_id__eval_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRunDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_assistants__assistant_id__eval_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRunOut"];
                 };
             };
             /** @description Validation Error */

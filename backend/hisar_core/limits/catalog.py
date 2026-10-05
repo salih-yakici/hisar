@@ -39,6 +39,8 @@ class Limit(StrEnum):
     KEYS_PER_TENANT = "keys_per_tenant"
     INVITES_PER_DAY = "invites_per_day"
     USERS_PER_TENANT = "users_per_tenant"
+    EVAL_CASES_PER_ASSISTANT = "eval_cases_per_assistant"
+    EVAL_RUNS_PER_DAY = "eval_runs_per_day"
 
 
 _GLOBAL = {

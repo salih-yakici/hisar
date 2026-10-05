@@ -482,3 +482,67 @@ class McpToolsOut(BaseModel):
 
 class McpToolsIn(BaseModel):
     tools: list[str] = Field(default_factory=list, max_length=50)
+
+
+# --- asistan değerlendirmesi (ADR-024) ---
+class EvalCaseIO(BaseModel):
+    id: UUID | None = None
+    question: str = Field(max_length=2000)
+    expected: str = Field(default="", max_length=4000)
+    must_include: list[str] = Field(default_factory=list, max_length=10)
+    source: str | None = Field(default=None, max_length=200)
+    refuse: bool = False
+    tag: str | None = Field(default=None, max_length=40)
+
+
+class EvalCasesIn(BaseModel):
+    cases: list[EvalCaseIO] = Field(max_length=1000)
+
+
+class EvalRunIn(BaseModel):
+    draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
+
+
+class EvalRunOut(BaseModel):
+    id: UUID
+    status: str            # queued | running | done | failed | cancelled
+    draft: bool
+    total: int
+    done: int
+    passed: int
+    partial: int
+    failed: int
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class EvalSourceOut(BaseModel):
+    n: int
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+
+
+class EvalResultOut(BaseModel):
+    position: int
+    case_id: UUID | None
+    question: str
+    expected: str
+    refuse: bool
+    answer: str
+    verdict: str           # correct | partial | incorrect | error
+    reason: str
+    must_include_ok: bool | None
+    source_ok: bool | None
+    refuse_ok: bool | None
+    passed: bool
+    sources: list[EvalSourceOut]
+    duration_ms: int | None
+
+
+class EvalRunDetailOut(BaseModel):
+    run: EvalRunOut
+    results: list[EvalResultOut]
+

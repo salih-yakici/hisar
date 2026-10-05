@@ -128,6 +128,11 @@ class FakeWorld:
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
         self.mcp: dict[UUID, tuple[UUID, object]] = {}          # bağlantı → (tenant_id, McpConnection)
         self.mcp_connections_per_tenant = 10
+        self.eval_cases: dict[tuple[UUID, UUID], list] = {}       # (tenant, asistan) → [EvalCase]
+        self.eval_runs: dict[UUID, tuple[UUID, object, list]] = {}  # koşu → (tenant, EvalRun, set kopyası)
+        self.eval_results: dict[UUID, list] = {}                   # koşu → [CaseResult]
+        self.eval_cases_per_assistant = 100
+        self.eval_runs_per_day = 10
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -166,19 +171,24 @@ class FakeWorld:
     async def active_count(self) -> int:
         return sum(t.status is TenantStatus.ACTIVE for t in self.tenants.values())
 
+    async def tenant_ids(self) -> list[UUID]:
+        return [t.id for t in self.tenants.values()
+                if t.status in (TenantStatus.ACTIVE, TenantStatus.PROVISIONING, TenantStatus.SUSPENDED)]
+
     # TenantScope — hata olursa yazımlar geri alınır (işlem semantiği)
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID):
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp))
+                    dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
+                    dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails, self.embeds, self.mcp) = snapshot
+             self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results) = snapshot
             raise
 
 
@@ -195,6 +205,7 @@ class _FakeUoW:
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
         self.mcp = _FakeMcp(world, tenant_id)
+        self.evals = _FakeEvals(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -205,7 +216,9 @@ class _FakeUoW:
                 Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30,
                 Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6,
                 Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant,
-                Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant}
+                Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant,
+                Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
+                Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day}
 
 
 class _FakeGuardrails:
@@ -798,6 +811,90 @@ class FakeObjectStore:
         return len(keys)
 
 
+class _FakeEvals:
+    """EvalRepository: kiracıya süzülü (RLS gibi); listeler yerinde değiştirilmez (geri alma kopyası bozulmasın)."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def cases(self, assistant_id):
+        return list(self._w.eval_cases.get((self._t, assistant_id), []))
+
+    async def replace_cases(self, assistant_id, cases):
+        existing = {c.id for c in self._w.eval_cases.get((self._t, assistant_id), [])}
+        self._w.eval_cases[(self._t, assistant_id)] = [replace(c, id=c.id if c.id in existing else uuid4())
+                                                        for c in cases]
+
+    async def create_run(self, assistant_id, actor, cases, draft):
+        from portal_api.domain.evaluation import EvalRun, RunStatus
+        run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
+                      created_at=datetime.now(timezone.utc))
+        self._w.eval_runs[run.id] = (self._t, run, list(cases))
+        return run.id
+
+    def _get(self, run_id):
+        entry = self._w.eval_runs.get(run_id)
+        return entry if entry and entry[0] == self._t else None
+
+    async def run(self, run_id, *, lock=False):
+        entry = self._get(run_id)
+        return entry[1] if entry else None
+
+    async def run_cases(self, run_id):
+        entry = self._get(run_id)
+        return list(entry[2]) if entry else []
+
+    async def runs(self, assistant_id, limit):
+        mine = [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.assistant_id == assistant_id]
+        return sorted(mine, key=lambda r: r.created_at, reverse=True)[:limit]
+
+    async def active_run(self, assistant_id):
+        from portal_api.domain.evaluation import ACTIVE
+        return next((r for r in await self.runs(assistant_id, 1000) if r.status in ACTIVE), None)
+
+    async def active_runs(self):
+        from portal_api.domain.evaluation import ACTIVE
+        return [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.status in ACTIVE]
+
+    async def runs_since(self, hours):
+        return sum(t == self._t for t, _, _ in self._w.eval_runs.values())
+
+    async def set_status(self, run_id, status, error=None):
+        entry = self._get(run_id)
+        if entry:
+            now = datetime.now(timezone.utc)
+            run = replace(entry[1], status=status, error=error or entry[1].error,
+                          started_at=entry[1].started_at or (now if status.value == "running" else None),
+                          finished_at=now if status.value in ("done", "failed", "cancelled") else None)
+            self._w.eval_runs[run_id] = (entry[0], run, entry[2])
+
+    async def results(self, run_id):
+        return list(self._w.eval_results.get(run_id, [])) if self._get(run_id) else []
+
+    async def add_result(self, run_id, result):
+        entry = self._get(run_id)
+        current = self._w.eval_results.get(run_id, [])
+        if not entry or any(r.position == result.position for r in current):
+            return
+        self._w.eval_results[run_id] = current + [result]
+        run = entry[1]
+        ok, partial = result.passed, (not result.passed and result.verdict.value == "partial")
+        run = replace(run, done=run.done + 1, passed=run.passed + ok, partial=run.partial + partial,
+                      failed=run.failed + (not ok and not partial))
+        self._w.eval_runs[run_id] = (entry[0], run, entry[2])
+
+
+class FakeEvalQueue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[UUID, UUID]] = []
+        self.fail = False
+
+    async def enqueue(self, tenant_id, run_id):
+        if self.fail:
+            raise AppError("queue_unavailable", 502, "x")
+        self.jobs.append((tenant_id, run_id))
+
+
 class FakeIngestQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[UUID, UUID, int]] = []
@@ -859,6 +956,8 @@ class FakeAssistantGateway:
         self.calls: list[dict] = []
         self.down = False
         self.fail_mid_stream = False
+        self.judge_reply = '{"karar": "dogru", "gerekce": "Süre doğru verilmiş."}'
+        self.judge_replies: list[str] = []         # sırayla tüketilir, bitince judge_reply
 
     async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         from hisar_core.errors import AppError
@@ -872,6 +971,9 @@ class FakeAssistantGateway:
         self.calls.append({"key": api_key, "assistant": assistant, "metadata": metadata,
                            "collection_ids": [UUID(c) for c in metadata.get("collection_ids", [])],
                            "messages": messages, "groups": entry[1], "system": system, "temperature": temperature})
+        if assistant == "judge":
+            return ChatAnswer(self.judge_replies.pop(0) if self.judge_replies else self.judge_reply, (), (),
+                              ChatUsage(200, 20))
         if not assistant.startswith("assistant:"):
             return ChatAnswer("Merhaba!", (), (), ChatUsage(12, 3))
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),

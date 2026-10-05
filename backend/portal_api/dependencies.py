@@ -4,7 +4,9 @@ from minio import Minio
 
 from portal_api.config import get_portal_settings
 from portal_api.adapters.agent_client import AgentServiceClient
+from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
+from portal_api.adapters.eval_import import SpreadsheetCaseImporter
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
@@ -22,6 +24,7 @@ from portal_api.ports import (
     AssistantGateway,
     ChatKeyStore,
     EmbedSessionStore,
+    EvalQueue,
     GuardrailGateway,
     HostResolver,
     McpGateway,
@@ -48,6 +51,7 @@ from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
+from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
@@ -227,6 +231,31 @@ def get_chat_service(
 ) -> ChatService:
     return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills),
                        streaming=get_portal_settings().chat_streaming)
+
+
+def get_eval_queue(request: Request) -> EvalQueue:
+    return ArqEvalQueue(request.app.state.arq)
+
+
+def get_evaluation_service(scope: TenantScope = Depends(get_scope),
+                           queue: EvalQueue = Depends(get_eval_queue)) -> EvaluationService:
+    return EvaluationService(scope, queue, SpreadsheetCaseImporter())
+
+
+def build_eval_runner(state) -> EvalRunner:
+    """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
+    s = get_portal_settings()
+    chat = ChatService(PgTenantScope(state.sessions, state.limit_defaults),
+                       LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
+                       AgentServiceClient(state.http, s.agent_service_url, s.agent_timeout_s),
+                       RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
+                       streaming=False)
+    return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults), chat)
+
+
+def build_eval_recovery(state) -> EvalRecovery:
+    return EvalRecovery(PgTenantDirectory(state.sessions), PgTenantScope(state.sessions, state.limit_defaults),
+                        ArqEvalQueue(state.arq))
 
 
 def get_features() -> dict[str, bool]:

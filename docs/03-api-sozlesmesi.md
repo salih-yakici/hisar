@@ -281,6 +281,41 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
 
+### Asistan değerlendirmesi (ADR-024)
+
+Yalnızca owner/admin. Hepsi `/assistants/{id}/eval` altında (ters vekilde yeni yol yok).
+
+```
+GET    /assistants/{id}/eval/cases            → [{id, question, expected, must_include[], source, refuse, tag}]
+PUT    /assistants/{id}/eval/cases            {cases: [...]} → set bütünüyle değişir; `id` verilen satır korunur
+POST   /assistants/{id}/eval/cases/import     multipart `file` (.xlsx | .csv, ≤ 2 MB) → okunmuş satırlar; KAYDETMEZ
+GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
+                                                 failed, error, created_at, started_at, finished_at}]
+POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}} → 202 koşu (kuyrukta)
+GET    /assistants/{id}/eval/runs/{run}       → {run, results: [{position, question, expected, refuse, answer,
+                                                 verdict, reason, must_include_ok, source_ok, refuse_ok, passed,
+                                                 sources[], duration_ms}]}
+POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan iptal olur)
+```
+
+- Vaka: soru (≤ 2000) + beklenen cevap (≤ 4000) ya da olmazsa olmaz ifadeler (≤ 10, her biri ≤ 100); isteğe
+  bağlı beklenen kaynak (dosya adı ya da başlık parçası), "cevabı yok" (`refuse`), etiket. Aynı soru iki kez
+  olamaz. En fazla `eval_cases_per_assistant` soru.
+- İçe aktarma başlıkları (Türkçe/İngilizce): `Soru`, `Beklenen cevap`, `Olmazsa olmaz` (`;` ya da `|` ile),
+  `Kaynak`, `Cevabı yok` (evet/x/1), `Etiket`. Yalnızca biçim ve başlık denetlenir; satır kuralları arayüzde
+  satırın yanında gösterilir (seçili dilde), kayıtta (`PUT`) sunucu yeniden denetler.
+- Kurtarma: işçi açılışta ve 5 dakikada bir kuyrukta/çalışır görünen koşuları aynı iş kimliğiyle yeniden
+  kuyruğa atar (Redis yeniden başlarsa iş kaybolmaz); çalıştırıcı yazılmış soruları atlar.
+- Koşu: başlatıldığı andaki setin kopyasıyla, arka planda (portal-api içindeki Arq işçisi, `arq:eval`);
+  `draft` verilirse kaydedilmemiş form ayarlarıyla. Asistan başına aynı anda bir koşu; kiracı başına 24 saatte
+  `eval_runs_per_day`. Çağrılar başlatanın yetkisi ve gruplarıyla, kiracının portal anahtarıyla (ADR-009);
+  dakikalık asistan sınırı dolarsa işçi bekleyip devam eder.
+- Puan (soru başına): yargıç modeli (`judge` takma adı, sıcaklık 0) `correct | partial | incorrect`, kesin
+  kontroller (ifadeler, kaynağa atıf, "bulunamadı"). Geçme: `correct` ve kesin kontrollerin hiçbiri başarısız
+  değil; "cevabı yok" sorusunda "bulunamadı" demiş olmak. Asistan ya da yargıç cevap veremezse `error`
+  (koşu sürer); asistan silindi / kurum askıda / taslak geçersizse koşu `failed`.
+- Sonuç yalnızca bilgi verir; asistan kaydını engellemez.
+
 ### Koruma kuralları (1.10.6, ADR-019)
 
 ```
@@ -410,6 +445,11 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
 | `tool_limit_reached` | 409 | Asistanda `tools_per_assistant`'tan fazla araç |
+| `eval_case_limit_reached` | 422 | Değerlendirme setinde `eval_cases_per_assistant`'tan fazla soru |
+| `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
+| `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
+| `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
+| `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |

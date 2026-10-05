@@ -14,6 +14,7 @@ from portal_api.domain.assistant import clean_collection_ids
 from portal_api.domain.chat import (PORTAL_ASSISTANT, ChatAnswer, ChatDelta, ChatEvent, ChatMessage, ModelSettings,
                                     clean_messages)
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
+from portal_api.domain.evaluation import JUDGE_MODEL
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
 
 log = logging.getLogger("hisar.chat")
@@ -75,6 +76,14 @@ class ChatService:
         """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
         göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
         return await self._send(await self._model_call(actor, settings, messages))
+
+    async def judge(self, actor: Principal, system: str, prompt: str) -> str:
+        """Değerlendirme yargıcı (ADR-024): `judge` takma adı, sıcaklık 0, doküman yok; harcama kiracıya."""
+        async with self._scope(actor.tenant_id) as uow:
+            team, slug, per_minute = await _tenant_context(uow)
+        call = _Call(actor, team, slug, per_minute, (), JUDGE_MODEL, [ChatMessage("user", prompt)], {},
+                     system=system, temperature=0.0, stream=False)
+        return (await self._send(call)).answer
 
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
     async def stream(self, actor: Principal, collection_id: UUID,

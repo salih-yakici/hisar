@@ -18,6 +18,7 @@ import { Stepper } from "@/components/shared/stepper"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { applyServerError } from "@/lib/form-errors"
@@ -99,6 +100,8 @@ type WizardProps = {
   canManage: boolean
   /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
   guard?: ReactNode
+  /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
+  evaluation?: (draft: AssistantDraft | null) => ReactNode
 }
 
 export function AssistantWizard(props: WizardProps) {
@@ -115,6 +118,7 @@ function WizardBody({
   onStep,
   canManage,
   guard,
+  evaluation,
   templates,
 }: WizardProps & { templates: Template[] }) {
   const editing = !!assistant
@@ -262,7 +266,15 @@ function WizardBody({
           {step === 2 && <StepCapabilities form={form} />}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
           {step === 4 && <StepGuard guard={guard} />}
-          {step === 5 && <StepTry assistant={assistant} values={values} dirty={isDirty} canManage={canManage} />}
+          {step === 5 && (
+            <StepTry
+              assistant={assistant}
+              values={values}
+              dirty={isDirty}
+              canManage={canManage}
+              evaluation={evaluation}
+            />
+          )}
           {form.formState.errors.root && (
             <p role="alert" className="text-sm text-destructive">
               {form.formState.errors.root.message}
@@ -653,11 +665,13 @@ function StepTry({
   values,
   dirty,
   canManage,
+  evaluation,
 }: {
   assistant?: Assistant
   values: WizardValues
   dirty: boolean
   canManage: boolean
+  evaluation?: (draft: AssistantDraft | null) => ReactNode
 }) {
   const preview = usePreviewChat()
   const { t } = useTranslation()
@@ -683,12 +697,30 @@ function StepTry({
             : t("Kaydedilmemiş ayarlarla deniyorsun; beğenince kaydet.")
         }
       />
-      <ChatConversation
-        key={assistant?.id ?? "yeni"}
-        label={t("Asistanı dene")}
-        send={send}
-        intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
-      />
+      {assistant && canManage && evaluation ? (
+        <Tabs defaultValue="dene" className="gap-4">
+          <TabsList>
+            <TabsTrigger value="dene">{t("Sohbetle dene")}</TabsTrigger>
+            <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="dene">
+            <ChatConversation
+              key={assistant.id}
+              label={t("Asistanı dene")}
+              send={send}
+              intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
+            />
+          </TabsContent>
+          <TabsContent value="degerlendir">{evaluation(dirty ? draft : null)}</TabsContent>
+        </Tabs>
+      ) : (
+        <ChatConversation
+          key={assistant?.id ?? "yeni"}
+          label={t("Asistanı dene")}
+          send={send}
+          intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
+        />
+      )}
       {assistant && (
         <div className="flex flex-col gap-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">

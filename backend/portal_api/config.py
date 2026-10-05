@@ -48,6 +48,10 @@ class PortalSettings(CoreSettings):
     embed_messages_per_minute: int = 20
     embed_sessions_per_minute: int = 120
 
+    # Asistan değerlendirmesi (ADR-024): işçi portal-api sürecinde; testlerde kapalı, compose'da açık
+    eval_worker_enabled: bool = False
+    eval_worker_jobs: int = 2
+
     # Doküman okuma görünümünde en çok kaç parça döner (fazlası "kısaltıldı" diye işaretlenir)
     document_view_max_sections: int = 2000
 

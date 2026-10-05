@@ -305,6 +305,33 @@ CREATE TABLE mcp_connections (
 CREATE TABLE mcp_review_queue (...);  -- tetikleyiciyle beslenen RLS'siz izdüşüm; yalnızca hisar_ops okur
 ```
 
+## Asistan değerlendirmesi (ADR-024, göç 0015)
+
+```sql
+CREATE TABLE eval_cases (                       -- müşterinin altın seti, asistan başına
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NOT NULL, position int NOT NULL,
+  question text NOT NULL (1–2000), expected text NOT NULL DEFAULT '' (≤ 4000),
+  must_include text[] (≤ 10), source text (≤ 200), refuse boolean, tag text (≤ 40), created_at, updated_at,
+  FOREIGN KEY (tenant_id, assistant_id) REFERENCES assistants (tenant_id, id) ON DELETE CASCADE
+);
+CREATE TABLE eval_runs (
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NOT NULL,
+  status text CHECK (status IN ('queued', 'running', 'done', 'failed', 'cancelled')),
+  draft jsonb,                                  -- kaydedilmemiş form ayarları (varsa)
+  cases jsonb NOT NULL,                         -- başlatıldığı andaki setin kopyası
+  actor jsonb NOT NULL,                         -- başlatanın subject/rol/grupları: işçi aynı yetkiyle çağırır
+  total, done, passed, partial, failed int, error text, created_at, started_at, finished_at,
+  FOREIGN KEY (tenant_id, assistant_id) REFERENCES assistants (tenant_id, id) ON DELETE CASCADE
+);
+CREATE TABLE eval_results (                     -- soru başına; soru/beklenen anlık görüntü
+  tenant_id, run_id, position, PRIMARY KEY (tenant_id, run_id, position),
+  case_id uuid, question, expected, refuse, answer text,
+  verdict text CHECK (verdict IN ('correct', 'partial', 'incorrect', 'error')), reason text,
+  must_include_ok, source_ok, refuse_ok boolean, passed boolean, sources jsonb, duration_ms, tokens int,
+  FOREIGN KEY (tenant_id, run_id) REFERENCES eval_runs (tenant_id, id) ON DELETE CASCADE
+);  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (kural 4).
+```
+
 ## Kısıtlar
 
 ```sql
@@ -370,6 +397,7 @@ Yazılan olaylar (security Z12):
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi | — (`detail.by`) |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
+| `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 
 Operatör kimliği `operator:<os kullanıcısı>@<makine>`; makineye erişimi olan biri

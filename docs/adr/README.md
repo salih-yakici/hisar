@@ -746,3 +746,38 @@ Lingui/FormatJS: derleme adımı (makro) ister; i18next çalışma zamanında ye
 **Geri dönüş koşulu.** Üçüncü dil ya da çevirmen iş akışı (TMS) gelirse anahtarlar çıkarma aracıyla
 anlamsal anahtara taşınır; sözleşme testi aynı kalır.
 
+---
+
+## ADR-024 — Asistan değerlendirmesi: müşterinin altın seti, yargıç + kesin kontroller, süreç içi işçi
+
+**Sorun.** Şablon değerlendirmesi (1.7) bizim derlemimizle ve bizim sorularımızla; müşteri kendi dokümanında,
+kendi doğru cevaplarıyla asistanın ne kadar doğru olduğunu ve talimat/model değişince neyin bozulduğunu
+göremiyor.
+
+**Karar.**
+1. **Altın set asistan başına** (`eval_cases`): soru + beklenen cevap (serbest metin) ya da olmazsa olmaz
+   ifadeler; isteğe bağlı beklenen kaynak, "cevabı yok" işareti, etiket. Portalda satır satır ya da Excel/CSV
+   (içe aktarma kaydetmez; satır kuralları arayüzde, kayıtta sunucuda).
+2. **Puan:** yargıç modeli (LiteLLM `judge` takma adı, sıcaklık 0, JSON karar: doğru / kısmen / yanlış +
+   gerekçe) **ve** üç kesin kontrol (ifadeler geçiyor mu, beklenen kaynağa `[n]` atfı, kapsam dışında
+   "bulunamadı"). Geçme = doğru + hiçbir kesin kontrol başarısız değil. Yalnızca kesin kontrol müşteriye her
+   soru için ifade yazdırırdı; yalnızca yargıç sayı/süre hatasını kaçırabilir.
+3. **Koşu arka planda, portal-api sürecinde Arq işçisi** (`arq:eval`). Ayrı konteyner reddedildi: master key
+   yalnızca portal-api'de kalır (Z4) ve ChatService aynen kullanılır (harcama kiracının portal anahtarına,
+   ADR-009; dakikalık asistan sınırı ortak, dolunca bekleyip sürer). Koşu başlatıldığı andaki setin kopyasıyla
+   ve başlatanın yetki/gruplarıyla; her soru ayrı işlemde yazılır, işçi yeniden başlarsa kaldığı yerden.
+   Kurtarıcı (açılışta + 5 dk) kuyruktan düşen koşuları aynı iş kimliğiyle geri koyar.
+4. **Taslak değerlendirme:** formdaki kaydedilmemiş ayarlar `draft` olarak gönderilir (asistan denemesiyle aynı
+   yol). Sonuç önceki biten koşuyla soru metnine göre karşılaştırılır (düzeldi / bozuldu).
+5. **Sonuç bilgi verir;** kaydı engellemez (karar 2026-10-05). Eşik kapısı sonra asistan başına açılabilir.
+6. Kısıtlar yapılandırmadan: `eval_cases_per_assistant`, `eval_runs_per_day`. Sorular, cevaplar, gerekçeler
+   müşteri verisi: kiracı RLS'i, loglanmaz; denetim kaydında yalnızca sayılar.
+
+**Sınır.** Yerelde tek güçlü model var: aynı model hem cevaplar hem yargılar (kendini kayırma riski) — arayüz
+"önizleme" der. Sunucuda `judge` ayrı modele eşlenebilir; kod değişmez.
+
+**Sonraki adım.** Dokümandan soru önerisi (model aday soru üretir, müşteri onaylar) — boş sayfa sorununu çözer.
+
+**Geri dönüş koşulu.** Eşzamanlı koşu ihtiyacı web sürecini zorlarsa (yanıt süresi alarmı) işçi aynı imajla
+ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir ve Z4 testi güncellenir.
+

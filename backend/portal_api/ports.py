@@ -16,6 +16,7 @@ from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.embed import EmbedSession, EmbedSettings
+from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, RunActor, RunStatus
 from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.search import SearchHit
 from portal_api.domain.usage import DayUsage, Metrics
@@ -81,6 +82,10 @@ class TenantDirectory(Protocol):
         """Kullanıcının son başvurusu, durumu ne olursa olsun."""
         ...
     async def active_count(self) -> int: ...
+
+    async def tenant_ids(self) -> list[UUID]:
+        """Verisi olabilecek kiracılar (yalnızca kimlik; tarama her kiracının kendi RLS bağlamında)."""
+        ...
 
 
 class UserRepository(Protocol):
@@ -288,6 +293,51 @@ class EmbedRepository(Protocol):
     async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None: ...
 
 
+class EvalRepository(Protocol):
+    """Asistan değerlendirmesi (ADR-024): altın set, koşular, sonuçlar."""
+
+    async def cases(self, assistant_id: UUID) -> list[EvalCase]: ...
+
+    async def replace_cases(self, assistant_id: UUID, cases: list[EvalCase]) -> None: ...
+
+    async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
+                         draft: dict | None) -> UUID: ...
+
+    async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None: ...
+
+    async def run_cases(self, run_id: UUID) -> list[EvalCase]:
+        """Koşunun başlatıldığı andaki set kopyası."""
+        ...
+
+    async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]: ...
+
+    async def active_run(self, assistant_id: UUID) -> EvalRun | None: ...
+
+    async def active_runs(self) -> list[EvalRun]:
+        """Kiracının kuyrukta ya da çalışan bütün koşuları (kurtarıcı için)."""
+        ...
+
+    async def runs_since(self, hours: int) -> int: ...
+
+    async def set_status(self, run_id: UUID, status: RunStatus, error: str | None = None) -> None: ...
+
+    async def results(self, run_id: UUID) -> list[CaseResult]: ...
+
+    async def add_result(self, run_id: UUID, result: CaseResult) -> None:
+        """Sonuç + sayaçlar; aynı sıra ikinci kez yazılmaz (işçi yeniden başlarsa)."""
+        ...
+
+
+class CaseImporter(Protocol):
+    def parse(self, filename: str, data: bytes) -> list[EvalCase]:
+        """Excel/CSV satırları → vakalar (doğrulanmamış). Bilinmeyen biçim: AppError(unsupported_eval_file)."""
+        ...
+
+
+class EvalQueue(Protocol):
+    async def enqueue(self, tenant_id: UUID, run_id: UUID) -> None: ...
+
+
 class EmbedSessionStore(Protocol):
     """Gömme oturumları (ADR-020): anahtar belirtecin özeti, ömür = belirteç ömrü."""
 
@@ -364,6 +414,7 @@ class TenantUnitOfWork(Protocol):
     guardrails: GuardrailRepository
     embeds: EmbedRepository
     mcp: McpRepository
+    evals: EvalRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

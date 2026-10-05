@@ -17,9 +17,11 @@ from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.log import configure_logging
-from portal_api.api import (api_keys, assistants, auth, collections, documents, embed, guardrails, health, mcp,
-                            overview, playground, signup, tenants, usage, users)
+from portal_api.api import (api_keys, assistants, auth, collections, documents, embed, evaluations, guardrails, health,
+                            mcp, overview, playground, signup, tenants, usage, users)
+from portal_api import eval_worker
 from portal_api.api.security import require_csrf
+from portal_api.dependencies import build_eval_recovery, build_eval_runner
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -48,7 +50,12 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                 app.state.http = client
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 with metrics.serve(settings.metrics_port):
-                    yield
+                    if settings.eval_worker_enabled:
+                        async with eval_worker.running(build_eval_runner(app.state), build_eval_recovery(app.state),
+                                                       settings.redis_url, settings.eval_worker_jobs):
+                            yield
+                    else:
+                        yield
         finally:
             await app.state.redis.aclose()
             await app.state.arq.aclose()
@@ -69,6 +76,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(collections.router)
     app.include_router(documents.router)
     app.include_router(assistants.router)
+    app.include_router(evaluations.router)
     app.include_router(usage.router)
     app.include_router(overview.router)
     app.include_router(playground.router)

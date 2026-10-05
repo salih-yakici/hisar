@@ -15,6 +15,14 @@ model_list:
       api_base: os.environ/OLLAMA_BASE
       num_ctx: 16384
       keep_alive: 30m
+  # Değerlendirme yargıcı (ADR-024): yerelde tek güçlü model var, aynı model hem cevaplar hem yargılar —
+  # sonuçlar "önizleme". Sunucuda farklı bir modele eşlenebilir; kod takma adı kullanır (kural 3).
+  - model_name: judge
+    litellm_params:
+      model: ollama_chat/qwen2.5:14b
+      api_base: os.environ/OLLAMA_BASE
+      num_ctx: 16384
+      keep_alive: 30m
   - model_name: embedding
     litellm_params:
       model: ollama/bge-m3

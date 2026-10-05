@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
+import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
@@ -53,6 +54,7 @@ function AssistantPage() {
   return (
     <AssistantWizard
       guard={<GuardrailSummary />}
+      evaluation={(draft) => <EvalPanel assistantId={assistant.data.id} draft={draft} />}
       key={assistant.data.id}
       assistant={assistant.data}
       step={index >= 0 ? index : fallback}

@@ -138,3 +138,10 @@ puanlama (evals/assistants/README.md). Katalog yükleyici `verified: true`'yu �
 `evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Atıf onarımı
 (`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.
+
+**Müşterinin kendi seti (ADR-024).** Kurum, asistanına kendi soru ve beklenen cevaplarını (altın set) ekler
+(portalda satır satır ya da Excel/CSV), asistan formunun son adımında "Değerlendir" ile koşar. Puan: yargıç
+modeli (`judge` takma adı) beklenen cevapla karşılaştırır + kesin kontroller (olmazsa olmaz ifadeler, beklenen
+kaynağa atıf, kapsam dışında "bulunamadı"). Kaydedilmemiş ayarlar da değerlendirilebilir; sonuç önceki koşuyla
+soru soru karşılaştırılır. Sonuç bilgi verir, yayını engellemez. Bizim şablon setlerimizden farkı: müşterinin
+dokümanı ve müşterinin doğru cevabı — model ya da talimat değişince kendi işinde neyin bozulduğunu görür.

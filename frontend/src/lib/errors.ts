@@ -47,6 +47,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   search_unavailable: k("Arama şu an çalışmıyor. Birkaç dakika sonra tekrar dene."),
   assistant_unavailable: k("Asistan şu an yanıt vermiyor. Birkaç dakika sonra tekrar dene."),
   assistant_limit_reached: k("Asistan sınırına ulaştın. Kullanmadığın bir asistanı silip tekrar dene."),
+  eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
+  eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
+  eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),
+  eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
+  unsupported_eval_file: k("Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin."),
   tool_limit_reached: k("Bir asistana en fazla 6 araç verilebilir. Birkaç aracı kaldır."),
   template_not_found: k("Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç."),
   collection_not_found: k(

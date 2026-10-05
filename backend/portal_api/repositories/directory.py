@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -28,3 +30,8 @@ class PgTenantDirectory:
     async def active_count(self) -> int:
         async with self._sessions() as s:
             return (await s.execute(text("SELECT active_tenant_count()"))).scalar_one()
+
+    async def tenant_ids(self) -> list[UUID]:
+        async with self._sessions() as s:
+            return list((await s.execute(text("SELECT tenant_ids()"))).scalars())
+
