@@ -62,10 +62,16 @@ loki.process "pipeline" {
     expression = "(?i)(?:^|[^A-Za-z0-9_-])(?:[A-Za-z0-9-]*[_-])?(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)\\\\?\"?\\s*[:=]\\s*\\\\?\"?([^\\s\"&,;}\\\\]+)"
     replace    = "***"
   }
-  // Sorgu dizesindeki sırlar (Traefik erişim logu RequestPath'i sorguyla yazar: /api/auth/callback?code=…)
+  // Sorgu dizesindeki sırlar (Traefik erişim logu RequestPath'i sorguyla yazar: /api/auth/callback?code=…,
+  // /embed/v1/frame?t=…)
   stage.replace {
     // JSON içinde & → \u0026 olarak kodlanır (Traefik): ikisi de yakalanır
-    expression = "(?i)(?:[?&]|\\\\u0026)(?:code|state|session_state|token|access_token|id_token|refresh_token)=([^&\\s\"\\\\]+)"
+    expression = "(?i)(?:[?&]|\\\\u0026)(?:code|state|session_state|token|access_token|id_token|refresh_token|t)=([^&\\s\"\\\\]+)"
+    replace    = "***"
+  }
+  // Gömme oturum belirteci (ADR-020): iframe adresi /embed/v1/frame?t=hes_… — biçimden de yakalanır
+  stage.replace {
+    expression = "hes_([A-Za-z0-9_\\-]{8,})"
     replace    = "***"
   }
   stage.replace {

@@ -1,0 +1,60 @@
+"""Alloy log maskelemesi (ADR-016 md. 4): config.alloy'daki stage.replace kuralları gerçek log biçimlerine
+uygulanır. Alloy anlamı: eşleşmedeki her yakalama grubu `replace` ile değişir. Güvenlik incelemesi 2026-10:
+gömme belirteci (?t=hes_…) Traefik erişim logundan Loki'ye açık gidiyordu."""
+import json
+import re
+
+import pytest
+
+from hisar_core.config import INFRA_DIR
+
+STAGE = re.compile(r'stage\.replace\s*\{(?:\s*//[^\n]*)*\s*expression\s*=\s*"((?:[^"\\]|\\.)*)"\s*replace\s*=\s*"((?:[^"\\]|\\.)*)"')
+
+
+def _rules() -> list[tuple[re.Pattern[str], str]]:
+    text = (INFRA_DIR / "observability/alloy/config.alloy").read_text(encoding="utf-8")
+    return [(re.compile(json.loads(f'"{e}"')), json.loads(f'"{r}"')) for e, r in STAGE.findall(text)]
+
+
+def mask(line: str) -> str:
+    for pattern, replace in _rules():
+        def sub(m: re.Match[str], replace: str = replace) -> str:
+            if not m.re.groups:
+                return replace
+            out, last = [], m.start()
+            for g in range(1, m.re.groups + 1):
+                if m.start(g) < 0:
+                    continue
+                out += [m.string[last:m.start(g)], replace]
+                last = m.end(g)
+            return "".join(out) + m.string[last:m.end()]
+        line = pattern.sub(sub, line)
+    return line
+
+
+def test_rules_are_found():
+    assert len(_rules()) >= 7
+
+
+@pytest.mark.parametrize(("line", "secret"), [
+    ('{"RequestPath":"/embed/v1/frame?t=hes_AbCdEf123456_-xyz","RequestPort":"8088"}', "AbCdEf123456_-xyz"),
+    ('{"RequestPath":"/auth/callback?state=s7T4t3xyz\\u0026code=c0de1234.abcd","RequestPort":"8088"}', "c0de1234.abcd"),
+    ('{"RequestPath":"/auth/callback?state=s7T4t3xyz\\u0026code=c0de1234.abcd"}', "s7T4t3xyz"),
+    ("embed oturumu hes_ZZZZyyyy9999 açıldı", "ZZZZyyyy9999"),
+    ("Authorization: Bearer abcdef.ghijkl", "abcdef.ghijkl"),
+    ("postgresql://hisar_app:Parola123@postgres:5432/hisar", "Parola123"),
+    ('{"client_secret":"s3cr3tdeger"}', "s3cr3tdeger"),
+    ("anahtar sk-1234567890abcdef", "1234567890abcdef"),
+])
+def test_secrets_are_masked(line, secret):
+    masked = mask(line)
+    assert secret not in masked, masked
+
+
+@pytest.mark.parametrize("line", [
+    '{"RequestPath":"/collections?limit=20\\u0026sort=name","status":200}',
+    '{"error_code":"archive_too_large","max_tokens":8000}',
+    "GET /assistants?tab=ayarlar 200",           # t ile başlayan başka parametre maskelenmez
+])
+def test_operational_fields_survive(line):
+    assert mask(line) == line

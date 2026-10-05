@@ -71,7 +71,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 1. tur Ö10 | SMTP STARTTLS + kimlik doğrulama (davet e-postaları parola bağlantısı taşır) | 1.9 |
 | 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
 | 1. tur Ö13, 2. tur Y14 | ~~İmaj sürümlerini sabitle~~ **✅ 2026-10-05** (ad:sürüm@sha256, test korur; MinIO kendi imajımız, ADR-028); "özet Bearer olarak reddedilir" canlı testi | 1.9 |
-| 1. tur Ö14 | Erişim loglarında `code=` maskeleme | 1.9 |
+| 1. tur Ö14 | ~~Erişim loglarında `code=` maskeleme~~ **✅ 2026-10-06** (Alloy: `code/state/t=` + `hes_` belirteci; `tests/test_log_masking.py` kuralları gerçek log satırlarıyla dener) | 1.9 |
 | 2. tur Y3 | `hisar-users` FGAP daraltması + alarm (ADR-015) | 1.9 |
 | 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` | 1.9 (pilot) |
 | 2. tur Y13 | Üretimde `/docs` ve `/openapi.json` kapalı | 1.9 |
