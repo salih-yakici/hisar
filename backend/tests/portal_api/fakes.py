@@ -344,14 +344,14 @@ class FakeGuardrailGateway:
     """LiteLLM içerik filtresi yerine: hangi kiracıya hangi parametre uygulandı."""
 
     def __init__(self) -> None:
-        self.applied: dict = {}                     # tenant_id → (takım adı, parametreler | None)
+        self.applied: dict = {}                     # tenant_id → (takım adı, {ek: parametreler | None})
         self.down = False
 
-    async def apply(self, tenant_id, team_alias, params):
+    async def apply(self, tenant_id, team_alias, guardrails):
         from hisar_core.errors import AppError
         if self.down:
             raise AppError("guardrail_unavailable", 502, "x")
-        self.applied[tenant_id] = (team_alias, params)
+        self.applied[tenant_id] = (team_alias, guardrails)
 
 
 class _FakeAssistants:

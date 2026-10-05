@@ -351,10 +351,10 @@ class EmbedSessionStore(Protocol):
 
 
 class GuardrailGateway(Protocol):
-    """LiteLLM içerik filtresi (ADR-019): kiracı başına koruyucu + politika + takım bağı. Yeniden
-    uygulanabilir. `params` None → bağ kaldırılır (kurallar kapalı)."""
+    """LiteLLM koruyucuları (ADR-019): kiracı başına, ad ekine göre (içerik filtresi "", sağlama "-sagla")
+    koruyucu + politika + takım bağı. Yeniden uygulanabilir. Parametre None → o koruyucunun bağı kalkar."""
 
-    async def apply(self, tenant_id: UUID, team_alias: str, params: dict | None) -> None:
+    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
         """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
         değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable)."""
         ...

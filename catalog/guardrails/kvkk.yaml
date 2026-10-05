@@ -1,8 +1,8 @@
 # KVKK koruma paketi (ADR-019). Platform yönetir; kurum her birini açar/kapatır ve eylemini seçer.
 #
 # Desenler LiteLLM içerik filtresinde Python `re` ile, büyük/küçük harf duyarsız derlenir; maskeleme
-# etiketi `[{label}_REDACTED]` (LiteLLM varsayılanı). Sağlama (TCKN/VKN algoritması) desenle yapılamaz: yanlış pozitif riski
-# açıklamada yazılı. Her desenin `examples.match` ve `examples.no_match` örnekleri testte koşar
+# etiketi `[{label}_REDACTED]` (LiteLLM varsayılanı). `checksum` alanı olan desen içerik filtresinde değil, sağlama
+# yapan ayrı bir `custom_code` koruyucusunda çalışır (ADR-025 › 1): sağlaması tutmayan sayı maskelenmez. Her desenin `examples.match` ve `examples.no_match` örnekleri testte koşar
 # (tests/portal_api/unit/test_guardrails_domain.py) — örnekler gerçek kişiye ait değildir.
 version: 1
 name: KVKK kişisel veri paketi
@@ -13,13 +13,14 @@ entities:
   - slug: tckn
     name: T.C. kimlik numarası
     label: TCKN
-    description: 11 hane, ilk hane 0 değil, son hane çift. Aynı biçimdeki başka numaralar da maskelenebilir.
+    description: 11 hane ve kimlik numarası algoritması tutuyor; aynı biçimdeki sipariş ya da müşteri numaraları maskelenmez.
     default_enabled: true
     default_action: MASK
+    checksum: tckn
     pattern: '(?<!\d)[1-9]\d{9}[02468](?!\d)'
     examples:
       match: ["TC kimlik numaram 10000000146", "Kimlik: 12345678950."]
-      no_match: ["Sipariş 1234567895 hazır", "Tutar 2.500.000 TL", "Telefon 05321234567"]
+      no_match: ["Sipariş 1234567895 hazır", "Tutar 2.500.000 TL", "Telefon 05321234567", "Müşteri no 12345678902"]
 
   - slug: vkn
     name: Vergi kimlik numarası
@@ -35,13 +36,14 @@ entities:
   - slug: iban
     name: IBAN (TR)
     label: IBAN
-    description: TR ile başlayan 26 karakterlik IBAN; boşluklu ya da bitişik.
+    description: TR ile başlayan 26 karakterlik IBAN, kontrol haneleri (mod-97) tutuyor; boşluklu ya da bitişik.
     default_enabled: true
     default_action: MASK
+    checksum: iban
     pattern: '\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b'
     examples:
       match: ["IBAN: TR33 0006 1005 1978 6457 8413 26", "TR330006100519786457841326"]
-      no_match: ["TR 34 plakalı araç", "DE89370400440532013000"]
+      no_match: ["TR 34 plakalı araç", "DE89370400440532013000", "TR33 0006 1005 1978 6457 8413 27"]
 
   - slug: telefon_cep
     name: Cep telefonu

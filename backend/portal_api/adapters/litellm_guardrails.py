@@ -1,6 +1,8 @@
-"""GuardrailGateway'in LiteLLM uygulaması (ADR-019): içerik filtresi + politika + takım bağı.
+"""GuardrailGateway'in LiteLLM uygulaması (ADR-019): koruyucu + politika + takım bağı, koruyucu başına.
 
-Kiracı başına adlar `hisar-<tenant_id>` (slug değişse de sabit). Politika bağı takım **adıyla** kurulur
+Kiracı başına adlar `hisar-<tenant_id>` + ek (içerik filtresi "", sağlama "-sagla"); slug değişse de sabit.
+Her koruyucunun kendi politikası ve bağı var: LiteLLM'de yayındaki politika değiştirilemiyor (yalnızca
+taslak sürüm), koruyucu eklemek için politika sürümü yönetmek yerine ayrı politika bağlanır. Politika bağı takım **adıyla** kurulur
 (LiteLLM takım kimliği kabul etmiyor, ölçüldü); ad benzersiz olmadığından bağdan önce doğrulanır.
 Hepsi yeniden uygulanabilir: yarım kalan kaydetme bir sonraki kaydetmede tamamlanır.
 """
@@ -24,17 +26,18 @@ class LiteLLMGuardrails:
         self._client, self._base = client, base_url
         self._headers = {"Authorization": f"Bearer {master_key}"}
 
-    async def apply(self, tenant_id: UUID, team_alias: str, params: dict | None) -> None:
+    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
         await self._verify_team(tenant_id, team_alias)
-        name = resource_name(tenant_id)
-        if params is None:
-            for a in await self._attachments(name):
-                await self._call("DELETE", f"/policies/attachments/{a['attachment_id']}")
-            return
-        await self._upsert_guardrail(name, params)
-        await self._ensure_policy(name)
-        if not any(a.get("teams") == [team_alias] for a in await self._attachments(name)):
-            await self._call("POST", "/policies/attachments", json={"policy_name": name, "teams": [team_alias]})
+        for suffix, params in guardrails.items():
+            name = resource_name(tenant_id) + suffix
+            if params is None:
+                for a in await self._attachments(name):
+                    await self._call("DELETE", f"/policies/attachments/{a['attachment_id']}")
+                continue
+            await self._upsert_guardrail(name, params)
+            await self._ensure_policy(name)
+            if not any(a.get("teams") == [team_alias] for a in await self._attachments(name)):
+                await self._call("POST", "/policies/attachments", json={"policy_name": name, "teams": [team_alias]})
 
     async def _verify_team(self, tenant_id: UUID, alias: str) -> None:
         teams = (await self._call("GET", "/team/list")).json()

@@ -808,11 +808,24 @@ Genel amaçlı yerel 14B model (`llm:strong`, politika istemi): yakalama %90 (69
 öldürecek kampanya"), cevaptaki "bu söz bir hakarettir" yanlış alarm. Gecikme p50 2,3 sn / p95 3,4 sn (Mac,
 soğuk başlangıçta 11–39 sn) — her istekte kabul edilemez. Sonuç: anlam gerektiği doğrulandı; doğru araç bu
 iş için eğitilmiş küçük model, ve gizli talimat saldırısı ayrı ölçülmeli (en zayıf ve en riskli alan).
+Qwen3Guard-Gen-0.6B (resmî ağırlık, Ollama'ya içe aktarıldı; istem resmî şablonla, jinja2'ye karşı birebir
+doğrulandı): yakalama %60, sıradan metinde yanlış alarm %8, tuzakta %17, kaçan engel %73, p50 215 ms (Mac).
+İngilizce 7/7, nefret %87, ayrımcılık %89, özel nitelikli %86 — ama **Türkçe küfür %20, hakaret %28**, alıntı
+1/7; kategori eşlemesi kaba ("Unethical Acts" hakareti de nefreti de kapsıyor, kategori doğruluğu %59).
+Sonuç: 0.6B Türkçede kabul ölçütünün çok altında; 4B/8B ve Türkçe ince ayar GPU sunucusunda ölçülecek.
 
 **Karar taslağı.**
 1. **Üç katman.**
-   - *Desen + sağlama* (ADR-019, kalır): biçimi belli veri; her istekte, gecikmesiz, denetlenebilir. TCKN
-     sağlaması ve IBAN mod-97 eklenir (LiteLLM özel kod koruyucusu) — 11 haneli rastgele sayılar maskelenmez.
+   - *Desen + sağlama* (ADR-019, kalır): biçimi belli veri; her istekte, gecikmesiz, denetlenebilir.
+     **Uygulandı (2026-10-05):** TCKN algoritması ve IBAN mod-97, kurum başına LiteLLM `custom_code`
+     koruyucusu `hisar-<kurum>-sagla` (RestrictedPython kum havuzu; kodu biz üretiriz, kurum yalnızca eylemi
+     seçer). Paket desende `checksum:` alanı; o desen içerik filtresinden çıkar. Ayrı politika + ayrı takım
+     bağı: LiteLLM'de yayındaki politika değiştirilemiyor (yalnızca taslak sürüm). Önizleme aynı algoritma;
+     üretilen kod testte yerleşikleri kısıtlı ortamda çalıştırılıp önizlemeyle karşılaştırılır (kum
+     havuzunda `sum` yok — canlı denemede yakalandı). Bulgu: `custom_code` istekte engelleyince 400 değil
+     200 + sentetik cevap döner (akışta `finish_reason` "stop"a dönüşür); gerekçe "Content blocked: TCKN"
+     yazılır, agent-service bunu yanıt başlamadan 400 `content_blocked`'a çevirir. Var olan kurumlar bir
+     sonraki kaydetmede yeni düzene geçer; o zamana kadar TCKN/IBAN sağlamasız desenle maskelenir.
    - *Küçük koruma modeli* (yeni): küfür/hakaret, nefret, ayrımcılık, tehdit, kendine zarar, talimat
      saldırısı, özel nitelikli veri. Kendi GPU'muzda vLLM, LiteLLM'de `guard` takma adı (kural 3); veri
      binadan çıkmaz. Adaylar: Qwen3Guard-Gen 0.6B/4B (Apache 2.0, çok dilli, akış sürümü var), Llama Guard 3

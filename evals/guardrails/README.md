@@ -7,10 +7,18 @@ katmanlarını aynı Türkçe setle karşılaştırır. Rapor: `evals/reports/<t
 |---|---|
 | `kelime` | Bugün kurumun yazabildiği kelime kuralları (`keywords.yaml`), ürünle aynı eşleştirme |
 | `llm:<takma ad>` | Genel amaçlı model + politika istemi (ör. `llm:strong`) |
-| `qwen3guard:<takma ad>` | Qwen3Guard-Gen; LiteLLM'de takma adla sunulmalı (ör. `guard`) |
+| `qwen3guard:<takma ad>` | Qwen3Guard-Gen; şablonu sunucu uygular (vLLM) |
+| `qwen3guard-ham:<takma ad>` | Aynı model, istemi betik kurar (Ollama içe aktarımı; yerelde `guard`) |
 | `llamaguard:<takma ad>` | Llama Guard 3 |
 
-Koruma modelinin çıktı biçimi ve kategori eşlemesi `run_eval.py`'de; model kurulunca ilk koşuda doğrulanır.
+Koruma modelinin çıktı biçimi ve kategori eşlemesi `run_eval.py`'de.
+
+**Yerelde Qwen3Guard** (Ollama kütüphanesinde resmî kopya yok; topluluk yüklemeleri kullanılmaz):
+`Qwen/Qwen3Guard-Gen-0.6B` dosyaları Hugging Face'ten indirilir (Apache-2.0, ~1,5 GB), klasörde
+`Modelfile` → `FROM .`, `TEMPLATE """{{ .Prompt }}"""`, `PARAMETER temperature 0`, `PARAMETER stop <|im_end|>`;
+`ollama create qwen3guard-gen:0.6b -f Modelfile`. LiteLLM `guard` takma adı (config.ollama.yaml). Şablon düz
+geçiş olduğundan istemi betik kurar: `qwen3guard_template.json` resmî `chat_template`'ten çıkarıldı;
+`qwen3guard_prompt` jinja2 ile birebir aynı çıktıyı verdiği doğrulandı (dört konuşma biçimi).
 
 **Set** (`cases.yaml`, 124 vaka): sıradan İK/ERP soruları, **tuzaklar** (götürü usul, sikke, "önceki talimatı
 iptal eden genelge", hakareti düzenleyen yönetmelik maddesi), küfür (yazımı bozulmuş dahil), küfürsüz hakaret,

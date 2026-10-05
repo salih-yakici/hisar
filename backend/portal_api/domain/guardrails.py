@@ -1,4 +1,5 @@
 """Koruma kuralları (docs/03 › Koruma kuralları, ADR-019): KVKK paketi + kurumun kendi kuralları.
+Sağlamalı desenler (TCKN, IBAN) ayrı bir `custom_code` koruyucusunda: sağlaması tutmayan sayı maskelenmez.
 
 Uygulama LiteLLM içerik filtresinde (kiracı takımına bağlı politika). Bu modül saftır: ayarları
 doğrular, LiteLLM parametrelerine çevirir ve "metni dene" önizlemesini LiteLLM'in kullandığı
@@ -15,6 +16,7 @@ from hisar_core.errors import AppError
 
 Action = Literal["MASK", "BLOCK"]
 RuleKind = Literal["kelime", "kalip"]
+Checksum = Literal["tckn", "iban"]
 ACTIONS = ("MASK", "BLOCK")
 # LiteLLM 1.103'ün varsayılan etiketleri: içerik filtresi başlatıcısı `pattern_redaction_format` ve
 # `keyword_redaction_tag` ayarlarını sınıfa geçirmiyor (ölçüldü, 2026-10-04). Önizleme gerçeğiyle aynı olsun
@@ -38,6 +40,7 @@ class Entity:
     default_action: Action
     examples_match: tuple[str, ...] = ()
     examples_no_match: tuple[str, ...] = ()
+    checksum: Checksum | None = None     # varsa sağlaması tutmayan eşleşme maskelenmez (sagla koruyucusu)
 
 
 @dataclass(frozen=True)
@@ -159,10 +162,12 @@ def litellm_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
         return None
     patterns = [{"pattern_type": "regex", "name": e.label, "pattern": e.pattern,
                  "action": settings.entities[e.slug].action}
-                for e in pack.entities if settings.entities.get(e.slug, EntityRule(False, "MASK")).enabled]
+                for e in _enabled(settings, pack) if e.checksum is None]
     patterns += [{"pattern_type": "regex", "name": pattern_name(c.label), "pattern": template_regex(c.value),
                   "action": c.action} for c in settings.custom if c.kind == "kalip"]
     words = [{"keyword": c.value.lower(), "action": c.action} for c in settings.custom if c.kind == "kelime"]
+    if not patterns and not words:
+        return None
     return {
         "guardrail": "litellm_content_filter",
         "mode": ["pre_call", "post_call"] if settings.scan_output else ["pre_call"],
@@ -172,6 +177,126 @@ def litellm_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
         "skip_system_message_in_guardrail": True,  # asistan talimatı kurumun kendi metni
         "skip_tool_message_in_guardrail": not settings.scan_documents,
     }
+
+
+def _enabled(settings: GuardrailSettings, pack: Pack) -> list[Entity]:
+    return [e for e in pack.entities if settings.entities.get(e.slug, EntityRule(False, "MASK")).enabled]
+
+
+def tckn_valid(digits: str) -> bool:
+    """T.C. kimlik no algoritması: 10. hane tek/çift hane toplamlarından, 11. hane ilk onun toplamından."""
+    d = [int(c) for c in digits]
+    if len(d) != 11 or d[0] == 0:
+        return False
+    if ((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10 != d[9]:
+        return False
+    return sum(d[:10]) % 10 == d[10]
+
+
+_IBAN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def iban_valid(iban: str) -> bool:
+    """ISO 13616 mod-97: ilk dört karakter sona, harf → 10..35, kalan 1 olmalı (parça parça, büyük sayı yok)."""
+    s = iban.replace(" ", "").upper()
+    if len(s) < 5 or any(c not in _IBAN_ALPHABET for c in s):
+        return False
+    n = 0
+    for c in s[4:] + s[:4]:
+        v = _IBAN_ALPHABET.index(c)
+        n = (n * 100 + v) % 97 if v > 9 else (n * 10 + v) % 97
+    return n == 1
+
+
+CHECKS = {"tckn": tckn_valid, "iban": iban_valid}
+
+# LiteLLM `custom_code` koruyucusunun gövdesi (RestrictedPython; import yok, yalnızca LiteLLM ilkelleri; `sum`, `any`
+# gibi yerleşikler yok — canlı denendi).
+# Sağlama fonksiyonları yukarıdakilerin aynısı; eşitliği test eder (test_checksum_code_matches_preview).
+# Değer ileti/kayda yazılmaz, yalnızca etiket.
+_CHECKSUM_CODE = """ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+RULES = __RULES__
+
+
+def tckn_valid(digits):
+    d = [int(c) for c in digits]
+    if len(d) != 11 or d[0] == 0:
+        return False
+    if ((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10 != d[9]:
+        return False
+    total = 0
+    for x in d[:10]:
+        total = total + x
+    return total % 10 == d[10]
+
+
+def iban_valid(iban):
+    s = iban.replace(" ", "").upper()
+    if len(s) < 5:
+        return False
+    for c in s:
+        if c not in ALPHABET:
+            return False
+    n = 0
+    for c in s[4:] + s[:4]:
+        v = ALPHABET.index(c)
+        if v > 9:
+            n = (n * 100 + v) % 97
+        else:
+            n = (n * 10 + v) % 97
+    return n == 1
+
+
+def valid(kind, value):
+    if kind == "tckn":
+        return tckn_valid(value)
+    return iban_valid(value)
+
+
+def apply_guardrail(inputs, request_data, input_type):
+    texts = []
+    changed = False
+    for text in inputs["texts"]:
+        for rule in RULES:
+            for found in regex_find_all(text, rule[1], 2):
+                if valid(rule[2], found):
+                    if rule[3] == "BLOCK":
+                        return block("Content blocked: " + rule[0])
+                    text = text.replace(found, "[" + rule[0] + "_REDACTED]")
+                    changed = True
+        texts.append(text)
+    if changed:
+        return modify(texts=texts)
+    return allow()
+"""
+
+
+def checksum_rules(settings: GuardrailSettings, pack: Pack) -> list[tuple[str, str, str, Action]]:
+    if not settings.is_active():
+        return []
+    return [(e.label, e.pattern, e.checksum, settings.entities[e.slug].action)
+            for e in _enabled(settings, pack) if e.checksum is not None]
+
+
+def checksum_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
+    """Sağlamalı desenler (TCKN, IBAN) için `custom_code` koruyucusu; kod bizim, kurum yalnızca eylemi seçer.
+    İçerik filtresinden önce çalışır gibi düşünülmez: ikisi ayrı şeyi maskeler."""
+    rules = checksum_rules(settings, pack)
+    if not rules:
+        return None
+    return {
+        "guardrail": "custom_code",
+        "mode": ["pre_call", "post_call"] if settings.scan_output else ["pre_call"],
+        "default_on": False,
+        "custom_code": _CHECKSUM_CODE.replace("__RULES__", repr([list(r) for r in rules])),
+        "skip_system_message_in_guardrail": True,
+        "skip_tool_message_in_guardrail": not settings.scan_documents,
+    }
+
+
+def litellm_guardrails(settings: GuardrailSettings, pack: Pack) -> dict[str, dict | None]:
+    """Kurumun koruyucuları ad ekine göre: "" içerik filtresi, "-sagla" sağlama. None → bağ kaldırılır."""
+    return {"": litellm_params(settings, pack), "-sagla": checksum_params(settings, pack)}
 
 
 @dataclass(frozen=True)
@@ -193,10 +318,20 @@ def preview(settings: GuardrailSettings, pack: Pack, text: str) -> Preview:
     BLOCK eşleşmesi metni değiştirmez, ilk engelleyen kural döner. Kapalıysa metin aynen."""
     if len(text) > PREVIEW_MAX:
         raise AppError("validation_error", 422, f"Metin en fazla {PREVIEW_MAX} karakter")
+    findings: list[Finding] = []
+    for label, pattern, kind, act in checksum_rules(settings, pack):
+        regex = re.compile(pattern, re.IGNORECASE)
+        found = [m for m in regex.findall(text) if CHECKS[kind](m)]
+        if not found:
+            continue
+        if act == "BLOCK":
+            return Preview(text, label, (*findings, Finding(label, len(found), "BLOCK")))
+        for m in found:
+            text = text.replace(m, LABEL_FORMAT.format(pattern_name=label))
+        findings.append(Finding(label, len(found), "MASK"))
     params = litellm_params(settings, pack)
     if params is None:
-        return Preview(text, None, ())
-    findings: list[Finding] = []
+        return Preview(text, None, tuple(findings))
     for p in params["patterns"] or ():
         regex = re.compile(p["pattern"], re.IGNORECASE)
         count = len(regex.findall(text))

@@ -64,7 +64,9 @@ class LiteLLMGateway:
     async def complete(self, caller: CallerKey, body: dict) -> dict:
         r = await _send(self._client, self._chat_request(caller, body))
         _raise_for_status(r)
-        return r.json()
+        data = r.json()
+        _raise_if_synthetic_block(data)
+        return data
 
     async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
         r = await _send(self._client, self._chat_request(caller, body), stream=True)
@@ -72,7 +74,7 @@ class LiteLLMGateway:
             await r.aread()
             await r.aclose()
             _raise_for_status(r)
-        return _relay(r)
+        return await _relay_checked(r)
 
     async def stream_chat(self, caller: CallerKey, body: dict) -> AsyncIterator[dict]:
         """Model akışı ayrıştırılmış parçalar olarak (ajan döngüsü metni yazıldıkça iletir)."""
@@ -106,9 +108,84 @@ def _raise_for_status(r: httpx.Response) -> None:
     raise AppError("gateway_rejected", r.status_code, "İstek model geçidi tarafından reddedildi")
 
 
-async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
+def _block_error(label: str) -> AppError:
+    suffix = f" ({label})" if label else ""
+    return AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}")
+
+
+# Sağlama koruyucusu (ADR-025 › 1, `custom_code`) istek tarafında engelleyince LiteLLM hata değil 200 + sentetik
+# cevap döner; içerik gerekçedir. Gerekçeyi içerik filtresiyle aynı biçimde yazarız ("Content blocked: TCKN") ve
+# burada 400 content_blocked'a çeviririz — müşteri iki koruyucuda aynı hatayı görür. Ölçüldü (LiteLLM 1.103):
+# tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
+# TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
+_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})")
+
+
+def _raise_if_synthetic_block(data: dict) -> None:
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not choices or not isinstance(choices[0], dict) or choices[0].get("finish_reason") != "content_filter":
+        return
+    message = choices[0].get("message") or choices[0].get("delta") or {}
+    m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
+    raise _block_error(m.group(1) if m else "")
+
+
+async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
+    """Sentetik engel akışı (tek içerik olayı "Content blocked: X", ardından bitiş) istemciye yanıt başlamadan
+    400'e çevrilir. İçerik taşıyan ilk olay işarete uymuyorsa okunan aynen iletilir;
+    gerçek akışta bu yalnızca ilk metin parçasını bekletir."""
+    raw = r.aiter_raw()
+    head, events, marked = b"", 0, False
     try:
-        async for chunk in r.aiter_raw():
+        while True:
+            try:
+                head += await anext(raw)
+            except StopAsyncIteration:
+                break
+            done, events, marked, finish = _scan(head, events, marked)
+            if finish and marked:
+                raise _block_error(marked if isinstance(marked, str) else "")
+            if done:
+                break
+    except BaseException:
+        await r.aclose()
+        raise
+    return _relay(head, raw, r)
+
+
+def _scan(head: bytes, seen: int, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
+    """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
+    complete = head.split(b"\n\n")[:-1]
+    finish = None
+    for event in complete[seen:]:
+        seen += 1
+        data = event.strip()
+        if not data.startswith(b"data:"):
+            continue
+        data = data[5:].strip()
+        if data == b"[DONE]":
+            return True, seen, marked, finish
+        try:
+            choice = (json.loads(data).get("choices") or [{}])[0]
+        except (ValueError, AttributeError, IndexError):
+            return True, seen, marked, finish
+        content = str((choice.get("delta") or {}).get("content") or "")
+        finish = choice.get("finish_reason")
+        if content:
+            m = None if marked else _SYNTHETIC.fullmatch(content)
+            if not m:
+                return True, seen, False, None                     # gerçek cevap: bekletme bitti
+            marked = m.group(1)
+        if finish:
+            return True, seen, marked, finish
+    return False, seen, marked, finish
+
+
+async def _relay(head: bytes, rest: AsyncIterator[bytes], r: httpx.Response) -> AsyncIterator[bytes]:
+    try:
+        if head:
+            yield head
+        async for chunk in rest:
             yield chunk
     finally:
         await r.aclose()
@@ -116,7 +193,8 @@ async def _relay(r: httpx.Response) -> AsyncIterator[bytes]:
 
 async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
-    buffer = b""
+    # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
+    buffer, marked, first, held = b"", None, True, []
     async for raw in stream:
         buffer += raw
         while b"\n" in buffer:
@@ -136,6 +214,19 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
                 if message.startswith("Content blocked"):
                     raise AppError("content_blocked", 400, "İleti kurumun koruma kuralına takıldı")
                 raise AppError("gateway_rejected", 502, "Model akışı yarıda kesildi")
+            choice = ((chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}) or {}
+            content = str((choice.get("delta") or {}).get("content") or "")
+            if content:
+                m = _SYNTHETIC.fullmatch(content) if first else None
+                marked, first = (m.group(1) if m else None), False
+            if choice.get("finish_reason") and marked is not None:
+                raise _block_error(marked)
+            if marked is not None:
+                held.append(chunk)
+                continue
+            for h in held:
+                yield h
+            held.clear()
             yield chunk
 
 

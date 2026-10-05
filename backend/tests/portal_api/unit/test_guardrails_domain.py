@@ -7,8 +7,9 @@ import pytest
 
 from hisar_core.errors import AppError
 from portal_api.adapters.guardrail_pack import load_pack
-from portal_api.domain.guardrails import (CustomRule, EntityRule, GuardrailSettings, litellm_params, pattern_name,
-                                          preview, template_regex)
+from portal_api.domain.guardrails import (CustomRule, EntityRule, GuardrailSettings, checksum_params, iban_valid,
+                                          litellm_guardrails, litellm_params, pattern_name, preview, tckn_valid,
+                                          template_regex)
 
 PACK = load_pack(Path(__file__).resolve().parents[4] / "catalog" / "guardrails" / "kvkk.yaml")
 
@@ -105,12 +106,13 @@ def test_with_pack_fills_new_entities_with_defaults():
 
 def test_litellm_params():
     settings = GuardrailSettings(enabled=True, scan_output=True, scan_documents=False, entities={
-        e.slug: EntityRule(e.slug == "iban", "BLOCK") for e in PACK.entities},
+        e.slug: EntityRule(e.slug in ("iban", "eposta"), "BLOCK") for e in PACK.entities},
         custom=(CustomRule("kelime", "Gizli", "Proje Kartal", "MASK"),)).validated(PACK, 30)
     params = litellm_params(settings, PACK)
     assert params["guardrail"] == "litellm_content_filter" and params["default_on"] is False
     assert params["mode"] == ["pre_call", "post_call"]
-    assert params["patterns"] == [{"pattern_type": "regex", "name": "IBAN", "pattern": PACK.entity("iban").pattern,
+    # IBAN sağlamalı: içerik filtresinde değil, ayrı koruyucuda
+    assert params["patterns"] == [{"pattern_type": "regex", "name": "EPOSTA", "pattern": PACK.entity("eposta").pattern,
                                    "action": "BLOCK"}]
     assert params["blocked_words"] == [{"keyword": "proje kartal", "action": "MASK"}]
     assert "pattern_redaction_format" not in params                               # LiteLLM yok sayıyor (ölçüldü)
@@ -128,3 +130,55 @@ def test_settings_round_trip():
     s = GuardrailSettings(enabled=True, scan_output=True, entities={"tckn": EntityRule(True, "BLOCK")},
                           custom=(CustomRule("kalip", "Kod", "AB-##", "MASK"),))
     assert GuardrailSettings.from_dict(s.to_dict()) == s
+
+
+def test_checksums():
+    assert tckn_valid("10000000146") and tckn_valid("12345678950")
+    assert not tckn_valid("12345678902") and not tckn_valid("02345678950") and not tckn_valid("1234567895")
+    assert iban_valid("TR33 0006 1005 1978 6457 8413 26") and iban_valid("tr330006100519786457841326")
+    assert iban_valid("DE89370400440532013000")
+    assert not iban_valid("TR33 0006 1005 1978 6457 8413 27") and not iban_valid("TR33-0006") and not iban_valid("TR")
+
+
+def test_checksum_guardrail_params():
+    only_tckn = _only("tckn", "BLOCK")
+    guards = litellm_guardrails(only_tckn, PACK)
+    assert guards[""] is None                                                       # içerik filtresinde iş yok
+    params = guards["-sagla"]
+    assert params["guardrail"] == "custom_code" and params["default_on"] is False and params["mode"] == ["pre_call"]
+    assert params["skip_system_message_in_guardrail"] is True and params["skip_tool_message_in_guardrail"] is False
+    assert "['TCKN', " in params["custom_code"] and "'BLOCK']" in params["custom_code"]
+    assert checksum_params(_only("eposta"), PACK) is None
+    assert checksum_params(GuardrailSettings(entities=only_tckn.entities), PACK) is None   # kurallar kapalı
+
+
+def _run_custom_code(code: str, texts: list[str]) -> dict:
+    """LiteLLM ilkellerinin en küçük karşılığıyla üretilen kodu çalıştırır (canlı kum havuzu ayrıca denendi)."""
+    env = {
+        "__builtins__": {"int": int, "len": len},                                   # kum havuzunda sum/any yok
+        "regex_find_all": lambda text, pattern, flags=0: re.findall(pattern, text, flags),
+        "allow": lambda: {"action": "allow"},
+        "block": lambda reason: {"action": "block", "reason": reason},
+        "modify": lambda texts: {"action": "modify", "texts": texts},
+    }
+    exec(compile(code, "custom_code", "exec"), env)  # noqa: S102 — kendi ürettiğimiz kod
+    return env["apply_guardrail"]({"texts": texts}, {}, "request")
+
+
+@pytest.mark.parametrize("text", [
+    "TCKN 10000000146 ve müşteri no 12345678902",
+    "IBAN TR33 0006 1005 1978 6457 8413 26, eski hesap TR33 0006 1005 1978 6457 8413 27",
+    "tr330006100519786457841326 ile 12345678950 aynı kişinin",
+    "Hiçbiri yok: 2.500.000 TL, sipariş 1234567895",
+])
+def test_checksum_code_matches_preview(text):
+    on = GuardrailSettings(enabled=True, entities={e.slug: EntityRule(e.slug in ("tckn", "iban"), "MASK")
+                                                   for e in PACK.entities})
+    result = _run_custom_code(checksum_params(on, PACK)["custom_code"], [text])
+    expected = preview(on, PACK, text).text
+    assert (result["texts"][0] if result["action"] == "modify" else text) == expected
+    assert "12345678902" in expected or "12345678902" not in text                   # sağlaması tutmayan kalır
+    block = GuardrailSettings(enabled=True, entities={e.slug: EntityRule(e.slug == "tckn", "BLOCK")
+                                                      for e in PACK.entities})
+    blocked = _run_custom_code(checksum_params(block, PACK)["custom_code"], [text])
+    assert (blocked["action"] == "block") == (preview(block, PACK, text).blocked_by == "TCKN")

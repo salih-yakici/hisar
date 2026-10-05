@@ -21,9 +21,12 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
 
   // Metni dene: formdaki (kaydedilmemiş) ayarlarla
   const sample = page.getByLabel("Örnek metin")
-  await sample.fill("Proje Kartal için TC 10000000146, tel 0532 123 45 67")
+  await sample.fill("Proje Kartal için TC 10000000146, tel 0532 123 45 67, müşteri no 12345678902")
   const output = page.getByRole("complementary", { name: "Metni dene" })
-  await expect(output).toContainText("[KEYWORD_REDACTED] için TC [TCKN_REDACTED], tel [TELEFON_REDACTED]")
+  // Sağlaması tutmayan 11 haneli numara (müşteri no) maskelenmez (ADR-025 › 1)
+  await expect(output).toContainText(
+    "[KEYWORD_REDACTED] için TC [TCKN_REDACTED], tel [TELEFON_REDACTED], müşteri no 12345678902"
+  )
   await expectNoHorizontalScroll(page)
   await snap(page, info, "70-koruma")
 

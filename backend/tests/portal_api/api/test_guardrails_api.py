@@ -31,11 +31,14 @@ async def test_save_applies_to_tenant_team_then_persists(client, idp, world, gua
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["applied_at"] and body["custom"][0]["value"] == "Proje Kartal"            # boşluk sadeleşti
-    alias, params = guardrail_gw.applied[t.id]
+    alias, guards = guardrail_gw.applied[t.id]
     assert alias == "acme"                                                                # takım adı = kurum kısa adı
+    params = guards[""]
     names = [p["name"] for p in params["patterns"]]
-    assert names[:2] == ["TCKN", "VKN"] and "PLAKA" in names and names[-1] == "PROJE_KODU"
-    assert {p["action"] for p in params["patterns"] if p["name"] == "TCKN"} == {"BLOCK"}
+    assert names[0] == "VKN" and "PLAKA" in names and names[-1] == "PROJE_KODU"
+    assert "TCKN" not in names and "IBAN" not in names                                    # sağlamalı: ayrı koruyucu
+    assert guards["-sagla"]["guardrail"] == "custom_code" and "'TCKN', " in guards["-sagla"]["custom_code"]
+    assert "'BLOCK']" in guards["-sagla"]["custom_code"]
     assert params["blocked_words"] == [{"keyword": "proje kartal", "action": "MASK"}]
     assert (await client.get("/guardrails")).json()["entities"][0]["action"] == "BLOCK"   # kalıcı
     action, detail = next((a, d) for tid, a, _, d in world.audit if tid == t.id and a == "guardrails.updated")
@@ -46,7 +49,7 @@ async def test_disable_detaches(client, idp, world, guardrail_gw):
     t = await _setup(client, idp, world)
     await client.put("/guardrails", json=_body(), headers=CSRF)
     r = await client.put("/guardrails", json=_body(enabled=False), headers=CSRF)
-    assert r.status_code == 200 and guardrail_gw.applied[t.id] == ("acme", None)
+    assert r.status_code == 200 and guardrail_gw.applied[t.id] == ("acme", {"": None, "-sagla": None})
     assert r.json()["custom"]                                                             # kurallar saklanır
 
 

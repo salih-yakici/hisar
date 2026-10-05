@@ -45,6 +45,14 @@ class _SSEStream(httpx.AsyncByteStream):
             yield event + b"\n\n"
 
 
+class _Bytes(httpx.AsyncByteStream):
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+
+    async def __aiter__(self):
+        yield self._data
+
+
 class FakeLiteLLM:
     """Gelen her isteği (yol, anahtar) olarak kaydeder."""
 
@@ -70,6 +78,16 @@ class FakeLiteLLM:
                 kind = {"pattern": "tckn"} if "10000000146" in text else {}
                 return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
                                                            "provider_specific_fields": kind}})
+            if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
+                synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
+                                          "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
+                if body.get("stream"):                   # LiteLLM'in gerçek biçimi: içerik ve bitiş ayrı olaylarda
+                    events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "Content blocked: IBAN"},
+                                            "finish_reason": None}]},
+                              {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]          # akışta "stop" (ölçüldü)
+                    body_bytes = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + b"data: [DONE]\n\n"
+                    return httpx.Response(200, stream=_Bytes(body_bytes), headers={"content-type": "text/event-stream"})
+                return httpx.Response(200, json=synthetic)
             if body["model"] not in ("strong", "medium"):
                 return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
             if body.get("stream"):
@@ -188,7 +206,8 @@ async def test_unknown_model_rejected(client):
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("content,message", [
     ("TC kimlik numaram 10000000146", "İleti kurumun koruma kuralına takıldı (TCKN)"),
-    ("gizli proje ne zaman?", "İleti kurumun koruma kuralına takıldı")])     # kelime yanıta yazılmaz
+    ("gizli proje ne zaman?", "İleti kurumun koruma kuralına takıldı"),      # kelime yanıta yazılmaz
+    ("IBAN'ım TR330006100519786457841326", "İleti kurumun koruma kuralına takıldı (IBAN)")])  # sentetik engel
 async def test_guardrail_block_is_content_blocked(client, stream, content, message):
     body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
     r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})

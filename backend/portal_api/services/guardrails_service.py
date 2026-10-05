@@ -7,7 +7,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.guardrails import GuardrailSettings, Pack, Preview, litellm_params, preview
+from portal_api.domain.guardrails import GuardrailSettings, Pack, Preview, litellm_guardrails, preview
 from portal_api.ports import GuardrailGateway, TenantScope
 
 
@@ -45,7 +45,7 @@ class GuardrailsService:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
             if team is None:
                 raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
-            await self._gateway.apply(actor.tenant_id, tenant.slug, litellm_params(settings, self._pack))
+            await self._gateway.apply(actor.tenant_id, tenant.slug, litellm_guardrails(settings, self._pack))
             applied_at = await uow.guardrails.save(settings, self._pack.version, user_id)
             # Kural değerleri (gizli proje adı olabilir) denetim kaydına yazılmaz; yalnızca sayılar
             await uow.audit.append("guardrails.updated", actor_type="user", user_id=user_id, detail={

@@ -39,7 +39,7 @@
 |  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · ✅ 1.10.5 playground (2026-10-04) · ✅ 1.10.6 KVKK koruma kuralları (2026-10-04, ADR-019) · ✅ 1.10.7 gömme: iframe / SDK (2026-10-04, ADR-020) · ✅ 1.10.8 MCP marketplace + bağlantılar (2026-10-04, ADR-021) · ✅ 1.10.9 landing page (2026-10-05) · ✅ 1.10a Kullanım analitiği (1.10.2) · 1.10b Bütçe ve limitler · ✅ 1.10c Güvenlik filtreleri (KVKK, 1.10.6) · ✅ 1.10d MCP bağlantıları (1.10.8) | |
 
 | 1.11 | Asistan değerlendirmesi: müşterinin altın seti (ADR-024) | ✅ 1.11.1 set yönetimi + Excel/CSV · ✅ 1.11.2 arka planda koşu (yargıç + kesin kontroller, kurtarma) · ✅ 1.11.3 rapor ve önceki koşuyla karşılaştırma (2026-10-05) · ✅ 1.11.4 dokümandan soru önerisi (2026-10-05) |
-| 1.12 | Anlamsal koruma katmanı (ADR-025 taslağı) | ✅ 1.12.1 Türkçe ölçüm seti + kelime/genel model tabanı (2026-10-05) · 1.12.2 TCKN/IBAN sağlaması · 1.12.3 koruma modeli seçimi (GPU ile, 1.9) · 1.12.4 LiteLLM koruyucusu + eylem politikası + işaret kaydı |
+| 1.12 | Anlamsal koruma katmanı (ADR-025 taslağı) | ✅ 1.12.1 Türkçe ölçüm seti + kelime/genel model tabanı (2026-10-05) · ✅ 1.12.2 TCKN/IBAN sağlaması (2026-10-05) · 1.12.3 koruma modeli seçimi (GPU ile, 1.9; Qwen3Guard-0.6B yerelde ölçüldü, Türkçede yetersiz) · 1.12.4 LiteLLM koruyucusu + eylem politikası + işaret kaydı |
 
 Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 

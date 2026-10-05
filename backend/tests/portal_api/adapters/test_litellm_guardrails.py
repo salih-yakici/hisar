@@ -43,7 +43,7 @@ def _gw(fake):
 
 async def test_first_apply_creates_guardrail_policy_and_team_attachment():
     fake = FakeLiteLLM()
-    await _gw(fake).apply(T, "acme", PARAMS)
+    await _gw(fake).apply(T, "acme", {"": PARAMS})
     assert fake.writes == [
         ("POST", "/guardrails", {"guardrail": {"guardrail_name": NAME, "litellm_params": PARAMS, "guardrail_info": {}}}),
         ("POST", "/policies", {"policy_name": NAME, "guardrails_add": [NAME],
@@ -57,14 +57,14 @@ async def test_reapply_updates_in_place_without_duplicates():
                                    {"guardrail_id": "g-2", "guardrail_name": "baskasi"}],
                        policies=[{"policy_name": NAME}],
                        attachments=[{"attachment_id": "a-1", "policy_name": NAME, "teams": ["acme"]}])
-    await _gw(fake).apply(T, "acme", PARAMS)
+    await _gw(fake).apply(T, "acme", {"": PARAMS})
     assert [(m, p) for m, p, _ in fake.writes] == [("PUT", "/guardrails/g-1")]
 
 
 async def test_none_params_detach_only_this_tenants_policy():
     fake = FakeLiteLLM(attachments=[{"attachment_id": "a-1", "policy_name": NAME, "teams": ["acme"]},
                                     {"attachment_id": "a-2", "policy_name": "hisar-baska", "teams": ["rakip"]}])
-    await _gw(fake).apply(T, "acme", None)
+    await _gw(fake).apply(T, "acme", {"": None})
     assert fake.writes == [("DELETE", "/policies/attachments/a-1", None)]
 
 
@@ -77,7 +77,7 @@ async def test_none_params_detach_only_this_tenants_policy():
 async def test_team_alias_must_be_unique_and_ours(teams):
     fake = FakeLiteLLM(teams=teams)
     with pytest.raises(AppError) as e:
-        await _gw(fake).apply(T, "acme", PARAMS)
+        await _gw(fake).apply(T, "acme", {"": PARAMS})
     assert e.value.code == "guardrail_conflict" and fake.writes == []
 
 
@@ -85,5 +85,20 @@ async def test_gateway_error_is_unavailable():
     fake = FakeLiteLLM()
     fake.fail = True
     with pytest.raises(AppError) as e:
-        await _gw(fake).apply(T, "acme", PARAMS)
+        await _gw(fake).apply(T, "acme", {"": PARAMS})
     assert (e.value.code, e.value.status) == ("guardrail_unavailable", 502)
+
+
+async def test_each_guardrail_gets_own_policy_and_attachment():
+    fake = FakeLiteLLM(policies=[{"policy_name": NAME}],
+                       attachments=[{"attachment_id": "a-1", "policy_name": NAME, "teams": ["acme"]}])
+    code = {"guardrail": "custom_code", "custom_code": "def apply_guardrail(i, r, t): return allow()"}
+    await _gw(fake).apply(T, "acme", {"": None, "-sagla": code})
+    assert fake.writes == [
+        ("DELETE", "/policies/attachments/a-1", None),                                   # içerik filtresi kapandı
+        ("POST", "/guardrails", {"guardrail": {"guardrail_name": NAME + "-sagla", "litellm_params": code,
+                                               "guardrail_info": {}}}),
+        ("POST", "/policies", {"policy_name": NAME + "-sagla", "guardrails_add": [NAME + "-sagla"],
+                               "description": "Hisar kurum koruma kuralları (ADR-019)"}),
+        ("POST", "/policies/attachments", {"policy_name": NAME + "-sagla", "teams": ["acme"]}),
+    ]

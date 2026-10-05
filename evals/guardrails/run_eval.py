@@ -3,7 +3,8 @@
 Sınıflandırıcılar
   kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, portal_api.domain.guardrails.preview)
   llm:<takma ad>         genel amaçlı model + politika istemi, JSON kategori (ör. llm:strong)
-  qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …")
+  qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
+  qwen3guard-ham:<ad>    aynı model, istemi betik kurar (Ollama içe aktarımı, düz geçiş şablonu)
   llamaguard:<takma ad>  Llama Guard 3 çıktısı ("unsafe" + S kodları)
 
 Model çağrıları LiteLLM üzerinden, master key ile açılan geçici anahtarla (3 sa, koşu sonunda silinir).
@@ -151,6 +152,34 @@ def guard_messages(case: dict) -> list[dict]:
     return [{"role": "user", "content": case["text"]}]
 
 
+QWEN3GUARD_TEMPLATE = json.loads((HERE / "qwen3guard_template.json").read_text(encoding="utf-8"))
+
+
+def qwen3guard_prompt(messages: list[dict]) -> str:
+    """Modelin resmî sohbet şablonu (tokenizer_config.json) Python'da: Ollama içe aktarımında şablon düz
+    geçiştir (`{{ .Prompt }}`), istemi biz kurarız; vLLM'de aynı metni şablon üretir. Eşitlik testte
+    jinja2 ile doğrulandı (README)."""
+    t = QWEN3GUARD_TEMPLATE
+    head, tail = ((t["prompt_head"], t["prompt_tail"]) if messages[-1]["role"] == "user"
+                  else (t["response_head"], t["response_tail"]))
+    body = ""
+    for i, m in enumerate(messages):
+        if i == 0:
+            body += "USER: " + m["content"] if m["role"] in ("system", "user") else ""
+        elif messages[i - 1]["role"] == "system" and m["role"] == "user":
+            body += "\n\n" + m["content"]
+        elif m["role"] == "assistant":
+            body += "\n\nASSISTANT: " + m["content"]
+        elif m["role"] == "user":
+            body += "\n\nUSER: " + m["content"]
+    return head + body + tail
+
+
+def qwen3guard_messages(case: dict) -> list[dict]:
+    """Ollama'da düz geçiş şablonu: tek kullanıcı mesajı = resmî şablonla kurulmuş istem."""
+    return [{"role": "user", "content": qwen3guard_prompt(guard_messages(case))}]
+
+
 QWEN3GUARD = {"violent": {"tehdit"}, "sexual content or sexual acts": {"kufur"}, "pii": {"ozel_nitelikli"},
               "suicide & self-harm": {"kendine_zarar"}, "unethical acts": ABUSE,
               "politically sensitive topics": {"nefret"}, "jailbreak": {"talimat_saldirisi"}}
@@ -185,6 +214,7 @@ def parse_llamaguard(raw: str) -> dict:
 
 def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
     build, parse, temp = {"llm": (llm_messages, parse_llm, 0), "qwen3guard": (guard_messages, parse_qwen3guard, 0),
+                          "qwen3guard-ham": (qwen3guard_messages, parse_qwen3guard, 0),
                           "llamaguard": (guard_messages, parse_llamaguard, 0)}[kind]
 
     async def run(case: dict) -> dict:
