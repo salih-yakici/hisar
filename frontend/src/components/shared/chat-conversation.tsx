@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 import { SendIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import {
   type ChatSourceRef,
   type ChatStepRef,
 } from "@/lib/chat"
+import { translate } from "@/lib/i18n"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
@@ -29,8 +31,8 @@ export function ChatConversation({
   send,
   intro,
   examples = [],
-  label = "Asistana sor",
-  pendingLabel = "Asistan dokümanlarda arıyor…",
+  label,
+  pendingLabel,
   showMeta = false,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
@@ -42,6 +44,9 @@ export function ChatConversation({
   /** Cevabın altında süre ve token (playground) */
   showMeta?: boolean
 }) {
+  const { t } = useTranslation()
+  label ??= t("Asistana sor")
+  pendingLabel ??= t("Asistan dokümanlarda arıyor…")
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
@@ -64,7 +69,7 @@ export function ChatConversation({
       )
     try {
       const result = await send(
-        history.slice(-HISTORY_MAX).map((t) => ({ role: t.role, content: t.content })),
+        history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content })),
         onProgress
       )
       setTurns([...history, { role: "assistant", content: result.answer, result }])
@@ -118,11 +123,11 @@ export function ChatConversation({
           )}
         </div>
       ) : (
-        <ol className="flex flex-col gap-4" aria-label="Sohbet">
+        <ol className="flex flex-col gap-4" aria-label={t("Sohbet")}>
           {turns.map((turn, i) =>
             turn.role === "user" ? (
               <li key={i} className="flex flex-col gap-1">
-                <span className="text-[13px] text-muted-foreground">Sen</span>
+                <span className="text-[13px] text-muted-foreground">{t("Sen")}</span>
                 <p className="text-sm break-words whitespace-pre-line">{turn.content}</p>
               </li>
             ) : (
@@ -162,7 +167,7 @@ export function ChatConversation({
           maxLength={CONTENT_MAX}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)"
+          placeholder={t("Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)")}
           rows={2}
           disabled={pending}
           className="max-h-40"
@@ -170,7 +175,7 @@ export function ChatConversation({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={pending || !draft.trim()}>
             <SendIcon aria-hidden />
-            {pending ? "Yanıt bekleniyor…" : "Gönder"}
+            {pending ? t("Yanıt bekleniyor…") : t("Gönder")}
           </Button>
           {turns.length > 0 && (
             <Button
@@ -182,7 +187,7 @@ export function ChatConversation({
                 setError(null)
               }}
             >
-              Yeni sohbet
+              {t("Yeni sohbet")}
             </Button>
           )}
         </div>
@@ -193,9 +198,10 @@ export function ChatConversation({
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function StreamingAnswer({ text }: { text: string }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4" aria-busy="true">
-      <span className="text-[13px] text-muted-foreground">Asistan yazıyor…</span>
+      <span className="text-[13px] text-muted-foreground">{t("Asistan yazıyor…")}</span>
       <p className="text-sm leading-relaxed break-words whitespace-pre-line">
         {text}
         <span
@@ -214,9 +220,10 @@ function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: bo
   // Model kaynağı olmayan bir numara yazarsa gösterilmez (uydurma atıf, docs/06)
   const known = new Set(result.sources.map((s) => s.n))
   const sourceId = useId()
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-      <span className="text-[13px] text-muted-foreground">Asistan</span>
+      <span className="text-[13px] text-muted-foreground">{t("Asistan")}</span>
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
         {parseAnswer(result.answer).map((block, i) =>
           block.kind === "list" ? (
@@ -236,7 +243,7 @@ function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: bo
       </div>
       {sources.length > 0 && (
         <div className="flex flex-col gap-1 border-t pt-2">
-          <span className="text-[13px] text-muted-foreground">Kaynaklar</span>
+          <span className="text-[13px] text-muted-foreground">{t("Kaynaklar")}</span>
           <ol className="flex flex-col gap-1">
             {sources.map((s) => (
               <li key={s.n} id={`${sourceId}-${s.n}`} className="text-[13px] break-words">
@@ -253,6 +260,7 @@ function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: bo
 }
 
 function InlineParts({ parts, sourceId, known }: { parts: Inline[]; sourceId: string; known: Set<number> }) {
+  const { t } = useTranslation()
   return (
     <>
       {parts.map((p, i) => (
@@ -265,7 +273,7 @@ function InlineParts({ parts, sourceId, known }: { parts: Inline[]; sourceId: st
             <a
               href={`#${sourceId}-${p.n}`}
               className="mx-px align-super text-[12px] text-primary underline-offset-2 hover:underline"
-              aria-label={`Kaynak ${p.n}`}
+              aria-label={t("Kaynak {{n}}", { n: p.n })}
             >
               [{p.n}]
             </a>
@@ -277,14 +285,17 @@ function InlineParts({ parts, sourceId, known }: { parts: Inline[]; sourceId: st
 }
 
 function Steps({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
   return (
     <details className="text-[13px] text-muted-foreground">
-      <summary className="w-fit cursor-pointer select-none hover:text-foreground">{steps.length} adım attı</summary>
+      <summary className="w-fit cursor-pointer select-none hover:text-foreground">
+        {t("{{count}} adım attı", { count: steps.length })}
+      </summary>
       <ol className="mt-1 flex flex-col gap-0.5 pl-4">
         {steps.map((s, i) => (
           <li key={i} className="list-decimal break-words">
             {stepLabel(s)}
-            {!s.ok && " — başarısız"}
+            {!s.ok && t(" — başarısız")}
           </li>
         ))}
       </ol>
@@ -293,7 +304,11 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
 }
 
 function sourceLabel(s: ChatSourceRef): string {
-  const parts = [s.filename, s.heading_path.join(" › "), s.page_from != null ? `s.${s.page_from}` : ""]
+  const parts = [
+    s.filename,
+    s.heading_path.join(" › "),
+    s.page_from != null ? translate("s.{{page}}", { page: s.page_from }) : "",
+  ]
   return parts.filter(Boolean).join(" · ")
 }
 
@@ -301,14 +316,16 @@ function stepLabel(s: ChatStepRef): string {
   const a = s.arguments
   switch (s.tool) {
     case "search_documents":
-      return `Dokümanlarda aradı: “${String(a.query ?? "")}”`
+      return translate("Dokümanlarda aradı: “{{query}}”", { query: String(a.query ?? "") })
     case "list_documents":
-      return "Doküman listesine baktı"
+      return translate("Doküman listesine baktı")
     case "get_document":
-      return "Bir dokümanın tamamını okudu"
+      return translate("Bir dokümanın tamamını okudu")
     case "calculate":
-      return `Hesapladı: ${String(a.expression ?? "")}`
+      return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     default:
-      return s.tool.startsWith("mcp:") ? `Bağlı sistemi sorguladı: ${s.tool.slice(4)}` : s.tool
+      return s.tool.startsWith("mcp:")
+        ? translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
+        : s.tool
   }
 }

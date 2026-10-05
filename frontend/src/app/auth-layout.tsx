@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 
 /** Panel dışı ekranlar (karşılama, başvuru, bekleme, ret) için sade, ortalanmış düzen. */
@@ -18,6 +19,7 @@ export function AuthLayout({
       <header className="flex h-14 items-center gap-2 border-b bg-card px-4">
         <span className="text-[15px] font-medium">Hisar</span>
         <div className="ml-auto flex items-center gap-1">
+          <LanguageSwitcher />
           <ThemeToggle />
           {headerEnd}
         </div>

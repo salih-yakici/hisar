@@ -26,6 +26,14 @@ async def test_login_sets_binding_cookie_scoped_to_callback(client):
     assert "httponly" in cookie and "path=/auth/callback" in cookie and "samesite=lax" in cookie
 
 
+async def test_login_passes_chosen_language_to_idp(client, idp):
+    await client.get("/auth/login", params={"lang": "en"})
+    assert idp.lang == "en"
+    await client.get("/auth/register")
+    assert idp.lang == "tr"
+    assert (await client.get("/auth/login", params={"lang": "de"})).status_code == 422
+
+
 @pytest.mark.parametrize(
     ("api_url", "path"),
     [("http://localhost:8100", "/auth/callback"), ("http://portal.localhost:8088/api", "/api/auth/callback"),

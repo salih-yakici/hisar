@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
@@ -23,12 +24,13 @@ import type { ApiKey } from "../types"
 export function DeleteKeyButton({ apiKey }: { apiKey: ApiKey }) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteApiKey()
+  const { t } = useTranslation()
 
   const confirm = () =>
     remove.mutate(apiKey.id, {
       onSuccess: () => {
         setOpen(false)
-        toast.success(`“${apiKey.name}” anahtarı silindi.`)
+        toast.success(t("“{{name}}” anahtarı silindi.", { name: apiKey.name }))
       },
     })
 
@@ -43,15 +45,17 @@ export function DeleteKeyButton({ apiKey }: { apiKey: ApiKey }) {
     >
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-          <span aria-hidden="true">Sil</span>
-          <span className="sr-only">{apiKey.name} anahtarını sil</span>
+          <span aria-hidden="true">{t("Sil")}</span>
+          <span className="sr-only">{t("{{name}} anahtarını sil", { name: apiKey.name })}</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>“{apiKey.name}” silinsin mi?</AlertDialogTitle>
+          <AlertDialogTitle className="break-words">
+            {t("“{{name}}” silinsin mi?", { name: apiKey.name })}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            Bu anahtarı kullanan uygulamalar hemen çalışmayı durdurur. İşlem geri alınamaz.
+            {t("Bu anahtarı kullanan uygulamalar hemen çalışmayı durdurur. İşlem geri alınamaz.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -60,10 +64,10 @@ export function DeleteKeyButton({ apiKey }: { apiKey: ApiKey }) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           {/* AlertDialogAction tıklamada kapanır; istek bitmeden kapanmasın diye düz buton */}
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? "Siliniyor…" : "Anahtarı sil"}
+            {remove.isPending ? t("Siliniyor…") : t("Anahtarı sil")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

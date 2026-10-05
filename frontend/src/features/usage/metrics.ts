@@ -1,8 +1,11 @@
-/** Kullanım sayılarının biçimi ve dönem karşılaştırması (saf, testli). */
-const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 })
-const whole = new Intl.NumberFormat("tr-TR")
+/** Kullanım sayılarının biçimi ve dönem karşılaştırması (saf, testli). Biçim seçili dilde. */
+import { numberFormat } from "@/lib/format"
+import { translate } from "@/lib/i18n"
 
-export const formatCompact = (n: number) => (Math.abs(n) < 10_000 ? whole.format(n) : compact.format(n))
+export const formatCompact = (n: number) =>
+  Math.abs(n) < 10_000
+    ? numberFormat().format(n)
+    : numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(n)
 
 /** Önceki döneme göre değişim yüzdesi; önceki 0 ise null (sonsuz artış yerine "yeni"). */
 export function percentChange(current: number, previous: number): number | null {
@@ -11,6 +14,6 @@ export function percentChange(current: number, previous: number): number | null 
 }
 
 export function formatChange(change: number | null): string {
-  if (change === null) return "yeni"
+  if (change === null) return translate("yeni")
   return `${change > 0 ? "+" : ""}${change}%`
 }

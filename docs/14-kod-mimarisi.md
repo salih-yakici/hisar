@@ -116,7 +116,8 @@ frontend/src/
     schemas.ts             zod — backend Pydantic şemasıyla hizalı
   components/ui/           shadcn üretimi; elle düzenlenmez
   components/shared/       Özellikler arası: EmptyState, ErrorState, LoadingSkeleton, DataTable, PageHeader
-  lib/                     api-client.ts, errors.ts (kod → Türkçe), format.ts (tr-TR)
+  lib/                     api-client.ts, errors.ts (kod → mesaj), format.ts (dile göre), i18n.ts
+  locales/en/              İngilizce karşılıklar (anahtar = Türkçe metin, ADR-023)
 ```
 
 1. **Özellikler birbirini import etmez.** Ortak olan `components/shared` veya `lib`'e taşınır.
@@ -129,6 +130,8 @@ frontend/src/
    `lib/api-types.gen.ts`); elle yazılmaz. Sunucu gerekmez (`backend/scripts/openapi.py`).
    `backend/tests/test_openapi_contract.py` şema eskiyse kırılır.
 6. **Tek tuş kısayolu yok** (WCAG 2.1.4); kısayollar değiştirici tuşla (`Ctrl/⌘+B`).
+7. **Görünen her metin çeviriden geçer** (ADR-023): bileşende `t("…")`, sabit listede `k("…")` + gösterirken
+   `t(x)`. Anahtar düz dize; değişken `{{ad}}`. `src/i18n-keys.test.ts` eksik ve kullanılmayan çeviriyi yakalar.
 
 Kural 1–2 ve DNA'nın "yapılmayacaklar"ı (`transition-all`, 600/700 ağırlık, büyük
 harf) `frontend/src/architecture.test.ts` ile denetlenir.

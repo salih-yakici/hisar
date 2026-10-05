@@ -12,7 +12,10 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür (docs/09 › 1.10). */
+import { k } from "@/lib/i18n"
+
+/** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür (docs/09 › 1.10).
+ * Etiketler çeviri anahtarı; gösterirken t(label). */
 export interface NavItem {
   to:
     | "/"
@@ -40,30 +43,30 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Genel",
+    label: k("Genel"),
     items: [
-      { to: "/", label: "Panel", icon: LayoutDashboardIcon, exact: true },
-      { to: "/analitik", label: "Analitik", icon: BarChart3Icon, managerOnly: true },
+      { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true },
+      { to: "/analitik", label: k("Analitik"), icon: BarChart3Icon, managerOnly: true },
     ],
   },
-  { label: "Bilgi", items: [{ to: "/koleksiyonlar", label: "Koleksiyonlar", icon: LibraryIcon }] },
+  { label: k("Bilgi"), items: [{ to: "/koleksiyonlar", label: k("Koleksiyonlar"), icon: LibraryIcon }] },
   {
-    label: "Asistanlar",
+    label: k("Asistanlar"),
     items: [
-      { to: "/asistanlar", label: "Asistanlar", icon: BotIcon },
-      { to: "/asistanlar/katalog", label: "Katalog", icon: BookOpenIcon, exact: true },
-      { to: "/playground", label: "Playground", icon: FlaskConicalIcon },
+      { to: "/asistanlar", label: k("Asistanlar"), icon: BotIcon },
+      { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
+      { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon },
     ],
   },
   {
-    label: "Entegrasyon",
+    label: k("Entegrasyon"),
     items: [
-      { to: "/mcp", label: "MCP", icon: PlugIcon, managerOnly: true },
-      { to: "/anahtarlar", label: "API anahtarları", icon: KeyRoundIcon },
+      { to: "/mcp", label: k("MCP"), icon: PlugIcon, managerOnly: true },
+      { to: "/anahtarlar", label: k("API anahtarları"), icon: KeyRoundIcon },
     ],
   },
-  { label: "Güvenlik", items: [{ to: "/koruma", label: "Koruma kuralları", icon: ShieldCheckIcon }] },
-  { label: "Kurum", items: [{ to: "/kullanicilar", label: "Kullanıcılar", icon: UsersIcon }] },
+  { label: k("Güvenlik"), items: [{ to: "/koruma", label: k("Koruma kuralları"), icon: ShieldCheckIcon }] },
+  { label: k("Kurum"), items: [{ to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon }] },
 ]
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)

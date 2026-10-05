@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { AppWindowIcon, KeyRoundIcon, ServerIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { CodeBlock } from "@/components/shared/code-block"
@@ -20,19 +21,23 @@ import type { Assistant } from "../types"
 /** "Uygulamana göm" (docs/10, ADR-020): izin + izinli adresler + sunucu ve sayfa kodu. Yalnızca owner/admin. */
 export function EmbedPanel({ assistant }: { assistant: Assistant }) {
   const q = useEmbed(assistant.id)
+  const { t } = useTranslation()
   return (
     <section aria-labelledby="gomme-baslik" className="flex flex-col gap-4 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="gomme-baslik" className="text-base font-semibold">
-          Uygulamana göm
+          {t("Uygulamana göm")}
         </h3>
         {q.data && (
-          <StatusBadge tone={q.data.enabled ? "success" : "neutral"}>{q.data.enabled ? "Açık" : "Kapalı"}</StatusBadge>
+          <StatusBadge tone={q.data.enabled ? "success" : "neutral"}>
+            {q.data.enabled ? t("Açık") : t("Kapalı")}
+          </StatusBadge>
         )}
       </div>
       <p className="text-[13px] text-muted-foreground">
-        İK, ERP gibi kendi uygulamana sohbet penceresi olarak koy. API anahtarın tarayıcıya inmez: kendi sunucun 15
-        dakikalık bir belirteç alır, pencere yalnızca izin verdiğin adreslerde açılır.
+        {t(
+          "İK, ERP gibi kendi uygulamana sohbet penceresi olarak koy. API anahtarın tarayıcıya inmez: kendi sunucun 15 dakikalık bir belirteç alır, pencere yalnızca izin verdiğin adreslerde açılır."
+        )}
       </p>
       {q.isPending ? (
         <LoadingSkeleton rows={2} />
@@ -49,6 +54,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
   const [enabled, setEnabled] = useState(data.enabled)
   const [origins, setOrigins] = useState(data.allowed_origins.join("\n"))
   const save = useSaveEmbed()
+  const { t } = useTranslation()
   const list = origins
     .split(/\s+/)
     .map((o) => o.trim())
@@ -63,7 +69,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
   async function onSave() {
     try {
       await save.mutateAsync({ id: assistant.id, body: { enabled, allowed_origins: list } })
-      toast.success(enabled ? "Gömme açıldı." : "Gömme kapatıldı.")
+      toast.success(enabled ? t("Gömme açıldı.") : t("Gömme kapatıldı."))
     } catch {
       // hata aşağıda
     }
@@ -74,17 +80,17 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
       <div className="flex flex-col gap-4 rounded-lg border bg-secondary/40 p-4">
         <label className="flex items-center justify-between gap-4">
           <span className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">Gömmeye izin ver</span>
+            <span className="text-sm font-medium">{t("Gömmeye izin ver")}</span>
             <span className="text-xs text-muted-foreground">
-              Kapatınca açık pencereler de bir sonraki soruda durur.
+              {t("Kapatınca açık pencereler de bir sonraki soruda durur.")}
             </span>
           </span>
-          <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Gömmeye izin ver" />
+          <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t("Gömmeye izin ver")} />
         </label>
         <FormField
           id="gomme-adresler"
-          label="İzinli adresler"
-          help="Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10."
+          label={t("İzinli adresler")}
+          help={t("Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10.")}
           error={save.isError ? errorMessage(save.error) : undefined}
         >
           {(aria) => (
@@ -100,12 +106,12 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
           )}
         </FormField>
         <Button type="button" className="self-start" disabled={!dirty || save.isPending} onClick={() => void onSave()}>
-          {save.isPending ? "Kaydediliyor…" : "Gömme ayarını kaydet"}
+          {save.isPending ? t("Kaydediliyor…") : t("Gömme ayarını kaydet")}
         </Button>
       </div>
 
       <ol className="flex flex-col gap-4">
-        <Step icon={ServerIcon} title="1. Sunucunda belirteç al">
+        <Step icon={ServerIcon} title={t("1. Sunucunda belirteç al")}>
           <Tabs defaultValue="curl" className="min-w-0">
             <TabsList>
               <TabsTrigger value="curl">curl</TabsTrigger>
@@ -113,7 +119,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
               <TabsTrigger value="node">Node.js</TabsTrigger>
             </TabsList>
             <TabsContent value="curl" className="min-w-0">
-              <CodeBlock code={snippets.curl} label="Terminal" />
+              <CodeBlock code={snippets.curl} label={t("Terminal")} />
             </TabsContent>
             <TabsContent value="python" className="min-w-0">
               <CodeBlock code={snippets.python} label="Python" />
@@ -123,7 +129,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
             </TabsContent>
           </Tabs>
         </Step>
-        <Step icon={AppWindowIcon} title="2. Sayfana pencereyi koy">
+        <Step icon={AppWindowIcon} title={t("2. Sayfana pencereyi koy")}>
           <Tabs defaultValue="sdk" className="min-w-0">
             <TabsList>
               <TabsTrigger value="sdk">SDK</TabsTrigger>
@@ -139,8 +145,9 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
         </Step>
         <li className="flex items-start gap-2 text-xs text-muted-foreground">
           <KeyRoundIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          Belirteç tek asistana bağlıdır ve 15 dakika geçerlidir. user_groups gönderirsen pencere yalnızca o grupların
-          gördüğü koleksiyonlarda arar; göndermezsen asistana bağlı koleksiyonların hepsinde.
+          {t(
+            "Belirteç tek asistana bağlıdır ve 15 dakika geçerlidir. user_groups gönderirsen pencere yalnızca o grupların gördüğü koleksiyonlarda arar; göndermezsen asistana bağlı koleksiyonların hepsinde."
+          )}
         </li>
       </ol>
     </div>

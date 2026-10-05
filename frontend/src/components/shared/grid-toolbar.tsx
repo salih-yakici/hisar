@@ -1,9 +1,11 @@
 import { SearchIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
-/** Izgara araç çubuğu (ilk örnekteki üst bar): sayı, arama, sıralama. Durum çağıranda. */
+/** Izgara araç çubuğu (ilk örnekteki üst bar): sayı, arama, sıralama. Durum ve çevrilmiş metinler çağıranda
+ * (noun: count seçeneğiyle çevrilmiş ad — İngilizcede tekil/çoğul). */
 export function GridToolbar<S extends string>({
   count,
   noun,
@@ -20,9 +22,11 @@ export function GridToolbar<S extends string>({
   onQuery: (q: string) => void
   sort: S
   onSort: (s: S) => void
+  /** label: çeviri anahtarı (k ile işaretli) */
   sorts: readonly { value: S; label: string }[]
   searchLabel: string
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
@@ -44,14 +48,14 @@ export function GridToolbar<S extends string>({
           />
         </div>
         <NativeSelect
-          aria-label="Sıralama"
+          aria-label={t("Sıralama")}
           value={sort}
           onChange={(e) => onSort(e.target.value as S)}
           className="sm:w-48"
         >
           {sorts.map((s) => (
             <NativeSelectOption key={s.value} value={s.value}>
-              {s.label}
+              {t(s.label)}
             </NativeSelectOption>
           ))}
         </NativeSelect>

@@ -2,6 +2,7 @@ import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
 
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 
 /**
  * Sunucu hatasını forma düşürür: alanla ilgili kodlar o alanın altına, validation_error
@@ -22,7 +23,7 @@ export function applyServerError<T extends FieldValues>(
     if (error.code === "validation_error") {
       const hit = error.details.map((d) => d.field).filter((f): f is Path<T> => fields.includes(f as Path<T>))
       if (hit.length) {
-        hit.forEach((f, i) => form.setError(f, { message: "Geçersiz değer." }, { shouldFocus: i === 0 }))
+        hit.forEach((f, i) => form.setError(f, { message: k("Geçersiz değer.") }, { shouldFocus: i === 0 }))
         return
       }
     }

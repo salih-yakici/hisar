@@ -1,14 +1,15 @@
 import { z } from "zod"
 
 import { groupsField } from "@/lib/groups"
+import { k } from "@/lib/i18n"
 
 /** Backend CollectionCreateIn ile hizalı (ad 1–80, açıklama ≤ 500, gruplar kullanıcılarla aynı kural). */
 export const collectionSchema = z.object({
-  name: z.string().trim().min(1, "Koleksiyona bir ad ver.").max(80, "En fazla 80 karakter."),
+  name: z.string().trim().min(1, k("Koleksiyona bir ad ver.")).max(80, k("En fazla 80 karakter.")),
   description: z
     .string()
     .trim()
-    .max(500, "En fazla 500 karakter.")
+    .max(500, k("En fazla 500 karakter."))
     .transform((v) => v || null),
   allowed_groups: groupsField,
 })

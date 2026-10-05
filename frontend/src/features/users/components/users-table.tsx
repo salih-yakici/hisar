@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { canEditUser, canManageUsers, roleLabel } from "../roles"
@@ -15,6 +17,7 @@ export function UsersTable({
   actorRole: Role | null
   actorEmail: string
 }) {
+  const { t } = useTranslation()
   const manage = canManageUsers(actorRole)
   const rows = users.map((u) => {
     const self = u.email.toLowerCase() === actorEmail.toLowerCase()
@@ -27,12 +30,12 @@ export function UsersTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>E-posta</TableHead>
-              <TableHead>Rol</TableHead>
-              <TableHead>Gruplar</TableHead>
+              <TableHead>{t("E-posta")}</TableHead>
+              <TableHead>{t("Rol")}</TableHead>
+              <TableHead>{t("Gruplar")}</TableHead>
               {manage && (
                 <TableHead>
-                  <span className="sr-only">İşlemler</span>
+                  <span className="sr-only">{t("İşlemler")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -44,10 +47,10 @@ export function UsersTable({
                   <TableCell>
                     <span className="inline-flex items-center gap-2">
                       <span className="max-w-72 truncate">{u.email}</span>
-                      {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
+                      {self && <StatusBadge tone="neutral">{t("Sen")}</StatusBadge>}
                     </span>
                   </TableCell>
-                  <TableCell>{roleLabel(u.role)}</TableCell>
+                  <TableCell>{t(roleLabel(u.role))}</TableCell>
                   <TableCell>
                     {u.groups.length ? (
                       <span className="flex flex-wrap gap-1">
@@ -77,16 +80,17 @@ type Row = { user: User; self: boolean; editable: boolean }
 
 /** Dar ekran (< md): tablo yerine kart listesi; işlemler yatay kaydırmanın arkasında kalmaz. */
 function UsersList({ rows, actorRole }: { rows: Row[]; actorRole: Role | null }) {
+  const { t } = useTranslation()
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
       {rows.map(({ user: u, self, editable }) => (
         <li key={u.id} className="flex flex-col gap-2 p-4">
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate">{u.email}</span>
-            {self && <StatusBadge tone="neutral">Sen</StatusBadge>}
+            {self && <StatusBadge tone="neutral">{t("Sen")}</StatusBadge>}
           </div>
           <div className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
-            <span className="mr-1">{roleLabel(u.role)}</span>
+            <span className="mr-1">{t(roleLabel(u.role))}</span>
             <Groups groups={u.groups} />
           </div>
           {editable && (

@@ -5,7 +5,37 @@
   "use strict"
   var params = new URLSearchParams(location.search)
   var token = params.get("t") || ""
-  history.replaceState(null, "", location.pathname + (params.get("theme") ? "?theme=" + params.get("theme") : ""))
+  var keep = new URLSearchParams()
+  ;["theme", "lang"].forEach(function (k) { if (params.get(k)) keep.set(k, params.get(k)) })
+  history.replaceState(null, "", location.pathname + (keep.toString() ? "?" + keep : ""))
+
+  /* Metinler (ADR-023): dil sunucunun yazdığı <html lang>'dan; bilinmeyen dil Türkçe. */
+  var EN = document.documentElement.lang === "en"
+  var T = EN ? {
+    sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
+    renewing: "Renewing the session…", generic: "Something went wrong; try again.",
+    steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
+      list_documents: "Looking at the document list…", calculate: "Calculating…" },
+    messages: {
+      embed_session_invalid: "The session has expired. Refresh the page.",
+      embed_disabled: "This assistant is currently unavailable.",
+      content_blocked: "Your message was stopped by the organization's guardrails (it may contain personal data).",
+      rate_limited: "You're asking too fast; wait a moment and try again.",
+      agent_busy: "The assistant is busy right now; try again shortly.",
+    },
+  } : {
+    sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
+    renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
+    steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
+      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…" },
+    messages: {
+      embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
+      embed_disabled: "Bu asistan şu an kullanıma kapalı.",
+      content_blocked: "Mesajın kurumun koruma kurallarına takıldı (kişisel veri içeriyor olabilir).",
+      rate_limited: "Çok hızlı soruyorsun; biraz bekleyip tekrar dene.",
+      agent_busy: "Asistan şu an yoğun; biraz sonra tekrar dene.",
+    },
+  }
 
   var log = document.getElementById("log")
   var form = document.getElementById("form")
@@ -107,7 +137,7 @@
   }
 
   function sourceLabel(s) {
-    return [s.filename, (s.heading_path || []).join(" › "), s.page_from != null ? "s." + s.page_from : ""]
+    return [s.filename, (s.heading_path || []).join(" › "), s.page_from != null ? T.page + s.page_from : ""]
       .filter(Boolean).join(" · ")
   }
 
@@ -120,7 +150,7 @@
     if (used.length) {
       var ol = document.createElement("ol")
       ol.className = "sources"
-      ol.setAttribute("aria-label", "Kaynaklar")
+      ol.setAttribute("aria-label", T.sources)
       used.forEach(function (s) {
         var li = document.createElement("li")
         li.textContent = "[" + s.n + "] " + sourceLabel(s)
@@ -130,33 +160,21 @@
     }
   }
 
-  var STEPS = {
-    search_documents: "Dokümanlarda arıyor…",
-    get_document: "Dokümanı okuyor…",
-    list_documents: "Doküman listesine bakıyor…",
-    calculate: "Hesaplıyor…",
-  }
-
-  var MESSAGES = {
-    embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
-    embed_disabled: "Bu asistan şu an kullanıma kapalı.",
-    content_blocked: "Mesajın kurumun koruma kurallarına takıldı (kişisel veri içeriyor olabilir).",
-    rate_limited: "Çok hızlı soruyorsun; biraz bekleyip tekrar dene.",
-    agent_busy: "Asistan şu an yoğun; biraz sonra tekrar dene.",
-  }
+  var STEPS = T.steps
+  var MESSAGES = T.messages
 
   function ask() {
     send.disabled = true
     input.disabled = true
     var typing = document.createElement("p")
     typing.className = "typing"
-    typing.textContent = "Asistan yazıyor…"
+    typing.textContent = T.typing
     log.appendChild(typing)
     log.scrollTop = log.scrollHeight
     var live = null
     stream("/embed/v1/chat/stream", { messages: turns.slice(-20) }, function (event) {
       if (event.type === "step") {
-        typing.textContent = STEPS[event.tool] || "Araç kullanıyor…"
+        typing.textContent = STEPS[event.tool] || T.tool
       } else if (event.type === "delta") {
         if (!live) {
           typing.remove()
@@ -175,7 +193,7 @@
       typing.remove()
       if (live) live.remove()
       if (e.code === "embed_session_invalid" && window.parent !== window) {
-        setStatus("Oturum yenileniyor…")
+        setStatus(T.renewing)
         pendingRetry = setTimeout(function () {
           pendingRetry = null
           setStatus("")
@@ -185,7 +203,7 @@
         return
       }
       turns.pop()
-      bubble("err", MESSAGES[e.code] || "Bir sorun oluştu; tekrar dene.")
+      bubble("err", MESSAGES[e.code] || T.generic)
     }).then(function () {
       if (pendingRetry) return
       send.disabled = false

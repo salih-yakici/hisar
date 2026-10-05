@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { EyeIcon, PlusIcon, ShieldCheckIcon, ShieldOffIcon, Trash2Icon } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { toast } from "sonner"
 
@@ -14,13 +15,14 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { ACTION_LABELS, checkRule, sameInput, templateExample, toInput } from "../form"
 import { useGuardrails, usePreviewGuardrails, useSaveGuardrails } from "../hooks/use-guardrails"
 import type { CustomRule, GuardrailAction, GuardrailPreview, Guardrails, GuardrailsInput } from "../types"
 
-const SAMPLE =
-  "Merhaba, ben Ayşe Yılmaz. TC kimlik numaram 10000000146, telefonum 0532 123 45 67. " +
-  "Maaşımın yattığı IBAN: TR33 0006 1005 1978 6457 8413 26. E-posta: ayse@ornek.com.tr"
+const SAMPLE = k(
+  "Merhaba, ben Ayşe Yılmaz. TC kimlik numaram 10000000146, telefonum 0532 123 45 67. Maaşımın yattığı IBAN: TR33 0006 1005 1978 6457 8413 26. E-posta: ayse@ornek.com.tr"
+)
 
 /** Koruma kuralları (docs/10, ADR-019): KVKK paketi + kurumun kuralları + metni dene. */
 export function GuardrailsPanel({ canManage }: { canManage: boolean }) {
@@ -35,6 +37,7 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
   const saved = toInput(data)
   const [input, setInput] = useState<GuardrailsInput>(saved)
   const save = useSaveGuardrails()
+  const { t } = useTranslation()
   const dirty = !sameInput(input, saved)
   const entities = input.entities ?? {}
   const custom = input.custom ?? []
@@ -44,7 +47,7 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
   async function onSave() {
     try {
       await save.mutateAsync(input)
-      toast.success(input.enabled ? "Koruma kuralları uygulandı." : "Koruma kuralları kapatıldı.")
+      toast.success(input.enabled ? t("Koruma kuralları uygulandı.") : t("Koruma kuralları kapatıldı."))
     } catch {
       // hata aşağıda gösterilir
     }
@@ -74,15 +77,19 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h2 id="koruma-durum" className="text-base font-semibold">
-              {input.enabled ? "Koruma açık" : "Koruma kapalı"}
+              {input.enabled ? t("Koruma açık") : t("Koruma kapalı")}
             </h2>
             <p className="text-sm text-muted-foreground">
               {input.enabled
-                ? `${activeCount} kural; kişisel veriler modele ulaşmadan işlenir. Tüm asistanlarda ve API'de geçerli.`
-                : "Kişisel veriler maskelenmez. Açınca kurallar tüm asistanlara ve API'ye uygulanır."}
+                ? t("{{count}} kural; kişisel veriler modele ulaşmadan işlenir. Tüm asistanlarda ve API'de geçerli.", {
+                    count: activeCount,
+                  })
+                : t("Kişisel veriler maskelenmez. Açınca kurallar tüm asistanlara ve API'ye uygulanır.")}
             </p>
             <p className="text-xs text-muted-foreground">
-              {data.applied_at ? `Son uygulama: ${formatDateTime(data.applied_at)}` : "Henüz kaydedilmedi."}
+              {data.applied_at
+                ? t("Son uygulama: {{date}}", { date: formatDateTime(data.applied_at) })
+                : t("Henüz kaydedilmedi.")}
             </p>
           </div>
           <label className="flex items-center gap-3 text-sm font-medium">
@@ -90,15 +97,15 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
               checked={input.enabled}
               onCheckedChange={(v) => set({ enabled: v })}
               disabled={!canManage}
-              aria-label="Koruma kuralları"
+              aria-label={t("Koruma kuralları")}
             />
-            {input.enabled ? "Açık" : "Kapalı"}
+            {input.enabled ? t("Açık") : t("Kapalı")}
           </label>
         </section>
 
         <fieldset disabled={!canManage} className="flex min-w-0 flex-col gap-6">
-          <legend className="sr-only">Koruma kuralları</legend>
-          {!canManage && <p className="text-sm text-muted-foreground">Kuralları kurum yöneticisi değiştirir.</p>}
+          <legend className="sr-only">{t("Koruma kuralları")}</legend>
+          {!canManage && <p className="text-sm text-muted-foreground">{t("Kuralları kurum yöneticisi değiştirir.")}</p>}
 
           <section aria-labelledby="koruma-paket" className="flex flex-col gap-3">
             <div>
@@ -141,7 +148,7 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
                       <ActionSelect
                         value={rule.action}
                         onChange={(action) => setRule({ action })}
-                        label={`${e.name} eylemi`}
+                        label={t("{{name}} eylemi", { name: e.name })}
                         disabled={!rule.enabled}
                       />
                     </div>
@@ -163,19 +170,21 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
             className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
           >
             <h2 id="koruma-kapsam" className="text-base font-semibold">
-              Kapsam
+              {t("Kapsam")}
             </h2>
             <ScopeToggle
               checked={input.scan_documents ?? true}
               onChange={(v) => set({ scan_documents: v })}
-              title="Doküman parçalarında da uygula"
-              body="Asistanın dokümanlardan bulduğu metinler de modele gitmeden işlenir. Kapalıysa yalnızca kullanıcının yazdığı."
+              title={t("Doküman parçalarında da uygula")}
+              body={t(
+                "Asistanın dokümanlardan bulduğu metinler de modele gitmeden işlenir. Kapalıysa yalnızca kullanıcının yazdığı."
+              )}
             />
             <ScopeToggle
               checked={input.scan_output ?? false}
               onChange={(v) => set({ scan_output: v })}
-              title="Model cevaplarını da tara"
-              body="Cevap kullanıcıya dönmeden de kurallar uygulanır. Biraz gecikme ekler."
+              title={t("Model cevaplarını da tara")}
+              body={t("Cevap kullanıcıya dönmeden de kurallar uygulanır. Biraz gecikme ekler.")}
             />
           </section>
         </fieldset>
@@ -183,21 +192,21 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
         {canManage && (dirty || save.isError) && (
           <div
             role="region"
-            aria-label="Kaydet"
+            aria-label={t("Kaydet")}
             className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card/95 p-4 shadow-lg backdrop-blur-md"
           >
             <p className="min-w-0 flex-1 text-sm" aria-live="polite">
               {save.isError ? (
                 <span className="text-destructive">{errorMessage(save.error)}</span>
               ) : (
-                "Kaydedilmemiş değişiklik var."
+                t("Kaydedilmemiş değişiklik var.")
               )}
             </p>
             <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setInput(saved)}>
-              Vazgeç
+              {t("Vazgeç")}
             </Button>
             <Button type="button" disabled={save.isPending || !dirty} onClick={() => void onSave()}>
-              {save.isPending ? "Uygulanıyor…" : "Kaydet ve uygula"}
+              {save.isPending ? t("Uygulanıyor…") : t("Kaydet ve uygula")}
             </Button>
           </div>
         )}
@@ -219,6 +228,7 @@ function ActionSelect({
   label: string
   disabled?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <NativeSelect
       aria-label={label}
@@ -229,7 +239,7 @@ function ActionSelect({
     >
       {(Object.keys(ACTION_LABELS) as GuardrailAction[]).map((a) => (
         <NativeSelectOption key={a} value={a}>
-          {ACTION_LABELS[a]}
+          {t(ACTION_LABELS[a])}
         </NativeSelectOption>
       ))}
     </NativeSelect>
@@ -272,6 +282,7 @@ function CustomRules({
 }) {
   const [draft, setDraft] = useState<CustomRule>({ kind: "kelime", label: "", value: "", action: "MASK" })
   const [error, setError] = useState<string | null>(null)
+  const { t } = useTranslation()
   const full = rules.length >= max
 
   function add() {
@@ -290,10 +301,10 @@ function CustomRules({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 id="koruma-ozel" className="text-base font-semibold">
-            Kurumunun kuralları
+            {t("Kurumunun kuralları")}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Gizli proje adları, müşteri kodları gibi kuruma özgü bilgiler.
+            {t("Gizli proje adları, müşteri kodları gibi kuruma özgü bilgiler.")}
           </p>
         </div>
         <span className="text-xs text-muted-foreground tabular-nums">
@@ -302,10 +313,10 @@ function CustomRules({
       </div>
 
       {rules.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-lg border" aria-label="Kurallar">
+        <ul className="flex flex-col divide-y rounded-lg border" aria-label={t("Kurallar")}>
           {rules.map((r, i) => (
             <li key={`${r.kind}-${r.value}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-              <StatusBadge tone="neutral">{r.kind === "kelime" ? "Kelime" : "Kalıp"}</StatusBadge>
+              <StatusBadge tone="neutral">{r.kind === "kelime" ? t("Kelime") : t("Kalıp")}</StatusBadge>
               <span className="min-w-0 flex-1 basis-40 text-sm break-words">
                 <span className="font-medium">{r.label}</span>
                 <span className="text-muted-foreground"> · </span>
@@ -315,14 +326,14 @@ function CustomRules({
               </span>
               <ActionSelect
                 value={r.action}
-                label={`${r.label} eylemi`}
+                label={t("{{name}} eylemi", { name: r.label })}
                 onChange={(action) => onChange(rules.map((x, j) => (j === i ? { ...x, action } : x)))}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`${r.label} kuralını sil`}
+                aria-label={t("{{name}} kuralını sil", { name: r.label })}
                 onClick={() => onChange(rules.filter((_, j) => j !== i))}
               >
                 <Trash2Icon aria-hidden />
@@ -334,43 +345,47 @@ function CustomRules({
 
       {canManage && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary/50 p-4">
-          <div role="group" aria-label="Kural türü" className="flex gap-1 self-start rounded-lg bg-secondary p-1">
-            {(["kelime", "kalip"] as const).map((k) => (
+          <div role="group" aria-label={t("Kural türü")} className="flex gap-1 self-start rounded-lg bg-secondary p-1">
+            {(["kelime", "kalip"] as const).map((kind) => (
               <button
-                key={k}
+                key={kind}
                 type="button"
-                aria-pressed={draft.kind === k}
-                onClick={() => setDraft({ ...draft, kind: k })}
+                aria-pressed={draft.kind === kind}
+                onClick={() => setDraft({ ...draft, kind })}
                 className={cn(
                   "h-8 rounded-md px-3 text-sm transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  draft.kind === k ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"
+                  draft.kind === kind ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {k === "kelime" ? "Kelime / ifade" : "Kalıp"}
+                {kind === "kelime" ? t("Kelime / ifade") : t("Kalıp")}
               </button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-start">
-            <FormField id="kural-etiket" label="Etiket">
+            <FormField id="kural-etiket" label={t("Etiket")}>
               {(aria) => (
                 <Input
                   id="kural-etiket"
                   {...aria}
                   value={draft.label}
                   maxLength={24}
-                  placeholder={draft.kind === "kelime" ? "Gizli proje" : "Müşteri kodu"}
+                  placeholder={draft.kind === "kelime" ? t("Gizli proje") : t("Müşteri kodu")}
                   onChange={(e) => setDraft({ ...draft, label: e.target.value })}
                 />
               )}
             </FormField>
             <FormField
               id="kural-deger"
-              label={draft.kind === "kelime" ? "Kelime ya da ifade" : "Kalıp"}
+              label={draft.kind === "kelime" ? t("Kelime ya da ifade") : t("Kalıp")}
               error={error ?? undefined}
               help={
                 draft.kind === "kelime"
-                  ? "Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır."
-                  : `# rakam, ? harf. Örnek: ${draft.value.trim() ? `${draft.value.trim()} → ${templateExample(draft.value.trim())}` : "MÜŞ-#### → MÜŞ-7777"}`
+                  ? t("Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır.")
+                  : t("# rakam, ? harf. Örnek: {{example}}", {
+                      example: draft.value.trim()
+                        ? `${draft.value.trim()} → ${templateExample(draft.value.trim())}`
+                        : "MÜŞ-#### → MÜŞ-7777",
+                    })
               }
             >
               {(aria) => (
@@ -380,7 +395,7 @@ function CustomRules({
                   value={draft.value}
                   maxLength={draft.kind === "kelime" ? 80 : 40}
                   className={cn(draft.kind === "kalip" && "font-mono")}
-                  placeholder={draft.kind === "kelime" ? "Proje Kartal" : "MÜŞ-####"}
+                  placeholder={draft.kind === "kelime" ? t("Proje Kartal") : "MÜŞ-####"}
                   onChange={(e) => setDraft({ ...draft, value: e.target.value })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -394,15 +409,15 @@ function CustomRules({
             <div className="flex items-end gap-2 sm:pt-[22px]">
               <ActionSelect
                 value={draft.action}
-                label="Yeni kuralın eylemi"
+                label={t("Yeni kuralın eylemi")}
                 onChange={(action) => setDraft({ ...draft, action })}
               />
               <Button type="button" variant="outline" onClick={add} disabled={full}>
-                <PlusIcon aria-hidden /> Ekle
+                <PlusIcon aria-hidden /> {t("Ekle")}
               </Button>
             </div>
           </div>
-          {full && <p className="text-xs text-muted-foreground">Kural sınırı dolu.</p>}
+          {full && <p className="text-xs text-muted-foreground">{t("Kural sınırı dolu.")}</p>}
         </div>
       )}
     </section>
@@ -410,7 +425,8 @@ function CustomRules({
 }
 
 function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
-  const [text, setText] = useState(SAMPLE)
+  const { t } = useTranslation()
+  const [text, setText] = useState(() => t(SAMPLE))
   const [result, setResult] = useState<GuardrailPreview | null>(null)
   const [failed, setFailed] = useState<unknown>(null)
   const preview = usePreviewGuardrails()
@@ -442,10 +458,10 @@ function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
       className="flex min-w-0 flex-col gap-4 self-start rounded-xl border bg-card p-5 shadow-xs xl:sticky xl:top-20"
     >
       <h2 id="koruma-dene" className="flex items-center gap-2 text-base font-semibold">
-        <EyeIcon aria-hidden className="size-4 text-muted-foreground" /> Metni dene
+        <EyeIcon aria-hidden className="size-4 text-muted-foreground" /> {t("Metni dene")}
       </h2>
-      <p className="text-xs text-muted-foreground">Kaydetmeden, formdaki ayarlarla. Metin saklanmaz.</p>
-      <FormField id="koruma-metin" label="Örnek metin">
+      <p className="text-xs text-muted-foreground">{t("Kaydetmeden, formdaki ayarlarla. Metin saklanmaz.")}</p>
+      <FormField id="koruma-metin" label={t("Örnek metin")}>
         {(aria) => (
           <Textarea
             id="koruma-metin"
@@ -458,14 +474,18 @@ function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
         )}
       </FormField>
       <div className="flex flex-col gap-2" aria-live="polite">
-        <span className="text-sm font-medium">Modele giden</span>
+        <span className="text-sm font-medium">{t("Modele giden")}</span>
         {failed != null ? (
           <p className="text-sm text-destructive">{errorMessage(failed)}</p>
         ) : !result ? (
-          <p className="text-sm text-muted-foreground">Hazırlanıyor…</p>
+          <p className="text-sm text-muted-foreground">{t("Hazırlanıyor…")}</p>
         ) : result.blocked_by ? (
           <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-            İstek engellenir: <span className="font-medium">{result.blocked_by}</span> kuralı.
+            <Trans
+              i18nKey="İstek engellenir: <b>{{rule}}</b> kuralı."
+              values={{ rule: result.blocked_by }}
+              components={{ b: <span className="font-medium" /> }}
+            />
           </p>
         ) : (
           <p className="rounded-lg border bg-secondary/50 p-3 text-sm break-words whitespace-pre-line">
@@ -473,7 +493,7 @@ function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
           </p>
         )}
         {result && result.findings.length > 0 && failed == null && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Bulunanlar">
+          <ul className="flex flex-wrap gap-1.5" aria-label={t("Bulunanlar")}>
             {result.findings.map((f) => (
               <li key={f.label}>
                 <StatusBadge tone={f.action === "BLOCK" ? "danger" : "warning"}>
@@ -484,7 +504,7 @@ function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
           </ul>
         )}
         {!settings.enabled && (
-          <p className="text-xs text-muted-foreground">Koruma kapalıyken metin değiştirilmeden gider.</p>
+          <p className="text-xs text-muted-foreground">{t("Koruma kapalıyken metin değiştirilmeden gider.")}</p>
         )}
       </div>
     </aside>

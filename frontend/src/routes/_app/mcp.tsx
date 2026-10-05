@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { PageHeader } from "@/components/shared/page-header"
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/_app/mcp")({
 })
 
 function McpPage() {
+  const { t } = useTranslation()
   const { sekme = "marketplace" } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
@@ -20,13 +22,13 @@ function McpPage() {
   return (
     <>
       <PageHeader
-        title="MCP bağlantıları"
-        description="İK, ERP, Jira gibi sistemlerini asistanlara bağla; sorulara canlı veriyle cevap versinler."
+        title={t("MCP bağlantıları")}
+        description={t("İK, ERP, Jira gibi sistemlerini asistanlara bağla; sorulara canlı veriyle cevap versinler.")}
       />
       {canManage ? (
         <McpPanel tab={sekme} onTab={(t) => navigate({ search: { sekme: t }, replace: true })} />
       ) : (
-        <p className="text-muted-foreground">MCP bağlantılarını kurum yöneticisi yönetir.</p>
+        <p className="text-muted-foreground">{t("MCP bağlantılarını kurum yöneticisi yönetir.")}</p>
       )}
     </>
   )

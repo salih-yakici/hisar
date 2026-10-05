@@ -1,4 +1,5 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -22,22 +23,23 @@ export const Route = createFileRoute("/_app/asistanlar/$assistantId")({
 })
 
 function AssistantPage() {
+  const { t } = useTranslation()
   const { assistantId } = Route.useParams()
   const { adim } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const assistant = useAssistant(assistantId)
-  useDocumentTitle(assistant.data?.name ?? "Asistan")
+  useDocumentTitle(assistant.data?.name ?? t("Asistan"))
   const canManage = me.role === "owner" || me.role === "admin"
   if (assistant.isPending) return <LoadingSkeleton rows={5} />
   if (assistant.isError) {
     if (assistant.error instanceof ApiError && assistant.error.status === 404) {
       return (
         <EmptyState
-          description="Bu asistan bulunamadı: silinmiş ya da erişimin yok."
+          description={t("Bu asistan bulunamadı: silinmiş ya da erişimin yok.")}
           action={
             <Button asChild variant="outline">
-              <Link to="/asistanlar">Asistanlara dön</Link>
+              <Link to="/asistanlar">{t("Asistanlara dön")}</Link>
             </Button>
           }
         />

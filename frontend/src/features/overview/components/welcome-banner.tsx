@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router"
 import { BookOpenIcon, FileUpIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-
-const today = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" })
+import { dateFormat } from "@/lib/format"
 
 /** Panel karşılaması: kurum adı, tarih, en sık iki eylem; mavi ışıma (DNA: degrade yalnızca vurgu ışımasında). */
 export function WelcomeBanner({ tenantName, canManage }: { tenantName: string; canManage: boolean }) {
+  const { t } = useTranslation()
   return (
     <section className="relative overflow-hidden rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
       <div
@@ -20,25 +21,25 @@ export function WelcomeBanner({ tenantName, canManage }: { tenantName: string; c
       <div className="relative flex flex-wrap items-end justify-between gap-6">
         <div className="flex max-w-2xl flex-col gap-2">
           <span className="font-mono text-[11px] font-medium tracking-widest text-primary uppercase">
-            {today.format(new Date())}
+            {dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(new Date())}
           </span>
           <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">
-            Hoş geldin, {tenantName}
+            {t("Hoş geldin, {{name}}", { name: tenantName })}
           </h1>
           <p className="text-muted-foreground">
-            Asistanların, dokümanların ve kullanımın tek bakışta. Verin bu veri merkezinden çıkmaz.
+            {t("Asistanların, dokümanların ve kullanımın tek bakışta. Verin bu veri merkezinden çıkmaz.")}
           </p>
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link to="/asistanlar/katalog">
-                <BookOpenIcon aria-hidden /> Asistan oluştur
+                <BookOpenIcon aria-hidden /> {t("Asistan oluştur")}
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link to="/koleksiyonlar">
-                <FileUpIcon aria-hidden /> Doküman yükle
+                <FileUpIcon aria-hidden /> {t("Doküman yükle")}
               </Link>
             </Button>
           </div>

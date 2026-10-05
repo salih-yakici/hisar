@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
@@ -18,6 +19,7 @@ import type { DocumentItem } from "../types"
 
 export function DeleteDocumentButton({ document: d }: { document: DocumentItem }) {
   const [open, setOpen] = useState(false)
+  const { t } = useTranslation()
   const remove = useDeleteDocument()
   // mutateAsync: liste yenilenince satır (ve bu diyalog) sökülür; mutate'in onSuccess'i sökülmüş gözlemcide
   // çağrılmaz, bildirim hiç çıkmazdı (E2E'de aralıklı yakalandı). await sonrası her durumda çalışır.
@@ -28,7 +30,7 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
       return // hata diyalogda gösterilir (remove.isError)
     }
     setOpen(false)
-    toast.success(`“${d.filename}” silindi.`)
+    toast.success(t("“{{name}}” silindi.", { name: d.filename }))
   }
   return (
     <AlertDialog
@@ -41,17 +43,15 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
     >
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-          <span aria-hidden="true">Sil</span>
-          <span className="sr-only">{d.filename} dokümanını sil</span>
+          <span aria-hidden="true">{t("Sil")}</span>
+          <span className="sr-only">{t("{{name}} dokümanını sil", { name: d.filename })}</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <span className="break-all">{d.filename}</span> silinsin mi?
-          </AlertDialogTitle>
+          <AlertDialogTitle className="break-all">{t("{{name}} silinsin mi?", { name: d.filename })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Doküman ve tüm sürümleri aramadan hemen çıkar; asistanlar bu bilgiyi artık kullanamaz.
+            {t("Doküman ve tüm sürümleri aramadan hemen çıkar; asistanlar bu bilgiyi artık kullanamaz.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -60,9 +60,9 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? "Siliniyor…" : "Dokümanı sil"}
+            {remove.isPending ? t("Siliniyor…") : t("Dokümanı sil")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next"
+
 import { formatSpend } from "@/lib/format"
 import { formatCompact } from "../metrics"
 import type { NamedUsage } from "../types"
 
 /** Kırılım listesi (asistan, anahtar, model): ad, istek çubuğu, token, harcama. */
 export function UsageBreakdown({ title, items, empty }: { title: string; items: NamedUsage[]; empty: string }) {
+  const { t } = useTranslation()
   const max = Math.max(1, ...items.map((i) => i.metrics.requests))
   return (
     <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
@@ -17,7 +20,10 @@ export function UsageBreakdown({ title, items, empty }: { title: string; items: 
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="truncate">{it.name}</span>
                 <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                  {formatCompact(it.metrics.requests)} istek · {formatCompact(it.metrics.tokens)} token
+                  {t("{{requests}} istek · {{tokens}} token", {
+                    requests: formatCompact(it.metrics.requests),
+                    tokens: formatCompact(it.metrics.tokens),
+                  })}
                   {it.metrics.spend > 0 && ` · ${formatSpend(it.metrics.spend)}`}
                 </span>
               </div>

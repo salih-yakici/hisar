@@ -26,8 +26,9 @@ class FakeIdP:
         self._codes: dict[str, tuple[IdentityClaims, str]] = {}
         self.authorized: list[tuple[LoginState, bool]] = []
 
-    def authorization_url(self, login: LoginState, register: bool) -> str:
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
         self.authorized.append((login, register))
+        self.lang = lang
         return f"https://idp.test/auth?state={login.state}&register={register}"
 
     def issue(self, claims: IdentityClaims, nonce: str) -> str:

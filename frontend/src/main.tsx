@@ -4,6 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider, createRouter } from "@tanstack/react-router"
 
 import "./index.css"
+import "@/lib/i18n"
+import { LanguageRoot } from "@/app/language-root"
 import { createQueryClient } from "@/app/query-client"
 import { ThemeProvider } from "@/app/theme-provider"
 import { routeTree } from "./routeTree.gen"
@@ -21,7 +23,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <LanguageRoot>
+          <RouterProvider router={router} />
+        </LanguageRoot>
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>

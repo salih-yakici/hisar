@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
@@ -18,6 +19,7 @@ import type { Assistant } from "../types"
 
 export function DeleteAssistantButton({ assistant, onDeleted }: { assistant: Assistant; onDeleted: () => void }) {
   const [open, setOpen] = useState(false)
+  const { t } = useTranslation()
   const remove = useDeleteAssistant()
   // mutateAsync: liste yenilenince sayfa sökülebilir; onSuccess sökülmüş gözlemcide çağrılmazdı
   const confirm = async () => {
@@ -26,7 +28,7 @@ export function DeleteAssistantButton({ assistant, onDeleted }: { assistant: Ass
     } catch {
       return
     }
-    toast.success(`“${assistant.name}” silindi.`)
+    toast.success(t("“{{name}}” silindi.", { name: assistant.name }))
     onDeleted()
   }
   return (
@@ -40,19 +42,18 @@ export function DeleteAssistantButton({ assistant, onDeleted }: { assistant: Ass
     >
       <AlertDialogTrigger asChild>
         <Button variant="outline" className="text-destructive hover:text-destructive">
-          Sil
+          {t("Sil")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <span className="break-words">“{assistant.name}”</span> silinsin mi?
+          <AlertDialogTitle className="break-words">
+            {t("“{{name}}” silinsin mi?", { name: assistant.name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <span className="font-mono" translate="no">
-              {assistant.model_name}
-            </span>{" "}
-            adını kullanan uygulamalar hata almaya başlar. Koleksiyonlar ve dokümanlar silinmez.
+            {t("{{model}} adını kullanan uygulamalar hata almaya başlar. Koleksiyonlar ve dokümanlar silinmez.", {
+              model: assistant.model_name,
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -61,9 +62,9 @@ export function DeleteAssistantButton({ assistant, onDeleted }: { assistant: Ass
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? "Siliniyor…" : "Asistanı sil"}
+            {remove.isPending ? t("Siliniyor…") : t("Asistanı sil")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

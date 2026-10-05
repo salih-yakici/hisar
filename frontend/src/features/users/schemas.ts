@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { groupsField } from "@/lib/groups"
+import { k } from "@/lib/i18n"
 
 const roleField = z.enum(["owner", "admin", "member"])
 
@@ -8,9 +9,9 @@ export const inviteSchema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, "E-posta adresini gir.")
-    .max(254, "E-posta çok uzun.")
-    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "Geçerli bir e-posta adresi gir."),
+    .min(1, k("E-posta adresini gir."))
+    .max(254, k("E-posta çok uzun."))
+    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, k("Geçerli bir e-posta adresi gir.")),
   role: roleField,
   groups: groupsField,
 })

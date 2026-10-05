@@ -1,4 +1,6 @@
 /** Playground "Kodu al": o anki ayarla çalışan OpenAI uyumlu örnekler. Model adı değil takma ad (kural 3). */
+import { translate } from "@/lib/i18n"
+
 export type SnippetTarget =
   { kind: "assistant"; modelName: string } | { kind: "model"; model: string; temperature: number; systemPrompt: string }
 
@@ -8,8 +10,6 @@ export interface Snippets {
   typescript: string
 }
 
-const QUESTION = "Merhaba"
-
 /** JSON dizgesi Python ve TS'de de geçerli bir dizge değişmezi (kaçışlar aynı). */
 const str = (s: string) => JSON.stringify(s)
 
@@ -17,7 +17,7 @@ const str = (s: string) => JSON.stringify(s)
 const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
 
 function messages(target: SnippetTarget) {
-  const user = { role: "user", content: QUESTION }
+  const user = { role: "user", content: translate("Merhaba") }
   if (target.kind === "model" && target.systemPrompt.trim()) {
     return [{ role: "system", content: target.systemPrompt.trim() }, user]
   }
@@ -44,11 +44,11 @@ export function playgroundSnippets(baseUrl: string, target: SnippetTarget): Snip
   const tsTemp = temperature !== undefined ? `\n  temperature: ${temperature},` : ""
   const pySources =
     target.kind === "assistant"
-      ? `\n# Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası\nprint((yanit.model_extra or {}).get("metadata", {}).get("sources", []))`
+      ? `\n# ${translate("Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası")}\nprint((yanit.model_extra or {}).get("metadata", {}).get("sources", []))`
       : ""
   const tsSources =
     target.kind === "assistant"
-      ? `\n// Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası\nconsole.log((yanit as unknown as { metadata?: { sources?: unknown[] } }).metadata?.sources)`
+      ? `\n// ${translate("Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası")}\nconsole.log((yanit as unknown as { metadata?: { sources?: unknown[] } }).metadata?.sources)`
       : ""
 
   return {

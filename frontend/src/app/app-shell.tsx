@@ -1,8 +1,10 @@
 import type { ReactNode } from "react"
 import { Link, useRouterState } from "@tanstack/react-router"
 import { CastleIcon, ShieldCheckIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { NAV_GROUPS, activeItem } from "@/app/navigation"
+import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import {
   Sidebar,
@@ -35,13 +37,14 @@ export function AppShell({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const active = activeItem(pathname)
+  const { t } = useTranslation()
   return (
     <SidebarProvider>
       <a
         href="#icerik"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        İçeriğe atla
+        {t("İçeriğe atla")}
       </a>
       <Sidebar collapsible="icon">
         <SidebarHeader className="px-3 pt-4 pb-2">
@@ -54,7 +57,7 @@ export function AppShell({
             </span>
             <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
               <span className="text-[15px] font-semibold">Hisar</span>
-              <span className="truncate text-xs text-muted-foreground">{tenantName ?? "AI-native bulut"}</span>
+              <span className="truncate text-xs text-muted-foreground">{tenantName ?? t("AI-native bulut")}</span>
             </span>
           </Link>
         </SidebarHeader>
@@ -63,7 +66,7 @@ export function AppShell({
             .filter((g) => g.items.length)
             .map((group) => (
               <SidebarGroup key={group.label}>
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((item) => {
@@ -73,12 +76,12 @@ export function AppShell({
                           <SidebarMenuButton
                             asChild
                             isActive={isActive}
-                            tooltip={item.label}
+                            tooltip={t(item.label)}
                             className="data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary"
                           >
                             <Link to={item.to} aria-current={isActive ? "page" : undefined}>
                               <item.icon aria-hidden />
-                              <span>{item.label}</span>
+                              <span>{t(item.label)}</span>
                             </Link>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
@@ -92,7 +95,7 @@ export function AppShell({
         <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">
             <ShieldCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
-            <span>Verin bu veri merkezinden çıkmaz</span>
+            <span>{t("Verin bu veri merkezinden çıkmaz")}</span>
           </div>
         </SidebarFooter>
         <SidebarRail />
@@ -101,9 +104,10 @@ export function AppShell({
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md">
           {/* DNA › Boyutlar: dokunma hedefi mobilde 44px, masaüstünde 36px */}
-          <SidebarTrigger aria-label="Gezinmeyi aç veya kapat" className="size-11 md:size-9" />
-          {active && <span className="truncate text-sm font-medium">{active.label}</span>}
+          <SidebarTrigger aria-label={t("Gezinmeyi aç veya kapat")} className="size-11 md:size-9" />
+          {active && <span className="truncate text-sm font-medium">{t(active.label)}</span>}
           <div className="ml-auto flex items-center gap-1">
+            <LanguageSwitcher />
             <ThemeToggle />
             {headerEnd}
           </div>

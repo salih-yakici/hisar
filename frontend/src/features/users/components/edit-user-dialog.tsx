@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -23,12 +24,13 @@ const FIELDS = ["role", "groups"] as const
 
 export function EditUserButton({ user, actorRole }: { user: User; actorRole: Role | null }) {
   const [open, setOpen] = useState(false)
+  const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm">
-          <span aria-hidden="true">Düzenle</span>
-          <span className="sr-only">{user.email} kişisini düzenle</span>
+          <span aria-hidden="true">{t("Düzenle")}</span>
+          <span className="sr-only">{t("{{email}} kişisini düzenle", { email: user.email })}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -40,6 +42,7 @@ export function EditUserButton({ user, actorRole }: { user: User; actorRole: Rol
 
 function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | null; onDone: () => void }) {
   const update = useUpdateUser()
+  const { t } = useTranslation()
   const form = useForm<UpdateInput, unknown, UpdateValues>({
     resolver: zodResolver(updateSchema),
     defaultValues: { role: user.role, groups: user.groups.join(", ") },
@@ -55,7 +58,7 @@ function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | n
       { id: user.id, body: values },
       {
         onSuccess: () => {
-          toast.success(`${user.email} güncellendi.`)
+          toast.success(t("{{email}} güncellendi.", { email: user.email }))
           onDone()
         },
         onError: (error) => applyServerError(form, error, { last_owner: "role" }, FIELDS),
@@ -66,7 +69,7 @@ function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | n
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>Kişiyi düzenle</DialogTitle>
+        <DialogTitle>{t("Kişiyi düzenle")}</DialogTitle>
         <DialogDescription className="break-all">{user.email}</DialogDescription>
       </DialogHeader>
       <RoleGroupsFields
@@ -84,7 +87,7 @@ function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | n
       )}
       <DialogFooter>
         <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? "Kaydediliyor…" : "Kaydet"}
+          {update.isPending ? t("Kaydediliyor…") : t("Kaydet")}
         </Button>
       </DialogFooter>
     </form>

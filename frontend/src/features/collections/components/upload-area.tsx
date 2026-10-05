@@ -1,10 +1,12 @@
 import { useId, useRef, useState } from "react"
 import { UploadIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { errorMessage, messageForCode } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 import { useUploadDocument } from "../hooks/use-collections"
 import { ACCEPT_ATTRIBUTE, isAcceptedFile } from "../schemas"
 
@@ -23,6 +25,7 @@ interface Item {
  */
 export function UploadArea({ collectionId }: { collectionId: string }) {
   const upload = useUploadDocument()
+  const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const [dragging, setDragging] = useState(false)
@@ -56,9 +59,9 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
           state: result.unchanged ? "unchanged" : "done",
           progress: 1,
           message: result.unchanged
-            ? "İçerik aynı; yeniden işlenmedi."
+            ? t("İçerik aynı; yeniden işlenmedi.")
             : result.replaced
-              ? "Yeni sürüm yüklendi."
+              ? t("Yeni sürüm yüklendi.")
               : undefined,
         })
         // İşleme durumu doküman listesinde; başarılı satır birkaç saniye sonra kalkar (hatalar kalır)
@@ -70,7 +73,7 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
   }
 
   return (
-    <section aria-label="Doküman yükle" className="flex flex-col gap-3">
+    <section aria-label={t("Doküman yükle")} className="flex flex-col gap-3">
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -89,10 +92,12 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
       >
         <UploadIcon aria-hidden className="size-5 text-muted-foreground" />
         <p id={hintId} className="max-w-prose text-muted-foreground">
-          Dosyaları buraya sürükle ya da seç. PDF, DOCX, XLSX, PPTX, HTML, MD, TXT. Aynı adlı dosya yeni sürüm olur.
+          {t(
+            "Dosyaları buraya sürükle ya da seç. PDF, DOCX, XLSX, PPTX, HTML, MD, TXT. Aynı adlı dosya yeni sürüm olur."
+          )}
         </p>
         <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} aria-describedby={hintId}>
-          Dosya seç
+          {t("Dosya seç")}
         </Button>
         <input
           ref={inputRef}
@@ -115,11 +120,14 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
               <div className="flex min-w-0 items-center justify-between gap-3 text-[13px]">
                 <span className="min-w-0 truncate">{i.name}</span>
                 <span className={i.state === "error" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>
-                  {LABEL[i.state]}
+                  {t(LABEL[i.state])}
                 </span>
               </div>
               {i.state === "uploading" && (
-                <Progress value={Math.round(i.progress * 100)} aria-label={`${i.name} yükleniyor`} />
+                <Progress
+                  value={Math.round(i.progress * 100)}
+                  aria-label={t("{{name}} yükleniyor", { name: i.name })}
+                />
               )}
               {i.message && (
                 <span className={i.state === "error" ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
@@ -137,9 +145,9 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
 const DONE_VISIBLE_MS = 4000
 
 const LABEL: Record<Item["state"], string> = {
-  waiting: "Bekliyor",
-  uploading: "Yükleniyor…",
-  done: "Yüklendi",
-  unchanged: "Değişmedi",
-  error: "Yüklenemedi",
+  waiting: k("Bekliyor"),
+  uploading: k("Yükleniyor…"),
+  done: k("Yüklendi"),
+  unchanged: k("Değişmedi"),
+  error: k("Yüklenemedi"),
 }

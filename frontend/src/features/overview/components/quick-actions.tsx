@@ -9,8 +9,10 @@ import {
   SearchIcon,
   type LucideIcon,
 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { k } from "@/lib/i18n"
 
 interface Action {
   title: string
@@ -22,35 +24,51 @@ interface Action {
 
 const ACTIONS: Action[] = [
   {
-    title: "Asistan oluştur",
-    body: "Katalogdan şablon seç, dokümanlarına bağla.",
+    title: k("Asistan oluştur"),
+    body: k("Katalogdan şablon seç, dokümanlarına bağla."),
     icon: BookOpenIcon,
     to: "/asistanlar/katalog",
   },
   {
-    title: "Doküman yükle",
-    body: "PDF, Word, Excel — otomatik işlenir ve aranır.",
+    title: k("Doküman yükle"),
+    body: k("PDF, Word, Excel — otomatik işlenir ve aranır."),
     icon: FileUpIcon,
     to: "/koleksiyonlar",
   },
   {
-    title: "Dokümanlarda ara (RAG)",
-    body: "Koleksiyonda arama dene, kaynakları gör.",
+    title: k("Dokümanlarda ara (RAG)"),
+    body: k("Koleksiyonda arama dene, kaynakları gör."),
     icon: SearchIcon,
     to: "/koleksiyonlar",
   },
-  { title: "Playground", body: "Asistanını ya da modeli dene, kodunu al.", icon: FlaskConicalIcon, to: "/playground" },
-  { title: "API anahtarı", body: "OpenAI uyumlu API ile uygulamandan çağır.", icon: KeyRoundIcon, to: "/anahtarlar" },
-  { title: "MCP bağlantıları", body: "Kendi sistemlerini asistanlara bağla.", icon: PlugIcon, to: "/mcp" },
+  {
+    title: k("Playground"),
+    body: k("Asistanını ya da modeli dene, kodunu al."),
+    icon: FlaskConicalIcon,
+    to: "/playground",
+  },
+  {
+    title: k("API anahtarı"),
+    body: k("OpenAI uyumlu API ile uygulamandan çağır."),
+    icon: KeyRoundIcon,
+    to: "/anahtarlar",
+  },
+  {
+    title: k("MCP bağlantıları"),
+    body: k("Kendi sistemlerini asistanlara bağla."),
+    icon: PlugIcon,
+    to: "/mcp",
+  },
 ]
 
 /** Hızlı erişim kutuları (panel): platformun servislerine kısa yollar. */
 export function QuickActions({ canManage }: { canManage: boolean }) {
+  const { t } = useTranslation()
   const items = canManage ? ACTIONS : ACTIONS.filter((a) => a.to === "/koleksiyonlar" || a.to === "/playground")
   return (
     <section aria-labelledby="hizli-baslik" className="flex flex-col gap-3">
       <h2 id="hizli-baslik" className="text-base font-semibold">
-        Hızlı erişim
+        {t("Hızlı erişim")}
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((a) => {
@@ -61,10 +79,10 @@ export function QuickActions({ canManage }: { canManage: boolean }) {
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-2 font-medium">
-                  {a.title}
-                  {a.soon && <StatusBadge tone="neutral">Yakında</StatusBadge>}
+                  {t(a.title)}
+                  {a.soon && <StatusBadge tone="neutral">{t("Yakında")}</StatusBadge>}
                 </span>
-                <span className="text-[13px] text-muted-foreground">{a.body}</span>
+                <span className="text-[13px] text-muted-foreground">{t(a.body)}</span>
               </span>
               {!a.soon && (
                 <ArrowUpRightIcon

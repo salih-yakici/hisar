@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { PageHeader } from "@/components/shared/page-header"
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/_app/anahtarlar")({
 })
 
 function ApiKeysPage() {
+  const { t } = useTranslation()
   const me = useMe()
   const { olustur } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
@@ -22,7 +24,7 @@ function ApiKeysPage() {
   const canManage = me.role === "owner" || me.role === "admin"
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="API anahtarları" description="Uygulamanı platforma bağlayan anahtarlar." />
+      <PageHeader title={t("API anahtarları")} description={t("Uygulamanı platforma bağlayan anahtarlar.")} />
       <ApiKeysPanel
         canManage={canManage}
         openCreate={!!olustur}

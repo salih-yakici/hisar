@@ -1,28 +1,46 @@
-/** Tarih ve sayı biçimi tr-TR (docs/10 tasarım kuralı 7). */
-const LOCALE = "tr-TR"
+/** Tarih ve sayı biçimi seçili dile göre (tr-TR / en-US; docs/10 tasarım kuralı 7). */
+import { intlLocale, translate } from "@/lib/i18n"
 
-const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" })
-const date = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" })
-const integer = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
-const money = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "USD", maximumFractionDigits: 2 })
+const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>()
 
-export const formatDateTime = (v: string | Date | null | undefined) => (v ? dateTime.format(new Date(v)) : "—")
-export const formatDate = (v: string | Date | null | undefined) => (v ? date.format(new Date(v)) : "—")
-export const formatNumber = (v: number | null | undefined) => (v == null ? "—" : integer.format(v))
+/** Yerel ayar + seçenek başına tek biçimlendirici (dil değişince yenisi kurulur). */
+export function dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `d|${intlLocale()}|${JSON.stringify(options)}`
+  let f = cache.get(key)
+  if (!f) cache.set(key, (f = new Intl.DateTimeFormat(intlLocale(), options)))
+  return f as Intl.DateTimeFormat
+}
+
+export function numberFormat(options: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
+  const key = `n|${intlLocale()}|${JSON.stringify(options)}`
+  let f = cache.get(key)
+  if (!f) cache.set(key, (f = new Intl.NumberFormat(intlLocale(), options)))
+  return f as Intl.NumberFormat
+}
+
+export const formatDateTime = (v: string | Date | null | undefined) =>
+  v ? dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "—"
+export const formatDate = (v: string | Date | null | undefined) =>
+  v ? dateFormat({ dateStyle: "medium" }).format(new Date(v)) : "—"
+export const formatNumber = (v: number | null | undefined) =>
+  v == null ? "—" : numberFormat({ maximumFractionDigits: 0 }).format(v)
 /** LiteLLM harcamaları USD cinsinden gelir. */
-export const formatSpend = (v: number | null | undefined) => (v == null ? "—" : money.format(v))
+export const formatSpend = (v: number | null | undefined) =>
+  v == null ? "—" : numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(v)
 
-const decimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
-const UNITS = ["bayt", "KB", "MB", "GB"]
+/** Seçili dilde metin karşılaştırma (sıralama). */
+export const compareText = (a: string, b: string) => a.localeCompare(b, intlLocale())
 
-/** 1536 → "1,5 KB" (1024 tabanı, tr-TR). Birim ile sayı arasında bölünmez boşluk. */
+/** 1536 → "1,5 KB" (1024 tabanı). Birim ile sayı arasında bölünmez boşluk. */
 export function formatBytes(v: number | null | undefined): string {
   if (v == null) return "—"
+  const units = [translate("bayt"), "KB", "MB", "GB"]
   let value = v
   let unit = 0
-  while (value >= 1024 && unit < UNITS.length - 1) {
+  while (value >= 1024 && unit < units.length - 1) {
     value /= 1024
     unit++
   }
-  return `${unit === 0 ? integer.format(value) : decimal.format(value)}\u00a0${UNITS[unit]}`
+  const n = numberFormat({ maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)
+  return `${n}\u00a0${units[unit]}`
 }

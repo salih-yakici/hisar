@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatBytes, formatDateTime, formatNumber } from "@/lib/format"
 import type { DocumentItem } from "../types"
@@ -19,6 +21,7 @@ const typeLabel = (mime: string) => TYPE_LABEL[mime] ?? mime
 
 /** docs/10: ad, tip, sayfa, durum, tarih. Dar ekranda kart listesi (işlem butonları görünür kalır). */
 export function DocumentsTable({ documents, canManage }: { documents: DocumentItem[]; canManage: boolean }) {
+  const { t } = useTranslation()
   return (
     <>
       <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
@@ -33,7 +36,9 @@ export function DocumentsTable({ documents, canManage }: { documents: DocumentIt
             <DocumentStatus document={d} />
             <span className="text-xs text-muted-foreground">
               {typeLabel(d.mime_type)} · {formatBytes(d.size_bytes)}
-              {d.page_count != null && ` · ${formatNumber(d.page_count)} sayfa`} · {formatDateTime(d.updated_at)}
+              {d.page_count != null &&
+                ` · ${t("{{n}} sayfa", { n: formatNumber(d.page_count), count: d.page_count })}`}{" "}
+              · {formatDateTime(d.updated_at)}
             </span>
           </li>
         ))}
@@ -42,15 +47,15 @@ export function DocumentsTable({ documents, canManage }: { documents: DocumentIt
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Ad</TableHead>
-              <TableHead>Tür</TableHead>
-              <TableHead className="text-right">Boyut</TableHead>
-              <TableHead className="text-right">Sayfa</TableHead>
-              <TableHead>Durum</TableHead>
-              <TableHead>Güncelleme</TableHead>
+              <TableHead>{t("Ad")}</TableHead>
+              <TableHead>{t("Tür")}</TableHead>
+              <TableHead className="text-right">{t("Boyut")}</TableHead>
+              <TableHead className="text-right">{t("Sayfa")}</TableHead>
+              <TableHead>{t("Durum")}</TableHead>
+              <TableHead>{t("Güncelleme")}</TableHead>
               {canManage && (
                 <TableHead>
-                  <span className="sr-only">İşlemler</span>
+                  <span className="sr-only">{t("İşlemler")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -60,7 +65,9 @@ export function DocumentsTable({ documents, canManage }: { documents: DocumentIt
               <TableRow key={d.id}>
                 <TableCell className="max-w-72">
                   <DocumentViewerButton document={d} />
-                  {d.version > 1 && <span className="block text-xs text-muted-foreground">Sürüm {d.version}</span>}
+                  {d.version > 1 && (
+                    <span className="block text-xs text-muted-foreground">{t("Sürüm {{n}}", { n: d.version })}</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{typeLabel(d.mime_type)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatBytes(d.size_bytes)}</TableCell>

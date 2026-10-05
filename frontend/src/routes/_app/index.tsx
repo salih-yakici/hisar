@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { BotIcon, CoinsIcon, MessagesSquareIcon, SparklesIcon } from "lucide-react"
 
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -26,7 +27,8 @@ export const Route = createFileRoute("/_app/")({
 })
 
 function OverviewPage() {
-  useDocumentTitle("Panel")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Panel"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   const keys = useApiKeys()
@@ -58,31 +60,31 @@ function OverviewPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
-              label="İstek (30 gün)"
+              label={t("İstek (30 gün)")}
               icon={MessagesSquareIcon}
               value={formatCompact(u!.totals.requests)}
               change={percentChange(u!.totals.requests, u!.previous.requests)}
               spark={u!.daily.map((d) => d.metrics.requests)}
             />
             <StatCard
-              label="Token (30 gün)"
+              label={t("Token (30 gün)")}
               icon={SparklesIcon}
               value={formatCompact(u!.totals.tokens)}
               change={percentChange(u!.totals.tokens, u!.previous.tokens)}
               spark={u!.daily.map((d) => d.metrics.tokens)}
             />
             <StatCard
-              label="Harcama (30 gün)"
+              label={t("Harcama (30 gün)")}
               icon={CoinsIcon}
               value={formatSpend(u!.totals.spend)}
               change={percentChange(u!.totals.spend, u!.previous.spend)}
-              hint={u!.totals.spend === 0 ? "Yerel modeller ücretlendirilmiyor" : undefined}
+              hint={u!.totals.spend === 0 ? t("Yerel modeller ücretlendirilmiyor") : undefined}
             />
             <StatCard
-              label="Asistan"
+              label={t("Asistan")}
               icon={BotIcon}
               value={String(assistants.data?.length ?? "—")}
-              hint={`${collections.data?.length ?? 0} koleksiyon · ${keys.data?.length ?? 0} anahtar`}
+              hint={`${t("{{count}} koleksiyon", { count: collections.data?.length ?? 0 })} · ${t("{{count}} anahtar", { count: keys.data?.length ?? 0 })}`}
             />
           </div>
         ))}
@@ -99,9 +101,9 @@ function OverviewPage() {
       {canManage && (
         <div className="grid gap-4 lg:grid-cols-2">
           <UsageBreakdown
-            title="Asistanlara göre"
+            title={t("Asistanlara göre")}
             items={u?.by_assistant ?? []}
-            empty="Bu dönemde asistan çağrısı yok. Bir asistanı portaldan dene ya da API ile çağır."
+            empty={t("Bu dönemde asistan çağrısı yok. Bir asistanı portaldan dene ya da API ile çağır.")}
           />
           <RecentActivity />
         </div>

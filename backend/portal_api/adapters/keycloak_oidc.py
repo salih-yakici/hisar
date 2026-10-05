@@ -37,7 +37,7 @@ class KeycloakOIDC:
         self._jwks: jwt.PyJWKSet | None = None
         self._jwks_fetched_at = 0.0
 
-    def authorization_url(self, login: LoginState, register: bool) -> str:
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
         params = {
             "client_id": self._client_id,
             "response_type": "code",
@@ -47,7 +47,8 @@ class KeycloakOIDC:
             "nonce": login.nonce,
             "code_challenge": login.code_challenge,
             "code_challenge_method": "S256",
-            "ui_locales": "tr",          # portal Türkçe; Keycloak tarayıcı diline düşmesin (docs/10 kural 7)
+            # Portalda seçilen dil (ADR-023); Keycloak tarayıcı diline düşmesin (docs/10 kural 7)
+            "ui_locales": lang if lang in ("tr", "en") else "tr",
         }
         if register:
             params["prompt"] = "create"

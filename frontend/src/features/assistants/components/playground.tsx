@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { BotIcon, Code2Icon, CpuIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { ChatConversation } from "@/components/shared/chat-conversation"
@@ -25,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatMessageIn, ChatProgress } from "@/lib/chat"
 import { PUBLIC_API_URL } from "@/lib/config"
+import { k, translate } from "@/lib/i18n"
 import type { PlaygroundModel } from "../api"
 import {
   useAssistantChat,
@@ -40,10 +42,15 @@ import { AssistantBadge } from "./assistant-badge"
 
 export type PlaygroundMode = "asistan" | "model"
 
+const modelLabel = (value: string) => {
+  const m = MODELS.find((x) => x.value === value)
+  return m ? translate(m.label) : value
+}
+
 const MODEL_EXAMPLES = [
-  "Bir müşteri şikâyetine nazik bir yanıt taslağı yaz.",
-  "KVKK'yı iki cümleyle anlat.",
-  "Toplantı notlarını üç maddede özetlemek için bir şablon öner.",
+  k("Bir müşteri şikâyetine nazik bir yanıt taslağı yaz."),
+  k("KVKK'yı iki cümleyle anlat."),
+  k("Toplantı notlarını üç maddede özetlemek için bir şablon öner."),
 ] as const
 
 /**
@@ -78,6 +85,7 @@ function AssistantMode({
   onChange: (next: { mod: PlaygroundMode; asistan?: string }) => void
 }) {
   const assistants = useAssistants()
+  const { t } = useTranslation()
   if (assistants.isPending) return <LoadingSkeleton rows={4} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => assistants.refetch()} />
   const list = assistants.data
@@ -87,17 +95,17 @@ function AssistantMode({
       <div className="flex flex-col gap-4">
         <div className="max-w-xs">{switcher}</div>
         <EmptyState
-          description="Henüz bir asistanın yok. Katalogdan bir şablonla oluştur ya da düz modeli dene."
+          description={t("Henüz bir asistanın yok. Katalogdan bir şablonla oluştur ya da düz modeli dene.")}
           action={
             canManage ? (
               <Button asChild>
-                <Link to="/asistanlar/katalog">Kataloğa git</Link>
+                <Link to="/asistanlar/katalog">{t("Kataloğa git")}</Link>
               </Button>
             ) : undefined
           }
           secondary={
             <Button variant="outline" onClick={() => onChange({ mod: "model" })}>
-              Düz modeli dene
+              {t("Düz modeli dene")}
             </Button>
           }
         />
@@ -137,6 +145,7 @@ function AssistantPlayground({
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
   const selectId = useId()
+  const { t } = useTranslation()
 
   const dirty =
     model !== saved.model ||
@@ -145,7 +154,7 @@ function AssistantPlayground({
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
     chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined, onProgress })
-  const examples = catalog.data?.find((t) => t.slug === assistant.template_slug)?.example_questions ?? []
+  const examples = catalog.data?.find((x) => x.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const reset = () => {
     setModel(saved.model)
@@ -160,7 +169,7 @@ function AssistantPlayground({
           {switcher}
           <div className="flex flex-col gap-1.5">
             <label htmlFor={selectId} className="text-sm font-medium">
-              Asistan
+              {t("Asistan")}
             </label>
             <NativeSelect id={selectId} value={assistant.id} onChange={(e) => onSelect(e.target.value)}>
               {assistants.map((a) => (
@@ -170,8 +179,10 @@ function AssistantPlayground({
               ))}
             </NativeSelect>
             <p className="text-xs text-muted-foreground">
-              {assistant.template_name ? `${assistant.template_name} şablonundan` : "Özel asistan"} ·{" "}
-              {assistant.collection_ids.length} koleksiyon
+              {assistant.template_name
+                ? t("{{name}} şablonundan", { name: assistant.template_name })
+                : t("Özel asistan")}{" "}
+              · {t("{{count}} koleksiyon", { count: assistant.collection_ids.length })}
             </p>
           </div>
           {canManage ? (
@@ -179,9 +190,9 @@ function AssistantPlayground({
               <ModelSelect id="pg-a-model" value={model} onChange={setModel} />
               <TemperatureRange id="pg-a-temp" value={temperature} onChange={setTemperature} />
               <fieldset className="flex min-w-0 flex-col gap-2">
-                <legend className="mb-1.5 text-sm font-medium">Aramayı daralt</legend>
+                <legend className="mb-1.5 text-sm font-medium">{t("Aramayı daralt")}</legend>
                 {assistant.collection_ids.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Bu asistana bağlı koleksiyon yok.</p>
+                  <p className="text-xs text-muted-foreground">{t("Bu asistana bağlı koleksiyon yok.")}</p>
                 ) : (
                   assistant.collection_ids.map((id) => (
                     <label key={id} className="flex items-center gap-2 text-sm">
@@ -193,17 +204,17 @@ function AssistantPlayground({
                           setCollectionIds((cur) => (e.target.checked ? [...cur, id] : cur.filter((c) => c !== id)))
                         }
                       />
-                      <span className="truncate">{names.get(id) ?? "Koleksiyon"}</span>
+                      <span className="truncate">{names.get(id) ?? t("Koleksiyon")}</span>
                     </label>
                   ))
                 )}
               </fieldset>
               <div className="flex flex-col gap-2 border-t pt-4 text-xs text-muted-foreground">
-                <p>Buradaki değişiklikler kaydedilmez; yalnızca bu denemede geçerli.</p>
+                <p>{t("Buradaki değişiklikler kaydedilmez; yalnızca bu denemede geçerli.")}</p>
                 <div className="flex flex-wrap gap-2">
                   {dirty && (
                     <Button type="button" variant="outline" size="sm" onClick={reset}>
-                      <RotateCcwIcon aria-hidden /> Kayıtlı ayarlara dön
+                      <RotateCcwIcon aria-hidden /> {t("Kayıtlı ayarlara dön")}
                     </Button>
                   )}
                   <Button asChild variant="ghost" size="sm">
@@ -212,7 +223,7 @@ function AssistantPlayground({
                       params={{ assistantId: assistant.id }}
                       search={{ adim: "davranis" }}
                     >
-                      Asistanı düzenle
+                      {t("Asistanı düzenle")}
                     </Link>
                   </Button>
                 </div>
@@ -220,9 +231,9 @@ function AssistantPlayground({
             </>
           ) : (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
-              <dt className="text-muted-foreground">Model</dt>
-              <dd>{MODELS.find((m) => m.value === saved.model)?.label ?? saved.model}</dd>
-              <dt className="text-muted-foreground">Yaratıcılık</dt>
+              <dt className="text-muted-foreground">{t("Model")}</dt>
+              <dd>{modelLabel(saved.model)}</dd>
+              <dt className="text-muted-foreground">{t("Yaratıcılık")}</dt>
               <dd className="tabular-nums">{saved.temperature.toFixed(1)}</dd>
             </dl>
           )}
@@ -237,7 +248,7 @@ function AssistantPlayground({
       badges={
         <>
           <AssistantBadge verified={assistant.verified} />
-          {canManage && dirty && <StatusBadge tone="warning">Kaydedilmemiş ayar</StatusBadge>}
+          {canManage && dirty && <StatusBadge tone="warning">{t("Kaydedilmemiş ayar")}</StatusBadge>}
         </>
       }
       code={
@@ -245,18 +256,18 @@ function AssistantPlayground({
           target={{ kind: "assistant", modelName: assistant.model_name }}
           note={
             dirty
-              ? "API kayıtlı ayarlarla çalışır. Buradaki değişiklikleri kalıcı yapmak için asistanı düzenle."
-              : "Yanıttaki metadata.sources, cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfasıdır."
+              ? t("API kayıtlı ayarlarla çalışır. Buradaki değişiklikleri kalıcı yapmak için asistanı düzenle.")
+              : t("Yanıttaki metadata.sources, cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfasıdır.")
           }
         />
       }
     >
       <ChatConversation
-        label="Asistanı dene"
+        label={t("Asistanı dene")}
         send={send}
         showMeta
         examples={examples}
-        intro="Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir."
+        intro={t("Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir.")}
       />
     </PlaygroundLayout>
   )
@@ -267,6 +278,7 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
   const [temperature, setTemperature] = useState(0.7)
   const [system, setSystem] = useState("")
   const chat = usePlaygroundChat()
+  const { t } = useTranslation()
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
     chat.mutateAsync({ model, temperature, messages, onProgress, ...(system.trim() ? { system_prompt: system } : {}) })
   return (
@@ -278,8 +290,8 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
           <TemperatureRange id="pg-m-temp" value={temperature} onChange={setTemperature} />
           <FormField
             id="pg-m-system"
-            label="Talimat (isteğe bağlı)"
-            help="Sistem iletisi: modelin rolünü ve üslubunu belirler."
+            label={t("Talimat (isteğe bağlı)")}
+            help={t("Sistem iletisi: modelin rolünü ve üslubunu belirler.")}
           >
             {(aria) => (
               <Textarea
@@ -289,31 +301,31 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
                 maxLength={8000}
                 value={system}
                 onChange={(e) => setSystem(e.target.value)}
-                placeholder="Örn. Sen kurumun müşteri hizmetleri asistanısın; kısa ve nazik yaz."
+                placeholder={t("Örn. Sen kurumun müşteri hizmetleri asistanısın; kısa ve nazik yaz.")}
               />
             )}
           </FormField>
           <p className="border-t pt-4 text-xs text-muted-foreground">
-            Düz model dokümanlarına erişmez. Dokümanlara dayalı cevap için asistan seç.
+            {t("Düz model dokümanlarına erişmez. Dokümanlara dayalı cevap için asistan seç.")}
           </p>
         </>
       }
-      title={MODELS.find((m) => m.value === model)?.label ?? model}
+      title={modelLabel(model)}
       art={
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <CpuIcon aria-hidden className="size-5" />
         </span>
       }
-      badges={<StatusBadge tone="neutral">Dokümansız</StatusBadge>}
+      badges={<StatusBadge tone="neutral">{t("Dokümansız")}</StatusBadge>}
       code={<CodeDialog target={{ kind: "model", model, temperature, systemPrompt: system }} />}
     >
       <ChatConversation
-        label="Modeli dene"
+        label={t("Modeli dene")}
         send={send}
         showMeta
-        pendingLabel="Model yazıyor…"
-        examples={MODEL_EXAMPLES}
-        intro="Modelle doğrudan konuş. Talimat ve yaratıcılık ayarları bir sonraki iletiden itibaren geçerli."
+        pendingLabel={t("Model yazıyor…")}
+        examples={MODEL_EXAMPLES.map((e) => t(e))}
+        intro={t("Modelle doğrudan konuş. Talimat ve yaratıcılık ayarları bir sonraki iletiden itibaren geçerli.")}
       />
     </PlaygroundLayout>
   )
@@ -334,19 +346,20 @@ function PlaygroundLayout({
   code: ReactNode
   children: ReactNode
 }) {
+  const { t } = useTranslation()
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside
-        aria-label="Ayarlar"
+        aria-label={t("Ayarlar")}
         className="flex min-w-0 flex-col gap-5 self-start rounded-xl border bg-card p-5 shadow-xs lg:sticky lg:top-20"
       >
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-          <SlidersHorizontalIcon aria-hidden className="size-4 text-muted-foreground" /> Ayarlar
+          <SlidersHorizontalIcon aria-hidden className="size-4 text-muted-foreground" /> {t("Ayarlar")}
         </h2>
         {settings}
       </aside>
       <section
-        aria-label="Sohbet"
+        aria-label={t("Sohbet")}
         className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -364,12 +377,13 @@ function PlaygroundLayout({
 }
 
 function ModeSwitch({ mode, onChange }: { mode: PlaygroundMode; onChange: (m: PlaygroundMode) => void }) {
+  const { t } = useTranslation()
   const items = [
-    { value: "asistan", label: "Asistan", icon: BotIcon },
-    { value: "model", label: "Düz model", icon: CpuIcon },
+    { value: "asistan", label: t("Asistan"), icon: BotIcon },
+    { value: "model", label: t("Düz model"), icon: CpuIcon },
   ] as const
   return (
-    <div role="group" aria-label="Deneme türü" className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
+    <div role="group" aria-label={t("Deneme türü")} className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
       {items.map((i) => (
         <button
           key={i.value}
@@ -400,13 +414,15 @@ function ModelSelect({
   value: PlaygroundModel
   onChange: (m: PlaygroundModel) => void
 }) {
+  const { t } = useTranslation()
+  const help = MODELS.find((m) => m.value === value)?.help
   return (
-    <FormField id={id} label="Model" help={MODELS.find((m) => m.value === value)?.help}>
+    <FormField id={id} label={t("Model")} help={help && t(help)}>
       {(aria) => (
         <NativeSelect id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value as PlaygroundModel)}>
           {MODELS.map((m) => (
             <NativeSelectOption key={m.value} value={m.value}>
-              {m.label}
+              {t(m.label)}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -416,10 +432,11 @@ function ModelSelect({
 }
 
 function TemperatureRange({ id, value, onChange }: { id: string; value: number; onChange: (v: number) => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="flex items-center justify-between text-sm font-medium">
-        Yaratıcılık
+        {t("Yaratıcılık")}
         <span className="font-mono text-xs text-muted-foreground tabular-nums">{value.toFixed(1)}</span>
       </label>
       <input
@@ -433,8 +450,8 @@ function TemperatureRange({ id, value, onChange }: { id: string; value: number; 
         className="w-full accent-[var(--primary)]"
       />
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>Tutarlı</span>
-        <span>Yaratıcı</span>
+        <span>{t("Tutarlı")}</span>
+        <span>{t("Yaratıcı")}</span>
       </div>
     </div>
   )
@@ -442,22 +459,25 @@ function TemperatureRange({ id, value, onChange }: { id: string; value: number; 
 
 function CodeDialog({ target, note }: { target: SnippetTarget; note?: string }) {
   const snippets = playgroundSnippets(PUBLIC_API_URL, target)
+  const { t } = useTranslation()
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Code2Icon aria-hidden /> Kodu al
+          <Code2Icon aria-hidden /> {t("Kodu al")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Uygulamandan çağır</DialogTitle>
+          <DialogTitle>{t("Uygulamandan çağır")}</DialogTitle>
           <DialogDescription>
-            OpenAI uyumlu API; anahtarını{" "}
-            <Link to="/anahtarlar" className="text-primary underline-offset-2 hover:underline">
-              API anahtarları
-            </Link>{" "}
-            sayfasından oluştur ve <span className="font-mono">HISAR_API_KEY</span> ortam değişkenine koy.
+            <Trans
+              i18nKey="OpenAI uyumlu API; anahtarını <link>API anahtarları</link> sayfasından oluştur ve <code>HISAR_API_KEY</code> ortam değişkenine koy."
+              components={{
+                link: <Link to="/anahtarlar" className="text-primary underline-offset-2 hover:underline" />,
+                code: <span className="font-mono" />,
+              }}
+            />
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="curl" className="min-w-0">
@@ -467,7 +487,7 @@ function CodeDialog({ target, note }: { target: SnippetTarget; note?: string }) 
             <TabsTrigger value="typescript">TypeScript</TabsTrigger>
           </TabsList>
           <TabsContent value="curl" className="min-w-0">
-            <CodeBlock code={snippets.curl} label="Terminal" />
+            <CodeBlock code={snippets.curl} label={t("Terminal")} />
           </TabsContent>
           <TabsContent value="python" className="min-w-0">
             <CodeBlock code={snippets.python} label="Python" />
@@ -478,8 +498,9 @@ function CodeDialog({ target, note }: { target: SnippetTarget; note?: string }) 
         </Tabs>
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
         <p className="text-xs text-muted-foreground">
-          İK, ERP gibi uygulamalara iframe ya da SDK ile gömmek için asistan sayfasının son adımındaki "Uygulamana göm"
-          bölümünü kullan.
+          {t(
+            "İK, ERP gibi uygulamalara iframe ya da SDK ile gömmek için asistan sayfasının son adımındaki “Uygulamana göm” bölümünü kullan."
+          )}
         </p>
       </DialogContent>
     </Dialog>

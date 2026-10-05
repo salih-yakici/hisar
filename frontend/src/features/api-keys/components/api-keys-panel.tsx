@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -55,6 +56,7 @@ function KeysContent({
   onCreate: () => void
   createButtonRef: React.RefObject<HTMLButtonElement | null>
 }) {
+  const { t } = useTranslation()
   if (keys.isPending) return <LoadingSkeleton rows={3} />
   if (keys.isError) return <ErrorState error={keys.error} onRetry={() => keys.refetch()} />
   if (keys.data.length === 0) {
@@ -62,10 +64,12 @@ function KeysContent({
       <EmptyState
         description={
           canManage
-            ? "Uygulamandan model çağırmak için bir anahtar gerekir. Anahtar oluşturulduğunda yalnızca bir kez gösterilir."
-            : "Henüz anahtar yok. Anahtarları kurumunun sahibi veya yöneticisi oluşturur."
+            ? t(
+                "Uygulamandan model çağırmak için bir anahtar gerekir. Anahtar oluşturulduğunda yalnızca bir kez gösterilir."
+              )
+            : t("Henüz anahtar yok. Anahtarları kurumunun sahibi veya yöneticisi oluşturur.")
         }
-        action={canManage ? <Button onClick={onCreate}>İlk anahtarını oluştur</Button> : undefined}
+        action={canManage ? <Button onClick={onCreate}>{t("İlk anahtarını oluştur")}</Button> : undefined}
       />
     )
   }
@@ -74,7 +78,7 @@ function KeysContent({
       {canManage && (
         <div className="flex justify-end">
           <Button ref={createButtonRef} onClick={onCreate}>
-            Anahtar oluştur
+            {t("Anahtar oluştur")}
           </Button>
         </div>
       )}

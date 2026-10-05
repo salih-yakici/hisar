@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { CheckIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -10,22 +11,24 @@ import { GlassBadge, VisualCard } from "@/components/shared/visual-card"
 import { Link } from "@tanstack/react-router"
 
 import { Button } from "@/components/ui/button"
-import { formatDate } from "@/lib/format"
+import { compareText, formatDate } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { useCatalog } from "../hooks/use-assistants"
 import { TOOLS } from "../tools"
 import type { Template } from "../types"
 import { ForkDialog } from "./fork-dialog"
 
-const toolLabel = (name: string) => TOOLS.find((t) => t.name === name)?.label ?? name
+const toolLabel = (name: string) => TOOLS.find((x) => x.name === name)?.label ?? name
 
 type SortKey = "name" | "evaluated"
 const SORTS = [
-  { value: "name", label: "Ada göre" },
-  { value: "evaluated", label: "Önce değerlendirilenler" },
+  { value: "name", label: k("Ada göre") },
+  { value: "evaluated", label: k("Önce değerlendirilenler") },
 ] as const
 
 /** Katalog (docs/10): görsel şablon kartları — rozet, uygun dokümanlar, örnek sorular, değerlendirme, "Kullan". */
 export function CatalogGrid({ canManage }: { canManage: boolean }) {
+  const { t } = useTranslation()
   const catalog = useCatalog()
   const [chosen, setChosen] = useState<Template | null>(null)
   const [query, setQuery] = useState("")
@@ -33,70 +36,74 @@ export function CatalogGrid({ canManage }: { canManage: boolean }) {
   if (catalog.isPending) return <LoadingSkeleton rows={3} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
   const shown = catalog.data
-    .filter((t) => matches(query, t.name, t.description, ...t.document_types))
+    .filter((x) => matches(query, x.name, x.description, ...x.document_types))
     .sort((a, b) =>
       sort === "evaluated"
-        ? Number(!!b.evaluation) - Number(!!a.evaluation) || a.name.localeCompare(b.name, "tr")
-        : a.name.localeCompare(b.name, "tr")
+        ? Number(!!b.evaluation) - Number(!!a.evaluation) || compareText(a.name, b.name)
+        : compareText(a.name, b.name)
     )
   return (
     <>
       <GridToolbar
         count={shown.length}
-        noun="şablon"
+        noun={t("şablon", { count: shown.length })}
         query={query}
         onQuery={setQuery}
         sort={sort}
         onSort={setSort}
         sorts={SORTS}
-        searchLabel="Şablonlarda ara…"
+        searchLabel={t("Şablonlarda ara…")}
       />
       {shown.length === 0 ? (
-        <EmptyState description={`“${query}” ile eşleşen şablon yok.`} />
+        <EmptyState description={t("“{{query}}” ile eşleşen şablon yok.", { query })} />
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map((t) => (
-            <li key={t.slug} className="flex">
+          {shown.map((tpl) => (
+            <li key={tpl.slug} className="flex">
               <VisualCard
                 className="flex-1"
-                seed={`sablon-${t.slug}`}
+                seed={`sablon-${tpl.slug}`}
                 badge={
-                  t.verified ? (
+                  tpl.verified ? (
                     <GlassBadge tone="success">
-                      <CheckIcon aria-hidden className="size-3" /> Doğrulanmış
+                      <CheckIcon aria-hidden className="size-3" /> {t("Doğrulanmış")}
                     </GlassBadge>
                   ) : (
-                    <GlassBadge>Önizleme</GlassBadge>
+                    <GlassBadge>{t("Önizleme")}</GlassBadge>
                   )
                 }
-                code={`${t.slug} · v${t.version}`}
-                title={t.name}
+                code={`${tpl.slug} · v${tpl.version}`}
+                title={tpl.name}
               >
-                <p className="text-sm text-muted-foreground">{t.description}</p>
-                {t.evaluation ? (
+                <p className="text-sm text-muted-foreground">{tpl.description}</p>
+                {tpl.evaluation ? (
                   <ProgressMeter
-                    label="Değerlendirme"
-                    value={t.evaluation.passed}
-                    max={t.evaluation.total}
-                    detail={`${t.evaluation.passed}/${t.evaluation.total} senaryo · ${formatDate(t.evaluation.date)}`}
+                    label={t("Değerlendirme")}
+                    value={tpl.evaluation.passed}
+                    max={tpl.evaluation.total}
+                    detail={t("{{passed}}/{{total}} senaryo · {{date}}", {
+                      passed: tpl.evaluation.passed,
+                      total: tpl.evaluation.total,
+                      date: formatDate(tpl.evaluation.date),
+                    })}
                   />
                 ) : (
-                  <p className="text-xs text-muted-foreground">Henüz değerlendirme setinden geçmedi.</p>
+                  <p className="text-xs text-muted-foreground">{t("Henüz değerlendirme setinden geçmedi.")}</p>
                 )}
                 <div className="border-t" />
                 <dl className="grid grid-cols-2 gap-3 text-[13px]">
                   <div>
-                    <dt className="text-xs text-muted-foreground">Uygun dokümanlar</dt>
-                    <dd className="line-clamp-2">{t.document_types.join(", ") || "—"}</dd>
+                    <dt className="text-xs text-muted-foreground">{t("Uygun dokümanlar")}</dt>
+                    <dd className="line-clamp-2">{tpl.document_types.join(", ") || "—"}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Yetenekler</dt>
-                    <dd className="line-clamp-2">{t.definition.tools.map(toolLabel).join(", ")}</dd>
+                    <dt className="text-xs text-muted-foreground">{t("Yetenekler")}</dt>
+                    <dd className="line-clamp-2">{tpl.definition.tools.map((n) => t(toolLabel(n))).join(", ")}</dd>
                   </div>
                 </dl>
-                {t.example_questions.length > 0 && (
+                {tpl.example_questions.length > 0 && (
                   <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
-                    {t.example_questions.map((q) => (
+                    {tpl.example_questions.map((q) => (
                       <li key={q} className="truncate">
                         “{q}”
                       </li>
@@ -106,21 +113,24 @@ export function CatalogGrid({ canManage }: { canManage: boolean }) {
                 <div className="mt-auto pt-1">
                   {canManage ? (
                     <div className="flex flex-wrap gap-2">
-                      <Button onClick={() => setChosen(t)} aria-label={`${t.name} şablonunu kullan`}>
-                        Kullan
+                      <Button
+                        onClick={() => setChosen(tpl)}
+                        aria-label={t("{{name}} şablonunu kullan", { name: tpl.name })}
+                      >
+                        {t("Kullan")}
                       </Button>
                       <Button asChild variant="outline">
                         <Link
                           to="/asistanlar/yeni"
-                          search={{ sablon: t.slug }}
-                          aria-label={`${t.name} şablonunu özelleştirerek oluştur`}
+                          search={{ sablon: tpl.slug }}
+                          aria-label={t("{{name}} şablonunu özelleştirerek oluştur", { name: tpl.name })}
                         >
-                          Özelleştir
+                          {t("Özelleştir")}
                         </Link>
                       </Button>
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Asistanı kurum yöneticisi oluşturur.</p>
+                    <p className="text-xs text-muted-foreground">{t("Asistanı kurum yöneticisi oluşturur.")}</p>
                   )}
                 </div>
               </VisualCard>

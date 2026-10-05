@@ -214,3 +214,13 @@ async def test_embed_paths_enforce_body_limit_in_app(client):
         r = await client.post(path, content=b"x" * 10, headers={"content-length": "20000000",
                                                                 "content-type": "application/json"})
         assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large", path
+
+
+async def test_frame_language(client, idp, world, gateway):
+    _, a, key = await _ready(client, idp, world, gateway)
+    token = (await _session(client, key, a["slug"])).json()["token"]
+    en = (await client.get("/embed/v1/frame", params={"t": token, "lang": "en"})).text
+    assert '<html lang="en"' in en and "Type your question" in en and "Sorunu yaz" not in en
+    tr = (await client.get("/embed/v1/frame", params={"t": token, "lang": "<x>"})).text
+    assert '<html lang="tr"' in tr and "Sorunu yaz" in tr                         # bilinmeyen dil → Türkçe
+    assert "{{" not in en and "{{" not in tr                                       # yer tutucu kalmaz

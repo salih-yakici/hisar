@@ -1,4 +1,6 @@
 /** "Uygulamana göm" örnekleri (ADR-020). API anahtarı yalnızca müşterinin sunucusunda; tarayıcı belirteç alır. */
+import { currentLanguage, translate as t } from "@/lib/i18n"
+
 export interface EmbedSnippets {
   curl: string
   python: string
@@ -15,9 +17,9 @@ export function embedSnippets(opts: { sessionsUrl: string; widgetUrl: string; mo
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '${body}'
-# → {"token": "hes_…", "expires_at": "…", "frame_url": "…"}  (15 dakika geçerli)
-# user_groups isteğe bağlı: verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlarda arar.`,
-    python: `# Kendi sunucunda (ör. Flask/FastAPI): tarayıcı bu uca gelir, API anahtarı burada kalır
+# → {"token": "hes_…", "expires_at": "…", "frame_url": "…"}  (${t("15 dakika geçerli")})
+# ${t("user_groups isteğe bağlı: verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlarda arar.")}`,
+    python: `# ${t("Kendi sunucunda (ör. Flask/FastAPI): tarayıcı bu uca gelir, API anahtarı burada kalır")}
 import os
 
 import httpx
@@ -32,7 +34,7 @@ def hisar_token(kullanici_gruplari: list[str]) -> str:
     )
     r.raise_for_status()
     return r.json()["token"]`,
-    node: `// Kendi sunucunda (Express): oturum açmış kullanıcın için belirteç üretir
+    node: `// ${t("Kendi sunucunda (Express): oturum açmış kullanıcın için belirteç üretir")}
 app.get("/hisar-token", requireLogin, async (req, res) => {
   const r = await fetch(${JSON.stringify(sessionsUrl)}, {
     method: "POST",
@@ -42,19 +44,20 @@ app.get("/hisar-token", requireLogin, async (req, res) => {
   if (!r.ok) return res.status(502).end()
   res.json({ token: (await r.json()).token })
 })`,
-    page: `<!-- İK / ERP sayfanda -->
+    page: `<!-- ${t("İK / ERP sayfanda")} -->
 <div id="hisar-asistan"></div>
 <script src="${widgetUrl}"></script>
 <script>
   Hisar.mount({
     target: "#hisar-asistan",
     height: 560,
-    // Süre dolunca SDK bunu yeniden çağırır; sohbet kesilmez
+    lang: "${currentLanguage()}", // ${t('pencerenin dili: "tr" ya da "en"')}
+    // ${t("Süre dolunca SDK bunu yeniden çağırır; sohbet kesilmez")}
     getToken: () => fetch("/hisar-token").then((r) => r.json()).then((d) => d.token),
   })
 </script>`,
-    iframe: `<!-- SDK'sız: sunucun frame_url'i sayfaya yazar (belirteç 15 dakika geçerli) -->
-<iframe src="{{ frame_url }}" title="Asistan" referrerpolicy="no-referrer"
+    iframe: `<!-- ${t("SDK'sız: sunucun frame_url'i sayfaya yazar (belirteç 15 dakika geçerli)")} -->
+<iframe src="{{ frame_url }}" title="${t("Asistan")}" referrerpolicy="no-referrer"
         style="width:100%;height:560px;border:0;border-radius:14px"></iframe>`,
   }
 }

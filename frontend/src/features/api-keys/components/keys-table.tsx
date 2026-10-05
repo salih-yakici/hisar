@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate, formatNumber, formatSpend } from "@/lib/format"
 import type { ApiKey } from "../types"
@@ -6,6 +8,7 @@ import { KeyStatus } from "./key-status"
 
 /** Sunum: liste prop olarak gelir. Silme yalnızca sahip/yönetici için (backend de denetler). */
 export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
+  const { t } = useTranslation()
   return (
     <>
       <KeysList keys={keys} canManage={canManage} />
@@ -13,16 +16,16 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Ad</TableHead>
-              <TableHead>Anahtar</TableHead>
-              <TableHead className="text-right">Harcama</TableHead>
-              <TableHead className="text-right">Bütçe</TableHead>
-              <TableHead className="text-right">Hız sınırı</TableHead>
-              <TableHead>Durum</TableHead>
-              <TableHead>Oluşturma</TableHead>
+              <TableHead>{t("Ad")}</TableHead>
+              <TableHead>{t("Anahtar")}</TableHead>
+              <TableHead className="text-right">{t("Harcama")}</TableHead>
+              <TableHead className="text-right">{t("Bütçe")}</TableHead>
+              <TableHead className="text-right">{t("Hız sınırı")}</TableHead>
+              <TableHead>{t("Durum")}</TableHead>
+              <TableHead>{t("Oluşturma")}</TableHead>
               {canManage && (
                 <TableHead>
-                  <span className="sr-only">İşlemler</span>
+                  <span className="sr-only">{t("İşlemler")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -37,16 +40,16 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
                 <TableCell className="text-right tabular-nums">{formatSpend(k.spend)}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {k.max_budget == null ? (
-                    <span className="text-muted-foreground">Sınırsız</span>
+                    <span className="text-muted-foreground">{t("Sınırsız")}</span>
                   ) : (
                     formatSpend(k.max_budget)
                   )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {k.rpm_limit == null ? (
-                    <span className="text-muted-foreground">Sınırsız</span>
+                    <span className="text-muted-foreground">{t("Sınırsız")}</span>
                   ) : (
-                    `${formatNumber(k.rpm_limit)} / dk`
+                    t("{{n}} / dk", { n: formatNumber(k.rpm_limit) })
                   )}
                 </TableCell>
                 <TableCell>
@@ -69,6 +72,7 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
 
 /** Dar ekran (< md): kart listesi; silme butonu görünür kalır. */
 function KeysList({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
+  const { t } = useTranslation()
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
       {keys.map((k) => (
@@ -82,20 +86,22 @@ function KeysList({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
           </span>
           <dl className="grid grid-cols-3 gap-2 text-[13px]">
             <div>
-              <dt className="text-xs text-muted-foreground">Harcama</dt>
+              <dt className="text-xs text-muted-foreground">{t("Harcama")}</dt>
               <dd className="tabular-nums">{formatSpend(k.spend)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Bütçe</dt>
-              <dd className="tabular-nums">{k.max_budget == null ? "Sınırsız" : formatSpend(k.max_budget)}</dd>
+              <dt className="text-xs text-muted-foreground">{t("Bütçe")}</dt>
+              <dd className="tabular-nums">{k.max_budget == null ? t("Sınırsız") : formatSpend(k.max_budget)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Hız sınırı</dt>
-              <dd className="tabular-nums">{k.rpm_limit == null ? "Sınırsız" : `${formatNumber(k.rpm_limit)} / dk`}</dd>
+              <dt className="text-xs text-muted-foreground">{t("Hız sınırı")}</dt>
+              <dd className="tabular-nums">
+                {k.rpm_limit == null ? t("Sınırsız") : t("{{n}} / dk", { n: formatNumber(k.rpm_limit) })}
+              </dd>
             </div>
           </dl>
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>Oluşturma: {formatDate(k.created_at)}</span>
+            <span>{t("Oluşturma: {{date}}", { date: formatDate(k.created_at) })}</span>
             {canManage && <DeleteKeyButton apiKey={k} />}
           </div>
         </li>

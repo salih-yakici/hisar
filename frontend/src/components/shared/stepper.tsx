@@ -1,4 +1,5 @@
 import { CheckIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 export interface StepDef {
@@ -22,8 +23,9 @@ export function Stepper({
   reached: number
   onSelect: (index: number) => void
 }) {
+  const { t } = useTranslation()
   return (
-    <nav aria-label="Adımlar" className="relative overflow-x-auto pb-1">
+    <nav aria-label={t("Adımlar")} className="relative overflow-x-auto pb-1">
       <ol className="flex min-w-max items-center gap-2">
         {steps.map((s, i) => {
           const done = i < current || (i <= reached && i !== current)
@@ -53,7 +55,7 @@ export function Stepper({
                   {done && !active ? <CheckIcon aria-hidden className="size-4" /> : i + 1}
                 </span>
                 <span className={cn(active ? "font-semibold" : "text-muted-foreground")}>{s.label}</span>
-                {done && !active && <span className="sr-only">(tamamlandı)</span>}
+                {done && !active && <span className="sr-only">{t("(tamamlandı)")}</span>}
               </button>
               {i < steps.length - 1 && <span aria-hidden className="h-px w-6 bg-border sm:w-10" />}
             </li>

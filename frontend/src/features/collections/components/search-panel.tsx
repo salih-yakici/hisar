@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from "react"
 import { SearchIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -7,6 +8,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatNumber } from "@/lib/format"
+import { translate } from "@/lib/i18n"
 import { highlight, queryPrefixes } from "../highlight"
 import { useSearchCollection } from "../hooks/use-collections"
 import type { SearchChunk } from "../types"
@@ -19,6 +21,7 @@ const QUERY_MAX = 500
  */
 export function SearchPanel({ collectionId, readyCount }: { collectionId: string; readyCount: number }) {
   const search = useSearchCollection()
+  const { t } = useTranslation()
   const [query, setQuery] = useState("")
   const [asked, setAsked] = useState("")
   const inputId = useId()
@@ -38,15 +41,17 @@ export function SearchPanel({ collectionId, readyCount }: { collectionId: string
 
   if (readyCount === 0) {
     return (
-      <EmptyState description="Arama, işlenmiş dokümanlarda yapılır. Bir doküman hazır olduğunda buradan deneyebilirsin." />
+      <EmptyState
+        description={t("Arama, işlenmiş dokümanlarda yapılır. Bir doküman hazır olduğunda buradan deneyebilirsin.")}
+      />
     )
   }
 
   return (
-    <section aria-label="Arama dene" className="flex flex-col gap-4">
+    <section aria-label={t("Arama dene")} className="flex flex-col gap-4">
       <form onSubmit={onSubmit} role="search" className="flex flex-col gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">
-          Bir soru sor
+          {t("Bir soru sor")}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
@@ -55,7 +60,7 @@ export function SearchPanel({ collectionId, readyCount }: { collectionId: string
             value={query}
             maxLength={QUERY_MAX}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ör. Yıllık izin kaç gün?"
+            placeholder={t("ör. Yıllık izin kaç gün?")}
             aria-describedby={hintId}
             autoComplete="off"
             enterKeyHint="search"
@@ -63,11 +68,11 @@ export function SearchPanel({ collectionId, readyCount }: { collectionId: string
           />
           <Button type="submit" disabled={search.isPending || !query.trim()}>
             <SearchIcon aria-hidden />
-            {search.isPending ? "Aranıyor…" : "Ara"}
+            {search.isPending ? t("Aranıyor…") : t("Ara")}
           </Button>
         </div>
         <p id={hintId} className="text-[13px] text-muted-foreground">
-          Asistan bu koleksiyondan yanıt verirken bu parçaları kaynak olarak kullanır.
+          {t("Asistan bu koleksiyondan yanıt verirken bu parçaları kaynak olarak kullanır.")}
         </p>
       </form>
 
@@ -84,17 +89,21 @@ export function SearchPanel({ collectionId, readyCount }: { collectionId: string
 
 function Results({ chunks, asked }: { chunks: SearchChunk[]; asked: string }) {
   const prefixes = useMemo(() => queryPrefixes(asked), [asked])
+  const { t } = useTranslation()
   if (!chunks.length) {
     return (
       <EmptyState
-        description={`“${asked}” için eşleşen parça bulunamadı. Farklı kelimelerle dene; asistan da bu soruya dokümandan yanıt veremez.`}
+        description={t(
+          "“{{query}}” için eşleşen parça bulunamadı. Farklı kelimelerle dene; asistan da bu soruya dokümandan yanıt veremez.",
+          { query: asked }
+        )}
       />
     )
   }
   return (
     <div className="flex flex-col gap-3">
       <p aria-live="polite" className="text-[13px] text-muted-foreground tabular-nums">
-        {formatNumber(chunks.length)} parça bulundu · en ilgili üstte
+        {t("{{n}} parça bulundu · en ilgili üstte", { n: formatNumber(chunks.length), count: chunks.length })}
       </p>
       <ol className="flex flex-col gap-3">
         {chunks.map((chunk, n) => (
@@ -112,6 +121,7 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
   const long = chunk.content.length > CLAMP_CHARS
   const shown = long && !expanded ? `${chunk.content.slice(0, CLAMP_CHARS).trimEnd()}…` : chunk.content
   const contentId = useId()
+  const { t } = useTranslation()
   return (
     <li className="flex gap-3 rounded-lg border bg-card p-4">
       <span aria-hidden className="w-5 shrink-0 pt-px text-right text-[13px] text-muted-foreground tabular-nums">
@@ -119,7 +129,7 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] text-muted-foreground">
-          <span className="sr-only">{rank}. sonuç, kaynak:</span>
+          <span className="sr-only">{t("{{rank}}. sonuç, kaynak:", { rank })}</span>
           <span className="truncate font-medium text-foreground" title={chunk.filename}>
             {chunk.filename}
           </span>
@@ -148,7 +158,7 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
             aria-controls={contentId}
             onClick={() => setExpanded((v) => !v)}
           >
-            {expanded ? "Daha az göster" : "Tamamını göster"}
+            {expanded ? t("Daha az göster") : t("Tamamını göster")}
           </Button>
         )}
       </div>
@@ -158,5 +168,7 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
 
 function pageLabel(chunk: SearchChunk): string {
   const from = chunk.page_from as number
-  return chunk.page_to != null && chunk.page_to !== from ? `s.${from}–${chunk.page_to}` : `s.${from}`
+  return chunk.page_to != null && chunk.page_to !== from
+    ? translate("s.{{from}}–{{to}}", { from, to: chunk.page_to })
+    : translate("s.{{page}}", { page: from })
 }

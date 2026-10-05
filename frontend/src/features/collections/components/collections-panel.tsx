@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
+import { compareText } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { useCollections } from "../hooks/use-collections"
 import type { Collection } from "../types"
 import { CollectionCard } from "./collection-card"
@@ -13,13 +16,13 @@ import { CollectionFormDialog } from "./collection-form-dialog"
 
 type SortKey = "updated" | "name" | "documents"
 const SORTS = [
-  { value: "updated", label: "Son güncellenen" },
-  { value: "name", label: "Ada göre" },
-  { value: "documents", label: "En çok doküman" },
+  { value: "updated", label: k("Son güncellenen") },
+  { value: "name", label: k("Ada göre") },
+  { value: "documents", label: k("En çok doküman") },
 ] as const
 const SORTERS: Record<SortKey, (a: Collection, b: Collection) => number> = {
   updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
-  name: (a, b) => a.name.localeCompare(b.name, "tr"),
+  name: (a, b) => compareText(a.name, b.name),
   documents: (a, b) => b.document_count - a.document_count,
 }
 
@@ -33,6 +36,7 @@ export function CollectionsPanel({
   openCreate?: boolean
   onCreateOpened?: () => void
 }) {
+  const { t } = useTranslation()
   const collections = useCollections()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
@@ -54,10 +58,12 @@ export function CollectionsPanel({
       <EmptyState
         description={
           canManage
-            ? "Koleksiyon, asistanın yanıt verirken dayandığı doküman kümesidir. İlk koleksiyonunu oluştur, sonra dokümanlarını yükle."
-            : "Sana açık bir koleksiyon yok. Koleksiyonları kurumunun sahibi veya yöneticisi oluşturur."
+            ? t(
+                "Koleksiyon, asistanın yanıt verirken dayandığı doküman kümesidir. İlk koleksiyonunu oluştur, sonra dokümanlarını yükle."
+              )
+            : t("Sana açık bir koleksiyon yok. Koleksiyonları kurumunun sahibi veya yöneticisi oluşturur.")
         }
-        action={canManage ? <Button onClick={openDialog}>İlk koleksiyonunu oluştur</Button> : undefined}
+        action={canManage ? <Button onClick={openDialog}>{t("İlk koleksiyonunu oluştur")}</Button> : undefined}
       />
     )
   else {
@@ -69,22 +75,22 @@ export function CollectionsPanel({
         {canManage && (
           <div className="flex justify-end">
             <Button ref={createButtonRef} onClick={openDialog}>
-              Koleksiyon oluştur
+              {t("Koleksiyon oluştur")}
             </Button>
           </div>
         )}
         <GridToolbar
           count={shown.length}
-          noun="koleksiyon"
+          noun={t("koleksiyon", { count: shown.length })}
           query={query}
           onQuery={setQuery}
           sort={sort}
           onSort={setSort}
           sorts={SORTS}
-          searchLabel="Koleksiyonlarda ara…"
+          searchLabel={t("Koleksiyonlarda ara…")}
         />
         {shown.length === 0 ? (
-          <EmptyState description={`“${query}” ile eşleşen koleksiyon yok.`} />
+          <EmptyState description={t("“{{query}}” ile eşleşen koleksiyon yok.", { query })} />
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => (

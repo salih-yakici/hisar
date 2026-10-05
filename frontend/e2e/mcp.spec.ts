@@ -11,7 +11,7 @@ test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, 
 
   await page.goto("/mcp")
   await expect(page.getByRole("heading", { name: "MCP bağlantıları", level: 1 })).toBeVisible()
-  await expect(page.getByText("Veri dışarı çıkar: sorular ve araç sonuçları GitHub'a gider.")).toBeVisible()
+  await expect(page.getByText("Veri dışarı çıkar: sorular ve araç sonuçları GitHub hizmetine gider.")).toBeVisible()
   await expectNoHorizontalScroll(page)
   await snap(page, info, "90-mcp-marketplace")
 

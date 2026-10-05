@@ -1,5 +1,6 @@
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { FormField } from "@/components/shared/form-field"
@@ -42,6 +43,7 @@ export function InviteUserDialog({
 
 function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () => void }) {
   const invite = useInviteUser()
+  const { t } = useTranslation()
   const form = useForm<InviteInput, unknown, InviteValues>({
     resolver: zodResolver(inviteSchema),
     defaultValues: { email: "", role: "member", groups: "" },
@@ -56,7 +58,7 @@ function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () 
     if (invite.isPending) return
     invite.mutate(values, {
       onSuccess: (user) => {
-        toast.success(`${user.email} kuruma eklendi. Hesabı yoksa kurulum e-postası gönderildi.`)
+        toast.success(t("{{email}} kuruma eklendi. Hesabı yoksa kurulum e-postası gönderildi.", { email: user.email }))
         onDone()
       },
       onError: (error) =>
@@ -67,12 +69,12 @@ function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>Kişi davet et</DialogTitle>
+        <DialogTitle>{t("Kişi davet et")}</DialogTitle>
         <DialogDescription>
-          Hesabı yoksa parola belirleme e-postası gider; varsa kurumuna hemen eklenir.
+          {t("Hesabı yoksa parola belirleme e-postası gider; varsa kurumuna hemen eklenir.")}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="invite-email" label="E-posta" error={errors.email?.message}>
+      <FormField id="invite-email" label={t("E-posta")} error={errors.email?.message}>
         {(aria) => (
           <Input
             id="invite-email"
@@ -100,7 +102,7 @@ function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () 
       )}
       <DialogFooter>
         <Button type="submit" disabled={invite.isPending}>
-          {invite.isPending ? "Gönderiliyor…" : "Davet et"}
+          {invite.isPending ? t("Gönderiliyor…") : t("Davet et")}
         </Button>
       </DialogFooter>
     </form>

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { ProgressMeter } from "@/components/shared/progress-meter"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -8,16 +9,17 @@ import type { Collection } from "../types"
 
 /** Koleksiyon kartı (DNA › Görsel kart ızgarası): hazırlık durumu, doküman/boyut, hazır oranı, gruplar. */
 export function CollectionCard({ collection: c }: { collection: Collection }) {
+  const { t } = useTranslation()
   const processing = c.document_count - c.ready_count - c.failed_count
   const badge =
     c.document_count === 0 ? (
-      <GlassBadge>Boş</GlassBadge>
+      <GlassBadge>{t("Boş")}</GlassBadge>
     ) : processing > 0 ? (
-      <GlassBadge tone="warning">İşleniyor</GlassBadge>
+      <GlassBadge tone="warning">{t("İşleniyor")}</GlassBadge>
     ) : c.failed_count > 0 ? (
-      <GlassBadge tone="warning">{c.failed_count} işlenemedi</GlassBadge>
+      <GlassBadge tone="warning">{t("{{count}} işlenemedi", { count: c.failed_count })}</GlassBadge>
     ) : (
-      <GlassBadge tone="success">Hazır</GlassBadge>
+      <GlassBadge tone="success">{t("Hazır")}</GlassBadge>
     )
   return (
     <VisualCard
@@ -25,31 +27,34 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
       badge={badge}
       code={`KOL-${c.id.slice(0, 4)}`}
       title={c.name}
-      titleLink={(t) => (
+      titleLink={(title) => (
         <Link to="/koleksiyonlar/$collectionId" params={{ collectionId: c.id }} className={STRETCHED_LINK}>
-          {t}
+          {title}
         </Link>
       )}
     >
-      <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">{c.description || "Açıklama yok"}</p>
+      <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">{c.description || t("Açıklama yok")}</p>
       <ProgressMeter
-        label="Aramaya hazır"
+        label={t("Aramaya hazır")}
         value={c.ready_count}
         max={c.document_count}
         detail={
           c.document_count
-            ? `${formatNumber(c.ready_count)} / ${formatNumber(c.document_count)} doküman`
-            : "Doküman yok"
+            ? t("{{ready}} / {{total}} doküman", {
+                ready: formatNumber(c.ready_count),
+                total: formatNumber(c.document_count),
+              })
+            : t("Doküman yok")
         }
       />
       <div className="border-t" />
       <dl className="grid grid-cols-2 gap-3">
         <div>
-          <dt className="text-xs text-muted-foreground">Toplam boyut</dt>
+          <dt className="text-xs text-muted-foreground">{t("Toplam boyut")}</dt>
           <dd className="font-semibold tabular-nums">{formatBytes(c.total_bytes)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Güncelleme</dt>
+          <dt className="text-xs text-muted-foreground">{t("Güncelleme")}</dt>
           <dd className="font-semibold tabular-nums">{formatDate(c.updated_at)}</dd>
         </div>
       </dl>
@@ -63,7 +68,7 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
             </StatusBadge>
           ))
         ) : (
-          <StatusBadge tone="neutral">Kurumdaki herkes</StatusBadge>
+          <StatusBadge tone="neutral">{t("Kurumdaki herkes")}</StatusBadge>
         )}
       </div>
     </VisualCard>

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -25,13 +26,14 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
   const documents = useDocuments(collectionId)
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const { t } = useTranslation()
 
   const back = (
     <Link
       to="/koleksiyonlar"
       className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
     >
-      <ArrowLeftIcon aria-hidden className="size-3.5" /> Koleksiyonlar
+      <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Koleksiyonlar")}
     </Link>
   )
   if (collections.isPending) return <LoadingSkeleton rows={4} />
@@ -42,10 +44,10 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
       <div className="flex flex-col gap-4">
         {back}
         <EmptyState
-          description="Bu koleksiyon bulunamadı: silinmiş ya da erişimin yok."
+          description={t("Bu koleksiyon bulunamadı: silinmiş ya da erişimin yok.")}
           action={
             <Button asChild variant="outline">
-              <Link to="/koleksiyonlar">Koleksiyonlara dön</Link>
+              <Link to="/koleksiyonlar">{t("Koleksiyonlara dön")}</Link>
             </Button>
           }
         />
@@ -66,7 +68,7 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
             canManage ? (
               <>
                 <Button variant="outline" onClick={() => setEditing(true)}>
-                  Düzenle
+                  {t("Düzenle")}
                 </Button>
                 <DeleteCollectionButton collection={collection} onDeleted={() => navigate({ to: "/koleksiyonlar" })} />
               </>
@@ -74,7 +76,7 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
           }
         />
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-          <span>Erişim:</span>
+          <span>{t("Erişim:")}</span>
           {collection.allowed_groups.length ? (
             collection.allowed_groups.map((g) => (
               <StatusBadge key={g} tone="neutral">
@@ -84,12 +86,15 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
               </StatusBadge>
             ))
           ) : (
-            <StatusBadge tone="neutral">Kurumdaki herkes</StatusBadge>
+            <StatusBadge tone="neutral">{t("Kurumdaki herkes")}</StatusBadge>
           )}
           {documents.isSuccess && (
             <span className="ml-auto tabular-nums" aria-live="polite">
-              {formatNumber(ready)} / {formatNumber(docs.length)} doküman hazır
-              {hasActiveDocuments(docs) && " · işleniyor"}
+              {t("{{ready}} / {{total}} doküman hazır", {
+                ready: formatNumber(ready),
+                total: formatNumber(docs.length),
+              })}
+              {hasActiveDocuments(docs) && t(" · işleniyor")}
             </span>
           )}
         </div>
@@ -97,9 +102,9 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
 
       <Tabs defaultValue="documents" className="gap-4">
         <TabsList>
-          <TabsTrigger value="documents">Dokümanlar</TabsTrigger>
-          <TabsTrigger value="chat">Asistana sor</TabsTrigger>
-          <TabsTrigger value="search">Arama dene</TabsTrigger>
+          <TabsTrigger value="documents">{t("Dokümanlar")}</TabsTrigger>
+          <TabsTrigger value="chat">{t("Asistana sor")}</TabsTrigger>
+          <TabsTrigger value="search">{t("Arama dene")}</TabsTrigger>
         </TabsList>
         <TabsContent value="documents" className="flex flex-col gap-6">
           {canManage && <UploadArea collectionId={collectionId} />}
@@ -112,8 +117,10 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
             <EmptyState
               description={
                 canManage
-                  ? "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
-                  : "Bu koleksiyonda henüz doküman yok."
+                  ? t(
+                      "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
+                    )
+                  : t("Bu koleksiyonda henüz doküman yok.")
               }
             />
           ) : (

@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/shared/page-header"
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/_app/asistanlar/katalog")({
 })
 
 function CatalogPage() {
-  useDocumentTitle("Katalog")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Katalog"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   return (
@@ -21,11 +23,13 @@ function CatalogPage() {
           to="/asistanlar"
           className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
         >
-          <ArrowLeftIcon aria-hidden className="size-3.5" /> Asistanlar
+          <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
         </Link>
         <PageHeader
-          title="Katalog"
-          description="Hazır asistan şablonları. Birini seç, koleksiyonuna bağla; talimatı sonra özelleştirebilirsin."
+          title={t("Katalog")}
+          description={t(
+            "Hazır asistan şablonları. Birini seç, koleksiyonuna bağla; talimatı sonra özelleştirebilirsin."
+          )}
         />
       </div>
       <CatalogGrid canManage={canManage} />

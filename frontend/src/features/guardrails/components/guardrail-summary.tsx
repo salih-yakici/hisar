@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ShieldCheckIcon, ShieldOffIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -10,6 +11,7 @@ import { useGuardrails } from "../hooks/use-guardrails"
 /** Asistan formunun "Koruma" adımı: kurum kuralları tüm asistanlarda geçerli, burada özet + bağlantı. */
 export function GuardrailSummary() {
   const q = useGuardrails()
+  const { t } = useTranslation()
   if (q.isPending) return <LoadingSkeleton rows={2} />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   const g = q.data
@@ -24,15 +26,17 @@ export function GuardrailSummary() {
         )}
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm font-medium">
-            {g.enabled ? "Kurumunun koruma kuralları bu asistanda da geçerli." : "Koruma kuralları kapalı."}
+            {g.enabled ? t("Kurumunun koruma kuralları bu asistanda da geçerli.") : t("Koruma kuralları kapalı.")}
           </p>
           <p className="text-xs text-muted-foreground">
             {g.enabled
-              ? "Kişisel veriler modele ulaşmadan işlenir; kurallar kurum genelinde, tüm asistanlar ve API için aynıdır."
-              : "Açtığında kişisel veriler (TCKN, IBAN, telefon…) modele ulaşmadan maskelenir."}
+              ? t(
+                  "Kişisel veriler modele ulaşmadan işlenir; kurallar kurum genelinde, tüm asistanlar ve API için aynıdır."
+                )
+              : t("Açtığında kişisel veriler (TCKN, IBAN, telefon…) modele ulaşmadan maskelenir.")}
           </p>
           {g.enabled && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Etkin kurallar">
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("Etkin kurallar")}>
               {active.map((e) => (
                 <li key={e.slug}>
                   <StatusBadge tone={e.action === "BLOCK" ? "danger" : "neutral"}>{e.label}</StatusBadge>
@@ -40,7 +44,7 @@ export function GuardrailSummary() {
               ))}
               {g.custom.length > 0 && (
                 <li>
-                  <StatusBadge tone="neutral">+{g.custom.length} kurum kuralı</StatusBadge>
+                  <StatusBadge tone="neutral">{t("+{{count}} kurum kuralı", { count: g.custom.length })}</StatusBadge>
                 </li>
               )}
             </ul>
@@ -48,7 +52,7 @@ export function GuardrailSummary() {
         </div>
       </div>
       <Button asChild variant="outline" className="self-start">
-        <Link to="/koruma">Koruma kurallarını yönet</Link>
+        <Link to="/koruma">{t("Koruma kurallarını yönet")}</Link>
       </Button>
     </div>
   )

@@ -1,6 +1,8 @@
 /** Erişim grupları: kullanıcılar ve koleksiyonlar aynı kural (docs/03). */
 import { z } from "zod"
 
+import { translate } from "@/lib/i18n"
+
 /** Backend ile hizalı: grup ^[a-z0-9][a-z0-9_-]{0,40}$, en fazla 20 (docs/03). */
 export const GROUP_PATTERN = /^[a-z0-9][a-z0-9_-]{0,40}$/
 export const MAX_GROUPS = 20
@@ -22,12 +24,15 @@ export const groupsField = z.string().transform((text, ctx) => {
   if (bad) {
     ctx.addIssue({
       code: "custom",
-      message: `“${bad}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.`,
+      message: translate(
+        "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.",
+        { bad }
+      ),
     })
     return z.NEVER
   }
   if (groups.length > MAX_GROUPS) {
-    ctx.addIssue({ code: "custom", message: `En fazla ${MAX_GROUPS} grup.` })
+    ctx.addIssue({ code: "custom", message: translate("En fazla {{n}} grup.", { n: MAX_GROUPS }) })
     return z.NEVER
   }
   return groups

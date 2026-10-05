@@ -1,14 +1,22 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
-import { formatDate } from "@/lib/format"
+import { dateFormat, formatDate } from "@/lib/format"
 import { summary, weeks, type HeatCell } from "../heatmap"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
 
 const LEVEL_CLASS = ["bg-muted", "bg-chart-4/25", "bg-chart-4/45", "bg-chart-4/70", "bg-chart-4"] as const
-const ROW_LABELS = ["Pzt", "", "Çar", "", "Cum", "", ""]
-const month = new Intl.DateTimeFormat("tr-TR", { month: "short" })
+/** Pazartesi, Çarşamba, Cuma kısaltmaları seçili dilde (2024-01-01 bir Pazartesi). */
+const rowLabels = () =>
+  [0, 2, 4].reduce<string[]>(
+    (labels, i) => {
+      labels[i] = dateFormat({ weekday: "short" }).format(new Date(2024, 0, 1 + i))
+      return labels
+    },
+    ["", "", "", "", "", "", ""]
+  )
 
 /** Aktivite ısı haritası (DNA › Analitik): gün gün istek; hücreye gelince/odaklanınca gün özeti. */
 export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
@@ -16,6 +24,8 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
   const grid = useMemo(() => weeks(days), [days])
   const s = useMemo(() => summary(days), [days])
   const [focused, setFocused] = useState<HeatCell | null>(null)
+  const { t } = useTranslation()
+  const month = dateFormat({ month: "short" })
   const monthLabels = grid.map((w, i) => {
     const first = w.find(Boolean)
     if (!first) return ""
@@ -27,10 +37,10 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
     <section aria-labelledby="aktivite-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div>
         <h2 id="aktivite-baslik" className="text-base font-semibold">
-          Aktivite
+          {t("Aktivite")}
         </h2>
         <p className="text-[13px] text-muted-foreground tabular-nums">
-          Gün gün API istekleri · bu dönemde {formatCompact(s.total)}
+          {t("Gün gün API istekleri · bu dönemde {{total}}", { total: formatCompact(s.total) })}
         </p>
       </div>
       <div className="overflow-x-auto pb-1">
@@ -44,13 +54,13 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
           </div>
           <div className="flex gap-1">
             <div className="flex w-7 flex-col gap-1 text-[11px] text-muted-foreground" aria-hidden>
-              {ROW_LABELS.map((l, i) => (
+              {rowLabels().map((l, i) => (
                 <span key={i} className="h-3 leading-3">
                   {l}
                 </span>
               ))}
             </div>
-            <div className="flex gap-1" role="grid" aria-label="Günlük istek yoğunluğu">
+            <div className="flex gap-1" role="grid" aria-label={t("Günlük istek yoğunluğu")}>
               {grid.map((week, wi) => (
                 <div key={wi} className="flex flex-col gap-1" role="row">
                   {Array.from({ length: 7 }, (_, di) => {
@@ -65,7 +75,7 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
                           "size-3 rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           LEVEL_CLASS[cell.level]
                         )}
-                        aria-label={`${formatDate(cell.day)}: ${cell.value} istek`}
+                        aria-label={t("{{date}}: {{count}} istek", { date: formatDate(cell.day), count: cell.value })}
                         onMouseEnter={() => setFocused(cell)}
                         onFocus={() => setFocused(cell)}
                       />
@@ -80,15 +90,23 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="tabular-nums" aria-live="polite">
           {focused
-            ? `${formatDate(focused.day)}: ${formatCompact(focused.value)} istek`
-            : `${s.current} günlük seri · en uzun ${s.longest} gün${s.busiest ? ` · en yoğun ${formatDate(s.busiest.day)} (${formatCompact(s.busiest.value)})` : ""}`}
+            ? t("{{date}}: {{n}} istek", {
+                date: formatDate(focused.day),
+                n: formatCompact(focused.value),
+                count: focused.value,
+              })
+            : t("{{current}} günlük seri · en uzun {{longest}} gün", { current: s.current, longest: s.longest }) +
+              (s.busiest
+                ? " · " +
+                  t("en yoğun {{date}} ({{n}})", { date: formatDate(s.busiest.day), n: formatCompact(s.busiest.value) })
+                : "")}
         </span>
         <span className="flex items-center gap-1" aria-hidden>
-          Az
+          {t("Az")}
           {LEVEL_CLASS.map((c) => (
             <span key={c} className={cn("size-3 rounded-[3px]", c)} />
           ))}
-          Çok
+          {t("Çok")}
         </span>
       </div>
     </section>

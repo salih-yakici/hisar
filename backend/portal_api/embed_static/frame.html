@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-theme="{{theme}}">
+<html lang="{{lang}}" data-theme="{{theme}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,17 +14,17 @@
     <span class="logo" aria-hidden="true">H</span>
     <div class="who">
       <h1 id="title">{{title}}</h1>
-      <p class="sub">Kurumunun dokümanlarıyla cevap verir · Hisar</p>
+      <p class="sub">{{sub}}</p>
     </div>
   </header>
-  <main id="log" class="log" aria-live="polite" aria-label="Sohbet">
-    <p class="intro" id="intro">Bir soru sor; cevaplar kaynak numaralarıyla gelir.</p>
+  <main id="log" class="log" aria-live="polite" aria-label="{{chat}}">
+    <p class="intro" id="intro">{{intro}}</p>
   </main>
   <p id="status" class="status" role="status" hidden></p>
   <form id="form" class="composer" autocomplete="off">
-    <label for="q" class="sr-only">Sorunu yaz</label>
-    <textarea id="q" rows="1" maxlength="4000" placeholder="Sorunu yaz… (Enter gönderir)"></textarea>
-    <button id="send" type="submit" aria-label="Gönder">
+    <label for="q" class="sr-only">{{label}}</label>
+    <textarea id="q" rows="1" maxlength="4000" placeholder="{{placeholder}}"></textarea>
+    <button id="send" type="submit" aria-label="{{send}}">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg>
     </button>
   </form>

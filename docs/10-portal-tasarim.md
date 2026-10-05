@@ -77,7 +77,7 @@ Girişten sonra portal `/auth/me` cevabına göre yönlendirir:
 
 Karar `features/auth/entry.ts` içinde saf fonksiyondur (testli). Bekleme ekranı
 durumu 30 sn'de bir yoklar; onay gelince ekran kendiliğinden değişir. Keycloak
-sayfaları `ui_locales=tr` ile Türkçe açılır.
+sayfaları portalda seçili dille açılır (`ui_locales`, varsayılan Türkçe; ADR-023).
 
 ### Onboarding sihirbazı
 İlk girişte üç adım, atlanabilir ama tamamlama oranı takip edilir:
@@ -221,12 +221,13 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 1. **Anahtar bir kez gösterilir.** Sonra maskeli. Kullanıcıya açıkça söyle.
 2. **Uzun işler engellemez.** Yükleme sonrası durum pollanır, ekran kilitlenmez.
-3. **Hata kodu → Türkçe mesaj.** Eşleme tek dosyada, ham kod gösterilmez.
+3. **Hata kodu → mesaj.** Eşleme tek dosyada (`lib/errors.ts`, seçili dile çevrilir), ham kod gösterilmez.
 4. **Boş durumlar yönlendirir.** "Koleksiyon yok" değil, "İlk koleksiyonunu
    oluştur" + buton + ne işe yaradığının bir cümlelik açıklaması.
 5. **Doğrulanmış / özel ayrımı görünür.** Rozet ile; sorumluluk sınırını çizer.
 6. **Sürükle-bırak akış tasarımcısı YOK.** Gerekçe: ADR-006.
-7. **Arayüz dili Türkçe**, tarih/sayı `tr-TR`.
+7. **Arayüz dili Türkçe (varsayılan) ve İngilizce** (ADR-023). Metin `t("…")` içinde, Türkçe metin anahtar;
+   İngilizcesi `src/locales/en/`. Tarih/sayı seçili dile göre (`tr-TR` / `en-US`), elle `Intl` yazılmaz.
 
 ## Yapılmayacaklar
 

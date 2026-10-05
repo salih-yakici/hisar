@@ -3356,6 +3356,20 @@
               ],
               "title": "Next"
             }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "tr",
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3435,6 +3449,20 @@
                 }
               ],
               "title": "Next"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "tr",
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
             }
           }
         ],

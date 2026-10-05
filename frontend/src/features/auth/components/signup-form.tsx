@@ -1,12 +1,14 @@
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 import { useSignup } from "../hooks/use-signup"
 import { signupSchema, type SignupForm as Values } from "../schemas"
 import { suggestSlug } from "../slug"
@@ -17,6 +19,7 @@ import { suggestSlug } from "../slug"
  */
 export function SignupForm() {
   const signup = useSignup()
+  const { t } = useTranslation()
   const [slugTouched, setSlugTouched] = useState(false)
   const form = useForm<Values>({
     resolver: zodResolver(signupSchema),
@@ -34,7 +37,8 @@ export function SignupForm() {
         }
         if (error instanceof ApiError && error.code === "validation_error") {
           for (const d of error.details) {
-            if (d.field === "slug" || d.field === "company_name") form.setError(d.field, { message: "Geçersiz değer." })
+            if (d.field === "slug" || d.field === "company_name")
+              form.setError(d.field, { message: k("Geçersiz değer.") })
           }
           return
         }
@@ -53,7 +57,7 @@ export function SignupForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="company_name">Kurum adı</Label>
+        <Label htmlFor="company_name">{t("Kurum adı")}</Label>
         <Input
           id="company_name"
           autoComplete="organization"
@@ -63,13 +67,13 @@ export function SignupForm() {
         />
         {errors.company_name && (
           <p id="company_name-hata" className="text-xs text-destructive">
-            {errors.company_name.message}
+            {t(errors.company_name.message ?? "")}
           </p>
         )}
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="slug">Kısa ad</Label>
+        <Label htmlFor="slug">{t("Kısa ad")}</Label>
         <Input
           id="slug"
           autoComplete="off"
@@ -81,11 +85,11 @@ export function SignupForm() {
           {...form.register("slug", { onChange: () => setSlugTouched(true) })}
         />
         <p id="slug-yardim" className="text-xs text-muted-foreground">
-          Kurumunu sistemde tanımlar; sonradan değiştirilemez. Küçük harf, rakam ve tire.
+          {t("Kurumunu sistemde tanımlar; sonradan değiştirilemez. Küçük harf, rakam ve tire.")}
         </p>
         {errors.slug && (
           <p id="slug-hata" className="text-xs text-destructive">
-            {errors.slug.message}
+            {t(errors.slug.message ?? "")}
           </p>
         )}
       </div>
@@ -98,7 +102,7 @@ export function SignupForm() {
 
       <div>
         <Button type="submit" disabled={signup.isPending}>
-          {signup.isPending ? "Gönderiliyor…" : "Başvuruyu gönder"}
+          {signup.isPending ? t("Gönderiliyor…") : t("Başvuruyu gönder")}
         </Button>
       </div>
     </form>

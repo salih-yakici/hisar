@@ -2,6 +2,8 @@
  * Onboarding ilerlemesi AYRI SAKLANMAZ, veriden türetilir (docs/10 › Onboarding).
  * 2. adım: hazır dokümanı olan koleksiyon (1.3); 3. adım: en az bir asistan (1.6).
  */
+import { k } from "@/lib/i18n"
+
 export type StepStatus = "done" | "todo" | "soon"
 
 export interface OnboardingStep {
@@ -25,20 +27,20 @@ export function onboardingSteps(data: OnboardingData): OnboardingStep[] {
   return [
     {
       id: "key",
-      title: "İlk anahtarını oluştur",
-      description: "Uygulamanı platforma bağlar. Anahtar yalnızca bir kez gösterilir.",
+      title: k("İlk anahtarını oluştur"),
+      description: k("Uygulamanı platforma bağlar. Anahtar yalnızca bir kez gösterilir."),
       status: countStatus(data.keyCount),
     },
     {
       id: "collection",
-      title: "İlk koleksiyonunu aç ve doküman yükle",
-      description: "Asistanın yanıtlarını bu dokümanlara dayandırır.",
+      title: k("İlk koleksiyonunu aç ve doküman yükle"),
+      description: k("Asistanın yanıtlarını bu dokümanlara dayandırır."),
       status: countStatus(data.collectionCount),
     },
     {
       id: "assistant",
-      title: "Bir asistan seç",
-      description: "Katalogdan bir şablon seç, koleksiyonuna bağla ve dene.",
+      title: k("Bir asistan seç"),
+      description: k("Katalogdan bir şablon seç, koleksiyonuna bağla ve dene."),
       status: countStatus(data.assistantCount),
     },
   ]

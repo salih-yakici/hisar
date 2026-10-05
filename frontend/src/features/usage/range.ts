@@ -1,9 +1,11 @@
-/** Tarih aralığı seçici: son N gün (bugün dahil), yerel tarihle. */
+import { k } from "@/lib/i18n"
+
+/** Tarih aralığı seçici: son N gün (bugün dahil), yerel tarihle. label çeviri anahtarı. */
 export const RANGES = [
-  { key: "7g", label: "7 gün", days: 7 },
-  { key: "30g", label: "30 gün", days: 30 },
-  { key: "90g", label: "90 gün", days: 90 },
-  { key: "1y", label: "1 yıl", days: 365 },
+  { key: "7g", label: k("7 gün"), days: 7 },
+  { key: "30g", label: k("30 gün"), days: 30 },
+  { key: "90g", label: k("90 gün"), days: 90 },
+  { key: "1y", label: k("1 yıl"), days: 365 },
 ] as const
 
 export type RangeKey = (typeof RANGES)[number]["key"]

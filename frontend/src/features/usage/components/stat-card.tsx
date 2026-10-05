@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import { Line, LineChart, ResponsiveContainer } from "recharts"
+import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { formatChange } from "../metrics"
@@ -20,6 +21,7 @@ export function StatCard({
   spark?: number[]
   hint?: string
 }) {
+  const { t } = useTranslation()
   const up = change != null && change > 0
   const down = change != null && change < 0
   return (
@@ -45,7 +47,7 @@ export function StatCard({
               )}
             >
               {formatChange(change)}
-              <span className="sr-only"> önceki döneme göre</span>
+              <span className="sr-only"> {t("önceki döneme göre")}</span>
             </span>
           )}
           {hint && <span className="text-xs text-muted-foreground">{hint}</span>}

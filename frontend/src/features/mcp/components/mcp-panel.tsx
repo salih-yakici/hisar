@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { CloudIcon, LockIcon, PlugIcon, PlusIcon, ServerIcon, TriangleAlertIcon, WrenchIcon } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { toast } from "sonner"
 
@@ -24,6 +25,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { errorMessage } from "@/lib/errors"
 import { formatDate } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import {
   useConnect,
   useDeleteConnection,
@@ -37,23 +39,24 @@ import type { McpCard, McpConnection } from "../types"
 export type McpTab = "marketplace" | "baglantilar"
 
 const STATUS: Record<McpConnection["status"], { label: string; tone: "warning" | "success" | "danger" }> = {
-  pending: { label: "Onay bekliyor", tone: "warning" },
-  approved: { label: "Onaylandı", tone: "success" },
-  rejected: { label: "Reddedildi", tone: "danger" },
+  pending: { label: k("Onay bekliyor"), tone: "warning" },
+  approved: { label: k("Onaylandı"), tone: "success" },
+  rejected: { label: k("Reddedildi"), tone: "danger" },
 }
 
 /** MCP (docs/10, ADR-021): marketplace kartları + kurumun bağlantıları ve araçları. */
 export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
   const [connecting, setConnecting] = useState<McpCard | "ozel" | null>(null)
   const connections = useMcpConnections()
+  const { t } = useTranslation()
   const pending = (connections.data ?? []).filter((c) => c.status === "pending").length
   return (
     <div className="flex flex-col gap-6">
       <div role="tablist" aria-label="MCP" className="flex gap-1 self-start rounded-lg bg-secondary p-1">
         {(
           [
-            ["marketplace", "Marketplace"],
-            ["baglantilar", `Bağlantılarım${connections.data ? ` (${connections.data.length})` : ""}`],
+            ["marketplace", t("Marketplace")],
+            ["baglantilar", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -75,10 +78,11 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
       <div className="flex items-start gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
         <LockIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
         <p className="text-muted-foreground">
-          Her bağlantı platform operatörünce onaylanır ve yalnızca dışarıdaki genel adreslere, çıkış vekili üzerinden
-          bağlanır. Asistanlar yalnızca senin açtığın <strong className="font-medium text-foreground">okuma</strong>{" "}
-          araçlarını kullanır; yazma yapan araçlar onay akışı gelene kadar kapalı.
-          {pending > 0 && ` ${pending} bağlantın onay bekliyor.`}
+          <Trans
+            i18nKey="Her bağlantı platform operatörünce onaylanır ve yalnızca dışarıdaki genel adreslere, çıkış vekili üzerinden bağlanır. Asistanlar yalnızca senin açtığın <b>okuma</b> araçlarını kullanır; yazma yapan araçlar onay akışı gelene kadar kapalı."
+            components={{ b: <strong className="font-medium text-foreground" /> }}
+          />
+          {pending > 0 && " " + t("{{count}} bağlantın onay bekliyor.", { count: pending })}
         </p>
       </div>
 
@@ -102,11 +106,12 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
 
 function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }) {
   const catalog = useMcpCatalog()
+  const { t } = useTranslation()
   if (catalog.isPending) return <LoadingSkeleton rows={4} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
   const groups = [
-    { title: "Kurumunun sunucularında", hosting: "kurum-ici" as const, icon: ServerIcon },
-    { title: "Bulut servisleri", hosting: "bulut" as const, icon: CloudIcon },
+    { title: t("Kurumunun sunucularında"), hosting: "kurum-ici" as const, icon: ServerIcon },
+    { title: t("Bulut servisleri"), hosting: "bulut" as const, icon: CloudIcon },
   ]
   return (
     <div className="flex flex-col gap-8">
@@ -126,9 +131,9 @@ function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }
                   <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <PlusIcon aria-hidden className="size-5" />
                   </span>
-                  <span className="font-medium">Özel MCP sunucusu ekle</span>
+                  <span className="font-medium">{t("Özel MCP sunucusu ekle")}</span>
                   <span className="text-[13px] text-muted-foreground">
-                    Adresini ve belirtecini gir; HTTPS üzerinden çalışan her MCP sunucusu.
+                    {t("Adresini ve belirtecini gir; HTTPS üzerinden çalışan her MCP sunucusu.")}
                   </span>
                 </button>
               </li>
@@ -148,6 +153,7 @@ function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }
 }
 
 function CardTile({ card, onConnect }: { card: McpCard; onConnect: () => void }) {
+  const { t } = useTranslation()
   return (
     <article className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex items-start gap-3">
@@ -165,19 +171,19 @@ function CardTile({ card, onConnect }: { card: McpCard; onConnect: () => void })
       {card.data_leaves && (
         <p className="flex items-start gap-1.5 text-xs text-warning">
           <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
-          Veri dışarı çıkar: sorular ve araç sonuçları {card.vendor}'a gider.
+          {t("Veri dışarı çıkar: sorular ve araç sonuçları {{vendor}} hizmetine gider.", { vendor: card.vendor })}
         </p>
       )}
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <StatusBadge tone={card.hosting === "bulut" ? "warning" : "success"}>
-          {card.hosting === "bulut" ? "Bulut" : "Kurum içi"}
+          {card.hosting === "bulut" ? t("Bulut") : t("Kurum içi")}
         </StatusBadge>
         {card.connectable ? (
-          <Button size="sm" variant="outline" onClick={onConnect} aria-label={`${card.name} bağla`}>
-            <PlugIcon aria-hidden /> Bağla
+          <Button size="sm" variant="outline" onClick={onConnect} aria-label={t("{{name}} bağla", { name: card.name })}>
+            <PlugIcon aria-hidden /> {t("Bağla")}
           </Button>
         ) : (
-          <StatusBadge tone="neutral">Yakında</StatusBadge>
+          <StatusBadge tone="neutral">{t("Yakında")}</StatusBadge>
         )}
       </div>
     </article>
@@ -212,6 +218,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
   const [secret, setSecret] = useState("")
   const [accepted, setAccepted] = useState(false)
   const connect = useConnect()
+  const { t } = useTranslation()
   const needsAck = card?.data_leaves ?? false
 
   async function submit(e: FormEvent) {
@@ -227,26 +234,26 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
     } catch {
       return
     }
-    toast.success("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
+    toast.success(t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin."))
     onDone()
   }
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>{card ? `${card.name} bağla` : "Özel MCP sunucusu"}</DialogTitle>
+        <DialogTitle>{card ? t("{{name}} bağla", { name: card.name }) : t("Özel MCP sunucusu")}</DialogTitle>
         <DialogDescription>
-          Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.
+          {t("Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.")}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="mcp-ad" label="Bağlantı adı" help="Asistan formunda ve cevaplarda bu adla görünür.">
+      <FormField id="mcp-ad" label={t("Bağlantı adı")} help={t("Asistan formunda ve cevaplarda bu adla görünür.")}>
         {(aria) => (
           <Input id="mcp-ad" {...aria} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         )}
       </FormField>
       {card?.url ? (
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Adres</span>
+          <span className="text-sm font-medium">{t("Adres")}</span>
           <code className="rounded-md bg-secondary px-2 py-1.5 font-mono text-[13px] break-all" translate="no">
             {card.url}
           </code>
@@ -254,8 +261,8 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
       ) : (
         <FormField
           id="mcp-adres"
-          label="MCP adresi"
-          help="https ile, genel internetten erişilebilir (ör. https://mcp.firma.com.tr/mcp)."
+          label={t("MCP adresi")}
+          help={t("https ile, genel internetten erişilebilir (ör. https://mcp.firma.com.tr/mcp).")}
         >
           {(aria) => (
             <Input
@@ -271,7 +278,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
         </FormField>
       )}
       {!card && (
-        <FormField id="mcp-kimlik" label="Kimlik doğrulama">
+        <FormField id="mcp-kimlik" label={t("Kimlik doğrulama")}>
           {(aria) => (
             <NativeSelect
               id="mcp-kimlik"
@@ -279,15 +286,15 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
               value={auth}
               onChange={(e) => setAuth(e.target.value as typeof auth)}
             >
-              <NativeSelectOption value="bearer">Bearer belirteci</NativeSelectOption>
-              <NativeSelectOption value="api_key">API anahtarı (X-API-Key)</NativeSelectOption>
-              <NativeSelectOption value="none">Yok</NativeSelectOption>
+              <NativeSelectOption value="bearer">{t("Bearer belirteci")}</NativeSelectOption>
+              <NativeSelectOption value="api_key">{t("API anahtarı (X-API-Key)")}</NativeSelectOption>
+              <NativeSelectOption value="none">{t("Yok")}</NativeSelectOption>
             </NativeSelect>
           )}
         </FormField>
       )}
       {auth !== "none" && (
-        <FormField id="mcp-belirtec" label={auth === "api_key" ? "API anahtarı" : "Belirteç"}>
+        <FormField id="mcp-belirtec" label={auth === "api_key" ? t("API anahtarı") : t("Belirteç")}>
           {(aria) => (
             <Input
               id="mcp-belirtec"
@@ -309,8 +316,11 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
             onChange={(e) => setAccepted(e.target.checked)}
           />
           <span>
-            Bu araçları kullanan sorularda soru ve sonuçların <strong className="font-medium">{card.vendor}</strong>{" "}
-            hizmetine gideceğini, verinin veri merkezimizden çıkacağını anladım.
+            <Trans
+              i18nKey="Bu araçları kullanan sorularda soru ve sonuçların <b>{{vendor}}</b> hizmetine gideceğini, verinin veri merkezimizden çıkacağını anladım."
+              values={{ vendor: card.vendor }}
+              components={{ b: <strong className="font-medium" /> }}
+            />
           </span>
         </label>
       )}
@@ -329,7 +339,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
           (needsAck && !accepted)
         }
       >
-        {connect.isPending ? "Gönderiliyor…" : "Bağlantı başvurusu yap"}
+        {connect.isPending ? t("Gönderiliyor…") : t("Bağlantı başvurusu yap")}
       </Button>
     </form>
   )
@@ -338,26 +348,27 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
 function Connections({ onAdd }: { onAdd: () => void }) {
   const connections = useMcpConnections()
   const [toolsFor, setToolsFor] = useState<McpConnection | null>(null)
+  const { t } = useTranslation()
   if (connections.isPending) return <LoadingSkeleton rows={3} />
   if (connections.isError) return <ErrorState error={connections.error} onRetry={() => connections.refetch()} />
   if (connections.data.length === 0) {
     return (
       <EmptyState
-        description="Henüz MCP bağlantın yok. Marketplace'ten bir sistem seç ya da kendi sunucunu ekle."
-        action={<Button onClick={onAdd}>Marketplace'e git</Button>}
+        description={t("Henüz MCP bağlantın yok. Marketplace'ten bir sistem seç ya da kendi sunucunu ekle.")}
+        action={<Button onClick={onAdd}>{t("Marketplace'e git")}</Button>}
       />
     )
   }
   return (
     <>
-      <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label="Bağlantılar">
+      <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Bağlantılar")}>
         {connections.data.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
             <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{c.name}</span>
-                <StatusBadge tone={STATUS[c.status].tone}>{STATUS[c.status].label}</StatusBadge>
-                {c.hosting === "bulut" && <StatusBadge tone="warning">Bulut</StatusBadge>}
+                <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
+                {c.hosting === "bulut" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
               </span>
               <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                 {c.url}
@@ -365,17 +376,22 @@ function Connections({ onAdd }: { onAdd: () => void }) {
               <span className="text-xs text-muted-foreground">
                 {c.status === "approved"
                   ? c.enabled_tools.length
-                    ? `Açık araçlar: ${c.enabled_tools.join(", ")}`
-                    : "Henüz araç açılmadı"
+                    ? t("Açık araçlar: {{tools}}", { tools: c.enabled_tools.join(", ") })
+                    : t("Henüz araç açılmadı")
                   : c.status === "rejected"
-                    ? `Gerekçe: ${c.review_note ?? "—"}`
-                    : `Başvuru: ${formatDate(c.created_at)}`}
+                    ? t("Gerekçe: {{note}}", { note: c.review_note ?? "—" })
+                    : t("Başvuru: {{date}}", { date: formatDate(c.created_at) })}
               </span>
             </div>
             <div className="flex items-center gap-2">
               {c.status === "approved" && (
-                <Button size="sm" variant="outline" onClick={() => setToolsFor(c)} aria-label={`${c.name} araçları`}>
-                  <WrenchIcon aria-hidden /> Araçlar
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setToolsFor(c)}
+                  aria-label={t("{{name}} araçları", { name: c.name })}
+                >
+                  <WrenchIcon aria-hidden /> {t("Araçlar")}
                 </Button>
               )}
               <DeleteButton connection={c} />
@@ -395,6 +411,7 @@ function Connections({ onAdd }: { onAdd: () => void }) {
 function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
   const tools = useMcpTools(connection.id)
   const save = useSaveTools()
+  const { t } = useTranslation()
   const [selected, setSelected] = useState<string[]>(connection.enabled_tools)
 
   async function onSave() {
@@ -403,17 +420,18 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
     } catch {
       return
     }
-    toast.success("Araçlar güncellendi.")
+    toast.success(t("Araçlar güncellendi."))
     onDone()
   }
 
   return (
     <div className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>{connection.name} araçları</DialogTitle>
+        <DialogTitle>{t("{{name}} araçları", { name: connection.name })}</DialogTitle>
         <DialogDescription>
-          Yalnızca sunucunun "salt okunur" işaretlediği araçlar açılabilir. Açtığın araçları bu bağlantıyı seçen tüm
-          asistanlar kullanır.
+          {t(
+            "Yalnızca sunucunun “salt okunur” işaretlediği araçlar açılabilir. Açtığın araçları bu bağlantıyı seçen tüm asistanlar kullanır."
+          )}
         </DialogDescription>
       </DialogHeader>
       {tools.isPending ? (
@@ -421,37 +439,41 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
       ) : tools.isError ? (
         <ErrorState error={tools.error} onRetry={() => tools.refetch()} />
       ) : tools.data.tools.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Sunucu araç bildirmedi.</p>
+        <p className="text-sm text-muted-foreground">{t("Sunucu araç bildirmedi.")}</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Araçlar">
-          {tools.data.tools.map((t) => (
-            <li key={t.name}>
+        <ul className="flex flex-col gap-2" aria-label={t("Araçlar")}>
+          {tools.data.tools.map((tool) => (
+            <li key={tool.name}>
               <label
                 className={cn(
                   "flex items-start gap-3 rounded-lg border p-3",
-                  t.read_only ? "cursor-pointer" : "cursor-not-allowed bg-secondary/40 opacity-80"
+                  tool.read_only ? "cursor-pointer" : "cursor-not-allowed bg-secondary/40 opacity-80"
                 )}
               >
                 <input
                   type="checkbox"
                   className="mt-0.5 size-4 accent-[var(--primary)]"
-                  disabled={!t.read_only}
-                  checked={selected.includes(t.name)}
+                  disabled={!tool.read_only}
+                  checked={selected.includes(tool.name)}
                   onChange={(e) =>
-                    setSelected((cur) => (e.target.checked ? [...cur, t.name] : cur.filter((x) => x !== t.name)))
+                    setSelected((cur) => (e.target.checked ? [...cur, tool.name] : cur.filter((x) => x !== tool.name)))
                   }
                 />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="font-mono" translate="no">
-                      {t.name}
+                      {tool.name}
                     </span>
-                    <StatusBadge tone={t.read_only ? "success" : "danger"}>
-                      {t.read_only ? "Okuma" : "Yazma"}
+                    <StatusBadge tone={tool.read_only ? "success" : "danger"}>
+                      {tool.read_only ? t("Okuma") : t("Yazma")}
                     </StatusBadge>
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t.read_only ? t.description : `${t.description} — yazma araçları onay akışı gelince açılabilecek.`}
+                    {tool.read_only
+                      ? tool.description
+                      : t("{{description}} — yazma araçları onay akışı gelince açılabilecek.", {
+                          description: tool.description,
+                        })}
                   </span>
                 </span>
               </label>
@@ -465,7 +487,7 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
         </p>
       )}
       <Button onClick={() => void onSave()} disabled={save.isPending || tools.isPending}>
-        {save.isPending ? "Kaydediliyor…" : "Araçları kaydet"}
+        {save.isPending ? t("Kaydediliyor…") : t("Araçları kaydet")}
       </Button>
     </div>
   )
@@ -474,13 +496,14 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
 function DeleteButton({ connection }: { connection: McpConnection }) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteConnection()
+  const { t } = useTranslation()
   const confirm = async () => {
     try {
       await remove.mutateAsync(connection.id)
     } catch {
       return
     }
-    toast.success(`“${connection.name}” bağlantısı silindi.`)
+    toast.success(t("“{{name}}” bağlantısı silindi.", { name: connection.name }))
     setOpen(false)
   }
   return (
@@ -490,16 +513,18 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
           size="sm"
           variant="ghost"
           className="text-destructive hover:text-destructive"
-          aria-label={`${connection.name} bağlantısını sil`}
+          aria-label={t("{{name}} bağlantısını sil", { name: connection.name })}
         >
-          Sil
+          {t("Sil")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>“{connection.name}” silinsin mi?</AlertDialogTitle>
+          <AlertDialogTitle className="break-words">
+            {t("“{{name}}” silinsin mi?", { name: connection.name })}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir.
+            {t("Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -508,9 +533,9 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
-            {remove.isPending ? "Siliniyor…" : "Bağlantıyı sil"}
+            {remove.isPending ? t("Siliniyor…") : t("Bağlantıyı sil")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

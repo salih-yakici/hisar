@@ -1,14 +1,17 @@
+import { useTranslation } from "react-i18next"
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
+import { dateFormat } from "@/lib/format"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
 import { ChartTooltip } from "./chart-tooltip"
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--chart-5)", "var(--chart-3)"]
-const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" })
 
 /** Haftalık istekler, modele göre yığın (model = takma ad: strong, medium …). */
 export function ModelStackChart({ daily }: { daily: UsageDay[] }) {
+  const { t } = useTranslation()
+  const shortDate = dateFormat({ day: "numeric", month: "short" })
   const models = [...new Set(daily.flatMap((d) => Object.keys(d.by_model)))].sort()
   const weeksData: Record<string, number | string>[] = []
   daily.forEach((d, i) => {
@@ -20,14 +23,14 @@ export function ModelStackChart({ daily }: { daily: UsageDay[] }) {
     <section aria-labelledby="model-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div>
         <h2 id="model-baslik" className="text-base font-semibold">
-          Zaman içinde
+          {t("Zaman içinde")}
         </h2>
-        <p className="text-[13px] text-muted-foreground">Haftalık istekler, modele göre</p>
+        <p className="text-[13px] text-muted-foreground">{t("Haftalık istekler, modele göre")}</p>
       </div>
       {models.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">Bu dönemde model çağrısı yok.</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{t("Bu dönemde model çağrısı yok.")}</p>
       ) : (
-        <div className="h-60" role="img" aria-label="Modele göre haftalık istek grafiği">
+        <div className="h-60" role="img" aria-label={t("Modele göre haftalık istek grafiği")}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={weeksData} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />

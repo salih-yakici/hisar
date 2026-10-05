@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslation } from "react-i18next"
 
 import { CodeBlock } from "@/components/shared/code-block"
 import { FormField } from "@/components/shared/form-field"
@@ -45,6 +46,7 @@ export function CreateKeyDialog({
   const [created, setCreated] = useState<ApiKeyCreated | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const create = useCreateApiKey()
+  const { t } = useTranslation()
   const form = useForm<CreateKeyInput, unknown, CreateKeyValues>({
     resolver: zodResolver(createKeySchema),
     defaultValues: EMPTY,
@@ -87,22 +89,27 @@ export function CreateKeyDialog({
         ) : (
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <DialogHeader>
-              <DialogTitle>Yeni API anahtarı</DialogTitle>
-              <DialogDescription>Anahtar oluşturulduğunda yalnızca bir kez gösterilir.</DialogDescription>
+              <DialogTitle>{t("Yeni API anahtarı")}</DialogTitle>
+              <DialogDescription>{t("Anahtar oluşturulduğunda yalnızca bir kez gösterilir.")}</DialogDescription>
             </DialogHeader>
 
             <FormField
               id="key-name"
-              label="Ad"
+              label={t("Ad")}
               error={errors.name?.message}
-              help="Örnek: crm-uretim. Kurum içinde benzersiz olmalı."
+              help={t("Örnek: crm-uretim. Kurum içinde benzersiz olmalı.")}
             >
               {(aria) => (
                 <Input id="key-name" autoComplete="off" spellCheck={false} {...aria} {...form.register("name")} />
               )}
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="key-budget" label="Bütçe (USD)" error={errors.max_budget?.message} help="Boş: sınırsız">
+              <FormField
+                id="key-budget"
+                label={t("Bütçe (USD)")}
+                error={errors.max_budget?.message}
+                help={t("Boş: sınırsız")}
+              >
                 {(aria) => (
                   <Input
                     id="key-budget"
@@ -115,9 +122,9 @@ export function CreateKeyDialog({
               </FormField>
               <FormField
                 id="key-rpm"
-                label="Hız sınırı (istek/dk)"
+                label={t("Hız sınırı (istek/dk)")}
                 error={errors.rpm_limit?.message}
-                help="Boş: sınırsız"
+                help={t("Boş: sınırsız")}
               >
                 {(aria) => (
                   <Input
@@ -138,7 +145,7 @@ export function CreateKeyDialog({
             )}
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? "Oluşturuluyor…" : "Anahtar oluştur"}
+                {create.isPending ? t("Oluşturuluyor…") : t("Anahtar oluştur")}
               </Button>
             </DialogFooter>
           </form>
@@ -149,19 +156,22 @@ export function CreateKeyDialog({
 }
 
 function CreatedView({ created, onDone }: { created: ApiKeyCreated; onDone: () => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>“{created.name}” oluşturuldu</DialogTitle>
+        <DialogTitle>{t("“{{name}}” oluşturuldu", { name: created.name })}</DialogTitle>
         <DialogDescription>
           {created.key
-            ? "Anahtarı şimdi kopyala ve güvenli bir yerde sakla. Bu pencere kapanınca bir daha gösterilmez."
-            : "Bu istek daha önce işlenmiş; anahtar o yanıtta gösterildi ve güvenlik gereği bir daha gösterilemez. Kaybettiysen bu anahtarı silip yenisini oluştur."}
+            ? t("Anahtarı şimdi kopyala ve güvenli bir yerde sakla. Bu pencere kapanınca bir daha gösterilmez.")
+            : t(
+                "Bu istek daha önce işlenmiş; anahtar o yanıtta gösterildi ve güvenlik gereği bir daha gösterilemez. Kaybettiysen bu anahtarı silip yenisini oluştur."
+              )}
         </DialogDescription>
       </DialogHeader>
-      {created.key && <CodeBlock code={created.key} label="API anahtarı" />}
+      {created.key && <CodeBlock code={created.key} label={t("API anahtarı")} />}
       <DialogFooter>
-        <Button onClick={onDone}>{created.key ? "Kopyaladım, kapat" : "Tamam"}</Button>
+        <Button onClick={onDone}>{created.key ? t("Kopyaladım, kapat") : t("Tamam")}</Button>
       </DialogFooter>
     </div>
   )

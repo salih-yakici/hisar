@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
@@ -20,12 +21,13 @@ import type { User } from "../types"
 export function RemoveUserButton({ user }: { user: User }) {
   const [open, setOpen] = useState(false)
   const remove = useRemoveUser()
+  const { t } = useTranslation()
 
   const confirm = () =>
     remove.mutate(user.id, {
       onSuccess: () => {
         setOpen(false)
-        toast.success(`${user.email} kurumdan çıkarıldı.`)
+        toast.success(t("{{email}} kurumdan çıkarıldı.", { email: user.email }))
       },
     })
 
@@ -40,17 +42,17 @@ export function RemoveUserButton({ user }: { user: User }) {
     >
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-          <span aria-hidden="true">Çıkar</span>
-          <span className="sr-only">{user.email} kişisini kurumdan çıkar</span>
+          <span aria-hidden="true">{t("Çıkar")}</span>
+          <span className="sr-only">{t("{{email}} kişisini kurumdan çıkar", { email: user.email })}</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <span className="break-all">{user.email}</span> kurumdan çıkarılsın mı?
+          <AlertDialogTitle className="break-all">
+            {t("{{email}} kurumdan çıkarılsın mı?", { email: user.email })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Portal ve asistan erişimi hemen kesilir. Hesabı silinmez; yeniden davet edilebilir.
+            {t("Portal ve asistan erişimi hemen kesilir. Hesabı silinmez; yeniden davet edilebilir.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -59,9 +61,9 @@ export function RemoveUserButton({ user }: { user: User }) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Vazgeç</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? "Çıkarılıyor…" : "Kurumdan çıkar"}
+            {remove.isPending ? t("Çıkarılıyor…") : t("Kurumdan çıkar")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

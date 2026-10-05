@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { meQueryOptions } from "@/features/auth/api"
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/hos-geldin")({
 })
 
 function WelcomeRoute() {
-  useDocumentTitle("Kurumsal yapay zekâ, verin binadan çıkmadan")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Kurumsal yapay zekâ, verin binadan çıkmadan"))
   return <LandingPage next={safeNext(Route.useSearch().next)} />
 }

@@ -1,4 +1,7 @@
 import type { CSSProperties } from "react"
+import { useTranslation } from "react-i18next"
+
+import { k } from "@/lib/i18n"
 
 /** "Hisar surları" (docs/10 › Landing): mimari, iç içe surlar olarak. İstek soldaki kapıdan girer, her
  * suru (geçit ve koruma → asistanlar → arama → modeller) geçip çekirdekteki veriye ulaşır; cevap kaynak
@@ -9,10 +12,10 @@ const GAP = (11 * Math.PI) / 180 // kapı açıklığı (yarım açı)
 
 /** Ürün kavramları (teknoloji adları değil): geçit, ajan katmanı, vektör dizini, S3 nesne deposu. */
 const WALLS = [
-  { r: 196, label: "Model geçidi · KVKK koruması", detail: "anahtar · kota · maskeleme" },
-  { r: 152, label: "Ajan katmanı · MCP", detail: "asistanlar · araçlar · bağlı sistemler" },
-  { r: 110, label: "Arama (RAG)", detail: "anlamsal + kelime · vektör dizini" },
-  { r: 70, label: "Modeller", detail: "kendi GPU'larımızda" },
+  { r: 196, label: k("Model geçidi · KVKK koruması"), detail: k("anahtar · kota · maskeleme") },
+  { r: 152, label: k("Ajan katmanı · MCP"), detail: k("asistanlar · araçlar · bağlı sistemler") },
+  { r: 110, label: k("Arama (RAG)"), detail: k("anlamsal + kelime · vektör dizini") },
+  { r: 70, label: k("Modeller"), detail: k("kendi GPU'larımızda") },
 ] as const
 const CORE_R = 36
 // Nokta soldaki dış kapıdan (x = CX - 196 - 40) çekirdeğe; cevap çekirdekten sağ dış kapının ötesine
@@ -36,6 +39,7 @@ function delays(r: number) {
 }
 
 export function FortressDiagram() {
+  const { t } = useTranslation()
   return (
     <figure className="relative mx-auto w-full max-w-[600px]">
       <svg viewBox="0 0 600 430" className="h-auto w-full" aria-hidden="true" focusable="false">
@@ -83,7 +87,7 @@ export function FortressDiagram() {
                 textAnchor="middle"
                 className="fill-foreground font-sans text-[12.5px] font-semibold"
               >
-                {w.label}
+                {t(w.label)}
               </text>
               <text
                 x={CX}
@@ -91,7 +95,7 @@ export function FortressDiagram() {
                 textAnchor="middle"
                 className="fill-muted-foreground font-sans text-[10.5px]"
               >
-                {w.detail}
+                {t(w.detail)}
               </text>
             </g>
           )
@@ -101,10 +105,10 @@ export function FortressDiagram() {
         <circle cx={CX} cy={CY} r={CORE_R + 30} fill="url(#kale-cekirdek)" className="fortress-core" />
         <circle cx={CX} cy={CY} r={CORE_R} className="fill-primary" />
         <text x={CX} y={CY - 2} textAnchor="middle" className="fill-primary-foreground font-sans text-[13px] font-bold">
-          Verin
+          {t("Verin")}
         </text>
         <text x={CX} y={CY + 13} textAnchor="middle" className="fill-primary-foreground font-mono text-[8px]">
-          veritabanı · S3
+          {t("veritabanı · S3")}
         </text>
 
         {/* Kapı ekseni */}
@@ -159,22 +163,22 @@ export function FortressDiagram() {
 
         {/* Kenar etiketleri */}
         <text x={14} y={CY - 18} className="fill-foreground font-sans text-[12.5px] font-semibold">
-          Soru
+          {t("Soru")}
         </text>
         <text x={14} y={CY + 26} className="fill-muted-foreground font-sans text-[11px]">
-          uygulaman · portal
+          {t("uygulaman · portal")}
         </text>
         <text x={586} y={CY - 18} textAnchor="end" className="fill-foreground font-sans text-[12.5px] font-semibold">
-          Kaynaklı cevap
+          {t("Kaynaklı cevap")}
         </text>
         <text x={586} y={CY + 26} textAnchor="end" className="fill-muted-foreground font-sans text-[11px]">
-          doküman · bölüm · sayfa
+          {t("doküman · bölüm · sayfa")}
         </text>
       </svg>
       <figcaption className="sr-only">
-        Hisar'ın mimarisi iç içe surlar olarak: dışta model geçidi ve KVKK koruması, içinde ajan katmanı ve MCP
-        bağlantıları, arama, en içte modeller ve çekirdekte kurumun verisi. Soru dış kapıdan girip her suru geçerek
-        veriye ulaşır; cevap kaynak numarasıyla döner, veri veri merkezinden çıkmaz.
+        {t(
+          "Hisar'ın mimarisi iç içe surlar olarak: dışta model geçidi ve KVKK koruması, içinde ajan katmanı ve MCP bağlantıları, arama, en içte modeller ve çekirdekte kurumun verisi. Soru dış kapıdan girip her suru geçerek veriye ulaşır; cevap kaynak numarasıyla döner, veri veri merkezinden çıkmaz."
+        )}
       </figcaption>
     </figure>
   )

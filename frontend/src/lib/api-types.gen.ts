@@ -2257,6 +2257,7 @@ export interface operations {
         parameters: {
             query?: {
                 next?: string | null;
+                lang?: "tr" | "en";
             };
             header?: never;
             path?: never;
@@ -2328,6 +2329,7 @@ export interface operations {
         parameters: {
             query?: {
                 next?: string | null;
+                lang?: "tr" | "en";
             };
             header?: never;
             path?: never;

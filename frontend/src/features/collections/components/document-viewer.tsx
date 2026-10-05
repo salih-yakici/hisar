@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -6,6 +7,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { formatNumber } from "@/lib/format"
+import { translate } from "@/lib/i18n"
 import { useDocumentContent } from "../hooks/use-collections"
 import type { DocumentItem, DocumentSection } from "../types"
 
@@ -30,7 +32,11 @@ export function groupSections(sections: DocumentSection[]) {
 }
 
 const pageLabel = (from: number | null, to: number | null) =>
-  from == null ? null : to != null && to !== from ? `s. ${from}–${to}` : `s. ${from}`
+  from == null
+    ? null
+    : to != null && to !== from
+      ? translate("s.{{from}}–{{to}}", { from, to })
+      : translate("s.{{page}}", { page: from })
 
 /**
  * Dokümanın indekslenmiş metni (aramanın ve asistanın gördüğü hâli), başlık ve sayfasıyla. Yalnızca hazır
@@ -66,13 +72,14 @@ export function DocumentViewerButton({ document: d }: { document: DocumentItem }
 
 function DocumentViewer({ document: d }: { document: DocumentItem }) {
   const query = useDocumentContent(d.id, d.version, true)
+  const { t } = useTranslation()
   return (
     <>
       <SheetHeader className="border-b pr-12">
         <SheetTitle className="break-words">{d.filename}</SheetTitle>
         <SheetDescription>
-          İndekslenmiş metin — arama ve asistanlar bu hâlini görür.
-          {d.page_count != null && ` ${formatNumber(d.page_count)} sayfa.`}
+          {t("İndekslenmiş metin — arama ve asistanlar bu hâlini görür.")}
+          {d.page_count != null && " " + t("{{n}} sayfa.", { n: formatNumber(d.page_count), count: d.page_count })}
         </SheetDescription>
       </SheetHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
@@ -81,9 +88,13 @@ function DocumentViewer({ document: d }: { document: DocumentItem }) {
         ) : query.isError ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : query.data.sections.length === 0 ? (
-          <EmptyState description="Görebileceğin metin yok: doküman boş olabilir ya da bölümleri yalnızca belirli gruplara açık." />
+          <EmptyState
+            description={t(
+              "Görebileceğin metin yok: doküman boş olabilir ya da bölümleri yalnızca belirli gruplara açık."
+            )}
+          />
         ) : (
-          <article className="flex flex-col gap-6" aria-label={`${d.filename} içeriği`}>
+          <article className="flex flex-col gap-6" aria-label={t("{{name}} içeriği", { name: d.filename })}>
             {groupSections(query.data.sections).map((g, i) => (
               <section key={i} className="flex flex-col gap-2">
                 {(g.heading.length > 0 || g.from != null) && (
@@ -107,7 +118,7 @@ function DocumentViewer({ document: d }: { document: DocumentItem }) {
             ))}
             {query.data.truncated && (
               <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-                Doküman çok uzun; ilk bölümler gösteriliyor.
+                {t("Doküman çok uzun; ilk bölümler gösteriliyor.")}
               </p>
             )}
           </article>

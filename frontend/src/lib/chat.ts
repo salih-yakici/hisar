@@ -1,4 +1,7 @@
 /** Portal sohbet yanıtının biçimi (portal-api ChatOut ile aynı; özellikler arası ortak tip). */
+import { numberFormat } from "@/lib/format"
+import { translate } from "@/lib/i18n"
+
 export interface ChatSourceRef {
   n: number
   document_id: string
@@ -34,11 +37,16 @@ export interface ChatMessageIn {
 export function replyMeta(r: ChatReply): string {
   const parts: string[] = []
   if (r.duration_ms) {
-    parts.push(`${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(r.duration_ms / 1000)} sn`)
+    parts.push(translate("{{n}} sn", { n: numberFormat({ maximumFractionDigits: 1 }).format(r.duration_ms / 1000) }))
   }
   if (r.usage) {
-    const nf = new Intl.NumberFormat("tr-TR")
-    parts.push(`${nf.format(r.usage.prompt_tokens)} girdi → ${nf.format(r.usage.completion_tokens)} çıktı token`)
+    const nf = numberFormat()
+    parts.push(
+      translate("{{input}} girdi → {{output}} çıktı token", {
+        input: nf.format(r.usage.prompt_tokens),
+        output: nf.format(r.usage.completion_tokens),
+      })
+    )
   }
   return parts.join(" · ")
 }

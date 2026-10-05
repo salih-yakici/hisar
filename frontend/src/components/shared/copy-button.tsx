@@ -1,10 +1,12 @@
 import { useState } from "react"
 import { CheckIcon, CopyIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 
 /** Panoya kopyala; sonuç ekran okuyucuya bildirilir (aria-live). */
-export function CopyButton({ value, label = "Kopyala" }: { value: string; label?: string }) {
+export function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { t } = useTranslation()
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
   const copy = async () => {
     try {
@@ -18,7 +20,9 @@ export function CopyButton({ value, label = "Kopyala" }: { value: string; label?
   return (
     <Button type="button" variant="outline" size="sm" onClick={copy}>
       {state === "copied" ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-      <span aria-live="polite">{state === "copied" ? "Kopyalandı" : state === "failed" ? "Kopyalanamadı" : label}</span>
+      <span aria-live="polite">
+        {state === "copied" ? t("Kopyalandı") : state === "failed" ? t("Kopyalanamadı") : (label ?? t("Kopyala"))}
+      </span>
     </Button>
   )
 }

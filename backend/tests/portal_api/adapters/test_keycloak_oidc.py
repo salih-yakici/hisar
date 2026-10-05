@@ -100,6 +100,9 @@ def test_authorization_url_uses_pkce_s256_and_public_host(oidc, login):
     assert q["state"] == login.state and q["nonce"] == login.nonce
     assert "organization" in q["scope"].split() and q["prompt"] == "create"
     assert q["ui_locales"] == "tr"
+    q = parse_qs(urlparse(oidc.authorization_url(login, register=False, lang="en")).query)
+    assert q["ui_locales"] == ["en"] and "prompt" not in q
+    assert parse_qs(urlparse(oidc.authorization_url(login, register=False, lang="de")).query)["ui_locales"] == ["tr"]
 
 
 @pytest.mark.parametrize("override", [

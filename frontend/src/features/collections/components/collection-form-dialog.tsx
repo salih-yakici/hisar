@@ -1,5 +1,6 @@
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { FormField } from "@/components/shared/form-field"
@@ -43,6 +44,7 @@ export function CollectionFormDialog({
 }
 
 function CollectionForm({ collection, onDone }: { collection?: Collection; onDone: (c: Collection) => void }) {
+  const { t } = useTranslation()
   const create = useCreateCollection()
   const update = useUpdateCollection()
   const pending = create.isPending || update.isPending
@@ -65,30 +67,35 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
     if (collection) {
       update.mutate(
         { id: collection.id, body: values },
-        { onSuccess: (c) => (toast.success(`“${c.name}” güncellendi.`), onDone(c)), onError }
+        { onSuccess: (c) => (toast.success(t("“{{name}}” güncellendi.", { name: c.name })), onDone(c)), onError }
       )
     } else {
-      create.mutate(values, { onSuccess: (c) => (toast.success(`“${c.name}” oluşturuldu.`), onDone(c)), onError })
+      create.mutate(values, {
+        onSuccess: (c) => (toast.success(t("“{{name}}” oluşturuldu.", { name: c.name })), onDone(c)),
+        onError,
+      })
     }
   })
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>{collection ? "Koleksiyonu düzenle" : "Yeni koleksiyon"}</DialogTitle>
-        <DialogDescription>Asistanlar yanıtlarını koleksiyondaki dokümanlara dayandırır.</DialogDescription>
+        <DialogTitle>{collection ? t("Koleksiyonu düzenle") : t("Yeni koleksiyon")}</DialogTitle>
+        <DialogDescription>{t("Asistanlar yanıtlarını koleksiyondaki dokümanlara dayandırır.")}</DialogDescription>
       </DialogHeader>
-      <FormField id="col-name" label="Ad" error={errors.name?.message}>
+      <FormField id="col-name" label={t("Ad")} error={errors.name?.message}>
         {(aria) => <Input id="col-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>
-      <FormField id="col-description" label="Açıklama (isteğe bağlı)" error={errors.description?.message}>
+      <FormField id="col-description" label={t("Açıklama (isteğe bağlı)")} error={errors.description?.message}>
         {(aria) => <Textarea id="col-description" rows={2} {...aria} {...form.register("description")} />}
       </FormField>
       <FormField
         id="col-groups"
-        label="Erişim grupları"
+        label={t("Erişim grupları")}
         error={errors.allowed_groups?.message}
-        help="Boş bırakırsan kurumundaki herkes görür. Gruplar yazarsan (örnek: ik, hukuk) yalnızca o gruptakiler arar ve görür."
+        help={t(
+          "Boş bırakırsan kurumundaki herkes görür. Gruplar yazarsan (örnek: ik, hukuk) yalnızca o gruptakiler arar ve görür."
+        )}
       >
         {(aria) => (
           <Input
@@ -109,7 +116,7 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
       )}
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {pending ? "Kaydediliyor…" : collection ? "Kaydet" : "Koleksiyon oluştur"}
+          {pending ? t("Kaydediliyor…") : collection ? t("Kaydet") : t("Koleksiyon oluştur")}
         </Button>
       </DialogFooter>
     </form>

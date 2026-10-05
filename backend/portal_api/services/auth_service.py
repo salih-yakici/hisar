@@ -42,11 +42,11 @@ class AuthService:
         self._directory, self._scope, self._limiter = directory, scope, limiter
         self._login_limit = platform_limits[Limit.LOGIN_PER_MINUTE_PER_IP]
 
-    async def begin_login(self, next_path: str | None, register: bool, client_ip: str) -> LoginStart:
+    async def begin_login(self, next_path: str | None, register: bool, client_ip: str, lang: str = "tr") -> LoginStart:
         await self._throttle(client_ip)
         login = LoginState.new(next_path)
         await self._login_states.put(login)
-        return LoginStart(self._idp.authorization_url(login, register=register), login.state)
+        return LoginStart(self._idp.authorization_url(login, register=register, lang=lang), login.state)
 
     async def complete_login(self, code: str, state: str, browser_binding: str | None, client_ip: str,
                              previous_session: str | None = None) -> tuple[str, str]:

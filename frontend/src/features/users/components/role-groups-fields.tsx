@@ -1,4 +1,5 @@
 import type { UseFormRegisterReturn } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 
 import { FormField } from "@/components/shared/form-field"
 import { Input } from "@/components/ui/input"
@@ -23,22 +24,19 @@ export function RoleGroupsFields({
   groupsField: UseFormRegisterReturn
   errors: { role?: string; groups?: string }
 }) {
+  const { t } = useTranslation()
   const options = assignableRoles(actorRole)
+  const help = ROLES.find((r) => r.value === role)?.description
   // Yönetici, sahibi düzenleyemez; yine de mevcut değer listede görünmeli
   const shown = options.some((o) => o.value === role) ? options : ROLES.filter((r) => r.value === role)
   return (
     <>
-      <FormField
-        id={`${idPrefix}-role`}
-        label="Rol"
-        error={errors.role}
-        help={ROLES.find((r) => r.value === role)?.description}
-      >
+      <FormField id={`${idPrefix}-role`} label={t("Rol")} error={errors.role} help={help && t(help)}>
         {(aria) => (
           <NativeSelect id={`${idPrefix}-role`} {...aria} {...roleField}>
             {shown.map((r) => (
               <NativeSelectOption key={r.value} value={r.value}>
-                {r.label}
+                {t(r.label)}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -46,9 +44,11 @@ export function RoleGroupsFields({
       </FormField>
       <FormField
         id={`${idPrefix}-groups`}
-        label="Gruplar"
+        label={t("Gruplar")}
         error={errors.groups}
-        help="Virgülle ayır (örnek: finans, ik). Bir koleksiyona grup atanırsa onu yalnızca o gruptakiler görür; grupsuz koleksiyon kurumdaki herkese açıktır."
+        help={t(
+          "Virgülle ayır (örnek: finans, ik). Bir koleksiyona grup atanırsa onu yalnızca o gruptakiler görür; grupsuz koleksiyon kurumdaki herkese açıktır."
+        )}
       >
         {(aria) => (
           <Input

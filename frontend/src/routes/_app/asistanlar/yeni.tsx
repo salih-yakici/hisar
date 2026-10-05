@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -20,12 +21,13 @@ export const Route = createFileRoute("/_app/asistanlar/yeni")({
 })
 
 function NewAssistantPage() {
-  useDocumentTitle("Yeni asistan")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Yeni asistan"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   const { sablon, adim } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  if (!canManage) return <EmptyState description="Asistanı kurum yöneticisi oluşturur." />
+  if (!canManage) return <EmptyState description={t("Asistanı kurum yöneticisi oluşturur.")} />
   // Yeni akış her zaman ilk adımdan başlar (URL'deki ileri adım doğrulanmamış alan demektir)
   const step = Math.max(
     0,

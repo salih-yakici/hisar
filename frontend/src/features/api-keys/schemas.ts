@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { k } from "@/lib/i18n"
 import type { ApiKeyCreateIn } from "./types"
 
 /** Backend ApiKeyCreateIn ile hizalı (portal_api/api/schemas.py). Boş alan = sınırsız. */
@@ -12,7 +13,7 @@ const optionalNumber = (schema: z.ZodNumber) =>
       const n = Number(v.replace(",", "."))
       const parsed = schema.safeParse(n)
       if (!parsed.success) {
-        ctx.addIssue({ code: "custom", message: parsed.error.issues[0]?.message ?? "Geçersiz değer." })
+        ctx.addIssue({ code: "custom", message: parsed.error.issues[0]?.message ?? k("Geçersiz değer.") })
         return z.NEVER
       }
       return parsed.data
@@ -22,17 +23,24 @@ export const createKeySchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Anahtara bir ad ver.")
-    .max(60, "En fazla 60 karakter.")
+    .min(1, k("Anahtara bir ad ver."))
+    .max(60, k("En fazla 60 karakter."))
     .regex(
       /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/,
-      "Harf veya rakamla başla; yalnızca harf, rakam, boşluk, nokta, - ve _ kullan."
+      k("Harf veya rakamla başla; yalnızca harf, rakam, boşluk, nokta, - ve _ kullan.")
     ),
   max_budget: optionalNumber(
-    z.number({ error: "Sayı gir." }).min(0, "Negatif olamaz.").max(1_000_000, "En fazla 1.000.000.")
+    z
+      .number({ error: k("Sayı gir.") })
+      .min(0, k("Negatif olamaz."))
+      .max(1_000_000, k("En fazla 1.000.000."))
   ),
   rpm_limit: optionalNumber(
-    z.number({ error: "Sayı gir." }).int("Tam sayı gir.").min(1, "En az 1.").max(100_000, "En fazla 100.000.")
+    z
+      .number({ error: k("Sayı gir.") })
+      .int(k("Tam sayı gir."))
+      .min(1, k("En az 1."))
+      .max(100_000, k("En fazla 100.000."))
   ),
 })
 

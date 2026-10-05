@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { PageHeader } from "@/components/shared/page-header"
@@ -14,13 +15,14 @@ export const Route = createFileRoute("/_app/koleksiyonlar/")({
 })
 
 function CollectionsPage() {
+  const { t } = useTranslation()
   const me = useMe()
   const { olustur } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const canManage = me.role === "owner" || me.role === "admin" // arayüz kolaylığı; backend denetler
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Koleksiyonlar" description="Asistanların yanıt verirken dayandığı dokümanlar." />
+      <PageHeader title={t("Koleksiyonlar")} description={t("Asistanların yanıt verirken dayandığı dokümanlar.")} />
       <CollectionsPanel
         canManage={canManage}
         openCreate={!!olustur}

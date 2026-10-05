@@ -26,7 +26,9 @@ from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 
 
 class IdentityProvider(Protocol):
-    def authorization_url(self, login: LoginState, register: bool) -> str: ...
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
+        """lang: giriş sayfasının dili (portalda seçilen; ADR-023)."""
+        ...
 
     async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
         """Kodu token'a çevirir, ID token'ı (imza, iss, aud, exp, nonce) doğrular."""

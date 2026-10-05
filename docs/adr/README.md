@@ -704,3 +704,36 @@ gelen yetkili cevabı gösterir.
 kullanım taşımaz. `portal-embed` yönlendiricisinde de `buffering` kaldırıldı; gövde sınırı bu yollarda da
 uygulamada.
 
+---
+
+## ADR-023 — Çoklu dil: i18next, Türkçe metin anahtar, İngilizce karşılıklar ayrı dosyada
+
+**Sorun.** Portal, landing ve gömülü pencere yalnızca Türkçeydi; yabancı çalışanı olan kurumlar ve ileride
+yurt dışı müşteriler için arayüz İngilizce de olmalı. Mevcut testler (birim + E2E) Türkçe metinle yazılı.
+
+**Karar.**
+1. **Kütüphane:** `i18next` + `react-i18next` (MIT). Ek eklenti yok; dil algılama elle (`lib/i18n.ts`).
+2. **Anahtar = Türkçe metin.** `t("Koleksiyon oluştur")`; Türkçe kaynak dosyası yok, eksik çeviri Türkçe görünür.
+   İngilizce `src/locales/en/<alan>.json` (alan başına dosya, yüklemede birleşir). Değişken `{{ad}}`, çoğul
+   i18next `_one/_other` son ekiyle (Türkçede sayıdan sonra tekil; yalnızca İngilizce dosyada çoğul).
+   Bileşen dışı sabitler (gezinme, durum etiketleri, zod iletileri) `k("…")` ile işaretlenir, gösterilirken
+   `t(x)`; React dışı yerler `translate()`. Bağlantı/vurgu içeren cümle `<Trans i18nKey=… components>`.
+3. **Sözleşme testi:** `src/i18n-keys.test.ts` — koddaki her anahtarın İngilizcesi var, kullanılmayan çeviri
+   yok, anahtar şablon dizesi değil, değişkenler çeviride korunur.
+4. **Seçim:** kabukta ve karşılama sayfasında dil seçici; `localStorage` (`hisar.lang`), varsayılan Türkçe
+   (tarayıcı diline göre otomatik geçiş YOK — testler ve mevcut kullanıcılar Türkçe). Seçim `<html lang>`,
+   tarih/sayı (`lib/format.ts`, Intl yerel ayarı), sıralama ve Keycloak giriş sayfasını (`/auth/login?lang=en`
+   → `ui_locales`) belirler. Dil değişince ağaç yeniden kurulur (`app/language-root.tsx`), sorgu önbelleği kalır.
+5. **Gömülü pencere:** `Hisar.mount({ lang })` → `/embed/v1/frame?lang=en`; sunucu sabit metinleri yazar,
+   `frame.js` kendi iletilerini `<html lang>`'dan seçer.
+
+**Kapsam dışı (şimdilik).** Sunucudan gelen içerik: katalog şablonları, skill'ler, KVKK paketi ve MCP katalog
+kartları YAML'da Türkçe; asistan cevap dili kullanıcının sorusuna göre. Keycloak e-postaları Türkçe.
+
+**Reddedilenler.** Anlamsal anahtar (`collections.create`): iki dosyanın (tr + en) eşzamanlı tutulması ve
+bütün testlerin yeniden yazılması gerekirdi; Türkçe birincil dil olduğu için metnin kendisi en okunur anahtar.
+Lingui/FormatJS: derleme adımı (makro) ister; i18next çalışma zamanında yeter.
+
+**Geri dönüş koşulu.** Üçüncü dil ya da çevirmen iş akışı (TMS) gelirse anahtarlar çıkarma aracıyla
+anlamsal anahtara taşınır; sözleşme testi aynı kalır.
+

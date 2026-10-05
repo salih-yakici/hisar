@@ -1,6 +1,7 @@
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { FormField } from "@/components/shared/form-field"
@@ -39,6 +40,7 @@ export function ForkDialog({
 }
 
 function ForkForm({ template, onDone }: { template: Template; onDone: () => void }) {
+  const { t } = useTranslation()
   const create = useCreateAssistant()
   const collections = useCollectionChoices()
   const navigate = useNavigate()
@@ -53,7 +55,7 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
     if (create.isPending) return
     try {
       const a = await create.mutateAsync({ template_slug: template.slug, ...values })
-      toast.success(`“${a.name}” oluşturuldu.`)
+      toast.success(t("“{{name}}” oluşturuldu.", { name: a.name }))
       onDone()
       await navigate({ to: "/asistanlar/$assistantId", params: { assistantId: a.id } })
     } catch (error) {
@@ -66,14 +68,14 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
       <DialogHeader>
         <DialogTitle>{template.name}</DialogTitle>
         <DialogDescription>
-          Ad ver, dokümanlarının olduğu koleksiyonları seç. Talimatı sonra düzenleyebilirsin.
+          {t("Ad ver, dokümanlarının olduğu koleksiyonları seç. Talimatı sonra düzenleyebilirsin.")}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="fork-name" label="Asistanın adı" error={errors.name?.message}>
+      <FormField id="fork-name" label={t("Asistanın adı")} error={errors.name?.message}>
         {(aria) => <Input id="fork-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm leading-none font-medium">Bilgi tabanı (koleksiyonlar)</span>
+        <span className="text-sm leading-none font-medium">{t("Bilgi tabanı (koleksiyonlar)")}</span>
         {collections.isPending ? (
           <LoadingSkeleton rows={2} />
         ) : (
@@ -85,7 +87,9 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
             )}
           />
         )}
-        {errors.collection_ids?.message && <p className="text-xs text-destructive">{errors.collection_ids.message}</p>}
+        {errors.collection_ids?.message && (
+          <p className="text-xs text-destructive">{t(errors.collection_ids.message)}</p>
+        )}
       </div>
       {errors.root && (
         <p role="alert" className="text-sm text-destructive">
@@ -94,7 +98,7 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
       )}
       <DialogFooter>
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Oluşturuluyor…" : "Asistanı oluştur"}
+          {create.isPending ? t("Oluşturuluyor…") : t("Asistanı oluştur")}
         </Button>
       </DialogFooter>
     </form>

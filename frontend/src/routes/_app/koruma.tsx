@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -9,13 +10,16 @@ export const Route = createFileRoute("/_app/koruma")({
 })
 
 function GuardrailsPage() {
+  const { t } = useTranslation()
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   return (
     <>
       <PageHeader
-        title="Koruma kuralları"
-        description="Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli."
+        title={t("Koruma kuralları")}
+        description={t(
+          "Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli."
+        )}
       />
       <GuardrailsPanel canManage={canManage} />
     </>

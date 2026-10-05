@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { PageHeader } from "@/components/shared/page-header"
@@ -16,13 +17,17 @@ export const Route = createFileRoute("/_app/playground")({
 })
 
 function PlaygroundPage() {
+  const { t } = useTranslation()
   const { mod = "asistan", asistan } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   return (
     <>
-      <PageHeader title="Playground" description="Asistanlarını ve modelleri dene; ayarla, karşılaştır, kodunu al." />
+      <PageHeader
+        title={t("Playground")}
+        description={t("Asistanlarını ve modelleri dene; ayarla, karşılaştır, kodunu al.")}
+      />
       <Playground
         mode={mod}
         assistantId={asistan}

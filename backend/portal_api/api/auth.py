@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -28,13 +29,15 @@ def _to_idp(start: LoginStart) -> RedirectResponse:
 
 
 @router.get("/login")
-async def login(request: Request, next: str | None = None, auth: AuthService = Depends(get_auth_service)):
-    return _to_idp(await auth.begin_login(next, register=False, client_ip=client_ip(request)))
+async def login(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
+                auth: AuthService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, register=False, client_ip=client_ip(request), lang=lang))
 
 
 @router.get("/register")
-async def register(request: Request, next: str | None = None, auth: AuthService = Depends(get_auth_service)):
-    return _to_idp(await auth.begin_login(next, register=True, client_ip=client_ip(request)))
+async def register(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
+                   auth: AuthService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, register=True, client_ip=client_ip(request), lang=lang))
 
 
 @router.get("/callback")

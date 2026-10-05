@@ -39,6 +39,7 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 ```
 GET  /auth/login?next=/yol      → 302 Keycloak (authorization code + PKCE, state, nonce)
 GET  /auth/register             → 302 Keycloak kayıt sayfası (prompt=create)
+     ?lang=tr|en (isteğe bağlı) → giriş sayfasının dili (ui_locales; ADR-023), başka değer 422
 GET  /auth/callback             → kod takası, ID token doğrulama, oturum, 302 next
 POST /auth/logout               → oturumu sil, 200 {logout_url} — portal Keycloak çıkışına gider
 GET  /auth/me                   → {email, email_verified, tenant|null, role|null, signup|null}
@@ -311,11 +312,11 @@ PUT /assistants/{id}/embed  {enabled, allowed_origins[]}   (en çok 10; açıkke
 POST /v1/embed/sessions   Authorization: Bearer <API anahtarı>
      {assistant: "<kısa ad>" | "assistant:<kısa ad>", user_groups?: string[], ttl_s?: 60–900}
      → 201 {token: "hes_…", expires_at, frame_url, assistant}
-GET  /embed/v1/frame?t=<belirteç>[&theme=light|dark]   → HTML (CSP frame-ancestors = izinli adresler)
+GET  /embed/v1/frame?t=<belirteç>[&theme=light|dark][&lang=tr|en]   → HTML (CSP frame-ancestors = izinli adresler)
 GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name, expires_at, allowed_origins}
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages} → {answer, sources: [{n, filename, heading_path, page_from}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} · done {answer, sources} · error {code}
-GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?})
+GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
 
 - Oturumu yalnızca müşterinin kendi API anahtarı açar; portalın sohbet/gömme/indeksleme anahtarları açamaz

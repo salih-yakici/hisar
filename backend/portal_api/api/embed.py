@@ -25,6 +25,16 @@ STATIC = Path(__file__).resolve().parent.parent / "embed_static"
 _ASSETS = {"frame.js": "text/javascript", "frame.css": "text/css", "widget.js": "text/javascript"}
 _BASE_HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
 
+# Pencere metinleri (ADR-023): sunucu çizdiği kısım; frame.js kendi iletilerini <html lang>'a göre seçer
+FRAME_TEXT = {
+    "tr": {"assistant": "Asistan", "sub": "Kurumunun dokümanlarıyla cevap verir · Hisar", "chat": "Sohbet",
+           "intro": "Bir soru sor; cevaplar kaynak numaralarıyla gelir.", "label": "Sorunu yaz",
+           "placeholder": "Sorunu yaz… (Enter gönderir)", "send": "Gönder"},
+    "en": {"assistant": "Assistant", "sub": "Answers from your organization's documents · Hisar", "chat": "Chat",
+           "intro": "Ask a question; answers come with source numbers.", "label": "Type your question",
+           "placeholder": "Type your question… (Enter sends)", "send": "Send"},
+}
+
 
 def _settings_out(s: EmbedSettings, svc: EmbedService) -> EmbedSettingsOut:
     base = svc.public_url
@@ -62,7 +72,7 @@ async def create_session(body: EmbedSessionIn, authorization: str | None = Heade
 
 @router.get("/embed/v1/frame", response_class=HTMLResponse, include_in_schema=False)
 async def frame(t: str = Query(default="", max_length=100), theme: str = Query(default="auto", max_length=10),
-                svc: EmbedService = Depends(get_embed_service)):
+                lang: str = Query(default="tr", max_length=5), svc: EmbedService = Depends(get_embed_service)):
     """iframe sayfası. Çerçeveleyebilecek adresler oturumdan (CSP frame-ancestors); geçersiz belirteçte
     içerik yok, yalnızca uyarı — o sayfa her yerde gösterilebilir."""
     try:
@@ -73,8 +83,13 @@ async def frame(t: str = Query(default="", max_length=100), theme: str = Query(d
     csp = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
            f"base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}")
     theme = theme if theme in ("light", "dark", "auto") else "auto"
+    lang = lang if lang in FRAME_TEXT else "tr"
+    text = FRAME_TEXT[lang]
     html = (STATIC / "frame.html").read_text(encoding="utf-8")
-    html = html.replace("{{title}}", escape(title or "Asistan")).replace("{{theme}}", theme)
+    html = html.replace("{{title}}", escape(title or text["assistant"])).replace("{{theme}}", theme)
+    html = html.replace("{{lang}}", lang)
+    for key in ("sub", "chat", "intro", "label", "placeholder", "send"):
+        html = html.replace("{{" + key + "}}", escape(text[key]))
     return HTMLResponse(html, headers={**_BASE_HEADERS, "Content-Security-Policy": csp,
                                        "Cache-Control": "no-store"})
 

@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { AuthLayout } from "@/app/auth-layout"
 import { EntryPage } from "@/features/auth/components/entry-page"
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/baslangic")({
 })
 
 function StartPage() {
-  useDocumentTitle("Başlangıç")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Başlangıç"))
   return (
     <AuthLayout headerEnd={<UserMenu />}>
       <EntryPage />

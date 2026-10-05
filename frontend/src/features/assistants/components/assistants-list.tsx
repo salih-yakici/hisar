@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { CheckIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -8,23 +9,25 @@ import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visual-card"
 import { Button } from "@/components/ui/button"
-import { formatDate } from "@/lib/format"
+import { compareText, formatDate } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices } from "../hooks/use-assistants"
 import { MODELS } from "../tools"
 import type { Assistant } from "../types"
 
 type SortKey = "updated" | "name"
 const SORTS = [
-  { value: "updated", label: "Son güncellenen" },
-  { value: "name", label: "Ada göre" },
+  { value: "updated", label: k("Son güncellenen") },
+  { value: "name", label: k("Ada göre") },
 ] as const
 const SORTERS: Record<SortKey, (a: Assistant, b: Assistant) => number> = {
   updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
-  name: (a, b) => a.name.localeCompare(b.name, "tr"),
+  name: (a, b) => compareText(a.name, b.name),
 }
 
 /** Asistanlar (docs/10): görsel kartlar — rozet, API adı, şablon, bağlı koleksiyonlar, model. */
 export function AssistantsList({ canManage }: { canManage: boolean }) {
+  const { t } = useTranslation()
   const assistants = useAssistants()
   const collections = useCollectionChoices()
   const [query, setQuery] = useState("")
@@ -36,13 +39,15 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
       <EmptyState
         description={
           canManage
-            ? "Henüz asistan yok. Katalogdan bir şablon seç, koleksiyonuna bağla; üç adımda çalışan bir asistanın olur."
-            : "Kurumunda henüz asistan yok. Yöneticin katalogdan bir asistan oluşturduğunda burada görünür."
+            ? t(
+                "Henüz asistan yok. Katalogdan bir şablon seç, koleksiyonuna bağla; üç adımda çalışan bir asistanın olur."
+              )
+            : t("Kurumunda henüz asistan yok. Yöneticin katalogdan bir asistan oluşturduğunda burada görünür.")
         }
         action={
           canManage ? (
             <Button asChild>
-              <Link to="/asistanlar/katalog">Kataloğa git</Link>
+              <Link to="/asistanlar/katalog">{t("Kataloğa git")}</Link>
             </Button>
           ) : undefined
         }
@@ -57,16 +62,16 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
     <div className="flex flex-col gap-4">
       <GridToolbar
         count={shown.length}
-        noun="asistan"
+        noun={t("asistan", { count: shown.length })}
         query={query}
         onQuery={setQuery}
         sort={sort}
         onSort={setSort}
         sorts={SORTS}
-        searchLabel="Asistanlarda ara…"
+        searchLabel={t("Asistanlarda ara…")}
       />
       {shown.length === 0 ? (
-        <EmptyState description={`“${query}” ile eşleşen asistan yok.`} />
+        <EmptyState description={t("“{{query}}” ile eşleşen asistan yok.", { query })} />
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((a) => {
@@ -79,40 +84,47 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                   badge={
                     a.verified ? (
                       <GlassBadge tone="success">
-                        <CheckIcon aria-hidden className="size-3" /> Doğrulanmış şablon
+                        <CheckIcon aria-hidden className="size-3" /> {t("Doğrulanmış şablon")}
                       </GlassBadge>
                     ) : (
-                      <GlassBadge>Özel asistan</GlassBadge>
+                      <GlassBadge>{t("Özel asistan")}</GlassBadge>
                     )
                   }
                   code={a.model_name}
                   title={a.name}
-                  titleLink={(t) => (
+                  titleLink={(title) => (
                     <Link to="/asistanlar/$assistantId" params={{ assistantId: a.id }} className={STRETCHED_LINK}>
-                      {t}
+                      {title}
                     </Link>
                   )}
                 >
                   <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">
-                    {a.description || "Açıklama yok"}
+                    {a.description || t("Açıklama yok")}
                   </p>
                   <div className="border-t" />
                   <dl className="grid grid-cols-2 gap-3">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Bilgi tabanı</dt>
-                      <dd className="font-semibold tabular-nums">{bound.length} koleksiyon</dd>
-                      <dd className="truncate text-xs text-muted-foreground">{bound.join(", ") || "Bağlı değil"}</dd>
+                      <dt className="text-xs text-muted-foreground">{t("Bilgi tabanı")}</dt>
+                      <dd className="font-semibold tabular-nums">
+                        {t("{{count}} koleksiyon", { count: bound.length })}
+                      </dd>
+                      <dd className="truncate text-xs text-muted-foreground">{bound.join(", ") || t("Bağlı değil")}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Model</dt>
+                      <dt className="text-xs text-muted-foreground">{t("Model")}</dt>
                       <dd className="font-semibold">
-                        {MODELS.find((m) => m.value === a.definition.model)?.label.split(" ")[0] ?? a.definition.model}
+                        {(() => {
+                          const m = MODELS.find((x) => x.value === a.definition.model)
+                          return m ? t(m.label).split(" ")[0] : a.definition.model
+                        })()}
                       </dd>
-                      <dd className="text-xs text-muted-foreground">{a.definition.tools.length} yetenek</dd>
+                      <dd className="text-xs text-muted-foreground">
+                        {t("{{count}} yetenek", { count: a.definition.tools.length })}
+                      </dd>
                     </div>
                   </dl>
                   <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">{a.template_name ?? "Şablonsuz"}</span>
+                    <span className="truncate">{a.template_name ?? t("Şablonsuz")}</span>
                     <span className="tabular-nums">{formatDate(a.updated_at)}</span>
                   </div>
                 </VisualCard>

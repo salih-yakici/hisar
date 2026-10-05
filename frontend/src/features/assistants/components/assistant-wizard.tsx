@@ -3,6 +3,7 @@ import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-fo
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, PlugIcon, SparklesIcon } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { cn } from "cn"
 import type { ChatProgress } from "@/lib/chat"
@@ -118,11 +119,12 @@ function WizardBody({
 }: WizardProps & { templates: Template[] }) {
   const editing = !!assistant
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const create = useCreateAssistant()
   const update = useUpdateAssistant()
   const [reached, setReached] = useState(editing ? WIZARD_STEPS.length - 1 : step)
 
-  const template = templates.find((t) => t.slug === initialTemplate)
+  const template = templates.find((x) => x.slug === initialTemplate)
   const defaults: WizardValues = assistant
     ? fromAssistant(assistant)
     : {
@@ -173,7 +175,7 @@ function WizardBody({
               collection_ids: v.collection_ids,
             },
           })
-          toast.success(`“${saved.name}” kaydedildi.`)
+          toast.success(t("“{{name}}” kaydedildi.", { name: saved.name }))
           form.reset(fromAssistant(saved))
         } else {
           const created = await create.mutateAsync({
@@ -183,7 +185,7 @@ function WizardBody({
             collection_ids: v.collection_ids,
             definition: definitionOf(v),
           })
-          toast.success(`“${created.name}” oluşturuldu.`)
+          toast.success(t("“{{name}}” oluşturuldu.", { name: created.name }))
           await navigate({
             to: "/asistanlar/$assistantId",
             params: { assistantId: created.id },
@@ -211,15 +213,17 @@ function WizardBody({
           to="/asistanlar"
           className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
         >
-          <ArrowLeftIcon aria-hidden className="size-3.5" /> Asistanlar
+          <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
-              {editing ? assistant.name : "Yeni asistan"}
+              {editing ? assistant.name : t("Yeni asistan")}
             </h1>
             <p className="mt-1 text-muted-foreground">
-              {editing ? "Ayarları adım adım düzenle; kaydetmeden önce dene." : "Altı adımda kendi asistanını kur."}
+              {editing
+                ? t("Ayarları adım adım düzenle; kaydetmeden önce dene.")
+                : t("Altı adımda kendi asistanını kur.")}
             </p>
           </div>
           {editing && canManage && (
@@ -228,7 +232,12 @@ function WizardBody({
         </div>
       </div>
 
-      <Stepper steps={[...WIZARD_STEPS]} current={step} reached={reached} onSelect={(i) => void go(i)} />
+      <Stepper
+        steps={WIZARD_STEPS.map((s) => ({ id: s.id, label: t(s.label) }))}
+        current={step}
+        reached={reached}
+        onSelect={(i) => void go(i)}
+      />
 
       {/* Son adımda dış form yok: sohbetin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu gönderir). */}
       <Shell
@@ -247,7 +256,7 @@ function WizardBody({
           disabled={pending || (!canManage && !last)}
           className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
         >
-          <legend className="sr-only">{WIZARD_STEPS[step].label}</legend>
+          <legend className="sr-only">{t(WIZARD_STEPS[step].label)}</legend>
           {step === 0 && <StepBasics form={form} editing={editing} templates={templates} />}
           {step === 1 && <StepKnowledge form={form} />}
           {step === 2 && <StepCapabilities form={form} />}
@@ -263,26 +272,26 @@ function WizardBody({
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               {step > 0 && (
                 <Button type="button" variant="outline" onClick={() => onStep(step - 1)}>
-                  <ArrowLeftIcon aria-hidden /> Geri
+                  <ArrowLeftIcon aria-hidden /> {t("Geri")}
                 </Button>
               )}
               {!last ? (
                 <Button type="submit">
-                  İleri <ArrowRightIcon aria-hidden />
+                  {t("İleri")} <ArrowRightIcon aria-hidden />
                 </Button>
               ) : (
                 <Button type="button" onClick={() => void save()} disabled={pending || (editing && !isDirty)}>
                   <CheckIcon aria-hidden />
-                  {pending ? "Kaydediliyor…" : editing ? "Kaydet" : "Asistanı oluştur"}
+                  {pending ? t("Kaydediliyor…") : editing ? t("Kaydet") : t("Asistanı oluştur")}
                 </Button>
               )}
               {editing && !last && isDirty && (
                 <Button type="button" variant="ghost" onClick={() => void save()}>
-                  Şimdi kaydet
+                  {t("Şimdi kaydet")}
                 </Button>
               )}
               <span className="text-[13px] text-muted-foreground" aria-live="polite">
-                {editing ? (isDirty ? "Kaydedilmemiş değişiklik var." : "Tüm değişiklikler kayıtlı.") : ""}
+                {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Tüm değişiklikler kayıtlı.")) : ""}
               </span>
             </div>
           )}
@@ -298,24 +307,28 @@ type Form = UseFormReturn<WizardValues>
 function StepBasics({ form, editing, templates }: { form: Form; editing: boolean; templates: Template[] }) {
   const { errors } = form.formState
   const selected = useWatch({ control: form.control, name: "template_slug" })
+  const { t } = useTranslation()
   return (
     <>
-      <StepHead title="Temel bilgiler" body="Bir şablonla başla; adı ve açıklamayı sen belirle." />
+      <StepHead title={t("Temel bilgiler")} body={t("Bir şablonla başla; adı ve açıklamayı sen belirle.")} />
       {!editing && (
         <div className="flex flex-col gap-2">
-          <span className="text-sm leading-none font-medium">Şablon</span>
-          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Şablon">
-            {templates.map((t) => {
-              const active = selected === t.slug
+          <span className="text-sm leading-none font-medium">{t("Şablon")}</span>
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t("Şablon")}>
+            {templates.map((tpl) => {
+              const active = selected === tpl.slug
               return (
                 <button
-                  key={t.slug}
+                  key={tpl.slug}
                   type="button"
                   role="radio"
                   aria-checked={active}
                   onClick={() => {
                     const name = form.getValues("name")
-                    form.reset({ ...form.getValues(), ...fromTemplate(t), name: name || t.name }, { keepDirty: true })
+                    form.reset(
+                      { ...form.getValues(), ...fromTemplate(tpl), name: name || tpl.name },
+                      { keepDirty: true }
+                    )
                   }}
                   className={cn(
                     "flex flex-col overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -323,30 +336,32 @@ function StepBasics({ form, editing, templates }: { form: Form; editing: boolean
                   )}
                 >
                   <span className="h-14">
-                    <GeneratedArt seed={`sablon-${t.slug}`} />
+                    <GeneratedArt seed={`sablon-${tpl.slug}`} />
                   </span>
                   <span className="flex flex-col gap-0.5 p-3">
                     <span className="flex items-center gap-1.5 text-sm font-medium">
                       {active && <CheckIcon aria-hidden className="size-4 text-primary" />}
-                      {t.name}
+                      {tpl.name}
                     </span>
-                    <span className="line-clamp-2 text-xs text-muted-foreground">{t.description}</span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">{tpl.description}</span>
                   </span>
                 </button>
               )
             })}
           </div>
-          {errors.template_slug?.message && <p className="text-xs text-destructive">{errors.template_slug.message}</p>}
+          {errors.template_slug?.message && (
+            <p className="text-xs text-destructive">{t(errors.template_slug.message)}</p>
+          )}
         </div>
       )}
-      <FormField id="wz-name" label="Asistanın adı" error={errors.name?.message}>
+      <FormField id="wz-name" label={t("Asistanın adı")} error={errors.name?.message}>
         {(aria) => <Input id="wz-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>
       <FormField
         id="wz-desc"
-        label="Açıklama (isteğe bağlı)"
+        label={t("Açıklama (isteğe bağlı)")}
         error={errors.description?.message}
-        help="Asistanlar listesinde ve kartta görünür."
+        help={t("Asistanlar listesinde ve kartta görünür.")}
       >
         {(aria) => <Textarea id="wz-desc" rows={2} {...aria} {...form.register("description")} />}
       </FormField>
@@ -356,11 +371,14 @@ function StepBasics({ form, editing, templates }: { form: Form; editing: boolean
 
 function StepKnowledge({ form }: { form: Form }) {
   const collections = useCollectionChoices()
+  const { t } = useTranslation()
   return (
     <>
       <StepHead
-        title="Bilgi tabanı"
-        body="Asistan cevap verirken bu koleksiyonlarda arar. API'den gelen istek bağlı koleksiyonların hepsinde arar; portalda her kullanıcı yalnızca kendi gruplarının gördüğünde."
+        title={t("Bilgi tabanı")}
+        body={t(
+          "Asistan cevap verirken bu koleksiyonlarda arar. API'den gelen istek bağlı koleksiyonların hepsinde arar; portalda her kullanıcı yalnızca kendi gruplarının gördüğünde."
+        )}
       />
       {collections.isPending ? (
         <LoadingSkeleton rows={2} />
@@ -380,40 +398,41 @@ function StepKnowledge({ form }: { form: Form }) {
 function StepCapabilities({ form }: { form: Form }) {
   const skills = useSkills()
   const { errors } = form.formState
+  const { t } = useTranslation()
   const byCategory = new Map<string, NonNullable<typeof skills.data>>()
   for (const s of skills.data ?? []) byCategory.set(s.category, [...(byCategory.get(s.category) ?? []), s])
   return (
     <>
       <StepHead
-        title="Yetenekler"
-        body="Araçlar asistanın yapabildikleri; skill'ler nasıl cevap vereceğini belirleyen hazır yönergeler."
+        title={t("Yetenekler")}
+        body={t("Araçlar asistanın yapabildikleri; skill'ler nasıl cevap vereceğini belirleyen hazır yönergeler.")}
       />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">Araçlar</legend>
+        <legend className="mb-2 text-sm font-medium">{t("Araçlar")}</legend>
         <Controller
           control={form.control}
           name="tools"
           render={({ field }) => (
             <div className="grid gap-2 sm:grid-cols-2">
-              {TOOLS.map((t) => (
+              {TOOLS.map((tool) => (
                 <ToggleCard
-                  key={t.name}
-                  checked={field.value.includes(t.name)}
+                  key={tool.name}
+                  checked={field.value.includes(tool.name)}
                   onChange={(on) =>
-                    field.onChange(on ? [...field.value, t.name] : field.value.filter((v) => v !== t.name))
+                    field.onChange(on ? [...field.value, tool.name] : field.value.filter((v) => v !== tool.name))
                   }
-                  title={t.label}
-                  body={t.help}
+                  title={t(tool.label)}
+                  body={t(tool.help)}
                 />
               ))}
             </div>
           )}
         />
-        {errors.tools?.message && <p className="text-xs text-destructive">{errors.tools.message}</p>}
+        {errors.tools?.message && <p className="text-xs text-destructive">{t(errors.tools.message)}</p>}
       </fieldset>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-          <SparklesIcon aria-hidden className="size-4 text-primary" /> Skill'ler
+          <SparklesIcon aria-hidden className="size-4 text-primary" /> {t("Skill'ler")}
         </legend>
         {skills.isPending ? (
           <LoadingSkeleton rows={2} />
@@ -447,7 +466,7 @@ function StepCapabilities({ form }: { form: Form }) {
             )}
           />
         )}
-        {errors.skills?.message && <p className="text-xs text-destructive">{errors.skills.message}</p>}
+        {errors.skills?.message && <p className="text-xs text-destructive">{t(errors.skills.message)}</p>}
       </fieldset>
       <McpPicker form={form} />
     </>
@@ -457,21 +476,21 @@ function StepCapabilities({ form }: { form: Form }) {
 /** Bağlı sistemler (ADR-021): yalnızca onaylı ve en az bir salt okunur aracı açık bağlantılar. */
 function McpPicker({ form }: { form: Form }) {
   const connections = useMcpConnections()
+  const { t } = useTranslation()
   const usable = (connections.data ?? []).filter((c) => c.status === "approved" && c.enabled_tools.length > 0)
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-        <PlugIcon aria-hidden className="size-4 text-primary" /> Bağlı sistemler (MCP)
+        <PlugIcon aria-hidden className="size-4 text-primary" /> {t("Bağlı sistemler (MCP)")}
       </legend>
       {connections.isPending ? (
         <LoadingSkeleton rows={1} />
       ) : usable.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Onaylı bir MCP bağlantın yok.{" "}
-          <Link to="/mcp" className="text-primary underline-offset-2 hover:underline">
-            MCP ekranından
-          </Link>{" "}
-          İK, ERP gibi sistemlerini bağla; asistan canlı veriyle cevap versin.
+          <Trans
+            i18nKey="Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> İK, ERP gibi sistemlerini bağla; asistan canlı veriyle cevap versin."
+            components={{ link: <Link to="/mcp" className="text-primary underline-offset-2 hover:underline" /> }}
+          />
         </p>
       ) : (
         <Controller
@@ -487,7 +506,10 @@ function McpPicker({ form }: { form: Form }) {
                     field.onChange(on ? [...field.value, c.slug] : field.value.filter((v) => v !== c.slug))
                   }
                   title={c.name}
-                  body={`${c.enabled_tools.length} okuma aracı: ${c.enabled_tools.join(", ")}`}
+                  body={t("{{count}} okuma aracı: {{tools}}", {
+                    count: c.enabled_tools.length,
+                    tools: c.enabled_tools.join(", "),
+                  })}
                 />
               ))}
             </div>
@@ -495,7 +517,7 @@ function McpPicker({ form }: { form: Form }) {
         />
       )}
       {form.formState.errors.mcp?.message && (
-        <p className="text-xs text-destructive">{form.formState.errors.mcp.message}</p>
+        <p className="text-xs text-destructive">{t(form.formState.errors.mcp.message)}</p>
       )}
     </fieldset>
   )
@@ -506,22 +528,29 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
   const model = useWatch({ control: form.control, name: "model" })
   const temperature = useWatch({ control: form.control, name: "temperature" })
   const slug = useWatch({ control: form.control, name: "template_slug" })
-  const template = templates.find((t) => t.slug === slug)
+  const template = templates.find((x) => x.slug === slug)
+  const { t } = useTranslation()
   return (
     <>
-      <StepHead title="Davranış" body="Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır." />
+      <StepHead
+        title={t("Davranış")}
+        body={t("Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.")}
+      />
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField
           id="wz-model"
-          label="Model"
+          label={t("Model")}
           error={errors.model?.message}
-          help={MODELS.find((m) => m.value === model)?.help}
+          help={(() => {
+            const help = MODELS.find((m) => m.value === model)?.help
+            return help && t(help)
+          })()}
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
               {MODELS.map((m) => (
                 <NativeSelectOption key={m.value} value={m.value}>
-                  {m.label}
+                  {t(m.label)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -529,21 +558,21 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
         </FormField>
         <FormField
           id="wz-format"
-          label="Çıktı biçimi"
+          label={t("Çıktı biçimi")}
           error={errors.output_format?.message}
-          help="Markdown: başlık, madde, tablo."
+          help={t("Markdown: başlık, madde, tablo.")}
         >
           {(aria) => (
             <NativeSelect id="wz-format" {...aria} {...form.register("output_format")}>
-              <NativeSelectOption value="markdown">Biçimli (markdown)</NativeSelectOption>
-              <NativeSelectOption value="text">Düz metin</NativeSelectOption>
+              <NativeSelectOption value="markdown">{t("Biçimli (markdown)")}</NativeSelectOption>
+              <NativeSelectOption value="text">{t("Düz metin")}</NativeSelectOption>
             </NativeSelect>
           )}
         </FormField>
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
-          Yaratıcılık
+          {t("Yaratıcılık")}
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
         </label>
         <input
@@ -556,8 +585,8 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
           {...form.register("temperature", { valueAsNumber: true })}
         />
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Tutarlı — doküman sorularında önerilen</span>
-          <span>Yaratıcı</span>
+          <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
+          <span>{t("Yaratıcı")}</span>
         </div>
         <Controller
           control={form.control}
@@ -566,17 +595,19 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
             <ToggleCard
               checked={field.value}
               onChange={field.onChange}
-              title="Cevabı yazıldıkça göster (akış)"
-              body="Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
+              title={t("Cevabı yazıldıkça göster (akış)")}
+              body={t(
+                "Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
+              )}
             />
           )}
         />
       </div>
       <FormField
         id="wz-prompt"
-        label="Talimat (sistem promptu)"
+        label={t("Talimat (sistem promptu)")}
         error={errors.system_prompt?.message}
-        help="Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir."
+        help={t("Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir.")}
       >
         {(aria) => (
           <Textarea
@@ -596,7 +627,7 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
           className="h-auto w-fit px-0"
           onClick={() => form.setValue("system_prompt", template.definition.system_prompt, { shouldDirty: true })}
         >
-          Şablondaki talimata dön
+          {t("Şablondaki talimata dön")}
         </Button>
       )}
     </>
@@ -604,12 +635,13 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
 }
 
 function StepGuard({ guard }: { guard?: ReactNode }) {
+  const { t } = useTranslation()
   return (
     <>
-      <StepHead title="Koruma" body="Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK)." />
+      <StepHead title={t("Koruma")} body={t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")} />
       {guard ?? (
         <p className="text-sm text-muted-foreground">
-          Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.
+          {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
         </p>
       )}
     </>
@@ -628,6 +660,7 @@ function StepTry({
   canManage: boolean
 }) {
   const preview = usePreviewChat()
+  const { t } = useTranslation()
   const chat = useAssistantChat()
   const draft: AssistantDraft = {
     definition: definitionOf(values, assistant?.definition),
@@ -643,35 +676,35 @@ function StepTry({
   return (
     <>
       <StepHead
-        title="Dene ve yayınla"
+        title={t("Dene ve yayınla")}
         body={
           assistant && !dirty
-            ? "Kayıtlı ayarlarla deniyorsun."
-            : "Kaydedilmemiş ayarlarla deniyorsun; beğenince kaydet."
+            ? t("Kayıtlı ayarlarla deniyorsun.")
+            : t("Kaydedilmemiş ayarlarla deniyorsun; beğenince kaydet.")
         }
       />
       <ChatConversation
         key={assistant?.id ?? "yeni"}
-        label="Asistanı dene"
+        label={t("Asistanı dene")}
         send={send}
-        intro="Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir."
+        intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
       />
       {assistant && (
         <div className="flex flex-col gap-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold">Uygulamandan kullan</h3>
+            <h3 className="text-base font-semibold">{t("Uygulamandan kullan")}</h3>
             <Button asChild variant="outline" size="sm">
               <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
-                <FlaskConicalIcon aria-hidden /> Playground'da aç
+                <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
               </Link>
             </Button>
           </div>
           <p className="text-[13px] text-muted-foreground">
-            OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.
+            {t("OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.")}
           </p>
           <CodeBlock code={assistant.model_name} label="model" />
           <CodeBlock
-            label="Terminal"
+            label={t("Terminal")}
             code={`curl ${PUBLIC_API_URL}/chat/completions \\
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
@@ -687,12 +720,13 @@ function StepTry({
 function Summary({ values, templates }: { values: WizardValues; templates: Template[] }) {
   const collections = useCollectionChoices()
   const skills = useSkills()
-  const template = templates.find((t) => t.slug === values.template_slug)
+  const { t } = useTranslation()
+  const template = templates.find((x) => x.slug === values.template_slug)
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const skillNames = new Map((skills.data ?? []).map((s) => [s.slug, s.name]))
   return (
     <aside
-      aria-label="Özet"
+      aria-label={t("Özet")}
       className="flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-20"
     >
       <div className="h-20">
@@ -700,26 +734,38 @@ function Summary({ values, templates }: { values: WizardValues; templates: Templ
       </div>
       <div className="flex flex-col gap-4 p-5 text-sm">
         <div>
-          <p className="truncate text-base font-semibold">{values.name || "Adsız asistan"}</p>
+          <p className="truncate text-base font-semibold">{values.name || t("Adsız asistan")}</p>
           <p className="text-[13px] text-muted-foreground">
-            {template ? `${template.name} şablonundan` : "Şablon seçilmedi"}
+            {template ? t("{{name}} şablonundan", { name: template.name }) : t("Şablon seçilmedi")}
           </p>
         </div>
-        <SummaryRow label="Bilgi tabanı" value={`${values.collection_ids.length} koleksiyon`}>
+        <SummaryRow
+          label={t("Bilgi tabanı")}
+          value={t("{{count}} koleksiyon", { count: values.collection_ids.length })}
+        >
           {values.collection_ids
             .map((id) => names.get(id))
             .filter(Boolean)
             .join(", ")}
         </SummaryRow>
-        <SummaryRow label="Model" value={MODELS.find((m) => m.value === values.model)?.label ?? values.model} />
+        <SummaryRow
+          label={t("Model")}
+          value={(() => {
+            const m = MODELS.find((x) => x.value === values.model)
+            return m ? t(m.label) : values.model
+          })()}
+        />
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Yetenekler</span>
+          <span className="text-xs text-muted-foreground">{t("Yetenekler")}</span>
           <div className="flex flex-wrap gap-1">
-            {values.tools.map((t) => (
-              <StatusBadge key={t} tone="neutral">
-                {TOOLS.find((x) => x.name === t)?.label ?? t}
-              </StatusBadge>
-            ))}
+            {values.tools.map((name) => {
+              const label = TOOLS.find((x) => x.name === name)?.label
+              return (
+                <StatusBadge key={name} tone="neutral">
+                  {label ? t(label) : name}
+                </StatusBadge>
+              )
+            })}
             {values.skills.map((s) => (
               <span
                 key={s}
@@ -734,7 +780,7 @@ function Summary({ values, templates }: { values: WizardValues; templates: Templ
               </StatusBadge>
             ))}
             {!values.tools.length && !values.skills.length && !values.mcp.length && (
-              <span className="text-xs text-muted-foreground">Seçilmedi</span>
+              <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>
             )}
           </div>
         </div>

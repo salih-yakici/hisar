@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import { resolveEntry } from "../entry"
 import { useMeWhileWaiting } from "../hooks/use-me"
 import { PendingNotice, ReloginNotice, RejectedNotice, SuspendedNotice, VerifyEmailNotice } from "./entry-notices"
@@ -6,6 +8,7 @@ import { SignupForm } from "./signup-form"
 /** /baslangic: kiracıya bağlı olmayan her durumun tek ekranı (docs/10 › Kayıt ve başvuru). */
 export function EntryPage() {
   const me = useMeWhileWaiting()
+  const { t } = useTranslation()
   const entry = resolveEntry(me)
   switch (entry.kind) {
     case "verify_email":
@@ -27,9 +30,9 @@ export function EntryPage() {
       return (
         <>
           <section className="flex flex-col gap-2">
-            <h1 className="text-2xl font-medium">Kurumunu kaydet</h1>
+            <h1 className="text-2xl font-medium">{t("Kurumunu kaydet")}</h1>
             <p className="text-muted-foreground">
-              Başvurunu inceleyip onayladığımızda kurum hesabın açılır ve API anahtarı oluşturabilirsin.
+              {t("Başvurunu inceleyip onayladığımızda kurum hesabın açılır ve API anahtarı oluşturabilirsin.")}
             </p>
           </section>
           <SignupForm />

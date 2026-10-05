@@ -1,4 +1,5 @@
 import { LogOutIcon, UserIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -9,18 +10,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { k } from "@/lib/i18n"
 import { useLogout } from "../hooks/use-logout"
 import { useMe } from "../hooks/use-me"
 
-const ROLE_LABEL = { owner: "Sahip", admin: "Yönetici", member: "Üye" } as const
+const ROLE_LABEL = { owner: k("Sahip"), admin: k("Yönetici"), member: k("Üye") } as const
 
 export function UserMenu() {
   const me = useMe()
   const logout = useLogout()
+  const { t } = useTranslation()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Hesap" className="size-11 md:size-9">
+        <Button variant="ghost" size="icon" aria-label={t("Hesap")} className="size-11 md:size-9">
           <UserIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -32,13 +35,13 @@ export function UserMenu() {
           {me.tenant && (
             <span className="text-xs text-muted-foreground">
               {me.tenant.name}
-              {me.role && ` · ${ROLE_LABEL[me.role]}`}
+              {me.role && ` · ${t(ROLE_LABEL[me.role])}`}
             </span>
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
-          <LogOutIcon aria-hidden /> Çıkış yap
+          <LogOutIcon aria-hidden /> {t("Çıkış yap")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

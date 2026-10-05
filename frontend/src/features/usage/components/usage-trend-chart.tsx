@@ -1,15 +1,17 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { dateFormat } from "@/lib/format"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
 import { ChartTooltip } from "./chart-tooltip"
 
-const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" })
-
 /** Günlük istek / token eğrisi (DNA › Grafikler: yalnızca --chart-*, eksen muted, ızgara border). */
-export function UsageTrendChart({ daily, title = "Kullanım" }: { daily: UsageDay[]; title?: string }) {
+export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: string }) {
+  const { t } = useTranslation()
+  const shortDate = dateFormat({ day: "numeric", month: "short" })
   const [metric, setMetric] = useState<"requests" | "tokens">("requests")
   const data = daily.map((d) => ({ day: d.day, value: metric === "requests" ? d.metrics.requests : d.metrics.tokens }))
   const totalValue = data.reduce((s, d) => s + d.value, 0)
@@ -18,20 +20,26 @@ export function UsageTrendChart({ daily, title = "Kullanım" }: { daily: UsageDa
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="trend-baslik" className="text-base font-semibold">
-            {title}
+            {title ?? t("Kullanım")}
           </h2>
           <p className="text-[13px] text-muted-foreground tabular-nums">
-            {formatCompact(totalValue)} {metric === "requests" ? "istek" : "token"} · son {daily.length} gün
+            {metric === "requests"
+              ? t("{{n}} istek · son {{days}} gün", { n: formatCompact(totalValue), days: daily.length })
+              : t("{{n}} token · son {{days}} gün", { n: formatCompact(totalValue), days: daily.length })}
           </p>
         </div>
         <Tabs value={metric} onValueChange={(v) => setMetric(v as typeof metric)}>
           <TabsList>
-            <TabsTrigger value="requests">İstek</TabsTrigger>
-            <TabsTrigger value="tokens">Token</TabsTrigger>
+            <TabsTrigger value="requests">{t("İstek")}</TabsTrigger>
+            <TabsTrigger value="tokens">{t("Token")}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
-      <div className="h-56" role="img" aria-label={`Günlük ${metric === "requests" ? "istek" : "token"} grafiği`}>
+      <div
+        className="h-56"
+        role="img"
+        aria-label={metric === "requests" ? t("Günlük istek grafiği") : t("Günlük token grafiği")}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
             <defs>
@@ -60,7 +68,7 @@ export function UsageTrendChart({ daily, title = "Kullanım" }: { daily: UsageDa
             <Area
               type="monotone"
               dataKey="value"
-              name={metric === "requests" ? "İstek" : "Token"}
+              name={metric === "requests" ? t("İstek") : t("Token")}
               stroke="var(--chart-1)"
               strokeWidth={2}
               fill="url(#trend-fill)"

@@ -1,5 +1,6 @@
 import { useId } from "react"
 import { Link } from "@tanstack/react-router"
+import { Trans, useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import type { CollectionChoice } from "../types"
@@ -20,18 +21,22 @@ export function CollectionPicker({
   disabled?: boolean
 }) {
   const id = useId()
+  const { t } = useTranslation()
   if (collections.length === 0) {
     return (
       <p className="text-[13px] text-muted-foreground">
-        Henüz koleksiyon yok.{" "}
-        <Link
-          to="/koleksiyonlar"
-          search={{ olustur: true }}
-          className="text-primary underline-offset-4 hover:underline"
-        >
-          Koleksiyon oluştur
-        </Link>{" "}
-        ve dokümanlarını yükle; sonra buradan bağla.
+        <Trans
+          i18nKey="Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> ve dokümanlarını yükle; sonra buradan bağla."
+          components={{
+            link: (
+              <Link
+                to="/koleksiyonlar"
+                search={{ olustur: true }}
+                className="text-primary underline-offset-4 hover:underline"
+              />
+            ),
+          }}
+        />
       </p>
     )
   }
@@ -55,7 +60,7 @@ export function CollectionPicker({
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm">{c.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {c.ready_count} / {c.document_count} doküman hazır
+                {t("{{ready}} / {{total}} doküman hazır", { ready: c.ready_count, total: c.document_count })}
               </span>
             </span>
             {c.allowed_groups.length > 0 ? (
@@ -69,7 +74,7 @@ export function CollectionPicker({
                 ))}
               </span>
             ) : (
-              <StatusBadge tone="neutral">Herkes</StatusBadge>
+              <StatusBadge tone="neutral">{t("Herkes")}</StatusBadge>
             )}
           </label>
         </li>

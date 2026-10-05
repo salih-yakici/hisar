@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
@@ -11,22 +12,25 @@ export const Route = createFileRoute("/_app/asistanlar/")({
 })
 
 function AssistantsPage() {
-  useDocumentTitle("Asistanlar")
+  const { t } = useTranslation()
+  useDocumentTitle(t("Asistanlar"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin" // arayüz kolaylığı; backend denetler
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Asistanlar"
-        description="Dokümanlarına dayanarak cevap veren asistanların. Portaldan dene, uygulamandan API ile kullan."
+        title={t("Asistanlar")}
+        description={t(
+          "Dokümanlarına dayanarak cevap veren asistanların. Portaldan dene, uygulamandan API ile kullan."
+        )}
         actions={
           canManage ? (
             <>
               <Button asChild variant="outline">
-                <Link to="/asistanlar/katalog">Katalog</Link>
+                <Link to="/asistanlar/katalog">{t("Katalog")}</Link>
               </Button>
               <Button asChild>
-                <Link to="/asistanlar/yeni">Yeni asistan</Link>
+                <Link to="/asistanlar/yeni">{t("Yeni asistan")}</Link>
               </Button>
             </>
           ) : undefined
