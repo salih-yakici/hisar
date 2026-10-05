@@ -44,6 +44,16 @@ Altında son 30 günlük kullanım grafiği (Recharts) ve son aktivite listesi.
 
 Veri kaynağı: LiteLLM `/spend/logs`, kendi `documents` ve `collections` tablolarımız.
 
+### Landing (1.10.9)
+`/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). Kendi üst çubuğu (Özellikler, Nasıl çalışır,
+Güvenlik, SSS çapaları; tema; Oturum aç; Başvur) ve alt bilgisi. **Hero:** üst etiket, 700 ağırlıklı başlık
+("…verin binadan çıkmadan."), alt metin, Hesap oluştur / Giriş yap, üç öne çıkan; sağda **Hisar surları**:
+iç içe surlar (Geçit · KVKK koruması → Asistanlar · MCP → Arama → Modeller → çekirdekte Verin), soru soldaki
+kapıdan girip çekirdeğe ulaşır, kaynak numaralı cevap sağdan çıkar, geçilen sur yanar (6 sn döngü,
+azaltılmış harekette durur, `figcaption` ile metin karşılığı). Ardından 8 özellik kartı, OpenAI uyumlu kod
+örneği, dört adım, güvenlik bandı (koyu temada çerçeveli yüzey), SSS (`details`, klavyeyle), son çağrı.
+Örnek görselin katmanlı izometrik yığını kullanılmadı; mimari bizim surlarımızla anlatılır.
+
 ### Kayıt ve başvuru (ADR-014)
 
 Oturumu olmayan ziyaretçi önce **karşılama sayfasına** (`/hos-geldin`) gelir: Hisar'ın ne

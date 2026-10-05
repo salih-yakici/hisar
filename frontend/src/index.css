@@ -197,6 +197,34 @@
   }
 }
 
+/* Landing › Hisar surları (DNA › Hareket: 6 sn döngü). İstek soldan çekirdeğe, cevap sağdan dışarı;
+   surlar geçilirken yanar. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur. */
+@keyframes fortress-request {
+  0% { transform: translateX(0); opacity: 0; }
+  6% { opacity: 1; }
+  44% { transform: translateX(var(--fortress-in)); opacity: 1; }
+  50%, 100% { transform: translateX(var(--fortress-in)); opacity: 0; }
+}
+@keyframes fortress-answer {
+  0%, 50% { transform: translateX(0); opacity: 0; }
+  56% { opacity: 1; }
+  94% { transform: translateX(var(--fortress-out)); opacity: 1; }
+  100% { transform: translateX(var(--fortress-out)); opacity: 0; }
+}
+@keyframes fortress-wall {
+  0%, 100% { stroke-opacity: 0.35; }
+  4% { stroke-opacity: 1; }
+  12% { stroke-opacity: 0.35; }
+}
+@keyframes fortress-core {
+  0%, 40%, 62%, 100% { opacity: 0.18; }
+  50% { opacity: 0.55; }
+}
+.fortress-request { animation: fortress-request 6s ease-in-out infinite; }
+.fortress-answer { animation: fortress-answer 6s ease-in-out infinite; }
+.fortress-wall { animation: fortress-wall 6s linear infinite; }
+.fortress-core { animation: fortress-core 6s ease-in-out infinite; }
+
 /* DNA › Hareket: azaltılmış hareket tercihine saygı */
 @media (prefers-reduced-motion: reduce) {
   *,
