@@ -47,7 +47,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 | Madde | Ne | Hedef |
 |---|---|---|
-| Keycloak teması | Giriş/kayıt/e-posta sayfaları varsayılan Keycloak teması (koyu arka plan, mavi düğme); DNA'ya uyan özel tema (renk, Inter, sade düzen) | 1.9'dan önce (pilot müşteriler giriş sayfasını görür) |
+| ~~Keycloak teması~~ | Giriş, kayıt, e-posta sayfaları portal görünümünde (renk, Open Sans, köşe, koyu tema) | **✅ 2026-10-05** (ADR-027) |
 | Anahtar "son kullanım" | docs/10 tabloda ister; LiteLLM `/key/list` bunu vermiyor, portal-api'de alan yok. Kaynak: LiteLLM harcama kayıtları (`/spend/logs`) veya Langfuse | 1.7 (kullanım ekranıyla) |
 | Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.9'dan önce |
 | Onboarding tamamlama oranı | docs/10 "tamamlama oranı takip edilir" der; ölçüm yok. İlerleme veriden türetildiği için oran da sunucuda hesaplanabilir (anahtarı/koleksiyonu/asistanı olan etkin kiracı oranı) — istemci izleme kodu gerekmez | 1.7 (kullanım raporu) |

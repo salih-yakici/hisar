@@ -206,6 +206,7 @@ erken başlatır.
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
 | `minio/mc` çekilemiyor | İmaj artık yayınlanmıyor; `mc` `minio/minio` imajının içinde |
+| Keycloak teması görünmüyor | Realm'de `loginTheme`/`emailTheme` = hisar değil: `make kc-portal`; tema `keycloak/themes/hisar` (ADR-027) |
 | Keycloak realm değişikliği uygulanmadı | İçe aktarma `IGNORE_EXISTING`: realm varsa dosya okunmaz. Yerelde realm'i sil + yeniden başlat; sunucuda yönetim API'si |
 | Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |
 | ADR-010 rolleri yok | `postgres/init/` yalnızca boş volume'da çalışır; `make clean` sonrası yeniden init |

@@ -1,6 +1,8 @@
 {
   "realm": "hisar",
   "displayName": "Hisar",
+  "loginTheme": "hisar",
+  "emailTheme": "hisar",
   "enabled": true,
   "organizationsEnabled": true,
   "registrationAllowed": true,

@@ -241,6 +241,7 @@ services:
       KC_SMTP_PORT: ${KC_SMTP_PORT}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/hisar:/opt/keycloak/themes/hisar:ro   # giriş + e-posta teması (ADR-027)
     ports: ["127.0.0.1:8180:8080"]
     # Arka kanal çıkışı (Z2): Keycloak → host'taki portal-api (Linux'ta host-gateway gerekir)
     extra_hosts: ["host.docker.internal:host-gateway"]

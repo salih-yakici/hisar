@@ -27,5 +27,6 @@ fi
 # Oturum süreleri portal-api ile hizalı (PortalSettings.session_idle_s / session_max_s, docs/03 › Oturum).
 # realm-hisar.json yalnızca ilk kurulumda içe alınır; var olan realm burada güncellenir.
 "$K" update realms/hisar "${C[@]}" \
-  -s "ssoSessionIdleTimeout=${KC_SSO_IDLE_S:-86400}" -s "ssoSessionMaxLifespan=${KC_SSO_MAX_S:-86400}"
+  -s "ssoSessionIdleTimeout=${KC_SSO_IDLE_S:-86400}" -s "ssoSessionMaxLifespan=${KC_SSO_MAX_S:-86400}" \
+  -s loginTheme=hisar -s emailTheme=hisar        # ADR-027 (themes/hisar compose ile bağlı)
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"

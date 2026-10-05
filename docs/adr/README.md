@@ -953,3 +953,32 @@ Alibaba/Qwen onayı ima edilmez. Llama (adın "Llama" ile başlaması, kullanım
 
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
 Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
+
+---
+
+## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
+
+**Durum.** Kabul (2026-10-05).
+
+**Sorun.** Kayıt ve giriş Keycloak'ın varsayılan görünümünde (koyu çokgen zemin, PatternFly düğmeleri); kullanıcı
+portaldan "başka bir siteye" geçtiğini düşünüyor. Kayıt formunu portala taşımak önerildi.
+
+**Karar.**
+1. **Kayıt ve giriş Keycloak'ta kalır.** Kendi formumuz parolayı portal-api'den geçirir, herkese açık bir uçtan
+   kullanıcı oluşturma yetkisi (manage-users) ister (2. tur Y3 alanı genişler), e-posta doğrulama, parola kuralı,
+   kaba kuvvet koruması, şifre sıfırlamayı yeniden yazdırır; MFA, passkey ve kiracıya özel SSO'yu zorlaştırır.
+   Sorun formun yeri değil görünümü: tema çözer.
+2. **Tema `hisar`** (`infra/keycloak/themes/hisar`, compose ile bağlı; realm `loginTheme`/`emailTheme`, var olan
+   realm `make kc-portal`): `keycloak.v2`'yi genişletir, şablonlara dokunmaz — yalnızca CSS (portalın belirteçleri:
+   renk, Open Sans, 1,3rem köşe; koyu tema işletim sistemi tercihiyle), kale logosu, yazı tipi dosyaları (OFL)
+   temanın içinde (dış istek yok). Keycloakify (React ile sayfa) reddedildi: yeni bağımlılık ve derleme hattı,
+   her Keycloak sürümünde uyum işi.
+3. **E-posta:** dış düzen bizim (tablo + satır içi stil, logo görsel değil — istemciler engeller), metinler
+   Keycloak'ın (tr/en).
+
+**Doğrulama.** Giriş/kayıt 1440 ve 390 px, açık ve koyu; E2E kayıt → e-posta doğrulama → giriş yolculuğu yeni
+temayla geçti; davet e-postası Mailpit'te.
+
+**Geri dönüş koşulu.** Keycloak sürüm yükseltmesinde `keycloak.v2` sınıf adları değişirse tema CSS'i güncellenir
+(şablon kopyalamadığımız için kırılma görünümle sınırlı). Sayfa düzeni de özelleşmeli olursa Keycloakify yeniden
+değerlendirilir.
