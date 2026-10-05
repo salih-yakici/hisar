@@ -7,6 +7,7 @@
 #   cd infra && make backup-verify b=20261005-120000
 set -euo pipefail
 cd "$(dirname "$0")/.."                                   # infra/
+umask 077                                                 # çözülen yedek de müşteri verisi
 
 COMPOSE="docker compose --env-file .env -f compose.yml --profile ops"
 env_get() { sed -n "s/^$1=//p" .env | tail -1; }

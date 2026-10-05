@@ -9,6 +9,7 @@
 # (saklama süreli), Grafana (panolar koddan), ClickHouse (Langfuse izleri; içerik zaten yok, ADR-005).
 set -euo pipefail
 cd "$(dirname "$0")/.."                                   # infra/
+umask 077                                                 # yedekte müşteri verisi: yalnızca sahibi okur
 
 COMPOSE="docker compose --env-file .env -f compose.yml"
 env_get() { sed -n "s/^$1=//p" .env | tail -1; }
@@ -21,6 +22,7 @@ KEEP=$(env_get BACKUP_KEEP); KEEP=${KEEP:-7}
 TS=$(date +%Y%m%d-%H%M%S)
 OUT="backups/$TS"
 mkdir -p "$OUT/postgres" "$OUT/minio"
+chmod 700 backups                                          # eski kurulumlar 755 açmıştı
 BITTI=0
 trap '[ "$BITTI" = 1 ] || { log "HATA: yedek yarım kaldı ($OUT silindi)"; rm -rf "$OUT" "backups/$TS.tar.gz.enc"; }' EXIT
 

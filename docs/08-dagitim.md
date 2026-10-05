@@ -344,6 +344,9 @@ Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 Son satırı yedekleme ekibine açıkça söyle; yoksa otomatik kapsama alırlar ve
 terabaytlarca gereksiz yedek üretirler.
 
+**İzinler:** `backup.sh` ve `verify.sh` `umask 077` ile çalışır, `backups/` 700; `make up*` `.env`'i 600 yapar
+(`check-env`) ve `degistir` yer tutucusu kalmışsa başlatmaz. `make init` sırları rastgele üretir (`env_secrets.py`).
+
 **Şifreleme (KVKK):** yedekte müşteri verisi ve rol parola özetleri var. `.env` içinde `BACKUP_PASSPHRASE` varsa
 yedek tek dosyada AES-256 (`openssl enc -aes-256-cbc -pbkdf2 -iter 200000`). Sunucuda **zorunlu**; yoksa betik
 uyarır. Parola `.env` dışında da (parola yöneticisi) saklanır: kaybolursa yedekler açılamaz. Saklama

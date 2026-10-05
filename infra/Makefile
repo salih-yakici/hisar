@@ -1,23 +1,25 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
 
-init: ## .env oluştur, imajları çek (kendi derlediklerimiz hariç: make up derler)
-	@test -f .env || cp .env.example .env
-	@echo ">> .env hazır. Sırları DEĞİŞTİR, sonra 'make up'."
+init: ## .env oluştur (sırlar rastgele, izin 600), imajları çek (kendi derlediklerimiz hariç: make up derler)
+	@python3 env_secrets.py init
 	$(COMPOSE) pull --ignore-buildable
 
-up: ## Çekirdek servisler (postgres, redis, minio, litellm)
+check-env: ## .env'de 'degistir' yer tutucusu kaldıysa dur (make up* önce bunu koşar); izni 600 yapar
+	@python3 env_secrets.py check
+
+up: check-env ## Çekirdek servisler (postgres, redis, minio, litellm)
 	$(COMPOSE) up -d
 
-up-obs: ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
+up-obs: check-env ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
 	$(COMPOSE) --profile observability up -d clickhouse langfuse langfuse-worker
 
-up-mon: ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
+up-mon: check-env ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
 	$(COMPOSE) --profile monitoring up -d
 
 kc-grafana: ## Var olan realm'e Grafana girişi: platform-operator rolü + hisar-grafana istemcisi (idempotent)
@@ -40,7 +42,7 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 	  -d "{\"streams\":[{\"stream\":{\"service\":\"alarm-test\",\"level\":\"error\",\"env\":\"$${HISAR_ENV:-local}\"},\"values\":[$${lines%,}]}]}" \
 	  && echo ">> 25 satır gönderildi. ~2 dk içinde ErrorLogBurst (service=alarm-test) Alertmanager'da ve e-postada (yerelde Mailpit)."
 
-up-app: ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
+up-app: check-env ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
 	$(COMPOSE) --profile app up -d --build
 
 eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerçek gömme; make up gerekir)
@@ -61,7 +63,7 @@ proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline
 down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
 	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service ingest-worker
 
-up-all: ## Çekirdek + app + observability + monitoring + demo
+up-all: check-env ## Çekirdek + app + observability + monitoring + demo
 	$(COMPOSE) --profile app --profile observability --profile monitoring --profile demo up -d --build
 
 down: ## Durdur (veri korunur)

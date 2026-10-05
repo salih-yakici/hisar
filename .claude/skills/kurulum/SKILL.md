@@ -52,8 +52,8 @@ Langfuse ClickHouse + Redis + S3 bagajıyla geldiği için varsayılanda kapalı
 
 ```bash
 cd infra
-make init                  # .env oluşturur, imajları çeker
-# .env içindeki sırları DEĞİŞTİR
+make init                  # .env oluşturur (sırlar rastgele, izin 600), imajları çeker
+# alan adı, SMTP, GPU değerlerini gözden geçir; 'degistir' kalırsa make up durur (check-env)
 make up
 make migrate
 make seed
@@ -111,8 +111,8 @@ Taşınabilirliği sağlayan dört kural:
 Yeni ortama taşıma:
 ```bash
 git clone <repo> && cd infra
-cp .env.example .env       # sırları doldur
-make init && make up && make migrate
+make init                  # .env + rastgele sırlar (env_secrets.py), izin 600
+make up && make migrate
 ```
 
 Veri de taşınacaksa: `make backup` ile dump al, yeni ortamda geri yükle.
