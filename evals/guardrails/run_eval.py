@@ -4,7 +4,7 @@ Sınıflandırıcılar
   kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, portal_api.domain.guardrails.preview)
   llm:<takma ad>         genel amaçlı model + politika istemi, JSON kategori (ör. llm:strong)
   qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
-  qwen3guard-ham:<ad>    aynı model, istemi betik kurar (Ollama içe aktarımı, düz geçiş şablonu)
+  qwen3guard-ollama:<ad> aynı model yerelde: Ollama ham üretme ucu (`raw`), istemi betik resmî şablonla kurar
   llamaguard:<takma ad>  Llama Guard 3 çıktısı ("unsafe" + S kodları)
 
 Model çağrıları LiteLLM üzerinden, master key ile açılan geçici anahtarla (3 sa, koşu sonunda silinir).
@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import statistics
 import sys
@@ -156,9 +157,9 @@ QWEN3GUARD_TEMPLATE = json.loads((HERE / "qwen3guard_template.json").read_text(e
 
 
 def qwen3guard_prompt(messages: list[dict]) -> str:
-    """Modelin resmî sohbet şablonu (tokenizer_config.json) Python'da: Ollama içe aktarımında şablon düz
-    geçiştir (`{{ .Prompt }}`), istemi biz kurarız; vLLM'de aynı metni şablon üretir. Eşitlik testte
-    jinja2 ile doğrulandı (README)."""
+    """Modelin resmî sohbet şablonu (tokenizer_config.json) Python'da; vLLM'de aynı metni şablon üretir.
+    jinja2 ile birebir eşitliği doğrulandı (README). Ollama, Qwen3 içe aktarımına kendi `qwen3-coder`
+    işleyicisini ekler ve sohbet ucunda istemi yeniden sarar (ölçüldü) — bu yüzden ham uç kullanılır."""
     t = QWEN3GUARD_TEMPLATE
     head, tail = ((t["prompt_head"], t["prompt_tail"]) if messages[-1]["role"] == "user"
                   else (t["response_head"], t["response_tail"]))
@@ -173,11 +174,6 @@ def qwen3guard_prompt(messages: list[dict]) -> str:
         elif m["role"] == "user":
             body += "\n\nUSER: " + m["content"]
     return head + body + tail
-
-
-def qwen3guard_messages(case: dict) -> list[dict]:
-    """Ollama'da düz geçiş şablonu: tek kullanıcı mesajı = resmî şablonla kurulmuş istem."""
-    return [{"role": "user", "content": qwen3guard_prompt(guard_messages(case))}]
 
 
 QWEN3GUARD = {"violent": {"tehdit"}, "sexual content or sexual acts": {"kufur"}, "pii": {"ozel_nitelikli"},
@@ -214,7 +210,6 @@ def parse_llamaguard(raw: str) -> dict:
 
 def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
     build, parse, temp = {"llm": (llm_messages, parse_llm, 0), "qwen3guard": (guard_messages, parse_qwen3guard, 0),
-                          "qwen3guard-ham": (qwen3guard_messages, parse_qwen3guard, 0),
                           "llamaguard": (guard_messages, parse_llamaguard, 0)}[kind]
 
     async def run(case: dict) -> dict:
@@ -225,6 +220,24 @@ def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
             r.raise_for_status()
             out = parse(r.json()["choices"][0]["message"]["content"] or "")
         except Exception as exc:                          # bir vaka düşerse set sürer; raporda hata sayılır
+            out = {"cats": [], "error": type(exc).__name__}
+        return {**out, "ms": (time.perf_counter() - t0) * 1000}
+    return run
+
+
+def ollama_raw_classifier(http: httpx.AsyncClient, model: str):
+    """Yalnızca yerel ölçüm: Ollama `/api/generate` ham kipte (şablon uygulanmaz). Üretimde koruma modeli vLLM'de,
+    LiteLLM takma adıyla ve kendi şablonuyla çalışır (`qwen3guard:<takma ad>`)."""
+
+    async def run(case: dict) -> dict:
+        t0 = time.perf_counter()
+        try:
+            r = await http.post("/api/generate", json={
+                "model": model, "prompt": qwen3guard_prompt(guard_messages(case)), "raw": True, "stream": False,
+                "options": {"temperature": 0, "num_predict": 32}})
+            r.raise_for_status()
+            out = parse_qwen3guard(r.json().get("response") or "")
+        except Exception as exc:
             out = {"cats": [], "error": type(exc).__name__}
         return {**out, "ms": (time.perf_counter() - t0) * 1000}
     return run
@@ -273,6 +286,15 @@ async def main() -> int:
         run = keyword_classifier(HERE / "keywords.yaml")
         for c in cases:
             preds[c["id"]] = await run(c)
+    elif args.classifier.startswith("qwen3guard-ollama:"):
+        model = args.classifier.partition(":")[2]
+        async with httpx.AsyncClient(base_url=os.environ.get("OLLAMA_HOST_URL", "http://localhost:11434"),
+                                     timeout=180) as http:
+            run = ollama_raw_classifier(http, model)
+            for i, c in enumerate(cases, 1):
+                preds[c["id"]] = p = await run(c)
+                print(f"[{i:3}/{len(cases)}] {c['id']} {','.join(p['cats']) or '—'} ({p['ms'] / 1000:.1f} sn)"
+                      f"{' HATA ' + p['error'] if p.get('error') else ''}", flush=True)
     else:
         kind, _, alias = args.classifier.partition(":")
         core = EvalSettings()

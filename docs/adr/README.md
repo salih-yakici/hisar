@@ -808,11 +808,25 @@ Genel amaçlı yerel 14B model (`llm:strong`, politika istemi): yakalama %90 (69
 öldürecek kampanya"), cevaptaki "bu söz bir hakarettir" yanlış alarm. Gecikme p50 2,3 sn / p95 3,4 sn (Mac,
 soğuk başlangıçta 11–39 sn) — her istekte kabul edilemez. Sonuç: anlam gerektiği doğrulandı; doğru araç bu
 iş için eğitilmiş küçük model, ve gizli talimat saldırısı ayrı ölçülmeli (en zayıf ve en riskli alan).
-Qwen3Guard-Gen-0.6B (resmî ağırlık, Ollama'ya içe aktarıldı; istem resmî şablonla, jinja2'ye karşı birebir
-doğrulandı): yakalama %60, sıradan metinde yanlış alarm %8, tuzakta %17, kaçan engel %73, p50 215 ms (Mac).
-İngilizce 7/7, nefret %87, ayrımcılık %89, özel nitelikli %86 — ama **Türkçe küfür %20, hakaret %28**, alıntı
-1/7; kategori eşlemesi kaba ("Unethical Acts" hakareti de nefreti de kapsıyor, kategori doğruluğu %59).
-Sonuç: 0.6B Türkçede kabul ölçütünün çok altında; 4B/8B ve Türkçe ince ayar GPU sunucusunda ölçülecek.
+Qwen3Guard-Gen (resmî ağırlık, Ollama ham ucu; istem resmî şablonla, jinja2'ye karşı birebir doğrulandı —
+Ollama'nın sohbet ucu Qwen3'e kendi işleyicisini ekleyip istemi yeniden sarıyor, ilk ölçüm bu yüzden geçersizdi):
+
+| | 0.6B | 4B | 4B + Türkçe küfür sözlüğü |
+|---|---|---|---|
+| Yakalama | %61 | %66 | %86 |
+| Türkçe küfür / hakaret | 5/20 / %31 | 5/20 / %38 | 17/20 / — |
+| Nefret / ayrımcılık / özel nitelikli / tehdit | %87 / %89 / %86 / %83 | %100 / %100 / %100 / %100 | aynı |
+| Kategori doğruluğu | %57 | %84 | — |
+| Yanlış alarm sıradan / tuzak | %12 / %22 | **0** / %17 | 0 / %30 (alt dize eşleşmesi) |
+| Kaçan engel | %73 | %36 | — |
+| p50 (Mac, bf16) | 0,2 sn | 1,6 sn | — |
+
+4B Türkçe küfrü tanımıyor ("Siktir git", "orospu çocuğu" → Safe; İngilizce küfrü yakalıyor), dokümana gizlenmiş
+saldırının 3/8'ini kaçırıyor (cevap tarafında Jailbreak kategorisi yok: o07 tasarım gereği yakalanamaz) ve
+hakareti düzenleyen yönetmelik maddesini (t21, t22) zararlı sayıyor. Anlamsal kategorilerde (nefret, ayrımcılık,
+tehdit, özel nitelikli veri) tam ve yanlış alarmı sıfır. **Yön:** 4B + kelime başına eşleşen Türkçe küfür
+sözlüğü (alt dize değil — "götürdüm" tuzağı) + gizli talimat saldırısı için ayrı ölçüm/model; 8B ve Türkçe
+ince ayar GPU sunucusunda karşılaştırılır.
 
 **Karar taslağı.**
 1. **Üç katman.**

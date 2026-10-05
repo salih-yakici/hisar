@@ -23,13 +23,6 @@ model_list:
       api_base: os.environ/OLLAMA_BASE
       num_ctx: 16384
       keep_alive: 30m
-  # Koruma modeli (ADR-025 taslağı, ölçüm): Qwen3Guard-Gen-0.6B, resmî ağırlıklardan Ollama'ya içe aktarıldı
-  # (evals/guardrails/README.md). Ollama'da şablon düz geçiş: istemi çağıran kurar (qwen3guard-ham).
-  - model_name: guard
-    litellm_params:
-      model: ollama_chat/qwen3guard-gen:0.6b
-      api_base: os.environ/OLLAMA_BASE
-      keep_alive: 30m
   - model_name: embedding
     litellm_params:
       model: ollama/bge-m3
