@@ -23,7 +23,8 @@ COPY --from=build /app /app
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    LIMITS_FILE=/etc/hisar/limits.toml
+    LIMITS_FILE=/etc/hisar/limits.toml \
+    MODELS_FILE=/etc/hisar/models.toml
 USER 10001
 EXPOSE 8100 8300
 # Varsayılan portal-api; agent-service compose'da komutla seçilir.

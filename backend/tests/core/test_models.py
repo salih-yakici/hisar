@@ -1,0 +1,63 @@
+"""Model kataloğu (ADR-026, kural 3): models.toml tek kaynak; doğrulama, rol → ad, üretilen dosyaların eşitliği."""
+import tomllib
+from copy import deepcopy
+
+import pytest
+
+from hisar_core.config import INFRA_DIR
+from hisar_core.models import ModelCatalogError, outputs, parse, render_gpu_compose, render_litellm
+
+RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+
+
+def test_generated_files_match_models_toml():
+    """Elle düzenleme ya da `make models` unutulursa burada yakalanır."""
+    for path, text in outputs(INFRA_DIR).items():
+        assert path.read_text(encoding="utf-8") == text, f"{path.name} güncel değil: make models"
+
+
+@pytest.mark.parametrize("backend", ["vllm", "ollama"])
+def test_every_name_carries_prefix_and_tenant_roles_are_customer_models(backend):
+    cat = parse(RAW, backend)
+    assert all(m.name.startswith(f"{cat.prefix}-") for m in cat.models.values())
+    for role in ("strong", "medium", "judge", "embedding"):
+        assert cat.name(role) in cat.customer_names()
+    rendered = render_litellm(RAW, backend)
+    assert all(f"model_name: {m.name}" in rendered for m in cat.models.values())
+
+
+def test_server_platform_models_are_not_customer_models():
+    cat = parse(RAW, "vllm")
+    assert cat.name("guard") not in cat.customer_names() and cat.name("reranker") not in cat.customer_names()
+    compose = render_gpu_compose(RAW)
+    assert all(f"- {m.name}\n" in compose for m in cat.models.values())        # vLLM aynı adla sunar
+
+
+def test_prefix_change_renames_every_layer():
+    raw = deepcopy(RAW)
+    raw["prefix"] = "acme"
+    cat = parse(raw, "vllm")
+    assert cat.name("strong") == "acme-qwen3.8-27b"
+    assert "acme-qwen3.8-27b" in render_litellm(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
+    assert "bp-" not in render_litellm(raw, "vllm") + render_gpu_compose(raw)
+
+
+@pytest.mark.parametrize("mutate,message", [
+    (lambda r: r.update(prefix="BP"), "önek"),
+    (lambda r: r["vllm"]["roles"].update(strong="yok"), "tanımlı model değil"),
+    (lambda r: r["vllm"]["roles"].pop("embedding"), "zorunlu roller eksik"),
+    (lambda r: r["vllm"]["roles"].update(strong="bge-m3"), "chat türünde"),
+    (lambda r: r["vllm"]["roles"].update(judge="qwen3guard-8b"), "customer = true"),
+    (lambda r: r["vllm"]["models"]["bge-m3"].update(port=8001), "port"),
+    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].update(gpu_share=0.80), "0.92"),
+])
+def test_invalid_catalog_is_rejected(mutate, message):
+    raw = deepcopy(RAW)
+    mutate(raw)
+    with pytest.raises(ModelCatalogError, match=message):
+        parse(raw, "vllm")
+
+
+def test_unknown_role_lookup_is_configuration_error():
+    with pytest.raises(ModelCatalogError, match="reranker"):
+        parse(RAW, "ollama").name("reranker")                                 # yerelde yeniden sıralayıcı yok

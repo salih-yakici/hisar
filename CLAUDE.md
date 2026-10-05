@@ -49,8 +49,9 @@ Kullanılmayacaklar ve nedenleri: `docs/adr/README.md`
 1. **Her sorgu kiracı filtreli.** `tenant_id` olmadan hiçbir SELECT yazılmaz. RLS açık
    olsa bile uygulama katmanında da filtrele.
 2. **Sır kodda durmaz.** Ortam değişkeni veya dosya. `.env` asla commit edilmez.
-3. **Model adı koda gömülmez.** `strong` / `medium` / `embedding` takma adları kullanılır,
-   eşleme LiteLLM yapılandırmasındadır.
+3. **Model adı koda gömülmez.** Kod rol adlarını (`strong` / `medium` / `embedding` …) kullanır;
+   rol → ad (`bp-` önekli) yalnızca `infra/models.toml`'da; LiteLLM ve vLLM yapılandırması ondan
+   üretilir (`make models`, ADR-026).
 4. **Araç çıktısı varsayılan olarak loglanmaz.** Müşteri verisi içerebilir.
 5. **Yazma yetkisi olan araçlar varsayılan kapalı** ve onay gerektirir.
 6. **Göç (migration) olmadan şema değişmez.** Alembic kullanılır.
@@ -77,8 +78,8 @@ docs/         Mimari ve karar dokümanları
 
 ## Yerel geliştirme
 
-Ollama + Qwen 2.5 14B kurulu. LiteLLM bunu `strong` takma adıyla sunar, böylece
-kod sunucuya taşındığında değişmez. Kurulum: `docs/04-yerel-gelistirme.md`
+Ollama + Qwen 2.5 14B kurulu. `models.toml` bunu yerelde `strong` rolüne bağlar (`bp-qwen2.5-14b`);
+kod sunucuya taşındığında değişmez, yalnızca `MODEL_BACKEND` değişir. Kurulum: `docs/04-yerel-gelistirme.md`
 
 ## Çalışma şekli
 

@@ -155,10 +155,6 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       DATABASE_URL: ${LITELLM_DATABASE_URL}
       OLLAMA_BASE: ${OLLAMA_BASE}
-      VLLM_LLM_BASE: ${VLLM_LLM_BASE:-}
-      VLLM_EMBED_BASE: ${VLLM_EMBED_BASE:-}
-      VLLM_RERANK_BASE: ${VLLM_RERANK_BASE:-}
-      VLLM_GUARD_BASE: ${VLLM_GUARD_BASE:-}
       # İz kaydı (ADR-005: içerik değil yalnızca meta veri — turn_off_message_logging)
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
@@ -168,14 +164,15 @@ services:
       # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
       HTTP_PROXY: http://mcp-egress:3128
       HTTPS_PROXY: http://mcp-egress:3128
-      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,${MODEL_HOSTS:-}
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server
     volumes:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
     # metrics/monitoring ağlarında DEĞİL: MCP istemcisi izleme API'lerine ulaşamaz (3. tur Y4, ADR-021)
     networks: [default, edge, egress]
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    # gpu-server: GPU sunucusunun özel ağ adresi (models.<arka uç>.yaml bu adı kullanır, ADR-026)
+    extra_hosts: ["host.docker.internal:host-gateway", "gpu-server:${GPU_HOST_IP:-127.0.0.1}"]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
       interval: 15s
@@ -350,6 +347,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://portal:${REDIS_PORTAL_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}         # yalnızca portal-api (Z4)
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
@@ -379,6 +377,7 @@ services:
       EVAL_WORKER_ENABLED: "true"                        # asistan değerlendirmesi işçisi bu süreçte (ADR-024)
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     networks: [default, edge, metrics]
     depends_on:
@@ -399,6 +398,7 @@ services:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_URL: http://rag-service:8200           # ajan araçları (1.5)
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       LANGSMITH_TRACING: "false"                         # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
@@ -410,6 +410,7 @@ services:
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08)
     networks: [default, edge, metrics]
@@ -430,6 +431,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # sorgu gömmesi: yalnızca embedding modeli
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       RERANKER: ${RERANKER:-none}                        # yerelde yeniden sıralayıcı yok (docs/04)
@@ -438,6 +440,7 @@ services:
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
     networks: [default, metrics]          # metrics: Prometheus kazısı (:9464)
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -457,6 +460,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://ingest:${REDIS_INGEST_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ingest
@@ -466,6 +470,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}

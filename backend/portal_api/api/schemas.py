@@ -314,6 +314,13 @@ class AssistantPreviewChatIn(ChatIn):
     draft: AssistantDraftIn
 
 
+class ModelOut(BaseModel):
+    """Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026)."""
+    role: Literal["strong", "medium", "embedding"]
+    name: str
+    kind: Literal["chat", "embedding"]
+
+
 class PlaygroundChatIn(ChatIn):
     model: Literal["strong", "medium"]
     system_prompt: str | None = Field(default=None, max_length=8000)

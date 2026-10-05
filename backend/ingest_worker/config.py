@@ -13,7 +13,6 @@ class IngestSettings(CoreSettings):
     minio_secure: bool = False
     # ADR-009 istisnası: indeksleme gömmesi platform maliyeti, sistem anahtarıyla (docs/05)
     system_ingest_key: str | None = None
-    embedding_model_name: str = "bge-m3"                   # chunks.embedding_model (ADR-011)
     embedding_dimensions: int = 1024
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.
     vllm_metrics_url: str | None = None

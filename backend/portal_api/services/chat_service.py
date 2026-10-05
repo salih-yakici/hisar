@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
@@ -50,8 +50,10 @@ class ChatService:
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None,
-                 streaming: bool = True) -> None:
+                 streaming: bool = True, model_name: Callable[[str], str] = str) -> None:
+        """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._scope, self._keys, self._assistants = scope, keys, assistants
+        self._model_name = model_name
         self._store, self._limiter = key_store, limiter
         self._skills = known_skills
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -86,7 +88,7 @@ class ChatService:
         doküman ve araç yok, gruplar boş; harcama ve dakikalık sınır kiracının portal anahtarında."""
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)
-        call = _Call(actor, team, slug, per_minute, (), model, [ChatMessage("user", prompt)], {},
+        call = _Call(actor, team, slug, per_minute, (), self._model_name(model), [ChatMessage("user", prompt)], {},
                      system=system, temperature=temperature, stream=False)
         return (await self._send(call)).answer
 
@@ -161,7 +163,7 @@ class ChatService:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)
-        return _Call(actor, team, slug, per_minute, (), settings.model, messages, {},
+        return _Call(actor, team, slug, per_minute, (), self._model_name(settings.model), messages, {},
                      system=settings.system_prompt, temperature=settings.temperature)
 
     # --- gönderim -------------------------------------------------------------------------------------

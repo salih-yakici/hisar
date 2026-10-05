@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { useModelNames } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { applyServerError } from "@/lib/form-errors"
 import {
@@ -542,6 +543,7 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
   const slug = useWatch({ control: form.control, name: "template_slug" })
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
+  const modelNames = useModelNames()
   return (
     <>
       <StepHead
@@ -562,7 +564,7 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
               {MODELS.map((m) => (
                 <NativeSelectOption key={m.value} value={m.value}>
-                  {t(m.label)}
+                  {modelNames[m.value] ? `${t(m.label)} · ${modelNames[m.value]}` : t(m.label)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

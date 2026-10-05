@@ -6,7 +6,7 @@ katmanlarını aynı Türkçe setle karşılaştırır. Rapor: `evals/reports/<t
 | Sınıflandırıcı | Ne |
 |---|---|
 | `kelime` | Bugün kurumun yazabildiği kelime kuralları (`keywords.yaml`), ürünle aynı eşleştirme |
-| `llm:<takma ad>` | Genel amaçlı model + politika istemi (ör. `llm:strong`) |
+| `llm:<model adı>` | Genel amaçlı model + politika istemi (ör. `llm:bp-qwen2.5-14b`; adlar `infra/models.toml`) |
 | `qwen3guard:<takma ad>` | Qwen3Guard-Gen; şablonu sunucu uygular (vLLM) |
 | `qwen3guard-ollama:<ollama adı>` | Aynı model yerelde: Ollama ham ucu, istemi betik kurar (ör. `qwen3guard-ollama:qwen3guard-gen:4b`) |
 | `llamaguard:<takma ad>` | Llama Guard 3 |

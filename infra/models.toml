@@ -1,0 +1,94 @@
+# Model kataloğu — model adlarının TEK kaynağı (ADR-026, kural 3).
+#
+# Kod yalnızca ROL adını bilir (strong, medium, judge, embedding, reranker, guard). Rol → model eşlemesi ve
+# dışarıya görünen ad (önek + model anahtarı, ör. "bp-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
+# GPU sunucusundaki vLLM aynı adı kullanır.
+#
+# Değişiklik akışı (ad, önek ya da model):
+#   1. Bu dosyayı düzenle
+#   2. make models          → litellm/models.<arka uç>.yaml ve compose.gpu.models.yml üretilir
+#   3. make up              → servisler yeni adları okur (sunucuda GPU tarafında make gpu-up)
+#   4. make models-sync     → kurum takımlarının model izinleri ve sistem anahtarları güncellenir
+# Müşteri API'de adı kullandığı için ad değişikliği müşterinin kodunu da değiştirir: önceden duyur.
+#
+# `customer = true` → kurum anahtarları çağırabilir ve portalda görünür. false → yalnızca platform (koruma,
+# yeniden sıralama) kullanır; kurum takımlarına izin verilmez.
+
+prefix = "bp"
+
+# ---------------------------------------------------------------------------- sunucu (MODEL_BACKEND=vllm)
+[vllm.server]
+image = "vllm/vllm-openai:v0.30.0"          # Qwen3.6+ için >= 0.19; yükseltme ölçümle
+
+[vllm.roles]
+strong = "qwen3.8-27b"
+medium = "qwen3.8-27b"          # tek GPU: ayrı orta model yok
+judge = "qwen3.8-27b"           # değerlendirme yargıcı (ADR-024)
+embedding = "bge-m3"
+reranker = "qwen3-reranker-0.6b"
+guard = "qwen3guard-8b"
+
+[vllm.models."qwen3.8-27b"]
+kind = "chat"
+customer = true
+hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
+dir = "Qwen3.8-27B-FP8"                      # /data/models altında
+port = 8001
+gpu_share = 0.70
+args = ["--language-model-only", "--max-model-len", "65536", "--enable-prefix-caching",
+        "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
+        "--default-chat-template-kwargs", '{"enable_thinking": false}']
+
+[vllm.models."bge-m3"]
+kind = "embedding"
+customer = true
+hf = "BAAI/bge-m3"                           # MIT
+dir = "bge-m3"
+port = 8003
+gpu_share = 0.04
+args = ["--runner", "pooling", "--max-model-len", "8192"]
+
+[vllm.models."qwen3-reranker-0.6b"]
+kind = "rerank"
+customer = false
+hf = "Qwen/Qwen3-Reranker-0.6B"              # Apache-2.0
+dir = "Qwen3-Reranker-0.6B"
+port = 8004
+gpu_share = 0.04
+args = ["--runner", "pooling", "--max-model-len", "8192", "--hf-overrides",
+        '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}']
+
+[vllm.models."qwen3guard-8b"]
+kind = "chat"
+customer = false
+hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.08
+dir = "Qwen3Guard-Gen-8B"
+port = 8005
+gpu_share = 0.13
+args = ["--max-model-len", "8192"]
+
+# ---------------------------------------------------------------------------- yerel (MODEL_BACKEND=ollama)
+# Bağlam ve bellekte tutma (ölçüldü 2026-10-04, M4 32 GB): Ollama varsayılanı 32K bağlam açıyordu (14B: 15 GB),
+# modeller boşaltılıp yeniden yükleniyordu. 16K ajanın en uzun istemine yeter; keep_alive (30 dk) yeniden yüklemeyi önler.
+[ollama.roles]
+strong = "qwen2.5-14b"
+medium = "qwen2.5-7b"
+judge = "qwen2.5-14b"           # yerelde tek güçlü model: aynı model hem cevaplar hem yargılar (önizleme)
+embedding = "bge-m3"            # sunucuyla aynı model: vektörler aynı uzayda
+
+[ollama.models."qwen2.5-14b"]
+kind = "chat"
+customer = true
+ollama = "qwen2.5:14b"
+num_ctx = 16384
+
+[ollama.models."qwen2.5-7b"]
+kind = "chat"
+customer = true
+ollama = "qwen2.5:7b"
+num_ctx = 16384
+
+[ollama.models."bge-m3"]
+kind = "embedding"
+customer = true
+ollama = "bge-m3"

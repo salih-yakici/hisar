@@ -25,6 +25,7 @@ from portal_api.config import get_ops_settings
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults
+from hisar_core.models import catalog
 from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
@@ -58,7 +59,8 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
-        LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
+        LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
+                     models=catalog(s.models_file, s.model_backend)),
         SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url),
         PgProvisioningLock(app_engine), defaults,
     )
@@ -114,9 +116,16 @@ async def _run(args: argparse.Namespace) -> int:
             return 0
 
         async with httpx.AsyncClient(timeout=20.0) as http:
+            admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
+                                 models=catalog(s.models_file, s.model_backend))
+            if args.command == "models-sync":
+                teams, ingest = await admin.sync_models()
+                names = catalog(s.models_file, s.model_backend).customer_names()
+                print(f"{teams} kurum takımı → {', '.join(names)}")
+                print("sistem indeksleme anahtarı güncellendi" if ingest else "sistem indeksleme anahtarı yok (make ingest-key)")
+                return 0
             if args.command == "ingest-key":
-                key = await LiteLLMAdmin(http, base_url=s.litellm_base_url,
-                                         master_key=s.litellm_master_key).create_system_ingest_key()
+                key = await admin.create_system_ingest_key()
                 # Yalnızca bir kez görünür; hiçbir yerde saklanmaz (ADR-009 istisnası, docs/05)
                 print("SYSTEM_INGEST_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz, yalnızca ingest-worker'a ver):")
                 print(key)
@@ -160,6 +169,7 @@ def main() -> int:
     sus.add_argument("--reason", required=True)
     sub.add_parser("reactivate").add_argument("slug")
     sub.add_parser("ingest-key", help="sistem indeksleme anahtarı: yalnızca embedding (docs/05)")
+    sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
     sub.add_parser("mcp-pending", help="onay bekleyen MCP bağlantıları (ADR-021)")
     sub.add_parser("mcp-approve").add_argument("connection_id", type=uuid.UUID)
     mrej = sub.add_parser("mcp-reject")

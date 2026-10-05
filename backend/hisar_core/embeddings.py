@@ -12,13 +12,14 @@ class EmbeddingUnavailable(Exception):
 
 
 async def embed(http: httpx.AsyncClient, key: str, texts: list[str], metadata: dict[str, str],
-                dimensions: int) -> list[list[float]]:
+                dimensions: int, *, model: str) -> list[list[float]]:
+    """`model`: katalogdaki `embedding` rolünün adı (hisar_core.models, kural 3)."""
     try:
         response = await http.post(
             "/v1/embeddings",
             headers={"Authorization": f"Bearer {key}"},
             # metadata.tenant_id: maliyet atfı (ADR-009 istisnası, docs/05)
-            json={"model": "embedding", "input": texts, "metadata": metadata},
+            json={"model": model, "input": texts, "metadata": metadata},
         )
     except httpx.HTTPError as exc:
         raise EmbeddingUnavailable(type(exc).__name__) from None

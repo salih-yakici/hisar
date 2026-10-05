@@ -37,6 +37,7 @@ from hisar_core.assistants import load_catalog  # noqa: E402
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.limits import Limit, load_defaults  # noqa: E402
+from hisar_core.models import catalog  # noqa: E402
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder  # noqa: E402
 from rag_service.adapters.pg_index import PgChunkIndex  # noqa: E402
 from rag_service.adapters.rerankers import NoReranker  # noqa: E402
@@ -127,9 +128,9 @@ class FixedLimits:
         return self._d[limit]
 
 
-async def _temp_key(http: httpx.AsyncClient, master: str) -> tuple[str, str]:
+async def _temp_key(http: httpx.AsyncClient, master: str, models: list[str]) -> tuple[str, str]:
     r = await http.post("/key/generate", headers={"Authorization": f"Bearer {master}"}, json={
-        "key_alias": f"eval/{uuid.uuid4().hex[:8]}", "duration": "3h", "models": ["strong", "medium", "embedding"],
+        "key_alias": f"eval/{uuid.uuid4().hex[:8]}", "duration": "3h", "models": models,
         "metadata": {"purpose": "eval"}})
     r.raise_for_status()
     body = r.json()
@@ -216,6 +217,7 @@ async def main() -> int:
         print("LITELLM_MASTER_KEY ve SYSTEM_INGEST_KEY gerekli (infra/.env)", file=sys.stderr)
         return 2
     defaults = load_defaults(core.limits_file)
+    models = catalog(core.models_file, core.model_backend)
     template = load_catalog(CATALOG, defaults[Limit.TOOLS_PER_ASSISTANT])[args.template]
     assistant = AssistantDefinition.from_definition(template.slug, template.name, template.definition)
 
@@ -226,11 +228,13 @@ async def main() -> int:
         async with httpx.AsyncClient(base_url=core.litellm_base_url, timeout=300) as http:
             tenant, collection, chunks = await harness.ingest(harness.url(pg, "owner", passwords), http,
                                                               rag.system_ingest_key, rag.embedding_dimensions)
-            key, token = await _temp_key(http, core.litellm_master_key)
+            key, token = await _temp_key(http, core.litellm_master_key,
+                                         [models.name(r) for r in ("strong", "medium", "embedding")])
             engine = make_engine(harness.url(pg, "app", passwords))
             sessions = async_sessionmaker(engine, expire_on_commit=False)
             runner = AgentRunner(LiteLLMGateway(http), FixedLimits(defaults), InProcessSearch(sessions, http, rag),
-                                 DbDocumentLibrary(sessions), ConcurrencyGate(), store=None)  # type: ignore[arg-type]
+                                 DbDocumentLibrary(sessions), ConcurrencyGate(), store=None,  # type: ignore[arg-type]
+                                 model_name=models.name)
             caller = CallerKey(key=key, tenant_id=tenant, alias="eval")
             results = []
             try:

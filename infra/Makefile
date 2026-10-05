@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -142,24 +142,28 @@ nuke: clean ## clean + imajları da sil
 	$(COMPOSE) --profile observability --profile demo down -v --rmi local
 	@echo ">> Ortam tamamen kaldırıldı."
 
+models: ## models.toml → LiteLLM model listesi + GPU vLLM servisleri (ADR-026); sonra make up / models-sync
+	cd ../backend && uv run python -m hisar_core.models render
+
+models-sync: ## models.toml değişince: kurum takımlarının model izni + indeksleme anahtarının modeli (yeniden uygulanabilir)
+	cd ../backend && uv run python -m portal_api.cli models-sync
+
+GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.gpu.models.yml
+
 gpu-up: ## GPU SUNUCUSUNDA: model servisleri (ağırlıklar /data/models'ta, .env.gpu hazır; docs/08)
 	@test -f .env.gpu || { echo "HATA: .env.gpu yok. cp .env.gpu.example .env.gpu ve doldur."; exit 1; }
-	@for d in $$(sed -nE 's/^[A-Z]+_MODEL_DIR=([^ #]+).*/\1/p' .env.gpu); do \
-	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/08 › GPU sunucusu, adım 2)"; exit 1; }; done
-	docker compose --env-file .env.gpu -f compose.gpu.yml up -d
+	@for d in $$(grep -oE '/models/[^ ]+$$' compose.gpu.models.yml | grep -v '^/models:' | sed 's#^/models/##'); do \
+	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/08 › GPU sunucusu, adım 1)"; exit 1; }; done
+	$(GPU_COMPOSE) up -d
 
 gpu-ps: ## GPU SUNUCUSUNDA: servis durumu + bellek kullanımı (payları ölçmek için)
-	docker compose --env-file .env.gpu -f compose.gpu.yml ps
+	$(GPU_COMPOSE) ps
 	nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu --format=csv
 	nvidia-smi --query-compute-apps=pid,used_memory --format=csv
 
 gpu-down:
-	docker compose --env-file .env.gpu -f compose.gpu.yml down
+	$(GPU_COMPOSE) down
 
-gpu-check: ## UYGULAMA SUNUCUSUNDA: GPU servislerine özel ağdan ve LiteLLM takma adlarıyla erişim
+gpu-check: ## UYGULAMA SUNUCUSUNDA: LiteLLM üzerinden her modele gerçek istek (sağlık) — models.toml adlarıyla
 	@set -a; . ./.env; set +a; \
-	for v in VLLM_LLM_BASE VLLM_EMBED_BASE VLLM_RERANK_BASE VLLM_GUARD_BASE; do \
-	  url=$$(eval echo \$$$$v); printf "%-18s %s → " $$v "$$url"; \
-	  curl -fsS -m 5 "$$url/models" | python3 -c "import json,sys;print(', '.join(m['id'] for m in json.load(sys.stdin)['data']))" || echo "ERİŞİLEMİYOR"; done; \
-	for m in strong embedding reranker guard; do printf "LiteLLM %-10s " $$m; \
-	  curl -fsS -m 30 -o /dev/null -w "%{http_code}\n" http://localhost:4000/v1/models/$$m -H "Authorization: Bearer $$LITELLM_MASTER_KEY" || echo "YOK"; done
+	curl -fsS -m 120 http://localhost:4000/health -H "Authorization: Bearer $$LITELLM_MASTER_KEY" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('SAĞLIKLI ', e.get('model')) for e in d.get('healthy_endpoints',[])]; [print('SORUNLU  ', e.get('model'), str(e.get('error',''))[:120]) for e in d.get('unhealthy_endpoints',[])]; sys.exit(1 if d.get('unhealthy_endpoints') else 0)"

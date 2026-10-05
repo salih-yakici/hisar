@@ -16,8 +16,9 @@ Kurulum ve ortam yönetimi akışı: `.claude/skills/kurulum/SKILL.md`
 **Elle `docker run` yok.** Her servis compose dosyasında tanımlı olmalı ki
 ortam tek komutla kurulabilsin ve kaldırılabilsin.
 
-**`compose.gpu.yml` yalnızca GPU sunucusunda** (tek H200, ADR-026). Model değişikliği = bu dosya +
-`.env.gpu.example` + `litellm/config.vllm.yaml` birlikte; bellek payları toplamı 0,92'yi geçmez.
+**GPU sunucusu: tek H200** (ADR-026). Model, ad ve bellek payı değişikliği yalnızca `infra/models.toml`'da;
+`make models` LiteLLM listesini ve `compose.gpu.models.yml`'i üretir (elle düzenleme yok), `make models-sync`
+takım izinlerini çeker. Payların toplamı 0,92'yi geçemez (katalog reddeder).
 
 ## Ortamlar
 

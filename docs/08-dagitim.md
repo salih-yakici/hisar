@@ -40,9 +40,11 @@ ulaşılabilirken yap. Önceki çekirdeği GRUB listesinde bırak.
 
 ## GPU sunucusu: model kurulumu (ADR-026)
 
-Servisler `infra/compose.gpu.yml`'de; elle `docker run` yok. Ağırlıklar elle, resmî depolardan indirilir.
+Modeller, adları, portları ve bellek payları `infra/models.toml`'da; vLLM servisleri ondan üretilir
+(`make models` → `compose.gpu.models.yml`), izleme `compose.gpu.yml`'de. Elle `docker run` yok. Ağırlıklar
+elle, resmî depolardan indirilir.
 
-| Servis | Ağırlık (Hugging Face) | Sunulan ad | LiteLLM takma adı | Port | Pay |
+| Servis | Ağırlık (Hugging Face) | Ad (API, LiteLLM, vLLM) | Rol | Port | Pay |
 |---|---|---|---|---|---|
 | vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `bp-qwen3.8-27b` | strong, medium, judge | 8001 | 0,70 |
 | vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `bp-bge-m3` | embedding | 8003 | 0,04 |
@@ -71,15 +73,19 @@ sd=torch.load('bge-m3/pytorch_model.bin', weights_only=True); save_file({k:v.con
 
 **2. Yapılandırma ve başlatma:**
 ```bash
-cd infra && cp .env.gpu.example .env.gpu    # HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG
+cd infra && cp .env.gpu.example .env.gpu    # HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG (model ayarı yok)
 make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükleme ~10 dk)
 ```
 
 **3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında 8001–8005,
 9100, 9400 yalnızca uygulama sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
 
-**4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm`, `VLLM_*_BASE`, `MODEL_HOSTS`
-ayarlanır, `make up` sonra `make gpu-check` (dört servis + dört takma ad).
+**4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm` ve `GPU_HOST_IP` (LiteLLM GPU
+sunucusuna `gpu-server` adıyla ulaşır), `make up`, `make models-sync`, sonra `make gpu-check` (LiteLLM
+üzerinden her modele gerçek istek).
+
+**Model ya da ad değişikliği:** `models.toml` → `make models` → GPU'da `make gpu-up`, uygulamada `make up` →
+`make models-sync`. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
 
 Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker

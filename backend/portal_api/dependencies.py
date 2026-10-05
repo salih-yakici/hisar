@@ -2,6 +2,7 @@
 from fastapi import Depends, Request
 from minio import Minio
 
+from hisar_core.models import ModelCatalog, catalog
 from portal_api.config import get_portal_settings
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
@@ -100,6 +101,12 @@ def get_directory(request: Request) -> TenantDirectory:
     return PgTenantDirectory(request.app.state.sessions)
 
 
+def get_model_catalog() -> ModelCatalog:
+    """Rol → model adı (models.toml, ortamın arka ucu; ADR-026). Süreç başına bir kez okunur."""
+    s = get_portal_settings()
+    return catalog(s.models_file, s.model_backend)
+
+
 def get_scope(request: Request) -> TenantScope:
     return PgTenantScope(request.app.state.sessions, request.app.state.limit_defaults)
 
@@ -159,7 +166,8 @@ def get_users_service(
 
 def get_api_key_gateway(request: Request) -> ApiKeyGateway:
     s = get_portal_settings()
-    return LiteLLMAdmin(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+    return LiteLLMAdmin(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+                        models=get_model_catalog())
 
 
 def get_api_keys_service(
@@ -229,8 +237,9 @@ def get_chat_service(
     key_store: ChatKeyStore = Depends(get_chat_key_store),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
+    s = get_portal_settings()
     return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills),
-                       streaming=get_portal_settings().chat_streaming)
+                       streaming=s.chat_streaming, model_name=get_model_catalog().name)
 
 
 def get_eval_queue(request: Request) -> EvalQueue:
@@ -246,10 +255,11 @@ def build_eval_runner(state) -> EvalRunner:
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
     chat = ChatService(PgTenantScope(state.sessions, state.limit_defaults),
-                       LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
+                       LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+                                    models=get_model_catalog()),
                        AgentServiceClient(state.http, s.agent_service_url, s.agent_timeout_s),
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
-                       streaming=False)
+                       streaming=False, model_name=get_model_catalog().name)
     return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults), chat)
 
 

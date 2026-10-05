@@ -21,6 +21,6 @@ export const TOOLS = [
 ] as const
 
 export const MODELS = [
-  { value: "strong", label: k("Güçlü (strong)"), help: k("En doğru cevaplar; biraz daha yavaş.") },
-  { value: "medium", label: k("Hızlı (medium)"), help: k("Kısa, basit sorular için hızlı ve ucuz.") },
+  { value: "strong", label: k("Güçlü"), help: k("En doğru cevaplar; biraz daha yavaş.") },
+  { value: "medium", label: k("Hızlı"), help: k("Kısa, basit sorular için hızlı ve ucuz.") },
 ] as const

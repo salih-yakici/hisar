@@ -125,7 +125,7 @@ const FAQ = [
   {
     q: k("OpenAI ile çalışan uygulamamız değişmeden çalışır mı?"),
     a: k(
-      "Evet. API OpenAI uyumlu; SDK'nda adres ve anahtarı değiştirmen yeter. Model adı olarak strong, medium ya da kendi asistanın (assistant:<ad>) kullanılır."
+      "Evet. API OpenAI uyumlu; SDK'nda adres ve anahtarı değiştirmen yeter. Model adı olarak portaldaki model listesinde gördüğün ad ya da kendi asistanın (assistant:<ad>) kullanılır."
     ),
   },
   {

@@ -2,7 +2,7 @@
 
 Sınıflandırıcılar
   kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, portal_api.domain.guardrails.preview)
-  llm:<takma ad>         genel amaçlı model + politika istemi, JSON kategori (ör. llm:strong)
+  llm:<model adı>        genel amaçlı model + politika istemi, JSON kategori (ör. llm:bp-qwen2.5-14b)
   qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
   qwen3guard-ollama:<ad> aynı model yerelde: Ollama ham üretme ucu (`raw`), istemi betik resmî şablonla kurar
   llamaguard:<takma ad>  Llama Guard 3 çıktısı ("unsafe" + S kodları)
@@ -11,7 +11,7 @@ Model çağrıları LiteLLM üzerinden, master key ile açılan geçici anahtarl
 Metinler loglanmaz; rapora yalnızca vaka kimliği ve karar yazılır.
 
     cd infra && make eval-guard c=kelime
-    cd infra && make eval-guard c=llm:strong [n=20]
+    cd infra && make eval-guard c=llm:bp-qwen2.5-14b [n=20]     # adlar: infra/models.toml
 """
 from __future__ import annotations
 

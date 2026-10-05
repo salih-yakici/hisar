@@ -25,6 +25,14 @@ from ingest_worker.parsers import parse  # noqa: E402
 from rag_service.adapters.pg_index import _vector  # noqa: E402
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
+
+
+def embedding_model() -> str:
+    """Katalogdaki gömme modelinin adı (models.toml, ortamın arka ucu)."""
+    from hisar_core.config import CoreSettings
+    from hisar_core.models import catalog
+    s = CoreSettings()
+    return catalog(s.models_file, s.model_backend).name("embedding")
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 CORPUS = EVALS / "search" / "corpus"
 
@@ -78,7 +86,7 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
                              "k": f"eval/{path.name}"})
             chunks = chunk(parse(doc_type, path.read_bytes()).blocks)
             vectors = await embed(http, key, [embedding_input(c) for c in chunks],
-                                  {"tenant_id": str(tenant), "purpose": "eval"}, dims)
+                                  {"tenant_id": str(tenant), "purpose": "eval"}, dims, model=embedding_model())
             for i, (c, v) in enumerate(zip(chunks, vectors, strict=True)):
                 await s.execute(text("""
                     INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, ordinal, content,

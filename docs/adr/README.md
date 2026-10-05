@@ -919,9 +919,14 @@ model dışarıya kendi adımızla (`bp-`) sunulmalı.
   küçük, sorgu başına gecikme düşük. 4B ölçümle değerlendirilebilir.
 - **Koruma:** ADR-025 ölçümü (4B anlamsal kategorilerde tam, Türkçe küfürde zayıf); 8B sunucuda aynı setle.
 - **vLLM v0.30.0** (2026-09-22; Qwen3.6+ için ≥ 0.19 gerekir). En yeni sürüm (v0.31.0, bugün) değil, bir geride.
-- **Ad:** sunucuda `bp-<kaynak>-<boyut>`; kaynağı belli eder. Uygulama kodu bu adı bilmez — `strong`,
-  `embedding`, `reranker`, `guard` takma adları `config.vllm.yaml`'da (kural 3); model değişince yalnızca
-  yapılandırma değişir.
+- **Ad (karar 2026-10-05):** her katmanda `bp-<model anahtarı>` (`bp-qwen3.8-27b`); müşteri API'de **yalnızca**
+  bu adı kullanır (rol adı `strong` müşteriye kapalı). Tek kaynak `infra/models.toml`: önek, rol → model,
+  vLLM bayrakları, port, bellek payı, müşteriye açık mı. `make models` LiteLLM model listesini
+  (`litellm/models.<arka uç>.yaml`, ayarlar dosyasından `include`) ve `compose.gpu.models.yml`'i üretir; kod
+  rolü `hisar_core.models` ile ada çevirir (kural 3); portal `GET /playground/models`. Kurum takımları
+  yalnızca `customer = true` modelleri çağırır; `make models-sync` mevcut takımları ve indeksleme anahtarını
+  yeni adlara çeker. Parçaya yazılan gömme modeli önekten bağımsız anahtardır (`bge-m3`): önek değişince
+  yeniden indeksleme yok. Ad değişikliği müşterinin kodunu değiştirir; önceden duyurulur.
 
 **Lisans.** Hepsi Apache-2.0 ya da MIT: ticari, çok kiracılı kullanım ve yeniden adlandırma serbest. API
 olarak sunmak dağıtım sayılmaz; ağırlık dağıtılırsa LICENSE/NOTICE eklenir (indirilen klasörlerde duruyor).
@@ -933,17 +938,19 @@ Alibaba/Qwen onayı ima edilmez. Llama (adın "Llama" ile başlaması, kullanım
 - *gpt-oss-120b* (Apache-2.0, ~65 GB MXFP4): TurkBench'te açık modeller arasında birinci (%78,6;
   Qwen3-Next-80B %75,0, Qwen3-30B-A3B %73,4). Güçlü aday — **sunucuda A/B ölçülür** (İK seti, uzun doküman);
   belleğin yarısını alır, eşzamanlılık düşer. Qwen3.5+ TurkBench'te henüz yok.
-- *Qwen3.5-122B-A10B-FP8* (127 GB): tek başına kartı doldurur, gömme/koruma sığmaz.
+- *Qwen3.5-122B-A10B-FP8* (127 GB): tek başına kartı doldurur, gömme/koruma sığmaz. Resmî
+  *GPTQ-Int4* (79 GB) sığar ama model kartında 27B'ye üstünlüğü ~1 puan (MMMLU 86,7 / 85,9; MMLU-ProX 82,2 /
+  82,2; IFEval 93,4 / 95,0) ve bu Int4 kaybından önce; KV cache yarıya iner. Qwen3.8-27B iki nesil yeni.
+  *Qwen3.5-397B-A17B* Int4 bile ~200 GB, sığmaz. Daha güçlü aday yalnızca gpt-oss-120b (aşağıda).
 - *Qwen3.8-Flash-Next*: lisans "other", 185 GB.
 - *Qwen3.6-35B-A3B-FP8* (37,5 GB, MoE): daha hızlı, daha eski; yük testi yoğunsa yeniden bakılır.
 
 **Kurulumdan sonra (kod tamamlama).**
 1. `make gpu-ps` ile gerçek bellek → paylar; `make gpu-check` uygulama sunucusundan.
 2. Ölçümler: `eval-assistant` (İK 40 senaryo, rozet), `eval-search` / `eval-long` (yeniden sıralayıcıyla),
-   `eval-guard c=qwen3guard:guard` 4B ve 8B; gpt-oss-120b A/B.
-3. Kod: rag-service `RERANKER=litellm` adaptörü; koruma koruyucusu (ADR-025 › 1.12.4); kurum takımına
-   model listesi (`strong`, `medium`, `embedding` — `guard`, `judge`, `reranker` müşteriye kapalı; bugün
-   takım ve anahtarlarda model kısıtı yok); portal/API'de görünen model adları (`bp-…`) ve playground.
+   `eval-guard c=qwen3guard:bp-qwen3guard-8b` (4B ile karşılaştırma); gpt-oss-120b A/B.
+3. Kod: rag-service `RERANKER=litellm` adaptörü; koruma koruyucusu (ADR-025 › 1.12.4). (Model adları ve
+   takım model izni yapıldı — yukarıda "Ad".)
 
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
-gpt-oss-120b veya Qwen3.6-35B-A3B'ye geçilir; değişen yalnızca `.env.gpu` + `config.vllm.yaml`.
+gpt-oss-120b veya Qwen3.6-35B-A3B'ye geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).

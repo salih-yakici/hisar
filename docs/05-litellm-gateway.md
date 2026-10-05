@@ -3,35 +3,26 @@
 Tüm model trafiği buradan geçer. Uygulama kodu asla doğrudan Ollama veya vLLM'e
 bağlanmaz — model değişimi bir yapılandırma satırı olmalı.
 
-## Yerel yapılandırma
+## Model adları: `infra/models.toml` (ADR-026)
 
-`infra/litellm/config.local.yaml`
+Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen ad önek + model anahtarıdır
+(`bp-qwen3.8-27b`); portal, müşteri API'si, LiteLLM ve GPU sunucusundaki vLLM aynı adı kullanır.
 
-```yaml
-model_list:
-  - model_name: strong
-    litellm_params:
-      model: ollama_chat/qwen2.5:14b
-      api_base: http://host.docker.internal:11434
-  - model_name: medium
-    litellm_params:
-      model: ollama_chat/qwen2.5:7b
-      api_base: http://host.docker.internal:11434
-  - model_name: embedding
-    litellm_params:
-      model: ollama/bge-m3
-      api_base: http://host.docker.internal:11434
+| Katman | Nereden |
+|---|---|
+| Uygulama kodu | Yalnızca rol: `strong`, `medium`, `judge`, `embedding`, `reranker`, `guard` → `hisar_core.models` ada çevirir |
+| Portal arayüzü | `GET /playground/models` (rol → ad); asistan tanımında rol saklanır |
+| LiteLLM | `litellm/config.<arka uç>.yaml` ayarlar + `include: models.<arka uç>.yaml` (üretilir) |
+| GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |
+| Kurum takımları | Yalnızca `customer = true` modeller (koruma, yeniden sıralama kapalı) |
 
-general_settings:
-  master_key: os.environ/LITELLM_MASTER_KEY
-  database_url: os.environ/DATABASE_URL
+Ad, önek ya da model değişince: `models.toml` → `make models` → `make up` (sunucuda `make gpu-up`) →
+`make models-sync` (takım izinleri + indeksleme anahtarı). Üretilen dosyaların güncelliğini
+`tests/core/test_models.py` denetler. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
 
-litellm_settings:
-  drop_params: true
-  success_callback: ["langfuse"]
-  failure_callback: ["langfuse"]
-  turn_off_message_logging: true
-```
+Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B/7B ve bge-m3 → `bp-qwen2.5-14b`, `bp-qwen2.5-7b`, `bp-bge-m3`.
+Sunucu (`vllm`): tek H200 — `bp-qwen3.8-27b` (strong, medium, judge), `bp-bge-m3`, `bp-qwen3-reranker-0.6b`,
+`bp-qwen3guard-8b`. LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
@@ -44,46 +35,11 @@ Langfuse projesi ve API anahtarları başsız kurulumla oluşur (`LANGFUSE_INIT_
 yalnızca iz düşmez. Müşteri verisi geliştirici aracında birikmesin.
 Kiracı bazında açılabilir olmalı, varsayılan kapalı.
 
-## Sunucu yapılandırması — tek GPU
+## Sunucu — tek GPU
 
-```yaml
-model_list:
-  - model_name: strong
-    litellm_params:
-      model: openai/strong
-      api_base: http://10.0.10.21:8001/v1
-      api_key: dummy
-  - model_name: medium          # TEK GPU: strong ile aynı arka uç
-    litellm_params:
-      model: openai/strong
-      api_base: http://10.0.10.21:8001/v1
-      api_key: dummy
-  - model_name: embedding
-    litellm_params:
-      model: openai/embedding
-      api_base: http://10.0.10.21:8003/v1
-      api_key: dummy
-
-router_settings:
-  num_retries: 2
-```
-
-`medium` ayrı modele işaret etmiyor; tek kart iki büyük modeli taşımaz.
-Uygulama kodu yine `medium` çağırır — ikinci GPU geldiğinde yalnızca bu dosyada
-`api_base` değişir.
-
-**İkinci GPU geldiğinde** `medium` gerçek bir 30B sınıfı modele yönlendirilir ve
-`fallbacks` eklenir:
-
-```yaml
-router_settings:
-  routing_strategy: least-busy
-  fallbacks:
-    - strong: ["medium"]
-```
-
-Tek GPU'da `fallbacks` anlamsız: iki takma ad da aynı sürece gider, o süreç
-düşerse ikisi de düşer.
+`medium` ayrı modele işaret etmiyor; tek kart iki büyük modeli taşımaz (`models.toml` › `vllm.roles`).
+İkinci GPU geldiğinde yalnızca `models.toml`'da `medium` rolü yeni modele bağlanır. Tek GPU'da `fallbacks`
+anlamsız: iki rol aynı sürece gider.
 
 vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katmanındadır.
 
@@ -112,9 +68,9 @@ Bütçe aşımında LiteLLM 429 döner. Portal bunu anlamlı mesaja çevirmeli.
 
 ## Değişmez kurallar
 
-1. Kod `strong`/`medium`/`embedding` takma adlarını kullanır. Gerçek model adı asla
-   kodda geçmez.
-2. Yeni model eklemek yapılandırma değişikliğidir, kod değişikliği değil.
+1. Kod yalnızca rol adını (`strong`/`medium`/`embedding`…) kullanır; ad `infra/models.toml`'dan gelir.
+   Gerçek model adı asla kodda geçmez.
+2. Yeni model eklemek ya da adı değiştirmek `models.toml` değişikliğidir, kod değişikliği değil.
 3. `master_key` yalnızca portal-api'de bulunur. Diğer servisler sanal anahtar kullanır.
 4. İçerik loglaması varsayılan kapalı.
 

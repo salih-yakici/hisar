@@ -1,33 +1,7 @@
-model_list:
-  # Yerel bağlam ve bellekte tutma (ölçüldü 2026-10-04, M4 32 GB): Ollama varsayılanı 32K bağlam açıyordu
-  # (14B: 15 GB) → bellek yetmeyince modeller boşaltılıp yeniden yükleniyordu (7B yüklemesi 71 sn).
-  # 16K bağlam ajanın en uzun istemine (talimat + 8 parça + araçlar + 20 ileti) yeter; keep_alive yeniden
-  # yüklemeyi önler. Sunucu (vLLM) yapılandırmasını etkilemez.
-  - model_name: strong
-    litellm_params:
-      model: ollama_chat/qwen2.5:14b
-      api_base: os.environ/OLLAMA_BASE
-      num_ctx: 16384
-      keep_alive: 30m
-  - model_name: medium
-    litellm_params:
-      model: ollama_chat/qwen2.5:7b
-      api_base: os.environ/OLLAMA_BASE
-      num_ctx: 16384
-      keep_alive: 30m
-  # Değerlendirme yargıcı (ADR-024): yerelde tek güçlü model var, aynı model hem cevaplar hem yargılar —
-  # sonuçlar "önizleme". Sunucuda farklı bir modele eşlenebilir; kod takma adı kullanır (kural 3).
-  - model_name: judge
-    litellm_params:
-      model: ollama_chat/qwen2.5:14b
-      api_base: os.environ/OLLAMA_BASE
-      num_ctx: 16384
-      keep_alive: 30m
-  - model_name: embedding
-    litellm_params:
-      model: ollama/bge-m3
-      api_base: os.environ/OLLAMA_BASE
-      keep_alive: 30m
+# Yerel (MODEL_BACKEND=ollama). Model listesi infra/models.toml'dan üretilir (make models → models.ollama.yaml);
+# bu dosyada yalnızca geçit ayarları.
+include:
+  - models.ollama.yaml
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

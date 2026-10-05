@@ -13,7 +13,9 @@ ile başlatılmaz — her şey dosyada olsun ki tek komutla kurulabilsin ve kald
 ```
 infra/
 ├── compose.yml              Sanal sunucu: çekirdek + profiller
-├── compose.gpu.yml          GPU sunucusu: vLLM (LLM, gömme, yeniden sıralayıcı, koruma) + izleme
+├── models.toml              Model adları ve modeller — TEK kaynak (ADR-026)
+├── compose.gpu.yml          GPU sunucusu: izleme
+├── compose.gpu.models.yml   GPU sunucusu: vLLM servisleri (models.toml'dan üretilir)
 ├── .env.example             Tüm değişkenler, sırlar yer tutucu
 ├── Makefile                 Komutlar
 ├── observability/           İzleme (ADR-016): prometheus/ (kurallar + promtool testleri),
@@ -84,7 +86,9 @@ hazırlanır, `make gpu-up`. Adım adım: `docs/08-dagitim.md` › GPU sunucusu 
 vLLM payı TOPLAM bellekten alır, kalandan değil. Bu en sık yapılan hata:
 ikinci örneğe 0,90 verip birincinin belleğini ezmek.
 
-Model sunucuda `bp-` önekli adla sunulur (`bp-qwen3.8-27b`); kod bunu bilmez, takma adları kullanır (kural 3).
+Model adları her katmanda `bp-` önekli (`bp-qwen3.8-27b`); tek kaynak `infra/models.toml` (önek, rol → model,
+port, pay). `make models` LiteLLM model listesini ve `compose.gpu.models.yml`'i üretir; `make models-sync` kurum
+takımlarının model iznini günceller. Üretilen dosyalar elle düzenlenmez (test denetler).
 
 İkinci GPU geldiğinde `compose.gpu.yml`'e `vllm-medium` servisi eklenir ve
 `litellm/config.vllm.yaml` içinde `medium` takma adının `api_base` değeri

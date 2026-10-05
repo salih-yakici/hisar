@@ -781,6 +781,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/playground/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models
+         * @description Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir.
+         */
+        get: operations["models_playground_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/signup": {
         parameters: {
             query?: never;
@@ -1751,6 +1771,24 @@ export interface components {
             spend: number;
             /** Tokens */
             tokens: number;
+        };
+        /**
+         * ModelOut
+         * @description Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026).
+         */
+        ModelOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "chat" | "embedding";
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "strong" | "medium" | "embedding";
         };
         /** NamedUsageOut */
         NamedUsageOut: {
@@ -3686,6 +3724,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_playground_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"][];
                 };
             };
         };

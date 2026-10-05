@@ -36,6 +36,7 @@ import {
   usePlaygroundChat,
 } from "../hooks/use-assistants"
 import { playgroundSnippets, type SnippetTarget } from "../playground-snippets"
+import { useModelNames } from "@/hooks/use-models"
 import { MODELS } from "../tools"
 import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
@@ -278,6 +279,7 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
   const [temperature, setTemperature] = useState(0.7)
   const [system, setSystem] = useState("")
   const chat = usePlaygroundChat()
+  const names = useModelNames()
   const { t } = useTranslation()
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
     chat.mutateAsync({ model, temperature, messages, onProgress, ...(system.trim() ? { system_prompt: system } : {}) })
@@ -317,7 +319,7 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
         </span>
       }
       badges={<StatusBadge tone="neutral">{t("Dokümansız")}</StatusBadge>}
-      code={<CodeDialog target={{ kind: "model", model, temperature, systemPrompt: system }} />}
+      code={<CodeDialog target={{ kind: "model", model: names[model] ?? "", temperature, systemPrompt: system }} />}
     >
       <ChatConversation
         label={t("Modeli dene")}
@@ -415,6 +417,7 @@ function ModelSelect({
   onChange: (m: PlaygroundModel) => void
 }) {
   const { t } = useTranslation()
+  const names = useModelNames()
   const help = MODELS.find((m) => m.value === value)?.help
   return (
     <FormField id={id} label={t("Model")} help={help && t(help)}>
@@ -422,7 +425,7 @@ function ModelSelect({
         <NativeSelect id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value as PlaygroundModel)}>
           {MODELS.map((m) => (
             <NativeSelectOption key={m.value} value={m.value}>
-              {t(m.label)}
+              {names[m.value] ? `${t(m.label)} · ${names[m.value]}` : t(m.label)}
             </NativeSelectOption>
           ))}
         </NativeSelect>

@@ -1,4 +1,5 @@
-/** Playground "Kodu al": o anki ayarla çalışan OpenAI uyumlu örnekler. Model adı değil takma ad (kural 3). */
+/** Playground "Kodu al": o anki ayarla çalışan OpenAI uyumlu örnekler. Model: sunucunun verdiği API adı
+ * (infra/models.toml, ADR-026), rol değil. */
 import { translate } from "@/lib/i18n"
 
 export type SnippetTarget =

@@ -4,6 +4,7 @@ from hisar_core.identity import Role
 from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
+from portal_api.dependencies import get_model_catalog
 
 URL = "/playground/chat"
 MSG = [{"role": "user", "content": "Merhaba"}]
@@ -18,7 +19,9 @@ async def test_plain_model_uses_tenant_chat_key_without_groups(client, idp, worl
     assert body["answer"] == "Merhaba!" and body["sources"] == [] and body["steps"] == []
     assert body["usage"] == {"prompt_tokens": 12, "completion_tokens": 3} and body["duration_ms"] >= 0
     call = assistants.calls[0]
-    assert (call["assistant"], call["system"], call["temperature"]) == ("medium", "Kısa yaz.", 0.6)
+    medium = get_model_catalog().name("medium")                         # rol → katalogdaki ad (ADR-026)
+    assert medium.startswith(f"{get_model_catalog().prefix}-")
+    assert (call["assistant"], call["system"], call["temperature"]) == (medium, "Kısa yaz.", 0.6)
     assert call["groups"] == () and call["metadata"] == {}                 # anahtar hiçbir koleksiyonu görmez
     assert gateway.keys[gateway.chat_secrets[call["key"]][0]].team_id == "team-acme"   # harcama kiracıya
 
@@ -52,3 +55,14 @@ async def test_requires_session_and_csrf(client, idp, world):
     await _setup(client, idp, world)
     r = await client.post(URL, json={"model": "strong", "messages": MSG})
     assert r.status_code == 403
+
+
+async def test_models_lists_catalog_names_per_role(client, idp, world):
+    await _setup(client, idp, world)
+    r = await client.get("/playground/models")
+    assert r.status_code == 200, r.text
+    cat = get_model_catalog()
+    assert r.json() == [{"role": "strong", "name": cat.name("strong"), "kind": "chat"},
+                        {"role": "medium", "name": cat.name("medium"), "kind": "chat"},
+                        {"role": "embedding", "name": cat.name("embedding"), "kind": "embedding"}]
+    assert all(m["name"].startswith(f"{cat.prefix}-") for m in r.json())

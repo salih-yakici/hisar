@@ -9,6 +9,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.models import ModelCatalog
 from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, ApiKey, VerifiedKey
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
@@ -35,20 +36,51 @@ def _key(d: dict) -> ApiKey:
 SYSTEM_INGEST_ALIAS = "system/ingest"
 
 class LiteLLMAdmin:
-    def __init__(self, client: httpx.AsyncClient, *, base_url: str, master_key: str) -> None:
+    def __init__(self, client: httpx.AsyncClient, *, base_url: str, master_key: str,
+                 models: ModelCatalog | None = None) -> None:
+        """`models` verilirse kurum takımları yalnızca müşteriye açık modelleri çağırabilir (ADR-026);
+        koruma ve yeniden sıralama modelleri takıma verilmez."""
         self._client, self._base = client, base_url
         self._headers = {"Authorization": f"Bearer {master_key}"}
+        self._models = models
 
     async def ensure_team(self, tenant_id: UUID, slug: str) -> str:
         """LiteLLM takım adını benzersiz tutmaz (ölçüldü): metadata.tenant_id ile aranır."""
         existing = await self._find_team(tenant_id)
         if existing:
             return existing
-        r = await self._request("POST", "/team/new",
-                                json={"team_alias": slug, "metadata": {"tenant_id": str(tenant_id)}})
+        body: dict = {"team_alias": slug, "metadata": {"tenant_id": str(tenant_id)}}
+        if self._models:
+            body["models"] = self._models.customer_names()
+        r = await self._request("POST", "/team/new", json=body)
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
         return r.json()["team_id"]
+
+    def _embedding_name(self) -> str:
+        if not self._models:
+            raise RuntimeError("model kataloğu verilmedi (LiteLLMAdmin(models=...))")
+        return self._models.name("embedding")
+
+    async def sync_models(self) -> tuple[int, bool]:
+        """models.toml değişince (ad, önek, model): kurum takımlarının model izni ve sistem indeksleme
+        anahtarının modeli yeni adlara çekilir. Yeniden uygulanabilir. Döner: (güncellenen takım, anahtar var mı)."""
+        names = self._models.customer_names() if self._models else None
+        if names is None:
+            raise RuntimeError("model kataloğu verilmedi (LiteLLMAdmin(models=...))")
+        r = await self._request("GET", "/team/list")
+        await self._ok(r)
+        teams = [t for t in r.json() if (t.get("metadata") or {}).get("tenant_id")]
+        for t in teams:
+            await self._ok(await self._request("POST", "/team/update", json={"team_id": t["team_id"], "models": names}))
+        r = await self._request("GET", "/key/list", params={"key_alias": SYSTEM_INGEST_ALIAS,
+                                                            "return_full_object": "true"})
+        await self._ok(r)
+        keys = [k for k in r.json().get("keys") or [] if isinstance(k, dict) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
+        for k in keys:
+            await self._ok(await self._request("POST", "/key/update",
+                                               json={"key": k["token"], "models": [self._embedding_name()]}))
+        return len(teams), bool(keys)
 
     async def _find_team(self, tenant_id: UUID) -> str | None:
         r = await self._request("GET", "/team/list")
@@ -107,7 +139,7 @@ class LiteLLMAdmin:
         """sk-system-ingest (ADR-009 istisnası, docs/05): yalnızca embedding modeli, takımsız.
         Aynı takma adla anahtar varsa üretmez (döndürmek = eskisini silip yeniden üretmek)."""
         r = await self._request("POST", "/key/generate", json={
-            "key_alias": SYSTEM_INGEST_ALIAS, "models": ["embedding"],
+            "key_alias": SYSTEM_INGEST_ALIAS, "models": [self._embedding_name()],
             "metadata": {"purpose": "system-ingest"},
         })
         if r.status_code == 400 and "already exists" in r.text:

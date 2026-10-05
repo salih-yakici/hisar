@@ -61,7 +61,6 @@
   "Gömme açıldı.": "Embedding turned on.",
   "Gömme kapatıldı.": "Embedding turned off.",
   "Gömmeye izin ver": "Allow embedding",
-  "Güçlü (strong)": "Strong",
   "Hangi dokümanların olduğunu söyleyebilir.": "Can tell which documents exist.",
   "Henüz asistan yok. Katalogdan bir şablon seç, koleksiyonuna bağla; üç adımda çalışan bir asistanın olur.": "No assistants yet. Pick a template from the catalog and connect it to your collection; you'll have a working assistant in three steps.",
   "Henüz bir asistanın yok. Katalogdan bir şablonla oluştur ya da düz modeli dene.": "You don't have an assistant yet. Create one from a catalog template or try the plain model.",
@@ -70,7 +69,6 @@
   "Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10.": "One address per line: https://hr.company.com or https://*.company.com. At most 10.",
   "Herkes": "Everyone",
   "Hesapla": "Calculate",
-  "Hızlı (medium)": "Fast (medium)",
   "KVKK'yı iki cümleyle anlat.": "Explain KVKK (Turkey's data protection law) in two sentences.",
   "Kapalı": "Off",
   "Kapatınca açık pencereler de bir sonraki soruda durur.": "When turned off, open windows also stop at the next question.",
@@ -168,5 +166,7 @@
   "şablon_other": "templates",
   "“{{name}}” kaydedildi.": "“{{name}}” saved.",
   "“{{query}}” ile eşleşen asistan yok.": "No assistants match “{{query}}”.",
-  "“{{query}}” ile eşleşen şablon yok.": "No templates match “{{query}}”."
+  "“{{query}}” ile eşleşen şablon yok.": "No templates match “{{query}}”.",
+  "Güçlü": "Strong",
+  "Hızlı": "Fast"
 }

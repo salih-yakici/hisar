@@ -231,7 +231,8 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-POST /playground/chat {model: strong|medium, system_prompt?, temperature 0–1, messages}
+GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
+POST /playground/chat {model: strong|medium, system_prompt?, temperature 0–1, messages}   model = rol; portal ada çevirir
      → {answer, sources: [], steps: [], usage: {prompt_tokens, completion_tokens}, duration_ms}
 ```
 
@@ -399,7 +400,7 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Kaynak:** LiteLLM `/team/daily/activity?team_ids=<kurumun takımı>` ve `/tag/daily/activity?tags=<kurumun
   etiketleri>` (ücretsiz uçlar). Varsayılan son 30 gün, en çok 400 gün; `previous` aynı uzunlukta bir önceki
   dönem (değişim rozeti).
-- **Ham yanıt aktarılmaz:** model kırılımı yalnızca takma adlarla (`model_groups`: strong, medium) — iç model
+- **Ham yanıt aktarılmaz:** model kırılımı yalnızca API adlarıyla (`model_groups`: `bp-…`, models.toml) — iç model
   adı (`models` kırılımı) okunmaz (kural 3). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
   sohbet anahtarları "Portal sohbeti" tek satırında. Asistan kırılımı agent-service'in her model çağrısına
   koyduğu kiracıya özgü etiketten: `t:<tenant_id>:assistant:<slug>` — portal yalnızca kendi etiketlerini sorgular.
@@ -545,7 +546,8 @@ Uygulama kuralları:
 - `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
   bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
-- Düz model adı (`strong`, `medium`, ...) LiteLLM'e aynen geçirilir; `stream: true`
+- Düz model adı (`bp-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
+  takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `dokuman-asistani` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.

@@ -1,26 +1,24 @@
 import { k, translate as t } from "@/lib/i18n"
 
-/** Başlangıç kılavuzu örnekleri. Model adı değil takma ad (CLAUDE.md kural 3). */
-export const MODEL_ALIASES = [
-  { alias: "strong", use: k("Genel amaçlı, en yetenekli model") },
-  { alias: "medium", use: k("Hızlı ve ucuz; sınıflandırma, özet") },
-  { alias: "embedding", use: k("Vektör gömme (1024 boyut)") },
-  {
-    alias: "assistant:dokuman-asistani",
-    use: k("Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir"),
-  },
-] as const
+/** Başlangıç kılavuzu: model adları sunucudan (infra/models.toml, ADR-026) — rol başına açıklama burada. */
+export const MODEL_USES = {
+  strong: k("Genel amaçlı, en yetenekli model"),
+  medium: k("Hızlı ve ucuz; sınıflandırma, özet"),
+  embedding: k("Vektör gömme (1024 boyut)"),
+} as const
+export const ASSISTANT_USE = k("Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir")
 
 export const ASSISTANT_MODEL = "assistant:dokuman-asistani"
 
-export function quickstartExamples(baseUrl: string) {
+/** `model`: güçlü modelin API adı (ör. bp-qwen3.8-27b); yüklenene kadar yer tutucu. */
+export function quickstartExamples(baseUrl: string, model: string) {
   const hello = JSON.stringify(t("Merhaba"))
   return {
     curl: `curl ${baseUrl}/chat/completions \\
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "strong",
+    "model": "${model}",
     "messages": [{"role": "user", "content": ${hello}}]
   }'`,
     python: `import os
@@ -30,7 +28,7 @@ from openai import OpenAI
 client = OpenAI(base_url="${baseUrl}", api_key=os.environ["HISAR_API_KEY"])
 
 yanit = client.chat.completions.create(
-    model="strong",
+    model="${model}",
     messages=[{"role": "user", "content": ${hello}}],
 )
 print(yanit.choices[0].message.content)`,
@@ -39,7 +37,7 @@ print(yanit.choices[0].message.content)`,
 const client = new OpenAI({ baseURL: "${baseUrl}", apiKey: process.env.HISAR_API_KEY })
 
 const yanit = await client.chat.completions.create({
-  model: "strong",
+  model: "${model}",
   messages: [{ role: "user", content: ${hello} }],
 })
 console.log(yanit.choices[0].message.content)`,

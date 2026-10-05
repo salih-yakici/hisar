@@ -6,12 +6,15 @@ from uuid import UUID
 import httpx
 
 from hisar_core.embeddings import embed
+from hisar_core.models import Model
 
 
 class LiteLLMEmbedder:
-    def __init__(self, http: httpx.AsyncClient, key: str, model_name: str, dimensions: int) -> None:
-        self._http, self._key, self.model, self._dims = http, key, model_name, dimensions
+    def __init__(self, http: httpx.AsyncClient, key: str, model: Model, dimensions: int) -> None:
+        """`model.name` LiteLLM'e gider; `model.key` (önekten bağımsız, ör. "bge-m3") parçaya yazılır —
+        önek değişince yeniden indeksleme gerekmez (chunks.embedding_model, ADR-011)."""
+        self._http, self._key, self._name, self.model, self._dims = http, key, model.name, model.key, dimensions
 
     async def embed(self, texts: list[str], tenant_id: UUID, document_id: UUID) -> list[list[float]]:
         metadata = {"tenant_id": str(tenant_id), "document_id": str(document_id), "purpose": "ingest"}
-        return await embed(self._http, self._key, texts, metadata, self._dims)
+        return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)

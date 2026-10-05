@@ -1,111 +1,24 @@
 # =============================================================================
-# GPU SUNUCUSU — tek H200 (141 GB), model servisleri (ADR-026)
+# GPU SUNUCUSU — tek H200 (141 GB): izleme servisleri. Model servisleri compose.gpu.models.yml'de (ADR-026)
 # =============================================================================
 # Yalnızca GPU sunucusunda çalışır; uygulama sunucusundaki compose.yml ile aynı makinede ÇALIŞTIRILMAZ.
-# Uygulama sunucusu bu servislere özel ağdan, LiteLLM üzerinden ulaşır (config.vllm.yaml).
+# Uygulama sunucusundaki LiteLLM modellere `gpu-server` adıyla, özel ağdan ulaşır (GPU_HOST_IP).
 #
-# Kurulum sırası (adım adım: docs/08-dagitim.md › GPU sunucusu):
-#   1. Sürücü + NVIDIA Container Toolkit; doğrula: nvidia-smi (1 × H200, ~143 GB), df -h /data/models
-#   2. Ağırlıklar /data/models altına ELLE indirilir (resmî Hugging Face depoları, ADR-026 tablosu)
-#   3. .env.gpu.example → .env.gpu (HOST_IP, LOKI_PUSH_URL)
-#   4. make gpu-up && make gpu-ps        (uygulama sunucusundan: make gpu-check)
+# Modeller, adlar (`bp-…` öneki), portlar ve bellek payları TEK yerde: infra/models.toml. Değiştirince
+# `make models` → compose.gpu.models.yml yeniden üretilir; bu dosyaya model yazılmaz.
 #
-# Model adları: dışarıya `bp-` önekli, kaynağı belli ad (lisans: hepsi Apache-2.0 ya da MIT, ADR-026).
-# Uygulama kodu bu adları BİLMEZ: strong / embedding / reranker / guard takma adları LiteLLM'de (kural 3).
+# Kurulum (adım adım: docs/08-dagitim.md › GPU sunucusu):
+#   1. Sürücü + NVIDIA Container Toolkit; ağırlıklar /data/models altına ELLE (resmî Hugging Face depoları)
+#   2. .env.gpu.example → .env.gpu (HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG)
+#   3. make gpu-up && make gpu-ps         (uygulama sunucusundan: make gpu-check)
 #
-# -----------------------------------------------------------------------------
-# BELLEK PAYI — tek kartta en kritik konu
-# -----------------------------------------------------------------------------
-# vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır, kalandan değil; aynı karttaki payların
-# toplamı 0,92'yi geçmez (kalan parçalanma payı). Değerler ilk kurulumda nvidia-smi ile ölçülüp güncellenir.
-#
-#   bp-qwen3.8-27b           0.70  → ~99 GB   (31 GB FP8 ağırlık + KV cache; eşzamanlılık burada)
-#   bp-bge-m3                0.04  → ~6 GB    (2,3 GB ağırlık)
-#   bp-qwen3-reranker-0.6b   0.04  → ~6 GB    (1,2 GB ağırlık)
-#   bp-qwen3guard-8b         0.13  → ~18 GB   (16 GB bf16 ağırlık; 4B seçilirse 0,08)
-#   -------------------------------
-#   toplam                   0.91
-#
-# TP YOK: tek kartta --tensor-parallel-size verilmez. `medium` ayrı model DEĞİL; LiteLLM'de strong'a bağlı.
-# OCR bu aşamada yok (karar 2026-10-05).
+# Bellek: vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır; payların toplamı 0,92'yi geçmez
+# (models.toml denetler). Tek kartta TP yok. OCR bu aşamada yok (karar 2026-10-05).
 # =============================================================================
 
 name: hisar-gpu
 
-x-vllm: &vllm
-  image: vllm/vllm-openai:v0.30.0       # Qwen3.6+ için >= 0.19 gerekir; yükseltme ölçümle (ADR-026)
-  restart: unless-stopped
-  ipc: host
-  ulimits:
-    memlock: -1
-    stack: 67108864
-  volumes: ["/data/models:/models:ro"]
-  environment:
-    HF_HUB_OFFLINE: "1"                 # ağırlıklar yerelde; çalışırken internete çıkmaz
-    VLLM_NO_USAGE_STATS: "1"
-  deploy:
-    resources:
-      reservations:
-        devices:
-          - driver: nvidia
-            device_ids: ["0"]
-            capabilities: [gpu]
-  healthcheck:
-    test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
-    interval: 30s
-    timeout: 5s
-    start_period: 600s                  # model yükleme ve derleme dakikalar sürer
-
 services:
-  # Sohbet, ajan, yargıç. Düşünme kipi varsayılan KAPALI (gecikme); istek başına açılabilir.
-  vllm-llm:
-    <<: *vllm
-    ports: ["${HOST_IP}:8001:8000"]
-    command: >
-      --model /models/${LLM_MODEL_DIR:-Qwen3.8-27B-FP8}
-      --served-model-name ${LLM_NAME:-bp-qwen3.8-27b}
-      --language-model-only
-      --max-model-len 65536
-      --enable-prefix-caching
-      --reasoning-parser qwen3
-      --enable-auto-tool-choice
-      --tool-call-parser qwen3_coder
-      --default-chat-template-kwargs '{"enable_thinking": false}'
-      --gpu-memory-utilization 0.70
-
-  # Gömme: yerelde de bge-m3 (Ollama) — vektörler aynı uzayda, yeniden indeksleme yok
-  vllm-embedding:
-    <<: *vllm
-    ports: ["${HOST_IP}:8003:8000"]
-    command: >
-      --model /models/${EMBED_MODEL_DIR:-bge-m3}
-      --served-model-name ${EMBED_NAME:-bp-bge-m3}
-      --runner pooling
-      --max-model-len 8192
-      --gpu-memory-utilization 0.04
-
-  # Yeniden sıralayıcı. Qwen3-Reranker, vLLM'de sınıflandırıcıya çevrilerek sunulur (resmî örnek)
-  vllm-reranker:
-    <<: *vllm
-    ports: ["${HOST_IP}:8004:8000"]
-    command: >
-      --model /models/${RERANK_MODEL_DIR:-Qwen3-Reranker-0.6B}
-      --served-model-name ${RERANK_NAME:-bp-qwen3-reranker-0.6b}
-      --runner pooling
-      --hf-overrides '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}'
-      --max-model-len 8192
-      --gpu-memory-utilization 0.04
-
-  # Anlamsal koruma (ADR-025). 4B/8B aynı setle ölçülür (make eval-guard c=qwen3guard:guard); şablonu model getirir
-  vllm-guard:
-    <<: *vllm
-    ports: ["${HOST_IP}:8005:8000"]
-    command: >
-      --model /models/${GUARD_MODEL_DIR:-Qwen3Guard-Gen-8B}
-      --served-model-name ${GUARD_NAME:-bp-qwen3guard-8b}
-      --max-model-len 8192
-      --gpu-memory-utilization ${GUARD_GPU_SHARE:-0.13}
-
   node-exporter:
     image: prom/node-exporter:v1.10.2
     restart: unless-stopped

@@ -2445,6 +2445,39 @@
         "title": "MetricsOut",
         "type": "object"
       },
+      "ModelOut": {
+        "description": "Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "chat",
+              "embedding"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "strong",
+              "medium",
+              "embedding"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "kind"
+        ],
+        "title": "ModelOut",
+        "type": "object"
+      },
       "NamedUsageOut": {
         "properties": {
           "kind": {
@@ -5343,6 +5376,29 @@
           }
         },
         "summary": "Chat Stream"
+      }
+    },
+    "/playground/models": {
+      "get": {
+        "description": "Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir.",
+        "operationId": "models_playground_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelOut"
+                  },
+                  "title": "Response Models Playground Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Models"
       }
     },
     "/signup": {

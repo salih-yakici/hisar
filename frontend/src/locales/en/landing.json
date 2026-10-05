@@ -13,7 +13,6 @@
   "Dokümanlarınla RAG": "RAG on your documents",
   "Dokümanını yükle": "Upload your documents",
   "Dört adımda çalışan asistan": "A working assistant in four steps",
-  "Evet. API OpenAI uyumlu; SDK'nda adres ve anahtarı değiştirmen yeter. Model adı olarak strong, medium ya da kendi asistanın (assistant:<ad>) kullanılır.": "Yes. The API is OpenAI-compatible; just change the address and key in your SDK. Use strong, medium or your own assistant (assistant:<name>) as the model name.",
   "Geliştiriciler için": "For developers",
   "Giriş yap": "Sign in",
   "Güvenlik ve KVKK": "Security and KVKK",
@@ -83,5 +82,6 @@
   "İK, ERP, Jira gibi sistemlerden canlı veri. Yalnızca okuma araçları, her bağlantı onaylı.": "Live data from systems like HR, ERP and Jira. Read-only tools, every connection approved.",
   "İlk asistanını bugün kur": "Set up your first assistant today",
   "İçerik kaydedilmez": "Content isn't logged",
-  "Şablondan başla, bilgi tabanını ve sistemlerini bağla, Playground'da dene.": "Start from a template, connect your knowledge base and systems, try it in the Playground."
+  "Şablondan başla, bilgi tabanını ve sistemlerini bağla, Playground'da dene.": "Start from a template, connect your knowledge base and systems, try it in the Playground.",
+  "Evet. API OpenAI uyumlu; SDK'nda adres ve anahtarı değiştirmen yeter. Model adı olarak portaldaki model listesinde gördüğün ad ya da kendi asistanın (assistant:<ad>) kullanılır.": "Yes. The API is OpenAI-compatible; just change the address and key in your SDK. Use the model name shown in the portal's model list or your own assistant (assistant:<name>) as the model name."
 }

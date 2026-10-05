@@ -1,0 +1,201 @@
+"""Model kataloğu (ADR-026, kural 3): `infra/models.toml` model adlarının tek kaynağı.
+
+Kod yalnızca ROL adını bilir (`strong`, `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna
+(MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı döner — önek + model anahtarı, ör. `bp-qwen3.8-27b`.
+LiteLLM model listesi ve GPU sunucusunun vLLM servisleri de aynı dosyadan üretilir:
+
+    python -m hisar_core.models render     # make models
+"""
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+import yaml
+
+ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard")
+REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")       # reranker / guard isteğe bağlı (yerelde yok)
+TENANT_ROLES = REQUIRED_ROLES       # kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true)
+BACKENDS = ("vllm", "ollama")
+KINDS = ("chat", "embedding", "rerank")
+Backend = Literal["vllm", "ollama"]
+_PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
+_KEY = re.compile(r"[a-z0-9][a-z0-9.\-]{0,47}")
+VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
+
+
+class ModelCatalogError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Model:
+    key: str                    # models.toml anahtarı, ör. "qwen3.8-27b"
+    name: str                   # dışarıya görünen ad, ör. "bp-qwen3.8-27b"
+    kind: str
+    customer: bool
+    spec: dict = field(default_factory=dict, compare=False, hash=False)
+
+
+@dataclass(frozen=True)
+class ModelCatalog:
+    prefix: str
+    backend: str
+    models: dict[str, Model]
+    roles: dict[str, Model]
+
+    def name(self, role: str) -> str:
+        """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
+        try:
+            return self.roles[role].name
+        except KeyError:
+            raise ModelCatalogError(f"'{role}' rolü {self.backend} için tanımlı değil (models.toml)") from None
+
+    def model(self, role: str) -> Model:
+        self.name(role)                 # tanımsızsa aynı hata
+        return self.roles[role]
+
+    def has(self, role: str) -> bool:
+        return role in self.roles
+
+    def customer_names(self) -> list[str]:
+        """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni)."""
+        return sorted(m.name for m in self.models.values() if m.customer)
+
+
+def parse(raw: dict, backend: str) -> ModelCatalog:
+    prefix = str(raw.get("prefix", ""))
+    if not _PREFIX.fullmatch(prefix):
+        raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
+    if backend not in BACKENDS:
+        raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
+    section = raw.get(backend) or {}
+    models: dict[str, Model] = {}
+    for key, spec in (section.get("models") or {}).items():
+        if not _KEY.fullmatch(key):
+            raise ModelCatalogError(f"model anahtarı geçersiz: {key!r}")
+        if spec.get("kind") not in KINDS:
+            raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
+        models[key] = Model(key, f"{prefix}-{key}", spec["kind"], bool(spec.get("customer", False)), dict(spec))
+    roles: dict[str, Model] = {}
+    for role, key in (section.get("roles") or {}).items():
+        if role not in ROLES:
+            raise ModelCatalogError(f"bilinmeyen rol: {role!r}")
+        if key not in models:
+            raise ModelCatalogError(f"{backend}.roles.{role} → '{key}' tanımlı model değil")
+        roles[role] = models[key]
+    missing = [r for r in REQUIRED_ROLES if r not in roles]
+    if missing:
+        raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
+    expected = {"strong": "chat", "medium": "chat", "judge": "chat", "embedding": "embedding",
+                "reranker": "rerank", "guard": "chat"}
+    for role, model in roles.items():
+        if role in TENANT_ROLES and not model.customer:
+            raise ModelCatalogError(f"{role} rolü kurum anahtarıyla çağrılır; {model.key} customer = true olmalı")
+        if model.kind != expected[role]:
+            raise ModelCatalogError(f"{role} rolü {expected[role]} türünde model ister ({model.key}: {model.kind})")
+    if backend == "vllm":
+        ports = [m.spec.get("port") for m in models.values()]
+        if len(ports) != len(set(ports)) or not all(isinstance(p, int) for p in ports):
+            raise ModelCatalogError("vllm: her modelin ayrı bir port'u olmalı")
+        share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
+        if share > 0.92:
+            raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
+    return ModelCatalog(prefix, backend, models, roles)
+
+
+def load(path: Path, backend: str) -> ModelCatalog:
+    return parse(tomllib.loads(path.read_text(encoding="utf-8")), backend)
+
+
+@lru_cache
+def catalog(path: Path, backend: str) -> ModelCatalog:
+    """Süreç başına bir kez (dosya salt okunur bağlanır; değişiklik yeniden başlatmayla gelir)."""
+    return load(path, backend)
+
+
+# --- üretilen dosyalar (make models) ---
+
+GENERATED = "# ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).\n"
+
+
+def litellm_model_list(raw: dict, backend: str) -> list[dict]:
+    cat = parse(raw, backend)
+    out = []
+    for m in cat.models.values():
+        if backend == "ollama":
+            params = {"model": f"{'ollama_chat' if m.kind == 'chat' else 'ollama'}/{m.spec['ollama']}",
+                      "api_base": "os.environ/OLLAMA_BASE"}
+            if "num_ctx" in m.spec:
+                params["num_ctx"] = m.spec["num_ctx"]
+            params["keep_alive"] = "30m"
+        else:
+            provider = "openai" if m.kind == "chat" else "hosted_vllm"
+            params = {"model": f"{provider}/{m.name}", "api_base": f"http://{VLLM_HOST}:{m.spec['port']}/v1",
+                      "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
+        entry: dict = {"model_name": m.name, "litellm_params": params}
+        if m.kind != "chat":
+            entry["model_info"] = {"mode": m.kind}
+        out.append(entry)
+    return out
+
+
+def render_litellm(raw: dict, backend: str) -> str:
+    return GENERATED + yaml.safe_dump({"model_list": litellm_model_list(raw, backend)}, allow_unicode=True,
+                                      sort_keys=False, width=120)
+
+
+def render_gpu_compose(raw: dict) -> str:
+    cat = parse(raw, "vllm")
+    server = raw.get("vllm", {}).get("server", {})
+    services = {}
+    for m in cat.models.values():
+        command = ["--model", f"/models/{m.spec['dir']}", "--served-model-name", m.name,
+                   *[str(a) for a in m.spec.get("args", [])],
+                   "--gpu-memory-utilization", f"{float(m.spec['gpu_share']):.2f}"]
+        services[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"] = {
+            "image": server["image"],
+            "restart": "unless-stopped",
+            "ipc": "host",
+            "ulimits": {"memlock": -1, "stack": 67108864},
+            "volumes": ["/data/models:/models:ro"],
+            "environment": {"HF_HUB_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1"},
+            "ports": [f"${{HOST_IP}}:{m.spec['port']}:8000"],
+            "command": command,
+            "deploy": {"resources": {"reservations": {"devices": [
+                {"driver": "nvidia", "device_ids": ["0"], "capabilities": ["gpu"]}]}}},
+            "healthcheck": {"test": ["CMD", "curl", "-fsS", "http://localhost:8000/health"],
+                            "interval": "30s", "timeout": "5s", "start_period": "600s"},
+        }
+    header = GENERATED + ("# GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.\n"
+                          f"# Bellek payı toplamı: {sum(float(m.spec['gpu_share']) for m in cat.models.values()):.2f}\n")
+    return header + yaml.safe_dump({"services": services}, allow_unicode=True, sort_keys=False, width=200)
+
+
+def outputs(infra: Path) -> dict[Path, str]:
+    raw = tomllib.loads((infra / "models.toml").read_text(encoding="utf-8"))
+    return {
+        infra / "litellm" / "models.vllm.yaml": render_litellm(raw, "vllm"),
+        infra / "litellm" / "models.ollama.yaml": render_litellm(raw, "ollama"),
+        infra / "compose.gpu.models.yml": render_gpu_compose(raw),
+    }
+
+
+def main(argv: list[str]) -> int:
+    from hisar_core.config import INFRA_DIR
+    if argv[:1] != ["render"]:
+        print("kullanım: python -m hisar_core.models render", file=sys.stderr)
+        return 2
+    for path, text in outputs(INFRA_DIR).items():
+        path.write_text(text, encoding="utf-8")
+        print(f"yazıldı: {path.relative_to(INFRA_DIR.parent)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

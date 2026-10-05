@@ -11,6 +11,7 @@ from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
 from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
+from portal_api.dependencies import get_model_catalog
 
 CASES = {"cases": [
     {"question": "Yıllık izin kaç gün?", "expected": "On dört gün", "must_include": ["dört"], "source": "izin"},
@@ -191,7 +192,8 @@ async def test_suggestions_from_bound_documents_not_saved(client, idp, world, as
     assert r.json() == [{"id": None, "question": "Yıllık izin kaç gün?", "expected": "On dört iş günü.",
                          "must_include": ["on dört"], "source": "Madde 2 — Yıllık izin", "refuse": False, "tag": None}]
     call = assistants.calls[-1]
-    assert call["assistant"] == "strong" and "[Pasaj 1] izin.pdf" in call["messages"][0].content
+    # Rol değil katalogdaki ad gider (models.toml, ADR-026)
+    assert call["assistant"] == get_model_catalog().name("strong") and "[Pasaj 1] izin.pdf" in call["messages"][0].content
     assert (await client.get(f"/assistants/{a['id']}/eval/cases")).json() == []          # kaydedilmedi
     # Düzenleyicide zaten olan soru elenir; hiç öneri kalmazsa bir kez yeniden ister, sonra hata
     r = await client.post(url, json={"existing": ["yıllık izin kaç gün?"]}, headers=CSRF)

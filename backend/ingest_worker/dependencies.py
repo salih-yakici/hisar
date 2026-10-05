@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults
+from hisar_core.models import catalog
 from ingest_worker.adapters.arq_queue import ArqQueue
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
@@ -44,7 +45,8 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
-    embedder = LiteLLMEmbedder(http, settings.system_ingest_key, settings.embedding_model_name,
+    embedder = LiteLLMEmbedder(http, settings.system_ingest_key,
+                               catalog(settings.models_file, settings.model_backend).model("embedding"),
                                settings.embedding_dimensions)
     ingest = IngestService(scope, store, embedder, gauge, PgLimits(sessions, defaults), throttle,
                            settings.max_attempts)

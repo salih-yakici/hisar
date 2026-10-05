@@ -13,7 +13,7 @@ import time
 import uuid
 from collections import defaultdict
 from dataclasses import replace
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -61,8 +61,11 @@ class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
                  skills: dict | None = None, mcp_directory: McpDirectory | None = None,
-                 mcp_tools: McpTools | None = None, streaming: bool = True) -> None:
+                 mcp_tools: McpTools | None = None, streaming: bool = True,
+                 model_name: Callable[[str], str] = str) -> None:
+        """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
+        self._model_name = model_name
         self._store, self._skills = store, skills or {}
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -182,7 +185,7 @@ class AgentRunner:
         system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
 
         async def call_model(state: _State, with_tools: bool) -> dict:
-            body: dict = {"model": assistant.model, "temperature": assistant.temperature,
+            body: dict = {"model": self._model_name(assistant.model), "temperature": assistant.temperature,
                           "messages": [{"role": "system", "content": system_prompt}, *state["messages"]]}
             if max_tokens:
                 body["max_tokens"] = max_tokens

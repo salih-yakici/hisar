@@ -2,13 +2,23 @@ import { useTranslation } from "react-i18next"
 
 import { CodeBlock } from "@/components/shared/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useModelNames } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { MODEL_ALIASES, quickstartExamples } from "../quickstart"
+import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_USES, quickstartExamples } from "../quickstart"
 
 /** OpenAI uyumlu uç; müşteri hazır SDK'sını yalnızca base_url değiştirerek kullanır. */
 export function Quickstart() {
-  const examples = quickstartExamples(PUBLIC_API_URL)
+  const names = useModelNames()
+  const examples = quickstartExamples(PUBLIC_API_URL, names.strong ?? "<model>")
   const { t } = useTranslation()
+  const rows = [
+    ...(Object.keys(MODEL_USES) as (keyof typeof MODEL_USES)[]).flatMap((role) =>
+      names[role] ? [{ name: names[role], use: MODEL_USES[role] }] : []
+    ),
+    { name: ASSISTANT_MODEL, use: ASSISTANT_USE },
+  ]
+  // Tek GPU'da güçlü ve hızlı aynı model olabilir: aynı ad iki kez yazılmaz
+  const unique = rows.filter((r, i) => rows.findIndex((x) => x.name === r.name) === i)
   return (
     <section aria-labelledby="baslangic-baslik" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <div>
@@ -51,10 +61,10 @@ export function Quickstart() {
       <div className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("Modeller ve asistanlar")}</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
-          {MODEL_ALIASES.map((m) => (
-            <div key={m.alias} className="contents">
+          {unique.map((m) => (
+            <div key={m.name} className="contents">
               <dt className="font-mono" translate="no">
-                {m.alias}
+                {m.name}
               </dt>
               <dd className="text-muted-foreground">{t(m.use)}</dd>
             </div>

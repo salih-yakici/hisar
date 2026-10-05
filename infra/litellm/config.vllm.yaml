@@ -1,41 +1,8 @@
-# Sunucu: GPU sunucusundaki vLLM servisleri (compose.gpu.yml, ADR-026). Takma adlar (strong, medium, judge,
-# embedding, reranker, guard) uygulama koduyla sözleşmedir (kural 3); arkadaki model `bp-` adıyla sunulur.
-# Model değişince yalnızca bu dosya ve compose.gpu.yml değişir.
-model_list:
-  - model_name: strong
-    litellm_params:
-      model: openai/bp-qwen3.8-27b
-      api_base: os.environ/VLLM_LLM_BASE
-      api_key: dummy                 # vLLM'in kimlik doğrulaması yok; koruma ağ katmanında (yalnızca uygulama sunucusu)
-  # Tek GPU'da ayrı orta model yok: medium aynı arka uç (ikinci GPU gelince ayrılır)
-  - model_name: medium
-    litellm_params:
-      model: openai/bp-qwen3.8-27b
-      api_base: os.environ/VLLM_LLM_BASE
-      api_key: dummy
-  # Değerlendirme yargıcı (ADR-024): tek GPU'da aynı model
-  - model_name: judge
-    litellm_params:
-      model: openai/bp-qwen3.8-27b
-      api_base: os.environ/VLLM_LLM_BASE
-      api_key: dummy
-  - model_name: embedding
-    litellm_params:
-      model: hosted_vllm/bp-bge-m3
-      api_base: os.environ/VLLM_EMBED_BASE
-      api_key: dummy
-  # Yeniden sıralayıcı (rag-service, RERANKER=litellm): LiteLLM /rerank → vLLM /v1/rerank
-  - model_name: reranker
-    litellm_params:
-      model: hosted_vllm/bp-qwen3-reranker-0.6b
-      api_base: os.environ/VLLM_RERANK_BASE
-      api_key: dummy
-  # Anlamsal koruma modeli (ADR-025): yalnızca platform koruyucusu çağırır, müşteri anahtarlarına verilmez
-  - model_name: guard
-    litellm_params:
-      model: openai/bp-qwen3guard-8b
-      api_base: os.environ/VLLM_GUARD_BASE
-      api_key: dummy
+# Sunucu (MODEL_BACKEND=vllm): GPU sunucusundaki vLLM servisleri (ADR-026). Model listesi infra/models.toml'dan
+# üretilir (make models → models.vllm.yaml); adresler `gpu-server` adıyla (compose.yml extra_hosts, GPU_HOST_IP).
+# vLLM'in kimlik doğrulaması yok: portlar yalnızca uygulama sunucusuna açık (docs/08 › GPU sunucusu, adım 3).
+include:
+  - models.vllm.yaml
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

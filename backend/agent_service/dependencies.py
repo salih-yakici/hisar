@@ -16,6 +16,7 @@ from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch,
 from agent_service.services.agent_runner import AgentRunner
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
+from hisar_core.models import catalog
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -55,9 +56,10 @@ def get_agent_runner(
     library: DocumentLibrary = Depends(get_document_library),
     store: AssistantStore = Depends(get_assistant_store),
 ) -> AgentRunner:
+    s = get_agent_settings()
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
                        DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
-                       streaming=get_agent_settings().chat_streaming)
+                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name)
 
 
 def get_chat_service(

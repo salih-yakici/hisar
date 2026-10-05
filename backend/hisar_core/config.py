@@ -41,6 +41,10 @@ class CoreSettings(BaseSettings):
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"
 
+    # Model kataloğu (ADR-026, kural 3): rol → dışarıya görünen ad (hisar_core.models)
+    models_file: Path = INFRA_DIR / "models.toml"
+    model_backend: str = "ollama"
+
 
 def docs_urls(expose: bool) -> dict:
     """FastAPI belge uçları; kapalıysa hiç tanımlanmaz (scripts/openapi.py app.openapi() kullanır)."""

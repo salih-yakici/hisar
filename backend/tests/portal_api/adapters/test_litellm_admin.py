@@ -47,3 +47,32 @@ async def test_suspend_blocks_every_key_beyond_first_page():
     async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
         n = await LiteLLMAdmin(http, base_url="http://llm", master_key="m").suspend_team("team-a")
     assert n == 230 and len(fake.blocked) == 230 and fake.team_blocked
+
+
+async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
+    from hisar_core.config import INFRA_DIR
+    from hisar_core.models import load
+    from portal_api.adapters.litellm_admin import SYSTEM_INGEST_ALIAS
+    cat = load(INFRA_DIR / "models.toml", "vllm")
+    writes: list[tuple[str, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/team/list":
+            return httpx.Response(200, json=[{"team_id": "t1", "metadata": {"tenant_id": "x"}},
+                                             {"team_id": "t-sistem", "metadata": {}}])
+        if path == "/key/list":
+            assert request.url.params["key_alias"] == SYSTEM_INGEST_ALIAS
+            return httpx.Response(200, json={"keys": [{"token": "h-ingest", "key_alias": SYSTEM_INGEST_ALIAS}]})
+        writes.append((path, json.loads(request.content)))
+        return httpx.Response(200, json={"team_id": "t2"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        admin = LiteLLMAdmin(http, base_url="http://llm", master_key="m", models=cat)
+        assert await admin.sync_models() == (1, True)                       # yalnızca kurum takımları
+        assert writes == [("/team/update", {"team_id": "t1", "models": cat.customer_names()}),
+                          ("/key/update", {"key": "h-ingest", "models": [cat.name("embedding")]})]
+        writes.clear()
+        await admin.ensure_team(__import__("uuid").uuid4(), "acme")
+    assert writes[0][0] == "/team/new" and writes[0][1]["models"] == cat.customer_names()
+    assert cat.name("guard") not in writes[0][1]["models"]

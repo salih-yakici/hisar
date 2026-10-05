@@ -1,6 +1,7 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
 from fastapi import Depends, Request
 
+from hisar_core.models import catalog
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder
 from rag_service.adapters.limits_db import DbTenantLimits
 from rag_service.adapters.pg_index import PgChunkIndex
@@ -30,7 +31,8 @@ def get_embedder(request: Request) -> QueryEmbedder:
     (portal "Arama dene", docs/05). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
     s = get_rag_settings()
     key = request.headers.get(CALLER_KEY_HEADER, "").strip() or s.system_ingest_key or ""
-    return LiteLLMQueryEmbedder(request.app.state.http, key, s.embedding_dimensions)
+    model = catalog(s.models_file, s.model_backend).name("embedding")
+    return LiteLLMQueryEmbedder(request.app.state.http, key, model, s.embedding_dimensions)
 
 
 def get_limits(request: Request) -> TenantLimits:
