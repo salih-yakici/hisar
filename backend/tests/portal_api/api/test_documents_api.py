@@ -117,3 +117,13 @@ async def test_document_content_sections_follow_group_rules(client, idp, world, 
     body = (await client.get(f"/documents/{doc['id']}/content")).json()
     assert [s["content"] for s in body["sections"]] == ["On dört gün."]
     assert (await client.get("/documents/00000000-0000-0000-0000-000000000000/content")).status_code == 404
+
+
+def test_without_overlap_removes_repeated_tail_only_within_section():
+    from portal_api.domain.collection import without_overlap
+    a = DocumentSection(("Madde 1",), 1, 1, "Birinci fıkra.\n\nİkinci fıkra uzun metin.")
+    b = DocumentSection(("Madde 1",), 1, 2, "İkinci fıkra uzun metin.\n\nÜçüncü fıkra.")
+    c = DocumentSection(("Madde 2",), 2, 2, "Üçüncü fıkra.\n\nBaşka madde.")            # başka bölüm: dokunulmaz
+    d = DocumentSection(("Madde 2",), 3, 3, "Yeni paragraf.\n\nDevam.")               # örtüşme yok
+    out = without_overlap([a, b, c, d])
+    assert [s.content for s in out] == [a.content, "Üçüncü fıkra.", c.content, d.content]

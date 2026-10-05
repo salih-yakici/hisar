@@ -71,6 +71,26 @@ class DocumentContent:
     truncated: bool
 
 
+def without_overlap(sections: list[DocumentSection]) -> list[DocumentSection]:
+    """Okuma görünümü için parçalar arası örtüşmeyi çıkarır (docs/06: aynı bölümde ~100 token). Parça,
+    önceki parçanın sonunu paragraf sınırına kadar tekrar ediyorsa o baş kısım atılır."""
+    out: list[DocumentSection] = []
+    for s in sections:
+        prev = out[-1] if out else None
+        content = s.content
+        if prev and prev.heading_path == s.heading_path:
+            cut = 0
+            index = content.find("\n\n")
+            while index != -1:
+                if prev.content.endswith(content[:index]):
+                    cut = index + 2
+                index = content.find("\n\n", index + 2)
+            content = content[cut:]
+        if content.strip():
+            out.append(DocumentSection(s.heading_path, s.page_from, s.page_to, content))
+    return out
+
+
 def is_manager(principal: Principal) -> bool:
     return principal.role in (Role.OWNER, Role.ADMIN)
 

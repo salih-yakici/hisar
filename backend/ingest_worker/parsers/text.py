@@ -5,7 +5,7 @@ import re
 from html.parser import HTMLParser
 
 from ingest_worker.domain.blocks import Block, Heading, Paragraph, ParsedDocument, ParseError, Table
-from ingest_worker.parsers.headings import heading_level
+from ingest_worker.parsers.structure import TITLE_MAX_CHARS, Line, structure
 
 
 def decode(data: bytes) -> str:
@@ -19,18 +19,16 @@ def decode(data: bytes) -> str:
 
 
 def _paragraphs(text: str) -> list[Block]:
-    blocks: list[Block] = []
-    for para in re.split(r"\n\s*\n", text):
-        lines = [ln for ln in para.split("\n") if ln.strip()]
-        if not lines:
+    """Düz metin: boş satır paragraf sınırı; madde/bölüm/kenar başlığı kuralları PDF ile ortak (structure)."""
+    lines: list[Line] = []
+    after_blank = True
+    for raw in text.split("\n"):
+        if not raw.strip():
+            after_blank = True
             continue
-        level = heading_level(lines[0]) if len(lines) >= 1 else None
-        if level is not None:
-            blocks.append(Heading(level, lines[0]))
-            lines = lines[1:]
-        if lines:
-            blocks.append(Paragraph("\n".join(lines)))
-    return blocks
+        lines.append(Line(raw.strip(), starts_paragraph=after_blank, short=len(raw.strip()) <= TITLE_MAX_CHARS))
+        after_blank = False
+    return structure(lines)
 
 
 def parse_text(data: bytes) -> ParsedDocument:

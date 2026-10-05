@@ -14,7 +14,7 @@ Senkron yapma. 200 sayfalık PDF dakikalar sürer; istek zaman aşımına uğrar
 | Format | Araç (ADR-017) |
 |---|---|
 | PDF (metin) | pdfplumber — metin + tablo |
-| PDF (taranmış) | Şimdilik `failed: scanned_pdf`; OCR (Tesseract, `tur`) sonraki adım |
+| PDF (taranmış) | Şimdilik `failed: scanned_pdf`; OCR sonraki adım (ADR-017 eki: aday PaddleOCR-VL, CPU yedeği Tesseract `tur`) |
 | DOCX, PPTX, XLSX | python-docx, python-pptx, openpyxl |
 | HTML, MD, TXT | Standart kütüphane |
 
@@ -22,6 +22,23 @@ Kayıt defteri: yeni ayrıştırıcı = yeni kayıt (ör. Recall@8 gerektirirse 
 
 Tablo yapısını koruyan bir ayrıştırıcı seç. Sözleşme ve İK dokümanlarında bilginin
 önemli kısmı tablolarda; düz metne çevrilirse satır-sütun ilişkisi kaybolur.
+
+### Uzun ve karmaşık dokümanlar: yapı çıkarma
+
+PDF ve düz metin aynı yapı çıkarıcıdan geçer (`ingest_worker/parsers/structure.py`). Ayrıştırıcı
+satırları düzen ipuçlarıyla verir, yapı orada kurulur:
+
+| Sorun | Kural |
+|---|---|
+| Madde adı ayrı satırda, "Madde 6 - (1) …" satırı gövdeyle başlıyor | Kenar başlığı (1–3 kısa satır, noktalama ile bitmez) + "Madde N" → `Madde 6 — İşyerinin yükleniciye teslimi`; satırın kalanı gövde. "Madde 12 Ödeme" tek satır olduğu gibi |
+| "BİRİNCİ BÖLÜM" tanınmıyordu | Sıra sayılı bölüm/kısım → 1. seviye, ardından gelen satır bölümün adı (`BİRİNCİ BÖLÜM — Genel Hükümler`) |
+| Değişiklik notu başlığa karışıyor | `(Değişik: …)`, `(Ek fıkra: …)` başlığa değil madde gövdesine |
+| Sayfanın bütün satırları tek paragraf | PDF'te girinti ya da belirgin satır aralığı yeni paragraf; fıkra/bent işareti (`(2)`, `a)`, `1)`, `•`) her zaman |
+| Sayfa sonu paragrafı bölüyor | Sayfa geçişi paragrafı bölmez; paragraf sayfa aralığını taşır (`page_to`) |
+| Sayfa numarası ve üst/alt bilgi metne karışıyor | Sayfanın üst/alt %7'sinde sayfa numarası biçimindeki ve sayfaların yarısından çoğunda tekrar eden satırlar atılır |
+| Dipnot gövdenin ortasına giriyor | Satır başındaki küçük üst simge rakam dipnotu başlatır (yazı boyu gövdeyle aynı olsa bile); dipnot `Dipnot: …` paragrafı olarak işaretinin geçtiği bloğun ardına konur; gövdedeki üst simge işaret metinden çıkar |
+
+Kapsam dışı: çok sütunlu sayfa düzeni (satırlar sütunlar arasında karışabilir) ve taranmış PDF (OCR).
 
 ### Türkçe normalizasyonu
 
@@ -40,9 +57,12 @@ Sabit uzunlukla bölme. Yapı farkında böl:
 
 1. Başlık hiyerarşisini çıkar (`Bölüm 4` → `Madde 12` → `12.3`)
 2. Başlık sınırlarında böl, bölüm çok uzunsa paragraf sınırında alt-böl
-3. Hedef: 400-800 token, 80-120 token örtüşme
+3. Üst sınır 800 token, ~100 token örtüşme (aynı bölüm içinde; okuma görünümü örtüşmeyi çıkarır)
 4. Her parçaya `heading_path` meta verisi ekle
 5. Tablolar bölünmez; tablo tek parça olur, taşarsa satır gruplarına ayrılır
+6. Uzun paragraf Türkçe cümle sınırında bölünür (`domain/sentences.py`: "md.", "vb.", "R.G." gibi
+   kısaltmalar, "13. Dairesi" gibi sıra sayıları, baş harfler cümle sonu sayılmaz). Tek cümle sınırı aşarsa
+   sırasıyla `;` / `:` / `,` sınırında, en son kelime sınırında — kelime ortasından asla
 
 `heading_path` cevabın doğruluğunu belirler. "Madde 7.3" yalnız başına anlamsızdır;
 hangi bölümde olduğu bilinmeden yorumlanamaz.
@@ -117,6 +137,35 @@ Okuma:
   ilk gerçek müşteri koleksiyonuyla (izinli, anonimleştirilmiş sorular) büyütülmeli.
 - Sunucuda (1.9) yeniden sıralayıcıyla aynı betik koşulur; reranker RRF sırasını yeniden kurar,
   ağırlık kararı o zaman tekrar değerlendirilir.
+
+### Uzun doküman ölçümü (`make eval-long`)
+
+Set `evals/search/long/`: Yapım İşleri Genel Şartnamesi (31 sayfa PDF, 51 madde, uzun fıkralar, dipnotlar,
+değişiklik notları), 64 soru. Doğru parça başlıkla değil **kanıt cümlesiyle** tanımlanır (parça içeriği
+kanıtı içeriyorsa isabet) — ölçüm parçalayıcıdan bağımsız. Betik ayrıca parça kalitesini raporlar.
+
+| Parça kalitesi | Önce | Sonra |
+|---|---|---|
+| Kanıtı bölünen soru | 1 / 64 | 0 / 64 |
+| Başlığa gövde metni karışan parça | 79 / 80 | 0 / 79 |
+| Cümle ortasından başlayan parça | 50 / 80 | 2 / 79 |
+| Etiketsiz dipnot karışan parça | 2 | 0 |
+| Başlık yolu örneği | `EK-8 › Madde 6 - (1) Sözleşmenin imzalanmasından sonra…` | `İKİNCİ BÖLÜM — İşyerleri › Madde 6 — İşyerinin yükleniciye teslimi` |
+
+| Arama (Recall@8 / Recall@3 / MRR) | Önce | Sonra |
+|---|---|---|
+| yalnız vektör | 0,86 / 0,80 / 0,72 | 0,92 / 0,81 / 0,69 |
+| vektör + turkish + F5 (varsayılan) | 0,88 / 0,77 / 0,65 | 0,92 / 0,77 / 0,67 |
+
+Parça üst sınırı denemesi (aynı set, sonrası): 400 → 0,92 / 0,81 / 0,70; 600 → 0,92 / 0,81 / 0,66;
+800 → 0,92 / 0,77 / 0,67 (varsayılan listeler). Fark gürültü düzeyinde (bir soru = 0,016); sınır 800 kaldı.
+
+Okuma:
+- Parça kalitesi kökten düzeldi; arama sıralamasına etkisi sınırlı (Recall@8 +0,04). Kalan kaçırmalar
+  anlam boşluğu ("kazıda tarihi eser" ↔ "kültür değerleri, sanat eserleri") ve tanım listesi gibi çok
+  konulu parçalar — bunlar **yeniden sıralayıcının** işi (sunucuda, 1.9).
+- İki sette de FTS listeleri MRR'ı vektör tek başınayken düşürüyor; ağırlık kararı yeniden sıralayıcıyla
+  birlikte yeniden ölçülür (kısa set: 1,00 / 0,91, değişmedi).
 
 ### Filtreler
 

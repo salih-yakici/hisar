@@ -3,6 +3,8 @@
 - Başlık sınırında böl; bölüm uzunsa paragraf sınırında alt-böl
 - Hedef 400–800 token, 80–120 token örtüşme (yalnızca aynı bölüm içinde)
 - Her parçaya heading_path; tablo bölünmez, sığmazsa satır gruplarına (başlık satırı yinelenir)
+- Uzun paragraf cümle sınırında (Türkçe kısaltma/sıra sayısı farkında, `sentences`); tek cümle bile sığmazsa
+  sırasıyla ";" / ":" / "," sınırında, en son kelime sınırında bölünür (kelime ortasından asla)
 Token sayısı tahmin (ADR-017 md. 5): Türkçe için ≈ 3,5 karakter/token.
 """
 from __future__ import annotations
@@ -12,10 +14,11 @@ from dataclasses import dataclass
 
 from ingest_worker.domain.blocks import Block, Heading, Paragraph, Table
 from ingest_worker.domain.normalize import join_lines, normalize
+from ingest_worker.domain.sentences import split_sentences
 
 CHARS_PER_TOKEN = 3.5
-MIN_TOKENS, MAX_TOKENS, OVERLAP_TOKENS = 400, 800, 100
-_SENTENCE_END = re.compile(r"(?<=[.!?…:;])\s+")
+MAX_TOKENS, OVERLAP_TOKENS = 800, 100
+_CLAUSE_BREAKS = (re.compile(r"(?<=;)\s+"), re.compile(r"(?<=:)\s+"), re.compile(r"(?<=,)\s+"))
 
 
 def estimate_tokens(text: str) -> int:
@@ -55,36 +58,71 @@ def _table_pieces(table: Table) -> list[str]:
 
 
 def _split_long(text: str) -> list[str]:
-    """Tek paragraf MAX'ı aşarsa cümle sınırında böl (yoksa sert sınır)."""
+    """Tek paragraf MAX'ı aşarsa cümle sınırında böl; tek cümle bile aşarsa yan cümle sınırında."""
     if estimate_tokens(text) <= MAX_TOKENS:
         return [text]
-    parts, current = [], ""
-    for sentence in _SENTENCE_END.split(text):
-        if current and estimate_tokens(current + " " + sentence) > MAX_TOKENS:
+    return _pack(split_sentences(text), level=0)
+
+
+def _pack(pieces: list[str], level: int) -> list[str]:
+    """Parçaları MAX'a kadar birleştirir; tek başına sığmayanı bir alt sınır türüyle böler."""
+    parts: list[str] = []
+    current = ""
+    for piece in pieces:
+        if estimate_tokens(piece) > MAX_TOKENS:
+            if current:
+                parts.append(current)
+                current = ""
+            parts.extend(_split_piece(piece, level))
+            continue
+        if current and estimate_tokens(current + " " + piece) > MAX_TOKENS:
             parts.append(current)
-            current = sentence
+            current = piece
         else:
-            current = f"{current} {sentence}".strip()
+            current = f"{current} {piece}".strip()
     if current:
         parts.append(current)
-    limit = int(MAX_TOKENS * CHARS_PER_TOKEN)
-    return [p[i:i + limit] for p in parts for i in range(0, len(p), limit)]
+    return parts
+
+
+def _split_piece(piece: str, level: int) -> list[str]:
+    if level < len(_CLAUSE_BREAKS):
+        sub = _CLAUSE_BREAKS[level].split(piece)
+        if len(sub) > 1:
+            return _pack(sub, level + 1)
+        return _split_piece(piece, level + 1)
+    limit = int(MAX_TOKENS * CHARS_PER_TOKEN)        # son çare: kelime sınırında sert bölme
+    parts, current = [], ""
+    for word in piece.split(" "):
+        if current and len(current) + 1 + len(word) > limit:
+            parts.append(current)
+            current = word
+        else:
+            current = f"{current} {word}".strip()
+    return parts + ([current] if current else [])
 
 
 def _tail(text: str) -> str:
-    """Örtüşme: önceki parçanın son ~100 token'ı, cümle başından."""
+    """Örtüşme: önceki parçanın son ~100 token'ı, cümle başından (cümle yoksa son kelimeler)."""
     limit = int(OVERLAP_TOKENS * CHARS_PER_TOKEN)
     if len(text) <= limit:
         return text
-    tail = text[-limit:]
-    match = _SENTENCE_END.search(tail)
-    return tail[match.end():] if match and match.end() < len(tail) else tail
+    tail: list[str] = []
+    for sentence in reversed(split_sentences(text.split("\n\n")[-1])):
+        if tail and len(" ".join([sentence, *tail])) > limit:
+            break
+        tail.insert(0, sentence)
+    joined = " ".join(tail)
+    if len(joined) <= limit:
+        return joined
+    words = joined[-limit:].split(" ", 1)
+    return words[1] if len(words) > 1 else words[0]
 
 
 class _Section:
     def __init__(self, path: tuple[str, ...]) -> None:
         self.path = path
-        self.items: list[tuple[str, int | None, bool]] = []     # (metin, sayfa, tablo mu)
+        self.items: list[tuple[str, int | None, int | None, bool]] = []     # (metin, sayfa, son sayfa, tablo mu)
 
 
 def chunk(blocks: list[Block]) -> list[Chunk]:
@@ -103,10 +141,10 @@ def chunk(blocks: list[Block]) -> list[Chunk]:
         elif isinstance(block, Paragraph):
             text = normalize(join_lines(normalize(block.text)))
             for piece in _split_long(text) if text else []:
-                current.items.append((piece, block.page, False))
+                current.items.append((piece, block.page, block.page_to or block.page, False))
         elif isinstance(block, Table):
             for piece in _table_pieces(block):
-                current.items.append((normalize(piece), block.page, True))
+                current.items.append((normalize(piece), block.page, block.page, True))
     if current.items:
         sections.append(current)
 
@@ -121,7 +159,7 @@ def chunk(blocks: list[Block]) -> list[Chunk]:
                 chunks.append(Chunk(content, section.path, min(pages) if pages else None,
                                     max(pages) if pages else None))
 
-        for text, page, is_table in section.items:
+        for text, page, page_to, is_table in section.items:
             joined = "\n\n".join(buffer)
             if buffer and (is_table or estimate_tokens(joined + "\n\n" + text) > MAX_TOKENS):
                 emit()
@@ -129,7 +167,7 @@ def chunk(blocks: list[Block]) -> list[Chunk]:
                 buffer, pages = carry, ([pages[-1]] if carry and pages else [])
             buffer.append(text)
             if page is not None:
-                pages.append(page)
+                pages.extend([page, page_to or page])
             if is_table:                      # tablo kendi parçası: arkasından yeni parça başlar
                 emit()
                 buffer, pages = [], []

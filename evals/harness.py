@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
-from hisar_core.documents.types import DocType  # noqa: E402
+from hisar_core.documents.types import MIME, detect  # noqa: E402
 from hisar_core.embeddings import embed  # noqa: E402
 from ingest_worker.domain.chunking import chunk, embedding_input  # noqa: E402
 from ingest_worker.parsers import parse  # noqa: E402
@@ -56,8 +56,9 @@ def migrate(pg: PostgresContainer, passwords: dict[str, str]) -> None:
 
 
 async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
-                 corpus: Path = CORPUS) -> tuple[uuid.UUID, uuid.UUID, int]:
-    """Bir kiracı + tek koleksiyon; derlemdeki her .md ready doküman olarak indekslenir."""
+                 corpus: Path = CORPUS, files: list[Path] | None = None) -> tuple[uuid.UUID, uuid.UUID, int]:
+    """Bir kiracı + tek koleksiyon; derlemdeki her dosya (varsayılan: .md) ready doküman olarak indekslenir.
+    Tür, üretimdeki gibi uzantı + içerik imzasından (hisar_core.documents.types.detect)."""
     tenant, collection = uuid.uuid4(), uuid.uuid4()
     engine = make_engine(owner_url)
     sessions = async_sessionmaker(engine)
@@ -66,12 +67,16 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
         await s.execute(text("INSERT INTO tenants (id, name, slug) VALUES (:t, 'Değerlendirme', 'eval')"), {"t": tenant})
         await s.execute(text("INSERT INTO collections (id, tenant_id, name) VALUES (:c, :t, 'Derlem')"),
                         {"c": collection, "t": tenant})
-        for path in sorted(corpus.glob("*.md")):
+        for path in files if files is not None else sorted(corpus.glob("*.md")):
             doc = uuid.uuid4()
+            with path.open("rb") as fh:
+                doc_type = detect(path.name, fh)
+            assert doc_type is not None, path
             await s.execute(text("INSERT INTO documents (id, tenant_id, collection_id, filename, mime_type, object_key,"
-                                 " status) VALUES (:d, :t, :c, :f, 'text/markdown', :k, 'ready')"),
-                            {"d": doc, "t": tenant, "c": collection, "f": path.name, "k": f"eval/{path.name}"})
-            chunks = chunk(parse(DocType.MARKDOWN, path.read_bytes()).blocks)
+                                 " status) VALUES (:d, :t, :c, :f, :m, :k, 'ready')"),
+                            {"d": doc, "t": tenant, "c": collection, "f": path.name, "m": MIME[doc_type],
+                             "k": f"eval/{path.name}"})
+            chunks = chunk(parse(doc_type, path.read_bytes()).blocks)
             vectors = await embed(http, key, [embedding_input(c) for c in chunks],
                                   {"tenant_id": str(tenant), "purpose": "eval"}, dims)
             for i, (c, v) in enumerate(zip(chunks, vectors, strict=True)):

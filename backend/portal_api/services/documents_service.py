@@ -12,7 +12,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.collection import (Document, DocumentContent, DocumentStatus, can_view, clean_filename,
-                                          is_manager)
+                                          is_manager, without_overlap)
 from portal_api.ports import IngestQueue, ObjectStore, RateLimiter, TenantScope
 
 log = logging.getLogger("hisar.documents")
@@ -145,7 +145,8 @@ class DocumentsService:
                 raise AppError("not_found", 404, "Doküman bulunamadı")
             groups = None if is_manager(actor) else actor.groups
             rows = await uow.documents.sections(document_id, groups, self._view_max + 1)
-        return DocumentContent(document, tuple(rows[:self._view_max]), truncated=len(rows) > self._view_max)
+        return DocumentContent(document, tuple(without_overlap(rows[:self._view_max])),
+                               truncated=len(rows) > self._view_max)
 
     async def delete(self, actor: Principal, document_id: UUID) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)

@@ -15,6 +15,7 @@ class Heading:
 class Paragraph:
     text: str
     page: int | None = None
+    page_to: int | None = None      # sayfa geçişinde birleşen paragrafın son sayfası (aynı sayfadaysa None)
 
 
 @dataclass(frozen=True)

@@ -21,19 +21,32 @@ def _stream(data: bytes, extra: str = "") -> bytes:
     return f"<< /Length {len(data)} {extra}>>\nstream\n".encode() + data + b"\nendstream"
 
 
-def text_pdf(pages: list[list[tuple[int, str]]]) -> bytes:
-    """pages: her sayfa için (punto, satır) listesi, yukarıdan aşağı."""
+def text_pdf(pages: list[list[tuple]]) -> bytes:
+    """pages: her sayfa için satırlar, yukarıdan aşağı. Satır: (punto, metin) | (punto, metin, x) |
+    (punto, [(punto, parça), …], x) — aynı satırda farklı punto (ör. dipnot üst simgesi) |
+    (punto, metin, x, y) — sabit konum (ör. sayfa altındaki numara)."""
     n = len(pages)
     kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(n))
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
                f"<< /Type /Pages /Kids [{kids}] /Count {n} >>".encode(),
                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+
+    def esc(text: str) -> str:
+        return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
     for i, lines in enumerate(pages):
         y, ops = 780, []
-        for size, line in lines:
-            safe = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-            ops.append(f"BT /F1 {size} Tf 50 {y} Td ({safe}) Tj ET")
-            y -= size + 10
+        for item in lines:
+            size, text = item[0], item[1]
+            x = item[2] if len(item) > 2 else 50
+            at = item[3] if len(item) > 3 else y
+            segments = text if isinstance(text, list) else [(size, text)]
+            cursor = x
+            for seg_size, seg in segments:
+                ops.append(f"BT /F1 {seg_size} Tf {cursor} {at} Td ({esc(seg)}) Tj ET")
+                cursor += len(seg) * seg_size * 0.5 + 1
+            if len(item) <= 3:
+                y -= size + 10
         content = "\n".join(ops).encode()
         objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Contents {5 + 2 * i} 0 R "
                        f"/Resources << /Font << /F1 3 0 R >> >> >>".encode())

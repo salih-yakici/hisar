@@ -528,6 +528,15 @@ ayrıştırıcısı yazmak.
 dokümanlarda hedefin altında kalırsa Docling kayıt defterine **yeni bir kayıt** olarak
 eklenir (ör. yalnızca PDF için); çağıran kod değişmez. Taranmış doküman talebi gelince OCR.
 
+**Ek (2026-10-05) — uzun dokümanlar.** Ağır ayrıştırıcıya geçmeden, ortak yapı çıkarıcı
+(`parsers/structure.py`) ve PDF düzen ipuçlarıyla (girinti, üst/alt bilgi, dipnot) uzun mevzuat/sözleşme
+PDF'i doğru bölünüyor (docs/06 › Uzun doküman ölçümü). Türkçe cümle bölme kural tabanlı
+(`domain/sentences.py`); Zemberek (JVM servisi ya da bakımsız Python portu) yalnızca cümle sınırı için
+gereksiz bulundu — biçimbilim aramaya (Snowball "izin → iz" sorunu) fayda sağlarsa ayrı ADR'de ölçülür.
+OCR ayrı karar: aday PaddleOCR-VL (Apache 2.0, ~0,9B, Türkçe dahil 109 dil, OmniDocBench v1.6'da en üst
+sıralar; GPU sunucusunda vLLM ile), CPU yedeği PP-OCR / Tesseract `tur`. Kıyaslamalar ağırlıkla
+Çince/İngilizce; karar Türkçe taranmış belge setinde ölçülerek verilir.
+
 ## ADR-018 — LiteLLM özellikleri bizim portalımız üzerinden sunulur
 
 **Sorun.** LiteLLM (1.103) model geçidinin ötesine geçti: günlük kullanım analitiği, bütçe/limit,
