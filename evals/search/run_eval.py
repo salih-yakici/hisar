@@ -56,7 +56,7 @@ async def main() -> int:
             print(f"Derlem: {len(list((HERE / 'corpus').glob('*.md')))} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
             service = SearchService(PgChunkIndex(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(http, settings.system_ingest_key,
+                                    LiteLLMQueryEmbedder(http, settings.system_ingest_key, harness.embedding_model(),
                                                          settings.embedding_dimensions),
                                     NoReranker(), NoLimit(), settings.candidates_per_list,
                                     settings.fts_weight)

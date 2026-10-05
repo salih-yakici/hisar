@@ -120,7 +120,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                                                              settings.embedding_dimensions, files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
             service = SearchService(PgChunkIndex(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(http, settings.system_ingest_key,
+                                    LiteLLMQueryEmbedder(http, settings.system_ingest_key, harness.embedding_model(),
                                                          settings.embedding_dimensions),
                                     NoReranker(), NoLimit(), settings.candidates_per_list, settings.fts_weight)
             print(f"\n{path.name}: {total} parça, {len(questions)} soru\n")

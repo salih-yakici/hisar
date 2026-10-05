@@ -114,7 +114,8 @@ class InProcessSearch:
             async def get(self, tenant_id, limit):
                 return top_k
 
-        svc = SearchService(self._index, LiteLLMQueryEmbedder(self._http, caller.key, self._s.embedding_dimensions),
+        svc = SearchService(self._index, LiteLLMQueryEmbedder(self._http, caller.key, harness.embedding_model(),
+                                                                 self._s.embedding_dimensions),
                             NoReranker(), Limits(), self._s.candidates_per_list, self._s.fts_weight)
         hits = await svc.search(SearchQuery(caller.tenant_id, tuple(collection_ids), query, caller.user_groups, top_k))
         return [SearchHit(h.content, h.document_id, h.filename, h.heading_path, h.page_from) for h in hits]

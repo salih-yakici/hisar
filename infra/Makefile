@@ -52,7 +52,7 @@ eval-long: ## Uzun doküman: parça kalitesi + Recall@8 / MRR (kanıtla; make up
 eval-assistant: ## Asistan şablonu değerlendirmesi: make eval-assistant t=ik-politika [n=5] → evals/reports/
 	cd ../backend && uv run python ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
 
-eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:strong [n=20] → evals/reports/
+eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:bp-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 
 proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline karşı; 3. tur Z1)
@@ -165,5 +165,5 @@ gpu-down:
 	$(GPU_COMPOSE) down
 
 gpu-check: ## UYGULAMA SUNUCUSUNDA: LiteLLM üzerinden her modele gerçek istek (sağlık) — models.toml adlarıyla
-	@set -a; . ./.env; set +a; \
-	curl -fsS -m 120 http://localhost:4000/health -H "Authorization: Bearer $$LITELLM_MASTER_KEY" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('SAĞLIKLI ', e.get('model')) for e in d.get('healthy_endpoints',[])]; [print('SORUNLU  ', e.get('model'), str(e.get('error',''))[:120]) for e in d.get('unhealthy_endpoints',[])]; sys.exit(1 if d.get('unhealthy_endpoints') else 0)"
+	@key=$$(sed -n 's/^LITELLM_MASTER_KEY=//p' .env); \
+	curl -fsS -m 120 http://localhost:4000/health -H "Authorization: Bearer $$key" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('SAĞLIKLI ', e.get('model')) for e in d.get('healthy_endpoints',[])]; [print('SORUNLU  ', e.get('model'), str(e.get('error',''))[:120]) for e in d.get('unhealthy_endpoints',[])]; sys.exit(1 if d.get('unhealthy_endpoints') else 0)"

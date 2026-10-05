@@ -12,10 +12,14 @@ from portal_api.main import create_app as create_portal
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip
 from .keycloak_helpers import browser_login
+from hisar_core.config import CoreSettings
+from hisar_core.models import load
+
+MEDIUM = load(CoreSettings().models_file, CoreSettings().model_backend).name("medium")   # models.toml
 
 pytestmark = pytest.mark.live
 CSRF = {"X-Hisar-CSRF": "1"}
-BODY = {"model": "medium", "messages": [{"role": "user", "content": "tek kelime: merhaba"}], "max_tokens": 3}
+BODY = {"model": MEDIUM, "messages": [{"role": "user", "content": "tek kelime: merhaba"}], "max_tokens": 3}
 
 
 async def _direct(llm: httpx.AsyncClient, secret: str) -> int:

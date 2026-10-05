@@ -935,22 +935,21 @@ Alibaba/Qwen onayı ima edilmez. Llama (adın "Llama" ile başlaması, kullanım
 şartları) bu yüzden aday dışı. Sözleşme metinleri hukuk incelemesinden geçer.
 
 **Reddedilenler.**
-- *gpt-oss-120b* (Apache-2.0, ~65 GB MXFP4): TurkBench'te açık modeller arasında birinci (%78,6;
-  Qwen3-Next-80B %75,0, Qwen3-30B-A3B %73,4). Güçlü aday — **sunucuda A/B ölçülür** (İK seti, uzun doküman);
-  belleğin yarısını alır, eşzamanlılık düşer. Qwen3.5+ TurkBench'te henüz yok.
+- *gpt-oss-120b* (Apache-2.0, ~65 GB): TurkBench'te açık modeller arasında birinci (%78,6) ama **aday dışı**
+  (karar 2026-10-05): model ailesi Qwen'de kalır.
 - *Qwen3.5-122B-A10B-FP8* (127 GB): tek başına kartı doldurur, gömme/koruma sığmaz. Resmî
   *GPTQ-Int4* (79 GB) sığar ama model kartında 27B'ye üstünlüğü ~1 puan (MMMLU 86,7 / 85,9; MMLU-ProX 82,2 /
   82,2; IFEval 93,4 / 95,0) ve bu Int4 kaybından önce; KV cache yarıya iner. Qwen3.8-27B iki nesil yeni.
-  *Qwen3.5-397B-A17B* Int4 bile ~200 GB, sığmaz. Daha güçlü aday yalnızca gpt-oss-120b (aşağıda).
+  *Qwen3.5-397B-A17B* Int4 bile ~200 GB, sığmaz.
 - *Qwen3.8-Flash-Next*: lisans "other", 185 GB.
 - *Qwen3.6-35B-A3B-FP8* (37,5 GB, MoE): daha hızlı, daha eski; yük testi yoğunsa yeniden bakılır.
 
 **Kurulumdan sonra (kod tamamlama).**
 1. `make gpu-ps` ile gerçek bellek → paylar; `make gpu-check` uygulama sunucusundan.
 2. Ölçümler: `eval-assistant` (İK 40 senaryo, rozet), `eval-search` / `eval-long` (yeniden sıralayıcıyla),
-   `eval-guard c=qwen3guard:bp-qwen3guard-8b` (4B ile karşılaştırma); gpt-oss-120b A/B.
+   `eval-guard c=qwen3guard:bp-qwen3guard-8b` (4B ile karşılaştırma).
 3. Kod: rag-service `RERANKER=litellm` adaptörü; koruma koruyucusu (ADR-025 › 1.12.4). (Model adları ve
    takım model izni yapıldı — yukarıda "Ad".)
 
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
-gpt-oss-120b veya Qwen3.6-35B-A3B'ye geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
+Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
