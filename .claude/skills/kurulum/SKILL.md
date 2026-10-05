@@ -203,6 +203,7 @@ erken başlatır.
 | vLLM çöküyor | `ipc: host` eksik |
 | Langfuse açılmıyor | ClickHouse hazır değil; `depends_on` ve sağlık kontrolü |
 | `NOAUTH` / `NOPERM` Redis hatası | ACL: servis kendi kullanıcısıyla mı bağlanıyor (`REDIS_URL=redis://portal:...`), anahtar öneki izinli mi |
+| Langfuse çok bellek yiyor | `clickhouse/low-memory.xml` (sistem günlük tabloları kapalı, 1 GB tavan) + `mem_limit` ve Node yığın sınırı; ölçüm: toplam ~2,3 GB ve büyüyen → ~1,3 GB sabit. Sınırlar `CLICKHOUSE_MAX_MEMORY`, `LANGFUSE_*_MEM_LIMIT`, `LANGFUSE_*_HEAP_MB` ile |
 | Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |

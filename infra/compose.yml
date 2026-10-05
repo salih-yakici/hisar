@@ -298,7 +298,11 @@ services:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: clickhouse
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
-    volumes: [chdata:/var/lib/clickhouse]
+      CLICKHOUSE_MAX_MEMORY: ${CLICKHOUSE_MAX_MEMORY:-1073741824}   # 1 GB tavan (low-memory.xml)
+    volumes:
+      - chdata:/var/lib/clickhouse
+      - ./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+    mem_limit: ${CLICKHOUSE_MEM_LIMIT:-1536m}     # taşarsa yalnızca kendisi düşer, yığının geri kalanı değil
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping || exit 1"]   # localhost → ::1, CH yalnızca IPv4
       interval: 10s
@@ -327,14 +331,20 @@ services:
       clickhouse: {condition: service_healthy}
       redis-langfuse: {condition: service_healthy}
       minio-init: {condition: service_completed_successfully}
-    environment: *langfuse-env
+    environment:
+      <<: *langfuse-env
+      NODE_OPTIONS: --max-old-space-size=${LANGFUSE_WORKER_HEAP_MB:-512}   # Node yığını sınırı (yerelde bellek)
+    mem_limit: ${LANGFUSE_WORKER_MEM_LIMIT:-1g}
 
   langfuse:
     <<: *restart
     profiles: [observability]
     image: langfuse/langfuse:3
     depends_on: *langfuse-deps
-    environment: *langfuse-env
+    environment:
+      <<: *langfuse-env
+      NODE_OPTIONS: --max-old-space-size=${LANGFUSE_WEB_HEAP_MB:-768}
+    mem_limit: ${LANGFUSE_WEB_MEM_LIMIT:-1536m}
     ports: ["127.0.0.1:3000:3000"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://$$(hostname):3000/api/public/health || exit 1"]
