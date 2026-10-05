@@ -34,7 +34,7 @@
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
 |  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
 | 1.8 | Open WebUI demo instance | Satış gösterimi hazır — **ertelendi** (karar 2026-10-04): kurulup kurulmayacağı en sonda kararlaştırılacak; portaldaki "Asistana sor" ve asistan test sohbeti şimdilik gösterim için yeterli |
-| 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı — **bekletiliyor** (karar 2026-10-04: GPU kurulumu sonra) |
+| 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı — **bekletiliyor** (karar 2026-10-04: GPU kurulumu sonra). GPU ile birlikte: vLLM, yeniden sıralayıcı, **OCR** (bileşen tetikleyicileri), şablon değerlendirmelerinin sunucu modeliyle yeniden koşusu |
 | 1.10 | Portal yeniden tasarım + LiteLLM entegrasyonları (ADR-018) | Tasarım şablonuna göre yeni DNA; karşılama paneli (kullanım, hızlı erişim, servis durumu); Analitik ekranı; asistan düzenleme adım adım (stepper) |
 |  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · ✅ 1.10.5 playground (2026-10-04) · ✅ 1.10.6 KVKK koruma kuralları (2026-10-04, ADR-019) · ✅ 1.10.7 gömme: iframe / SDK (2026-10-04, ADR-020) · ✅ 1.10.8 MCP marketplace + bağlantılar (2026-10-04, ADR-021) · ✅ 1.10.9 landing page (2026-10-05) · ✅ 1.10a Kullanım analitiği (1.10.2) · 1.10b Bütçe ve limitler · ✅ 1.10c Güvenlik filtreleri (KVKK, 1.10.6) · ✅ 1.10d MCP bağlantıları (1.10.8) | |
 
@@ -115,6 +115,7 @@ ADR-007'deki otonomi kademeleri burada uygulanır. Her adım müşteri bazında.
 | Keycloak | **1.1** — portal girişiyle birlikte (ADR-013) |
 | Prometheus + Loki + Grafana + alarmlar | **1.2b** — öne çekildi (ADR-016); GPU/vLLM toplayıcıları sunucuda 1.9 |
 | Reranker | 1.4 (tek GPU'da pay 0,06) |
+| OCR (taranmış PDF) | **1.9** — GPU sunucusuyla (karar 2026-10-05). Aday PaddleOCR-VL (vLLM), CPU yedeği Tesseract `tur`; karar Türkçe taranmış belge setinde ölçülerek (ADR-017 eki). Üretim öncesi `compose.gpu.yml` + model ağırlık yolu + LiteLLM/ingest yapılandırması hazırlanır |
 | Ayrı `medium` model | İkinci GPU |
 | OPA / politika motoru | 3.2 (ilk yazma yetkili araç) |
 | Temporal | Ajan görevleri dakikalardan saatlere çıkınca |
