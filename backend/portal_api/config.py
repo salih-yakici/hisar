@@ -51,6 +51,7 @@ class PortalSettings(CoreSettings):
     # Asistan değerlendirmesi (ADR-024): işçi portal-api sürecinde; testlerde kapalı, compose'da açık
     eval_worker_enabled: bool = False
     eval_worker_jobs: int = 2
+    eval_suggest_batch: int = 5        # "Soru öner" başına aday soru (tek model çağrısı; yerelde ~40 sn)
 
     # Doküman okuma görünümünde en çok kaç parça döner (fazlası "kısaltıldı" diye işaretlenir)
     document_view_max_sections: int = 2000

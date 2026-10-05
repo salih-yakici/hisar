@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, RunActor, RunStatus, Verdict
+from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus, Verdict
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
                   created_at, started_at, finished_at"""
@@ -94,6 +94,15 @@ class PgEvalRepository:
              WHERE tenant_id = :t AND assistant_id = :a AND status IN ('queued', 'running')
              ORDER BY created_at DESC LIMIT 1"""), {"t": self._t, "a": assistant_id})).first()
         return _run(row) if row else None
+
+    async def passages(self, collection_ids: list[UUID], min_chars: int, limit: int) -> list[Passage]:
+        rows = await self._s.execute(text("""
+            SELECT ch.document_id, d.filename, ch.heading_path, ch.content FROM chunks ch
+              JOIN documents d ON d.tenant_id = ch.tenant_id AND d.id = ch.document_id AND d.status = 'ready'
+             WHERE ch.tenant_id = :t AND ch.collection_id = ANY(:c) AND ch.is_active
+               AND char_length(ch.content) >= :m AND ch.content NOT LIKE '| %' AND ch.content NOT LIKE 'Dipnot: %'
+             ORDER BY random() LIMIT :n"""), {"t": self._t, "c": collection_ids, "m": min_chars, "n": limit})
+        return [Passage(r.document_id, r.filename, tuple(r.heading_path or ()), r.content) for r in rows]
 
     async def active_runs(self) -> list[EvalRun]:
         rows = await self._s.execute(text(f"""

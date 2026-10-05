@@ -499,6 +499,10 @@ class EvalCasesIn(BaseModel):
     cases: list[EvalCaseIO] = Field(max_length=1000)
 
 
+class EvalSuggestIn(BaseModel):
+    existing: list[str] = Field(default_factory=list, max_length=1000)   # düzenleyicideki kaydedilmemiş sorular
+
+
 class EvalRunIn(BaseModel):
     draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
 

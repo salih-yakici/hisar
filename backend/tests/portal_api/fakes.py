@@ -132,6 +132,7 @@ class FakeWorld:
         self.eval_runs: dict[UUID, tuple[UUID, object, list]] = {}  # koşu → (tenant, EvalRun, set kopyası)
         self.eval_results: dict[UUID, list] = {}                   # koşu → [CaseResult]
         self.eval_cases_per_assistant = 100
+        self.eval_passages: dict[UUID, list] = {}                  # tenant → [Passage]
         self.eval_runs_per_day = 10
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
@@ -852,6 +853,9 @@ class _FakeEvals:
         from portal_api.domain.evaluation import ACTIVE
         return next((r for r in await self.runs(assistant_id, 1000) if r.status in ACTIVE), None)
 
+    async def passages(self, collection_ids, min_chars, limit):
+        return list(self._w.eval_passages.get(self._t, []))[:limit]
+
     async def active_runs(self):
         from portal_api.domain.evaluation import ACTIVE
         return [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.status in ACTIVE]
@@ -958,6 +962,9 @@ class FakeAssistantGateway:
         self.fail_mid_stream = False
         self.judge_reply = '{"karar": "dogru", "gerekce": "Süre doğru verilmiş."}'
         self.judge_replies: list[str] = []         # sırayla tüketilir, bitince judge_reply
+        self.suggest_reply = ('[{"pasaj": 1, "soru": "Yıllık izin kaç gün?", "cevap": "On dört iş günü.", '
+                              '"ifadeler": ["on dört", "uydurma ifade"]}]')
+        self.suggest_replies: list[str] = []
 
     async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         from hisar_core.errors import AppError
@@ -971,6 +978,9 @@ class FakeAssistantGateway:
         self.calls.append({"key": api_key, "assistant": assistant, "metadata": metadata,
                            "collection_ids": [UUID(c) for c in metadata.get("collection_ids", [])],
                            "messages": messages, "groups": entry[1], "system": system, "temperature": temperature})
+        if system and system.startswith("Bir kurum asistanını değerlendirmek"):
+            return ChatAnswer(self.suggest_replies.pop(0) if self.suggest_replies else self.suggest_reply, (), (),
+                              ChatUsage(1500, 300))
         if assistant == "judge":
             return ChatAnswer(self.judge_replies.pop(0) if self.judge_replies else self.judge_reply, (), (),
                               ChatUsage(200, 20))

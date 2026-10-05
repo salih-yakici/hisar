@@ -1,8 +1,10 @@
 """HTTP sözleşmesi: asistan değerlendirmesi (ADR-024, docs/03 › Değerlendirme) + işçideki çalıştırıcı."""
 from uuid import UUID
 
+from uuid import uuid4
+
 from hisar_core.identity import Role
-from portal_api.domain.evaluation import RunStatus
+from portal_api.domain.evaluation import Passage, RunStatus
 from portal_api.services.chat_service import ChatService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
 
@@ -173,3 +175,26 @@ async def test_recovery_requeues_lost_runs_of_every_tenant(client, idp, world, g
     await runner.execute(t.id, UUID(run["id"]))
     eval_queue.jobs.clear()
     assert await recovery.run() == 0                           # biten koşu geri konmaz
+
+
+async def test_suggestions_from_bound_documents_not_saved(client, idp, world, assistants):
+    t = await _setup(client, idp, world)
+    col = (await client.post("/collections", json={"name": "İK"}, headers=CSRF)).json()
+    a = await _create(client, [col["id"]])
+    url = f"/assistants/{a['id']}/eval/suggestions"
+    r = await client.post(url, json={}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "eval_no_documents")
+    world.eval_passages[t.id] = [Passage(uuid4(), "izin.pdf", ("Madde 2 — Yıllık izin",),
+                                         "Bir yıldan beş yıla kadar on dört iş günü yıllık izin verilir. " * 5)]
+    r = await client.post(url, json={}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert r.json() == [{"id": None, "question": "Yıllık izin kaç gün?", "expected": "On dört iş günü.",
+                         "must_include": ["on dört"], "source": "Madde 2 — Yıllık izin", "refuse": False, "tag": None}]
+    call = assistants.calls[-1]
+    assert call["assistant"] == "strong" and "[Pasaj 1] izin.pdf" in call["messages"][0].content
+    assert (await client.get(f"/assistants/{a['id']}/eval/cases")).json() == []          # kaydedilmedi
+    # Düzenleyicide zaten olan soru elenir; hiç öneri kalmazsa bir kez yeniden ister, sonra hata
+    r = await client.post(url, json={"existing": ["yıllık izin kaç gün?"]}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (502, "eval_suggestion_failed")
+    assistants.suggest_replies = ["bozuk", '[{"pasaj": 1, "soru": "Kaç gün izin?", "cevap": "14 gün."}]']
+    assert [c["question"] for c in (await client.post(url, json={}, headers=CSRF)).json()] == ["Kaç gün izin?"]

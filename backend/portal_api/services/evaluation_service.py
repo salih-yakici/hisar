@@ -19,8 +19,10 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.chat import ChatMessage
-from portal_api.domain.evaluation import (ACTIVE, JUDGE_SYSTEM, CaseResult, EvalCase, EvalRun, RunActor, RunStatus,
-                                          Verdict, checks, clean_cases, judge_prompt, parse_judgement, passed)
+from portal_api.domain.evaluation import (ACTIVE, JUDGE_SYSTEM, SUGGEST_MIN_CHARS, SUGGEST_MODEL, SUGGEST_SYSTEM,
+                                          CaseResult, EvalCase, EvalRun, RunActor, RunStatus, Verdict, checks,
+                                          clean_cases, judge_prompt, parse_judgement, parse_suggestions, passed,
+                                          spread, suggest_prompt)
 from portal_api.ports import CaseImporter, EvalQueue, TenantDirectory, TenantScope
 from portal_api.services.chat_service import ChatService
 
@@ -41,8 +43,10 @@ class RunDetail:
 
 
 class EvaluationService:
-    def __init__(self, scope: TenantScope, queue: EvalQueue, importer: CaseImporter) -> None:
+    def __init__(self, scope: TenantScope, queue: EvalQueue, importer: CaseImporter, chat: ChatService | None = None,
+                 suggest_batch: int = 5) -> None:
         self._scope, self._queue, self._importer = scope, queue, importer
+        self._chat, self._suggest_batch = chat, suggest_batch
 
     async def cases(self, actor: Principal, assistant_id: UUID) -> list[EvalCase]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -67,6 +71,28 @@ class EvaluationService:
         async with self._scope(actor.tenant_id) as uow:
             await _assistant(uow, assistant_id)
         return self._importer.parse(filename, data)
+
+    async def suggest(self, actor: Principal, assistant_id: UUID, existing: list[str]) -> list[EvalCase]:
+        """Bağlı koleksiyonlardaki pasajlardan aday sorular (model üretir, KAYDETMEZ). `existing`: düzenleyicide
+        henüz kaydedilmemiş sorular da elensin diye. Harcama kiracının portal anahtarına."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        assert self._chat is not None
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = await uow.assistants.get(assistant_id)
+            if assistant is None:
+                raise AppError("not_found", 404, "Asistan bulunamadı")
+            saved = [c.question for c in await uow.evals.cases(assistant_id)]
+            pool = await uow.evals.passages(list(assistant.collection_ids), SUGGEST_MIN_CHARS,
+                                            self._suggest_batch * 6) if assistant.collection_ids else []
+        passages = spread(pool, self._suggest_batch)
+        if not passages:
+            raise AppError("eval_no_documents", 422, "Asistana bağlı koleksiyonda hazır doküman yok")
+        for _ in range(2):                    # okunamayan cevap bir kez yeniden istenir
+            raw = await self._chat.complete(actor, SUGGEST_MODEL, SUGGEST_SYSTEM, suggest_prompt(passages), 0.3)
+            suggestions = parse_suggestions(raw, passages, [*saved, *existing])
+            if suggestions:
+                return suggestions
+        raise AppError("eval_suggestion_failed", 502, "Öneri üretilemedi; tekrar dene")
 
     async def start(self, actor: Principal, assistant_id: UUID,
                     draft: tuple[Definition, list[UUID]] | None = None) -> EvalRun:

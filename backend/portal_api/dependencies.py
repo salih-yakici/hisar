@@ -237,9 +237,9 @@ def get_eval_queue(request: Request) -> EvalQueue:
     return ArqEvalQueue(request.app.state.arq)
 
 
-def get_evaluation_service(scope: TenantScope = Depends(get_scope),
-                           queue: EvalQueue = Depends(get_eval_queue)) -> EvaluationService:
-    return EvaluationService(scope, queue, SpreadsheetCaseImporter())
+def get_evaluation_service(scope: TenantScope = Depends(get_scope), queue: EvalQueue = Depends(get_eval_queue),
+                           chat: ChatService = Depends(get_chat_service)) -> EvaluationService:
+    return EvaluationService(scope, queue, SpreadsheetCaseImporter(), chat, get_portal_settings().eval_suggest_batch)
 
 
 def build_eval_runner(state) -> EvalRunner:

@@ -17,6 +17,9 @@ test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ pa
   await page.goto(`${page.url().split("?")[0]}?adim=dene`)
   await page.getByRole("tab", { name: "Değerlendir" }).click()
   await page.getByRole("tab", { name: /Soru seti/ }).click()
+  // Soru önerisi: kurumun hazır dokümanı yok → nedenini söyler (öneri üretimi canlıda ayrıca denendi)
+  await page.getByRole("button", { name: "Dokümanlardan soru öner" }).click()
+  await expect(page.getByText("Asistanın bağlı koleksiyonlarında hazır doküman yok.", { exact: false })).toBeVisible()
   const csv = "Soru;Beklenen cevap;Cevabı yok\nDoğum izni kaç hafta?;;evet\nEksik satır;;\n"
   await page.locator('input[type="file"][accept=".xlsx,.csv"]').setInputFiles({
     name: "set.csv",

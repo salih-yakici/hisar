@@ -79,10 +79,15 @@ class ChatService:
 
     async def judge(self, actor: Principal, system: str, prompt: str) -> str:
         """Değerlendirme yargıcı (ADR-024): `judge` takma adı, sıcaklık 0, doküman yok; harcama kiracıya."""
+        return await self.complete(actor, JUDGE_MODEL, system, prompt, 0.0)
+
+    async def complete(self, actor: Principal, model: str, system: str, prompt: str, temperature: float) -> str:
+        """Platformun kendi işi için tek seferlik model çağrısı (yargıç, soru önerisi): takma ad (kural 3),
+        doküman ve araç yok, gruplar boş; harcama ve dakikalık sınır kiracının portal anahtarında."""
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)
-        call = _Call(actor, team, slug, per_minute, (), JUDGE_MODEL, [ChatMessage("user", prompt)], {},
-                     system=system, temperature=0.0, stream=False)
+        call = _Call(actor, team, slug, per_minute, (), model, [ChatMessage("user", prompt)], {},
+                     system=system, temperature=temperature, stream=False)
         return (await self._send(call)).answer
 
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------

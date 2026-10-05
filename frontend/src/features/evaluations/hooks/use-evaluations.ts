@@ -9,6 +9,7 @@ import {
   runsQueryOptions,
   saveCases,
   startRun,
+  suggestCases,
 } from "../api"
 
 export const useEvalCases = (assistantId: string) => useQuery(casesQueryOptions(assistantId))
@@ -26,6 +27,9 @@ export function useSaveEvalCases(assistantId: string) {
 
 /** Dosyayı okur, KAYDETMEZ: satırlar düzenleyiciye eklenir. */
 export const useImportEvalCases = () => useMutation({ mutationFn: importCases })
+
+/** Dokümanlardan aday soru üretir, KAYDETMEZ: seçilenler düzenleyiciye eklenir. */
+export const useSuggestEvalCases = () => useMutation({ mutationFn: suggestCases })
 
 function useRunsMutation<TVars, TData>(assistantId: string, fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()

@@ -5,8 +5,10 @@ import pytest
 
 from hisar_core.errors import AppError
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
-from portal_api.domain.evaluation import (EvalCase, Verdict, checks, clean_cases, judge_prompt, parse_judgement,
-                                          passed)
+from uuid import uuid4
+
+from portal_api.domain.evaluation import (EvalCase, Passage, Verdict, checks, clean_cases, judge_prompt,
+                                          parse_judgement, parse_suggestions, passed, spread, suggest_prompt)
 
 SOURCES = [{"n": 1, "filename": "izin.pdf", "heading_path": ["Madde 2 — Yıllık izin"], "page_from": 3},
            {"n": 2, "filename": "ucret.pdf", "heading_path": ["Madde 5"], "page_from": 1}]
@@ -84,3 +86,28 @@ def test_import_csv_and_xlsx():
         with pytest.raises(AppError) as e:
             SpreadsheetCaseImporter().parse(name, data)
         assert e.value.code == code
+
+
+def test_spread_prefers_one_passage_per_document():
+    a, b = uuid4(), uuid4()
+    ps = [Passage(a, "a.pdf", ("M1",), "x"), Passage(a, "a.pdf", ("M2",), "y"), Passage(b, "b.pdf", (), "z")]
+    assert [p.document_id for p in spread(ps, 2)] == [a, b]
+    assert len(spread(ps, 5)) == 3 and spread(ps, 5)[2].heading_path == ("M2",)
+    assert ps[2].source == "b.pdf" and ps[0].source == "M1"
+
+
+def test_parse_suggestions_grounds_terms_and_dedups():
+    p1 = Passage(uuid4(), "izin.pdf", ("İzin", "Madde 5 — Mazeret"), "Evlenme halinde üç gün ücretli izin verilir.")
+    p2 = Passage(uuid4(), "ucret.pdf", (), "Fazla mesai yüzde elli zamlı ödenir.")
+    raw = """Elbette:
+[{"pasaj": 1, "soru": "Evlenince  kaç gün izin var?", "cevap": "Üç gün.", "ifadeler": ["üç gün", "beş gün", "ücretli izin"]},
+ {"pasaj": 2, "soru": "Mevcut soru?", "cevap": "x", "ifadeler": []},
+ {"pasaj": 9, "soru": "Yok pasaj?", "cevap": "x"},
+ {"pasaj": 0, "soru": "Sıfırıncı pasaj?", "cevap": "x"},
+ {"pasaj": 2, "soru": "", "cevap": "x"},
+ {"pasaj": 2, "soru": "Mesai ücreti?", "cevap": "", "ifadeler": []}]"""
+    out = parse_suggestions(raw, [p1, p2], ["mevcut  SORU?"])
+    # "beş gün" pasajda yok; "ücretli izin" pasajda var ama cevapta yok → ikisi de atılır
+    assert out == [EvalCase("Evlenince kaç gün izin var?", "Üç gün.", ("üç gün",), "Madde 5 — Mazeret")]
+    assert parse_suggestions("anlamadım", [p1], []) == [] and parse_suggestions("[bozuk", [p1], []) == []
+    assert "[Pasaj 1] izin.pdf · İzin › Madde 5 — Mazeret" in suggest_prompt([p1])

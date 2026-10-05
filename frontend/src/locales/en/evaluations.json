@@ -1,7 +1,6 @@
 {
   "Arka planda sürüyor; sayfadan ayrılabilirsin. Soru başına yaklaşık bir dakika.": "Running in the background; you can leave the page. About a minute per question.",
   "Asistanın cevabı": "Assistant's answer",
-  "Asistanın doğru cevaplaması gereken soruları ve beklediğin cevapları ekle. Excel'den toplu yükleyebilir ya da tek tek yazabilirsin.": "Add the questions the assistant must answer correctly and the answers you expect. You can bulk upload from Excel or add them one by one.",
   "Başarı": "Score",
   "Başlatılıyor…": "Starting…",
   "Beklenen": "Expected",
@@ -75,5 +74,14 @@
   "Önce soru setine soru ekle ve kaydet.": "Add questions to the set and save first.",
   "önceki koşuya göre {{delta}}": "{{delta}} vs. previous run",
   "İptal edildi": "Cancelled",
-  "Şablonu indir": "Download template"
+  "Şablonu indir": "Download template",
+  "Asistanın doğru cevaplaması gereken soruları ve beklediğin cevapları ekle. Excel'den toplu yükleyebilir, dokümanlardan önerebilir ya da tek tek yazabilirsin.": "Add the questions the assistant must answer correctly and the answers you expect. You can bulk upload from Excel, get suggestions from your documents or add them one by one.",
+  "Dokümanlardan soru öner": "Suggest questions from documents",
+  "Dokümanlar okunuyor…": "Reading documents…",
+  "Yarım dakika kadar sürebilir.": "This can take about half a minute.",
+  "Önerilen sorular ({{count}})": "Suggested questions ({{count}})",
+  "Model dokümanlarından yazdı; cevapları kontrol et, eklediklerini istediğin gibi düzenleyebilirsin.": "Written by the model from your documents; check the answers, and edit the ones you add as you like.",
+  "Önerileri kapat": "Close suggestions",
+  "Seçilenleri ekle ({{count}})": "Add selected ({{count}})",
+  "Başka öner": "Suggest others"
 }

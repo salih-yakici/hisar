@@ -11,6 +11,7 @@ import { errorMessage } from "@/lib/errors"
 import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
 import { rowProblems, templateCsv } from "../report"
 import type { EvalCase } from "../types"
+import { SuggestionPanel } from "./suggestion-panel"
 
 type Row = EvalCase & { key: string; terms: string }
 
@@ -129,10 +130,20 @@ export function CaseEditor({ assistantId, cases }: { assistantId: string; cases:
         </span>
       </div>
 
+      <SuggestionPanel
+        assistantId={assistantId}
+        existing={rows.map((r) => r.question).filter((q) => q.trim())}
+        onAdd={(added) => {
+          setRows((cur) => [...cur, ...added.map((c, i) => toRow(c, cur.length + i))])
+          setDirty(true)
+          toast.success(t("{{count}} soru eklendi; gözden geçirip kaydet.", { count: added.length }))
+        }}
+      />
+
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
           {t(
-            "Asistanın doğru cevaplaması gereken soruları ve beklediğin cevapları ekle. Excel'den toplu yükleyebilir ya da tek tek yazabilirsin."
+            "Asistanın doğru cevaplaması gereken soruları ve beklediğin cevapları ekle. Excel'den toplu yükleyebilir, dokümanlardan önerebilir ya da tek tek yazabilirsin."
           )}
         </p>
       ) : (

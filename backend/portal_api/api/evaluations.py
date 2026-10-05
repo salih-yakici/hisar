@@ -10,7 +10,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from portal_api.api.assistants import _definition_in
 from portal_api.api.schemas import (EvalCaseIO, EvalCasesIn, EvalResultOut, EvalRunDetailOut, EvalRunIn, EvalRunOut,
-                                    EvalSourceOut)
+                                    EvalSourceOut, EvalSuggestIn)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_evaluation_service
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun
@@ -76,6 +76,13 @@ async def import_cases(assistant_id: UUID, request: Request, principal: Principa
     finally:
         await form.close()
     return [case_out(c) for c in cases]
+
+
+@router.post("/suggestions", response_model=list[EvalCaseIO])
+async def suggest(assistant_id: UUID, body: EvalSuggestIn, principal: Principal = Depends(current_principal),
+                  svc: EvaluationService = Depends(get_evaluation_service)):
+    """Bağlı dokümanlardan aday sorular; KAYDETMEZ (düzenleyicide seçilip eklenir)."""
+    return [case_out(c) for c in await svc.suggest(principal, assistant_id, body.existing)]
 
 
 @router.get("/runs", response_model=list[EvalRunOut])

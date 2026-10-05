@@ -199,6 +199,99 @@ def passed(verdict: Verdict, c: Checks, refuse: bool) -> bool:
     return verdict is Verdict.CORRECT and c.must_include_ok is not False and c.source_ok is not False
 
 
+# --- soru önerisi -----------------------------------------------------------------------------------
+
+SUGGEST_MODEL = "strong"         # takma ad (kural 3)
+SUGGEST_MIN_CHARS = 120          # bundan kısası tek başına soru taşımaz (başlık, tek satır); kısa madde yeter
+
+
+@dataclass(frozen=True)
+class Passage:
+    """Asistanın bağlı koleksiyonlarından bir parça (öneri kaynağı)."""
+    document_id: UUID
+    filename: str
+    heading_path: tuple[str, ...]
+    content: str
+
+    @property
+    def source(self) -> str:
+        """Kaynak alanı: maddenin adı (yoksa dosya adı) — kesin kontrol atıfta bunu arar."""
+        return (self.heading_path[-1] if self.heading_path else self.filename)[:SOURCE_MAX]
+
+
+def spread(passages: list[Passage], count: int) -> list[Passage]:
+    """Önce her dokümandan birer, sonra sırayla: öneriler tek dokümana yığılmasın."""
+    picked: list[Passage] = []
+    seen: set[UUID] = set()
+    for p in passages:
+        if p.document_id not in seen and len(picked) < count:
+            picked.append(p)
+            seen.add(p.document_id)
+    for p in passages:
+        if len(picked) >= count:
+            break
+        if p not in picked:
+            picked.append(p)
+    return picked
+
+
+SUGGEST_SYSTEM = """Bir kurum asistanını değerlendirmek için soru seti hazırlıyorsun. Sana numaralı doküman
+pasajları verilir. Her pasaj için, bir çalışanın günlük dille sorabileceği TEK bir soru yaz:
+- Soru yalnızca o pasajla cevaplanabilmeli; pasajdaki cümleyi kopyalama, kendi kelimelerinle sor.
+- Cevap kısa ve kesin olsun (bir-iki cümle), yalnızca pasajdaki bilgiye dayansın; yorum ekleme.
+- "ifadeler": cevabın olmazsa olmazı olan 1-3 kısa ifade (sayı, süre, oran, ad); her biri pasajda BİREBİR geçmeli.
+- Soru ve cevabı pasajın dilinde yaz.
+Hiçbir pasajı atlama: dizide her pasaj için bir öğe olmalı. Yalnızca şu biçimde JSON dizisiyle cevap ver,
+başka hiçbir şey yazma:
+[{"pasaj": 1, "soru": "...", "cevap": "...", "ifadeler": ["..."]},
+ {"pasaj": 2, "soru": "...", "cevap": "...", "ifadeler": ["..."]}]"""
+
+
+def suggest_prompt(passages: list[Passage]) -> str:
+    parts = []
+    for i, p in enumerate(passages, start=1):
+        where = " › ".join(p.heading_path) or p.filename
+        parts.append(f"[Pasaj {i}] {p.filename} · {where}\n{p.content[:2500]}")
+    n = len(passages)
+    return "\n\n".join(parts) + f"\n\n{n} pasaj var; pasaj 1'den {n}'e her biri için bir soru, toplam {n} öğe yaz."
+
+
+def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) -> list[EvalCase]:
+    """Modelin JSON dizisi → vakalar. Hem pasajda hem önerilen cevapta geçmeyen ifade atılır (yoksa doğru kısa
+    cevap kesin kontrolden düşer), aynı/var olan soru elenir, kaynak
+    pasajdan (modelin yazdığına güvenilmez). Okunamazsa boş liste."""
+    m = re.search(r"\[.*\]", raw, re.S)
+    if not m:
+        return []
+    try:
+        items = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return []
+    seen = {norm(q) for q in existing}
+    out: list[EvalCase] = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            index = int(item.get("pasaj", 0))
+        except (ValueError, TypeError):
+            continue
+        if not 1 <= index <= len(passages):
+            continue
+        passage = passages[index - 1]
+        question = " ".join(str(item.get("soru", "")).split())[:QUESTION_MAX]
+        expected = str(item.get("cevap", "")).strip()[:EXPECTED_MAX]
+        if not question or not expected or norm(question) in seen:
+            continue
+        body, answer = norm(passage.content), norm(expected)
+        terms = tuple(dict.fromkeys(
+            t for t in (" ".join(str(x).split())[:TERM_MAX] for x in item.get("ifadeler") or [] if isinstance(x, str))
+            if t and norm(t) in body and norm(t) in answer))[:3]
+        seen.add(norm(question))
+        out.append(EvalCase(question, expected, terms, passage.source))
+    return out
+
+
 # --- yargıç -----------------------------------------------------------------------------------------
 
 JUDGE_SYSTEM = """Sen bir değerlendirme yargıcısın. Bir kurum asistanının cevabını, kurumun yazdığı beklenen

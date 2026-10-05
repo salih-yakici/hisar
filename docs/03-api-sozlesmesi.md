@@ -289,6 +289,7 @@ Yalnızca owner/admin. Hepsi `/assistants/{id}/eval` altında (ters vekilde yeni
 GET    /assistants/{id}/eval/cases            → [{id, question, expected, must_include[], source, refuse, tag}]
 PUT    /assistants/{id}/eval/cases            {cases: [...]} → set bütünüyle değişir; `id` verilen satır korunur
 POST   /assistants/{id}/eval/cases/import     multipart `file` (.xlsx | .csv, ≤ 2 MB) → okunmuş satırlar; KAYDETMEZ
+POST   /assistants/{id}/eval/suggestions      {existing?: [soru]} → aday sorular (bağlı dokümanlardan); KAYDETMEZ
 GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
                                                  failed, error, created_at, started_at, finished_at}]
 POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}} → 202 koşu (kuyrukta)
@@ -304,6 +305,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
 - İçe aktarma başlıkları (Türkçe/İngilizce): `Soru`, `Beklenen cevap`, `Olmazsa olmaz` (`;` ya da `|` ile),
   `Kaynak`, `Cevabı yok` (evet/x/1), `Etiket`. Yalnızca biçim ve başlık denetlenir; satır kuralları arayüzde
   satırın yanında gösterilir (seçili dilde), kayıtta (`PUT`) sunucu yeniden denetler.
+- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj (≥ 120 karakter,
+  tablo/dipnot hariç), tek `strong` çağrısıyla pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade.
+  Pasajda birebir geçmeyen ifade atılır; sette ya da `existing`'de olan soru elenir; kaynak pasajın madde adı.
+  Harcama ve dakikalık sınır kiracının portal anahtarında.
 - Kurtarma: işçi açılışta ve 5 dakikada bir kuyrukta/çalışır görünen koşuları aynı iş kimliğiyle yeniden
   kuyruğa atar (Redis yeniden başlarsa iş kaybolmaz); çalıştırıcı yazılmış soruları atlar.
 - Koşu: başlatıldığı andaki setin kopyasıyla, arka planda (portal-api içindeki Arq işçisi, `arq:eval`);
@@ -449,6 +454,8 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
+| `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
+| `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |

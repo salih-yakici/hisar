@@ -47,3 +47,28 @@ async def test_cases_runs_results_and_isolation(app_sessions, tenants):
     with pytest.raises(IntegrityError):                                                  # başka kiracının asistanı
         async with tenant_session(app_sessions, globex["tenant"]) as s:
             await PgEvalRepository(s, globex["tenant"]).replace_cases(acme["assistant"], [EvalCase("X?", "y")])
+
+
+async def test_passages_only_ready_long_text_of_given_collections(app_engine, app_sessions, tenants):
+    from sqlalchemy import text as sql
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from .test_search_index import _chunk, _collection
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    cid, did = await _collection(app_engine, acme)
+    other_cid, other_did = await _collection(app_engine, acme)
+    long = "Yıllık izin on dört iş günüdür. " * 12
+    await _chunk(app_engine, acme, cid, did, long, 60, ordinal=1)
+    await _chunk(app_engine, acme, cid, did, "kısa", 61, ordinal=2)
+    await _chunk(app_engine, acme, cid, did, "| A | B |\n" + long, 62, ordinal=3)
+    await _chunk(app_engine, acme, other_cid, other_did, long, 63, ordinal=1)
+    async with tenant_session(app_sessions, acme) as s:
+        repo = PgEvalRepository(s, acme)
+        assert await repo.passages([cid], 250, 10) == []                                  # doküman henüz hazır değil
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        await s.execute(sql("UPDATE documents SET status = 'ready' WHERE tenant_id = :t"), {"t": acme})
+    async with tenant_session(app_sessions, acme) as s:
+        found = await PgEvalRepository(s, acme).passages([cid], 250, 10)
+        assert [p.content for p in found] == [long] and found[0].document_id == did and found[0].filename
+    async with tenant_session(app_sessions, globex) as s:
+        assert await PgEvalRepository(s, globex).passages([cid], 250, 10) == []           # çapraz kiracı

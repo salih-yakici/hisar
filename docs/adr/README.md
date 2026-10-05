@@ -776,7 +776,12 @@ göremiyor.
 **Sınır.** Yerelde tek güçlü model var: aynı model hem cevaplar hem yargılar (kendini kayırma riski) — arayüz
 "önizleme" der. Sunucuda `judge` ayrı modele eşlenebilir; kod değişmez.
 
-**Sonraki adım.** Dokümandan soru önerisi (model aday soru üretir, müşteri onaylar) — boş sayfa sorununu çözer.
+**Soru önerisi (2026-10-05).** Boş sayfa sorununu çözer: asistanın kayıtlı koleksiyonlarından farklı dokümanlara
+yayılmış 5 pasaj (≥ 120 karakter, tablo/dipnot hariç) seçilir, `strong` model her pasaja bir soru + kısa cevap +
+olmazsa olmaz ifadeler yazar. Öneri **kaydedilmez**; kullanıcı seçip düzenleyiciye ekler, gözden geçirip kaydeder.
+Güvenlik ağları: kaynak modelden değil pasajdan gelir; olmazsa olmaz ifade hem pasajda hem önerilen cevapta
+birebir geçmeli (yoksa doğru kısa cevap kesin kontrolden düşer); düzenleyicide zaten olan soru elenir.
+Yerel 14B ölçümü: İK koleksiyonunda 5/5 öneri, 12–40 sn.
 
 **Geri dönüş koşulu.** Eşzamanlı koşu ihtiyacı web sürecini zorlarsa (yanıt süresi alarmı) işçi aynı imajla
 ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir ve Z4 testi güncellenir.

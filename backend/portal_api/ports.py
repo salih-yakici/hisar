@@ -16,7 +16,7 @@ from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.embed import EmbedSession, EmbedSettings
-from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, RunActor, RunStatus
+from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
 from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.search import SearchHit
 from portal_api.domain.usage import DayUsage, Metrics
@@ -312,6 +312,10 @@ class EvalRepository(Protocol):
     async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]: ...
 
     async def active_run(self, assistant_id: UUID) -> EvalRun | None: ...
+
+    async def passages(self, collection_ids: list[UUID], min_chars: int, limit: int) -> list[Passage]:
+        """Bağlı koleksiyonlardan rastgele, yeterince uzun parçalar (tablo ve dipnot hariç; hazır dokümanlar)."""
+        ...
 
     async def active_runs(self) -> list[EvalRun]:
         """Kiracının kuyrukta ya da çalışan bütün koşuları (kurtarıcı için)."""

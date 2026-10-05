@@ -51,6 +51,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),
   eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
+  eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
+  eval_suggestion_failed: k("Soru önerisi üretilemedi. Biraz sonra tekrar dene."),
   unsupported_eval_file: k("Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin."),
   tool_limit_reached: k("Bir asistana en fazla 6 araç verilebilir. Birkaç aracı kaldır."),
   template_not_found: k("Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç."),

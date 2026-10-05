@@ -44,6 +44,10 @@ export const saveCases = ({ assistantId, cases }: { assistantId: string; cases: 
 export const importCases = ({ assistantId, file }: { assistantId: string; file: File }) =>
   apiUpload<EvalCase[]>(`${base(assistantId)}/cases/import`, file)
 
+/** Bağlı dokümanlardan aday sorular; KAYDETMEZ. Yerelde ~30–60 sn (tek model çağrısı). */
+export const suggestCases = ({ assistantId, existing }: { assistantId: string; existing: string[] }) =>
+  api.post<EvalCase[]>(`${base(assistantId)}/suggestions`, { existing })
+
 export const startRun = ({ assistantId, draft }: { assistantId: string; draft: EvalDraft | null }) =>
   api.post<EvalRun>(`${base(assistantId)}/runs`, draft ? { draft } : {})
 

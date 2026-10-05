@@ -76,5 +76,7 @@
   "İstek doğrulanamadı. Sayfayı yenileyip tekrar dene.": "The request could not be verified. Refresh the page and try again.",
   "İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et.": "The request was rejected by the model service. Check the model name and parameters.",
   "İstekte API anahtarı yok. Authorization: Bearer <anahtar> başlığını ekle.": "The request has no API key. Add the Authorization: Bearer <key> header.",
-  "İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür.": "The requested response length exceeds the organization limit. Lower max_tokens."
+  "İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür.": "The requested response length exceeds the organization limit. Lower max_tokens.",
+  "Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla.": "The assistant's collections have no ready documents. Upload documents and connect them to the assistant first.",
+  "Soru önerisi üretilemedi. Biraz sonra tekrar dene.": "Couldn't generate question suggestions. Try again in a moment."
 }
