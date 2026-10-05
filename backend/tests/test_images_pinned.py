@@ -12,7 +12,8 @@ FILES = ["compose.yml", "compose.gpu.yml", "compose.gpu.models.yml"]
 EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
-    "hisar-minio:RELEASE.2025-09-07T16-13-09Z": "kendi derlememiz (infra/minio-image, resmî ikili + özet, ADR-028)",
+    "hisar-mc:RELEASE.2025-08-13T08-35-41Z": "kendi derlememiz (infra/mc-image, resmî ikili + özet, ADR-028)",
+    "hisar-minio:RELEASE.2025-09-07T16-13-09Z": "yalnızca yerel, tek seferlik eski veri geçişi (minio-eski, goc profili)",
     "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",
 }
 IMAGE = re.compile(r"^\s*image:\s*(?:&\S+\s+)?(?!\*)(\S+)", re.M)   # YAML çapası atlanır, takma ad (*) sayılmaz
@@ -32,7 +33,7 @@ def test_external_images_are_pinned_by_version_and_digest(file, image):
     assert not FLOATING.search(image) or "open-webui" in image, f"{file}: {image} — hareketli etiket yerine tam sürüm"
 
 
-@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/minio-image/Dockerfile"])
+@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/mc-image/Dockerfile"])
 def test_dockerfile_bases_use_exact_versions(dockerfile):
     text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8")
     for base in re.findall(r"^FROM\s+(\S+)", text, re.M):

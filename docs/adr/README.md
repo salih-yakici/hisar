@@ -985,9 +985,10 @@ değerlendirilir.
 
 ---
 
-## ADR-028 — MinIO imajı: resmî ikili dosyalardan kendi imajımız; sürümler özetle sabit
+## ADR-028 — Nesne deposu RustFS (MinIO dağıtımı bıraktı); sürümler özetle sabit
 
-**Durum.** Kabul (2026-10-05). SeaweedFS'e geçiş değerlendirmesi pilot müşteriden önce (aşağıda).
+**Durum.** Kabul (2026-10-05). İlk sürümde MinIO resmî ikiliden kendi imajımızla tutuldu; aynı gün **RustFS'e
+geçildi** (aşağıda "Güncelleme").
 
 **Sorun.** MinIO Ekim 2025'te ücretsiz imaj yayınını bıraktı, Şubat 2026'da açık kaynak deposunu arşivledi ve
 **11 Eylül 2026'da `minio/minio` ile `minio/mc`'yi Docker Hub'dan kaldırdı**; `dl.min.io` aynı sürümler için
@@ -1014,3 +1015,22 @@ karşılaştırılır) — Python istemcisi ve Langfuse S3 protokolünü kullan�
 
 **Geri dönüş koşulu.** MinIO'nun ikili dosyaları GitHub'dan da kalkarsa: indirilen doğrulanmış dosyalar özel bir
 depoda saklanır ya da geçiş öne çekilir.
+
+**Güncelleme (2026-10-05): RustFS'e geçiş.** Aday SeaweedFS 4.48 ve RustFS 1.0.1 (ikisi Apache-2.0) bizim
+senaryomuzla, ayrı geçici ortamda ölçüldü:
+
+| | RustFS 1.0.1 | SeaweedFS 4.48 |
+|---|---|---|
+| Kova başına en az yetki (10 senaryo: portal yazar/siler okuyamaz, ingest okur/siler yazamaz, langfuse yalnız kendi kovası) | 10/10 | 7/10 — basit modelde "okumadan yaz", "yazmadan sil" yok; ayrıntılı IAM modunda açık hata (#7724) |
+| Kodumuzun çağrıları (12 MB parçalı yükleme, önek listesi, toplu silme) | ✓ | ✓ |
+| `mc admin` + mevcut politika JSON'ları | değişmeden | yeniden yazılır |
+| Yeniden başlatmada kullanıcı/politika | kalıcı | açık hata (#8331) |
+| Bellek | 132 MB | 197 MB |
+
+Karar: **RustFS** (`rustfs/rustfs:1.0.1@sha256`, servis adı üreticiden bağımsız `objectstore`, veri `objectdata`).
+`mc` istemcisi `infra/mc-image` (resmî ikili + özet) — kurulum (`objectstore-init`) ve yedekleme aynı komutlar.
+Ortam değişkenleri (`MINIO_ROOT_*`, `MINIO_ENDPOINT`) geriye uyum için aynı adla; Python istemcisi standart S3.
+Yerel veri `mc mirror` ile taşındı, her nesnenin SHA-256'sı karşılaştırıldı (fark 0); E2E 31/31, yedek ve geri
+yükleme denemesi, Langfuse olay yüklemesi doğrulandı. Risk: 1.0 Eylül 2026'da çıktı (üç haftalık) — digest sabit,
+günlük doğrulanmış yedek; yükseltme bilinçli ve ölçümle. Varsayılan yönetici parolası (`rustfsadmin`) devreye
+giremez: compose `MINIO_ROOT_*` boşsa açılmaz.

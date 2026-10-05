@@ -49,7 +49,7 @@ CREATE TABLE documents (
   collection_id uuid NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
   filename      text NOT NULL,
   mime_type     text NOT NULL,
-  object_key    text NOT NULL,          -- MinIO anahtarı
+  object_key    text NOT NULL,          -- nesne deposu (S3) anahtarı
   version       int  NOT NULL DEFAULT 1,
   status        text NOT NULL DEFAULT 'pending',  -- pending|processing|ready|failed
   error         text,
@@ -87,7 +87,7 @@ CREATE TABLE chunks (
 | `documents` | `size_bytes bigint`, `sha256 text`, `uploaded_by uuid`, `attempts int`, `processing_started_at`, `updated_at`; `UNIQUE (tenant_id, collection_id, filename)`; `UNIQUE (tenant_id, id)`; FK `(tenant_id, collection_id) → collections(tenant_id, id)` | sürüm = aynı ad; değişmemiş içerik tespiti; süpürücü (takılı `processing`) |
 | `chunks` | FK `(tenant_id, document_id) → documents(tenant_id, id)`, `(tenant_id, collection_id) → collections(tenant_id, id)` | **çapraz kiracı bağı veritabanında imkânsız**: FK denetimi RLS'i atlar; tek sütunlu FK başka kiracının koleksiyonunu kabul ederdi |
 
-MinIO nesne anahtarı: `t/<tenant_id>/c/<collection_id>/d/<document_id>/v<version>` (dosya adı
+Nesne deposu anahtarı: `t/<tenant_id>/c/<collection_id>/d/<document_id>/v<version>` (dosya adı
 anahtarda yok — kullanıcı girdisi yol olmasın).
 
 **Göç 0009:** `tenant_ids()` (SECURITY DEFINER, yalnızca kimlik döner) — süpürücü kiracı
@@ -412,7 +412,7 @@ değişmezlik garantisi yoktur. Müşteriye gösterilecek denetim izi burada tut
 Müşteri doküman silerse:
 1. `chunks` ve `documents` satırları aynı işlemde **hemen** silinir (indeksten çıkar)
 2. `audit_log`'a silme kaydı düşer (aynı işlem)
-3. MinIO nesneleri (tüm sürümler, `t/<t>/c/<c>/d/<d>/` öneki) işlem sonrası silinir;
+3. Nesne deposundaki nesneler (tüm sürümler, `t/<t>/c/<c>/d/<d>/` öneki) işlem sonrası silinir;
    başarısız olursa **süpürücü** (ingest-worker'da periyodik iş) DB'de karşılığı olmayan
    önekleri toplar. İşlenmekte olan dokümanın işi, satır yoksa sessizce biter.
 

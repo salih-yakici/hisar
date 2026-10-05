@@ -33,7 +33,7 @@ infra/
 
 | Profil | İçerik | Ne zaman |
 |---|---|---|
-| (varsayılan) | postgres, redis (ACL), minio (+ minio-init), litellm, keycloak | Her zaman |
+| (varsayılan) | postgres, redis (ACL), objectstore (RustFS, + objectstore-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
 | `app` | traefik, portal, portal-api, agent-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
@@ -126,7 +126,7 @@ make nuke      # clean + yerel imajları sil
 ```
 
 `make clean` geri alınamaz. Önce `make backup` çalıştır, `make backup-verify` ile geri yüklenebildiğini gör
-(docs/08 › Yedekleme: Postgres + MinIO, şifreleme, zamanlama, canlıya geri yükleme adımları).
+(docs/08 › Yedekleme: Postgres + nesne deposu, şifreleme, zamanlama, canlıya geri yükleme adımları).
 
 ## Postgres rolleri (ADR-010, security Z5)
 
@@ -147,9 +147,9 @@ Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlana
 `make db-service-roles` (idempotent, sahipliği devreder, veri kaybı yok);
 temiz kurulumda `postgres/init/02-service-roles.sh` otomatik.
 
-## MinIO kullanıcıları (security Z7)
+## Nesne deposu kullanıcıları (security Z7) — RustFS, MinIO arayüzüyle uyumlu (ADR-028)
 
-Root kimliği (`MINIO_ROOT_*`) yalnızca `minio-init` ve bakım içindir. Servisler
+Root kimliği (`MINIO_ROOT_*`) yalnızca `objectstore-init` ve bakım içindir. Servisler
 bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/`:
 
 | Kullanıcı | Bucket | Politika |
@@ -158,7 +158,7 @@ bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/
 | `portal-docs` | `documents` | `documents-portal-policy.json` — yaz/sil (okuyamaz) |
 | `ingest` | `documents` | `documents-ingest-policy.json` — oku/sil (yazamaz) |
 
-`minio-init` idempotent: kullanıcı/politika yeniden çalıştırmada güncellenir.
+`objectstore-init` (`mc admin`) idempotent: kullanıcı/politika yeniden çalıştırmada güncellenir.
 
 ## Redis kullanıcıları (security Z6)
 
@@ -207,7 +207,7 @@ erken başlatır.
 | Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
-| `minio/minio` / `minio/mc` çekilemiyor | Docker Hub'dan kaldırıldı (2026-09): MinIO `infra/minio-image`'dan derlenir (resmî ikili + özet, ADR-028); `make up` derler |
+| `minio/minio` / `minio/mc` çekilemiyor | MinIO 2026-09'da Docker Hub'dan kalktı: depo RustFS (`objectstore`), `mc` `infra/mc-image`'dan derlenir (resmî ikili + özet, ADR-028) |
 | Keycloak teması görünmüyor | Realm'de `loginTheme`/`emailTheme` = hisar değil: `make kc-portal`; tema `keycloak/themes/hisar` (ADR-027) |
 | Keycloak realm değişikliği uygulanmadı | İçe aktarma `IGNORE_EXISTING`: realm varsa dosya okunmaz. Yerelde realm'i sil + yeniden başlat; sunucuda yönetim API'si |
 | Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |

@@ -22,7 +22,7 @@ Portal / Open WebUI / Müşteri uygulaması
           ↓
 RAG servisi   |   Ajan servisi
           ↓
-vLLM modelleri | Postgres + pgvector | MinIO
+vLLM modelleri | Postgres + pgvector | RustFS (S3)
 ```
 
 Detay: `docs/01-mimari.md`
@@ -37,7 +37,7 @@ Detay: `docs/01-mimari.md`
 | Ajan çalışma zamanı | LangGraph | MIT, çok kiracılı ticari kullanıma açık |
 | AI izleme | Langfuse (self-hosted) | Cloud sürümü ASLA — veri yurt dışına çıkar |
 | Metrik, log, alarm | Prometheus + Loki + Alloy + Alertmanager + Grafana (self-hosted) | Tek ekran, alarmlar kod olarak; SaaS ASLA (ADR-016) |
-| Nesne deposu | MinIO | Ham dosya ve sürümler |
+| Nesne deposu | RustFS (S3 uyumlu, Apache-2.0) | Ham dosya ve sürümler; MinIO 2026'da dağıtımı bıraktı (ADR-028) |
 | Backend | Python 3.12 + FastAPI | |
 | Frontend | React + TypeScript + Vite | |
 | İş kuyruğu | Redis + Arq | Redis zaten Langfuse ile geliyor |

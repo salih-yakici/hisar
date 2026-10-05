@@ -66,7 +66,7 @@ Parçalama stratejisi veya gömme modeli değişince set yeniden koşulur.
 Doküman güncellenince: eski parçalar `is_active = false` → yeni sürüm indekslenir
 → eski parçalar temizlenir. Arama daima `is_active` filtreler.
 
-Silme: parçalar HEMEN silinir, MinIO nesnesi silinir, denetim kaydı düşer.
+Silme: parçalar HEMEN silinir, nesne deposundaki nesne silinir, denetim kaydı düşer.
 KVKK silme talebinde "indeksten de silindi" diyebilmelisin.
 
 ## Yapma

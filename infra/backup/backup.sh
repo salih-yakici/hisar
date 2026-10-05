@@ -37,8 +37,8 @@ done
 
 log "minio: tüm kovalar"
 # MinIO imajında awk/sed/grep/find yok: kova adı kabuk ifadesiyle (satır sonundaki "ad/")
-$COMPOSE --profile ops run --rm --no-deps --user "$(id -u):$(id -g)" backup-minio \
-  "set -e; mc alias set l http://minio:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null
+$COMPOSE --profile ops run --rm --no-deps --user "$(id -u):$(id -g)" backup-objectstore \
+  "set -e; mc alias set l http://objectstore:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null
    mc ls l > /tmp/kovalar
    while read -r satir; do
      b=\${satir##* }; b=\${b%/}

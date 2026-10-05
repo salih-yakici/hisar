@@ -67,7 +67,7 @@ realm'e konteyner adresleri `make kc-portal` ile eklenir (idempotent).
 | Langfuse | http://localhost:3000 — giriş: `.env` içindeki `LANGFUSE_ADMIN_EMAIL` / `LANGFUSE_ADMIN_PASSWORD` |
 | Grafana | http://localhost:3001 — giriş Keycloak ile, yalnızca `platform-operator` rolü (`make kc-operator email=…`) |
 | Prometheus / Alertmanager | http://localhost:9090 / http://localhost:9093 — alarm e-postaları Mailpit'e düşer |
-| MinIO konsolu | http://localhost:9001 |
+| Nesne deposu (RustFS) S3 | http://localhost:9000 (konsol varsayılan kapalı: `OBJECTSTORE_CONSOLE=true`) |
 | Keycloak | http://localhost:8180 — yönetici: `.env` `KC_BOOTSTRAP_ADMIN_*` (master realm), uygulama realm'i `hisar` |
 | Mailpit (yalnızca yerel) | http://localhost:8025 — doğrulama ve davet e-postaları |
 | Open WebUI | http://localhost:8080 |

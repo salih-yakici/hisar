@@ -22,7 +22,7 @@
 | Bileşen | Kullanım |
 |---|---|
 | PostgreSQL + pgvector | Kiracı, kullanıcı, doküman, parça, vektör, denetim |
-| MinIO | Ham dosyalar, sürümler |
+| RustFS (S3, servis adı `objectstore`) | Ham dosyalar, sürümler (ADR-028) |
 | Redis | İş kuyruğu, kısa süreli önbellek |
 
 ### Model katmanı
@@ -80,7 +80,7 @@ Müşteri uygulaması → LiteLLM (anahtar doğrula, kota) → vLLM → yanıt
 
 ### Doküman yükleme
 ```
-Portal → portal-api → MinIO (ham dosya) + iş kaydı
+Portal → portal-api → nesne deposu (ham dosya) + iş kaydı
       → Redis kuyruk → ingest-worker
           → ayrıştır → parçala → gömme → pgvector
       → durum: hazır

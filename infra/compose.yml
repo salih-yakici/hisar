@@ -19,7 +19,7 @@ x-langfuse-env: &langfuse-env
   REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD}@redis-langfuse:6379
   LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
-  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://objectstore:9000
   # Yalnızca langfuse bucket'ı (security Z7); MinIO root kimliği Langfuse'ta YOK
   LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_KEY}
@@ -103,28 +103,41 @@ services:
       test: ["CMD", "redis-cli", "--no-auth-warning", "--user", "health", "--pass", "x", "ping"]
       interval: 10s
 
-  minio:
+  # S3 uyumlu nesne deposu (ADR-028): RustFS — Apache-2.0, MinIO arayüzüyle uyumlu (mc admin, IAM politikaları;
+  # en az yetki matrisi ölçüldü). Yönetici kimliği .env'deki MINIO_ROOT_* adlarıyla (geriye uyum); boşsa açılmaz.
+  objectstore:
     <<: *restart
-    image: &minio-image hisar-minio:RELEASE.2025-09-07T16-13-09Z
-    build: &minio-build ./minio-image   # MinIO Docker Hub'dan kaldırıldı: resmî ikili, özetle doğrulanmış (ADR-028)
-    command: server /data --console-address ":9001"
+    image: rustfs/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+    environment:
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER gerekli}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD gerekli}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_CONSOLE_ENABLE: ${OBJECTSTORE_CONSOLE:-false}   # yönetim arayüzü varsayılan kapalı
+      RUSTFS_OBS_LOG_DIRECTORY: ""                            # günlük dosyaya değil stdout'a (Loki)
+    volumes: [objectdata:/data]
+    ports: ["127.0.0.1:9000:9000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 15s
+
+  # Yalnızca yerel, tek seferlik: eski MinIO verisi (miniodata) → objectstore kopyası için (make objectstore-migrate)
+  minio-eski:
+    profiles: ["goc"]
+    image: hisar-minio:RELEASE.2025-09-07T16-13-09Z   # yerelde var; sunucuda eski veri yok
+    command: server /data
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes: [miniodata:/data]
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 15s
 
   # ---------- Yedekleme (docs/08 › Yedekleme): yalnızca make backup / backup-verify çağırır (ops profili) ----------
-  # MinIO kovalarını dosya olarak infra/backups/<zaman>/minio altına kopyalar; çağıranın kullanıcısıyla yazar
-  backup-minio:
+  # Nesne deposunun kovalarını dosya olarak infra/backups/<zaman>/minio altına kopyalar; çağıranın kullanıcısıyla yazar
+  backup-objectstore:
     profiles: ["ops"]
-    image: *minio-image   # minio ile aynı imaj (mc içinde)
-    build: *minio-build
+    image: &mc-image hisar-mc:RELEASE.2025-08-13T08-35-41Z
+    build: &mc-build ./mc-image   # mc: resmî ikili, özetle doğrulanmış (ADR-028)
     depends_on:
-      minio: {condition: service_healthy}
+      objectstore: {condition: service_healthy}
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
@@ -144,11 +157,11 @@ services:
     tmpfs: [/var/lib/postgresql/data]
 
   # Tek seferlik, idempotent: bucket'lar + servis başına kısıtlı kullanıcı (security Z7), sonra çıkar
-  minio-init:
-    image: *minio-image   # mc içinde geliyor (ADR-028)
-    build: *minio-build
+  objectstore-init:
+    image: *mc-image
+    build: *mc-build
     depends_on:
-      minio: {condition: service_healthy}
+      objectstore: {condition: service_healthy}
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
@@ -161,7 +174,7 @@ services:
     entrypoint: >
       /bin/sh -c "
       set -e;
-      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
+      mc alias set local http://objectstore:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
       mc mb -p local/$$MINIO_BUCKET local/langfuse;
       mc admin user add local langfuse $$LANGFUSE_S3_SECRET_KEY;
       mc admin policy create local langfuse-only /policies/langfuse-policy.json;
@@ -333,7 +346,7 @@ services:
       postgres: {condition: service_healthy}
       clickhouse: {condition: service_healthy}
       redis-langfuse: {condition: service_healthy}
-      minio-init: {condition: service_completed_successfully}
+      objectstore-init: {condition: service_completed_successfully}
     environment:
       <<: *langfuse-env
       NODE_OPTIONS: --max-old-space-size=${LANGFUSE_WORKER_HEAP_MB:-512}   # Node yığını sınırı (yerelde bellek)
@@ -402,7 +415,7 @@ services:
       METRICS_PORT: "9464"          # /metrics ana uygulamada yok (3. tur Z1, ikinci hat)
       EXPOSE_API_DOCS: "false"
       # Doküman kovası: yalnızca yaz/sil (Z7 kalıbı); okumak ingest-worker'ın işi
-      MINIO_ENDPOINT: minio:9000
+      MINIO_ENDPOINT: objectstore:9000
       MINIO_ACCESS_KEY: portal-docs
       MINIO_SECRET_KEY: ${MINIO_PORTAL_DOCS_SECRET}
       MINIO_BUCKET: ${MINIO_BUCKET}
@@ -501,7 +514,7 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
-      MINIO_ENDPOINT: minio:9000
+      MINIO_ENDPOINT: objectstore:9000
       MINIO_ACCESS_KEY: ingest
       MINIO_SECRET_KEY: ${MINIO_INGEST_SECRET}
       MINIO_BUCKET: ${MINIO_BUCKET}
@@ -514,7 +527,7 @@ services:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
-      minio-init: {condition: service_completed_successfully}
+      objectstore-init: {condition: service_completed_successfully}
     healthcheck:
       # Arq'ın kendi denetimi: işçinin Redis'teki sağlık anahtarı taze mi
       test: ["CMD", "arq", "--check", "ingest_worker.main.WorkerSettings"]
@@ -742,7 +755,8 @@ volumes:
   pgdata:
   redisdata:
   langfuseredisdata:
-  miniodata:
+  objectdata:
+  miniodata:          # eski MinIO verisi: geçiş doğrulandıktan sonra silinir (docs/08 › Nesne deposu geçişi)
   chdata:
   promdata:
   grafanadata:

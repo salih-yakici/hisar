@@ -69,7 +69,7 @@ Göç dağıtımdan ÖNCE koşar ve geriye uyumlu olmalı.
 
 ## Yedekleme
 
-Postgres (`pg_dump` + WAL), MinIO, yapılandırma (git).
+Postgres (rol + DB başına `pg_dump`), nesne deposu (RustFS, `mc mirror`), yapılandırma (git); `make backup-verify`.
 **Model ağırlıkları YEDEKLENMEZ** — yeniden indirilebilir, terabaytlarca yer kaplar.
 Bunu yedekleme ekibine açıkça söyle.
 

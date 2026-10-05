@@ -98,7 +98,7 @@ Kritik noktalar:
 ## Sanal sunucu yığını
 
 Tek `docker-compose.yml`: traefik, portal-api, rag-service, agent-service,
-ingest-worker, litellm, keycloak, postgres, redis, minio, langfuse (+ langfuse-worker, clickhouse), open-webui,
+ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfuse (+ langfuse-worker, clickhouse), open-webui,
 izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
 GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
 
@@ -335,7 +335,7 @@ Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 | Ne | Nasıl | Sıklık |
 |---|---|---|
 | PostgreSQL (hisar, keycloak, litellm, langfuse, owui_demo) | Roller (`pg_dumpall --globals-only`) + her veritabanı ayrı `pg_dump -Fc` | Günlük (cron) |
-| MinIO (tüm kovalar) | `mc mirror` → dosya; kaynaktaki nesne sayısı = kopya sayısı, tutmazsa yedek başarısız | Günlük |
+| Nesne deposu — RustFS (tüm kovalar) | `mc mirror` → dosya; kaynaktaki nesne sayısı = kopya sayısı, tutmazsa yedek başarısız | Günlük |
 | Manifest + `SHA256SUMS` | Göç sürümü, ana tablo satır sayıları, nesne sayıları; her dosyanın özeti | Her yedekte |
 | Yapılandırma, kod | Git (GitHub, özel depo) | Her değişiklikte |
 | Model ağırlıkları | **YEDEKLENMEZ** | Yeniden indirilebilir |
@@ -376,8 +376,8 @@ for db in hisar keycloak litellm langfuse; do             # manifest.txt › ver
   docker compose exec -T postgres psql -U hisar -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)"
   docker compose exec -T postgres pg_restore -U hisar --create --exit-on-error -d postgres < backups/$Z/postgres/$db.dump
 done
-docker compose --profile ops run --rm backup-minio \
-  "mc alias set l http://minio:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD && mc mirror --overwrite /backups/$Z/minio/documents l/documents"
+docker compose --profile ops run --rm backup-objectstore \
+  "mc alias set l http://objectstore:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD && mc mirror --overwrite /backups/$Z/minio/documents l/documents"
 make up && make test-live && make gpu-check
 ```
 Yeni sunucuda: aynı `.env` ile `make init && make up` (roller init betikleriyle oluşur), sonra yukarıdaki
@@ -387,3 +387,13 @@ döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postg
 
 Her dağıtım önceki imaj etiketiyle geri alınabilir olmalı. Göç geri alınamıyorsa
 ileri uyumlu yaz (eski kod yeni şemayla çalışabilsin).
+
+## Nesne deposu geçişi: MinIO → RustFS (ADR-028, 2026-10-05)
+
+Yalnızca eski MinIO verisi olan ortamlarda (yerel geliştirme); sunucu sıfırdan RustFS ile kurulur. Yapılan:
+yazan servisler durduruldu, eski veri `minio-eski` (profil `goc`, `miniodata`) ile açıldı, `mc mirror` ile
+`objectstore`'a kopyalandı, **her nesnenin SHA-256 özeti iki tarafta karşılaştırıldı** (documents 19/19,
+langfuse 2858/2858, fark 0), servisler `objectstore:9000`'a bağlandı. Doğrulandıktan sonra eski veri silinir:
+```bash
+docker volume rm hisar_miniodata      # geri dönüş gerekmeyeceği kesinleşince
+```
