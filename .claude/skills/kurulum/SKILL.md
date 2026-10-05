@@ -207,7 +207,7 @@ erken başlatır.
 | Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
-| `minio/mc` çekilemiyor | İmaj artık yayınlanmıyor; `mc` `minio/minio` imajının içinde |
+| `minio/minio` / `minio/mc` çekilemiyor | Docker Hub'dan kaldırıldı (2026-09): MinIO `infra/minio-image`'dan derlenir (resmî ikili + özet, ADR-028); `make up` derler |
 | Keycloak teması görünmüyor | Realm'de `loginTheme`/`emailTheme` = hisar değil: `make kc-portal`; tema `keycloak/themes/hisar` (ADR-027) |
 | Keycloak realm değişikliği uygulanmadı | İçe aktarma `IGNORE_EXISTING`: realm varsa dosya okunmaz. Yerelde realm'i sil + yeniden başlat; sunucuda yönetim API'si |
 | Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |

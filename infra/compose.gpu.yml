@@ -20,7 +20,7 @@ name: hisar-gpu
 
 services:
   node-exporter:
-    image: prom/node-exporter:v1.10.2
+    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
     restart: unless-stopped
     ports: ["${HOST_IP}:9100:9100"]
     command: ["--path.rootfs=/host"]
@@ -43,7 +43,7 @@ services:
 
   # vLLM ve makine logları → uygulama sunucusundaki Loki (observability/alloy/gpu.alloy)
   alloy:
-    image: grafana/alloy:v1.20.1
+    image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
     restart: unless-stopped
     command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     environment:

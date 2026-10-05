@@ -6,10 +6,10 @@ COMPOSE := docker compose --env-file .env -f compose.yml
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
 
-init: ## .env oluştur ve imajları çek
+init: ## .env oluştur, imajları çek (kendi derlediklerimiz hariç: make up derler)
 	@test -f .env || cp .env.example .env
 	@echo ">> .env hazır. Sırları DEĞİŞTİR, sonra 'make up'."
-	$(COMPOSE) pull
+	$(COMPOSE) pull --ignore-buildable
 
 up: ## Çekirdek servisler (postgres, redis, minio, litellm)
 	$(COMPOSE) up -d

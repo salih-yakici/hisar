@@ -41,7 +41,7 @@ services:
   # ---------- çekirdek ----------
   postgres:
     <<: *restart
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -72,7 +72,7 @@ services:
   # pexpire/setex/info/dbsize: süreç içindeki değerlendirme işçisi (Arq, ADR-024); anahtarlar yine yalnızca arq:*.
   redis:
     <<: *restart
-    image: redis:7-alpine
+    image: redis:7.4.9-alpine@sha256:286bd4264adb303147270bb2d735352497e950f7b73b2ca42364d63d7daf61ee
     environment:
       REDIS_PORTAL_PASSWORD: ${REDIS_PORTAL_PASSWORD}
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
@@ -105,7 +105,8 @@ services:
 
   minio:
     <<: *restart
-    image: minio/minio:latest
+    image: &minio-image hisar-minio:RELEASE.2025-09-07T16-13-09Z
+    build: &minio-build ./minio-image   # MinIO Docker Hub'dan kaldırıldı: resmî ikili, özetle doğrulanmış (ADR-028)
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -120,7 +121,8 @@ services:
   # MinIO kovalarını dosya olarak infra/backups/<zaman>/minio altına kopyalar; çağıranın kullanıcısıyla yazar
   backup-minio:
     profiles: ["ops"]
-    image: minio/minio:latest   # minio ile aynı imaj (mc içinde); sürüm sabitleme 1.9 (1. tur Ö13)
+    image: *minio-image   # minio ile aynı imaj (mc içinde)
+    build: *minio-build
     depends_on:
       minio: {condition: service_healthy}
     environment:
@@ -134,7 +136,7 @@ services:
   # Geri yükleme denemesi: canlı veritabanına dokunmadan, bellekte geçici Postgres (port yok, veri diske yazılmaz)
   restore-test-db:
     profiles: ["ops"]
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${RESTORE_TEST_PASSWORD:-yalnizca-gecici}
@@ -143,7 +145,8 @@ services:
 
   # Tek seferlik, idempotent: bucket'lar + servis başına kısıtlı kullanıcı (security Z7), sonra çıkar
   minio-init:
-    image: minio/minio:latest   # mc içinde geliyor; ayrı minio/mc imajı artık yayınlanmıyor
+    image: *minio-image   # mc içinde geliyor (ADR-028)
+    build: *minio-build
     depends_on:
       minio: {condition: service_healthy}
     environment:
@@ -173,7 +176,7 @@ services:
 
   litellm:
     <<: *restart
-    image: ghcr.io/berriai/litellm:main-stable
+    image: ghcr.io/berriai/litellm:v1.103.2@sha256:f63fb81b831b170ec16851e23c36ac5bf52ef106b271406429524a2ed730bbfd
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -208,7 +211,7 @@ services:
   # ağ düzeyinde reddedilir (DNS hilesi dahil). Önbellek yok, yalnızca istek satırı loglanır.
   mcp-egress:
     <<: *restart
-    image: ubuntu/squid:6.6-24.04_edge
+    image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
     volumes:
       - ./mcp-egress/squid.conf:/etc/squid/squid.conf:ro
     networks:
@@ -224,7 +227,7 @@ services:
   mcp-demo:
     <<: *restart
     profiles: [dev]
-    image: python:3.12-slim
+    image: python:3.12.15-slim@sha256:dddfd7e07f9d15aeeca61529320492139d21cac7f0070c00609243e51e4e0016
     command: ["python", "-u", "/srv/server.py"]
     volumes:
       - ./mcp-demo/server.py:/srv/server.py:ro
@@ -236,7 +239,7 @@ services:
   # Kimlik (ADR-013). Yerelde start-dev; sunucuda `start --optimized` + ters proxy (08-dagitim)
   keycloak:
     <<: *restart
-    image: quay.io/keycloak/keycloak:26.4
+    image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
     command: ["start-dev", "--import-realm"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -283,7 +286,7 @@ services:
   mailpit:
     <<: *restart
     profiles: [dev]
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.31.3@sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]   # arayüz, SMTP (host'taki portal-api)
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
@@ -293,7 +296,7 @@ services:
   clickhouse:
     <<: *restart
     profiles: [observability]
-    image: clickhouse/clickhouse-server:24-alpine
+    image: clickhouse/clickhouse-server:24.10.2.80-alpine@sha256:82499fdb60e5bfaefb1e8f06f00a8857d61643fd6081c3f476ab6c7ff6d78766
     environment:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: clickhouse
@@ -313,7 +316,7 @@ services:
   redis-langfuse:
     <<: *restart
     profiles: [observability]
-    image: redis:7-alpine
+    image: redis:7.4.9-alpine@sha256:286bd4264adb303147270bb2d735352497e950f7b73b2ca42364d63d7daf61ee
     environment:
       LANGFUSE_REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${LANGFUSE_REDIS_PASSWORD}\""]
@@ -325,7 +328,7 @@ services:
   langfuse-worker:
     <<: *restart
     profiles: [observability]
-    image: langfuse/langfuse-worker:3
+    image: langfuse/langfuse-worker:3.225.11@sha256:8a28c946bb5401eef488153fa294db5a79bd99dd5c90db8e4d39559374c9ebd3
     depends_on: &langfuse-deps
       postgres: {condition: service_healthy}
       clickhouse: {condition: service_healthy}
@@ -339,7 +342,7 @@ services:
   langfuse:
     <<: *restart
     profiles: [observability]
-    image: langfuse/langfuse:3
+    image: langfuse/langfuse:3.225.11@sha256:a343f64e035eb01aeea358703a0428945d909d01e19452509a5a830862dda878
     depends_on: *langfuse-deps
     environment:
       <<: *langfuse-env
@@ -357,7 +360,7 @@ services:
   traefik:
     <<: *restart
     profiles: [app]
-    image: traefik:v3.7.13
+    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
     command: ["--configFile=/etc/traefik/traefik.yml"]
     environment:
       PORTAL_HOST: ${PORTAL_HOST:-portal.localhost}
@@ -536,7 +539,7 @@ services:
   prometheus:
     <<: *restart
     profiles: [monitoring]
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
     environment:
       HISAR_ENV: ${HISAR_ENV:-local}         # external_labels.env
     command:
@@ -558,7 +561,7 @@ services:
   loki:
     <<: *restart
     profiles: [monitoring]
-    image: grafana/loki:3.7.8
+    image: grafana/loki:3.7.8@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
@@ -575,7 +578,7 @@ services:
   alloy:
     <<: *restart
     profiles: [monitoring]
-    image: grafana/alloy:v1.20.1
+    image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
@@ -600,7 +603,7 @@ services:
   alertmanager:
     <<: *restart
     profiles: [monitoring]
-    image: prom/alertmanager:v0.34.1
+    image: prom/alertmanager:v0.34.1@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     environment:
@@ -628,7 +631,7 @@ services:
   grafana:
     <<: *restart
     profiles: [monitoring]
-    image: grafana/grafana:13.2.3
+    image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     depends_on: [prometheus, loki]
@@ -679,7 +682,7 @@ services:
   postgres-exporter:
     <<: *restart
     profiles: [monitoring]
-    image: prometheuscommunity/postgres-exporter:v0.20.1
+    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     networks: [default, metrics]
     depends_on:
       postgres: {condition: service_healthy}
@@ -695,7 +698,7 @@ services:
   redis-exporter:
     <<: *restart
     profiles: [monitoring]
-    image: oliver006/redis_exporter:v1.93.0
+    image: oliver006/redis_exporter:v1.93.0@sha256:6ca518a72f30f7f576ef92963de1b91d3c3f5fd3aeac949f878bfda183587820
     networks: [default, metrics]
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -707,7 +710,7 @@ services:
   open-webui:
     <<: *restart
     profiles: [demo]
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui:main@sha256:42fc9cb8be6746a95ad1b6f1b41b009621f8af05f99db2e9c7927a6ff92069a4
     depends_on: [litellm]
     environment:
       OPENAI_API_BASE_URL: http://litellm:4000/v1

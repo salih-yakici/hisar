@@ -982,3 +982,35 @@ temayla geçti; davet e-postası Mailpit'te.
 **Geri dönüş koşulu.** Keycloak sürüm yükseltmesinde `keycloak.v2` sınıf adları değişirse tema CSS'i güncellenir
 (şablon kopyalamadığımız için kırılma görünümle sınırlı). Sayfa düzeni de özelleşmeli olursa Keycloakify yeniden
 değerlendirilir.
+
+---
+
+## ADR-028 — MinIO imajı: resmî ikili dosyalardan kendi imajımız; sürümler özetle sabit
+
+**Durum.** Kabul (2026-10-05). SeaweedFS'e geçiş değerlendirmesi pilot müşteriden önce (aşağıda).
+
+**Sorun.** MinIO Ekim 2025'te ücretsiz imaj yayınını bıraktı, Şubat 2026'da açık kaynak deposunu arşivledi ve
+**11 Eylül 2026'da `minio/minio` ile `minio/mc`'yi Docker Hub'dan kaldırdı**; `dl.min.io` aynı sürümler için
+410 dönüyor, `quay.io/minio` anonim çekmeye kapalı (doğrulandı). Yereldeki imaj çalışıyordu ama yalnızca arm64'tü
+ve içerik özeti registry'den çekilemiyordu: uygulama sunucusundaki ilk `make up` MinIO'yu çekemeyip dururdu.
+
+**Karar.**
+1. **`infra/minio-image`**: aynı sürüm (`RELEASE.2025-09-07T16-13-09Z`, `mc` `RELEASE.2025-08-13T08-35-41Z`) MinIO'nun
+   GitHub sürüm sayfasındaki resmî ikili dosyalarından; amd64 ve arm64 dosyaları MinIO'nun minisign anahtarıyla
+   (`RWTx5Zr1…`, minio/kes-docs'ta yayımlı) doğrulandı, SHA-256 özetleri Dockerfile'da — tutmazsa derleme durur.
+   Taban resmî imajla aynı (UBI 9 micro, özetle sabit), giriş betiği aynı davranış. arm64 ikilileri çalışan
+   konteynerdekilerle bayt bayt aynı. Sunucu imajı kendi mimarisinde derler (`make up`); imaj deposu gerekmez.
+   `minio`, `minio-init`, `backup-minio` aynı imaj. `make init` kendi derlediklerimizi çekmeye çalışmaz.
+2. **Tüm dış imajlar `ad:tam-sürüm@sha256:…`** (1. tur Ö13): hareketli etiketler (`latest`, `main-stable`, `pg16`,
+   `7-alpine`) çalışan sürümün tam etiketine çevrildi; özetler **çalışan** içerikten (sessiz yükseltme yok —
+   ClickHouse, Redis, Python etiketleri sonradan yeniden basılmış, çalışan özet seçildi). `tests/test_images_pinned.py`
+   sabitlenmemiş imajı CI'da reddeder; istisnalar gerekçeli liste (kendi derlemelerimiz, GPU'ya bağlı dcgm).
+
+**Risk.** Son ücretsiz MinIO sürümü yamalanmıyor (kaynaklarda yamasız yüksek önemde bir açık bildiriliyor).
+Hafifletme: MinIO dışarı açık değil (portlar 127.0.0.1 / iç ağ), yalnızca servis kullanıcıları kova başına
+kısıtlı. **Geçiş:** pilot müşteriden önce Apache-2.0 bir S3 deposu (aday SeaweedFS; Garage, RustFS
+karşılaştırılır) — Python istemcisi ve Langfuse S3 protokolünü kullanır, değişecek olan kullanıcı/izin kurulumu
+(`mc admin`), yedekleme (`mc mirror`) ve imaj.
+
+**Geri dönüş koşulu.** MinIO'nun ikili dosyaları GitHub'dan da kalkarsa: indirilen doğrulanmış dosyalar özel bir
+depoda saklanır ya da geçiş öne çekilir.

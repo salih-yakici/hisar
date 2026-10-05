@@ -3,7 +3,7 @@
 # Bellek payı toplamı: 0.91
 services:
   vllm-qwen3-8-27b:
-    image: vllm/vllm-openai:v0.30.0
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
     ulimits:
@@ -53,7 +53,7 @@ services:
       timeout: 5s
       start_period: 600s
   vllm-bge-m3:
-    image: vllm/vllm-openai:v0.30.0
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
     ulimits:
@@ -96,7 +96,7 @@ services:
       timeout: 5s
       start_period: 600s
   vllm-qwen3-reranker-0-6b:
-    image: vllm/vllm-openai:v0.30.0
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
     ulimits:
@@ -141,7 +141,7 @@ services:
       timeout: 5s
       start_period: 600s
   vllm-qwen3guard-8b:
-    image: vllm/vllm-openai:v0.30.0
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
     ulimits:
