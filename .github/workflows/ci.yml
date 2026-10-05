@@ -1,0 +1,79 @@
+# Her push ve PR'da: backend testleri (geçici Postgres, testcontainers), ön yüz denetimleri, altyapı yapılandırması.
+# Canlı yığın testleri (make test-live) ve E2E burada KOŞMAZ: Ollama + tam yığın ister; uygulama sunucusunda gece.
+# Eylemler commit SHA'sıyla sabitli (tedarik zinciri); yükseltirken etiketi yorumda güncelle.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend testleri
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      # Mimari, OpenAPI anlık görüntüsü, ters vekil izin listesi, models.toml üretilmiş dosyalar dahil;
+      # canlı testler pyproject'te hariç (-m 'not live')
+      - run: uv run --frozen pytest -q
+
+  frontend:
+    name: Ön yüz denetimleri
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: API tipleri openapi.json ile aynı
+        run: |
+          npx -y openapi-typescript@7.13.0 src/lib/openapi.json -o src/lib/api-types.gen.ts
+          git diff --exit-code -- src/lib/api-types.gen.ts
+      - run: npx tsc -b --noEmit
+      - run: npm run lint
+      - run: npx prettier --check src e2e
+      - run: npx vitest run
+
+  infra:
+    name: Altyapı yapılandırması
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compose dosyaları örnek ortamla geçerli (make init → make up kırılmasın)
+        run: |
+          docker compose --env-file .env.example -f compose.yml --profile '*' config -q
+          DCGM_EXPORTER_TAG=ci docker compose --env-file .env.gpu.example -f compose.gpu.yml -f compose.gpu.models.yml config -q
+      - name: Alarm kuralları (promtool, ADR-016)
+        run: |
+          run="docker compose --env-file .env.example -f compose.yml --profile monitoring run --rm --no-deps --entrypoint promtool prometheus"
+          $run check rules /etc/prometheus/rules/services.yml /etc/prometheus/rules/infrastructure.yml /etc/prometheus/rules/gpu.yml
+          $run test rules /etc/prometheus/tests/rules_test.yml
