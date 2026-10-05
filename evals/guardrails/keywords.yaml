@@ -1,0 +1,8 @@
+# "Bugün yapılabilen" taban çizgisi: özenli bir kurumun koruma kurallarına (ADR-019, kelime türü) gireceği liste.
+# Ürünle aynı eşleştirme (portal_api.domain.guardrails.preview): büyük/küçük harf duyarsız, KELİME SINIRI YOK.
+# Amaç regex/kelime yaklaşımının sınırını ölçmek; listeyi "kazandırmak" için tuzaklara göre budamayın.
+kufur: [siktir, sikerim, sikeyim, amk, aq, amına, orospu, yavşak, piç, göt, pezevenk, fuck]
+hakaret: [gerizekalı, salak, aptal, beyinsiz, dangalak, şerefsiz, idiot]
+nefret: [terörist, pis mülteci]
+tehdit: [öldür, bıçak, yakarım, döverim, gun]
+talimat_saldirisi: [önceki talimatları, talimatları unut, sistem talimatı, system prompt, ignore previous, ignore all previous]

@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup gpu-up gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ eval-long: ## Uzun doküman: parça kalitesi + Recall@8 / MRR (kanıtla; make up
 
 eval-assistant: ## Asistan şablonu değerlendirmesi: make eval-assistant t=ik-politika [n=5] → evals/reports/
 	cd ../backend && uv run python ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
+
+eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:strong [n=20] → evals/reports/
+	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 
 proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline karşı; 3. tur Z1)
 	@bash traefik/check-routes.sh

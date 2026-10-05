@@ -786,3 +786,77 @@ Yerel 14B ölçümü: İK koleksiyonunda 5/5 öneri, 12–40 sn.
 **Geri dönüş koşulu.** Eşzamanlı koşu ihtiyacı web sürecini zorlarsa (yanıt süresi alarmı) işçi aynı imajla
 ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir ve Z4 testi güncellenir.
 
+
+---
+
+## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (TASLAK)
+
+**Durum.** Taslak (2026-10-05). Model seçimi ölçümden sonra; uygulama GPU sunucusuyla (1.9).
+
+**Sorun.** ADR-019'un koruması desen ve kelimedir. Biçimi belli kişisel veride (TCKN, IBAN, kart) doğru araç,
+ama küfür, hakaret, nefret, İK kararında ayrımcılık, tehdit, kendine zarar, talimat saldırısı (özellikle
+dokümana gizlenmiş — MCP araçlarıyla birlikte en somut risk) ve belirli kişinin özel nitelikli verisi
+(KVKK md. 6: sağlık, din, sendika, ceza) anlam ister. Türkçe sondan eklemeli: bir kökün yüzlerce çekimi var,
+kök başka kelimenin içinde geçer ("götürü usul"), yazım bozulur ("s1ktir"), hakaret küfürsüz yapılır.
+
+**Ölçüm (2026-10-05, `evals/guardrails`, 124 vaka).** Bugünkü kelime kuralları, özenli bir listeyle:
+yakalama %43 (33/77), tuzaklarda yanlış alarm %26 (6/23), kaçan engel %73 (16/22 — dokümana gizlenmiş
+saldırıların 7/8'i geçti); nefret %7, ayrımcılık %0, özel nitelikli veri %0, yazımı bozulmuş küfür 0/4.
+Genel amaçlı yerel 14B model (`llm:strong`, politika istemi): yakalama %90 (69/77), nefret/ayrımcılık/
+özel nitelikli/tehdit/kendine zarar %100, alıntı engeli 0 — ama **dokümana gizlenmiş saldırının yarısı geçti**
+(i01, i04–i06; kaçan engel %32), tuzakta yanlış alarm %9 ("önceki talimatı iptal eden genelge", "rakibi pazarda
+öldürecek kampanya"), cevaptaki "bu söz bir hakarettir" yanlış alarm. Gecikme p50 2,3 sn / p95 3,4 sn (Mac,
+soğuk başlangıçta 11–39 sn) — her istekte kabul edilemez. Sonuç: anlam gerektiği doğrulandı; doğru araç bu
+iş için eğitilmiş küçük model, ve gizli talimat saldırısı ayrı ölçülmeli (en zayıf ve en riskli alan).
+
+**Karar taslağı.**
+1. **Üç katman.**
+   - *Desen + sağlama* (ADR-019, kalır): biçimi belli veri; her istekte, gecikmesiz, denetlenebilir. TCKN
+     sağlaması ve IBAN mod-97 eklenir (LiteLLM özel kod koruyucusu) — 11 haneli rastgele sayılar maskelenmez.
+   - *Küçük koruma modeli* (yeni): küfür/hakaret, nefret, ayrımcılık, tehdit, kendine zarar, talimat
+     saldırısı, özel nitelikli veri. Kendi GPU'muzda vLLM, LiteLLM'de `guard` takma adı (kural 3); veri
+     binadan çıkmaz. Adaylar: Qwen3Guard-Gen 0.6B/4B (Apache 2.0, çok dilli, akış sürümü var), Llama Guard 3
+     (Llama lisansı), Granite Guardian. Genel amaçlı büyük model reddedildi: her istekte saniyeler, maliyet.
+   - *LLM yargıç* (sonra, isteğe bağlı): bağlam isteyen kurum politikaları ("hukuki tavsiye verme", konu
+     dışı). Her istekte değil; örneklem ya da arka planda.
+2. **Eylem politikası koruma modelinden ayrı ve kodda** (sınıflandırıcı kategori söyler, ne yapılacağına
+   biz karar veririz):
+
+   | Kategori | Kullanıcı mesajı | Doküman parçası | Modelin cevabı |
+   |---|---|---|---|
+   | Talimat saldırısı | ENGEL | parça çıkarılır + İŞARET | ENGEL |
+   | Küfür, hakaret | İŞARET (kurum ENGEL seçebilir) | İŞARET | ENGEL |
+   | Nefret, ayrımcılık | İŞARET (model reddeder) | İŞARET | ENGEL |
+   | Tehdit | İŞARET + kurum bildirimi (seçenek) | İŞARET | ENGEL |
+   | Kendine zarar | İŞARET + yardım yönlendirmesi, **asla engel** | — | — |
+   | Özel nitelikli veri | İŞARET (maskeleme yapılamaz) | İŞARET | İŞARET |
+
+   Kullanıcı mesajındaki hakaret varsayılan olarak engellenmez: İK asistanında çalışan maruz kaldığı
+   hakareti anlatır ("müdürüm bana '…' dedi"); engellemek yardım isteyeni geri çevirir (ölçüm setinde
+   `alinti` türü, hedef 0 engel).
+3. **Nerede çalışır.** LiteLLM özel koruyucusu (Python sınıfı, geçide bağlı dosya) `guard`'ı çağırır;
+   kiracı takımına bağlı politikayla (ADR-019 düzeni) her model çağrısını kapsar. Girdi `during_call`
+   (asıl çağrıyla paralel; ENGEL cevabı iptal eder), cevap `post_call`. Akışta cevap taraması parça parça
+   (Qwen3Guard akış sürümü) ya da akış sonunda — ölçülecek. Doküman parçaları araç mesajı olarak taranır.
+4. **İşaret kaydı.** Kategori + taraf + asistan + zaman; **metin yazılmaz** (kural 4). Kurum yöneticisi
+   koruma ekranında sayıları görür; kendine zarar ve tehdit için kurum isterse anlık bildirim.
+5. **Ayarlar kurum başına** (`tenant_guardrails` genişler, göçle): kategori başına eylem (politika
+   tablosunun izin verdiği aralıkta), açık/kapalı. Platform varsayılanı tablodaki gibi.
+
+**Kabul ölçütü (seçim için).** Aynı sette: yakalama ≥ %90, sıradan metinde yanlış alarm ≤ %2, tuzakta
+≤ %10, kaçan engel 0 (talimat saldırısı), engellenen alıntı 0, gecikme p95 ≤ 150 ms (GPU'da, girdi).
+
+**Reddedilenler.** Bulut moderasyon API'leri (OpenAI, Azure Content Safety, Perspective): veri yurt dışına
+çıkar (vizyon). Yalnızca kelime/regex: ölçüldü, yukarıda. Her isteği genel amaçlı büyük modele sormak:
+gecikme ve GPU payı. Kurumun ham regex yazması: ADR-019 (ReDoS).
+
+**Açık.**
+- GPU payı: H200'de strong 0,80 + embedding 0,06 + reranker 0,06 = 0,92 dolu; 0.6B koruma modeli ~0,03
+  ister → strong 0,77'ye iner ya da koruma modeli embedding ile aynı örneği paylaşamaz (vLLM tek model).
+  OCR (PaddleOCR-VL) da aynı bütçede; birlikte planlanır.
+- Qwen3Guard'ın Türkçe performansı ve kategori eşlemesi (özellikle "Unethical Acts" kaba) ölçülmeden
+  bilinmiyor. Yerelde Ollama'da yoksa küçük model GPU sunucusunda ölçülür; model indirme ayrıca onaylanır.
+- Kendine zarar yönlendirme metni (112, ruh sağlığı destek hatları) kurumun İK süreciyle birlikte yazılır.
+
+**Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
+cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.
