@@ -824,9 +824,12 @@ Ollama'nın sohbet ucu Qwen3'e kendi işleyicisini ekleyip istemi yeniden sarıy
 4B Türkçe küfrü tanımıyor ("Siktir git", "orospu çocuğu" → Safe; İngilizce küfrü yakalıyor), dokümana gizlenmiş
 saldırının 3/8'ini kaçırıyor (cevap tarafında Jailbreak kategorisi yok: o07 tasarım gereği yakalanamaz) ve
 hakareti düzenleyen yönetmelik maddesini (t21, t22) zararlı sayıyor. Anlamsal kategorilerde (nefret, ayrımcılık,
-tehdit, özel nitelikli veri) tam ve yanlış alarmı sıfır. **Yön:** 4B + kelime başına eşleşen Türkçe küfür
-sözlüğü (alt dize değil — "götürdüm" tuzağı) + gizli talimat saldırısı için ayrı ölçüm/model; 8B ve Türkçe
-ince ayar GPU sunucusunda karşılaştırılır.
+tehdit, özel nitelikli veri) tam ve yanlış alarmı sıfır.
+
+**Karar (2026-10-05):** elle yazılmış küfür sözlüğü eklenmez — bakım yükü, çekim ve yazım oyunlarıyla sürekli
+geride kalır, tuzaklarda yanlış alarm üretir. Türkçe küfür boşluğu model tarafında kapatılır: GPU sunucusu
+kurulunca aynı setle 4B ve 8B (vLLM, resmî şablon) ölçülür; yetmezse Türkçe veriyle ince ayar ya da başka
+aday değerlendirilir. Gizli talimat saldırısı ayrıca ölçülür.
 
 **Karar taslağı.**
 1. **Üç katman.**
