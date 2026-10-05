@@ -32,6 +32,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // Doküman işleme sebepleri (documents.error, docs/03) — "işlenemedi" yetmez (docs/10)
   scanned_pdf: k("Taranmış PDF: dosyada metin katmanı yok. Metin içeren bir PDF yükle (OCR yakında)."),
   encrypted_document: k("Dosya parolalı veya şifreli. Parolasını kaldırıp tekrar yükle."),
+  archive_too_large: k("Dosya açıldığında çok büyük (sıkıştırılmış içerik sınırı aşıyor). Dosyayı bölüp tekrar yükle."),
   empty_document: k("Dosyada okunabilir metin bulunamadı."),
   parse_failed: k("Dosya okunamadı; bozuk olabilir. Dosyayı yeniden kaydedip tekrar yükle."),
   chunk_limit_reached: k("Kurumunun doküman kapasitesi doldu. Eski dokümanları sil veya destekle iletişime geç."),

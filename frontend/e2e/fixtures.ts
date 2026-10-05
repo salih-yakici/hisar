@@ -1,5 +1,5 @@
 /** E2E test dosyaları. Taranmış PDF: yalnızca resim, metin katmanı yok (backend testleriyle aynı yapı). */
-import { deflateSync } from "node:zlib"
+import { crc32, deflateRawSync, deflateSync } from "node:zlib"
 
 function pdf(objects: Buffer[]): Buffer {
   const parts: Buffer[] = [Buffer.from("%PDF-1.4\n")]
@@ -39,4 +39,47 @@ export function scannedPdfBytes(): Buffer {
       "/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode "
     ),
   ])
+}
+
+/** Zip bombası (güvenlik incelemesi 2026-10): ~300 KB docx, açılınca 300 MB. Sunucu açmadan reddetmeli. */
+export function zipBombDocx(): Buffer {
+  const entries = [
+    { name: "[Content_Types].xml", data: Buffer.from("<Types/>") },
+    { name: "word/document.xml", data: Buffer.alloc(300 * 1024 * 1024, 48) },
+  ]
+  const locals: Buffer[] = []
+  const centrals: Buffer[] = []
+  let offset = 0
+  for (const { name, data } of entries) {
+    const packed = deflateRawSync(data)
+    const fname = Buffer.from(name)
+    const fields = (h: Buffer, at: number) => {
+      h.writeUInt16LE(8, at) // deflate
+      h.writeUInt32LE(crc32(data), at + 6)
+      h.writeUInt32LE(packed.length, at + 10)
+      h.writeUInt32LE(data.length, at + 14)
+      h.writeUInt16LE(fname.length, at + 18)
+    }
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    fields(local, 8)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    fields(central, 10)
+    central.writeUInt32LE(offset, 42)
+    locals.push(local, fname, packed)
+    centrals.push(central, fname)
+    offset += 30 + fname.length + packed.length
+  }
+  const dir = Buffer.concat(centrals)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(entries.length, 8)
+  end.writeUInt16LE(entries.length, 10)
+  end.writeUInt32LE(dir.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, dir, end])
 }

@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
-import { scannedPdfBytes } from "./fixtures.ts"
+import { scannedPdfBytes, zipBombDocx } from "./fixtures.ts"
 
 const TXT =
   "MADDE 7 Yıllık İzin\nÇalışan bir yıllık kıdemden sonra on dört gün izin kullanır.\n\n" +
@@ -36,6 +36,13 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   await expect(row("tarama.pdf")).toContainText("Taranmış PDF", { timeout: 60_000 })
   await expectNoHorizontalScroll(page)
   await snap(page, info, "40-koleksiyon-detay")
+
+  // Zip bombası: sunucu açmadan reddeder (413 archive_too_large), liste değişmez
+  const bomb = zipBombDocx()
+  expect(bomb.length).toBeLessThan(1024 * 1024)
+  await input.setInputFiles([{ name: "bomba.docx", mimeType: "application/octet-stream", buffer: bomb }])
+  await expect(page.getByText("Dosya açıldığında çok büyük", { exact: false })).toBeVisible()
+  await expect(page.locator("li, tr").filter({ hasText: "bomba.docx" }).filter({ hasText: "Hazır" })).toHaveCount(0)
 
   // Aynı ad → yeni sürüm
   await input.setInputFiles([

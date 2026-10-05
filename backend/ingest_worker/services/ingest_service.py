@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
+from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.documents.types import detect
 from hisar_core.limits import Limit
 from ingest_worker.domain.blocks import ParseError
@@ -85,12 +86,16 @@ class IngestService:
         doc_type = detect(doc.filename, io.BytesIO(data))
         if doc_type is None:
             raise ParseError("parse_failed", "tür doğrulanamadı")
+        limits = await self._limits.effective(tenant_id)
+        try:
+            check_archive(data, bounds_from(limits))                     # zip bombası: açmadan önce
+        except ArchiveTooLarge as exc:
+            raise ParseError("archive_too_large", exc.detail) from None
         parsed = await asyncio.to_thread(parse, doc_type, data)        # CPU işi: döngüyü kilitlemesin
         chunks = chunk(parsed.blocks)
         if not chunks:
             raise ParseError("empty_document")
 
-        limits = await self._limits.effective(tenant_id)
         async with self._scope(tenant_id) as jobs:
             existing = await jobs.active_chunk_count(exclude_document=doc.id)
         if existing + len(chunks) > limits[Limit.CHUNKS_PER_TENANT]:

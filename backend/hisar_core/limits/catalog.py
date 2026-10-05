@@ -16,6 +16,8 @@ class Limit(StrEnum):
     INGEST_PAUSE_QUEUE_DEPTH = "ingest_pause_queue_depth"
     LOGIN_PER_MINUTE_PER_IP = "login_per_minute_per_ip"
     SIGNUP_PER_HOUR_PER_IP = "signup_per_hour_per_ip"
+    ARCHIVE_MAX_UNPACKED_BYTES = "archive_max_unpacked_bytes"
+    ARCHIVE_MAX_MEMBERS = "archive_max_members"
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -51,6 +53,8 @@ _GLOBAL = {
     Limit.INGEST_PAUSE_QUEUE_DEPTH,
     Limit.LOGIN_PER_MINUTE_PER_IP,
     Limit.SIGNUP_PER_HOUR_PER_IP,
+    Limit.ARCHIVE_MAX_UNPACKED_BYTES,
+    Limit.ARCHIVE_MAX_MEMBERS,
 }
 
 

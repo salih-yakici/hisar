@@ -204,6 +204,7 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 |---|---|
 | `scanned_pdf` | PDF'te metin katmanı yok (taranmış); OCR henüz yok (ADR-017) |
 | `encrypted_document` | Parolalı / şifreli dosya |
+| `archive_too_large` | docx/xlsx/pptx açılmış boyutu ya da üye sayısı sınırı aşıyor (zip bombası; yüklemede 413 ile de döner) |
 | `empty_document` | Ayrıştırma sonrası metin yok |
 | `parse_failed` | Dosya bozuk veya biçim okunamadı |
 | `chunk_limit_reached` | Kiracının `chunks_per_tenant` sınırı doluyor |

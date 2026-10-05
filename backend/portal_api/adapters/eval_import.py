@@ -13,6 +13,7 @@ import re
 import unicodedata
 import zipfile
 
+from hisar_core.documents.archive import ArchiveBounds, ArchiveTooLarge, check_archive
 from hisar_core.errors import AppError
 from portal_api.domain.evaluation import EvalCase
 
@@ -37,9 +38,16 @@ _LOOKUP = {_key(alias): field for field, aliases in _COLUMNS.items() for alias i
 
 
 class SpreadsheetCaseImporter:
+    def __init__(self, bounds: ArchiveBounds) -> None:
+        self._bounds = bounds
+
     def parse(self, filename: str, data: bytes) -> list[EvalCase]:
         name = filename.lower()
         if name.endswith(".xlsx"):
+            try:
+                check_archive(data, self._bounds)                  # zip bombası: openpyxl açmadan önce
+            except ArchiveTooLarge as exc:
+                raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
             rows = _xlsx_rows(data)
         elif name.endswith((".csv", ".txt")):
             rows = _csv_rows(data)

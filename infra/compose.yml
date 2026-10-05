@@ -393,6 +393,7 @@ services:
   portal-api:
     <<: *restart
     profiles: [app]
+    mem_limit: ${PORTAL_API_MEM_LIMIT:-1g}     # tek istek/iş taşarsa yalnızca kendisi düşer (güvenlik 2026-10)
     build: {context: ../backend}
     image: hisar-backend:local
     environment:
@@ -444,6 +445,7 @@ services:
   agent-service:
     <<: *restart
     profiles: [app]
+    mem_limit: ${AGENT_SERVICE_MEM_LIMIT:-1g}
     image: hisar-backend:local
     command: ["uvicorn", "agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
     environment:
@@ -478,6 +480,7 @@ services:
   rag-service:
     <<: *restart
     profiles: [app]
+    mem_limit: ${RAG_SERVICE_MEM_LIMIT:-512m}
     image: hisar-backend:local
     command: ["uvicorn", "rag_service.main:app", "--host", "0.0.0.0", "--port", "8200"]
     environment:
@@ -506,6 +509,7 @@ services:
   ingest-worker:
     <<: *restart
     profiles: [app]
+    mem_limit: ${INGEST_WORKER_MEM_LIMIT:-2g}
     image: hisar-backend:local
     command: ["arq", "ingest_worker.main.WorkerSettings"]
     environment:

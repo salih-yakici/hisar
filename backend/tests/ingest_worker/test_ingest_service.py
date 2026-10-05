@@ -96,7 +96,8 @@ class FakeLimits:
         self.chunks = chunks
 
     async def effective(self, tenant_id):
-        return {Limit.CHUNKS_PER_TENANT: self.chunks}
+        return {Limit.CHUNKS_PER_TENANT: self.chunks, Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20,
+                Limit.ARCHIVE_MAX_MEMBERS: 100}
 
 
 def _svc(jobs, store, embedder=None, gauge=None, limits=None, batch=32):
@@ -122,6 +123,21 @@ async def test_scanned_pdf_fails_with_reason():
     doc = jobs.add(filename="tarama.pdf")
     assert await _svc(jobs, store).process(T, doc, 1) is Outcome.FAILED
     assert jobs.failed == [(doc, "scanned_pdf")]
+
+
+async def test_zip_bomb_fails_before_parsing():
+    """Yüklemede atlatılsa da (eski kayıt, sınır düşürüldü) işçi açmadan reddeder."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", b"0" * (2 << 20))
+    jobs, store = FakeJobs(), FakeStore({"k/v1": buf.getvalue()})
+    doc = jobs.add(filename="bomba.docx")
+    assert await _svc(jobs, store).process(T, doc, 1) is Outcome.FAILED
+    assert jobs.failed == [(doc, "archive_too_large")]
 
 
 async def test_chunk_limit():

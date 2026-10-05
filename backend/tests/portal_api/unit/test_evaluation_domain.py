@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from hisar_core.documents.archive import ArchiveBounds
 from hisar_core.errors import AppError
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
 from portal_api.domain.evaluation import (
@@ -73,12 +74,14 @@ def test_refuse_cases():
 def test_parse_judgement(raw, expected):
     assert parse_judgement(raw) == expected
 
+BOUNDS = ArchiveBounds(max_unpacked_bytes=1 << 20, max_members=100)
+
 
 def test_import_csv_and_xlsx():
     csv = ("Soru;Beklenen cevap;Olmazsa olmaz;Kaynak;Cevabı yok;Etiket\n"
            "Yıllık izin kaç gün?;14 gün;14;izin.pdf;;izin\n"
            "Doğum izni?;;;;evet;\n").encode("utf-8-sig")
-    cases = SpreadsheetCaseImporter().parse("set.csv", csv)
+    cases = SpreadsheetCaseImporter(BOUNDS).parse("set.csv", csv)
     assert cases[0] == EvalCase("Yıllık izin kaç gün?", "14 gün", ("14",), "izin.pdf", False, "izin")
     assert cases[1].refuse and cases[1].expected == ""
 
@@ -88,13 +91,13 @@ def test_import_csv_and_xlsx():
     wb.active.append(["Kıdem tazminatı?", "Yıl başına 30 gün", "30 gün; yıl"])
     buf = io.BytesIO()
     wb.save(buf)
-    cases = SpreadsheetCaseImporter().parse("Set.XLSX", buf.getvalue())
+    cases = SpreadsheetCaseImporter(BOUNDS).parse("Set.XLSX", buf.getvalue())
     assert cases == [EvalCase("Kıdem tazminatı?", "Yıl başına 30 gün", ("30 gün", "yıl"))]
 
     for name, data, code in [("x.pdf", b"%PDF", "unsupported_eval_file"), ("x.xlsx", b"bozuk", "unsupported_eval_file"),
                              ("x.csv", b"baslik;yok\n1;2\n", "validation_error")]:
         with pytest.raises(AppError) as e:
-            SpreadsheetCaseImporter().parse(name, data)
+            SpreadsheetCaseImporter(BOUNDS).parse(name, data)
         assert e.value.code == code
 
 
@@ -121,3 +124,16 @@ def test_parse_suggestions_grounds_terms_and_dedups():
     assert out == [EvalCase("Evlenince kaç gün izin var?", "Üç gün.", ("üç gün",), "Madde 5 — Mazeret")]
     assert parse_suggestions("anlamadım", [p1], []) == [] and parse_suggestions("[bozuk", [p1], []) == []
     assert "[Pasaj 1] izin.pdf · İzin › Madde 5 — Mazeret" in suggest_prompt([p1])
+
+
+def test_import_rejects_zip_bomb_before_opening():
+    """Güvenlik incelemesi 2026-10: 1,5 MB xlsx portal-api'de 3,7 GB açıyordu. Sınır açmadan önce uygulanır."""
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("xl/worksheets/sheet1.xml", b"0" * (2 << 20))     # 2 MB > 1 MB sınır, sıkışınca ~2 KB
+    with pytest.raises(AppError) as e:
+        SpreadsheetCaseImporter(BOUNDS).parse("bomba.xlsx", buf.getvalue())
+    assert e.value.code == "archive_too_large" and e.value.status == 413

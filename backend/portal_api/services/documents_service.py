@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
+from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.documents.keys import document_prefix, object_key
 from hisar_core.documents.types import MIME, detect
 from hisar_core.errors import AppError
@@ -88,6 +89,7 @@ class DocumentsService:
             limits = await uow.effective_limits()
             if size > limits[Limit.DOCUMENT_MAX_BYTES]:
                 raise AppError("document_too_large", 413, f"Dosya en fazla {limits[Limit.DOCUMENT_MAX_BYTES]} bayt")
+            _check_archive(file, limits)
             existing = await uow.documents.get_by_filename(collection_id, filename)
             if existing is not None and existing.sha256 == digest:
                 return UploadResult(existing, replaced=False, unchanged=True)
@@ -178,3 +180,14 @@ class DocumentsService:
 
 def _user_id(actor: Principal) -> UUID | None:
     return None    # Principal kullanıcı kimliği taşımıyor (2. tur Y11, 1.3 sonu); yükleyen audit'te subject ile
+
+
+def _check_archive(file: BinaryIO, limits) -> None:
+    """Zip bombası (docx/xlsx/pptx): yalnızca merkez dizin okunur; işçi aynı denetimi tekrar yapar."""
+    file.seek(0)
+    try:
+        check_archive(file, bounds_from(limits))
+    except ArchiveTooLarge as exc:
+        raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
+    finally:
+        file.seek(0)

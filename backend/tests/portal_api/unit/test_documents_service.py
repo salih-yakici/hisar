@@ -142,3 +142,17 @@ async def test_cross_tenant_upload_and_delete_are_404(svc, world, acme, col):
     with pytest.raises(AppError) as e:
         await svc.delete(_as(other), d.id)
     assert e.value.code == "not_found" and d.id in world.documents
+
+
+async def test_zip_bomb_is_rejected_at_upload(svc, acme, col):
+    """Güvenlik incelemesi 2026-10: 1,5 MB docx işçide 4 GB açıyordu. Merkez dizinden, açmadan reddedilir."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", b"0" * (2 << 20))          # sınır testte 1 MB
+    with pytest.raises(AppError) as e:
+        await _up(svc, acme, col, name="bomba.docx", data=buf.getvalue())
+    assert (e.value.code, e.value.status) == ("archive_too_large", 413)

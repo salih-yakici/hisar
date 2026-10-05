@@ -2,6 +2,7 @@
 from fastapi import Depends, Request
 from minio import Minio
 
+from hisar_core.documents.archive import bounds_from
 from hisar_core.models import ModelCatalog, catalog
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
@@ -251,9 +252,11 @@ def get_eval_queue(request: Request) -> EvalQueue:
     return ArqEvalQueue(request.app.state.arq)
 
 
-def get_evaluation_service(scope: TenantScope = Depends(get_scope), queue: EvalQueue = Depends(get_eval_queue),
+def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
+                           queue: EvalQueue = Depends(get_eval_queue),
                            chat: ChatService = Depends(get_chat_service)) -> EvaluationService:
-    return EvaluationService(scope, queue, SpreadsheetCaseImporter(), chat, get_portal_settings().eval_suggest_batch)
+    importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
+    return EvaluationService(scope, queue, importer, chat, get_portal_settings().eval_suggest_batch)
 
 
 def build_eval_runner(state) -> EvalRunner:

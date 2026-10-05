@@ -39,6 +39,7 @@
   "Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "File storage is unreachable right now. Try again in a few minutes.",
   "Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin.": "The file couldn't be read. Upload Excel (.xlsx) or CSV; you can download and use the template.",
   "Dosya okunamadı; bozuk olabilir. Dosyayı yeniden kaydedip tekrar yükle.": "The file could not be read; it may be corrupted. Save it again and re-upload.",
+  "Dosya açıldığında çok büyük (sıkıştırılmış içerik sınırı aşıyor). Dosyayı bölüp tekrar yükle.": "The file is too large once unpacked (its compressed content exceeds the limit). Split the file and upload again.",
   "Dosya parolalı veya şifreli. Parolasını kaldırıp tekrar yükle.": "The file is password-protected or encrypted. Remove the password and upload again.",
   "Dosya çok büyük. Sınırın altındaki bir dosya yükle.": "The file is too large. Upload a file below the limit.",
   "Dosyada okunabilir metin bulunamadı.": "No readable text was found in the file.",

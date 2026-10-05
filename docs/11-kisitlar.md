@@ -33,6 +33,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `documents_per_collection` | tenant | 500 | portal-api yükleme | 1.3 |
 | `document_max_bytes` | tenant | 52 428 800 (50 MB) | portal-api yükleme | 1.3 |
 | `chunks_per_tenant` | tenant | 200 000 | ingest-worker | 1.3 |
+| `archive_max_unpacked_bytes` | global | 268 435 456 (256 MB) | portal-api yükleme + Excel içe aktarma, ingest-worker (açmadan, `archive_too_large`) | **güvenlik 2026-10 — uygulanıyor** |
+| `archive_max_members` | global | 10 000 | aynı yerler | **güvenlik 2026-10 — uygulanıyor** |
 | `concurrent_ingest_jobs` | global | 1 | Arq `max_jobs` | 1.3 |
 | `embed_batch_size` | global | 32 | ingest-worker | 1.3 |
 | `embed_batch_pause_ms` | global | 200 | ingest-worker | 1.3 |
