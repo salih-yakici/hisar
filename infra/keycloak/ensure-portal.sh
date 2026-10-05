@@ -24,4 +24,8 @@ fi
   -s "redirectUris=[$REDIRECTS]" \
   -s "attributes.\"post.logout.redirect.uris\"=$POST_LOGOUT" \
   -s 'attributes."backchannel.logout.url"=http://portal-api:8100/auth/backchannel-logout'
-echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api"
+# Oturum süreleri portal-api ile hizalı (PortalSettings.session_idle_s / session_max_s, docs/03 › Oturum).
+# realm-hisar.json yalnızca ilk kurulumda içe alınır; var olan realm burada güncellenir.
+"$K" update realms/hisar "${C[@]}" \
+  -s "ssoSessionIdleTimeout=${KC_SSO_IDLE_S:-86400}" -s "ssoSessionMaxLifespan=${KC_SSO_MAX_S:-86400}"
+echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"

@@ -21,8 +21,8 @@
   "defaultLocale": "tr",
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "accessTokenLifespan": 300,
-  "ssoSessionIdleTimeout": 1800,
-  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeout": 86400,
+  "ssoSessionMaxLifespan": 86400,
   "smtpServer": {
     "host": "${KC_SMTP_HOST:mailpit}",
     "port": "${KC_SMTP_PORT:1025}",

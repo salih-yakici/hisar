@@ -71,9 +71,10 @@ class PortalSettings(CoreSettings):
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     portal_api_url: str = "http://localhost:8100"
-    # Keycloak ile hizalı (realm: ssoSessionIdleTimeout 1800, ssoSessionMaxLifespan 36000) — Z2
-    session_idle_s: int = 1800
-    session_max_s: int = 36000
+    # Keycloak ile hizalı (realm: ssoSessionIdleTimeout / ssoSessionMaxLifespan 86400) — Z2; 1 gün (karar
+    # 2026-10-05: 30 dk boşta düşmesi kullanımı bozuyordu). Değişirse realm de değişir (make kc-portal).
+    session_idle_s: int = 86400
+    session_max_s: int = 86400
     login_state_ttl_s: int = 600
     session_cookie_secure: bool = False   # sunucuda true (TLS arkasında)
 
