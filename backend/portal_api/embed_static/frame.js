@@ -40,6 +40,53 @@
     })
   }
 
+  /* Akışlı sohbet (SSE, ADR-022): delta metni balona eklenir, step durum satırını günceller.
+   * Akış başlamadan gelen hata normal HTTP yanıtıdır (api ile aynı biçim). */
+  function stream(path, body, onEvent) {
+    return fetch(path, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      credentials: "omit",
+    }).then(function (r) {
+      if (!r.ok || !r.body) {
+        return r.json().catch(function () { return {} }).then(function (data) {
+          var e = new Error((data.error && data.error.code) || "error")
+          e.code = (data.error && data.error.code) || "error"
+          throw e
+        })
+      }
+      var reader = r.body.getReader()
+      var decoder = new TextDecoder()
+      var buffer = ""
+      var done = null
+      function pump() {
+        return reader.read().then(function (chunk) {
+          buffer += decoder.decode(chunk.value || new Uint8Array(), { stream: !chunk.done })
+          var blocks = buffer.split("\n\n")
+          buffer = chunk.done ? "" : blocks.pop()
+          blocks.forEach(function (block) {
+            if (block.indexOf("data: ") !== 0) return
+            var event = JSON.parse(block.slice(6))
+            if (event.type === "error") {
+              var e = new Error(event.code)
+              e.code = event.code
+              throw e
+            }
+            if (event.type === "done") done = event
+            else onEvent(event)
+          })
+          if (chunk.done) {
+            if (!done) { var e = new Error("error"); e.code = "error"; throw e }
+            return done
+          }
+          return pump()
+        })
+      }
+      return pump()
+    })
+  }
+
   function originAllowed(origin) {
     return origins.some(function (o) {
       if (o.indexOf("://*.") === -1) return o === origin
@@ -64,8 +111,9 @@
       .filter(Boolean).join(" · ")
   }
 
-  function answer(data) {
-    var el = bubble("bot", data.answer)
+  function answer(data, el) {
+    if (el) el.textContent = data.answer
+    else el = bubble("bot", data.answer)
     var cited = {}
     ;(data.answer.match(/\[(\d+)\]/g) || []).forEach(function (m) { cited[m.slice(1, -1)] = true })
     var used = (data.sources || []).filter(function (s) { return cited[String(s.n)] })
@@ -80,6 +128,13 @@
       })
       el.appendChild(ol)
     }
+  }
+
+  var STEPS = {
+    search_documents: "Dokümanlarda arıyor…",
+    get_document: "Dokümanı okuyor…",
+    list_documents: "Doküman listesine bakıyor…",
+    calculate: "Hesaplıyor…",
   }
 
   var MESSAGES = {
@@ -98,12 +153,27 @@
     typing.textContent = "Asistan yazıyor…"
     log.appendChild(typing)
     log.scrollTop = log.scrollHeight
-    api("/embed/v1/chat", { messages: turns.slice(-20) }).then(function (data) {
+    var live = null
+    stream("/embed/v1/chat/stream", { messages: turns.slice(-20) }, function (event) {
+      if (event.type === "step") {
+        typing.textContent = STEPS[event.tool] || "Araç kullanıyor…"
+      } else if (event.type === "delta") {
+        if (!live) {
+          typing.remove()
+          live = bubble("bot", "")
+          live.setAttribute("aria-busy", "true")
+        }
+        live.textContent += event.text
+        log.scrollTop = log.scrollHeight
+      }
+    }).then(function (data) {
       typing.remove()
+      if (live) live.removeAttribute("aria-busy")
       turns.push({ role: "assistant", content: data.answer })
-      answer(data)
+      answer(data, live)
     }).catch(function (e) {
       typing.remove()
+      if (live) live.remove()
       if (e.code === "embed_session_invalid" && window.parent !== window) {
         setStatus("Oturum yenileniyor…")
         pendingRetry = setTimeout(function () {

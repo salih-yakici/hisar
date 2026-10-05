@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from portal_api.domain.collection import Document, DocumentStatus
+from portal_api.domain.collection import Document, DocumentSection, DocumentStatus
 
 _SELECT = """
     SELECT d.id, d.tenant_id, d.collection_id, d.filename, d.mime_type, d.object_key, d.size_bytes, d.sha256,
@@ -88,3 +88,16 @@ class PgDocumentRepository:
         """Parçalar bileşik FK ON DELETE CASCADE ile aynı işlemde silinir (aramadan hemen çıkar)."""
         await self._s.execute(text("DELETE FROM documents WHERE tenant_id = :t AND id = :id"),
                               {"t": self._t, "id": document_id})
+
+    async def sections(self, document_id: UUID, groups: tuple[str, ...] | None,
+                       limit: int) -> list[DocumentSection]:
+        rows = await self._s.execute(text("""
+            SELECT ch.heading_path, ch.page_from, ch.page_to, ch.content FROM chunks ch
+             WHERE ch.tenant_id = :t AND ch.document_id = :id AND ch.is_active
+               AND (CAST(:all AS boolean) OR cardinality(ch.acl_groups) = 0
+                    OR ch.acl_groups && CAST(:groups AS text[]))
+             ORDER BY ch.ordinal
+             LIMIT :limit
+        """), {"t": self._t, "id": document_id, "all": groups is None, "groups": list(groups or ()),
+               "limit": limit})
+        return [DocumentSection(tuple(r.heading_path or ()), r.page_from, r.page_to, r.content) for r in rows]

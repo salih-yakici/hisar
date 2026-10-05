@@ -192,7 +192,7 @@ def get_documents_service(
     queue: IngestQueue = Depends(get_ingest_queue),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> DocumentsService:
-    return DocumentsService(scope, store, queue, limiter)
+    return DocumentsService(scope, store, queue, limiter, get_portal_settings().document_view_max_sections)
 
 
 def get_search_gateway(request: Request) -> SearchGateway:
@@ -253,7 +253,8 @@ def get_embed_service(
     s = get_portal_settings()
     return EmbedService(scope, keys, assistants, key_store, sessions, limiter, max_ttl_s=s.embed_session_max_ttl_s,
                         messages_per_minute=s.embed_messages_per_minute,
-                        sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url)
+                        sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url,
+                        streaming=s.chat_streaming)
 
 
 def get_mcp_gateway(request: Request) -> McpGateway:

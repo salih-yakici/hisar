@@ -113,6 +113,7 @@ class FakeWorld:
         self.users_per_tenant = 50
         self.collections: dict[UUID, Collection] = {}
         self.documents: dict[UUID, Document] = {}
+        self.document_sections: dict[UUID, list] = {}         # document_id → [(DocumentSection, acl_groups)]
         self.chunk_acl: dict[UUID, tuple[str, ...]] = {}      # collection_id → parçalardaki grup kopyası
         self.collections_per_tenant = 10
         self.documents_per_collection = 500
@@ -769,6 +770,11 @@ class _FakeDocuments:
     async def delete(self, document_id):
         if await self.get(document_id):
             del self._w.documents[document_id]
+
+    async def sections(self, document_id, groups, limit):
+        d = await self.get(document_id)
+        rows = self._w.document_sections.get(document_id, []) if d else []
+        return [r for r, acl in rows if groups is None or not acl or set(acl) & set(groups)][:limit]
 
 
 class FakeObjectStore:

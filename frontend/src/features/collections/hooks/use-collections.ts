@@ -7,6 +7,7 @@ import {
   createCollection,
   deleteCollection,
   deleteDocument,
+  documentContentQueryOptions,
   documentsQueryOptions,
   searchCollection,
   updateCollection,
@@ -25,6 +26,10 @@ export function useAskAssistant() {
 
 export function useCollections() {
   return useQuery(collectionsQueryOptions)
+}
+
+export function useDocumentContent(documentId: string, version: number, enabled: boolean) {
+  return useQuery({ ...documentContentQueryOptions(documentId, version), enabled })
 }
 
 export function useDocuments(collectionId: string) {

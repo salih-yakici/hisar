@@ -65,3 +65,22 @@ async def test_assistant_store_and_grants(app_engine, tenants):
     ik_c, _ = await _collection(app_engine, acme["tenant"], ("ik",))
     ids, groups = await library.collection_grants(acme["tenant"], (ik_c, globex["collection"]))
     assert ids == (ik_c,) and groups == ("ik",)                              # yabancı koleksiyon düşer
+
+
+async def test_portal_document_sections_respect_tenant_and_chunk_acl(app_engine, tenants):
+    """Portal doküman okuma görünümü (GET /documents/{id}/content) SQL'i."""
+    from portal_api.repositories.documents import PgDocumentRepository
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    cid, did = await _collection(app_engine, acme)
+    await _chunk(app_engine, acme, cid, did, "birinci bölüm", 50, ordinal=1)
+    await _chunk(app_engine, acme, cid, did, "gizli bölüm", 51, acl=("hukuk",), ordinal=2)
+    sessions = async_sessionmaker(app_engine)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgDocumentRepository(s, acme)
+        assert [x.content for x in await repo.sections(did, None, 10)] == ["birinci bölüm", "gizli bölüm"]
+        assert [x.content for x in await repo.sections(did, (), 10)] == ["birinci bölüm"]
+        assert len(await repo.sections(did, ("hukuk",), 10)) == 2
+        assert len(await repo.sections(did, None, 1)) == 1
+    async with tenant_session(sessions, globex) as s:
+        assert await PgDocumentRepository(s, globex).sections(did, None, 10) == []   # çapraz kiracı

@@ -55,6 +55,22 @@ class Document:
     updated_at: datetime
 
 
+@dataclass(frozen=True)
+class DocumentSection:
+    """Dokümanın indekslenmiş bir parçası (başlık yolu + sayfa + metin), okuma görünümü için."""
+    heading_path: tuple[str, ...]
+    page_from: int | None
+    page_to: int | None
+    content: str
+
+
+@dataclass(frozen=True)
+class DocumentContent:
+    document: Document
+    sections: tuple[DocumentSection, ...]
+    truncated: bool
+
+
 def is_manager(principal: Principal) -> bool:
     return principal.role in (Role.OWNER, Role.ADMIN)
 

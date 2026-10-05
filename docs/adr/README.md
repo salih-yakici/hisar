@@ -698,5 +698,9 @@ ekran kabul edilemez. Ölçüm: Traefik'in `buffering` ara katmanı yanıtı da 
    saf ASGI: Content-Length varsa okumadan, yoksa okurken sayarak 413). Diğer portal yolları değişmedi.
 
 **Sınır.** Akış, atıf onarımı gibi metni sonradan değiştiren adımları canlı yansıtamaz; arayüz `done` ile
-gelen yetkili cevabı gösterir. Gömülü pencere (ADR-020) henüz tek parça.
+gelen yetkili cevabı gösterir.
+
+**Ek (gömülü pencere).** `POST /embed/v1/chat/stream` aynı kurallarla akar; `done` iç kimlik, adım argümanı ve
+kullanım taşımaz. `portal-embed` yönlendiricisinde de `buffering` kaldırıldı; gövde sınırı bu yollarda da
+uygulamada.
 

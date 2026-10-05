@@ -107,7 +107,7 @@ const SECURITY: { icon: LucideIcon; title: string; body: string }[] = [
 const FAQ = [
   {
     q: "Verilerimiz nerede tutuluyor?",
-    a: "Türkiye'deki veri merkezimizde: dokümanlar nesne deposunda, arama dizini Postgres'te, modeller kendi GPU sunucularımızda. Bulut bir yapay zekâ servisine istek gitmez.",
+    a: "Türkiye'deki veri merkezimizde: dokümanlar S3 uyumlu nesne deposunda, arama dizini vektör veritabanında, modeller kendi GPU sunucularımızda. Bulut bir yapay zekâ servisine istek gitmez.",
   },
   {
     q: "OpenAI ile çalışan uygulamamız değişmeden çalışır mı?",

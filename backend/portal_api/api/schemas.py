@@ -183,6 +183,19 @@ class DocumentOut(BaseModel):
     updated_at: datetime
 
 
+class DocumentSectionOut(BaseModel):
+    heading_path: list[str]
+    page_from: int | None
+    page_to: int | None
+    content: str
+
+
+class DocumentContentOut(BaseModel):
+    document: DocumentOut
+    sections: list[DocumentSectionOut]
+    truncated: bool         # parça sayısı document_view_max_sections'ı aştı
+
+
 class DocumentUploadOut(BaseModel):
     document: DocumentOut
     replaced: bool

@@ -5,8 +5,9 @@ import { GeneratedArt } from "./generated-art"
 
 /**
  * Görsel kart (DNA › Ekran kalıpları): üstte addan üretilen manzara + rozet + mono kod + başlık,
- * altta ölçüler. `href` bileşeni verilirse kartın tamamı tıklanır (başlıktaki bağlantı kartı kaplar,
- * içerideki düğmeler üstte kalır).
+ * altta ölçüler. `titleLink` verilirse kartın TAMAMI tıklanır: bağlantı kartın doğrudan çocuğu olan bir
+ * katmandır (başlık kaplamasının içinde değil — orada yalnız başlık alanını kaplıyordu). Alt kısımdaki
+ * metin tıklamayı katmana geçirir; içerideki düğme ve bağlantılar yine kendileri tıklanır.
  */
 export function VisualCard({
   seed,
@@ -50,18 +51,25 @@ export function VisualCard({
               </span>
             </span>
           )}
-          <h2 className="truncate text-lg leading-tight font-semibold drop-shadow-sm">
-            {titleLink ? titleLink(title) : title}
-          </h2>
+          <h2 className="truncate text-lg leading-tight font-semibold drop-shadow-sm">{title}</h2>
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-4 p-5">{children}</div>
+      {titleLink?.(<span className="sr-only">{title}</span>)}
+      <div
+        className={cn(
+          "flex flex-1 flex-col gap-4 p-5",
+          titleLink &&
+            "pointer-events-none relative z-[2] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto"
+        )}
+      >
+        {children}
+      </div>
     </article>
   )
 }
 
-/** Başlık bağlantısı kartın tamamını kaplasın (VisualCard titleLink ile). */
-export const STRETCHED_LINK = "outline-none after:absolute after:inset-0 after:content-['']"
+/** Kartın tamamını kaplayan bağlantı katmanı (VisualCard titleLink ile); erişilebilir adı başlık. */
+export const STRETCHED_LINK = "absolute inset-0 z-[1] rounded-xl outline-none"
 
 /** Görsel üstündeki cam efektli rozet. */
 export function GlassBadge({

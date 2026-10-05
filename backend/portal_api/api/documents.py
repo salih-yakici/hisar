@@ -8,7 +8,7 @@ from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from portal_api.api.schemas import DocumentOut, DocumentUploadOut
+from portal_api.api.schemas import DocumentContentOut, DocumentOut, DocumentSectionOut, DocumentUploadOut
 from portal_api.api.security import current_principal
 from hisar_core.limits import Limit
 from portal_api.dependencies import get_documents_service, get_scope
@@ -69,6 +69,17 @@ async def upload(collection_id: UUID, request: Request, principal: Principal = D
     body = DocumentUploadOut(document=document_out(ListedDocument(result.document, None)),
                              replaced=result.replaced, unchanged=result.unchanged)
     return JSONResponse(body.model_dump(mode="json"), status_code=200 if result.unchanged else 202)
+
+
+@router.get("/documents/{document_id}/content", response_model=DocumentContentOut)
+async def content(document_id: UUID, principal: Principal = Depends(current_principal),
+                  svc: DocumentsService = Depends(get_documents_service)):
+    """İndekslenmiş metin, başlık ve sayfasıyla (aramanın ve asistanın gördüğü hâli)."""
+    result = await svc.content(principal, document_id)
+    return DocumentContentOut(
+        document=document_out(ListedDocument(result.document, None)), truncated=result.truncated,
+        sections=[DocumentSectionOut(heading_path=list(s.heading_path), page_from=s.page_from, page_to=s.page_to,
+                                     content=s.content) for s in result.sections])
 
 
 @router.delete("/documents/{document_id}", status_code=204)

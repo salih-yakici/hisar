@@ -144,6 +144,8 @@ GET    /collections/{id}/documents       → [{id, filename, mime_type, size_byt
                                               error, page_count, chunk_count, queue_position,
                                               created_at, updated_at}]
 POST   /collections/{id}/documents       (admin) multipart `file` → 202 {document, replaced, unchanged}
+GET    /documents/{id}/content           → {document, sections: [{heading_path, page_from, page_to, content}],
+                                              truncated}
 DELETE /documents/{id}                   (admin) → 204
 
 POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, document_id, filename,
@@ -153,6 +155,9 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 
 - **Görünürlük:** owner/admin kiracının tüm koleksiyonlarını görür; member yalnızca
   `allowed_groups` boş olanları veya grubu kesişenleri. Görmediği koleksiyon → 404.
+- **Doküman içeriği:** indekslenmiş metin (arama ve asistanın gördüğü hâli), parça sırasıyla; ham dosya
+  indirilmez. member yalnızca kendi gruplarının görebildiği parçaları alır. En çok
+  `document_view_max_sections` parça (yapılandırma); fazlasında `truncated: true`.
 - **Ad:** 1–80 karakter, kiracıda benzersiz (`collection_name_taken`); açıklama ≤ 500;
   `allowed_groups` kullanıcı gruplarıyla aynı kural (≤ 20, `^[a-z0-9][a-z0-9_-]{0,40}$`).
   Gruplar değişince koleksiyonun tüm parçalarının `acl_groups`'u aynı işlemde güncellenir.
@@ -309,6 +314,7 @@ POST /v1/embed/sessions   Authorization: Bearer <API anahtarı>
 GET  /embed/v1/frame?t=<belirteç>[&theme=light|dark]   → HTML (CSP frame-ancestors = izinli adresler)
 GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name, expires_at, allowed_origins}
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages} → {answer, sources: [{n, filename, heading_path, page_from}]}
+POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} · done {answer, sources} · error {code}
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?})
 ```
 
@@ -318,6 +324,9 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
   `embed_disabled` alır. Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
   `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak.
+- Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
+  asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
+  kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
 
 ### MCP bağlantıları (1.10.8, ADR-021)

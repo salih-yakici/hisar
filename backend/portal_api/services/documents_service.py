@@ -11,7 +11,8 @@ from hisar_core.documents.types import MIME, detect
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.collection import Document, DocumentStatus, can_view, clean_filename
+from portal_api.domain.collection import (Document, DocumentContent, DocumentStatus, can_view, clean_filename,
+                                          is_manager)
 from portal_api.ports import IngestQueue, ObjectStore, RateLimiter, TenantScope
 
 log = logging.getLogger("hisar.documents")
@@ -45,7 +46,9 @@ class DocumentsService:
     Nesne yazılıp DB başarısız olursa yetim nesne, kuyruk başarısız olursa bekleyen doküman kalır:
     ikisini de ingest-worker süpürücüsü toplar (docs/14: outbox yerine süpürücü)."""
 
-    def __init__(self, scope: TenantScope, store: ObjectStore, queue: IngestQueue, limiter: RateLimiter) -> None:
+    def __init__(self, scope: TenantScope, store: ObjectStore, queue: IngestQueue, limiter: RateLimiter,
+                 view_max_sections: int = 2000) -> None:
+        self._view_max = view_max_sections
         self._scope, self._store, self._queue, self._limiter = scope, store, queue, limiter
 
     async def list(self, actor: Principal, collection_id: UUID) -> list[ListedDocument]:
@@ -131,6 +134,18 @@ class DocumentsService:
             # Doküman pending kalır; süpürücü yeniden kuyruğa atar (kullanıcıya hata dönmez)
             log.warning("queue.enqueue_deferred", extra={"document_id": str(document_id), "version": version})
         return UploadResult(document, replaced=existing is not None, unchanged=False)
+
+    async def content(self, actor: Principal, document_id: UUID) -> DocumentContent:
+        """İndekslenmiş metin (başlık + sayfa). Koleksiyonu göremeyen için yok; member yalnızca kendi
+        gruplarının görebildiği parçaları görür — arama ve asistanla aynı kural."""
+        async with self._scope(actor.tenant_id) as uow:
+            document = await uow.documents.get(document_id)
+            collection = await uow.collections.get(document.collection_id) if document else None
+            if document is None or collection is None or not can_view(actor, collection):
+                raise AppError("not_found", 404, "Doküman bulunamadı")
+            groups = None if is_manager(actor) else actor.groups
+            rows = await uow.documents.sections(document_id, groups, self._view_max + 1)
+        return DocumentContent(document, tuple(rows[:self._view_max]), truncated=len(rows) > self._view_max)
 
     async def delete(self, actor: Principal, document_id: UUID) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)

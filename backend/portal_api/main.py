@@ -59,7 +59,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     errors.install(app, "portal-api", settings.metrics_port)
     # Akışlı uçlar Traefik'te tamponsuz (buffering yanıtı da tutar): gövde sınırı burada
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
-                       applies=lambda path: path.endswith("/stream"))
+                       applies=lambda path: path.endswith("/stream") or path.startswith(("/embed/v1/", "/v1/embed/")))
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(signup.router)

@@ -12,7 +12,7 @@ from hisar_core.limits import Limit
 from hisar_core.assistants import Definition
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
-from portal_api.domain.collection import Collection, Document
+from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.embed import EmbedSession, EmbedSettings
@@ -175,6 +175,11 @@ class DocumentRepository(Protocol):
         ...
 
     async def delete(self, document_id: UUID) -> None: ...
+
+    async def sections(self, document_id: UUID, groups: tuple[str, ...] | None,
+                       limit: int) -> list[DocumentSection]:
+        """Aramadaki (etkin) parçalar sırayla. groups None → grup süzmesi yok (yönetici); en çok `limit`."""
+        ...
 
 
 class ObjectStore(Protocol):

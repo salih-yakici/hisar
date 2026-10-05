@@ -1,5 +1,6 @@
 """HTTP sözleşmesi: gömme (docs/03 › Gömme, ADR-020) — ayar, oturum, iframe, sohbet."""
 import hashlib
+import json
 
 from hisar_core.identity import Role
 
@@ -172,3 +173,44 @@ async def test_widget_script_is_served_cross_origin(client):
     assert r.headers["cross-origin-resource-policy"] == "cross-origin" and "Hisar" in r.text
     assert (await client.get("/embed/v1/../main.py")).status_code == 404
     assert (await client.get("/embed/v1/frame.html")).status_code == 404            # şablon doğrudan sunulmaz
+
+
+async def test_widget_stream_sends_deltas_and_embed_safe_done(client, idp, world, gateway, assistants, limiter):
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    msg = {"messages": [{"role": "user", "content": "İzin?"}]}
+    r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)              # CSRF yok: çerezsiz uç
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
+    assert events[-1]["type"] == "done" and [e for e in events if e["type"] == "delta"]
+    assert "".join(e["text"] for e in events if e["type"] == "delta").strip() == "On dört gün [1]."
+    done = events[-1]
+    assert done["answer"] == "On dört gün [1]." and "document_id" not in done["sources"][0]
+    assert set(done) == {"type", "answer", "sources"}                                  # iç ayrıntı (adım, kullanım) yok
+    assert all(set(e) == {"type", "tool", "ok"} for e in events if e["type"] == "step")
+    assert assistants.calls[-1]["assistant"] == f"assistant:{a['slug']}"
+    # Sınırlar akıştan önce: normal HTTP hatası
+    await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False, "allowed_origins": [ORIGIN]},
+                     headers=CSRF)
+    r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "embed_disabled")
+
+
+async def test_widget_stream_respects_assistant_switch(client, idp, world, gateway, assistants):
+    _, a, key = await _ready(client, idp, world, gateway)
+    r = await client.put(f"/assistants/{a['id']}", headers=CSRF, json={
+        "name": a["name"], "definition": {**a["definition"], "stream": False}, "collection_ids": []})
+    assert r.status_code == 200
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
+    events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
+    assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
+
+
+async def test_embed_paths_enforce_body_limit_in_app(client):
+    """Gömme yolları traefik'te tamponsuz (ADR-022): gövde sınırı uygulamada."""
+    for path in ("/embed/v1/chat/stream", "/embed/v1/chat", "/v1/embed/sessions"):
+        r = await client.post(path, content=b"x" * 10, headers={"content-length": "20000000",
+                                                                "content-type": "application/json"})
+        assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large", path

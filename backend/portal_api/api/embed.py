@@ -2,12 +2,13 @@
 - portal (oturum çerezi): asistanın gömme ayarı — GET/PUT /assistants/{id}/embed
 - api.* (çerezsiz): müşteri arka ucu oturum açar (API anahtarı), iframe sayfası ve sohbeti (opak belirteç)
 """
+import json
 from html import escape
 from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -15,7 +16,7 @@ from portal_api.api.schemas import (ChatIn, EmbedChatOut, EmbedSessionIn, EmbedS
                                     EmbedSettingsIn, EmbedSettingsOut, EmbedSourceOut)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_embed_service
-from portal_api.domain.chat import ChatMessage
+from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress
 from portal_api.domain.embed import EmbedSettings, frame_ancestors
 from portal_api.services.embed_service import EmbedService
 
@@ -93,6 +94,37 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
     return EmbedChatOut(answer=result.answer, sources=[
         EmbedSourceOut(n=s.n, filename=s.filename, heading_path=list(s.heading_path), page_from=s.page_from)
         for s in result.sources])
+
+
+@router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
+             responses={200: {"content": {"text/event-stream": {}}}})
+async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
+                      svc: EmbedService = Depends(get_embed_service)):
+    """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz."""
+    events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages])
+    first = await anext(events)
+
+    def encode(event: ChatEvent) -> bytes:
+        if isinstance(event, ChatDelta):
+            payload: dict = {"type": "delta", "text": event.text}
+        elif isinstance(event, ChatProgress):
+            payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
+        else:
+            payload = {"type": "done", "answer": event.answer, "sources": [
+                {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}
+                for s in event.sources]}
+        return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
+
+    async def stream():
+        yield encode(first)
+        try:
+            async for event in events:
+                yield encode(event)
+        except AppError as exc:
+            yield f"data: {json.dumps({'type': 'error', 'code': exc.code}, ensure_ascii=False)}\n\n".encode()
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={**_BASE_HEADERS, "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
 @router.get("/embed/v1/{asset}", include_in_schema=False)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -8,7 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import INTERNAL_PURPOSES
-from portal_api.domain.chat import ChatAnswer, ChatMessage, clean_messages
+from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
 from portal_api.domain.embed import (EmbedSession, EmbedSettings, clean_groups, clean_settings, clean_ttl, new_token,
                                      token_digest)
 from portal_api.ports import (ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter,
@@ -31,9 +32,11 @@ class EmbedService:
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, sessions: EmbedSessionStore, limiter: RateLimiter, *,
-                 max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str) -> None:
+                 max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str,
+                 streaming: bool = True) -> None:
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self.public_url, self.max_ttl_s = public_url.rstrip("/"), max_ttl_s
+        self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._store, self._sessions, self._limiter = key_store, sessions, limiter
         self._max_ttl, self._per_minute, self._sessions_per_minute = max_ttl_s, messages_per_minute, sessions_per_minute
 
@@ -94,6 +97,46 @@ class EmbedService:
         return session
 
     async def chat(self, token: str, messages: list[ChatMessage]) -> ChatAnswer:
+        session, team, slug, messages, _stream = await self._prepare(token, messages)
+        return await self.chat_prepared(session, team, slug, f"assistant:{session.assistant_slug}", messages)
+
+    async def chat_stream(self, token: str, messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+        """Akışlı pencere sohbeti (ADR-022). Platform ya da asistanın `stream` ayarı kapalıysa tek parça."""
+        session, team, slug, messages, stream = await self._prepare(token, messages)
+        model = f"assistant:{session.assistant_slug}"
+        if not (self._streaming and stream):
+            answer = await self.chat_prepared(session, team, slug, model, messages)
+            return _single(answer)
+        return self._relay(session, team, slug, model, messages, await self._key(session, team, slug))
+
+    async def chat_prepared(self, session: EmbedSession, team: str, slug: str, model: str,
+                            messages: list[ChatMessage]) -> ChatAnswer:
+        try:
+            return await self._assistants.ask(await self._key(session, team, slug), model, messages, {})
+        except AppError as exc:
+            if exc.code != "invalid_api_key":
+                raise
+        await self._store.drop(session.tenant_id, _subject(session), session.groups)
+        return await self._assistants.ask(await self._key(session, team, slug), model, messages, {})
+
+    async def _relay(self, session: EmbedSession, team: str, slug: str, model: str, messages: list[ChatMessage],
+                     key: str) -> AsyncIterator[ChatEvent]:
+        emitted = False
+        try:
+            async for event in self._assistants.stream(key, model, messages, {}):
+                emitted = True
+                yield event
+            return
+        except AppError as exc:
+            if exc.code != "invalid_api_key" or emitted:
+                raise
+        await self._store.drop(session.tenant_id, _subject(session), session.groups)
+        async for event in self._assistants.stream(await self._key(session, team, slug), model, messages, {}):
+            yield event
+
+    async def _prepare(self, token: str, messages: list[ChatMessage]
+                       ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool]:
+        """Oturum, sınırlar ve gömme izni — akış başlamadan (hata normal HTTP yanıtı olur)."""
         session = await self.session(token)
         messages = clean_messages(messages)
         if not await self._limiter.hit(f"embed:{token_digest(token)}", self._per_minute, 60):
@@ -101,20 +144,13 @@ class EmbedService:
         async with self._scope(session.tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
             settings = await uow.embeds.get(session.assistant_id)
+            assistant = await uow.assistants.get(session.assistant_id)
             per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
-        if team is None or not settings.enabled:          # sonradan kapatıldı / kurum askıda
+        if team is None or not settings.enabled or assistant is None:   # sonradan kapatıldı / silindi / askıda
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
         if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
-        model = f"assistant:{session.assistant_slug}"
-        key = await self._key(session, team, tenant.slug)
-        try:
-            return await self._assistants.ask(key, model, messages, {})
-        except AppError as exc:
-            if exc.code != "invalid_api_key":
-                raise
-        await self._store.drop(session.tenant_id, _subject(session), session.groups)
-        return await self._assistants.ask(await self._key(session, team, tenant.slug), model, messages, {})
+        return session, team, tenant.slug, messages, assistant.definition.stream
 
     async def _key(self, session: EmbedSession, team: str, slug: str) -> str:
         """(asistan, kısıt, gruplar) başına kısa ömürlü anahtar; her oturum için yeni anahtar üretilmez."""
@@ -142,3 +178,9 @@ async def _assistant(uow, assistant_id: UUID):
     if assistant is None:
         raise AppError("not_found", 404, "Asistan bulunamadı")
     return assistant
+
+
+async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
+    if answer.answer:
+        yield ChatDelta(answer.answer)
+    yield answer

@@ -7,6 +7,7 @@ import type {
   Collection,
   CollectionCreateIn,
   CollectionUpdateIn,
+  DocumentContent,
   DocumentItem,
   DocumentUpload,
   ChatIn,
@@ -17,6 +18,7 @@ import type {
 export const collectionKeys = {
   all: ["collections"] as const,
   documents: (id: string) => ["collections", id, "documents"] as const,
+  content: (documentId: string, version: number) => ["documents", documentId, "content", version] as const,
 }
 
 /** İşlenen doküman varken liste kendini yeniler (docs/10: durum canlı, ekran kilitlenmez). */
@@ -35,6 +37,15 @@ export const documentsQueryOptions = (collectionId: string) =>
     refetchInterval: (query) =>
       query.state.data?.some((d) => d.status === "pending" || d.status === "processing") ? ACTIVE_POLL_MS : false,
     refetchIntervalInBackground: false,
+  })
+
+/** İndekslenmiş metin; sürüm anahtarda — yeni sürüm yüklenince eski içerik gösterilmez. */
+export const documentContentQueryOptions = (documentId: string, version: number) =>
+  queryOptions({
+    queryKey: collectionKeys.content(documentId, version),
+    queryFn: ({ signal }) =>
+      api.get<DocumentContent>(`/documents/${encodeURIComponent(documentId)}/content`, { signal }),
+    staleTime: 5 * 60_000,
   })
 
 export const createCollection = (body: CollectionCreateIn) => api.post<Collection>("/collections", body)

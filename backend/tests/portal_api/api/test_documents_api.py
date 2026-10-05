@@ -1,5 +1,9 @@
 """HTTP sözleşmesi: koleksiyonlar ve doküman yükleme (docs/03 › Koleksiyonlar ve dokümanlar)."""
+from uuid import UUID
+
 from hisar_core.identity import Role
+from portal_api import dependencies as deps
+from portal_api.domain.collection import DocumentSection
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -83,4 +87,33 @@ async def test_cross_tenant_collection_and_document_are_404(client, idp, world):
         assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
     r = await client.post(f"/collections/{col['id']}/documents", files={"file": ("b.pdf", PDF)}, headers=CSRF)
     assert r.status_code == 404
+    r = await client.get(f"/documents/{doc['id']}/content")
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
     assert (await client.get("/collections")).json() == []
+
+
+async def test_document_content_sections_follow_group_rules(client, idp, world, monkeypatch):
+    t = await _admin(client, idp, world)
+    col = await _collection(client, "İK")
+    doc = (await client.post(f"/collections/{col['id']}/documents", files={"file": ("izin.pdf", PDF)},
+                             headers=CSRF)).json()["document"]
+    world.document_sections[UUID(doc["id"])] = [
+        (DocumentSection(("İzin", "Yıllık"), 1, 1, "On dört gün."), ()),
+        (DocumentSection(("Ücret",), 2, 3, "Gizli tablo."), ("yonetim",)),
+    ]
+    r = await client.get(f"/documents/{doc['id']}/content")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["document"]["filename"] == "izin.pdf" and body["truncated"] is False
+    assert body["sections"][0] == {"heading_path": ["İzin", "Yıllık"], "page_from": 1, "page_to": 1,
+                                   "content": "On dört gün."}
+    assert len(body["sections"]) == 2                                              # yönetici hepsini görür
+    monkeypatch.setattr(deps.get_portal_settings(), "document_view_max_sections", 1)
+    body = (await client.get(f"/documents/{doc['id']}/content")).json()
+    assert len(body["sections"]) == 1 and body["truncated"] is True
+    monkeypatch.undo()
+    world.add_user(t, "u-uye", role=Role.MEMBER)                                   # grup dışı üye
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    body = (await client.get(f"/documents/{doc['id']}/content")).json()
+    assert [s["content"] for s in body["sections"]] == ["On dört gün."]
+    assert (await client.get("/documents/00000000-0000-0000-0000-000000000000/content")).status_code == 404

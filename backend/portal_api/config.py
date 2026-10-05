@@ -48,6 +48,9 @@ class PortalSettings(CoreSettings):
     embed_messages_per_minute: int = 20
     embed_sessions_per_minute: int = 120
 
+    # Doküman okuma görünümünde en çok kaç parça döner (fazlası "kısaltıldı" diye işaretlenir)
+    document_view_max_sections: int = 2000
+
     # Asistan cevapları yazıldıkça aksın mı (platform anahtarı; asistan başına `stream` ile birlikte)
     chat_streaming: bool = True
     # Akışlı uçlarda istek gövdesi üst sınırı (Traefik buffering yanıtı da tamponladığı için uygulamada)

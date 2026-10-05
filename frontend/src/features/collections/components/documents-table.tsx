@@ -3,6 +3,7 @@ import { formatBytes, formatDateTime, formatNumber } from "@/lib/format"
 import type { DocumentItem } from "../types"
 import { DeleteDocumentButton } from "./delete-document-dialog"
 import { DocumentStatus } from "./document-status"
+import { DocumentViewerButton } from "./document-viewer"
 
 const TYPE_LABEL: Record<string, string> = {
   "application/pdf": "PDF",
@@ -24,7 +25,9 @@ export function DocumentsTable({ documents, canManage }: { documents: DocumentIt
         {documents.map((d) => (
           <li key={d.id} className="flex flex-col gap-2 p-4">
             <div className="flex min-w-0 items-start justify-between gap-3">
-              <span className="min-w-0 break-words">{d.filename}</span>
+              <span className="min-w-0">
+                <DocumentViewerButton document={d} />
+              </span>
               {canManage && <DeleteDocumentButton document={d} />}
             </div>
             <DocumentStatus document={d} />
@@ -56,10 +59,8 @@ export function DocumentsTable({ documents, canManage }: { documents: DocumentIt
             {documents.map((d) => (
               <TableRow key={d.id}>
                 <TableCell className="max-w-72">
-                  <span className="block truncate" title={d.filename}>
-                    {d.filename}
-                  </span>
-                  {d.version > 1 && <span className="text-xs text-muted-foreground">Sürüm {d.version}</span>}
+                  <DocumentViewerButton document={d} />
+                  {d.version > 1 && <span className="block text-xs text-muted-foreground">Sürüm {d.version}</span>}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{typeLabel(d.mime_type)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatBytes(d.size_bytes)}</TableCell>

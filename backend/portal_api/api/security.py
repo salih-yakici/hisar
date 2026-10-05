@@ -14,7 +14,7 @@ CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
 # Çerezsiz uçlar (ADR-020): kimlik Authorization başlığında (API anahtarı / gömme belirteci), çerez okunmaz
-_CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat"}
+_CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat", "/embed/v1/chat/stream"}
 
 
 async def require_csrf(request: Request) -> None:

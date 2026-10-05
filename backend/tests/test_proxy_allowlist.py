@@ -56,6 +56,9 @@ def test_embed_face_exposes_only_embed_paths():
     exact, prefixes = _embed_rules()
     assert all(p.startswith(("/v1/embed/", "/embed/v1/")) for p in exact | prefixes), (exact, prefixes)
     assert all(p.endswith("/") for p in prefixes)
+    text = DYNAMIC.read_text()
+    block = text[text.index("    portal-embed:\n"): text.index("    litellm-public:")]
+    assert "buffering" not in block.split("service:")[0].split("#")[0]   # akış (ADR-022); sınır uygulamada
 
 
 def test_prefixes_end_with_slash():

@@ -879,6 +879,31 @@
         "title": "DefinitionIO",
         "type": "object"
       },
+      "DocumentContentOut": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentOut"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "document",
+          "sections",
+          "truncated"
+        ],
+        "title": "DocumentContentOut",
+        "type": "object"
+      },
       "DocumentOut": {
         "properties": {
           "chunk_count": {
@@ -975,6 +1000,51 @@
           "updated_at"
         ],
         "title": "DocumentOut",
+        "type": "object"
+      },
+      "DocumentSectionOut": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "heading_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Heading Path",
+            "type": "array"
+          },
+          "page_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page From"
+          },
+          "page_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page To"
+          }
+        },
+        "required": [
+          "heading_path",
+          "page_from",
+          "page_to",
+          "content"
+        ],
+        "title": "DocumentSectionOut",
         "type": "object"
       },
       "DocumentUploadOut": {
@@ -3873,6 +3943,47 @@
         "summary": "Delete"
       }
     },
+    "/documents/{document_id}/content": {
+      "get": {
+        "description": "İndekslenmiş metin, başlık ve sayfasıyla (aramanın ve asistanın gördüğü hâli).",
+        "operationId": "content_documents__document_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Content"
+      }
+    },
     "/embed/v1/chat": {
       "post": {
         "operationId": "chat_embed_v1_chat_post",
@@ -3927,6 +4038,59 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/embed/v1/chat/stream": {
+      "post": {
+        "description": "Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz.",
+        "operationId": "chat_stream_embed_v1_chat_stream_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
       }
     },
     "/embed/v1/session": {

@@ -435,6 +435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{document_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content
+         * @description İndekslenmiş metin, başlık ve sayfasıyla (aramanın ve asistanın gördüğü hâli).
+         */
+        get: operations["content_documents__document_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embed/v1/chat": {
         parameters: {
             query?: never;
@@ -446,6 +466,26 @@ export interface paths {
         put?: never;
         /** Chat */
         post: operations["chat_embed_v1_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/embed/v1/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz.
+         */
+        post: operations["chat_stream_embed_v1_chat_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1050,6 +1090,14 @@ export interface components {
             /** Tools */
             tools: string[];
         };
+        /** DocumentContentOut */
+        DocumentContentOut: {
+            document: components["schemas"]["DocumentOut"];
+            /** Sections */
+            sections: components["schemas"]["DocumentSectionOut"][];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** DocumentOut */
         DocumentOut: {
             /** Chunk Count */
@@ -1090,6 +1138,17 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        /** DocumentSectionOut */
+        DocumentSectionOut: {
+            /** Content */
+            content: string;
+            /** Heading Path */
+            heading_path: string[];
+            /** Page From */
+            page_from: number | null;
+            /** Page To */
+            page_to: number | null;
         };
         /** DocumentUploadOut */
         DocumentUploadOut: {
@@ -2658,6 +2717,37 @@ export interface operations {
             };
         };
     };
+    content_documents__document_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentContentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_embed_v1_chat_post: {
         parameters: {
             query?: never;
@@ -2680,6 +2770,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbedChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_embed_v1_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

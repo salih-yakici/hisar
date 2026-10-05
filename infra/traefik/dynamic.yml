@@ -89,7 +89,7 @@ http:
         Path(`/v1/embed/sessions`) || PathPrefix(`/embed/v1/`)
         )
       entryPoints: [web]
-      middlewares: [chat-body-limit]
+      # buffering yok: pencere sohbeti akışlı (ADR-022); gövde sınırı portal-api'de (hisar_core.body_limit)
       service: portal-api
       priority: 70
     litellm-public:

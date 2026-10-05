@@ -7,10 +7,11 @@ const CX = 300
 const CY = 215
 const GAP = (11 * Math.PI) / 180 // kapı açıklığı (yarım açı)
 
+/** Ürün kavramları (teknoloji adları değil): geçit, ajan katmanı, vektör dizini, S3 nesne deposu. */
 const WALLS = [
-  { r: 196, label: "Geçit · KVKK koruması", detail: "LiteLLM · maskeleme · kota" },
-  { r: 152, label: "Asistanlar · MCP", detail: "LangGraph ajan · araçlar" },
-  { r: 110, label: "Arama (RAG)", detail: "anlamsal + kelime · pgvector" },
+  { r: 196, label: "Model geçidi · KVKK koruması", detail: "anahtar · kota · maskeleme" },
+  { r: 152, label: "Ajan katmanı · MCP", detail: "asistanlar · araçlar · bağlı sistemler" },
+  { r: 110, label: "Arama (RAG)", detail: "anlamsal + kelime · vektör dizini" },
   { r: 70, label: "Modeller", detail: "kendi GPU'larımızda" },
 ] as const
 const CORE_R = 36
@@ -103,7 +104,7 @@ export function FortressDiagram() {
           Verin
         </text>
         <text x={CX} y={CY + 13} textAnchor="middle" className="fill-primary-foreground font-mono text-[8px]">
-          Postgres · MinIO
+          veritabanı · S3
         </text>
 
         {/* Kapı ekseni */}
@@ -171,7 +172,7 @@ export function FortressDiagram() {
         </text>
       </svg>
       <figcaption className="sr-only">
-        Hisar'ın mimarisi iç içe surlar olarak: dışta model geçidi ve KVKK koruması, içinde asistanlar ve MCP
+        Hisar'ın mimarisi iç içe surlar olarak: dışta model geçidi ve KVKK koruması, içinde ajan katmanı ve MCP
         bağlantıları, arama, en içte modeller ve çekirdekte kurumun verisi. Soru dış kapıdan girip her suru geçerek
         veriye ulaşır; cevap kaynak numarasıyla döner, veri veri merkezinden çıkmaz.
       </figcaption>
