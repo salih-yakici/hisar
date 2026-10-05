@@ -330,15 +330,58 @@ Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 
 ## Yedekleme
 
+`make backup` (uygulama sunucusunda, `infra/`): `infra/backups/<zaman>` ya da şifreliyse `<zaman>.tar.gz.enc`.
+
 | Ne | Nasıl | Sıklık |
 |---|---|---|
-| PostgreSQL | `pg_dump` + WAL arşivi | Günlük + sürekli |
-| MinIO | Nesne senkronizasyonu | Günlük |
-| Yapılandırma | Git'te | Her değişiklikte |
+| PostgreSQL (hisar, keycloak, litellm, langfuse, owui_demo) | Roller (`pg_dumpall --globals-only`) + her veritabanı ayrı `pg_dump -Fc` | Günlük (cron) |
+| MinIO (tüm kovalar) | `mc mirror` → dosya; kaynaktaki nesne sayısı = kopya sayısı, tutmazsa yedek başarısız | Günlük |
+| Manifest + `SHA256SUMS` | Göç sürümü, ana tablo satır sayıları, nesne sayıları; her dosyanın özeti | Her yedekte |
+| Yapılandırma, kod | Git (GitHub, özel depo) | Her değişiklikte |
 | Model ağırlıkları | **YEDEKLENMEZ** | Yeniden indirilebilir |
+| Redis, Prometheus, Loki, Grafana, ClickHouse | Yedeklenmez: oturum/kuyruk geçici (kurtarıcılar yeniden kurar), metrik ve log saklama süreli, panolar koddan | — |
 
 Son satırı yedekleme ekibine açıkça söyle; yoksa otomatik kapsama alırlar ve
 terabaytlarca gereksiz yedek üretirler.
+
+**Şifreleme (KVKK):** yedekte müşteri verisi ve rol parola özetleri var. `.env` içinde `BACKUP_PASSPHRASE` varsa
+yedek tek dosyada AES-256 (`openssl enc -aes-256-cbc -pbkdf2 -iter 200000`). Sunucuda **zorunlu**; yoksa betik
+uyarır. Parola `.env` dışında da (parola yöneticisi) saklanır: kaybolursa yedekler açılamaz. Saklama
+`BACKUP_KEEP` (varsayılan 7 yedek).
+
+**Doğrulama:** `make backup-verify [b=<zaman>]` canlı veritabanına dokunmadan bellekteki geçici Postgres'e
+(`restore-test-db`) roller + her veritabanını geri yükler; göç sürümü, satır ve nesne sayıları manifestle,
+dosyalar özetle karşılaştırılır. Bozuk dosya, eksik nesne, tutmayan sayı, yanlış parola → çıkış kodu 1.
+Geri yüklenemeyen yedek, yedek değildir: doğrulama haftada en az bir kez koşar.
+
+**Zamanlama (uygulama sunucusu, `crontab -e`):**
+```
+0 3 * * *  cd /opt/hisar/infra && make backup        >> /var/log/hisar-backup.log 2>&1
+30 4 * * 0 cd /opt/hisar/infra && make backup-verify >> /var/log/hisar-backup.log 2>&1
+```
+Sunucu dışı kopya (aynı makinenin diski arızalanırsa yedek de gider): şifreli `.enc` dosyaları başka bir
+makineye/depoya `rsync`/`rclone` ile — hedef 1.9'da kararlaştırılır. Kayıp penceresi (RPO) şu an 24 saat;
+sürekli WAL arşivi (anlık geri dönüş) yok, pilot müşteri sonrası değerlendirilir.
+
+### Canlıya geri yükleme (bilinçli, adım adım — betik değil)
+
+Yıkıcıdır: mevcut veritabanlarının yerine yedektekini koyar. Önce `make backup` (şimdiki durumun yedeği) ve
+`make backup-verify b=<geri yüklenecek>`.
+```bash
+cd infra
+make down-app                                            # yazan servisler dursun
+Z=20261005-030000                                        # geri yüklenecek yedek
+# Şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backups/$Z.tar.gz.enc | tar -C backups -xzf -
+for db in hisar keycloak litellm langfuse; do             # manifest.txt › veritabanlari
+  docker compose exec -T postgres psql -U hisar -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)"
+  docker compose exec -T postgres pg_restore -U hisar --create --exit-on-error -d postgres < backups/$Z/postgres/$db.dump
+done
+docker compose --profile ops run --rm backup-minio \
+  "mc alias set l http://minio:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD && mc mirror --overwrite /backups/$Z/minio/documents l/documents"
+make up && make test-live && make gpu-check
+```
+Yeni sunucuda: aynı `.env` ile `make init && make up` (roller init betikleriyle oluşur), sonra yukarıdaki
+döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postgres/globals.sql`.
 
 ## Geri alma
 

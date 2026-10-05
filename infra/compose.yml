@@ -116,6 +116,31 @@ services:
       test: ["CMD", "mc", "ready", "local"]
       interval: 15s
 
+  # ---------- Yedekleme (docs/08 › Yedekleme): yalnızca make backup / backup-verify çağırır (ops profili) ----------
+  # MinIO kovalarını dosya olarak infra/backups/<zaman>/minio altına kopyalar; çağıranın kullanıcısıyla yazar
+  backup-minio:
+    profiles: ["ops"]
+    image: minio/minio:latest   # minio ile aynı imaj (mc içinde); sürüm sabitleme 1.9 (1. tur Ö13)
+    depends_on:
+      minio: {condition: service_healthy}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MC_CONFIG_DIR: /tmp/mc
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+
+  # Geri yükleme denemesi: canlı veritabanına dokunmadan, bellekte geçici Postgres (port yok, veri diske yazılmaz)
+  restore-test-db:
+    profiles: ["ops"]
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${RESTORE_TEST_PASSWORD:-yalnizca-gecici}
+      POSTGRES_DB: geri_yukleme_denemesi    # kullanıcı adıyla aynı DB oluşmasın: yedekteki "hisar" çakışır
+    tmpfs: [/var/lib/postgresql/data]
+
   # Tek seferlik, idempotent: bucket'lar + servis başına kısıtlı kullanıcı (security Z7), sonra çıkar
   minio-init:
     image: minio/minio:latest   # mc içinde geliyor; ayrı minio/mc imajı artık yayınlanmıyor

@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -129,11 +129,11 @@ ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; bir kez göster
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed
 
-backup: ## Postgres yedeği al
-	@mkdir -p backups
-	$(COMPOSE) exec -T postgres pg_dumpall -U $$(grep POSTGRES_USER .env | cut -d= -f2) \
-	  | gzip > backups/pg-$$(date +%Y%m%d-%H%M%S).sql.gz
-	@echo ">> backups/ altına yazıldı"
+backup: ## Yedek: Postgres (roller + her DB) + MinIO + manifest; BACKUP_PASSPHRASE varsa şifreli (docs/08 › Yedekleme)
+	bash backup/backup.sh
+
+backup-verify: ## Yedeği geçici Postgres'e geri yükleyip sayıları karşılaştır; canlıya dokunmaz (make backup-verify [b=<zaman>])
+	bash backup/verify.sh $(b)
 
 clean: ## Durdur ve volume'ları sil (VERİ GİDER)
 	$(COMPOSE) --profile observability --profile demo down -v

@@ -125,7 +125,8 @@ make clean     # durdur + volume sil, VERİ GİDER
 make nuke      # clean + yerel imajları sil
 ```
 
-`make clean` geri alınamaz. Önce `make backup` çalıştır.
+`make clean` geri alınamaz. Önce `make backup` çalıştır, `make backup-verify` ile geri yüklenebildiğini gör
+(docs/08 › Yedekleme: Postgres + MinIO, şifreleme, zamanlama, canlıya geri yükleme adımları).
 
 ## Postgres rolleri (ADR-010, security Z5)
 
