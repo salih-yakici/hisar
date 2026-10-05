@@ -751,6 +751,8 @@ networks:
   outbound: {}         # yalnızca mcp-egress: genel internete çıkış
   mcp-demo:            # yalnızca geliştirme: mcp-egress ↔ demo MCP sunucusu
     internal: true
+    ipam:
+      config: [{subnet: 172.30.242.0/24}]   # squid dev_net: izin ad + bu alt ağ birlikte
   # Y4: izleme. Uygulama konteynerleri yalnızca metrics'te (Prometheus kazısı); monitoring'e erişemez
   metrics: {}
   monitoring: {}
