@@ -62,7 +62,8 @@ class Sweeper:
                 continue
             if c.status == "processing":
                 async with self._scope(tenant_id) as jobs:
-                    await jobs.back_to_pending(ClaimedDocument(c.id, c.collection_id, "", "", c.version, (), c.attempts))
+                    claimed = ClaimedDocument(c.id, c.collection_id, "", "", c.version, (), c.attempts)
+                    await jobs.back_to_pending(claimed)
             await self._queue.enqueue(tenant_id, c.id, c.version)
             report.requeued += 1
 

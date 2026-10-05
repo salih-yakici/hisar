@@ -8,8 +8,16 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
-from portal_api.domain.chat import (ChatAnswer, ChatDelta, ChatEvent, ChatMessage, ChatProgress, ChatSource, ChatStep,
-                                    ChatUsage)
+from portal_api.domain.chat import (
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatMessage,
+    ChatProgress,
+    ChatSource,
+    ChatStep,
+    ChatUsage,
+)
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
 
@@ -37,7 +45,7 @@ class AgentServiceClient:
             answer=body["choices"][0]["message"].get("content") or "",
             sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
                                      s.get("page_from")) for s in meta.get("sources", [])),
-            steps=tuple(ChatStep(s["tool"], s.get("arguments") or {}, bool(s.get("ok"))) for s in meta.get("steps", [])),
+            steps=_steps(meta),
             usage=_usage(body.get("usage")),
         )
 
@@ -80,7 +88,7 @@ class AgentServiceClient:
                         raise AppError(*_UNAVAILABLE, f"Akış kesildi ({code})")
                     if isinstance(chunk.get("hisar"), dict) and chunk["hisar"].get("type") == "step":
                         h = chunk["hisar"]
-                        yield ChatProgress(ChatStep(str(h.get("tool", "")), h.get("arguments") or {}, bool(h.get("ok"))))
+                        yield ChatProgress(_step(h, str(h.get("tool", ""))))
                     for choice in chunk.get("choices") or []:
                         delta = (choice.get("delta") or {}).get("content")
                         if delta:
@@ -96,7 +104,7 @@ class AgentServiceClient:
             answer=str(meta.get("answer") or "".join(text)),
             sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
                                      s.get("page_from")) for s in meta.get("sources", [])),
-            steps=tuple(ChatStep(s["tool"], s.get("arguments") or {}, bool(s.get("ok"))) for s in meta.get("steps", [])),
+            steps=_steps(meta),
             usage=usage)
 
 
@@ -144,3 +152,11 @@ def _error_code(r: httpx.Response) -> str:
         return str(r.json().get("error", {}).get("code", ""))
     except ValueError:
         return ""
+
+
+def _step(d: dict, tool: str) -> ChatStep:
+    return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")))
+
+
+def _steps(meta: dict) -> tuple[ChatStep, ...]:
+    return tuple(_step(s, s["tool"]) for s in meta.get("steps", []))

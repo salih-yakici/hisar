@@ -53,7 +53,8 @@ async def main() -> int:
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=120) as http:
             tenant, collection, total = await harness.ingest(harness.url(pg, "owner", passwords), http,
                                                       settings.system_ingest_key, settings.embedding_dimensions)
-            print(f"Derlem: {len(list((HERE / 'corpus').glob('*.md')))} doküman, {total} parça; {len(questions)} soru\n")
+            docs = len(list((HERE / "corpus").glob("*.md")))
+            print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
             service = SearchService(PgChunkIndex(async_sessionmaker(engine, expire_on_commit=False)),
                                     LiteLLMQueryEmbedder(http, settings.system_ingest_key, harness.embedding_model(),

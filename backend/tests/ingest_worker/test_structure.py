@@ -95,7 +95,7 @@ def test_footnote_goes_after_referencing_block_not_into_open_paragraph():
                 (Table, "")]
     assert len(blocks) == len(expected)
     assert all(isinstance(b, kind) and getattr(b, "text", "").startswith(prefix)
-               for b, (kind, prefix) in zip(blocks, expected))
+               for b, (kind, prefix) in zip(blocks, expected, strict=True))
 
 
 def test_text_parser_uses_same_rules():

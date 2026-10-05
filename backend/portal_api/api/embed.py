@@ -12,8 +12,16 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from portal_api.api.schemas import (ChatIn, EmbedChatOut, EmbedSessionIn, EmbedSessionInfoOut, EmbedSessionOut,
-                                    EmbedSettingsIn, EmbedSettingsOut, EmbedSourceOut)
+from portal_api.api.schemas import (
+    ChatIn,
+    EmbedChatOut,
+    EmbedSessionIn,
+    EmbedSessionInfoOut,
+    EmbedSessionOut,
+    EmbedSettingsIn,
+    EmbedSettingsOut,
+    EmbedSourceOut,
+)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_embed_service
 from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress
@@ -139,7 +147,8 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             yield f"data: {json.dumps({'type': 'error', 'code': exc.code}, ensure_ascii=False)}\n\n".encode()
 
     return StreamingResponse(stream(), media_type="text/event-stream",
-                             headers={**_BASE_HEADERS, "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+                             headers={**_BASE_HEADERS, "Cache-Control": "no-cache, no-transform",
+                                      "X-Accel-Buffering": "no"})
 
 
 @router.get("/embed/v1/{asset}", include_in_schema=False)

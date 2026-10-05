@@ -8,6 +8,7 @@
 Keycloak konteynerden host.docker.internal:8100'e ulaşabilmeli, bu yüzden portal-api
 gerçek bir süreç olarak 8100'de başlatılır.
 """
+import asyncio
 import socket
 import subprocess
 import time
@@ -78,7 +79,7 @@ async def test_keycloak_logout_revokes_portal_session(portal_server, two_tenants
         for _ in range(20):                       # arka kanal çağrısı eşzamanlı ama ağ üzerinden
             if (await client.get("/tenants/me")).status_code == 401:
                 break
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         assert (await client.get("/tenants/me")).status_code == 401
 
 

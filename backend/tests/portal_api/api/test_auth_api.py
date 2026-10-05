@@ -3,13 +3,15 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
 from portal_api.api.security import SESSION_COOKIE
+from portal_api.config import get_ops_settings as get_settings
 from portal_api.domain.tenant import TenantStatus
 
 from ..fakes import claims
-from .conftest import CSRF, sign_in as _sign_in
+from .conftest import CSRF
+from .conftest import sign_in as _sign_in
+
 
 async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp, world):
     world.add_tenant("acme")
@@ -213,7 +215,6 @@ def test_https_portal_requires_secure_cookie(monkeypatch):
 
 async def test_identity_provider_is_one_instance_per_app():
     """Ö7: JWKS önbelleği istekler arasında korunsun diye tek nesne."""
-    import httpx
 
     from portal_api.dependencies import get_identity_provider
     from portal_api.main import create_app

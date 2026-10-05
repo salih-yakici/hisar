@@ -12,13 +12,13 @@ from fastapi import FastAPI  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.api import chat, health  # noqa: E402
-from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
-from hisar_core.body_limit import BodyLimitMiddleware
-from hisar_core import errors, metrics  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
+from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
+from hisar_core import errors, metrics  # noqa: E402
+from hisar_core.assistants import load_skills  # noqa: E402
+from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
-from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
 

@@ -19,10 +19,27 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.chat import ChatMessage
-from portal_api.domain.evaluation import (ACTIVE, JUDGE_SYSTEM, SUGGEST_MIN_CHARS, SUGGEST_MODEL, SUGGEST_SYSTEM,
-                                          CaseResult, EvalCase, EvalRun, RunActor, RunStatus, Verdict, checks,
-                                          clean_cases, judge_prompt, parse_judgement, parse_suggestions, passed,
-                                          spread, suggest_prompt)
+from portal_api.domain.evaluation import (
+    ACTIVE,
+    JUDGE_SYSTEM,
+    SUGGEST_MIN_CHARS,
+    SUGGEST_MODEL,
+    SUGGEST_SYSTEM,
+    CaseResult,
+    EvalCase,
+    EvalRun,
+    RunActor,
+    RunStatus,
+    Verdict,
+    checks,
+    clean_cases,
+    judge_prompt,
+    parse_judgement,
+    parse_suggestions,
+    passed,
+    spread,
+    suggest_prompt,
+)
 from portal_api.ports import CaseImporter, EvalQueue, TenantDirectory, TenantScope
 from portal_api.services.chat_service import ChatService
 

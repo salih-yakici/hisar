@@ -1,5 +1,4 @@
 """Üyelik dizini (ADR-015): users → tenant_members izdüşümü, tek kiracı kuralı."""
-import uuid
 
 import pytest
 from sqlalchemy import text

@@ -4,8 +4,16 @@ from datetime import date
 
 from hisar_core.identity import Principal, Role
 from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
-from portal_api.domain.usage import (NamedUsage, UsageReport, by_key, by_model, clean_range, fill_days,
-                                     previous_range, total)
+from portal_api.domain.usage import (
+    NamedUsage,
+    UsageReport,
+    by_key,
+    by_model,
+    clean_range,
+    fill_days,
+    previous_range,
+    total,
+)
 from portal_api.ports import ApiKeyGateway, TenantScope, UsageSource
 
 

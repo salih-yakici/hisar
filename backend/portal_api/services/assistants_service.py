@@ -6,8 +6,7 @@ from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.assistant import (Assistant, clean_collection_ids, clean_description, clean_name,
-                                         slug_base)
+from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
 from portal_api.ports import TenantScope
 
 
@@ -15,7 +14,8 @@ class AssistantsService:
     """Katalog ve kiracının asistanları (docs/03 › Asistanlar). Herkes listeler ve sohbet eder;
     oluşturma, düzenleme, silme owner/admin. Şablon kopyalanır: şablon sonradan değişse de asistan değişmez."""
 
-    def __init__(self, scope: TenantScope, catalog: dict[str, Template], skills: dict[str, Skill] | None = None) -> None:
+    def __init__(self, scope: TenantScope, catalog: dict[str, Template],
+                 skills: dict[str, Skill] | None = None) -> None:
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
 
     def catalog(self) -> list[Template]:

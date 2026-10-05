@@ -60,6 +60,7 @@ Devirde sözlü anlaşma yok; teslim edilen şey dosyada olmalı.
 
 ### Her değişiklik
 - [ ] `docs/14-kod-mimarisi.md` katman kuralı; `tests/test_architecture.py` yeşil
+- [ ] `make lint` (ruff: backend + evals) ve `make test` yeşil; push sonrası GitHub Actions CI yeşil
 - [ ] Yeni kalıp (repository, strategy, idempotency...) yalnızca katalogdaki ihtiyaç noktasında
 
 ### Endpoint

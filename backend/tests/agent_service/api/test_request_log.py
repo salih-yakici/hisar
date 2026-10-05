@@ -23,9 +23,11 @@ def _lines(caplog) -> list[dict]:
 async def test_request_log_has_ids_but_no_key_prompt_or_answer(litellm, caplog):
     caplog.set_level(logging.INFO)
     app = _app(litellm)
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
-            r = await c.post("/v1/chat/completions?debug=sk-sorgu-gizli", **_chat("sk-acme"))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        r = await c.post("/v1/chat/completions?debug=sk-sorgu-gizli", **_chat("sk-acme"))
     assert r.status_code == 200
 
     lines = _lines(caplog)
@@ -67,9 +69,11 @@ async def test_unhandled_error_is_logged_with_request_id_and_hidden_from_client(
 async def test_app_error_code_lands_in_request_log(litellm, caplog):
     caplog.set_level(logging.INFO)
     app = _app(litellm)
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
-            r = await c.post("/v1/chat/completions", **_chat(None))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        r = await c.post("/v1/chat/completions", **_chat(None))
     assert r.status_code == 401
     access = [e for e in _lines(caplog) if e["event"] == "http.request"]
     assert access[0]["error_code"] == "missing_api_key" and "tenant_id" not in access[0]
@@ -78,11 +82,13 @@ async def test_app_error_code_lands_in_request_log(litellm, caplog):
 async def test_metrics_use_route_template_and_no_tenant_label(litellm, caplog):
     caplog.set_level(logging.INFO)
     app = _app(litellm)
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
-            await c.post("/v1/chat/completions", **_chat("sk-acme"))
-            await c.get("/olmayan/yol/12345")
-            text = (await c.get("/metrics")).text
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+    ):
+        await c.post("/v1/chat/completions", **_chat("sk-acme"))
+        await c.get("/olmayan/yol/12345")
+        text = (await c.get("/metrics")).text
 
     series = [line for line in text.splitlines() if line.startswith("hisar_http_request_duration_seconds_count")]
     assert any('route="/v1/chat/completions"' in s and 'service="agent-service"' in s and 'status="200"' in s
@@ -105,11 +111,13 @@ async def test_container_mode_hides_metrics_and_docs_from_main_app(litellm, monk
     get_agent_settings.cache_clear()
     try:
         app = _app(litellm)
-        async with app.router.lifespan_context(app):
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c:
-                for path in ("/metrics", "/docs", "/redoc", "/openapi.json"):
-                    assert (await c.get(path)).status_code == 404, path
-                await c.get("/health")
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://a") as c,
+        ):
+            for path in ("/metrics", "/docs", "/redoc", "/openapi.json"):
+                assert (await c.get(path)).status_code == 404, path
+            await c.get("/health")
             async with httpx.AsyncClient() as plain:
                 text = (await plain.get(f"http://127.0.0.1:{unused_tcp_port}/metrics")).text
         assert "hisar_http_request_duration_seconds" in text

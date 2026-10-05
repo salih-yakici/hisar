@@ -1,10 +1,10 @@
 """HTTP sözleşmesi: Playground düz model (docs/03 › Playground)."""
 from hisar_core.identity import Role
+from portal_api.dependencies import get_model_catalog
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
-from portal_api.dependencies import get_model_catalog
 
 URL = "/playground/chat"
 MSG = [{"role": "user", "content": "Merhaba"}]

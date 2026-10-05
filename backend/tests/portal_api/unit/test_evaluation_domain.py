@@ -1,14 +1,24 @@
 """Değerlendirme kuralları (ADR-024): doğrulama, kesin kontroller, geçme, yargıç cevabı okuma, içe aktarma."""
 import io
+from uuid import uuid4
 
 import pytest
 
 from hisar_core.errors import AppError
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
-from uuid import uuid4
-
-from portal_api.domain.evaluation import (EvalCase, Passage, Verdict, checks, clean_cases, judge_prompt,
-                                          parse_judgement, parse_suggestions, passed, spread, suggest_prompt)
+from portal_api.domain.evaluation import (
+    EvalCase,
+    Passage,
+    Verdict,
+    checks,
+    clean_cases,
+    judge_prompt,
+    parse_judgement,
+    parse_suggestions,
+    passed,
+    spread,
+    suggest_prompt,
+)
 
 SOURCES = [{"n": 1, "filename": "izin.pdf", "heading_path": ["Madde 2 — Yıllık izin"], "page_from": 3},
            {"n": 2, "filename": "ucret.pdf", "heading_path": ["Madde 5"], "page_from": 1}]

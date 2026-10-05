@@ -9,8 +9,16 @@ from starlette.datastructures import UploadFile
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from portal_api.api.assistants import _definition_in
-from portal_api.api.schemas import (EvalCaseIO, EvalCasesIn, EvalResultOut, EvalRunDetailOut, EvalRunIn, EvalRunOut,
-                                    EvalSourceOut, EvalSuggestIn)
+from portal_api.api.schemas import (
+    EvalCaseIO,
+    EvalCasesIn,
+    EvalResultOut,
+    EvalRunDetailOut,
+    EvalRunIn,
+    EvalRunOut,
+    EvalSourceOut,
+    EvalSuggestIn,
+)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_evaluation_service
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun

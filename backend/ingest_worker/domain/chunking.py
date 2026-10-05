@@ -152,27 +152,28 @@ def chunk(blocks: list[Block]) -> list[Chunk]:
     for section in sections:
         buffer: list[str] = []
         pages: list[int] = []
-
-        def emit() -> None:
-            if buffer:
-                content = "\n\n".join(buffer)
-                chunks.append(Chunk(content, section.path, min(pages) if pages else None,
-                                    max(pages) if pages else None))
-
         for text, page, page_to, is_table in section.items:
             joined = "\n\n".join(buffer)
             if buffer and (is_table or estimate_tokens(joined + "\n\n" + text) > MAX_TOKENS):
-                emit()
+                _emit(chunks, section, buffer, pages)
                 carry = [] if is_table or _is_table_text(buffer[-1]) else [_tail(joined)]
                 buffer, pages = carry, ([pages[-1]] if carry and pages else [])
             buffer.append(text)
             if page is not None:
                 pages.extend([page, page_to or page])
             if is_table:                      # tablo kendi parçası: arkasından yeni parça başlar
-                emit()
+                _emit(chunks, section, buffer, pages)
                 buffer, pages = [], []
-        emit()
+        _emit(chunks, section, buffer, pages)
     return chunks
+
+
+def _emit(chunks: list[Chunk], section: _Section, buffer: list[str], pages: list[int]) -> None:
+    """Biriken metni parçaya çevirir. Değerler parametreyle gelir: döngü değişkenini yakalayan iç fonksiyon
+    çağrı yeri kayınca sessizce son turun değerini görürdü (ruff B023)."""
+    if buffer:
+        chunks.append(Chunk("\n\n".join(buffer), section.path, min(pages) if pages else None,
+                            max(pages) if pages else None))
 
 
 def _is_table_text(text: str) -> bool:

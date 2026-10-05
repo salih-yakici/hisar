@@ -2,7 +2,8 @@
 
 Kiracı başına adlar `hisar-<tenant_id>` + ek (içerik filtresi "", sağlama "-sagla"); slug değişse de sabit.
 Her koruyucunun kendi politikası ve bağı var: LiteLLM'de yayındaki politika değiştirilemiyor (yalnızca
-taslak sürüm), koruyucu eklemek için politika sürümü yönetmek yerine ayrı politika bağlanır. Politika bağı takım **adıyla** kurulur
+taslak sürüm), koruyucu eklemek için politika sürümü yönetmek yerine ayrı politika bağlanır. Politika bağı takım
+**adıyla** kurulur
 (LiteLLM takım kimliği kabul etmiyor, ölçüldü); ad benzersiz olmadığından bağdan önce doğrulanır.
 Hepsi yeniden uygulanabilir: yarım kalan kaydetme bir sonraki kaydetmede tamamlanır.
 """

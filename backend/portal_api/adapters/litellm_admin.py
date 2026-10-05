@@ -76,7 +76,8 @@ class LiteLLMAdmin:
         r = await self._request("GET", "/key/list", params={"key_alias": SYSTEM_INGEST_ALIAS,
                                                             "return_full_object": "true"})
         await self._ok(r)
-        keys = [k for k in r.json().get("keys") or [] if isinstance(k, dict) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
+        keys = [k for k in r.json().get("keys") or []
+                if isinstance(k, dict) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
         for k in keys:
             await self._ok(await self._request("POST", "/key/update",
                                                json={"key": k["token"], "models": [self._embedding_name()]}))

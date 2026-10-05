@@ -4,10 +4,10 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from portal_api.config import get_portal_settings
 from hisar_core.errors import AppError
-from portal_api.api.schemas import LogoutOut, FeaturesOut, MeOut, SignupOut, TenantOut
+from portal_api.api.schemas import FeaturesOut, LogoutOut, MeOut, SignupOut, TenantOut
 from portal_api.api.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
+from portal_api.config import get_portal_settings
 from portal_api.dependencies import get_auth_service, get_features, get_me_service
 from portal_api.domain.session import SessionData
 from portal_api.services.auth_service import AuthService, LoginStart

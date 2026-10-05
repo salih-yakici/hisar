@@ -8,8 +8,16 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import slug_base
-from portal_api.domain.mcp import (CatalogServer, McpConnection, McpTool, check_resolved, check_tools, clean_url,
-                                   server_name, team_permissions)
+from portal_api.domain.mcp import (
+    CatalogServer,
+    McpConnection,
+    McpTool,
+    check_resolved,
+    check_tools,
+    clean_url,
+    server_name,
+    team_permissions,
+)
 from portal_api.ports import HostResolver, McpGateway, TenantScope
 
 log = logging.getLogger("hisar.mcp")

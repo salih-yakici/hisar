@@ -10,9 +10,9 @@ import secrets
 import httpx
 import pytest
 
-from portal_api.config import get_ops_settings as get_settings
 from hisar_core.db import make_engine
 from portal_api.cli import build_provisioning
+from portal_api.config import get_ops_settings as get_settings
 from portal_api.main import create_app
 
 from .db_helpers import drop_tenant, fresh_client_ip
@@ -97,8 +97,9 @@ async def _cleanup(made: list[dict]) -> None:
 
 async def test_signup_approval_login_two_tenants():
     try:
-        httpx.get(f"{get_settings().keycloak_public_url}/realms/hisar", timeout=3)
-        httpx.get("http://localhost:8025/api/v1/info", timeout=3)
+        async with httpx.AsyncClient(timeout=3) as http:
+            await http.get(f"{get_settings().keycloak_public_url}/realms/hisar")
+            await http.get("http://localhost:8025/api/v1/info")
     except httpx.HTTPError:
         pytest.skip("Keycloak / Mailpit çalışmıyor (make up)")
 

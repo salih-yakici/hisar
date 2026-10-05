@@ -231,9 +231,11 @@ async def test_embed_key_without_assistant_is_invalid(client):
 
 async def test_gateway_down():
     app = _app(FakeLiteLLM(down=True))
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c:
-            r = await c.post("/v1/chat/completions", **_chat("sk-acme"))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        r = await c.post("/v1/chat/completions", **_chat("sk-acme"))
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "gateway_unavailable"
 

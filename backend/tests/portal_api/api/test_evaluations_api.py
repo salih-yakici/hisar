@@ -1,9 +1,8 @@
 """HTTP sözleşmesi: asistan değerlendirmesi (ADR-024, docs/03 › Değerlendirme) + işçideki çalıştırıcı."""
-from uuid import UUID
-
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from hisar_core.identity import Role
+from portal_api.dependencies import get_model_catalog
 from portal_api.domain.evaluation import Passage, RunStatus
 from portal_api.services.chat_service import ChatService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
@@ -11,7 +10,6 @@ from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
 from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
-from portal_api.dependencies import get_model_catalog
 
 CASES = {"cases": [
     {"question": "Yıllık izin kaç gün?", "expected": "On dört gün", "must_include": ["dört"], "source": "izin"},
@@ -64,7 +62,7 @@ async def test_import_reads_without_saving(client, idp, world):
     assert r.status_code == 200, r.text
     assert [(c["question"], c["refuse"]) for c in r.json()] == [("Kaç gün?", False), ("Doğum izni?", True)]
     assert len((await client.get(f"/assistants/{a['id']}/eval/cases")).json()) == 3          # kaydedilmedi
-    loose = "Soru;Beklenen cevap\nSadece soru;\n".encode()                # eksik satır: düzenleyicide işaretlenir
+    loose = b"Soru;Beklenen cevap\nSadece soru;\n"                # eksik satır: düzenleyicide işaretlenir
     r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("x.csv", loose)}, headers=CSRF)
     assert r.status_code == 200 and r.json()[0]["expected"] == ""
     r = await client.post(f"/assistants/{a['id']}/eval/cases/import", files={"file": ("x.csv", b"Baslik\n1\n")},

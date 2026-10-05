@@ -11,8 +11,15 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import clean_collection_ids
-from portal_api.domain.chat import (PORTAL_ASSISTANT, ChatAnswer, ChatDelta, ChatEvent, ChatMessage, ModelSettings,
-                                    clean_messages)
+from portal_api.domain.chat import (
+    PORTAL_ASSISTANT,
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatMessage,
+    ModelSettings,
+    clean_messages,
+)
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.domain.evaluation import JUDGE_MODEL
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope

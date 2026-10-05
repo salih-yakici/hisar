@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import secrets
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 from dataclasses import replace
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
+from portal_api.domain.assistant import Assistant
 from portal_api.domain.collection import Collection, Document, DocumentStatus
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
@@ -121,7 +122,7 @@ class FakeWorld:
         self.document_max_bytes = 52428800
         self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
-        self.assistants: dict[UUID, tuple[UUID, "Assistant"]] = {}   # id → (tenant_id, asistan)
+        self.assistants: dict[UUID, tuple[UUID, Assistant]] = {}   # id → (tenant_id, asistan)
         self.assistants_per_tenant = 20
         self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
@@ -656,7 +657,7 @@ class FakeApiKeyGateway:
         self.aliases.add(f"{slug}/{name}")
         secret = "sk-" + secrets.token_urlsafe(12)
         key = ApiKey(secrets.token_hex(16), team_id, name, f"sk-...{secret[-4:]}", max_budget, rpm_limit,
-                     0.0, False, datetime.now(timezone.utc))
+                     0.0, False, datetime.now(UTC))
         self.keys[key.id] = key
         self.secrets[secret] = (key.id, str(tenant_id))
         return key, secret
@@ -678,7 +679,7 @@ class FakeApiKeyGateway:
     async def create_embed_key(self, team_id, tenant_id, slug, assistant_slug, groups, restricted, ttl_s):
         secret = "sk-embed-" + secrets.token_urlsafe(8)
         key = ApiKey(secrets.token_hex(16), team_id, f"gomme-{assistant_slug}", "sk-...embd", None, None,
-                     0.0, False, datetime.now(timezone.utc), purpose="embed")
+                     0.0, False, datetime.now(UTC), purpose="embed")
         self.keys[key.id] = key
         self.chat_secrets[secret] = (key.id, tuple(groups), ttl_s)
         self.embed_meta[secret] = (assistant_slug, restricted)
@@ -687,7 +688,7 @@ class FakeApiKeyGateway:
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s):
         secret = "sk-chat-" + secrets.token_urlsafe(8)
         key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
-                     0.0, False, datetime.now(timezone.utc), purpose="portal-chat")
+                     0.0, False, datetime.now(UTC), purpose="portal-chat")
         self.keys[key.id] = key
         self.chat_secrets[secret] = (key.id, tuple(groups), ttl_s)
         return key.id, secret
@@ -697,7 +698,7 @@ class FakeApiKeyGateway:
 
 
 def _now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class _FakeCollections:
@@ -829,7 +830,7 @@ class _FakeEvals:
     async def create_run(self, assistant_id, actor, cases, draft):
         from portal_api.domain.evaluation import EvalRun, RunStatus
         run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
-                      created_at=datetime.now(timezone.utc))
+                      created_at=datetime.now(UTC))
         self._w.eval_runs[run.id] = (self._t, run, list(cases))
         return run.id
 
@@ -866,7 +867,7 @@ class _FakeEvals:
     async def set_status(self, run_id, status, error=None):
         entry = self._get(run_id)
         if entry:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             run = replace(entry[1], status=status, error=error or entry[1].error,
                           started_at=entry[1].started_at or (now if status.value == "running" else None),
                           finished_at=now if status.value in ("done", "failed", "cancelled") else None)
@@ -955,7 +956,7 @@ class FakeAssistantGateway:
     """agent-service yerine: hangi anahtar/asistan/koleksiyonla çağrıldığını kaydeder.
     Yalnızca `valid` kümesindeki anahtarları kabul eder (silinmiş anahtar → invalid_api_key)."""
 
-    def __init__(self, gateway: "FakeApiKeyGateway") -> None:
+    def __init__(self, gateway: FakeApiKeyGateway) -> None:
         self._gateway = gateway
         self.calls: list[dict] = []
         self.down = False
@@ -991,7 +992,7 @@ class FakeAssistantGateway:
 
     async def stream(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         """Gerçek akış gibi: önce adım, sonra kelime kelime metin, sonda yetkili cevap."""
-        from portal_api.domain.chat import ChatDelta, ChatProgress, ChatStep
+        from portal_api.domain.chat import ChatDelta, ChatProgress
         self.streams = getattr(self, "streams", 0) + 1
         answer = await self.ask(api_key, assistant, messages, metadata, system, temperature)
         if self.fail_mid_stream:

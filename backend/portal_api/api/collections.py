@@ -4,13 +4,23 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
-from portal_api.api.schemas import (ChatIn, ChatOut, ChatSourceOut, ChatStepOut, CollectionCreateIn, CollectionOut, CollectionUpdateIn, SearchChunkOut, SearchIn,
-                                    SearchOut)
 from portal_api.api.chat_io import sse_response
+from portal_api.api.schemas import (
+    ChatIn,
+    ChatOut,
+    ChatSourceOut,
+    ChatStepOut,
+    CollectionCreateIn,
+    CollectionOut,
+    CollectionUpdateIn,
+    SearchChunkOut,
+    SearchIn,
+    SearchOut,
+)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_chat_service, get_collections_service, get_search_service
-from portal_api.domain.collection import Collection
 from portal_api.domain.chat import ChatMessage
+from portal_api.domain.collection import Collection
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.search_service import SearchService

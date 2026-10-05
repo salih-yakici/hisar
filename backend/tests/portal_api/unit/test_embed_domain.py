@@ -2,8 +2,15 @@
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.domain.embed import (clean_groups, clean_origin, clean_settings, clean_ttl, frame_ancestors,
-                                     new_token, token_digest)
+from portal_api.domain.embed import (
+    clean_groups,
+    clean_origin,
+    clean_settings,
+    clean_ttl,
+    frame_ancestors,
+    new_token,
+    token_digest,
+)
 
 
 @pytest.mark.parametrize("raw,clean", [

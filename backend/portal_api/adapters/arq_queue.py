@@ -29,4 +29,4 @@ class ArqIngestQueue:
             for document_id, version in jobs:
                 pipe.zrank(QUEUE_KEY, job_id(document_id, version))
             ranks = await pipe.execute()
-        return {job: rank + 1 for job, rank in zip(jobs, ranks) if rank is not None}
+        return {job: rank + 1 for job, rank in zip(jobs, ranks, strict=True) if rank is not None}

@@ -3,23 +3,28 @@ from fastapi import Depends, Request
 from minio import Minio
 
 from hisar_core.models import ModelCatalog, catalog
-from portal_api.config import get_portal_settings
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
+from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
-from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
+from portal_api.adapters.redis_stores import (
+    RedisChatKeyStore,
+    RedisEmbedSessionStore,
+    RedisLoginStateStore,
+    RedisRateLimiter,
+    RedisSessionStore,
+)
 from portal_api.adapters.status_probe import HttpServiceProbe
-from portal_api.adapters.redis_stores import (RedisChatKeyStore, RedisEmbedSessionStore, RedisLoginStateStore,
-                                             RedisRateLimiter, RedisSessionStore)
+from portal_api.config import get_portal_settings
 from portal_api.ports import (
     ApiKeyGateway,
     AssistantGateway,
@@ -28,19 +33,19 @@ from portal_api.ports import (
     EvalQueue,
     GuardrailGateway,
     HostResolver,
-    McpGateway,
     IdentityProvider,
     IdentityUsers,
     IngestQueue,
     LoginStateStore,
+    McpGateway,
     ObjectStore,
     RateLimiter,
     SearchGateway,
     ServiceProbe,
     SessionStore,
-    UsageSource,
     TenantDirectory,
     TenantScope,
+    UsageSource,
 )
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope

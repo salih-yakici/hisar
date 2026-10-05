@@ -1,4 +1,5 @@
-"""Portal sohbet yanıtı: tek seferlik (ChatOut) ve akış (SSE): `data: {"type": ...}` olayları — delta, step, done (ChatOut), error.
+"""Portal sohbet yanıtı: tek seferlik (ChatOut) ve akış (SSE): `data: {"type": ...}` olayları — delta, step,
+done (ChatOut), error.
 
 İlk olay yanıt başlamadan beklenir: doğrulama, sınır ve agent-service'in açılış hataları normal HTTP
 hata yanıtı olur; akış başladıktan sonraki hata `error` olayıdır.
@@ -52,7 +53,8 @@ async def sse_response(events: AsyncIterator[ChatEvent]) -> StreamingResponse:
             async for event in events:
                 yield _encode(event)
         except AppError as exc:
-            yield f"data: {json.dumps({'type': 'error', 'code': exc.code, 'message': exc.message}, ensure_ascii=False)}\n\n".encode()
+            event = {"type": "error", "code": exc.code, "message": exc.message}
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode()
         except Exception:
             log.exception("chat.stream_failed")
             yield b'data: {"type": "error", "code": "internal_error", "message": "Beklenmeyen hata"}\n\n'

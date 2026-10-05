@@ -78,7 +78,8 @@ class PgEvalRepository:
 
     async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None:
         row = (await self._s.execute(text(
-            f"SELECT {_RUN_COLUMNS} FROM eval_runs WHERE tenant_id = :t AND id = :id" + (" FOR UPDATE" if lock else "")),
+            f"SELECT {_RUN_COLUMNS} FROM eval_runs WHERE tenant_id = :t AND id = :id"
+            + (" FOR UPDATE" if lock else "")),
             {"t": self._t, "id": run_id})).first()
         return _run(row) if row else None
 

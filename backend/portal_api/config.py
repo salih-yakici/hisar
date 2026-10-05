@@ -1,7 +1,6 @@
 from functools import lru_cache
-from urllib.parse import urlparse
-
 from pathlib import Path
+from urllib.parse import urlparse
 
 from hisar_core.config import INFRA_DIR, CoreSettings
 

@@ -55,8 +55,10 @@ class LiteLLMMcp:
         session = init.headers.get("mcp-session-id")
         if session:
             headers["mcp-session-id"] = session
-        await self._call("POST", endpoint, headers=headers, json={"jsonrpc": "2.0", "method": "notifications/initialized"})
-        r = await self._call("POST", endpoint, headers=headers, json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        await self._call("POST", endpoint, headers=headers, json=initialized)
+        listing = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+        r = await self._call("POST", endpoint, headers=headers, json=listing)
         if r.status_code != 200:
             raise AppError(*_UNREACHABLE)
         prefix = f"{server_name}-"

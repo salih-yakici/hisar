@@ -1,5 +1,4 @@
 from functools import lru_cache
-
 from pathlib import Path
 
 from hisar_core.config import INFRA_DIR, CoreSettings

@@ -12,15 +12,14 @@ from __future__ import annotations
 import re
 
 # küçük harfle, noktasız; "r.g" gibi içi noktalılar da (nokta hariç son parça karşılaştırılır)
-ABBREVIATIONS = frozenset("""
-md mad maddesi no nr vb vs vd bkz örn krş s sf ss sy c cilt yy bl böl fık bnt
-dr prof doç yrd av uzm müh mim ecz öğr gör arş hz sn sayın
-ltd şti a.ş aş a.o t.c tc r.g rg k.h.k khk t.b.m.m tbmm ykk yk
-mah cad sk sok apt bul no kat d blok tel faks fax gsm
-gr kg mg km cm mm mt m lt ml ha dk sa
-oca şub mar nis may haz tem ağu eyl eki kas ara
-ing fr alm lat ar
-""".split())
+ABBREVIATIONS = frozenset([
+    "md", "mad", "maddesi", "no", "nr", "vb", "vs", "vd", "bkz", "örn", "krş", "s", "sf", "ss", "sy", "c", "cilt", "yy",
+    "bl", "böl", "fık", "bnt", "dr", "prof", "doç", "yrd", "av", "uzm", "müh", "mim", "ecz", "öğr", "gör", "arş", "hz",
+    "sn", "sayın", "ltd", "şti", "a.ş", "aş", "a.o", "t.c", "tc", "r.g", "rg", "k.h.k", "khk", "t.b.m.m", "tbmm", "ykk",
+    "yk", "mah", "cad", "sk", "sok", "apt", "bul", "kat", "d", "blok", "tel", "faks", "fax", "gsm", "gr", "kg", "mg",
+    "km", "cm", "mm", "mt", "m", "lt", "ml", "ha", "dk", "sa", "oca", "şub", "mar", "nis", "may", "haz", "tem", "ağu",
+    "eyl", "eki", "kas", "ara", "ing", "fr", "alm", "lat", "ar",
+])
 
 _CANDIDATE = re.compile(r"([.!?…]+['’”\")\]]*)(\s+)(?=[\"“'‘(\[A-ZÇĞİÖŞÜ0-9])")
 _WORD_BEFORE = re.compile(r"([\wÇĞİÖŞÜçğıöşü.]+)$")

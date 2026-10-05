@@ -16,7 +16,15 @@ from hisar_core.limits import Limit
 from ingest_worker.domain.blocks import ParseError
 from ingest_worker.domain.chunking import chunk, embedding_input
 from ingest_worker.parsers import parse
-from ingest_worker.ports import ClaimedDocument, Embedder, EmbeddingUnavailable, Limits, LoadGauge, ObjectStore, TenantJobScope
+from ingest_worker.ports import (
+    ClaimedDocument,
+    Embedder,
+    EmbeddingUnavailable,
+    Limits,
+    LoadGauge,
+    ObjectStore,
+    TenantJobScope,
+)
 
 log = logging.getLogger("hisar.ingest")
 

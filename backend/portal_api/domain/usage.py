@@ -108,7 +108,8 @@ def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str],
             elif key_hash in embed_keys or "/gomme-" in alias:
                 ident = (EMBED_LABEL, "embed")
             else:
-                ident = (names.get(key_hash) or (alias.split("/", 1)[1] if "/" in alias else alias) or "Silinmiş anahtar",
+                short = alias.split("/", 1)[1] if "/" in alias else alias
+                ident = (names.get(key_hash) or short or "Silinmiş anahtar",
                          "customer")
             acc[ident] = acc.get(ident, Metrics()) + m
     return sorted((NamedUsage(n, m, k) for (n, k), m in acc.items()), key=lambda u: -u.metrics.requests)

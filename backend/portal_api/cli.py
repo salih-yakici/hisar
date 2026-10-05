@@ -21,17 +21,17 @@ import uuid
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from portal_api.config import get_ops_settings
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults
 from hisar_core.models import catalog
-from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.dns_resolver import SystemResolver
+from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.smtp_notifier import SmtpNotifier
+from portal_api.config import get_ops_settings
 from portal_api.domain.tenant import TenantStatus
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
@@ -99,7 +99,8 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
 async def _run(args: argparse.Namespace) -> int:
     s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key and s.kc_admin_client_secret):
-        print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)", file=sys.stderr)
+        print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)",
+              file=sys.stderr)
         return 2
     app_engine, ro_engine = make_engine(), make_engine(s.ops_database_url)
     try:
@@ -122,12 +123,14 @@ async def _run(args: argparse.Namespace) -> int:
                 teams, ingest = await admin.sync_models()
                 names = catalog(s.models_file, s.model_backend).customer_names()
                 print(f"{teams} kurum takımı → {', '.join(names)}")
-                print("sistem indeksleme anahtarı güncellendi" if ingest else "sistem indeksleme anahtarı yok (make ingest-key)")
+                print("sistem indeksleme anahtarı güncellendi" if ingest
+                      else "sistem indeksleme anahtarı yok (make ingest-key)")
                 return 0
             if args.command == "ingest-key":
                 key = await admin.create_system_ingest_key()
                 # Yalnızca bir kez görünür; hiçbir yerde saklanmaz (ADR-009 istisnası, docs/05)
-                print("SYSTEM_INGEST_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz, yalnızca ingest-worker'a ver):")
+                print("SYSTEM_INGEST_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz, "
+                      "yalnızca ingest-worker'a ver):")
                 print(key)
                 return 0
             svc = build_provisioning(http, app_engine)
@@ -157,7 +160,8 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(prog="tenants", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="tenants", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("pending")
     lst = sub.add_parser("list")

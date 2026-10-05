@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -80,6 +80,9 @@ migrate: ## Alembic göçleri
 
 db-service-roles: ## Altyapı servislerine süper kullanıcı olmayan DB rolleri (idempotent; var olan kurulum, Z5)
 	$(COMPOSE) exec -T postgres bash /docker-entrypoint-initdb.d/02-service-roles.sh
+
+lint: ## Python kod denetimi (ruff: backend + evals; kurallar backend/pyproject.toml)
+	cd ../backend && uv run ruff check . && uv run ruff check --config pyproject.toml ../evals
 
 test: ## Backend testleri (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
 	cd ../backend && uv run pytest -q

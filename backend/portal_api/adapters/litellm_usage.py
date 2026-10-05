@@ -15,7 +15,8 @@ _PAGE = 100
 
 def _metrics(m: dict) -> Metrics:
     return Metrics(requests=int(m.get("api_requests") or 0), failed=int(m.get("failed_requests") or 0),
-                   prompt_tokens=int(m.get("prompt_tokens") or 0), completion_tokens=int(m.get("completion_tokens") or 0),
+                   prompt_tokens=int(m.get("prompt_tokens") or 0),
+                   completion_tokens=int(m.get("completion_tokens") or 0),
                    spend=float(m.get("spend") or 0.0))
 
 

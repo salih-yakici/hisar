@@ -2,25 +2,41 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Depends, FastAPI
 from arq.connections import ArqRedis
+from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core import errors, metrics
-from portal_api.config import get_portal_settings
+from hisar_core.assistants import load_catalog, load_skills
+from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
-from hisar_core.assistants import load_catalog, load_skills
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.log import configure_logging
+from portal_api import eval_worker
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
-from hisar_core.limits import Limit, load_defaults
-from hisar_core.body_limit import BodyLimitMiddleware
-from hisar_core.log import configure_logging
-from portal_api.api import (api_keys, assistants, auth, collections, documents, embed, evaluations, guardrails, health,
-                            mcp, overview, playground, signup, tenants, usage, users)
-from portal_api import eval_worker
+from portal_api.api import (
+    api_keys,
+    assistants,
+    auth,
+    collections,
+    documents,
+    embed,
+    evaluations,
+    guardrails,
+    health,
+    mcp,
+    overview,
+    playground,
+    signup,
+    tenants,
+    usage,
+    users,
+)
 from portal_api.api.security import require_csrf
+from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_eval_recovery, build_eval_runner
 
 

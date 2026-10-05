@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from agent_service.domain.agent import Source
-from agent_service.domain.caller import CallerKey
 from agent_service.domain.calculator import HELP, CalculationError, calculate
+from agent_service.domain.caller import CallerKey
 from agent_service.ports import DocumentLibrary, DocumentSearch, McpTools
 
 DOCUMENT_CHAR_BUDGET = 8000

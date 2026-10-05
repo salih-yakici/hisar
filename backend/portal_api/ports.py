@@ -2,28 +2,27 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
-from datetime import date, datetime
 from contextlib import AbstractAsyncContextManager
-from typing import Any, BinaryIO
-from typing import Protocol
+from datetime import date, datetime
+from typing import Any, BinaryIO, Protocol
 from uuid import UUID
 
-from hisar_core.limits import Limit
 from hisar_core.assistants import Definition
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
-from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
-from portal_api.domain.guardrails import GuardrailSettings
+from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
+from portal_api.domain.guardrails import GuardrailSettings
+from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.search import SearchHit
-from portal_api.domain.usage import DayUsage, Metrics
-from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
-from hisar_core.identity import Role
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
+from portal_api.domain.usage import DayUsage, Metrics
 
 
 class IdentityProvider(Protocol):

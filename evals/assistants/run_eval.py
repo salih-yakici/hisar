@@ -160,7 +160,8 @@ def _report(template: str, results: list[dict], spec: dict, total_chunks: int, e
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"])
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
-        f"Model: `strong` (yerel), yeniden sıralayıcı yok. Derlem: {total_chunks} parça. Süre: {elapsed / 60:.1f} dk.", "",
+        f"Model: `strong` rolü (models.toml), yeniden sıralayıcı yok. Derlem: {total_chunks} parça. "
+        f"Süre: {elapsed / 60:.1f} dk.", "",
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
         f"| Genel başarı | **{passed}/{n} ({summary['score']:.0%})** | ≥ {spec['pass_threshold']:.0%} |",
         f"| Doğru maddeye atıf | {summary['citation']:.0%} |  |" if summary["citation"] is not None else "",
@@ -263,7 +264,8 @@ async def main() -> int:
                 await engine.dispose()
     report, summary = _report(args.template, results, spec, chunks, time.perf_counter() - started)
     REPORTS.mkdir(exist_ok=True)
-    stem = f"{summary['date']}-{args.template}" + ("" if len(scenarios) == len(spec["scenarios"]) else f"-ilk{len(scenarios)}")
+    partial = "" if len(scenarios) == len(spec["scenarios"]) else f"-ilk{len(scenarios)}"
+    stem = f"{summary['date']}-{args.template}{partial}"
     (REPORTS / f"{stem}.md").write_text(report, encoding="utf-8")
     (REPORTS / f"{stem}.json").write_text(json.dumps({"summary": summary, "results": results}, ensure_ascii=False,
                                                      indent=1), encoding="utf-8")

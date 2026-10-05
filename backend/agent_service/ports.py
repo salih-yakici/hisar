@@ -1,9 +1,8 @@
 """agent-service'in dış dünyaya bağımlılıkları. Servisler yalnızca bunları bilir."""
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
-
-from dataclasses import dataclass
 
 from agent_service.domain.caller import CallerKey
 from hisar_core.assistants import Definition

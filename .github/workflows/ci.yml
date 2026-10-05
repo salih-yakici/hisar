@@ -31,6 +31,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
+      - name: Kod denetimi (ruff)
+        run: uv run --frozen ruff check . && uv run --frozen ruff check --config pyproject.toml ../evals
       # Mimari, OpenAPI anlık görüntüsü, ters vekil izin listesi, models.toml üretilmiş dosyalar dahil;
       # canlı testler pyproject'te hariç (-m 'not live')
       - run: uv run --frozen pytest -q

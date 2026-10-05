@@ -67,7 +67,8 @@ def quality(chunks: list[Chunk], questions: list[dict]) -> dict:
         "token (en az / ortanca / en çok)": f"{min(sizes)} / {int(statistics.median(sizes))} / {max(sizes)}",
         "kanıtı bölünen ya da kaybolan soru": f"{len(split)} / {len(questions)}",
         "başlıksız parça": f"%{100 * sum(not c.heading_path for c in chunks) / len(chunks):.0f}",
-        "başlığa gövde metni karışan parça": sum(bool(_BODY_IN_HEADING.search(" ".join(c.heading_path))) for c in chunks),
+        "başlığa gövde metni karışan parça":
+            sum(bool(_BODY_IN_HEADING.search(" ".join(c.heading_path))) for c in chunks),
         "sayfa numarası karışan parça": sum(page_noise(c) for c in chunks),
         "etiketsiz dipnot karışan parça": sum(bool(_FOOTNOTE.search(c.content)) and "Dipnot: " not in c.content
                                               for c in chunks),

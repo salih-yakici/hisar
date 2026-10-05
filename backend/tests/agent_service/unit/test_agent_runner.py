@@ -10,8 +10,8 @@ from agent_service.domain import assistant as assistants
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
 from agent_service.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
-from hisar_core.assistants import Definition
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 

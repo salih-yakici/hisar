@@ -6,7 +6,6 @@ from uuid import UUID
 
 from hisar_core.identity import Role
 
-
 # Keycloak organizasyon kısa adı olur; ikisi de değişmez (ADR-013, docs/03)
 SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,30}$"
 

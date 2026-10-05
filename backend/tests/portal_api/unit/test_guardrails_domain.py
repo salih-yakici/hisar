@@ -7,9 +7,19 @@ import pytest
 
 from hisar_core.errors import AppError
 from portal_api.adapters.guardrail_pack import load_pack
-from portal_api.domain.guardrails import (CustomRule, EntityRule, GuardrailSettings, checksum_params, iban_valid,
-                                          litellm_guardrails, litellm_params, pattern_name, preview, tckn_valid,
-                                          template_regex)
+from portal_api.domain.guardrails import (
+    CustomRule,
+    EntityRule,
+    GuardrailSettings,
+    checksum_params,
+    iban_valid,
+    litellm_guardrails,
+    litellm_params,
+    pattern_name,
+    preview,
+    tckn_valid,
+    template_regex,
+)
 
 PACK = load_pack(Path(__file__).resolve().parents[4] / "catalog" / "guardrails" / "kvkk.yaml")
 

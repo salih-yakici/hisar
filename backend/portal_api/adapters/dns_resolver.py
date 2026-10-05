@@ -6,7 +6,8 @@ import socket
 class SystemResolver:
     async def resolve(self, host: str) -> list[str]:
         try:
-            infos = await asyncio.wait_for(asyncio.to_thread(socket.getaddrinfo, host, 443, proto=socket.IPPROTO_TCP), 5)
-        except (OSError, asyncio.TimeoutError):
+            lookup = asyncio.to_thread(socket.getaddrinfo, host, 443, proto=socket.IPPROTO_TCP)
+            infos = await asyncio.wait_for(lookup, 5)
+        except (TimeoutError, OSError):
             return []
         return sorted({info[4][0] for info in infos})

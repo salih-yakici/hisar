@@ -30,6 +30,7 @@ dependencies = [
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.24",
+    "ruff>=0.16.10",
     "testcontainers[postgres]>=4.8",
 ]
 
@@ -43,3 +44,22 @@ asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 markers = ["live: canlı yerel yığın (LiteLLM + Ollama) gerektirir; make test-live"]
 addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W biçim, F hata, I içe alma sırası, UP 3.12 sözdizimi, B hata kalıpları, ASYNC async'te bloklayan çağrı,
+# SIM sadeleştirme. Bilerek dışarıda: RUF001-003 (Türkçe harfleri "belirsiz" sayar), B008 (FastAPI Depends()
+# kalıbı), S (güvenlik): ilk taramada 24 S608'in hepsi sabit sütun listesi, değerler bağlı parametre — elle
+# incelendi; testlerdeki assert'ler (S101) gürültü.
+select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "SIM"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# Testlerde uzun satırlar çoğunlukla sahte yanıt / SQL verisi: bölmek okunurluğu düşürür. Diğer kurallar geçerli.
+"tests/**" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["hisar_core", "portal_api", "agent_service", "rag_service", "ingest_worker", "harness"]

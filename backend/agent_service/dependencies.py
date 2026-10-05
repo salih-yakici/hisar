@@ -5,14 +5,22 @@ from fastapi import Depends, Request
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
+from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.mcp_db import DbMcpDirectory
-from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
-from agent_service.ports import AssistantStore, DocumentLibrary, DocumentSearch, KeyVerifier, ModelGateway, TenantGuard, TenantLimits
+from agent_service.ports import (
+    AssistantStore,
+    DocumentLibrary,
+    DocumentSearch,
+    KeyVerifier,
+    ModelGateway,
+    TenantGuard,
+    TenantLimits,
+)
 from agent_service.services.agent_runner import AgentRunner
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService

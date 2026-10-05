@@ -7,13 +7,13 @@ import httpx
 import pytest
 
 from agent_service.main import create_app as create_agent
+from hisar_core.config import CoreSettings
+from hisar_core.models import load
 from portal_api.main import create_app as create_portal
 
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip
 from .keycloak_helpers import browser_login
-from hisar_core.config import CoreSettings
-from hisar_core.models import load
 
 MEDIUM = load(CoreSettings().models_file, CoreSettings().model_backend).name("medium")   # models.toml
 

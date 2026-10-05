@@ -7,7 +7,13 @@ from portal_api.domain.tenant import TenantStatus
 from portal_api.services.auth_service import AuthService
 
 from ..fakes import (
-    PLATFORM_LIMITS, FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld, claims,
+    PLATFORM_LIMITS,
+    FakeIdP,
+    FakeLoginStateStore,
+    FakeRateLimiter,
+    FakeSessionStore,
+    FakeWorld,
+    claims,
 )
 
 

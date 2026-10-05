@@ -3,12 +3,21 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
-from hisar_core.assistants import Definition, Skill, Template
+from hisar_core.assistants import Definition, Template
 from hisar_core.identity import Principal
-from portal_api.api.schemas import (AssistantChatIn, AssistantCreateIn, AssistantOut, AssistantPreviewChatIn,
-                                    AssistantUpdateIn, ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut, DefinitionIO, EvaluationOut,
-                                    SkillOut, TemplateOut)
 from portal_api.api.chat_io import chat_out, sse_response
+from portal_api.api.schemas import (
+    AssistantChatIn,
+    AssistantCreateIn,
+    AssistantOut,
+    AssistantPreviewChatIn,
+    AssistantUpdateIn,
+    ChatOut,
+    DefinitionIO,
+    EvaluationOut,
+    SkillOut,
+    TemplateOut,
+)
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_assistants_service, get_chat_service
 from portal_api.domain.assistant import Assistant, is_verified
@@ -131,5 +140,5 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
                       svc: ChatService = Depends(get_chat_service)):
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
-    return await sse_response(await svc.stream_assistant(principal, assistant_id,
-                                                         [ChatMessage(m.role, m.content) for m in body.messages], draft))
+    messages = [ChatMessage(m.role, m.content) for m in body.messages]
+    return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))

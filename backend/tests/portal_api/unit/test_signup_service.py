@@ -1,3 +1,5 @@
+import contextlib
+
 import pytest
 
 from hisar_core.errors import AppError
@@ -80,10 +82,8 @@ async def test_slug_taken_leaves_nothing_behind(svc, world):
 
 async def test_rate_limited_per_ip(svc):
     for i in range(LIMITS[Limit.SIGNUP_PER_HOUR_PER_IP]):
-        try:
+        with contextlib.suppress(AppError):
             await svc.submit(_session(f"kc-{i}"), "Kurum", f"kurum{i}", "5.5.5.5")
-        except AppError:
-            pass
     with pytest.raises(AppError) as exc:
         await svc.submit(_session("kc-son"), "K", "kurum-son", "5.5.5.5")
     assert exc.value.code == "rate_limited"

@@ -10,6 +10,7 @@ Satırlar düzen ipuçlarıyla `structure`'a verilir (docs/06 › Ayrıştırma)
 from __future__ import annotations
 
 import io
+import itertools
 import re
 import statistics
 from collections import Counter
@@ -24,7 +25,8 @@ SUPERSCRIPT_RATIO = 0.8      # gövdenin %80'inden küçük karakter: üst simge
 EDGE_ZONE = 0.07             # sayfanın üst/alt %7'si: üst/alt bilgi bölgesi
 INDENT_PT = 6
 PARAGRAPH_GAP_RATIO = 1.6
-_PAGE_NUMBER = re.compile(r"^(?:sayfa|page|s\.)?\s*[-–(]?\s*\d{1,4}\s*(?:[/]\s*\d{1,4}|(?:de|den|of)\s*\d{1,4})?\s*[-–)]?$",
+_PAGE_NUMBER = re.compile(r"^(?:sayfa|page|s\.)?\s*[-–(]?\s*\d{1,4}"
+                          r"\s*(?:[/]\s*\d{1,4}|(?:de|den|of)\s*\d{1,4})?\s*[-–)]?$",
                           re.IGNORECASE)
 
 
@@ -150,7 +152,7 @@ def _items(lines: list[_Line], tables: list[tuple[int, float, Table]], body: flo
     left = lefts[int(len(lefts) * 0.1)] if lefts else 0
     rights = sorted(ln.x1 for ln in main)
     right = rights[int(len(rights) * 0.9)] if rights else 0
-    gaps = [b.top - a.top for a, b in zip(main, main[1:]) if a.page == b.page and b.top > a.top]
+    gaps = [b.top - a.top for a, b in itertools.pairwise(main) if a.page == b.page and b.top > a.top]
     spacing = statistics.median(gaps) if gaps else 0
 
     items: list[tuple[int, float, Item]] = []

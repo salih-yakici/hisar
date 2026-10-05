@@ -19,10 +19,11 @@ REALM_ADMIN = f"{KC}/admin/realms/{get_settings().keycloak_realm}"
 
 
 async def admin_client() -> httpx.AsyncClient:
-    r = httpx.post(f"{KC}/realms/master/protocol/openid-connect/token", data={
-        "grant_type": "password", "client_id": "admin-cli",
-        "username": ENV["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": ENV["KC_BOOTSTRAP_ADMIN_PASSWORD"],
-    })
+    async with httpx.AsyncClient() as http:
+        r = await http.post(f"{KC}/realms/master/protocol/openid-connect/token", data={
+            "grant_type": "password", "client_id": "admin-cli",
+            "username": ENV["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": ENV["KC_BOOTSTRAP_ADMIN_PASSWORD"],
+        })
     r.raise_for_status()
     return httpx.AsyncClient(base_url=REALM_ADMIN, headers={"Authorization": f"Bearer {r.json()['access_token']}"})
 

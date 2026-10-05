@@ -8,9 +8,9 @@ from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.limits import Limit
 from portal_api.api.schemas import DocumentContentOut, DocumentOut, DocumentSectionOut, DocumentUploadOut
 from portal_api.api.security import current_principal
-from hisar_core.limits import Limit
 from portal_api.dependencies import get_documents_service, get_scope
 from portal_api.ports import TenantScope
 from portal_api.services.documents_service import DocumentsService, ListedDocument

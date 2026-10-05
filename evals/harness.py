@@ -72,10 +72,12 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
     sessions = async_sessionmaker(engine)
     total = 0
     async with tenant_session(sessions, tenant) as s:
-        await s.execute(text("INSERT INTO tenants (id, name, slug) VALUES (:t, 'Değerlendirme', 'eval')"), {"t": tenant})
+        await s.execute(text("INSERT INTO tenants (id, name, slug) VALUES (:t, 'Değerlendirme', 'eval')"),
+                        {"t": tenant})
         await s.execute(text("INSERT INTO collections (id, tenant_id, name) VALUES (:c, :t, 'Derlem')"),
                         {"c": collection, "t": tenant})
-        for path in files if files is not None else sorted(corpus.glob("*.md")):
+        # tek seferlik ölçüm betiği: derlem listesi küçük, olay döngüsünü bekletmesi önemsiz
+        for path in files if files is not None else sorted(corpus.glob("*.md")):  # noqa: ASYNC240
             doc = uuid.uuid4()
             with path.open("rb") as fh:
                 doc_type = detect(path.name, fh)

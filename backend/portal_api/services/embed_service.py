@@ -10,10 +10,16 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import INTERNAL_PURPOSES
 from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
-from portal_api.domain.embed import (EmbedSession, EmbedSettings, clean_groups, clean_settings, clean_ttl, new_token,
-                                     token_digest)
-from portal_api.ports import (ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter,
-                              TenantScope)
+from portal_api.domain.embed import (
+    EmbedSession,
+    EmbedSettings,
+    clean_groups,
+    clean_settings,
+    clean_ttl,
+    new_token,
+    token_digest,
+)
+from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter, TenantScope
 from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
 
 log = logging.getLogger("hisar.embed")

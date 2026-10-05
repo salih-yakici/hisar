@@ -12,23 +12,36 @@ import re
 import time
 import uuid
 from collections import defaultdict
-from dataclasses import replace
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
 from agent_service.domain.agent import AgentResult, Step, conversation, requested_collections
-from agent_service.domain.assistant import (ASSISTANT_PREFIX, BUILTIN_ASSISTANTS, GROUNDED_WITHOUT_SOURCES,
-                                            NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition)
+from agent_service.domain.assistant import (
+    ASSISTANT_PREFIX,
+    BUILTIN_ASSISTANTS,
+    GROUNDED_WITHOUT_SOURCES,
+    NO_COLLECTIONS_ANSWER,
+    NOT_FOUND_ANSWER,
+    AssistantDefinition,
+)
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
 from agent_service.domain.streaming import ChunkAccumulator
-from agent_service.ports import (AssistantStore, DocumentLibrary, DocumentSearch, McpDirectory, McpTools, ModelGateway,
-                                 TenantLimits)
-from hisar_core.assistants import DRAFT_SLUG, Definition
+from agent_service.ports import (
+    AssistantStore,
+    DocumentLibrary,
+    DocumentSearch,
+    McpDirectory,
+    McpTools,
+    ModelGateway,
+    TenantLimits,
+)
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
+from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
@@ -165,7 +178,8 @@ class AgentRunner:
                         yield sse({"error": {"code": code, "message": message}})
                     break
                 if item["type"] == "delta":
-                    yield sse(base | {"choices": [{"index": 0, "delta": {"content": item["text"]}, "finish_reason": None}]})
+                    delta = {"content": item["text"]}
+                    yield sse(base | {"choices": [{"index": 0, "delta": delta, "finish_reason": None}]})
                 else:
                     yield sse(base | {"choices": [{"index": 0, "delta": {}, "finish_reason": None}], "hisar": item})
             yield b"data: [DONE]\n\n"

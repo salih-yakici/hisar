@@ -150,6 +150,10 @@ def render_litellm(raw: dict, backend: str) -> str:
                                       sort_keys=False, width=120)
 
 
+def _total_share(cat: ModelCatalog) -> float:
+    return sum(float(m.spec["gpu_share"]) for m in cat.models.values())
+
+
 def render_gpu_compose(raw: dict) -> str:
     cat = parse(raw, "vllm")
     server = raw.get("vllm", {}).get("server", {})
@@ -173,7 +177,7 @@ def render_gpu_compose(raw: dict) -> str:
                             "interval": "30s", "timeout": "5s", "start_period": "600s"},
         }
     header = GENERATED + ("# GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.\n"
-                          f"# Bellek payı toplamı: {sum(float(m.spec['gpu_share']) for m in cat.models.values()):.2f}\n")
+                          f"# Bellek payı toplamı: {_total_share(cat):.2f}\n")
     return header + yaml.safe_dump({"services": services}, allow_unicode=True, sort_keys=False, width=200)
 
 

@@ -7,9 +7,27 @@ import pytest
 from portal_api import dependencies as deps
 from portal_api.main import create_app
 
-from ..fakes import (FakeApiKeyGateway, FakeAssistantGateway, FakeChatKeyStore, FakeEmbedSessionStore, FakeGuardrailGateway, FakeMcpGateway, FakeResolver, FakeIdentityUsers, FakeIdP, FakeEvalQueue, FakeIngestQueue, FakeLoginStateStore,
-                     FakeObjectStore, FakeRateLimiter, FakeSearchGateway, FakeServiceProbe, FakeSessionStore, FakeUsageSource,
-                     FakeWorld)
+from ..fakes import (
+    FakeApiKeyGateway,
+    FakeAssistantGateway,
+    FakeChatKeyStore,
+    FakeEmbedSessionStore,
+    FakeEvalQueue,
+    FakeGuardrailGateway,
+    FakeIdentityUsers,
+    FakeIdP,
+    FakeIngestQueue,
+    FakeLoginStateStore,
+    FakeMcpGateway,
+    FakeObjectStore,
+    FakeRateLimiter,
+    FakeResolver,
+    FakeSearchGateway,
+    FakeServiceProbe,
+    FakeSessionStore,
+    FakeUsageSource,
+    FakeWorld,
+)
 
 CSRF = {"X-Hisar-CSRF": "1"}
 
@@ -126,9 +144,11 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_host_resolver: lambda: resolver,
         deps.get_eval_queue: lambda: eval_queue,
     })
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c:
-            yield c
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c,
+    ):
+        yield c
 
 
 async def sign_in(client, idp, who, next_path="/panel"):

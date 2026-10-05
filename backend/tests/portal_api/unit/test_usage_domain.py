@@ -3,8 +3,7 @@ from datetime import date
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.domain.usage import (DayUsage, Metrics, by_key, by_model, clean_range, fill_days, previous_range,
-                                     total)
+from portal_api.domain.usage import DayUsage, Metrics, by_key, by_model, clean_range, fill_days, previous_range, total
 
 D1, D3 = date(2026, 10, 1), date(2026, 10, 3)
 

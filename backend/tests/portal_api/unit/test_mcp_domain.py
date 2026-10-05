@@ -1,12 +1,19 @@
 """MCP alanı (ADR-021): adres kuralları, salt okunur araç zorunluluğu, takım izni."""
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.domain.mcp import (McpConnection, McpTool, check_resolved, check_tools, clean_url, server_name,
-                                   team_permissions)
+from portal_api.domain.mcp import (
+    McpConnection,
+    McpTool,
+    check_resolved,
+    check_tools,
+    clean_url,
+    server_name,
+    team_permissions,
+)
 
 
 @pytest.mark.parametrize("url", ["https://mcp.firma.com.tr/", "https://api.githubcopilot.com/mcp/",
@@ -62,7 +69,7 @@ def test_only_read_only_tools_can_be_enabled():
 
 def _conn(status, tools, sid="srv-1"):
     return McpConnection(uuid.uuid4(), "ik", "İK", None, "https://x.com", "kurum-ici", status, None, sid,
-                         "hx_ik", tuple(tools), datetime.now(timezone.utc), None)
+                         "hx_ik", tuple(tools), datetime.now(UTC), None)
 
 
 def test_team_permissions_skip_pending_and_toolless():

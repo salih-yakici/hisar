@@ -44,5 +44,6 @@ class _TooLarge(Exception):
 
 async def _reject(send) -> None:
     await send({"type": "http.response.start", "status": 413,
-                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(_TOO_LARGE)).encode())]})
+                "headers": [(b"content-type", b"application/json"),
+                            (b"content-length", str(len(_TOO_LARGE)).encode())]})
     await send({"type": "http.response.body", "body": _TOO_LARGE})
