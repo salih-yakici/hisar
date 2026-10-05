@@ -19,6 +19,7 @@ from portal_api.domain.embed import (
     new_token,
     token_digest,
 )
+from portal_api.domain.tenant import TenantStatus
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter, TenantScope
 from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
 
@@ -80,9 +81,10 @@ class EmbedService:
         if not await self._limiter.hit(f"embed-session:{tenant_id}", self._sessions_per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
         async with self._scope(tenant_id) as uow:
-            team = await uow.tenants.litellm_team()
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
             if team is None or team != verified.team_id:
                 raise AppError(*_INVALID_KEY)
+            _require_active(tenant)
             assistant = next((a for a in await uow.assistants.list() if a.slug == assistant_slug), None)
             if assistant is None:
                 raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
@@ -152,7 +154,8 @@ class EmbedService:
             settings = await uow.embeds.get(session.assistant_id)
             assistant = await uow.assistants.get(session.assistant_id)
             per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
-        if team is None or not settings.enabled or assistant is None:   # sonradan kapatıldı / silindi / askıda
+        _require_active(tenant)                                          # oturum açıldıktan sonra askıya alındı
+        if team is None or not settings.enabled or assistant is None:   # sonradan kapatıldı / silindi
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
         if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
@@ -173,6 +176,13 @@ class EmbedService:
             except AppError:
                 log.warning("embed_key.cleanup_deferred")
         return secret
+
+
+def _require_active(tenant) -> None:
+    """Askıdaki / onay bekleyen kurum pencereden sohbet edemez (güvenlik incelemesi 2026-10): anahtarlar LiteLLM'de
+    engellense de oturum belirteci ve önbellekteki gömme anahtarı ayrı yaşar."""
+    if tenant is None or tenant.status is not TenantStatus.ACTIVE:
+        raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
 
 
 def _subject(session: EmbedSession) -> str:

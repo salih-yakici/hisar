@@ -224,3 +224,23 @@ async def test_frame_language(client, idp, world, gateway):
     tr = (await client.get("/embed/v1/frame", params={"t": token, "lang": "<x>"})).text
     assert '<html lang="tr"' in tr and "Sorunu yaz" in tr                         # bilinmeyen dil → Türkçe
     assert "{{" not in en and "{{" not in tr                                       # yer tutucu kalmaz
+
+
+async def test_suspended_tenant_cannot_open_session_or_chat(client, idp, world, gateway):
+    """Güvenlik incelemesi 2026-10: askıya alınan kurumun açık oturumu ve yeni oturum isteği durur (anahtar
+    LiteLLM'de engellenene ya da önbellekteki gömme anahtarı düşene kadar beklenmez)."""
+    from dataclasses import replace
+
+    from portal_api.domain.tenant import TenantStatus
+
+    t, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    msg = {"messages": [{"role": "user", "content": "x"}]}
+    world.tenants[t.id] = replace(world.tenants[t.id], status=TenantStatus.SUSPENDED)
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        r = await client.post(path, json=msg, headers=auth)
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active"), path
+    r = await _session(client, key, a["slug"])
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active")
+    world.tenants[t.id] = replace(world.tenants[t.id], status=TenantStatus.ACTIVE)
+    assert (await client.post("/embed/v1/chat", json=msg, headers=auth)).status_code == 200

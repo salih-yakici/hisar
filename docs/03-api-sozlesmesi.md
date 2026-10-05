@@ -365,7 +365,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   (`invalid_api_key`). Asistan anahtarın kiracısında aranır; gömmesi kapalıysa `embed_disabled` (403).
 - `user_groups` yoksa bağlı koleksiyonların hepsi (API anahtarı gibi); varsa bağlı ∩ grupların gördüğü.
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
-  `embed_disabled` alır. Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
+  `embed_disabled` alır; kurum askıya alınırsa (ya da etkin değilse) oturum açma ve açık oturumun sohbeti
+  `tenant_not_active` (403). Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
   `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak.
 - Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
