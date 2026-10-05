@@ -1,19 +1,40 @@
+# Sunucu: GPU sunucusundaki vLLM servisleri (compose.gpu.yml, ADR-026). Takma adlar (strong, medium, judge,
+# embedding, reranker, guard) uygulama koduyla sözleşmedir (kural 3); arkadaki model `bp-` adıyla sunulur.
+# Model değişince yalnızca bu dosya ve compose.gpu.yml değişir.
 model_list:
   - model_name: strong
     litellm_params:
-      model: openai/strong
-      api_base: os.environ/VLLM_STRONG_BASE
-      api_key: dummy                 # vLLM'in kimlik doğrulaması yok; koruma ağ katmanında
-  # Değerlendirme yargıcı (ADR-024): tek GPU'da güçlü modelle aynı arka uç; ikinci model gelince ayrılır
-  - model_name: judge
-    litellm_params:
-      model: openai/strong
-      api_base: os.environ/VLLM_STRONG_BASE
-      api_key: dummy
+      model: openai/bp-qwen3.8-27b
+      api_base: os.environ/VLLM_LLM_BASE
+      api_key: dummy                 # vLLM'in kimlik doğrulaması yok; koruma ağ katmanında (yalnızca uygulama sunucusu)
+  # Tek GPU'da ayrı orta model yok: medium aynı arka uç (ikinci GPU gelince ayrılır)
   - model_name: medium
     litellm_params:
-      model: openai/medium
-      api_base: os.environ/VLLM_MEDIUM_BASE
+      model: openai/bp-qwen3.8-27b
+      api_base: os.environ/VLLM_LLM_BASE
+      api_key: dummy
+  # Değerlendirme yargıcı (ADR-024): tek GPU'da aynı model
+  - model_name: judge
+    litellm_params:
+      model: openai/bp-qwen3.8-27b
+      api_base: os.environ/VLLM_LLM_BASE
+      api_key: dummy
+  - model_name: embedding
+    litellm_params:
+      model: hosted_vllm/bp-bge-m3
+      api_base: os.environ/VLLM_EMBED_BASE
+      api_key: dummy
+  # Yeniden sıralayıcı (rag-service, RERANKER=litellm): LiteLLM /rerank → vLLM /v1/rerank
+  - model_name: reranker
+    litellm_params:
+      model: hosted_vllm/bp-qwen3-reranker-0.6b
+      api_base: os.environ/VLLM_RERANK_BASE
+      api_key: dummy
+  # Anlamsal koruma modeli (ADR-025): yalnızca platform koruyucusu çağırır, müşteri anahtarlarına verilmez
+  - model_name: guard
+    litellm_params:
+      model: openai/bp-qwen3guard-8b
+      api_base: os.environ/VLLM_GUARD_BASE
       api_key: dummy
 
 general_settings:
@@ -29,5 +50,3 @@ litellm_settings:
 router_settings:
   routing_strategy: least-busy
   num_retries: 2
-  fallbacks:
-    - strong: ["medium"]             # güçlü model düşerse servis durmasın

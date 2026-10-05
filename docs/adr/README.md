@@ -881,12 +881,69 @@ aday değerlendirilir. Gizli talimat saldırısı ayrıca ölçülür.
 gecikme ve GPU payı. Kurumun ham regex yazması: ADR-019 (ReDoS).
 
 **Açık.**
-- GPU payı: H200'de strong 0,80 + embedding 0,06 + reranker 0,06 = 0,92 dolu; 0.6B koruma modeli ~0,03
-  ister → strong 0,77'ye iner ya da koruma modeli embedding ile aynı örneği paylaşamaz (vLLM tek model).
-  OCR (PaddleOCR-VL) da aynı bütçede; birlikte planlanır.
+- GPU payı: ADR-026 planında koruma modeline 0,13 ayrıldı (8B bf16); 4B seçilirse 0,08.
 - Qwen3Guard'ın Türkçe performansı ve kategori eşlemesi (özellikle "Unethical Acts" kaba) ölçülmeden
   bilinmiyor. Yerelde Ollama'da yoksa küçük model GPU sunucusunda ölçülür; model indirme ayrıca onaylanır.
 - Kendine zarar yönlendirme metni (112, ruh sağlığı destek hatları) kurumun İK süreciyle birlikte yazılır.
 
 **Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
 cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.
+
+---
+
+## ADR-026 — GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları
+
+**Durum.** Kabul (2026-10-05). Kurulum elle (ağırlıklar), servisler `compose.gpu.yml`'de; kod tamamlama
+kurulum ve ölçümden sonra. OCR bu aşamada yok.
+
+**Sorun.** Tek H200 (141 GB) ve ayrı bir uygulama sunucusu geldi. Ana model, gömme, yeniden sıralayıcı ve
+koruma modeli aynı karta sığmalı; Türkçe başarımı yüksek, lisansı çok kiracılı ticari kullanıma açık olmalı;
+model dışarıya kendi adımızla (`bp-`) sunulmalı.
+
+**Karar.**
+
+| Görev | Model | Lisans | Ağırlık | Sunulan ad | Pay |
+|---|---|---|---|---|---|
+| Sohbet, ajan, yargıç | Qwen/Qwen3.8-27B-FP8 | Apache-2.0 | 31 GB | `bp-qwen3.8-27b` | 0,70 |
+| Gömme | BAAI/bge-m3 | MIT | 2,3 GB | `bp-bge-m3` | 0,04 |
+| Yeniden sıralama | Qwen/Qwen3-Reranker-0.6B | Apache-2.0 | 1,2 GB | `bp-qwen3-reranker-0.6b` | 0,04 |
+| Anlamsal koruma | Qwen/Qwen3Guard-Gen-8B (4B yedek) | Apache-2.0 | 16 GB | `bp-qwen3guard-8b` | 0,13 |
+
+- **Ana model:** Qwen ailesinin en yeni (2026-08) yoğun modeli; FP8 ağırlık 31 GB → kalan bellek KV cache'e,
+  yani eşzamanlılığa gider. Aynı nesil Qwen3.5-27B: 201 dil, MMMLU 85,9, MMLU-ProX 82,2, INCLUDE 81,6 (model
+  kartı). Düşünme kipi sunucuda varsayılan kapalı (gecikme); araç çağrısı `qwen3_coder` ayrıştırıcısı;
+  görsel girdi kapalı. `--max-model-len 65536`.
+- **Gömme:** yerelle aynı model (Ollama bge-m3) → vektörler aynı uzayda, yeniden indeksleme yok; ölçülmüş
+  (Recall@8 1,00). Qwen3-Embedding MMTEB'de daha iyi ama boyut/uzay değişir; ölçümle ayrıca değerlendirilir.
+- **Yeniden sıralayıcı:** Qwen3-Reranker-0.6B, MMTEB-R 66,4 / MLDR 67,3 (bge-reranker-v2-m3: 58,4 / 59,5);
+  küçük, sorgu başına gecikme düşük. 4B ölçümle değerlendirilebilir.
+- **Koruma:** ADR-025 ölçümü (4B anlamsal kategorilerde tam, Türkçe küfürde zayıf); 8B sunucuda aynı setle.
+- **vLLM v0.30.0** (2026-09-22; Qwen3.6+ için ≥ 0.19 gerekir). En yeni sürüm (v0.31.0, bugün) değil, bir geride.
+- **Ad:** sunucuda `bp-<kaynak>-<boyut>`; kaynağı belli eder. Uygulama kodu bu adı bilmez — `strong`,
+  `embedding`, `reranker`, `guard` takma adları `config.vllm.yaml`'da (kural 3); model değişince yalnızca
+  yapılandırma değişir.
+
+**Lisans.** Hepsi Apache-2.0 ya da MIT: ticari, çok kiracılı kullanım ve yeniden adlandırma serbest. API
+olarak sunmak dağıtım sayılmaz; ağırlık dağıtılırsa LICENSE/NOTICE eklenir (indirilen klasörlerde duruyor).
+Apache-2.0 marka hakkı vermez: `bp-qwen…` kaynağı tarif eder, ürün metinlerinde "Qwen tabanlı" denir,
+Alibaba/Qwen onayı ima edilmez. Llama (adın "Llama" ile başlaması, kullanım politikası) ve Gemma (kullanım
+şartları) bu yüzden aday dışı. Sözleşme metinleri hukuk incelemesinden geçer.
+
+**Reddedilenler.**
+- *gpt-oss-120b* (Apache-2.0, ~65 GB MXFP4): TurkBench'te açık modeller arasında birinci (%78,6;
+  Qwen3-Next-80B %75,0, Qwen3-30B-A3B %73,4). Güçlü aday — **sunucuda A/B ölçülür** (İK seti, uzun doküman);
+  belleğin yarısını alır, eşzamanlılık düşer. Qwen3.5+ TurkBench'te henüz yok.
+- *Qwen3.5-122B-A10B-FP8* (127 GB): tek başına kartı doldurur, gömme/koruma sığmaz.
+- *Qwen3.8-Flash-Next*: lisans "other", 185 GB.
+- *Qwen3.6-35B-A3B-FP8* (37,5 GB, MoE): daha hızlı, daha eski; yük testi yoğunsa yeniden bakılır.
+
+**Kurulumdan sonra (kod tamamlama).**
+1. `make gpu-ps` ile gerçek bellek → paylar; `make gpu-check` uygulama sunucusundan.
+2. Ölçümler: `eval-assistant` (İK 40 senaryo, rozet), `eval-search` / `eval-long` (yeniden sıralayıcıyla),
+   `eval-guard c=qwen3guard:guard` 4B ve 8B; gpt-oss-120b A/B.
+3. Kod: rag-service `RERANKER=litellm` adaptörü; koruma koruyucusu (ADR-025 › 1.12.4); kurum takımına
+   model listesi (`strong`, `medium`, `embedding` — `guard`, `judge`, `reranker` müşteriye kapalı; bugün
+   takım ve anahtarlarda model kısıtı yok); portal/API'de görünen model adları (`bp-…`) ve playground.
+
+**Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
+gpt-oss-120b veya Qwen3.6-35B-A3B'ye geçilir; değişen yalnızca `.env.gpu` + `config.vllm.yaml`.

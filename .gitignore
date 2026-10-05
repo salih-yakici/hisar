@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.gpu.example
 infra/backups/
 .DS_Store
 __pycache__/

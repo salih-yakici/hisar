@@ -13,7 +13,7 @@ ile başlatılmaz — her şey dosyada olsun ki tek komutla kurulabilsin ve kald
 ```
 infra/
 ├── compose.yml              Sanal sunucu: çekirdek + profiller
-├── compose.gpu.yml          GPU sunucusu: vLLM + node-exporter (ŞU AN YORUMDA)
+├── compose.gpu.yml          GPU sunucusu: vLLM (LLM, gömme, yeniden sıralayıcı, koruma) + izleme
 ├── .env.example             Tüm değişkenler, sırlar yer tutucu
 ├── Makefile                 Komutlar
 ├── observability/           İzleme (ADR-016): prometheus/ (kurallar + promtool testleri),
@@ -71,28 +71,20 @@ Tek değişken: `.env` içinde `MODEL_BACKEND=ollama` → `vllm`.
 LiteLLM komutu `config.${MODEL_BACKEND}.yaml` dosyasını yükler. Uygulama kodunda
 hiçbir değişiklik yok — takma adlar (`strong`, `medium`, `embedding`) aynı kalır.
 
-GPU sunucusunda ayrıca `compose.gpu.yml` devreye alınır. **Dosya şu an tamamen
-yorumda**, çünkü yerel geliştirme Ollama ile yapılıyor ve yanlışlıkla
-çalıştırılması engellensin isteniyor.
+GPU sunucusunda `compose.gpu.yml` çalışır: ağırlıklar `/data/models`'a elle indirilir, `.env.gpu`
+hazırlanır, `make gpu-up`. Adım adım: `docs/08-dagitim.md` › GPU sunucusu (ADR-026).
 
-Sunucu hazır olunca:
-1. Dosyanın başındaki doğrulama komutlarını GPU sunucusunda çalıştır
-2. Yorum işaretlerini kaldır
-3. `.env.gpu` oluştur (HOST_IP, STRONG_MODEL_DIR, MEDIUM_MODEL_DIR)
-4. `make gpu-up`
-
-`make gpu-up` dosya hâlâ yorumdaysa veya `.env.gpu` yoksa hata verip durur.
-
-**Donanım şu an tek H200 (141 GB).** Bunun üç sonucu var:
+**Donanım tek H200 (141 GB).** Bunun üç sonucu var:
 
 1. `--tensor-parallel-size` kullanılmaz (TP=1)
-2. İki büyük model aynı anda taşınmaz; `medium` takma adı `strong` ile aynı
-   arka uca bağlanır
-3. Bellek payları birlikte hesaplanır: strong 0,80 + embedding 0,06 +
-   reranker 0,06 = 0,92; kalan %8 parçalanma payıdır
+2. Tek büyük model: `medium` ve `judge` takma adları `strong` ile aynı arka uca bağlanır
+3. Bellek payları birlikte hesaplanır: LLM 0,70 + embedding 0,04 + reranker 0,04 + guard 0,13 = 0,91;
+   kalan parçalanma payıdır. İlk kurulumda `make gpu-ps` ile ölçülüp güncellenir
 
 vLLM payı TOPLAM bellekten alır, kalandan değil. Bu en sık yapılan hata:
 ikinci örneğe 0,90 verip birincinin belleğini ezmek.
+
+Model sunucuda `bp-` önekli adla sunulur (`bp-qwen3.8-27b`); kod bunu bilmez, takma adları kullanır (kural 3).
 
 İkinci GPU geldiğinde `compose.gpu.yml`'e `vllm-medium` servisi eklenir ve
 `litellm/config.vllm.yaml` içinde `medium` takma adının `api_base` değeri

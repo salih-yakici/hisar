@@ -38,43 +38,56 @@ modülünü bozar ve sunucu GPU'suz açılır.
 BMC/IPMI verilmiyor: sürücü güncellemesini mesai saatlerinde, sistem ekibi
 ulaşılabilirken yap. Önceki çekirdeği GRUB listesinde bırak.
 
-## vLLM container
+## GPU sunucusu: model kurulumu (ADR-026)
 
-```yaml
-services:
-  vllm-strong:
-    image: vllm/vllm-openai:v0.11.0
-    restart: unless-stopped
-    ipc: host
-    ulimits: { memlock: -1, stack: 67108864 }
-    deploy:
-      resources:
-        reservations:
-          devices: [{driver: nvidia, device_ids: ["0","1"], capabilities: [gpu]}]
-    volumes: ["/data/models:/models:ro"]
-    ports: ["10.0.10.21:8001:8000"]
-    command: >
-      --model /models/<dizin>
-      --served-model-name strong
-      --tensor-parallel-size 2
-      --quantization fp8
-      --enable-prefix-caching
-      --max-model-len 32768
-      --gpu-memory-utilization 0.90
-    healthcheck:
-      test: ["CMD","curl","-f","http://localhost:8000/health"]
-      interval: 30s
-      start_period: 300s
+Servisler `infra/compose.gpu.yml`'de; elle `docker run` yok. Ağırlıklar elle, resmî depolardan indirilir.
+
+| Servis | Ağırlık (Hugging Face) | Sunulan ad | LiteLLM takma adı | Port | Pay |
+|---|---|---|---|---|---|
+| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `bp-qwen3.8-27b` | strong, medium, judge | 8001 | 0,70 |
+| vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `bp-bge-m3` | embedding | 8003 | 0,04 |
+| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `bp-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
+| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `bp-qwen3guard-8b` | guard | 8005 | 0,13 |
+
+Toplam pay 0,91 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
+
+**1. Ağırlıklar** (GPU sunucusunda, `/data/models` ayrı bölümde):
+```bash
+pip install -U "huggingface_hub[cli]"
+cd /data/models
+hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8
+hf download BAAI/bge-m3               --local-dir bge-m3 --exclude "onnx/*" "colbert*" "sparse*"
+hf download Qwen/Qwen3-Reranker-0.6B  --local-dir Qwen3-Reranker-0.6B
+hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B
 ```
+bge-m3 yalnızca `pytorch_model.bin` (pickle) yayınlıyor: bir kez safetensors'a çevir, `.bin`'i sil
+(vLLM önce safetensors'u yükler; pickle yüklemesi kod çalıştırma riski taşır):
+```bash
+python -c "import torch; from safetensors.torch import save_file; \
+sd=torch.load('bge-m3/pytorch_model.bin', weights_only=True); save_file({k:v.contiguous() for k,v in sd.items()}, 'bge-m3/model.safetensors')" \
+  && rm bge-m3/pytorch_model.bin
+```
+İndirilen her klasörün `LICENSE` dosyası yerinde kalır.
+
+**2. Yapılandırma ve başlatma:**
+```bash
+cd infra && cp .env.gpu.example .env.gpu    # HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG
+make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükleme ~10 dk)
+```
+
+**3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında 8001–8005,
+9100, 9400 yalnızca uygulama sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
+
+**4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm`, `VLLM_*_BASE`, `MODEL_HOSTS`
+ayarlanır, `make up` sonra `make gpu-check` (dört servis + dört takma ad).
 
 Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker
-- `start_period: 300s` — model yükleme dakikalar sürer, erken kontrol sonsuz
-  yeniden başlatma döngüsü yaratır
-- Port dahili IP'ye bağlanır, `0.0.0.0` değil
-- Ağırlıklar imajda değil, diskte: vLLM sürümü değişince tekrar indirme olmasın
-- Tek kartta TP yok; `--tensor-parallel-size` verme
-- vLLM payı TOPLAM bellekten alır, kalandan değil — payları birlikte hesapla
+- `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
+- Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
+- Ana modelde düşünme kipi varsayılan kapalı (`--default-chat-template-kwargs`); araç çağrısı
+  `--tool-call-parser qwen3_coder`, görsel girdi kapalı (`--language-model-only`)
+- Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
 
 ## Sanal sunucu yığını
 

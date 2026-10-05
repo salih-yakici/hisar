@@ -1,138 +1,145 @@
 # =============================================================================
-# GPU SUNUCUSU — ŞU AN DEVRE DIŞI
+# GPU SUNUCUSU — tek H200 (141 GB), model servisleri (ADR-026)
 # =============================================================================
-# Donanım: TEK H200 (141 GB). Yerel geliştirme Ollama ile yapılıyor; bu dosyanın
-# içeriği tamamen yoruma alındı.
+# Yalnızca GPU sunucusunda çalışır; uygulama sunucusundaki compose.yml ile aynı makinede ÇALIŞTIRILMAZ.
+# Uygulama sunucusu bu servislere özel ağdan, LiteLLM üzerinden ulaşır (config.vllm.yaml).
 #
-# Sunucu hazır olduğunda:
-#   1. Aşağıdaki doğrulama komutlarını GPU SUNUCUSUNDA çalıştır
-#   2. Yorum işaretlerini kaldır
-#   3. .env.gpu dosyasını oluştur:
-#        HOST_IP=10.0.10.21
-#        STRONG_MODEL_DIR=<model dizini>
-#        EMBED_MODEL_DIR=<gömme modeli dizini>
-#        LOKI_PUSH_URL=http://<sanal sunucu özel IP>:3100/loki/api/v1/push   # izleme (ADR-016)
-#   4. make gpu-up
+# Kurulum sırası (adım adım: docs/08-dagitim.md › GPU sunucusu):
+#   1. Sürücü + NVIDIA Container Toolkit; doğrula: nvidia-smi (1 × H200, ~143 GB), df -h /data/models
+#   2. Ağırlıklar /data/models altına ELLE indirilir (resmî Hugging Face depoları, ADR-026 tablosu)
+#   3. .env.gpu.example → .env.gpu (HOST_IP, LOKI_PUSH_URL)
+#   4. make gpu-up && make gpu-ps        (uygulama sunucusundan: make gpu-check)
 #
-# Doğrulama:
-#   nvidia-smi                              # 1 × H200, ~143 GB
-#   systemctl status nvidia-fabricmanager   # active (tek kartta da çalışmalı)
-#   lsblk && df -h                          # /data/models bölümü var mı
-#
-# UYARI: Bu dosya yalnızca GPU sunucusunda çalışır. Sanal sunucudaki compose.yml
-# ile aynı makinede ÇALIŞTIRILMAZ.
+# Model adları: dışarıya `bp-` önekli, kaynağı belli ad (lisans: hepsi Apache-2.0 ya da MIT, ADR-026).
+# Uygulama kodu bu adları BİLMEZ: strong / embedding / reranker / guard takma adları LiteLLM'de (kural 3).
 #
 # -----------------------------------------------------------------------------
 # BELLEK PAYI — tek kartta en kritik konu
 # -----------------------------------------------------------------------------
-# vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır, kalandan değil.
-# Aynı karttaki örneklerin payları birlikte hesaplanır:
+# vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır, kalandan değil; aynı karttaki payların
+# toplamı 0,92'yi geçmez (kalan parçalanma payı). Değerler ilk kurulumda nvidia-smi ile ölçülüp güncellenir.
 #
-#   strong     0.80  → ~113 GB  (70 GB ağırlık + ~43 GB KV cache)
-#   embedding  0.06  → ~8 GB
-#   reranker   0.06  → ~8 GB    (Faz 2'de eklenir)
-#   --------------------------
-#   toplam     0.92            kalan %8 parçalanma payı
+#   bp-qwen3.8-27b           0.70  → ~99 GB   (31 GB FP8 ağırlık + KV cache; eşzamanlılık burada)
+#   bp-bge-m3                0.04  → ~6 GB    (2,3 GB ağırlık)
+#   bp-qwen3-reranker-0.6b   0.04  → ~6 GB    (1,2 GB ağırlık)
+#   bp-qwen3guard-8b         0.13  → ~18 GB   (16 GB bf16 ağırlık; 4B seçilirse 0,08)
+#   -------------------------------
+#   toplam                   0.91
 #
-# Toplamı 0.92'nin üstüne çıkarma. Model değiştirdiğinde ayak izini yeniden
-# ölç ve payları güncelle.
-#
-# TP YOK: tek kartta --tensor-parallel-size verilmez.
-#
-# `medium` takma adı ayrı bir model DEĞİL; LiteLLM'de strong ile aynı arka uca
-# bağlanır. İkinci GPU geldiğinde buraya vllm-medium servisi eklenir ve
-# litellm/config.vllm.yaml içinde api_base değiştirilir. Uygulama kodu değişmez.
+# TP YOK: tek kartta --tensor-parallel-size verilmez. `medium` ayrı model DEĞİL; LiteLLM'de strong'a bağlı.
+# OCR bu aşamada yok (karar 2026-10-05).
 # =============================================================================
 
-# name: hisar-gpu
-#
-# x-vllm: &vllm
-#   image: vllm/vllm-openai:v0.11.0
-#   restart: unless-stopped
-#   ipc: host
-#   ulimits:
-#     memlock: -1
-#     stack: 67108864
-#   volumes: ["/data/models:/models:ro"]
-#   deploy:
-#     resources:
-#       reservations:
-#         devices:
-#           - driver: nvidia
-#             device_ids: ["0"]
-#             capabilities: [gpu]
-#   healthcheck:
-#     test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-#     interval: 30s
-#     start_period: 300s          # model yükleme dakikalar sürer
-#
-# services:
-#   vllm-strong:
-#     <<: *vllm
-#     ports: ["${HOST_IP}:8001:8000"]
-#     command: >
-#       --model /models/${STRONG_MODEL_DIR}
-#       --served-model-name strong
-#       --quantization fp8
-#       --enable-prefix-caching
-#       --max-model-len 32768
-#       --gpu-memory-utilization 0.80
-#
-#   vllm-embedding:
-#     <<: *vllm
-#     ports: ["${HOST_IP}:8003:8000"]
-#     command: >
-#       --model /models/${EMBED_MODEL_DIR}
-#       --served-model-name embedding
-#       --task embed
-#       --gpu-memory-utilization 0.06
-#
-#   # Faz 2'de eklenir — docs/09-yol-haritasi.md 2.5
-#   # vllm-reranker:
-#   #   <<: *vllm
-#   #   ports: ["${HOST_IP}:8004:8000"]
-#   #   command: >
-#   #     --model /models/${RERANK_MODEL_DIR}
-#   #     --served-model-name reranker
-#   #     --task score
-#   #     --gpu-memory-utilization 0.06
-#
-#   node-exporter:
-#     image: prom/node-exporter:latest
-#     restart: unless-stopped
-#     ports: ["${HOST_IP}:9100:9100"]
-#     # Disk, bellek, CPU (DiskAlmostFull alarmı). Sürüm 1.9'da sabitlenir.
-#     command: ["--path.rootfs=/host"]
-#     volumes: ["/:/host:ro,rslave"]
-#
-#   # ---------- izleme (ADR-016) ----------
-#   # GPU kullanım, bellek, sıcaklık, güç (GpuTemperatureHigh, GpuSaturated). node-exporter GPU VERMEZ.
-#   # İmaj: nvcr.io/nvidia/k8s/dcgm-exporter — sürümü sunucudaki sürücü/CUDA ile uyumlu seçilir (1.9).
-#   dcgm-exporter:
-#     image: nvcr.io/nvidia/k8s/dcgm-exporter:<sürücüyle-uyumlu-sürüm>
-#     restart: unless-stopped
-#     cap_add: [SYS_ADMIN]
-#     ports: ["${HOST_IP}:9400:9400"]
-#     deploy:
-#       resources:
-#         reservations:
-#           devices:
-#             - driver: nvidia
-#               count: all
-#               capabilities: [gpu]
-#
-#   # vLLM ve makine logları → sanal sunucudaki Loki (observability/alloy/gpu.alloy)
-#   alloy:
-#     image: grafana/alloy:v1.20.1
-#     restart: unless-stopped
-#     command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
-#     environment:
-#       LOKI_PUSH_URL: ${LOKI_PUSH_URL}       # ör. http://10.0.10.20:3100/loki/api/v1/push (özel ağ)
-#       HISAR_ENV: ${HISAR_ENV:-prod}
-#     volumes:
-#       - ./observability/alloy/gpu.alloy:/etc/alloy/config.alloy:ro
-#       - /var/run/docker.sock:/var/run/docker.sock:ro   # 1.9: soket vekili arkasına (ADR-016)
-#       - alloydata:/var/lib/alloy
-#
-# volumes:
-#   alloydata:
+name: hisar-gpu
+
+x-vllm: &vllm
+  image: vllm/vllm-openai:v0.30.0       # Qwen3.6+ için >= 0.19 gerekir; yükseltme ölçümle (ADR-026)
+  restart: unless-stopped
+  ipc: host
+  ulimits:
+    memlock: -1
+    stack: 67108864
+  volumes: ["/data/models:/models:ro"]
+  environment:
+    HF_HUB_OFFLINE: "1"                 # ağırlıklar yerelde; çalışırken internete çıkmaz
+    VLLM_NO_USAGE_STATS: "1"
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            device_ids: ["0"]
+            capabilities: [gpu]
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+    interval: 30s
+    timeout: 5s
+    start_period: 600s                  # model yükleme ve derleme dakikalar sürer
+
+services:
+  # Sohbet, ajan, yargıç. Düşünme kipi varsayılan KAPALI (gecikme); istek başına açılabilir.
+  vllm-llm:
+    <<: *vllm
+    ports: ["${HOST_IP}:8001:8000"]
+    command: >
+      --model /models/${LLM_MODEL_DIR:-Qwen3.8-27B-FP8}
+      --served-model-name ${LLM_NAME:-bp-qwen3.8-27b}
+      --language-model-only
+      --max-model-len 65536
+      --enable-prefix-caching
+      --reasoning-parser qwen3
+      --enable-auto-tool-choice
+      --tool-call-parser qwen3_coder
+      --default-chat-template-kwargs '{"enable_thinking": false}'
+      --gpu-memory-utilization 0.70
+
+  # Gömme: yerelde de bge-m3 (Ollama) — vektörler aynı uzayda, yeniden indeksleme yok
+  vllm-embedding:
+    <<: *vllm
+    ports: ["${HOST_IP}:8003:8000"]
+    command: >
+      --model /models/${EMBED_MODEL_DIR:-bge-m3}
+      --served-model-name ${EMBED_NAME:-bp-bge-m3}
+      --runner pooling
+      --max-model-len 8192
+      --gpu-memory-utilization 0.04
+
+  # Yeniden sıralayıcı. Qwen3-Reranker, vLLM'de sınıflandırıcıya çevrilerek sunulur (resmî örnek)
+  vllm-reranker:
+    <<: *vllm
+    ports: ["${HOST_IP}:8004:8000"]
+    command: >
+      --model /models/${RERANK_MODEL_DIR:-Qwen3-Reranker-0.6B}
+      --served-model-name ${RERANK_NAME:-bp-qwen3-reranker-0.6b}
+      --runner pooling
+      --hf-overrides '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}'
+      --max-model-len 8192
+      --gpu-memory-utilization 0.04
+
+  # Anlamsal koruma (ADR-025). 4B/8B aynı setle ölçülür (make eval-guard c=qwen3guard:guard); şablonu model getirir
+  vllm-guard:
+    <<: *vllm
+    ports: ["${HOST_IP}:8005:8000"]
+    command: >
+      --model /models/${GUARD_MODEL_DIR:-Qwen3Guard-Gen-8B}
+      --served-model-name ${GUARD_NAME:-bp-qwen3guard-8b}
+      --max-model-len 8192
+      --gpu-memory-utilization ${GUARD_GPU_SHARE:-0.13}
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.2
+    restart: unless-stopped
+    ports: ["${HOST_IP}:9100:9100"]
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro,rslave"]
+
+  # GPU kullanım, bellek, sıcaklık, güç (GpuTemperatureHigh, GpuSaturated). node-exporter GPU VERMEZ.
+  # Sürüm sunucudaki sürücü/CUDA ile uyumlu seçilir (nvidia-smi → DCGM_EXPORTER_TAG, .env.gpu)
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}
+    restart: unless-stopped
+    cap_add: [SYS_ADMIN]
+    ports: ["${HOST_IP}:9400:9400"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # vLLM ve makine logları → uygulama sunucusundaki Loki (observability/alloy/gpu.alloy)
+  alloy:
+    image: grafana/alloy:v1.20.1
+    restart: unless-stopped
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      LOKI_PUSH_URL: ${LOKI_PUSH_URL}
+      HISAR_ENV: ${HISAR_ENV:-prod}
+    volumes:
+      - ./observability/alloy/gpu.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # 1.9: soket vekili arkasına (3. tur Y5)
+      - alloydata:/var/lib/alloy
+
+volumes:
+  alloydata:
