@@ -11,11 +11,12 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from portal_api.domain.billing import clean_billing
 from portal_api.domain.mcp import McpConnection
 from portal_api.domain.operator import TenantDetail, TenantSummary
 from portal_api.domain.tenant import TenantStatus
-from portal_api.domain.usage import Metrics, by_model, fill_days, relabel_models, total
-from portal_api.ports import OpsDirectory, OpsMcpQueue, UsageSource
+from portal_api.domain.usage import Metrics, by_model, fill_days, price_days, relabel_models, total
+from portal_api.ports import ApiKeyGateway, OpsDirectory, OpsMcpQueue, TeamAdmin, UsageSource
 from portal_api.services.mcp_service import McpService
 from portal_api.services.provisioning_service import ProvisioningService
 
@@ -26,9 +27,11 @@ _USAGE_CONCURRENCY = 8
 
 class OpsConsoleService:
     def __init__(self, provisioning: ProvisioningService, directory: OpsDirectory, mcp_queue: OpsMcpQueue,
-                 mcp: McpService, usage: UsageSource, model_label: Callable[[str], str] = str) -> None:
+                 mcp: McpService, usage: UsageSource, model_label: Callable[[str], str] = str,
+                 teams: TeamAdmin | None = None, keys: ApiKeyGateway | None = None) -> None:
         self._provisioning, self._directory = provisioning, directory
         self._mcp_queue, self._mcp, self._usage, self._label = mcp_queue, mcp, usage, model_label
+        self._teams, self._keys = teams, keys
 
     # --- başvurular ---------------------------------------------------------------------------------
     async def applications(self) -> list[TenantSummary]:
@@ -76,8 +79,25 @@ class OpsConsoleService:
         team = (stat or {}).get("litellm_team_id")
         if team:
             days = relabel_models(await self._usage.team_days(team, start, today), self._label)
-        daily = fill_days(days, start, today)
-        return TenantDetail(_summary(entry, stat, total(daily)), daily, by_model(daily))
+        listed = fill_days(days, start, today)
+        summary = _summary(entry, stat, total(listed))
+        daily = price_days(listed, summary.price_factor)            # müşterinin gördüğü fiyatla
+        month = await self._keys.team_spend(team) if team and self._keys else 0.0
+        return TenantDetail(summary, daily, by_model(daily), round(month * summary.price_factor, 6))
+
+    async def set_billing(self, slug: str, price_factor: float, monthly_budget: float | None,
+                          actor: str) -> TenantSummary:
+        """Kurum fiyatı ve aylık bütçe (ADR-030). Önce veritabanı (denetim kaydı aynı işlemde), sonra LiteLLM takım
+        bütçesi LİSTE biriminde (bütçe / çarpan, takvim ayı). LiteLLM adımı başarısızsa işlem aynı değerle
+        yeniden gönderilir (idempotent)."""
+        billing = clean_billing(price_factor, monthly_budget)
+        entry = await self._entry(slug)
+        await self._directory.set_billing(entry["tenant_id"], billing, actor)
+        stat = await self._stat(entry["tenant_id"])
+        team = (stat or {}).get("litellm_team_id")
+        if team and self._teams:
+            await self._teams.set_team_budget(team, billing.to_list(billing.monthly_budget))
+        return _summary(entry, stat)
 
     async def suspend(self, slug: str, actor: str, reason: str) -> int:
         return await self._provisioning.suspend(slug, actor, _reason(reason))
@@ -104,6 +124,9 @@ class OpsConsoleService:
             raise AppError("tenant_not_found", 404, "Kurum bulunamadı")
         return entry
 
+    async def _stat(self, tenant_id) -> dict | None:
+        return next((x for x in await self._directory.stats() if x["tenant_id"] == tenant_id), None)
+
     async def _summary_of(self, slug: str) -> TenantSummary:
         return _summary(await self._entry(slug))
 
@@ -123,4 +146,9 @@ def _summary(row: dict, stat: dict | None = None, usage: Metrics | None = None) 
         users=int(stat.get("n_users") or 0), collections=int(stat.get("n_collections") or 0),
         documents=int(stat.get("n_documents") or 0), assistants=int(stat.get("n_assistants") or 0),
         last_activity=stat.get("last_activity"), usage=usage or Metrics(),
+        price_factor=float(stat.get("price_factor") or 1), monthly_budget=_num(stat.get("monthly_budget")),
     )
+
+
+def _num(v) -> float | None:
+    return None if v is None else float(v)

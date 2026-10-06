@@ -87,6 +87,34 @@
         "title": "NamedUsageOut",
         "type": "object"
       },
+      "OpsBillingIn": {
+        "properties": {
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
+          },
+          "price_factor": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10.0,
+            "title": "Price Factor",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price_factor"
+        ],
+        "title": "OpsBillingIn",
+        "type": "object"
+      },
       "OpsMcpOut": {
         "properties": {
           "catalog_slug": {
@@ -226,6 +254,10 @@
             "title": "Daily",
             "type": "array"
           },
+          "month_spend": {
+            "title": "Month Spend",
+            "type": "number"
+          },
           "tenant": {
             "$ref": "#/components/schemas/OpsTenantOut"
           }
@@ -233,7 +265,8 @@
         "required": [
           "tenant",
           "daily",
-          "by_model"
+          "by_model",
+          "month_spend"
         ],
         "title": "OpsTenantDetailOut",
         "type": "object"
@@ -253,6 +286,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "customer_spend": {
+            "title": "Customer Spend",
+            "type": "number"
+          },
           "documents": {
             "title": "Documents",
             "type": "integer"
@@ -269,9 +306,24 @@
             ],
             "title": "Last Activity"
           },
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "price_factor": {
+            "title": "Price Factor",
+            "type": "number"
           },
           "requester_domain": {
             "anyOf": [
@@ -317,7 +369,10 @@
           "documents",
           "assistants",
           "last_activity",
-          "usage"
+          "usage",
+          "price_factor",
+          "monthly_budget",
+          "customer_spend"
         ],
         "title": "OpsTenantOut",
         "type": "object"
@@ -818,6 +873,56 @@
           }
         },
         "summary": "Tenant"
+      }
+    },
+    "/ops/tenants/{slug}/billing": {
+      "put": {
+        "description": "Kurum fiyatı ve aylık bütçe (ADR-030): LiteLLM takım bütçesi liste birimine çevrilerek yazılır.",
+        "operationId": "set_billing_ops_tenants__slug__billing_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsBillingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTenantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Billing"
       }
     },
     "/ops/tenants/{slug}/reactivate": {

@@ -55,3 +55,10 @@ export const opsLogout = () => api.post<{ logout_url: string }>("/auth/logout")
 
 /** Keycloak'a tam sayfa (hisar-ops realm'i, her seferinde parola + doğrulama kodu). */
 export const opsLoginUrl = (next = "/yonetim/basvurular") => `/api/auth/login?next=${encodeURIComponent(next)}`
+export const setBilling = ({
+  slug,
+  body,
+}: {
+  slug: string
+  body: { price_factor: number; monthly_budget: number | null }
+}) => api.put<OpsTenant>(`/ops/tenants/${slugPath(slug)}/billing`, body)

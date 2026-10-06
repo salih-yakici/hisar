@@ -309,6 +309,8 @@ class UsageOut(BaseModel):
     by_model: list[NamedUsageOut]
     by_key: list[NamedUsageOut]
     by_assistant: list[NamedUsageOut]
+    monthly_budget: float | None = None   # kurum fiyatıyla; None = sınırsız (ADR-030)
+    month_spend: float = 0.0              # bu takvim ayı, kurum fiyatıyla
 
 
 class AssistantPreviewChatIn(ChatIn):
@@ -579,13 +581,22 @@ class OpsTenantOut(BaseModel):
     documents: int
     assistants: int
     last_activity: datetime | None
-    usage: MetricsOut                 # son 30 gün (askıdaki ve etkin kurumlar)
+    usage: MetricsOut                 # son 30 gün, LİSTE fiyatıyla (askıdaki ve etkin kurumlar)
+    price_factor: float               # kurum fiyatı = liste × çarpan (ADR-030)
+    monthly_budget: float | None      # kurumun ödediği birimde; None = sınırsız
+    customer_spend: float             # son 30 gün, kurumun ödediği fiyatla
 
 
 class OpsTenantDetailOut(BaseModel):
     tenant: OpsTenantOut
-    daily: list[UsageDayOut]
+    daily: list[UsageDayOut]          # kurum fiyatıyla
     by_model: list[NamedUsageOut]
+    month_spend: float                # bu takvim ayı, kurum fiyatıyla (aylık bütçenin dönemi)
+
+
+class OpsBillingIn(BaseModel):
+    price_factor: float = Field(gt=0, le=10)                  # 0,8 = %20 indirim
+    monthly_budget: float | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class OpsReasonIn(BaseModel):

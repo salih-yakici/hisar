@@ -75,3 +75,19 @@ async def test_short_idempotency_key_rejected(client, idp, acme):
     await sign_in(client, idp, claims("kc-acme-admin"))
     r = await client.post("/api-keys", json={"name": "x"}, headers={**CSRF, "Idempotency-Key": "kisa"})
     assert r.status_code == 422
+
+
+async def test_key_budget_is_in_customer_price_and_stored_in_list_units(client, idp, gateway, world, acme):
+    """ADR-030: kurum bütçeyi kendi fiyatıyla girer/görür; LiteLLM liste biriminde keser (bütçe / çarpan)."""
+    from dataclasses import replace
+
+    from portal_api.domain.billing import Billing
+
+    world.billing = {acme.id: Billing(price_factor=0.5)}
+    await sign_in(client, idp, claims("kc-acme-admin"))
+    created = (await client.post("/api-keys", json={"name": "prod", "max_budget": 20}, headers=CSRF)).json()
+    assert created["max_budget"] == 20
+    assert gateway.keys[created["id"]].max_budget == 40                                  # liste birimi
+    gateway.keys[created["id"]] = replace(gateway.keys[created["id"]], spend=3.0)        # LiteLLM liste harcaması
+    (listed,) = (await client.get("/api-keys")).json()
+    assert (listed["max_budget"], listed["spend"]) == (20, 1.5)

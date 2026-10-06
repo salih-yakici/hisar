@@ -13,6 +13,7 @@ from portal_api.domain.usage import (
     clean_range,
     fill_days,
     previous_range,
+    price_days,
     relabel_models,
     total,
 )
@@ -29,7 +30,8 @@ class UsageService:
 
     def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway,
                  model_label: Callable[[str], str] = str) -> None:
-        """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları güncel bp- adına)."""
+        """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları güncel bp- adına).
+        Harcama kurum fiyatıyla döner (liste × çarpan, ADR-030)."""
         self._scope, self._usage, self._keys = scope, usage, keys
         self._label = model_label
 
@@ -39,11 +41,13 @@ class UsageService:
         async with self._scope(actor.tenant_id) as uow:
             team = await uow.tenants.litellm_team()
             assistants = await uow.assistants.list()
+            billing = await uow.billing.get()
         if team is None:
             empty = fill_days([], start, end)
             return UsageReport(start, end, total(empty), total([]), empty, [], [], [])
         prev_start, prev_end = previous_range(start, end)
-        days = relabel_models(await self._usage.team_days(team, prev_start, end), self._label)
+        days = price_days(relabel_models(await self._usage.team_days(team, prev_start, end), self._label),
+                          billing.price_factor)
         current = fill_days([d for d in days if d.day >= start], start, end)
         previous = [d for d in days if d.day < start]
         keys = await self._keys.list_keys(team)
@@ -52,7 +56,9 @@ class UsageService:
         embed = frozenset(k.id for k in keys if k.purpose == EMBED_PURPOSE)
         tags = {assistant_tag(actor.tenant_id, a.slug): a.name for a in assistants}
         tag_totals = await self._usage.tag_totals(list(tags), start, end)
-        per_assistant = sorted((NamedUsage(tags[t], m) for t, m in tag_totals.items()),
+        per_assistant = sorted((NamedUsage(tags[t], m.priced(billing.price_factor)) for t, m in tag_totals.items()),
                                key=lambda u: -u.metrics.requests)
+        month = billing.to_customer(await self._keys.team_spend(team))
         return UsageReport(start, end, total(current), total(previous), current, by_model(current),
-                           by_key(current, names, portal, embed), per_assistant)
+                           by_key(current, names, portal, embed), per_assistant,
+                           billing.monthly_budget, round(month, 6))

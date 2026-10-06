@@ -12,6 +12,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
+from portal_api.domain.billing import Billing
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.embed import EmbedSession, EmbedSettings
@@ -404,6 +405,12 @@ class ServiceProbe(Protocol):
         ...
 
 
+class BillingRepository(Protocol):
+    """Kurum fiyatı (ADR-030): okuma; yazma yalnızca operatör (OpsDirectory.set_billing)."""
+
+    async def get(self) -> Billing: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -418,6 +425,7 @@ class TenantUnitOfWork(Protocol):
     embeds: EmbedRepository
     mcp: McpRepository
     evals: EvalRepository
+    billing: BillingRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
@@ -448,6 +456,10 @@ class TeamAdmin(Protocol):
     async def reactivate_team(self, team_id: str) -> int: ...
 
 
+    async def set_team_budget(self, team_id: str, max_budget: float | None) -> None:
+        """Aylık takım bütçesi LİSTE biriminde (kurum bütçesi / çarpan); None = sınırsız (ADR-030)."""
+        ...
+
 class ApiKeyGateway(Protocol):
     """LiteLLM sanal anahtarları (portal-api web, master key). Tek doğruluk kaynağı LiteLLM (ADR-003)."""
 
@@ -476,6 +488,10 @@ class ApiKeyGateway(Protocol):
         ...
 
 
+    async def team_spend(self, team_id: str) -> float:
+        """Bu takvim ayının takım harcaması, LİSTE biriminde (bütçe dönemi, ADR-030)."""
+        ...
+
 class Notifier(Protocol):
     async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
 
@@ -496,7 +512,11 @@ class OpsDirectory(Protocol):
     async def list(self, status: TenantStatus | None = None) -> list[dict]: ...
 
     async def stats(self) -> list[dict]:
-        """Kurum başına SAYILAR + LiteLLM takımı (göç 0017); içerik yok."""
+        """Kurum başına SAYILAR + LiteLLM takımı + fiyat (göç 0017/0018); içerik yok."""
+        ...
+
+    async def set_billing(self, tenant_id: UUID, billing: Billing, actor: str) -> None:
+        """set_tenant_billing() (göç 0018): yalnızca hisar_ops; denetim kaydı aynı işlemde."""
         ...
 
 

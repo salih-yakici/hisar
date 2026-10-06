@@ -51,7 +51,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | Anahtar "son kullanım" | docs/10 tabloda ister; LiteLLM `/key/list` bunu vermiyor, portal-api'de alan yok. Kaynak: LiteLLM harcama kayıtları (`/spend/logs`) veya Langfuse | 1.7 (kullanım ekranıyla) |
 | Kullanıcı "son giriş" | docs/10 tabloda ister; `users` tablosunda alan yok. Kaynak: oturum açılışında `users.last_login_at` (göç) veya Keycloak olayları | 1.9'dan önce |
 | Onboarding tamamlama oranı | docs/10 "tamamlama oranı takip edilir" der; ölçüm yok. İlerleme veriden türetildiği için oran da sunucuda hesaplanabilir (anahtarı/koleksiyonu/asistanı olan etkin kiracı oranı) — istemci izleme kodu gerekmez | 1.7 (kullanım raporu) |
-| Aylık bütçe | Bütçe şu an toplam (`max_budget`); docs/10 "aylık" diyor. LiteLLM `budget_duration: 30d` ile aylık sıfırlanır — sözleşme (docs/03) + backend + form birlikte değişir | 1.7 (kota/kullanım ile) |
+| ~~Aylık bütçe~~ | **✅ 2026-10-06** kurum düzeyinde: takvim ayı (`1mo`), konsoldan; anahtar bütçesi toplam kalır (ADR-030) | |
 | ~~Kısıt geçersiz kılmayı kaldırma~~ | `make limit-reset t= k= r=` — satırı siler, varsayılanı izler, audit_log | **✅ 1.3.0** |
 | ~~Prettier genişliği~~ | `printWidth` 120 (yazılan kodla aynı), tek seferlik biçimleme; üretilen dosyalar `.prettierignore`'da; `npm run format:check` | **✅ 1.2** |
 
@@ -73,7 +73,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 1. tur Ö13, 2. tur Y14 | ~~İmaj sürümlerini sabitle~~ **✅ 2026-10-05** (ad:sürüm@sha256, test korur; MinIO kendi imajımız, ADR-028); "özet Bearer olarak reddedilir" canlı testi | 1.9 |
 | 1. tur Ö14 | ~~Erişim loglarında `code=` maskeleme~~ **✅ 2026-10-06** (Alloy: `code/state/t=` + `hes_` belirteci; `tests/test_log_masking.py` kuralları gerçek log satırlarıyla dener) | 1.9 |
 | 2. tur Y3 | `hisar-users` FGAP daraltması + alarm (ADR-015) | 1.9 |
-| 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` | 1.9 (pilot) |
+| 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` — **bütçe ✅ 2026-10-06** (ADR-030, aylık, kurum fiyatıyla); tpm/rpm sırada | 1.9 (pilot) |
 | 2. tur Y13 | ~~Üretimde `/docs` ve `/openapi.json` kapalı~~ **✅ 2026-10-06** (konteynerde `EXPOSE_API_DOCS=false` → 404, proxy 403; canlı doğrulandı, test korur) | 1.9 |
 | ~~Z11 / Y9~~ | Keycloak yönetim olayları alarmı (docs/08) | **✅ 1.2b** — `KeycloakAdminEventOutsideFlow`, canlı doğrulandı (istemci/rol/rol atama/parola sıfırlama) |
 | 3. tur Y2 | ~~Operatör hesabı müşteri realm'inde (kayıt açık, MFA yok); `manage-users` ile `platform-operator` atanabilir~~ **✅ 2026-10-06** — `hisar-ops` realm'i (kayıt kapalı, parola + OTP zorunlu, `amr` denetimi), müşteri realm'inde rol yok, operatör konsolu (ADR-029). WebAuthn sonra | 1.9 (Y3 ile) |

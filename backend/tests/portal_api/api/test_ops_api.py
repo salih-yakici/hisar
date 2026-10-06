@@ -14,6 +14,7 @@ from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.provisioning_service import ProvisioningService
 
 from ..fakes import (
+    FakeApiKeyGateway,
     FakeIdP,
     FakeLock,
     FakeLoginStateStore,
@@ -41,9 +42,18 @@ class FakeOpsDirectory:
                 for t in self._w.tenants.values() if status is None or t.status is status]
 
     async def stats(self):
+        from portal_api.domain.billing import Billing
+
+        billing = getattr(self._w, "billing", {})
         return [{"tenant_id": tid, "litellm_team_id": self._teams.teams.get(tid), "n_users": len(users),
-                 "n_collections": 0, "n_documents": 3, "n_assistants": 1, "last_activity": None}
+                 "n_collections": 0, "n_documents": 3, "n_assistants": 1, "last_activity": None,
+                 "price_factor": billing.get(tid, Billing()).price_factor,
+                 "monthly_budget": billing.get(tid, Billing()).monthly_budget}
                 for tid, users in self._w.users.items()]
+
+    async def set_billing(self, tenant_id, billing, actor):
+        self._w.billing = {**getattr(self._w, "billing", {}), tenant_id: billing}
+        self._w.audit.append((tenant_id, "tenant.billing_changed", None, {"by": actor}))
 
 
 class FakeMcpQueue:
@@ -77,8 +87,10 @@ async def client(parts, monkeypatch):
     auth = OpsAuthService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), 10)
     provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeNotifier(), FakeLock(),
                                        {Limit.ACTIVE_TENANTS: 50})
+    keys = FakeApiKeyGateway()
+    keys.month_spend = 10.0
     console = OpsConsoleService(provisioning, FakeOpsDirectory(world, teams), FakeMcpQueue(), None,
-                                FakeUsageSource())
+                                FakeUsageSource(), teams=teams, keys=keys)
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console})
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
@@ -151,7 +163,8 @@ async def test_tenant_list_and_detail_show_counts_and_usage_not_content(client, 
     (row,) = [r for r in (await client.get("/ops/tenants", params={"status": "active"})).json() if r["slug"] == "acme"]
     assert row["users"] == 1 and row["documents"] == 3 and row["usage"]["requests"] == 4
     assert set(row) == {"tenant_id", "slug", "name", "status", "requester_domain", "created_at", "users",
-                        "collections", "documents", "assistants", "last_activity", "usage"}
+                        "collections", "documents", "assistants", "last_activity", "usage", "price_factor",
+                        "monthly_budget", "customer_spend"}
     detail = (await client.get("/ops/tenants/acme")).json()
     assert detail["tenant"]["slug"] == "acme" and len(detail["daily"]) == 30
     assert (await client.get("/ops/tenants/yok")).status_code == 404
@@ -169,3 +182,25 @@ async def test_customer_portal_has_no_operator_routes():
 
     paths = {getattr(r, "path", "") for r in create_app().routes}
     assert not any(p.startswith("/ops") for p in paths)
+
+
+async def test_billing_sets_customer_price_and_list_unit_team_budget(client, parts):
+    """ADR-030: kurum fiyatı = liste × çarpan; LiteLLM'e bütçe / çarpan (liste biriminde) yazılır."""
+    world, teams, idp, _ = parts
+    t = world.add_tenant("acme")
+    world.add_user(t, "kc-acme", role=Role.OWNER)
+    teams.teams[t.id] = "team-acme"
+    await _login(client, idp, _operator())
+    body = {"price_factor": 0.8, "monthly_budget": 1000}
+    assert (await client.put("/ops/tenants/acme/billing", json=body)).status_code == 403          # CSRF
+    r = await client.put("/ops/tenants/acme/billing", json=body, headers=CSRF)
+    assert r.status_code == 200 and (r.json()["price_factor"], r.json()["monthly_budget"]) == (0.8, 1000)
+    assert teams.budgets["team-acme"] == pytest.approx(1250)                     # 1000 / 0,8 liste biriminde
+    detail = (await client.get("/ops/tenants/acme")).json()
+    assert detail["tenant"]["customer_spend"] == pytest.approx(detail["tenant"]["usage"]["spend"] * 0.8)
+    assert detail["month_spend"] == pytest.approx(8.0)                           # 10 liste × 0,8
+    assert ("tenant.billing_changed", "ops:nobetci@hisar.test") in {(a, d.get("by")) for _, a, _, d in world.audit}
+    r = await client.put("/ops/tenants/acme/billing", json={"price_factor": 1, "monthly_budget": None}, headers=CSRF)
+    assert r.status_code == 200 and teams.budgets["team-acme"] is None                         # sınırsız
+    bad = await client.put("/ops/tenants/acme/billing", json={"price_factor": 0, "monthly_budget": None}, headers=CSRF)
+    assert bad.status_code == 422

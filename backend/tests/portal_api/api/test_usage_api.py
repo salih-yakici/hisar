@@ -1,4 +1,6 @@
 """HTTP sözleşmesi: kullanım (ADR-018) — kurum takımına süzülü, yalnızca yönetici."""
+import pytest
+
 from hisar_core.identity import Role
 
 from ..fakes import claims
@@ -35,3 +37,16 @@ async def test_tenant_without_team_gets_empty_report(client, idp, world, usage):
     world.team_ids.clear()
     r = await client.get("/usage")
     assert r.status_code == 200 and r.json()["totals"]["requests"] == 0 and usage.team_calls == []
+
+
+async def test_usage_is_shown_at_customer_price_with_monthly_budget(client, idp, world, usage, gateway):
+    """ADR-030: harcama kurum fiyatıyla (liste × çarpan); aylık bütçe ve bu ayki harcama da."""
+    from portal_api.domain.billing import Billing
+
+    t = await _setup(client, idp, world)
+    world.billing = {t.id: Billing(price_factor=0.5, monthly_budget=100)}
+    gateway.month_spend = 8.0
+    body = (await client.get("/usage", params={"start": "2026-10-01", "end": "2026-10-04"})).json()
+    assert body["totals"]["spend"] == pytest.approx(0.1)                    # sahte kaynak 0,2 liste
+    assert body["daily"][-1]["metrics"]["spend"] == pytest.approx(0.1)
+    assert (body["monthly_budget"], body["month_spend"]) == (100, 4.0)

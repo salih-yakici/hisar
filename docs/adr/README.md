@@ -1076,3 +1076,30 @@ istemci sırrı ve kurum yönetimi sırrı aynı konteynerde — ops ana makines
 şart. Doğrulama: API testleri (rol/OTP, CSRF, kişisel denetim, içerik yok), canlı uçtan uca (yeni operatör → TOTP →
 `mfa_required` → parola + OTP), `make proxy-test`, tarayıcıda onay / ret / askı.
 
+## ADR-030 — Fiyat: liste fiyatı (models.toml) × kurum çarpanı; aylık bütçe LiteLLM'de zorlanır
+
+**Bağlam.** Kendi barındırdığımız modellerin (`bp-…`) LiteLLM fiyat tablosunda karşılığı yoktu: 3.257 çağrı / ~780K
+token boyunca harcama 0'dı; portaldaki anahtar bütçesi (`max_budget`) hiç tetiklenmiyordu, kurum bütçesi (Y12)
+kurulamazdı. Kurumlara farklı fiyat (indirim) verilebilmeli.
+
+**Karar.**
+1. **Liste fiyatı** `models.toml`'da, model başına `price_in` / `price_out` (1M token); kurum modellerinde zorunlu.
+   Tek platform para birimi `[pricing].currency` (TRY | USD | EUR). LiteLLM'e token başı fiyat olarak üretilir;
+   LiteLLM harcamayı ve bütçeleri LİSTE biriminde tutar. Fiyat değişikliği PR ile (ad gibi, ADR-026).
+2. **Kurum fiyatı** = liste × çarpan (`tenant_billing.price_factor`, 0,8 = %20 indirim). Tek çarpan seçildi
+   (kurum × model fiyatı değil): çevrim birebir olduğu için LiteLLM'in kestiği tutar ile kurumun gördüğü tutar
+   aynı — B bütçesi LiteLLM'e B / çarpan yazılır. Model başına kurum fiyatı gerekirse fatura bizim katmanda
+   hesaplanır ve LiteLLM zorlaması yaklaşık kalır; o zaman yeni ADR.
+3. **Aylık bütçe** kurumun biriminde, LiteLLM takımında `budget_duration: 1mo` (takvim ayı, ayın 1'i 00:00 UTC
+   sıfırlanır; ölçüldü). Takım harcaması kurumun tüm anahtarlarını (API, portal sohbeti, gömme, yargıç) kapsar;
+   sistem indeksleme anahtarı platform maliyetidir (ADR-009 istisnası), kurum bütçesinden düşmez.
+4. **Yetki:** `tenant_billing`'i uygulama rolü yalnızca okur; yazma `set_tenant_billing()` ile, yalnızca `hisar_ops`
+   (operatör konsolu), denetim kaydı aynı işlemde (göç 0018). Portal-api'de bir açık kurumun kendi indirimini
+   değiştiremez.
+5. **Görünüm:** müşteri her yerde kurum fiyatıyla görür (kullanım, anahtar harcaması ve bütçesi, bu ayki harcama /
+   bütçe); operatör hem liste hem kurum fiyatını görür. Aşımda `budget_exceeded` (ham mesaj aktarılmaz).
+
+**Sonuç ve sınırlar.** Bütçe istekten önce denetlenir: son istek bütçeyi bir isteğin maliyeti kadar aşabilir.
+Geçmiş (fiyatsız) kayıtlar 0 kalır. Paket + dahil kota modeli istenirse çarpanın yanına kota alanı eklenir.
+Liste fiyatı değerleri örnektir; satış fiyat listesiyle güncellenir.
+

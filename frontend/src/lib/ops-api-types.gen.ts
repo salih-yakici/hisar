@@ -208,6 +208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/tenants/{slug}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Billing
+         * @description Kurum fiyatı ve aylık bütçe (ADR-030): LiteLLM takım bütçesi liste birimine çevrilerek yazılır.
+         */
+        put: operations["set_billing_ops_tenants__slug__billing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants/{slug}/reactivate": {
         parameters: {
             query?: never;
@@ -279,6 +299,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** OpsBillingIn */
+        OpsBillingIn: {
+            /** Monthly Budget */
+            monthly_budget?: number | null;
+            /** Price Factor */
+            price_factor: number;
+        };
         /** OpsMcpOut */
         OpsMcpOut: {
             /** Catalog Slug */
@@ -332,6 +359,8 @@ export interface components {
             by_model: components["schemas"]["NamedUsageOut"][];
             /** Daily */
             daily: components["schemas"]["UsageDayOut"][];
+            /** Month Spend */
+            month_spend: number;
             tenant: components["schemas"]["OpsTenantOut"];
         };
         /** OpsTenantOut */
@@ -345,12 +374,18 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Customer Spend */
+            customer_spend: number;
             /** Documents */
             documents: number;
             /** Last Activity */
             last_activity: string | null;
+            /** Monthly Budget */
+            monthly_budget: number | null;
             /** Name */
             name: string;
+            /** Price Factor */
+            price_factor: number;
             /** Requester Domain */
             requester_domain: string | null;
             /** Slug */
@@ -712,6 +747,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsTenantDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_billing_ops_tenants__slug__billing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsBillingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTenantOut"];
                 };
             };
             /** @description Validation Error */

@@ -9,6 +9,7 @@ import {
   reactivateTenant,
   rejectApplication,
   reviewMcp,
+  setBilling,
   suspendTenant,
   tenantQueryOptions,
   tenantsQueryOptions,
@@ -36,3 +37,4 @@ export const useReject = () => useOpsMutation(rejectApplication)
 export const useSuspend = () => useOpsMutation(suspendTenant)
 export const useReactivate = () => useOpsMutation(reactivateTenant)
 export const useReviewMcp = () => useOpsMutation(reviewMcp)
+export const useSetBilling = () => useOpsMutation(setBilling)

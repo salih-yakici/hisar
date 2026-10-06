@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
+import { ProgressMeter } from "@/components/shared/progress-meter"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { ActivityHeatmap } from "@/features/usage/components/activity-heatmap"
@@ -97,6 +98,14 @@ function AnalyticsPage() {
               icon={CoinsIcon}
               value={formatSpend(u!.totals.spend)}
               change={percentChange(u!.totals.spend, u!.previous.spend)}
+              hint={
+                u!.monthly_budget == null
+                  ? t("Bu ay {{spent}} · aylık bütçe sınırsız", { spent: formatSpend(u!.month_spend) })
+                  : t("Bu ay {{spent}} / {{budget}}", {
+                      spent: formatSpend(u!.month_spend),
+                      budget: formatSpend(u!.monthly_budget),
+                    })
+              }
             />
             <StatCard
               label={t("Hatalı istek")}
@@ -113,6 +122,26 @@ function AnalyticsPage() {
               }
             />
           </div>
+          {u!.monthly_budget != null && u!.monthly_budget > 0 && (
+            <div className="rounded-xl border bg-card p-4 shadow-xs sm:p-5">
+              <ProgressMeter
+                label={t("Aylık bütçe")}
+                value={u!.month_spend}
+                max={u!.monthly_budget}
+                tone={
+                  u!.month_spend >= u!.monthly_budget * 0.9
+                    ? "danger"
+                    : u!.month_spend >= u!.monthly_budget * 0.7
+                      ? "warning"
+                      : "primary"
+                }
+                detail={t("{{spent}} / {{budget}} · ayın 1'inde yenilenir", {
+                  spent: formatSpend(u!.month_spend),
+                  budget: formatSpend(u!.monthly_budget),
+                })}
+              />
+            </div>
+          )}
           <ActivityHeatmap daily={u!.daily} />
           <div className="grid gap-4 xl:grid-cols-2">
             <ModelStackChart daily={u!.daily} />

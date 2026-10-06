@@ -11,6 +11,7 @@ import httpx
 from hisar_core.errors import AppError
 from hisar_core.models import ModelCatalog
 from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, ApiKey, VerifiedKey
+from portal_api.domain.billing import BUDGET_DURATION
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 _PAGE = 100
@@ -111,6 +112,20 @@ class LiteLLMAdmin:
         for k in keys:
             await self._ok(await self._request("POST", "/key/unblock", json={"key": k.id}))
         return len(keys)
+
+    # --- kurum bütçesi (ADR-030): LİSTE biriminde, takvim ayı ---
+
+    async def set_team_budget(self, team_id: str, max_budget: float | None) -> None:
+        """None = sınırsız. Takım harcaması kurumun tüm anahtarlarını (portal sohbeti, gömme, yargıç) kapsar."""
+        await self._ok(await self._request("POST", "/team/update", json={
+            "team_id": team_id, "max_budget": max_budget, "budget_duration": BUDGET_DURATION}))
+
+    async def team_spend(self, team_id: str) -> float:
+        """Bu dönemin (takvim ayı) takım harcaması, liste biriminde; bütçe ayın 1'inde sıfırlanınca sıfırlanır."""
+        r = await self._request("GET", "/team/info", params={"team_id": team_id})
+        await self._ok(r)
+        info = r.json().get("team_info") or {}
+        return float(info.get("spend") or 0.0)
 
     # --- ApiKeyGateway ---
 

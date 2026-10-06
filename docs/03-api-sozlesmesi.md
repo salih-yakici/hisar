@@ -407,6 +407,9 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Kaynak:** LiteLLM `/team/daily/activity?team_ids=<kurumun takımı>` ve `/tag/daily/activity?tags=<kurumun
   etiketleri>` (ücretsiz uçlar). Varsayılan son 30 gün, en çok 400 gün; `previous` aynı uzunlukta bir önceki
   dönem (değişim rozeti).
+- **Fiyat (ADR-030):** `spend` alanları **kurum fiyatıyla** (liste × kurum çarpanı), para birimi `/auth/me`
+  `currency`. `monthly_budget` (null = sınırsız) ve `month_spend` (bu takvim ayı) aynı birimde. Anahtar
+  `max_budget` ve `spend` de kurum fiyatıyla girilir ve görünür; LiteLLM'e çarpana bölünerek yazılır.
 - **Model adları:** yalnızca güncel adlar (`bp-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
   (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
   artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").
@@ -432,11 +435,12 @@ POST /ops/applications/{slug}/approve    → kurum (provisioning ise kurulumu s�
 POST /ops/applications/{slug}/reject     {reason} → 204
 GET  /ops/tenants?status=                → [kurum]   GET /ops/tenants/{slug} → {tenant, daily[], by_model[]}
 POST /ops/tenants/{slug}/suspend         {reason} → {keys_changed}   POST …/reactivate → {keys_changed}
+PUT  /ops/tenants/{slug}/billing         {price_factor (0–10], monthly_budget|null} → kurum (ADR-030)
 GET  /ops/mcp                            → [bekleyen bağlantı]   POST /ops/mcp/{id}/review {approve, reason?} → 204
 ```
 
 Kurum = `{tenant_id, slug, name, status, requester_domain, created_at, users, collections, documents, assistants,
-last_activity, usage: metrics(30 gün)}` — yalnızca sayılar; içerik ve kullanıcı e-postası yok. Gerekçe 3–500
+last_activity, usage: metrics(30 gün, liste fiyatı), price_factor, monthly_budget, customer_spend}` — yalnızca sayılar; içerik ve kullanıcı e-postası yok. Gerekçe 3–500
 karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 
 | Kod | HTTP | Ne zaman |
@@ -630,7 +634,8 @@ POST /v1/chat/completions   → OpenAI uyumlu
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
-| `quota_exceeded` | 429 | LiteLLM bütçe veya hız sınırı (429) |
+| `budget_exceeded` | 429 | Kurum aylık bütçesi ya da anahtar bütçesi doldu (ADR-030); ham LiteLLM mesajı aktarılmaz |
+| `quota_exceeded` | 429 | LiteLLM hız sınırı (429) |
 | `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor, zaman aşımı veya 5xx |
 

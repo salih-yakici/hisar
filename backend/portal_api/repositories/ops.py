@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hisar_core.errors import AppError
+from portal_api.domain.billing import Billing
 from portal_api.domain.tenant import TenantStatus
 
 # Tüm onaylar için tek kilit (ADR-014 madde 7); sabit, rastgele seçilmiş anahtar
@@ -37,6 +38,12 @@ class PgOpsDirectory:
         async with self._engine.connect() as conn:
             rows = await conn.execute(text("SELECT * FROM tenant_ops_stats()"))
             return [dict(r._mapping) for r in rows]
+
+
+    async def set_billing(self, tenant_id, billing: Billing, actor: str) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(text("SELECT set_tenant_billing(:t, :f, :b, :a)"),
+                               {"t": tenant_id, "f": billing.price_factor, "b": billing.monthly_budget, "a": actor})
 
 
 class PgOpsMcpQueue:

@@ -43,11 +43,19 @@ class TenantSummary:
     documents: int = 0
     assistants: int = 0
     last_activity: datetime | None = None
-    usage: Metrics = Metrics()
+    usage: Metrics = Metrics()              # son 30 gün, LİSTE fiyatıyla (LiteLLM)
+    price_factor: float = 1.0               # kurum fiyatı = liste × çarpan (ADR-030)
+    monthly_budget: float | None = None     # kurumun ödediği birimde
+
+    @property
+    def customer_spend(self) -> float:
+        """Son 30 gün, kurumun ödediği fiyatla."""
+        return round(self.usage.spend * self.price_factor, 6)
 
 
 @dataclass(frozen=True)
 class TenantDetail:
     summary: TenantSummary
-    daily: list[DayUsage]
+    daily: list[DayUsage]                   # kurum fiyatıyla (müşterinin gördüğüyle aynı)
     by_model: list[NamedUsage]
+    month_spend: float = 0.0                # bu takvim ayı, kurum fiyatıyla (aylık bütçenin dönemi)

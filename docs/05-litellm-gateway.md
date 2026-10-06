@@ -56,15 +56,22 @@ GET    /spend/logs?start_date=&end_date=
 
 `metadata.tenant_id` zorunlu — kullanım raporunu kiracı bazında çıkarmanın tek yolu.
 
-## Kota modeli
+## Fiyat ve kota modeli (ADR-030)
 
-| Seviye | Nerede |
-|---|---|
-| Kiracı bütçesi | LiteLLM team bütçesi |
-| Anahtar bütçesi | Anahtar başına `max_budget` |
-| Hız sınırı | Anahtar başına `rpm_limit`, `tpm_limit` |
+**Fiyat.** Liste fiyatı `models.toml`'da model başına (`price_in` / `price_out`, 1M token, `[pricing].currency`);
+LiteLLM'e `input_cost_per_token` / `output_cost_per_token` olarak üretilir, harcamayı LİSTE biriminde tutar.
+Kurum fiyatı = liste × kurum çarpanı (`tenant_billing`, operatör konsolu); portal ve kullanım raporu kurum fiyatıyla
+gösterir.
 
-Bütçe aşımında LiteLLM 429 döner. Portal bunu anlamlı mesaja çevirmeli.
+| Seviye | Nerede | Birim |
+|---|---|---|
+| Kurum aylık bütçesi | LiteLLM takım `max_budget` = bütçe / çarpan, `budget_duration: 1mo` (ayın 1'i sıfırlanır) | konsolda kurum fiyatı |
+| Anahtar bütçesi | Anahtar başına `max_budget` = girilen / çarpan | portalda kurum fiyatı |
+| Hız sınırı | Anahtar başına `rpm_limit`; takım `tpm_limit` / `rpm_limit` (kısıtlar) | — |
+
+Aşımda LiteLLM 429 `budget_exceeded` döner (mesajda takım kimliği); agent-service bunu `budget_exceeded` koduna
+çevirir, ham mesaj müşteriye gitmez. Bütçe istekten ÖNCE denetlenir: son istek bütçeyi bir isteğin maliyeti kadar
+aşabilir (katı tavan değil). Takım harcaması veritabanına ~5 sn gecikmeyle yazılır.
 
 ## Değişmez kurallar
 

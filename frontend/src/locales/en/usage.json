@@ -30,5 +30,8 @@
   "önceki döneme göre": "vs. previous period",
   "İstek": "Requests",
   "Diğer": "Other",
-  "Diğer (araç çağrısı, başarısız istek)": "Other (tool calls, failed requests)"
+  "Diğer (araç çağrısı, başarısız istek)": "Other (tool calls, failed requests)",
+  "Bu ay {{spent}} · aylık bütçe sınırsız": "This month {{spent}} · no monthly budget limit",
+  "Aylık bütçe": "Monthly budget",
+  "{{spent}} / {{budget}} · ayın 1'inde yenilenir": "{{spent}} / {{budget}} · renews on the 1st"
 }

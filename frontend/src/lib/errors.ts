@@ -102,6 +102,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   key_not_bound_to_tenant: k("Bu anahtar bir kuruma bağlı değil. Portaldan oluşturulan bir anahtar kullan."),
   assistant_not_found: k("Asistan bulunamadı. Adını kontrol et ya da katalogdan bir asistan seç."),
   request_token_limit_exceeded: k("İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür."),
+  budget_exceeded: k("Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş."),
   quota_exceeded: k("Bütçe ya da hız sınırına ulaşıldı. Sınır yenilenene kadar bekle ya da bütçeyi artır."),
   gateway_rejected: k("İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et."),
   // yalnızca istemcide oluşanlar

@@ -22,6 +22,7 @@ import { formatDateTime } from "@/lib/format"
 import { useReactivate, useSuspend, useTenant } from "../hooks"
 import { statusOf } from "../status"
 import type { OpsTenant, OpsTenantDetail } from "../types"
+import { BillingForm } from "./billing-form"
 import { ReasonDialog } from "./reason-dialog"
 
 /** Kurum ayrıntısı: yalnızca sayılar ve kullanım (müşteri içeriği yok, ADR-029); askıya al / geri aç.
@@ -64,6 +65,9 @@ export function TenantDetail({ slug, usage }: { slug: string; usage: (detail: Op
           })}
         </span>
       </div>
+      {(tenant.status === "active" || tenant.status === "suspended") && (
+        <BillingForm tenant={tenant} monthSpend={detail.data.month_spend} />
+      )}
       {usage(detail.data)}
     </div>
   )

@@ -209,6 +209,7 @@ class _FakeUoW:
         self.embeds = _FakeEmbeds(world, tenant_id)
         self.mcp = _FakeMcp(world, tenant_id)
         self.evals = _FakeEvals(world, tenant_id)
+        self.billing = _FakeBilling(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -515,6 +516,15 @@ class _FakeIdempotency:
             self._w.idempotency.pop((self._t, scope, key), None)
 
 
+class _FakeBilling:
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def get(self):
+        from portal_api.domain.billing import Billing
+        return getattr(self._w, "billing", {}).get(self._t, Billing())
+
+
 class _FakeAudit:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
         self._w, self._t = world, tenant_id
@@ -553,6 +563,11 @@ class FakeTeams:
         self.create_calls = 0
         self.fail_next = False
         self.suspended: set[str] = set()
+
+    budgets: dict = {}
+
+    async def set_team_budget(self, team_id: str, max_budget):
+        self.budgets = {**self.budgets, team_id: max_budget}
 
     async def suspend_team(self, team_id: str) -> int:
         self.suspended.add(team_id)
@@ -638,6 +653,11 @@ class FakeIdentityUsers:
 
 class FakeApiKeyGateway:
     """ApiKeyGateway: LiteLLM'in davranışını taklit eder (ad tüm sistemde benzersiz, özetle erişim)."""
+
+    month_spend = 0.0
+
+    async def team_spend(self, team_id: str) -> float:
+        return self.month_spend
 
     def __init__(self) -> None:
         self.keys: dict[str, ApiKey] = {}

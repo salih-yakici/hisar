@@ -79,5 +79,6 @@
   "İstekte API anahtarı yok. Authorization: Bearer <anahtar> başlığını ekle.": "The request has no API key. Add the Authorization: Bearer <key> header.",
   "İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür.": "The requested response length exceeds the organization limit. Lower max_tokens.",
   "Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla.": "The assistant's collections have no ready documents. Upload documents and connect them to the assistant first.",
-  "Soru önerisi üretilemedi. Biraz sonra tekrar dene.": "Couldn't generate question suggestions. Try again in a moment."
+  "Soru önerisi üretilemedi. Biraz sonra tekrar dene.": "Couldn't generate question suggestions. Try again in a moment.",
+  "Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş.": "Your organization's monthly budget is used up; it renews on the 1st. Talk to your administrator to raise it."
 }

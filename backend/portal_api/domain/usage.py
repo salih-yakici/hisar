@@ -24,6 +24,10 @@ class Metrics:
     def tokens(self) -> int:
         return self.prompt_tokens + self.completion_tokens
 
+    def priced(self, factor: float) -> Metrics:
+        """Liste fiyatı → kurum fiyatı (ADR-030); token ve istek sayıları değişmez."""
+        return replace(self, spend=round(self.spend * factor, 6))
+
     def __add__(self, other: Metrics) -> Metrics:
         return Metrics(self.requests + other.requests, self.failed + other.failed,
                        self.prompt_tokens + other.prompt_tokens, self.completion_tokens + other.completion_tokens,
@@ -55,6 +59,17 @@ class UsageReport:
     by_model: list[NamedUsage]
     by_key: list[NamedUsage]
     by_assistant: list[NamedUsage]
+    monthly_budget: float | None = None     # kurum fiyatıyla; None = sınırsız (ADR-030)
+    month_spend: float = 0.0                # bu takvim ayı, kurum fiyatıyla (bütçenin dönemi)
+
+
+def price_days(days: list[DayUsage], factor: float) -> list[DayUsage]:
+    """Günlük kullanımı kurum fiyatına çevirir (LiteLLM liste fiyatıyla tutar)."""
+    if factor == 1:
+        return days
+    return [replace(d, metrics=d.metrics.priced(factor),
+                    by_model={k: m.priced(factor) for k, m in d.by_model.items()},
+                    by_key={k: (n, m.priced(factor)) for k, (n, m) in d.by_key.items()}) for d in days]
 
 
 def clean_range(start: date | None, end: date | None, today: date) -> tuple[date, date]:

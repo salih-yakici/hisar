@@ -97,7 +97,9 @@ def _raise_for_status(r: httpx.Response) -> None:
     if r.status_code == 200:
         return
     if r.status_code == 429:
-        raise AppError("quota_exceeded", 429, "Bütçe veya hız sınırı aşıldı")
+        if _is_budget(r):        # takım/anahtar bütçesi (ADR-030): ham mesaj takım kimliği taşır, aktarılmaz
+            raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
+        raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
     if r.status_code >= 500:
         raise AppError(*_UNAVAILABLE)
     blocked = _guardrail_block(r)
@@ -232,6 +234,14 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
 
 def _auth(key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
+
+
+def _is_budget(r: httpx.Response) -> bool:
+    try:
+        error = r.json().get("error") or {}
+    except ValueError:
+        return False
+    return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
 
 
 def _guardrail_block(r: httpx.Response) -> str | None:

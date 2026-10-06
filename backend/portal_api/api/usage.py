@@ -31,4 +31,5 @@ async def usage(start: date | None = None, end: date | None = None,
         by_model=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_model],
         by_key=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_key],
         by_assistant=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_assistant],
+        monthly_budget=r.monthly_budget, month_spend=round(r.month_spend, 4),
     )

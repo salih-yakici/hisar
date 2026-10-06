@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import INTERNAL_PURPOSES, ApiKey, request_fingerprint
+from portal_api.domain.billing import Billing
 from portal_api.ports import ApiKeyGateway, RateLimiter, TenantScope
 
 IDEMPOTENCY_SCOPE = "api_keys.create"
@@ -26,7 +27,10 @@ class ApiKeysService:
         self._scope, self._gateway, self._limiter = scope, gateway, limiter
 
     async def list(self, actor: Principal) -> list[ApiKey]:
-        return _customer_keys(await self._gateway.list_keys(await self._team(actor)))
+        """Harcama ve bütçe kurum fiyatıyla (LiteLLM liste biriminde tutar; ADR-030)."""
+        team = await self._team(actor)
+        billing = await self._billing(actor)
+        return [_priced(k, billing) for k in _customer_keys(await self._gateway.list_keys(team))]
 
     async def create(self, actor: Principal, name: str, max_budget: float | None, rpm_limit: int | None,
                      idempotency_key: str | None) -> CreatedKey:
@@ -34,6 +38,7 @@ class ApiKeysService:
         fingerprint = request_fingerprint({"name": name, "max_budget": max_budget, "rpm_limit": rpm_limit})
         async with self._scope(actor.tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            billing = await uow.billing.get()
             limits = await uow.effective_limits()
             per_day, max_keys = limits[Limit.KEY_CREATE_PER_DAY], limits[Limit.KEYS_PER_TENANT]
             if idempotency_key:
@@ -49,8 +54,10 @@ class ApiKeysService:
                 raise AppError("key_limit_reached", 409, f"Anahtar sınırı ({max_keys}) dolu; kullanılmayanı sil")
             if not await self._limiter.hit(f"keycreate:{actor.tenant_id}", per_day, 86400):
                 raise AppError("rate_limited", 429, "Günlük anahtar oluşturma sınırı doldu")
+            # Bütçe kurumun para biriminde girilir; LiteLLM liste biriminde keser (bütçe / çarpan)
             key, secret = await self._gateway.create_key(team, actor.tenant_id, tenant.slug, name,
-                                                         max_budget, rpm_limit)
+                                                         billing.to_list(max_budget), rpm_limit)
+            key = _priced(key, billing)
         except Exception:
             await self._release(actor, idempotency_key)
             raise
@@ -72,6 +79,10 @@ class ApiKeysService:
         async with self._scope(actor.tenant_id) as uow:
             await uow.audit.append("api_key.deleted", resource=key_id, actor_type="user",
                                    detail={"by": actor.subject, "name": key.name})
+
+    async def _billing(self, actor: Principal) -> Billing:
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.billing.get()
 
     async def _team(self, actor: Principal) -> str:
         async with self._scope(actor.tenant_id) as uow:
@@ -95,3 +106,10 @@ def _customer_keys(keys: list[ApiKey]) -> list[ApiKey]:
 def _from_dict(d: dict) -> ApiKey:
     created = d.get("created_at")
     return ApiKey(**{**d, "created_at": datetime.fromisoformat(created) if isinstance(created, str) else created})
+
+
+def _priced(key: ApiKey, billing: Billing) -> ApiKey:
+    if billing.price_factor == 1:
+        return key
+    return replace(key, spend=round(billing.to_customer(key.spend), 6),
+                   max_budget=None if key.max_budget is None else round(billing.to_customer(key.max_budget), 2))

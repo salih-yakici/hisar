@@ -120,6 +120,7 @@ function TenantTable({ rows }: { rows: OpsTenant[] }) {
             <TableHead className="text-right">{t("Doküman")}</TableHead>
             <TableHead className="text-right">{t("Asistan")}</TableHead>
             <TableHead className="text-right">{t("İstek (30 gün)")}</TableHead>
+            <TableHead className="text-right">{t("Fiyat")}</TableHead>
             <TableHead className="text-right">{t("Harcama (30 gün)")}</TableHead>
             <TableHead>{t("Son etkinlik")}</TableHead>
           </TableRow>
@@ -139,7 +140,14 @@ function TenantTable({ rows }: { rows: OpsTenant[] }) {
                 <TableCell className="text-right tabular-nums">{r.documents}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.assistants}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatCompact(r.usage.requests)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatSpend(r.usage.spend)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {r.price_factor === 1
+                    ? t("Liste")
+                    : r.price_factor < 1
+                      ? t("%{{n}} indirim", { n: Math.round((1 - r.price_factor) * 1000) / 10 })
+                      : t("Liste +%{{n}}", { n: Math.round((r.price_factor - 1) * 1000) / 10 })}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatSpend(r.customer_spend)}</TableCell>
                 <TableCell className="text-muted-foreground">
                   {r.last_activity ? formatDateTime(r.last_activity) : "—"}
                 </TableCell>

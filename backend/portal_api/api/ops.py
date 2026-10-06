@@ -13,6 +13,7 @@ from hisar_core.models import catalog
 from portal_api.api.schemas import (
     LogoutOut,
     NamedUsageOut,
+    OpsBillingIn,
     OpsMcpOut,
     OpsMcpReviewIn,
     OpsMeOut,
@@ -97,7 +98,8 @@ async def me(op: SessionData = Depends(current_operator)):
 # --- başvurular ve kurumlar -------------------------------------------------------------------------------
 
 def _tenant(t: TenantSummary) -> OpsTenantOut:
-    return OpsTenantOut(**{k: v for k, v in t.__dict__.items() if k != "usage"}, usage=metrics_out(t.usage))
+    return OpsTenantOut(**{k: v for k, v in t.__dict__.items() if k != "usage"}, usage=metrics_out(t.usage),
+                        customer_spend=round(t.customer_spend, 4))
 
 
 @router.get("/applications", response_model=list[OpsTenantOut])
@@ -132,7 +134,15 @@ async def tenant(slug: str, _: SessionData = Depends(current_operator),
         daily=[UsageDayOut(day=x.day, metrics=metrics_out(x.metrics),
                            by_model={k: v.requests for k, v in x.by_model.items()}) for x in d.daily],
         by_model=[NamedUsageOut(name=u.name, kind=u.kind, metrics=metrics_out(u.metrics)) for u in d.by_model],
+        month_spend=round(d.month_spend, 4),
     )
+
+
+@router.put("/tenants/{slug}/billing", response_model=OpsTenantOut)
+async def set_billing(slug: str, body: OpsBillingIn, op: SessionData = Depends(current_operator),
+                      svc: OpsConsoleService = Depends(get_ops_console)):
+    """Kurum fiyatı ve aylık bütçe (ADR-030): LiteLLM takım bütçesi liste birimine çevrilerek yazılır."""
+    return _tenant(await svc.set_billing(slug, body.price_factor, body.monthly_budget, _actor(op)))
 
 
 @router.post("/tenants/{slug}/suspend", response_model=OpsSuspendOut)

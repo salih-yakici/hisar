@@ -19,6 +19,7 @@ TEAM = f"team-{ACME}"
 KEYS = {
     "sk-acme": {"key_alias": "acme-prod", "team_id": TEAM, "metadata": {"tenant_id": ACME}},
     "sk-kotasiz": {"key_alias": "acme-bitti", "team_id": TEAM, "metadata": {"tenant_id": ACME}},
+    "sk-hizli": {"key_alias": "acme-hizli", "team_id": TEAM, "metadata": {"tenant_id": ACME}},
     "sk-kiracisiz": {"key_alias": "sahipsiz", "team_id": TEAM, "metadata": {}},
     "sk-bozuk-kiraci": {"key_alias": "bozuk", "team_id": TEAM, "metadata": {"tenant_id": "acme"}},
     "sk-engelli": {"key_alias": "engelli", "team_id": TEAM, "metadata": {"tenant_id": ACME}, "blocked": True},
@@ -70,8 +71,11 @@ class FakeLiteLLM:
         if request.url.path == "/key/info":
             return httpx.Response(200, json={"key": "hash", "info": KEYS[key]})
         if request.url.path == "/v1/chat/completions":
-            if key == "sk-kotasiz":
-                return httpx.Response(429, json={"error": {"message": "Budget has been exceeded"}})
+            if key == "sk-kotasiz":       # LiteLLM 1.103 biçimi (ölçüldü): tip budget_exceeded, mesajda takım kimliği
+                return httpx.Response(429, json={"error": {"message": f"Budget has been exceeded! Team={TEAM}",
+                                                           "type": "budget_exceeded", "code": "429"}})
+            if key == "sk-hizli":
+                return httpx.Response(429, json={"error": {"message": "Rate limit exceeded", "code": "429"}})
             body = json.loads(request.content)
             text = json.dumps(body["messages"], ensure_ascii=False)
             if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
@@ -190,10 +194,13 @@ async def test_error_body_shape(client):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-async def test_quota_exceeded(client, stream):
+async def test_budget_and_rate_limits_are_distinct(client, stream):
+    """ADR-030: bütçe aşımı ayrı kod; LiteLLM'in ham mesajı (takım kimliği) müşteriye gitmez."""
     r = await client.post("/v1/chat/completions", **_chat("sk-kotasiz", stream=stream))
-    assert r.status_code == 429
-    assert r.json()["error"]["code"] == "quota_exceeded"
+    assert (r.status_code, r.json()["error"]["code"]) == (429, "budget_exceeded")
+    assert TEAM not in r.text
+    r = await client.post("/v1/chat/completions", **_chat("sk-hizli", stream=stream))
+    assert (r.status_code, r.json()["error"]["code"]) == (429, "quota_exceeded")
 
 
 async def test_unknown_model_rejected(client):

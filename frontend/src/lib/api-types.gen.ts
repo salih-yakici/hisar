@@ -1980,6 +1980,13 @@ export interface components {
              * Format: date
              */
             end: string;
+            /**
+             * Month Spend
+             * @default 0
+             */
+            month_spend: number;
+            /** Monthly Budget */
+            monthly_budget?: number | null;
             previous: components["schemas"]["MetricsOut"];
             /**
              * Start

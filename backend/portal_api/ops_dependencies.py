@@ -85,9 +85,12 @@ def get_ops_auth_service(request: Request) -> OpsAuthService:
 
 def get_ops_console(request: Request) -> OpsConsoleService:
     s, state = get_ops_settings(), request.app.state
+    models = catalog(s.models_file, s.model_backend)
+    litellm = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+                           models=models)
     return OpsConsoleService(
         build_provisioning(state.http, state.app_engine), PgOpsDirectory(state.ops_engine),
         PgOpsMcpQueue(state.ops_engine), build_mcp(state.http, state.app_engine),
         LiteLLMUsage(state.http, s.litellm_base_url, s.litellm_master_key or ""),
-        usage_model_label(catalog(s.models_file, s.model_backend)),
+        usage_model_label(models), teams=litellm, keys=litellm,
     )

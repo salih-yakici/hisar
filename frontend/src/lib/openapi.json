@@ -2967,6 +2967,22 @@
             "title": "End",
             "type": "string"
           },
+          "month_spend": {
+            "default": 0.0,
+            "title": "Month Spend",
+            "type": "number"
+          },
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
+          },
           "previous": {
             "$ref": "#/components/schemas/MetricsOut"
           },

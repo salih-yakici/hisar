@@ -122,6 +122,8 @@ def _raise_for(r: httpx.Response) -> None:
     code = _error_code(r)
     if r.status_code == 401:
         raise AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
+    if code == "budget_exceeded":        # kurumun aylık bütçesi (ADR-030)
+        raise AppError("budget_exceeded", 429, "Kurumun aylık bütçesi doldu")
     if code in ("agent_busy", "quota_exceeded", "rate_limited"):
         raise AppError("agent_busy" if code == "agent_busy" else "rate_limited", 429,
                        "Asistan şu an meşgul; biraz sonra tekrar dene")

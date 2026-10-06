@@ -68,5 +68,21 @@
   "Müşteri içeriği burada görünmez": "Customer content is never shown here",
   "Operatör girişi": "Operator sign-in",
   "Hisar operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.": "Hisar operator console. Every sign-in asks for your password and the code from your authenticator app.",
-  "Hesabın yoksa platform yöneticisinden operatör hesabı iste (make kc-operator).": "No account? Ask the platform administrator for an operator account (make kc-operator)."
+  "Hesabın yoksa platform yöneticisinden operatör hesabı iste (make kc-operator).": "No account? Ask the platform administrator for an operator account (make kc-operator).",
+  "{{name}} için fiyat ve bütçe kaydedildi.": "Price and budget saved for {{name}}.",
+  "Fiyat ve bütçe": "Price and budget",
+  "Bu ay {{spent}} · bütçe sınırsız": "This month {{spent}} · no budget limit",
+  "Bu ay {{spent}} / {{budget}}": "This month {{spent}} / {{budget}}",
+  "Liste fiyatına indirim (%)": "Discount on list price (%)",
+  "0: liste fiyatı. Negatif değer liste üstü fiyat demek.": "0: list price. A negative value means a price above list.",
+  "Aylık bütçe ({{currency}})": "Monthly budget ({{currency}})",
+  "Boş: sınırsız. Takvim ayı; aşılınca kurumun model çağrıları ay sonuna kadar durur.": "Empty: unlimited. Calendar month; once exceeded, the organization's model calls stop until the month ends.",
+  "Fiyat": "Price",
+  "Liste": "List",
+  "%{{n}} indirim": "{{n}}% off",
+  "Liste +%{{n}}": "List +{{n}}%",
+  "İndirim gir; liste fiyatı için 0.": "Enter a discount; 0 for list price.",
+  "−100 ile 95 arasında olmalı.": "Must be between −100 and 95.",
+  "Boş bırak ya da 0 veya üstü gir.": "Leave empty or enter 0 or more.",
+  "En fazla 1.000.000.000.": "At most 1,000,000,000."
 }
