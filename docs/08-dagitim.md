@@ -121,6 +121,11 @@ Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-web
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 
+**Sertleştirme (3. tur Ö9).** Altısı da `x-hardened` çapasıyla: `cap_drop: [ALL]`, `no-new-privileges`, salt okunur
+kök dosya sistemi; yazılabilir tek yer bellekteki `/tmp` (256 MB, yükleme tamponu; `mem_limit`'e sayılır). Bellek
+sınırı: portal-api/agent 1 GB, rag 512 MB, ingest 2 GB (`*_MEM_LIMIT`). Sunucuda (`HISAR_ENV` ≠ local)
+`SESSION_COOKIE_SECURE` ve `GRAFANA_COOKIE_SECURE` true değilse `make up` durur. `tests/test_compose_hardening.py`.
+
 **Ağ ve istemci IP'si (Ö6).** `edge` ağı yalnızca traefik ve arkasındaki servisler; traefik
 sabit adreste (`172.30.240.250`) ve YALNIZCA `edge`'de. portal-api `X-Forwarded-For`'a
 yalnızca o adresten güvenir (`FORWARDED_ALLOW_IPS`). Aksi halde herkes traefik'in IP'si

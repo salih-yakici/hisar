@@ -50,3 +50,12 @@ def test_unknown_dsn_user_is_an_error_not_a_silent_mismatch():
 
     with pytest.raises(SystemExit):
         env_secrets.fill("X_URL=postgresql://bilinmeyen:degistir@postgres/x\n")
+
+
+def test_production_requires_secure_cookies():
+    assert env_secrets.production_problems({"HISAR_ENV": "local", "SESSION_COOKIE_SECURE": "false"}) == []
+    assert env_secrets.production_problems({"HISAR_ENV": "prod", "SESSION_COOKIE_SECURE": "true"}) == [
+        "GRAFANA_COOKIE_SECURE"]
+    assert env_secrets.production_problems(
+        {"HISAR_ENV": "staging", "SESSION_COOKIE_SECURE": "TRUE", "GRAFANA_COOKIE_SECURE": "true"}) == []
+    assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı

@@ -3,6 +3,14 @@ name: ${COMPOSE_PROJECT_NAME:-hisar}
 x-restart: &restart
   restart: unless-stopped
 
+# Uygulama konteynerleri (3. tur Ö9): yetki yok, yükseltme yok, kök dosya sistemi salt okunur. Yazılabilir tek yer
+# bellekteki /tmp (yükleme tamponu: 50 MB doküman + çok parçalı ayrıştırma; mem_limit'e sayılır).
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+
 # Langfuse v3: web + worker ortak yapılandırma
 x-langfuse-env: &langfuse-env
   DATABASE_URL: ${LANGFUSE_DATABASE_URL}
@@ -371,7 +379,7 @@ services:
   # ---------- profil: app (1.2c, docs/08 › Uygulama konteynerleri) ----------
   # env_file YOK (Z4): her servise yalnızca kendi değişkenleri; iç adresler servis adıyla.
   traefik:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
     command: ["--configFile=/etc/traefik/traefik.yml"]
@@ -391,7 +399,7 @@ services:
       interval: 15s
 
   portal-api:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${PORTAL_API_MEM_LIMIT:-1g}     # tek istek/iş taşarsa yalnızca kendisi düşer (güvenlik 2026-10)
     build: {context: ../backend}
@@ -443,7 +451,7 @@ services:
       start_period: 20s
 
   agent-service:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${AGENT_SERVICE_MEM_LIMIT:-1g}
     image: hisar-backend:local
@@ -478,7 +486,7 @@ services:
 
   # Hibrit arama (1.4). Yalnızca iç ağ: edge'de yok, ters proxy'de yolu yok; servis belirteciyle çağrılır
   rag-service:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${RAG_SERVICE_MEM_LIMIT:-512m}
     image: hisar-backend:local
@@ -507,7 +515,7 @@ services:
 
   # Doküman işleme (Arq). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
   ingest-worker:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${INGEST_WORKER_MEM_LIMIT:-2g}
     image: hisar-backend:local
@@ -539,7 +547,7 @@ services:
       start_period: 30s
 
   portal:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [app]
     build:
       context: ../frontend
@@ -655,6 +663,7 @@ services:
     environment:
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}   # yalnızca hazırlık/acil durum
+      GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-false}   # sunucuda true (https; check-env zorlar)
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"                      # giriş yalnızca Keycloak (ADR-016 md. 7)

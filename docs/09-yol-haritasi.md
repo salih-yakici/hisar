@@ -82,7 +82,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 3. tur Y5 | Alloy fiilen root: Docker/containerd soketi, `/var/lib/docker` (konteyner sırları okunabilir) → soket vekili, cAdvisor ayrı/ağsız, root olmayan Alloy (ADR-016 risk metni düzeltildi) | 1.9 |
 | 3. tur Ö5 | LiteLLM her kimliksiz isteği `ERROR` + traceback yazar → 21 istekle `ErrorLogBurst` tetiklenir (alarm yorgunluğu); auth hatalarını Alloy'da `warn`'a indir, kimliksiz trafik için oran alarmı | 1.9 |
 | 3. tur Ö6 | ~~Keycloak `LOGIN_ERROR user_not_found` olayı kullanıcının yazdığını (bazen parola) `username` olarak kaydeder~~ **✅ 2026-10-06** — 26.4.7 artık yazmıyor (işaretli denemeyle log, Loki ve `event_entity`'de doğrulandı; HMAC gereksiz); sürüm geri getirirse Alloy maskeler (test); silme talebi tablosu docs/02, `make log-forget`. **Kalan:** aydınlatma metni/VERBİS'e log işleme (hukuk) | 1.9 (KVKK) |
-| 3. tur Ö9 | Konteyner sertleştirme: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` + tmpfs (app profili); sunucuda `GF_SECURITY_COOKIE_SECURE=true` | 1.9 |
+| 3. tur Ö9 | ~~Konteyner sertleştirme: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` + tmpfs (app profili); sunucuda `GF_SECURITY_COOKIE_SECURE=true`~~ **✅ 2026-10-06** (6 servis; 31 E2E + canlı testler sertleştirilmiş konteynerlerde geçti; sunucuda güvensiz çerez `make up`'ı durdurur) | 1.9 |
 | 3. tur Ö10 | LiteLLM istemcileri traefik IP'si olarak görüyor (`use_x_forwarded_for`); Alertmanager SMTP TLS'siz (sunucuda TLS); `OLLAMA_DEBUG` açıkken Ollama logu prompt içerir; Open WebUI debug log kapalı tutulmalı | 1.9 |
 
 ## Aşama 2 — Kısıt gevşetme

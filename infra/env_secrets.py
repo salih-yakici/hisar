@@ -2,7 +2,8 @@
 """`.env` sırları (güvenlik incelemesi 2026-10): `.env.example`'daki `degistir` yer tutucuları.
 
   python3 env_secrets.py init    # .env yoksa .env.example'dan kurar, her yer tutucuya rastgele değer
-  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ANAHTAR ADLARINI yazar, çıkış 1 (değer yazılmaz)
+  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ANAHTAR ADLARINI yazar, çıkış 1 (değer yazılmaz);
+                                 # HISAR_ENV yerel değilse güvenli çerez ayarlarını da zorlar
 
 Önek korunur (sk-, pk-lf-, sk-lf-: LiteLLM/Langfuse biçimi). Bağlantı dizelerindeki parola aynı kullanıcının
 parola değişkeninden alınır; eşlemesi olmayan bağlantı dizesi hata verir (sessizce tutarsız .env üretilmez).
@@ -33,6 +34,16 @@ _DSN = re.compile(r"^[a-z][a-z0-9+.\-]*://([^:/@\s]+):" + PLACEHOLDER + "@")
 
 def placeholders(text: str) -> list[str]:
     return [m.group(1) for line in text.splitlines() if (m := _LINE.match(line)) and PLACEHOLDER in m.group(2)]
+
+
+# Sunucuda (HISAR_ENV yerel değilse) https zorunlu: çerezler yalnızca TLS ile gider (3. tur Ö9)
+SECURE_IN_PRODUCTION = ("SESSION_COOKIE_SECURE", "GRAFANA_COOKIE_SECURE")
+
+
+def production_problems(values: dict[str, str]) -> list[str]:
+    if values.get("HISAR_ENV", "local") == "local":
+        return []
+    return [k for k in SECURE_IN_PRODUCTION if values.get(k, "").lower() != "true"]
 
 
 def fill(text: str) -> str:
@@ -81,6 +92,13 @@ def main(argv: list[str]) -> int:
         if left:
             print(f"HATA: .env içinde '{PLACEHOLDER}' yer tutucusu kaldı: {', '.join(left)}", file=sys.stderr)
             print("  Yeni kurulumda: .env'i kaldırıp 'make init'. Var olan kurulumda: değerleri elle değiştir.",
+                  file=sys.stderr)
+            return 1
+        values = {m.group(1): m.group(2) for line in env.read_text(encoding="utf-8").splitlines()
+                  if (m := _LINE.match(line))}
+        insecure = production_problems(values)
+        if insecure:
+            print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için şunlar true olmalı: {', '.join(insecure)}",
                   file=sys.stderr)
             return 1
         if env.stat().st_mode & 0o077:
