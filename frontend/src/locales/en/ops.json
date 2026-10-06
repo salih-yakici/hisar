@@ -84,5 +84,16 @@
   "İndirim gir; liste fiyatı için 0.": "Enter a discount; 0 for list price.",
   "−100 ile 95 arasında olmalı.": "Must be between −100 and 95.",
   "Boş bırak ya da 0 veya üstü gir.": "Leave empty or enter 0 or more.",
-  "En fazla 1.000.000.000.": "At most 1,000,000,000."
+  "En fazla 1.000.000.000.": "At most 1,000,000,000.",
+  "Loglar (Grafana, 24 saat)": "Logs (Grafana, 24 hours)",
+  "Panolar, loglar, alarmlar — sistem ve kurum ayrıntısı": "Dashboards, logs, alerts — system and per-organization detail",
+  "Model geçidi: takımlar, anahtarlar, harcama kayıtları": "Model gateway: teams, keys, spend records",
+  "Model çağrısı izleri (içerik yok)": "Model call traces (no content)",
+  "Kimlik yönetimi (her işlem alarm üretir)": "Identity management (every action raises an alert)",
+  "Ham metrikler ve hedef durumu": "Raw metrics and target status",
+  "Etkin alarmlar ve susturmalar": "Active alerts and silences",
+  "Yerel e-posta kutusu (yalnızca geliştirme)": "Local mailbox (development only)",
+  "Bağlantı tanımlı değil. Sunucuda .env içinde OPS_LINK_* adreslerini ver.": "No links configured. On the server, set the OPS_LINK_* addresses in .env.",
+  "(yeni sekmede açılır)": "(opens in a new tab)",
+  "Ayrıntıya inmek için platform bileşenleri. Her biri kendi girişini ister.": "Platform components for drilling down. Each one asks for its own sign-in."
 }

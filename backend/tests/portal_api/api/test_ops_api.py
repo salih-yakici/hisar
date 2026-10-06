@@ -204,3 +204,16 @@ async def test_billing_sets_customer_price_and_list_unit_team_budget(client, par
     assert r.status_code == 200 and teams.budgets["team-acme"] is None                         # sınırsız
     bad = await client.put("/ops/tenants/acme/billing", json={"price_factor": 0, "monthly_budget": None}, headers=CSRF)
     assert bad.status_code == 422
+
+
+async def test_tools_come_from_config_and_only_http(client, parts, monkeypatch):
+    from portal_api.config import get_ops_settings
+
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/tools")).status_code == 401
+    await _login(client, idp, _operator())
+    s = get_ops_settings()
+    monkeypatch.setattr(s, "ops_link_mailpit", "")                        # boş = gizli
+    monkeypatch.setattr(s, "ops_link_prometheus", "javascript:alert(1)")  # http(s) değil = gizli
+    tools = {t["key"]: t["url"] for t in (await client.get("/ops/tools")).json()}
+    assert tools["grafana"] == s.ops_link_grafana and "mailpit" not in tools and "prometheus" not in tools

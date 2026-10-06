@@ -21,12 +21,13 @@ from portal_api.api.schemas import (
     OpsSuspendOut,
     OpsTenantDetailOut,
     OpsTenantOut,
+    OpsToolOut,
     UsageDayOut,
 )
 from portal_api.api.security import client_ip
 from portal_api.api.usage import metrics_out
 from portal_api.config import get_ops_settings
-from portal_api.domain.operator import TenantSummary, operator_actor
+from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import TenantStatus
 from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console
@@ -93,6 +94,15 @@ async def logout(request: Request, auth: OpsAuthService = Depends(get_ops_auth_s
 async def me(op: SessionData = Depends(current_operator)):
     s = get_ops_settings()
     return OpsMeOut(email=op.email, currency=catalog(s.models_file, s.model_backend).currency)
+
+
+@router.get("/tools", response_model=list[OpsToolOut])
+async def tools(_: SessionData = Depends(current_operator)):
+    """Ayrıntıya gitmek için bileşen bağlantıları (Grafana, LiteLLM, Langfuse…); yapılandırmadan."""
+    s = get_ops_settings()
+    urls = {k: getattr(s, f"ops_link_{k}") for k in ("grafana", "litellm", "langfuse", "keycloak", "prometheus",
+                                                     "alertmanager", "mailpit")}
+    return [OpsToolOut(**t.__dict__) for t in ops_tools(urls)]
 
 
 # --- başvurular ve kurumlar -------------------------------------------------------------------------------

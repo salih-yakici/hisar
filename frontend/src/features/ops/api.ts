@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
-import type { OpsMcp, OpsMe, OpsTenant, OpsTenantDetail, TenantStatus } from "./types"
+import type { OpsMcp, OpsMe, OpsTenant, OpsTenantDetail, OpsTool, TenantStatus } from "./types"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {
@@ -10,6 +10,7 @@ export const opsKeys = {
   tenants: (status?: TenantStatus) => ["ops", "tenants", status ?? "all"] as const,
   tenant: (slug: string) => ["ops", "tenant", slug] as const,
   mcp: ["ops", "mcp"] as const,
+  tools: ["ops", "tools"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -62,3 +63,21 @@ export const setBilling = ({
   slug: string
   body: { price_factor: number; monthly_budget: number | null }
 }) => api.put<OpsTenant>(`/ops/tenants/${slugPath(slug)}/billing`, body)
+
+export const toolsQueryOptions = queryOptions({
+  queryKey: opsKeys.tools,
+  queryFn: ({ signal }) => api.get<OpsTool[]>("/ops/tools", { signal }),
+  staleTime: 5 * 60_000,
+})
+
+/** Grafana Explore: bu kurumun son 24 saatlik logları (tenant_id log alanıdır, etiket değil — ADR-016 md. 5). */
+export function grafanaTenantLogsUrl(grafana: string, tenantId: string): string {
+  const panes = {
+    k: {
+      datasource: "loki",
+      queries: [{ refId: "A", datasource: { type: "loki", uid: "loki" }, expr: `{service=~".+"} |= "${tenantId}"` }],
+      range: { from: "now-24h", to: "now" },
+    },
+  }
+  return `${grafana.replace(/\/$/, "")}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`
+}

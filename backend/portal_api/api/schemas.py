@@ -620,3 +620,10 @@ class OpsMcpOut(BaseModel):
 class OpsMcpReviewIn(BaseModel):
     approve: bool
     reason: str | None = Field(default=None, max_length=500)
+
+
+class OpsToolOut(BaseModel):
+    key: str
+    name: str
+    description: str
+    url: str

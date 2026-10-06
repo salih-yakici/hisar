@@ -116,6 +116,16 @@ class OpsSettings(PortalSettings):
     ops_session_idle_s: int = 3600                       # hisar-ops realm'iyle hizalı
     ops_session_max_s: int = 28800
 
+    # Konsoldaki araç bağlantıları (operatör ayrıntıya gider). Boş = gizli. Sunucuda bunlar yalnızca VPN / SSH tüneliyle
+    # açılan iç adreslerdir (bileşenlerin portları 127.0.0.1'e bağlı); konsol yalnızca bağlantı verir, vekil değildir.
+    ops_link_grafana: str = "http://localhost:3001"
+    ops_link_litellm: str = "http://localhost:4000/ui"
+    ops_link_langfuse: str = "http://localhost:3000"
+    ops_link_keycloak: str = "http://localhost:8180/admin/master/console/#/hisar"
+    ops_link_prometheus: str = "http://localhost:9090"
+    ops_link_alertmanager: str = "http://localhost:9093"
+    ops_link_mailpit: str = "http://localhost:8025"
+
     @property
     def ops_callback_url(self) -> str:
         return f"{self.ops_url}/api/auth/callback"

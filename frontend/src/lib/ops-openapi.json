@@ -377,6 +377,34 @@
         "title": "OpsTenantOut",
         "type": "object"
       },
+      "OpsToolOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "url"
+        ],
+        "title": "OpsToolOut",
+        "type": "object"
+      },
       "UsageDayOut": {
         "properties": {
           "by_model": {
@@ -1011,6 +1039,29 @@
           }
         },
         "summary": "Suspend"
+      }
+    },
+    "/ops/tools": {
+      "get": {
+        "description": "Ayrıntıya gitmek için bileşen bağlantıları (Grafana, LiteLLM, Langfuse…); yapılandırmadan.",
+        "operationId": "tools_ops_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsToolOut"
+                  },
+                  "title": "Response Tools Ops Tools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tools"
       }
     }
   }

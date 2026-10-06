@@ -512,6 +512,14 @@ services:
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
       CATALOG_DIR: /etc/hisar/catalog                   # MCP kartları (onayda adres denetimi)
+      # Konsoldaki araç bağlantıları (boş = gizli); sunucuda VPN / SSH tüneli adresleri
+      OPS_LINK_GRAFANA: ${OPS_LINK_GRAFANA:-http://localhost:3001}
+      OPS_LINK_LITELLM: ${OPS_LINK_LITELLM:-http://localhost:4000/ui}
+      OPS_LINK_LANGFUSE: ${OPS_LINK_LANGFUSE:-http://localhost:3000}
+      OPS_LINK_KEYCLOAK: ${OPS_LINK_KEYCLOAK:-http://localhost:8180/admin/master/console/#/hisar}
+      OPS_LINK_PROMETHEUS: ${OPS_LINK_PROMETHEUS:-http://localhost:9090}
+      OPS_LINK_ALERTMANAGER: ${OPS_LINK_ALERTMANAGER:-http://localhost:9093}
+      OPS_LINK_MAILPIT: ${OPS_LINK_MAILPIT-http://localhost:8025}
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro

@@ -21,6 +21,7 @@ import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
+import { Route as YonetimAraclarRouteImport } from './routes/yonetim/araclar'
 import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
 import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
 import { Route as YonetimGirisRouteImport } from './routes/yonetim_.giris'
@@ -92,6 +93,11 @@ const YonetimIndexRoute = YonetimIndexRouteImport.update({
   path: '/',
   getParentRoute: () => YonetimRoute,
 } as any)
+const YonetimAraclarRoute = YonetimAraclarRouteImport.update({
+  id: '/araclar',
+  path: '/araclar',
+  getParentRoute: () => YonetimRoute,
+} as any)
 const YonetimBasvurularRoute = YonetimBasvurularRouteImport.update({
   id: '/basvurular',
   path: '/basvurular',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim/giris': typeof YonetimGirisRoute
@@ -183,6 +190,7 @@ export interface FileRoutesByTo {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim/giris': typeof YonetimGirisRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
+  '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim_/giris': typeof YonetimGirisRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/mcp'
     | '/playground'
+    | '/yonetim/araclar'
     | '/yonetim/basvurular'
     | '/yonetim/mcp'
     | '/yonetim/giris'
@@ -258,6 +268,7 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/mcp'
     | '/playground'
+    | '/yonetim/araclar'
     | '/yonetim/basvurular'
     | '/yonetim/mcp'
     | '/yonetim/giris'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/_app/kullanicilar'
     | '/_app/mcp'
     | '/_app/playground'
+    | '/yonetim/araclar'
     | '/yonetim/basvurular'
     | '/yonetim/mcp'
     | '/yonetim_/giris'
@@ -390,6 +402,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/yonetim/'
       preLoaderRoute: typeof YonetimIndexRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/araclar': {
+      id: '/yonetim/araclar'
+      path: '/araclar'
+      fullPath: '/yonetim/araclar'
+      preLoaderRoute: typeof YonetimAraclarRouteImport
       parentRoute: typeof YonetimRoute
     }
     '/yonetim/basvurular': {
@@ -507,6 +526,7 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface YonetimRouteChildren {
+  YonetimAraclarRoute: typeof YonetimAraclarRoute
   YonetimBasvurularRoute: typeof YonetimBasvurularRoute
   YonetimMcpRoute: typeof YonetimMcpRoute
   YonetimIndexRoute: typeof YonetimIndexRoute
@@ -515,6 +535,7 @@ interface YonetimRouteChildren {
 }
 
 const YonetimRouteChildren: YonetimRouteChildren = {
+  YonetimAraclarRoute: YonetimAraclarRoute,
   YonetimBasvurularRoute: YonetimBasvurularRoute,
   YonetimMcpRoute: YonetimMcpRoute,
   YonetimIndexRoute: YonetimIndexRoute,

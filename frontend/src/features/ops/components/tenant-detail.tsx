@@ -19,7 +19,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
-import { useReactivate, useSuspend, useTenant } from "../hooks"
+import { grafanaTenantLogsUrl } from "../api"
+import { useOpsTools, useReactivate, useSuspend, useTenant } from "../hooks"
 import { statusOf } from "../status"
 import type { OpsTenant, OpsTenantDetail } from "../types"
 import { BillingForm } from "./billing-form"
@@ -59,6 +60,7 @@ export function TenantDetail({ slug, usage }: { slug: string; usage: (detail: Op
       />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>
+        <TenantLogsLink tenantId={tenant.tenant_id} />
         <span className="text-muted-foreground">
           {t("Son etkinlik: {{when}}", {
             when: tenant.last_activity ? formatDateTime(tenant.last_activity) : "—",
@@ -159,5 +161,22 @@ function ReactivateButton({ tenant }: { tenant: OpsTenant }) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+/** Kurumun logları Grafana'da (araç bağlantısı tanımlıysa). */
+function TenantLogsLink({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation()
+  const grafana = useOpsTools().data?.find((x) => x.key === "grafana")
+  if (!grafana) return null
+  return (
+    <a
+      href={grafanaTenantLogsUrl(grafana.url, tenantId)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline-offset-4 hover:underline"
+    >
+      {t("Loglar (Grafana, 24 saat)")}
+    </a>
   )
 }

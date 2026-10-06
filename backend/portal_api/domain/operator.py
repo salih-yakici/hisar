@@ -59,3 +59,29 @@ class TenantDetail:
     daily: list[DayUsage]                   # kurum fiyatıyla (müşterinin gördüğüyle aynı)
     by_model: list[NamedUsage]
     month_spend: float = 0.0                # bu takvim ayı, kurum fiyatıyla (aylık bütçenin dönemi)
+
+
+@dataclass(frozen=True)
+class OpsTool:
+    key: str
+    name: str
+    description: str
+    url: str
+
+
+# Sıra = konsoldaki sıra. Açıklamalar çeviri anahtarı (ön yüz t() ile çevirir).
+TOOLS = (
+    ("grafana", "Grafana", "Panolar, loglar, alarmlar — sistem ve kurum ayrıntısı"),
+    ("litellm", "LiteLLM", "Model geçidi: takımlar, anahtarlar, harcama kayıtları"),
+    ("langfuse", "Langfuse", "Model çağrısı izleri (içerik yok, ADR-005)"),
+    ("keycloak", "Keycloak", "Kimlik yönetimi (her işlem alarm üretir)"),
+    ("prometheus", "Prometheus", "Ham metrikler ve hedef durumu"),
+    ("alertmanager", "Alertmanager", "Etkin alarmlar ve susturmalar"),
+    ("mailpit", "Mailpit", "Yerel e-posta kutusu (yalnızca geliştirme)"),
+)
+
+
+def ops_tools(urls: dict[str, str]) -> list[OpsTool]:
+    """Yapılandırmada adresi olan araçlar; yalnızca http(s) (javascript: vb. bağlantı olamaz)."""
+    return [OpsTool(k, n, d, urls[k]) for k, n, d in TOOLS
+            if urls.get(k, "").startswith(("http://", "https://"))]

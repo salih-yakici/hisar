@@ -11,6 +11,7 @@ import {
   PlugIcon,
   ShieldCheckIcon,
   UsersIcon,
+  WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -33,6 +34,7 @@ export interface NavItem {
     | "/yonetim/basvurular"
     | "/yonetim/kurumlar"
     | "/yonetim/mcp"
+    | "/yonetim/araclar"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -84,6 +86,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
       { to: "/yonetim/basvurular", label: k("Başvurular"), icon: InboxIcon },
       { to: "/yonetim/kurumlar", label: k("Kurumlar"), icon: Building2Icon },
       { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
+      { to: "/yonetim/araclar", label: k("Araçlar"), icon: WrenchIcon },
     ],
   },
 ]

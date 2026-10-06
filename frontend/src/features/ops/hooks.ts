@@ -13,6 +13,7 @@ import {
   suspendTenant,
   tenantQueryOptions,
   tenantsQueryOptions,
+  toolsQueryOptions,
 } from "./api"
 import type { TenantStatus } from "./types"
 
@@ -21,6 +22,7 @@ export const useApplications = () => useQuery(applicationsQueryOptions)
 export const useTenants = (status?: TenantStatus) => useQuery(tenantsQueryOptions(status))
 export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
 export const useMcpPending = () => useQuery(mcpQueryOptions)
+export const useOpsTools = () => useQuery(toolsQueryOptions)
 
 /** Çıkış: portal oturumu silinir, Keycloak oturumu da kapanır (id_token_hint ile dönen adrese gidilir). */
 export const useOpsLogout = () =>
