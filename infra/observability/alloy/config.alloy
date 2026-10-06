@@ -69,6 +69,12 @@ loki.process "pipeline" {
     expression = "(?i)(?:[?&]|\\\\u0026)(?:code|state|session_state|token|access_token|id_token|refresh_token|t)=([^&\\s\"\\\\]+)"
     replace    = "***"
   }
+  // Keycloak olayında yazılan kullanıcı adı (3. tur Ö6, KVKK): 26.4 user_not_found'da yazmıyor (canlı doğrulandı);
+  // sürüm yükseltmesi geri getirirse kişinin yazdığı (bazen parolası) Loki'ye gitmesin. userId ve IP kalır.
+  stage.replace {
+    expression = "(?:^|[\\s,{])username=\\\\?\"([^\"\\\\]*)"
+    replace    = "***"
+  }
   // Gömme oturum belirteci (ADR-020): iframe adresi /embed/v1/frame?t=hes_… — biçimden de yakalanır
   stage.replace {
     expression = "hes_([A-Za-z0-9_\\-]{8,})"

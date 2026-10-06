@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -134,6 +134,15 @@ ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; bir kez göster
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed
 
+
+log-forget: ## KVKK silme talebi: Loki'den bir değeri (userId, e-posta, IP) içeren satırları sil — make log-forget v=<değer>
+	@test -n "$(v)" || { echo "kullanım: make log-forget v=<userId|e-posta|IP>"; exit 2; }
+	@curl -fsS -X POST -G http://127.0.0.1:3100/loki/api/v1/delete \
+	  --data-urlencode 'query={service=~".+"} |= "$(v)"' --data-urlencode start=$$(( $$(date +%s) - 400 * 86400 )) --data-urlencode end=$$(date +%s)
+	@echo ">> silme isteği alındı; compactor iptal süresinden (24 saat) sonra uygular. Durum: make log-forget-status"
+
+log-forget-status: ## Loki silme isteklerinin durumu (received | processed)
+	@curl -fsS http://127.0.0.1:3100/loki/api/v1/delete | python3 -c 'import sys,json; [print(r["status"], r["start_time"], r["end_time"], "(sorgu gizli)") for r in json.load(sys.stdin)]'
 backup: ## Yedek: Postgres (roller + her DB) + MinIO + manifest; BACKUP_PASSPHRASE varsa şifreli (docs/08 › Yedekleme)
 	bash backup/backup.sh
 

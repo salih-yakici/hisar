@@ -434,6 +434,26 @@ Müşteri doküman silerse:
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
+## Kişisel veri silme talebi (KVKK md. 11)
+
+Bir kişi (kurum kullanıcısı) verisinin silinmesini isterse operatör şu yerlerin hepsine bakar. Müşterinin
+dokümanlarındaki kişisel veri kurumun sorumluluğundadır (doküman silme yukarıda); burada platformun kendi tuttuğu
+kayıtlar var:
+
+| Yer | Ne var | Nasıl silinir |
+|---|---|---|
+| Postgres `users` | e-posta, Keycloak konusu, rol | portalda kullanıcıyı kaldır (`DELETE /users/{id}`) |
+| Keycloak kullanıcı | e-posta, ad, parola özeti | kullanıcı kaldırılınca Keycloak'tan da silinir |
+| Keycloak `event_entity` | userId, IP, istemci, hata türü (90 gün, `eventsExpiration`); yazılan kullanıcı adı **tutulmaz** (26.4, canlı doğrulandı) | `DELETE FROM event_entity WHERE user_id = '<id>'` (keycloak veritabanı, `kc_user`) |
+| Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
+| `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
+| Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
+| Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
+
+Aydınlatma metni ve VERBİS kaydı log işlemeyi de kapsamalı: amaç (güvenlik, hata ayıklama, kötüye kullanım
+tespiti), kategoriler (IP, kullanıcı kimliği, istek yolu), saklama (Loki 30 gün, Keycloak olayları 90 gün,
+yedekler `BACKUP_KEEP`). Metnin kendisi hukuk ekibinin; buradaki tablo teknik kaynağıdır.
+
 ## Sürüm davranışı
 
 Doküman güncellendiğinde eski parçalar `is_active = false` yapılır, yeni sürüm

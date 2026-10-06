@@ -45,6 +45,11 @@ def test_rules_are_found():
     ("postgresql://hisar_app:Parola123@postgres:5432/hisar", "Parola123"),
     ('{"client_secret":"s3cr3tdeger"}', "s3cr3tdeger"),
     ("anahtar sk-1234567890abcdef", "1234567890abcdef"),
+    # Keycloak JSON log satırı (message içinde kaçışlı tırnak) ve düz biçim (3. tur Ö6)
+    ('{"loggerName":"org.keycloak.events","message":"type=\\"LOGIN_ERROR\\", userId=\\"null\\", '
+     'error=\\"user_not_found\\", username=\\"Gizli.Parola123\\", auth_method=\\"openid-connect\\""}',
+     "Gizli.Parola123"),
+    ('type="LOGIN_ERROR", error="user_not_found", username="ali@firma.com"', "ali@firma.com"),
 ])
 def test_secrets_are_masked(line, secret):
     masked = mask(line)
@@ -55,6 +60,7 @@ def test_secrets_are_masked(line, secret):
     '{"RequestPath":"/collections?limit=20\\u0026sort=name","status":200}',
     '{"error_code":"archive_too_large","max_tokens":8000}',
     "GET /assistants?tab=ayarlar 200",           # t ile başlayan başka parametre maskelenmez
+    'type="LOGIN_ERROR", userId="3f1c", error="invalid_user_credentials"',   # olay türü ve userId kalır
 ])
 def test_operational_fields_survive(line):
     assert mask(line) == line
