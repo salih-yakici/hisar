@@ -4,6 +4,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 
@@ -34,8 +35,11 @@ async def test_trigger_projects_inserts_and_updates(app_sessions, app_engine, te
         assert (alias.tenant_id, alias.status) == (tid, "pending_approval")
         before = (await conn.execute(text("SELECT active_tenant_count()"))).scalar()
 
-    async with tenant_session(app_sessions, tid) as s:
-        await s.execute(text("UPDATE tenants SET status = 'active', idp_org_id = 'org-x' WHERE id = :t"), {"t": tid})
+    async with tenant_session(app_sessions, tid) as s:                   # operatör akışı: geçerli geçişler (0016)
+        for sql in ("UPDATE tenants SET status = 'provisioning' WHERE id = :t",
+                    "UPDATE tenants SET idp_org_id = 'org-x' WHERE id = :t",
+                    "UPDATE tenants SET status = 'active' WHERE id = :t"):
+            await s.execute(text(sql), {"t": tid})
 
     async with app_engine.connect() as conn:
         assert (await conn.execute(text("SELECT active_tenant_count()"))).scalar() == before + 1
@@ -58,7 +62,7 @@ async def test_slug_unique_across_tenants_despite_rls(app_sessions, tenants):
             await s.execute(text("INSERT INTO tenants (id, name, slug) VALUES (:t, 'X', 'acme')"), {"t": tid})
 
 
-async def test_invalid_status_rejected(app_sessions, tenants):
-    with pytest.raises(DBAPIError, match="tenants_status_check"):
-        async with tenant_session(app_sessions, tenants["acme"]["tenant"]) as s:
+async def test_invalid_status_rejected(owner_engine, tenants):
+    with pytest.raises(DBAPIError, match="tenants_status_check"):                 # sahip rolü de geçemez
+        async with tenant_session(async_sessionmaker(owner_engine), tenants["acme"]["tenant"]) as s:
             await s.execute(text("UPDATE tenants SET status = 'hayalet'"))

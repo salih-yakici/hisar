@@ -181,6 +181,21 @@ CREATE ROLE hisar_app   LOGIN NOBYPASSRLS;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hisar_app;
 ```
 
+**İstisna — `tenants` (göç 0016, 1. tur Ö4).** Uygulama kendi kurum satırını silemez ve yalnızca gerçek
+yazmalarının sütunlarına dokunur:
+
+```sql
+REVOKE INSERT, UPDATE, DELETE ON tenants FROM hisar_app;
+GRANT INSERT (id, name, slug, requested_by, requester_email) ON tenants TO hisar_app;   -- kayıt
+GRANT UPDATE (status, idp_org_id, litellm_team_id, slug) ON tenants TO hisar_app;       -- operatör akışı
+```
+
+`tenants_app_guard` tetikleyicisi (yalnızca `hisar_app` için) yeni kurumu `pending_approval` dışında açtırmaz;
+durum geçişleri provisioning_service ile aynıdır (pending_approval → provisioning | rejected, provisioning →
+active, active ↔ suspended); `idp_org_id` / `litellm_team_id` yalnızca `provisioning` sırasında, kısa ad yalnızca
+retten sonra (`~reddedildi~`) değişir. SQL enjeksiyonu ya da hatalı kod onaysız kurum açamaz, takımı başka kuruma
+bağlayamaz, kurumu (ve CASCADE ile verisini) silemez.
+
 **2. Politika ve FORCE** — her kiracı tablosunda (tenants, users, collections,
 documents, chunks, audit_log):
 

@@ -66,7 +66,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
-| 1. tur Ö4 | `hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi | 1.9 |
+| 1. tur Ö4 | ~~`hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi~~ **✅ 2026-10-06** (göç 0016: sütun yetkisi, DELETE yok, geçiş tetikleyicisi; docs/02) | 1.9 |
 | 1. tur Ö6 | Ters proxy arkasında `client_ip`: **güvenilen vekil 1.2c'de yapıldı** (edge ağı, `FORWARDED_ALLOW_IPS`); kalan: IPv6 /64 kovası, giriş/callback ayrı kova | 1.9 |
 | 1. tur Ö10 | SMTP STARTTLS + kimlik doğrulama (davet e-postaları parola bağlantısı taşır) | 1.9 |
 | 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
@@ -74,7 +74,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 1. tur Ö14 | ~~Erişim loglarında `code=` maskeleme~~ **✅ 2026-10-06** (Alloy: `code/state/t=` + `hes_` belirteci; `tests/test_log_masking.py` kuralları gerçek log satırlarıyla dener) | 1.9 |
 | 2. tur Y3 | `hisar-users` FGAP daraltması + alarm (ADR-015) | 1.9 |
 | 2. tur Y12 | Kiracı bütçesi: LiteLLM takım `max_budget` / `tpm` / `rpm` | 1.9 (pilot) |
-| 2. tur Y13 | Üretimde `/docs` ve `/openapi.json` kapalı | 1.9 |
+| 2. tur Y13 | ~~Üretimde `/docs` ve `/openapi.json` kapalı~~ **✅ 2026-10-06** (konteynerde `EXPOSE_API_DOCS=false` → 404, proxy 403; canlı doğrulandı, test korur) | 1.9 |
 | ~~Z11 / Y9~~ | Keycloak yönetim olayları alarmı (docs/08) | **✅ 1.2b** — `KeycloakAdminEventOutsideFlow`, canlı doğrulandı (istemci/rol/rol atama/parola sıfırlama) |
 | 3. tur Y2 | Operatör hesabı müşteri realm'inde (kayıt açık, MFA yok); `manage-users` ile `platform-operator` atanabilir → ayrı `hisar-ops` realm'i (kayıt kapalı, OTP/WebAuthn) veya koşullu OTP + FGAP'ta rol atama yasağı. 2. tur Y3 bununla **kötüleşti** | 1.9 (Y3 ile) |
 | 3. tur Y3 | `KeycloakAdminEventOutsideFlow` boşlukları: `USER UPDATE` (operatör e-postası değiştirip parola sıfırlatma), `GROUP_MEMBERSHIP`, impersonation, `CLIENT_INITIAL_ACCESS_MODEL`, `USER_LOGIN_FAILURE`; istisnaları `realmId` ile sınırla; `events/config` sapma denetimi | 1.9 |

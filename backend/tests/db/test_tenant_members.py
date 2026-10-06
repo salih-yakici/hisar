@@ -25,23 +25,25 @@ def directory(app_engine):
     return PgTenantDirectory(async_sessionmaker(app_engine))
 
 
-async def _set_status(scope, tenant_id, status):
-    async with scope(tenant_id) as uow:
-        await uow.tenants._s.execute(text("UPDATE tenants SET status = :s WHERE id = :t"),
-                                     {"s": status, "t": tenant_id})
+async def _set_status(owner_engine, tenant_id, status):
+    """Durumu doğrudan kurar (sahip rolü): hisar_app yalnızca geçerli geçişleri yazabilir (göç 0016)."""
+    from hisar_core.db import tenant_session
+
+    async with tenant_session(async_sessionmaker(owner_engine), tenant_id) as s:
+        await s.execute(text("UPDATE tenants SET status = :s WHERE id = :t"), {"s": status, "t": tenant_id})
 
 
-async def test_member_resolves_only_when_tenant_approved(scope, directory, tenants):
+async def test_member_resolves_only_when_tenant_approved(scope, directory, tenants, owner_engine):
     acme = tenants["acme"]["tenant"]
     async with scope(acme) as uow:
         await uow.users.create("kc-uye-1", "uye1@acme.test", Role.MEMBER)
-    await _set_status(scope, acme, "pending_approval")
+    await _set_status(owner_engine, acme, "pending_approval")
     assert await directory.tenant_for_subject("kc-uye-1") is None        # başvuru: bağlanmaz
     for status in ("active", "suspended"):
-        await _set_status(scope, acme, status)
+        await _set_status(owner_engine, acme, status)
         entry = await directory.tenant_for_subject("kc-uye-1")
         assert entry.tenant_id == acme and entry.status == status
-    await _set_status(scope, acme, "active")
+    await _set_status(owner_engine, acme, "active")
 
 
 async def test_one_tenant_per_person(scope, tenants):
