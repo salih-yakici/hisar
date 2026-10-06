@@ -98,7 +98,7 @@ Kritik noktalar:
 ## Sanal sunucu yığını
 
 Tek `docker-compose.yml`: traefik, portal-api, rag-service, agent-service,
-ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfuse (+ langfuse-worker, clickhouse), open-webui,
+ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfuse (+ langfuse-worker, clickhouse),
 izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
 GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
 
@@ -108,7 +108,7 @@ boş (Mailpit yok), `KC_SMTP_*` kurumun SMTP'si. Realm `infra/keycloak/realm-his
 yalnızca ilk açılışta içe aktarılır (`IGNORE_EXISTING`); sonraki değişiklikler
 yönetim API'si veya yeni dosya + bakım penceresiyle.
 
-Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-webui.
+Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → portal, `ops.` → operatör konsolu (ADR-029).
 
 ### Uygulama konteynerleri (1.2c)
 
@@ -237,46 +237,11 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
 veya tek seferlik konteyner) çalışır.
 
-## Open WebUI konumlandırması
+## Sohbet arayüzü
 
-**Varsayılan: tek demo instance.** `demo.sirket.com`, kendi markamızla, satış
-görüşmeleri ve iç kullanım için. Müşteri verisi barındırmaz — örnek doküman
-setiyle çalışır.
-
-```yaml
-openwebui-demo:
-  image: ghcr.io/open-webui/open-webui:main
-  environment:
-    DATABASE_URL: postgresql://...@postgres/owui_demo
-    OPENAI_API_BASE_URL: http://litellm:4000/v1
-    OPENAI_API_KEY: ${DEMO_LITELLM_KEY}
-    ENABLE_SIGNUP: "false"
-    WEBUI_NAME: "<marka adı>"
-  labels:
-    - "traefik.http.routers.owui-demo.rule=Host(`demo.sirket.com`)"
-```
-
-**Müşteriye özel instance talep üzerine.** Çoğu müşteri API'yi kendi uygulamasına
-bağlar ve sohbet arayüzü istemez. İsteyen olursa müşteri başına ayrı container
-açılır; instance içinde çok kiracılık KURULMAZ, izolasyon container sınırındadır.
-
-Müşteriye özel instance için üç şey ayrışır:
-1. Kendi Postgres veritabanı (`owui_<slug>`) — ayrı Postgres instance'ı gerekmez
-2. Kendi LiteLLM sanal anahtarı — kullanım ve kota otomatik doğru kiracıya yazılır
-3. Kendi alt alan adı (`<slug>.chat.sirket.com`)
-
-LiteLLM anahtarı sınırı çizer; Open WebUI'nin kiracı kavramını bilmesine gerek yok.
-
-**Elle kurmayın.** `infra/scripts/provision_openwebui.sh` betiği yazılır: veritabanı
-oluştur, anahtar üret, compose girdisi ekle, Traefik etiketi yaz, DNS kaydı iste.
-Portal kiracı için talep açtığında tetiklenir.
-
-**Kaynak notu:** her instance boşta ~400 MB RAM tutar. 32 GB'lık sanal sunucuda
-5-6 instance rahat, 20+ instance'ta Kubernetes'e geçiş veya kendi sohbet arayüzü
-gündeme gelir.
-
-**Lisans notu:** Open WebUI son sürümlerde markalamanın kaldırılmasını kısıtlayan
-bir madde içeriyor. Beyaz etiket planlanıyorsa kullanılan sürümün lisansı okunmalı.
+Ayrı bir sohbet ürünü (Open WebUI) **kurulmaz** (karar 2026-10-06, ADR-008). Sohbet portalın kendisinde:
+"Asistana sor", playground ve müşteri uygulamasına gömülen pencere (ADR-020); müşteri kodu OpenAI uyumlu
+`api.` üzerinden bağlanır.
 
 ## Dağıtım akışı
 
@@ -365,7 +330,7 @@ Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 
 | Ne | Nasıl | Sıklık |
 |---|---|---|
-| PostgreSQL (hisar, keycloak, litellm, langfuse, owui_demo) | Roller (`pg_dumpall --globals-only`) + her veritabanı ayrı `pg_dump -Fc` | Günlük (cron) |
+| PostgreSQL (hisar, keycloak, litellm, langfuse) | Roller (`pg_dumpall --globals-only`) + her veritabanı ayrı `pg_dump -Fc` | Günlük (cron) |
 | Nesne deposu — RustFS (tüm kovalar) | `mc mirror` → dosya; kaynaktaki nesne sayısı = kopya sayısı, tutmazsa yedek başarısız | Günlük |
 | Manifest + `SHA256SUMS` | Göç sürümü, ana tablo satır sayıları, nesne sayıları; her dosyanın özeti | Her yedekte |
 | Yapılandırma, kod | Git (GitHub, özel depo) | Her değişiklikte |

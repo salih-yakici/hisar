@@ -42,7 +42,6 @@ def pg():
         .with_env("KC_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("LITELLM_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("LANGFUSE_DB_PASSWORD", secrets.token_urlsafe(12))
-        .with_env("OWUI_DB_PASSWORD", secrets.token_urlsafe(12))
         .with_env("HISAR_OPS_PASSWORD", PASSWORDS["ops"])
         .with_env("MONITOR_DB_PASSWORD", PASSWORDS["monitor"])   # izleme rolü (ADR-016)
         .with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")

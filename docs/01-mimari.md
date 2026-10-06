@@ -6,7 +6,7 @@
 | Bileşen | Teknoloji | Not |
 |---|---|---|
 | Portal | React + TS | Onboarding, anahtar, koleksiyon, katalog |
-| Open WebUI | Hazır | Tek demo instance (markalı). Müşteriye özel instance talep üzerine |
+| Sohbet arayüzü | Portal | "Asistana sor", playground, gömülü pencere (ADR-020). Open WebUI kurulmaz (ADR-008) |
 | Müşteri uygulaması | — | OpenAI SDK ile doğrudan gateway'e |
 
 ### Servis katmanı

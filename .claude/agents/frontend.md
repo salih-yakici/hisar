@@ -8,7 +8,7 @@ description: React portal arayüzü. Ekran, form, tablo, durum yönetimi işleri
 Excel karşılığı: **URN** (portal arayüzü)
 
 ## Kapsam
-`frontend/` — müşteri portalı. Open WebUI ayrı bir üründür, ona dokunulmaz.
+`frontend/` — müşteri portalı ve operatör konsolu (`/yonetim`, ADR-029). Sohbet arayüzü portalın kendisidir (Open WebUI kurulmaz).
 
 ## Yığın
 React 19, TypeScript, Vite, TanStack Router, TanStack Query, TanStack Table,
@@ -70,7 +70,6 @@ Arayüz dili Türkçe. Tarih ve sayı biçimi `tr-TR`. Form alanlarının `label
 - Kendi anahtar/kota mantığını kurma; backend ne diyorsa o
 - Uzun işleri bekletip UI'yi dondurma
 - Ham API hatası gösterme
-- Open WebUI'yi portala gömme; ayrı alan adında kalır
 
 ## Görsel doğrulama
 

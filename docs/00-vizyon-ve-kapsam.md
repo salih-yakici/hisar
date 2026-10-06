@@ -15,7 +15,7 @@ Kendi veri merkezimizdeki GPU'lar üzerinde çalışan, çok kiracılı bir plat
 1. **LLM erişimi** — OpenAI uyumlu API, sanal anahtar, kota, kullanım raporu
 2. **RAG** — müşteri dokümanlarını yükler, anlamsal arama yapar
 3. **Asistan katalogu** — hazır şablonlar (sözleşme, İK, hukuk), çatallanabilir
-4. **Sohbet arayüzü** — Open WebUI; tek markalı demo, müşteriye özel kurulum talep üzerine
+4. **Sohbet arayüzü** — portalın kendisi: "Asistana sor", playground ve müşteri uygulamasına gömülen pencere (ADR-020). Ayrı sohbet ürünü (Open WebUI) kurulmaz (karar 2026-10-06, ADR-008)
 
 ## Kim için
 

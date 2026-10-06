@@ -1,7 +1,7 @@
 #!/bin/bash
 # Altyapı servislerine süper kullanıcı OLMAYAN, yalnızca kendi veritabanının sahibi rol (security Z5).
 #
-# Keycloak / LiteLLM / Langfuse / Open WebUI'den birinde açık bulunursa saldırgan yalnızca o
+# Keycloak / LiteLLM / Langfuse'dan birinde açık bulunursa saldırgan yalnızca o
 # servisin veritabanını görür; hisar (kiracı verisi) veritabanına bağlanamaz bile.
 #
 # İdempotent: ilk açılışta init olarak çalışır; var olan kurulumda `make db-service-roles`
@@ -9,14 +9,14 @@
 # sahipliğini devreder (veri kaybı yok).
 set -euo pipefail
 
-: "${KC_DB_PASSWORD:?}" "${LITELLM_DB_PASSWORD:?}" "${LANGFUSE_DB_PASSWORD:?}" "${OWUI_DB_PASSWORD:?}"
+: "${KC_DB_PASSWORD:?}" "${LITELLM_DB_PASSWORD:?}" "${LANGFUSE_DB_PASSWORD:?}"
 PSQL=(psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --no-psqlrc -q)
 
-declare -A ROLE_OF=([keycloak]=kc_user [litellm]=litellm_user [langfuse]=langfuse_user [owui_demo]=owui_user)
+declare -A ROLE_OF=([keycloak]=kc_user [litellm]=litellm_user [langfuse]=langfuse_user)
 declare -A PW_OF=([keycloak]="$KC_DB_PASSWORD" [litellm]="$LITELLM_DB_PASSWORD"
-                  [langfuse]="$LANGFUSE_DB_PASSWORD" [owui_demo]="$OWUI_DB_PASSWORD")
+                  [langfuse]="$LANGFUSE_DB_PASSWORD")
 
-for db in keycloak litellm langfuse owui_demo; do
+for db in keycloak litellm langfuse; do
   role="${ROLE_OF[$db]}"
   "${PSQL[@]}" --dbname postgres -v role="$role" -v pw="${PW_OF[$db]}" -v db="$db" <<'EOSQL'
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS', :'role')

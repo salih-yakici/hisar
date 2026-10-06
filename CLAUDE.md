@@ -16,7 +16,7 @@ Satılan şey ucuz token değil: **verinin binadan çıkmaması** ve yönetilen 
 ## Mimari özet
 
 ```
-Portal / Open WebUI / Müşteri uygulaması
+Portal (sohbet, playground, gömülü pencere) / Müşteri uygulaması
           ↓
      LiteLLM gateway          (anahtar, kota, yönlendirme)
           ↓

@@ -44,7 +44,7 @@ def container(passwords: dict[str, str]) -> PostgresContainer:
            "HISAR_OPS_PASSWORD": "ops", "MONITOR_DB_PASSWORD": "monitor"}
     for name, role in env.items():
         c = c.with_env(name, passwords[role])
-    for name in ("KC_DB_PASSWORD", "LITELLM_DB_PASSWORD", "LANGFUSE_DB_PASSWORD", "OWUI_DB_PASSWORD"):
+    for name in ("KC_DB_PASSWORD", "LITELLM_DB_PASSWORD", "LANGFUSE_DB_PASSWORD"):
         c = c.with_env(name, secrets.token_urlsafe(12))
     return c.with_volume_mapping(str(INIT_DIR), "/docker-entrypoint-initdb.d", "ro")
 

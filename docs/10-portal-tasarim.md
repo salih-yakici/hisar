@@ -233,5 +233,4 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 - LiteLLM admin arayüzünü müşteriye açmak
 - Portalda kendi anahtar tablosu tutmak (tek kaynak LiteLLM)
-- Open WebUI'yi portala gömmek (ayrı alan adında kalır)
 - Görsel ajan akış tasarımcısı

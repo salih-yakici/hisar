@@ -33,7 +33,7 @@
 |  | ↳ *Kalıplar (docs/14):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
 |  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
-| 1.8 | Open WebUI demo instance | Satış gösterimi hazır — **ertelendi** (karar 2026-10-04): kurulup kurulmayacağı en sonda kararlaştırılacak; portaldaki "Asistana sor" ve asistan test sohbeti şimdilik gösterim için yeterli |
+| ~~1.8~~ | ~~Open WebUI demo instance~~ | **İptal** (karar 2026-10-06): kurulmayacak. Gösterim ve kullanım portal sohbeti, playground ve gömülü pencereyle (ADR-008, ADR-020) |
 | 1.9 | Sunucuya dağıtım, izleme açık | Üretimde, 3 pilot kiracı — **başladı** (2026-10-05: tek H200 + ayrı uygulama sunucusu). Modeller ADR-026 (`compose.gpu.yml` hazır, ağırlıklar elle); sıra: kurulum → ölçüm (bellek, İK seti, arama, koruma) → kod tamamlama (yeniden sıralayıcı, koruyucu, takım model listesi, `bp-` adları) → 1.9 güvenlik maddeleri. OCR bu aşamada yok |
 | 1.10 | Portal yeniden tasarım + LiteLLM entegrasyonları (ADR-018) | Tasarım şablonuna göre yeni DNA; karşılama paneli (kullanım, hızlı erişim, servis durumu); Analitik ekranı; asistan düzenleme adım adım (stepper) |
 |  | ↳ ✅ 1.10.1 tema/DNA/kabuk (2026-10-04) · ✅ 1.10.2 panel + analitik (2026-10-04) · ✅ 1.10.3 görsel kart ızgaraları (2026-10-04) · ✅ 1.10.4 adım adım asistan formu + skill'ler (2026-10-04) · ✅ 1.10.5 playground (2026-10-04) · ✅ 1.10.6 KVKK koruma kuralları (2026-10-04, ADR-019) · ✅ 1.10.7 gömme: iframe / SDK (2026-10-04, ADR-020) · ✅ 1.10.8 MCP marketplace + bağlantılar (2026-10-04, ADR-021) · ✅ 1.10.9 landing page (2026-10-05) · ✅ 1.10a Kullanım analitiği (1.10.2) · 1.10b Bütçe ve limitler · ✅ 1.10c Güvenlik filtreleri (KVKK, 1.10.6) · ✅ 1.10d MCP bağlantıları (1.10.8) | |
@@ -62,7 +62,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 | Madde | Ne | Hedef |
 |---|---|---|
-| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | Open WebUI kurulursa, ondan önce (demo alt alanı) |
+| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | Müşteri içeriği sunan yeni bir alt alan adı eklenirse, ondan önce |
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
@@ -96,7 +96,6 @@ Her gevşetme bir metrik ölçümüne dayanır (`docs/11-kisitlar.md`).
 | 2.3 | Eşzamanlı indeksleme 1 → 2 | İkinci GPU, veya gece penceresi |
 | 2.4 | Ajan eşzamanlılığı 3 → 10 | KV cache doluluk < %80 |
 | 2.5 | `http` araç kaynağı açılır | Araç tanımlama formu + test akışı hazır |
-| 2.6 | Müşteriye özel Open WebUI | Provisioning betiği çalışıyor |
 
 ## Aşama 3 — Yetki genişletme
 
@@ -123,9 +122,8 @@ ADR-007'deki otonomi kademeleri burada uygulanır. Her adım müşteri bazında.
 | OPA / politika motoru | 3.2 (ilk yazma yetkili araç) |
 | Temporal | Ajan görevleri dakikalardan saatlere çıkınca |
 | Vault | Müşteri sayısı 10'u aşınca |
-| Kubernetes | İkinci sunucu VEYA 20+ Open WebUI instance |
+| Kubernetes | İkinci uygulama sunucusu |
 | Qdrant | Vektör > 5M VEYA p95 arama > 200 ms |
-| Kendi sohbet arayüzü | 20+ müşteriye özel instance talebi |
 
 **Langfuse istisna:** ajan katmanı birinci günden olduğu için 0.1'de kurulur.
 İz kaydı ve değerlendirme veri setleri olmadan ajan hata ayıklaması yapılamaz.

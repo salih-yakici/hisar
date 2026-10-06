@@ -69,11 +69,11 @@ proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline
 down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
 	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service ingest-worker
 
-up-all: check-env ## Çekirdek + app + observability + monitoring + demo
-	$(COMPOSE) --profile app --profile observability --profile monitoring --profile demo up -d --build
+up-all: check-env ## Çekirdek + app + observability + monitoring
+	$(COMPOSE) --profile app --profile observability --profile monitoring up -d --build
 
 down: ## Durdur (veri korunur)
-	$(COMPOSE) --profile observability --profile demo down
+	$(COMPOSE) --profile observability down
 
 restart: down up ## Yeniden başlat
 
@@ -160,10 +160,10 @@ backup-verify: ## Yedeği geçici Postgres'e geri yükleyip sayıları karşıla
 	bash backup/verify.sh $(b)
 
 clean: ## Durdur ve volume'ları sil (VERİ GİDER)
-	$(COMPOSE) --profile observability --profile demo down -v
+	$(COMPOSE) --profile observability down -v
 
 nuke: clean ## clean + imajları da sil
-	$(COMPOSE) --profile observability --profile demo down -v --rmi local
+	$(COMPOSE) --profile observability down -v --rmi local
 	@echo ">> Ortam tamamen kaldırıldı."
 
 models: ## models.toml → LiteLLM model listesi + GPU vLLM servisleri (ADR-026); sonra make up / models-sync

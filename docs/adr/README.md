@@ -131,6 +131,11 @@ Her müşteri için ayrı ayrı, kanıt biriktikten sonra.
 
 ## ADR-008 — Open WebUI: tek demo instance, müşteriye özel talep üzerine
 
+> **Güncelleme 2026-10-06 — kurulmayacak.** Open WebUI ne demo ne müşteriye özel olarak kurulur. Sohbet portalın
+> kendisinde: "Asistana sor", playground, müşteri uygulamasına gömülen pencere (ADR-020); müşteri kodu OpenAI uyumlu
+> `api.` ucunu kullanır. Compose servisi, `demo` profili, `owui_demo` veritabanı ve rolü kaldırıldı. Aşağıdaki metin
+> tarihsel kayıttır.
+
 **Karar.** Varsayılan kurulum tek markalı demo instance'ıdır (`demo.sirket.com`),
 müşteri verisi barındırmaz. Müşteri sohbet arayüzü isterse ona özel bir instance
 açılır; instance içinde çok kiracılık kurulmaz.

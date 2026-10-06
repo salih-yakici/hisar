@@ -561,7 +561,7 @@ Hata kodları: `not_authenticated` (401), `validation_error` (422), `embedding_u
 
 ## agent-service (8300)
 
-OpenAI uyumlu uç nokta sunar; böylece Open WebUI ve müşteri kodu aynı şekilde bağlanır.
+OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.
 
 ```
 POST /v1/chat/completions

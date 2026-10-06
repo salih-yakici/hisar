@@ -62,7 +62,6 @@ services:
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD}
       LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
-      OWUI_DB_PASSWORD: ${OWUI_DB_PASSWORD}
       HISAR_OPS_PASSWORD: ${HISAR_OPS_PASSWORD}
       MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD}   # izleme rolü (ADR-016)
     volumes:
@@ -831,19 +830,6 @@ services:
     # İmajda kabuk yok: Prometheus kazıması + ServiceDown alarmı
 
   # ---------- profil: demo ----------
-  open-webui:
-    <<: *restart
-    profiles: [demo]
-    image: ghcr.io/open-webui/open-webui:main@sha256:42fc9cb8be6746a95ad1b6f1b41b009621f8af05f99db2e9c7927a6ff92069a4
-    depends_on: [litellm]
-    environment:
-      OPENAI_API_BASE_URL: http://litellm:4000/v1
-      OPENAI_API_KEY: ${DEMO_LITELLM_KEY}
-      WEBUI_NAME: ${WEBUI_NAME}
-      ENABLE_SIGNUP: "false"
-      DATABASE_URL: postgresql://owui_user:${OWUI_DB_PASSWORD}@postgres:5432/owui_demo
-    ports: ["127.0.0.1:8080:8080"]
-
 # edge: yalnızca traefik ve arkasındaki servisler. Sabit alt ağ: portal-api X-Forwarded-For'a
 # yalnızca traefik'in adresinden güvenir.
 networks:

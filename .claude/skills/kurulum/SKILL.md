@@ -38,7 +38,6 @@ infra/
 | `app` | traefik, portal, portal-api, ops-api, agent-service, rag-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3); ops-api operatör konsolu (`ops.localhost`, ADR-029) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
 | `monitoring` | prometheus, loki, alloy, docker-api (salt okuma soket vekili), alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
-| `demo` | open-webui | Demo gösterimi |
 
 ```bash
 make up          # yalnızca çekirdek
@@ -139,7 +138,6 @@ make nuke      # clean + yerel imajları sil
 | `kc_user` | `keycloak` | Keycloak |
 | `litellm_user` | `litellm` | LiteLLM |
 | `langfuse_user` | `langfuse` | Langfuse |
-| `owui_user` | `owui_demo` | Open WebUI |
 | `hisar_monitor` | `postgres` (yalnızca `pg_monitor` istatistikleri; `hisar`'a CONNECT yok) | postgres-exporter (ADR-016) |
 
 Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlanabilir;

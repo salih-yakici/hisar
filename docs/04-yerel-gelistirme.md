@@ -70,7 +70,6 @@ realm'e konteyner adresleri `make kc-portal` ile eklenir (idempotent).
 | Nesne deposu (RustFS) S3 | http://localhost:9000 (konsol varsayılan kapalı: `OBJECTSTORE_CONSOLE=true`) |
 | Keycloak | http://localhost:8180 — yönetici: `.env` `KC_BOOTSTRAP_ADMIN_*` (master realm), uygulama realm'i `hisar` |
 | Mailpit (yalnızca yerel) | http://localhost:8025 — doğrulama ve davet e-postaları |
-| Open WebUI | http://localhost:8080 |
 
 ## Tohum verisi
 

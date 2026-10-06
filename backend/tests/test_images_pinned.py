@@ -30,7 +30,7 @@ def test_external_images_are_pinned_by_version_and_digest(file, image):
     if image in EXEMPT:
         return
     assert PINNED.match(image), f"{file}: {image} — ad:tam-sürüm@sha256:… olmalı"
-    assert not FLOATING.search(image) or "open-webui" in image, f"{file}: {image} — hareketli etiket yerine tam sürüm"
+    assert not FLOATING.search(image), f"{file}: {image} — hareketli etiket yerine tam sürüm"
 
 
 @pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/mc-image/Dockerfile"])
