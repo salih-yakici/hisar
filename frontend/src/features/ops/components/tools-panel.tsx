@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from "lucide-react"
+import { ExternalLinkIcon, WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -18,6 +18,31 @@ const DESCRIPTIONS: Record<string, string> = {
   mailpit: k("Yerel e-posta kutusu (yalnızca geliştirme)"),
 }
 
+/** Bileşenlerin kendi logoları (public/ops-logos; çalışan servislerin favicon'larından). CSP img-src 'self':
+ * dış adresten görsel yüklenmez. Alertmanager Prometheus projesinin parçası, aynı logo. */
+const LOGOS: Record<string, string> = {
+  grafana: "/ops-logos/grafana.svg",
+  litellm: "/ops-logos/litellm.png",
+  langfuse: "/ops-logos/langfuse.svg",
+  keycloak: "/ops-logos/keycloak.svg",
+  prometheus: "/ops-logos/prometheus.svg",
+  alertmanager: "/ops-logos/prometheus.svg",
+  mailpit: "/ops-logos/mailpit.svg",
+}
+
+function ToolLogo({ toolKey }: { toolKey: string }) {
+  const src = LOGOS[toolKey]
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-border">
+      {src ? (
+        <img src={src} alt="" width={24} height={24} className="size-6 object-contain" loading="lazy" />
+      ) : (
+        <WrenchIcon aria-hidden className="size-5 text-neutral-500" />
+      )}
+    </span>
+  )
+}
+
 /** Platform bileşenlerine bağlantılar (yeni sekme). Adresler yapılandırmadan (OPS_LINK_*); sunucuda VPN / tünel. */
 export function ToolsPanel() {
   const { t } = useTranslation()
@@ -34,11 +59,12 @@ export function ToolsPanel() {
             href={tool.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-full flex-col gap-2 rounded-xl border bg-card p-5 shadow-xs transition-colors duration-150 outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex h-full flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs transition-colors duration-150 outline-none hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <span className="flex items-center justify-between gap-2 font-semibold">
-              {tool.name}
-              <ExternalLinkIcon aria-hidden className="size-4 text-muted-foreground" />
+            <span className="flex items-center gap-3 font-semibold">
+              <ToolLogo toolKey={tool.key} />
+              <span className="min-w-0 flex-1 truncate">{tool.name}</span>
+              <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </span>
             <span className="text-sm text-muted-foreground">
               {DESCRIPTIONS[tool.key] ? t(DESCRIPTIONS[tool.key]) : tool.description}
