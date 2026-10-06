@@ -443,7 +443,7 @@ kayıtlar var:
 | Yer | Ne var | Nasıl silinir |
 |---|---|---|
 | Postgres `users` | e-posta, Keycloak konusu, rol | portalda kullanıcıyı kaldır (`DELETE /users/{id}`) |
-| Keycloak kullanıcı | e-posta, ad, parola özeti | kullanıcı kaldırılınca Keycloak'tan da silinir |
+| Keycloak kullanıcı | e-posta, ad, parola özeti | portaldan kaldırma yalnızca üyeliği siler (hesap başka kuruma katılabilir); silme talebinde operatör hesabı Keycloak yönetiminden siler (`hisar` realm › Users › Delete) |
 | Keycloak `event_entity` | userId, IP, istemci, hata türü (90 gün, `eventsExpiration`); yazılan kullanıcı adı **tutulmaz** (26.4, canlı doğrulandı) | `DELETE FROM event_entity WHERE user_id = '<id>'` (keycloak veritabanı, `kc_user`) |
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
