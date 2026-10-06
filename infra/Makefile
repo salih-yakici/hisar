@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -47,6 +47,9 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 	curl -sf -H 'Content-Type: application/json' http://127.0.0.1:3100/loki/api/v1/push \
 	  -d "{\"streams\":[{\"stream\":{\"service\":\"alarm-test\",\"level\":\"error\",\"env\":\"$${HISAR_ENV:-local}\"},\"values\":[$${lines%,}]}]}" \
 	  && echo ">> 25 satır gönderildi. ~2 dk içinde ErrorLogBurst (service=alarm-test) Alertmanager'da ve e-postada (yerelde Mailpit)."
+
+up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet yokken: VPN; docs/15 › Adım 8)
+	$(COMPOSE) --profile app up -d
 
 up-app: check-env ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
 	$(COMPOSE) --profile app up -d --build
@@ -195,9 +198,12 @@ gpu-bundle: ## YERELDE: GPU sunucusuna kopyalanacak paket (commit'lenmiş GPU do
 gpu-preflight: ## GPU SUNUCUSUNDA: ön kontrol (sürücü, toolkit, disk, ağ, .env.gpu); hiçbir şeyi değiştirmez
 	@bash gpu/preflight.sh
 
-gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + konteynerden GPU erişimini dene
+gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + konteynerden GPU ve CUDA uyumunu dene
 	$(GPU_MODELS) --profile tools pull
 	$(GPU_MODELS) --profile tools run --rm gpu-test
+	@echo "→ imajdaki PyTorch/CUDA sürücüyle çalışıyor mu (vLLM açılmadan uyumsuzluğu yakalar):"
+	$(GPU_MODELS) --profile tools run --rm --entrypoint python3 gpu-test -c \
+	  "import torch, vllm; ok=torch.cuda.is_available(); print('vllm', vllm.__version__, '| torch', torch.__version__, '| CUDA', torch.version.cuda, '| GPU erişimi', ok, '|', torch.cuda.get_device_name(0) if ok else '-'); raise SystemExit(0 if ok else 1)"
 
 gpu-fetch: ## GPU SUNUCUSUNDA: ağırlıkları indir, revizyona sabitle (make gpu-fetch [m="bge-m3 ..."])
 	@bash gpu/fetch-models.sh $(m)
@@ -210,6 +216,15 @@ gpu-models-up: ## GPU SUNUCUSUNDA: yalnızca model servisleri, izleme yok (test 
 
 gpu-smoke: ## Her modele doğrudan istek (GPU'da: make gpu-smoke; yerelden tünelle: make gpu-smoke host=127.0.0.1 [m=...])
 	@SMOKE_HOST=$(host) python3 gpu/smoke.py $(m)
+
+gpu-report: ## GPU SUNUCUSUNDA: ön kontrol + durum + MANIFEST + duman testi → ~/hisar-gpu-rapor-<tarih>.txt
+	@out=$$HOME/hisar-gpu-rapor-$$(date +%Y%m%d-%H%M).txt; { \
+	  echo "# Hisar GPU raporu $$(date -Is) — $$(git rev-parse --short HEAD 2>/dev/null)"; \
+	  echo; echo "## Ön kontrol"; bash gpu/preflight.sh; \
+	  echo; echo "## Servisler ve bellek"; $(GPU_MODELS) ps; nvidia-smi; \
+	  echo; echo "## MANIFEST"; cat /data/models/MANIFEST.tsv; \
+	  echo; echo "## Duman testi"; python3 gpu/smoke.py; \
+	} 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > $$out; echo "Rapor: $$out"
 
 gpu-logs: ## GPU SUNUCUSUNDA: model servislerinin logu (make gpu-logs [m="qwen3.8-27b"])
 	$(GPU_MODELS) logs --tail=200 -f $(call gpu_services,$(m))

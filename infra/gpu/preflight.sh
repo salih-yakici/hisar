@@ -29,6 +29,7 @@ if command -v nvidia-smi >/dev/null; then
   gpu=$(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null)
   if [[ -z "$gpu" ]]; then fail "nvidia-smi çalışıyor ama GPU görünmüyor (sürücü/modül)"; else
     ok "GPU: $gpu"
+    ok "sürücünün desteklediği CUDA: $(nvidia-smi | sed -n 's/.*CUDA Version: \([0-9.]*\).*/\1/p') (vLLM imajı uyumu: make gpu-pull)"
     n=$(nvidia-smi -L | wc -l); (( n == 1 )) && ok "1 GPU" || warn "$n GPU görünüyor: models.toml tek kart (device 0) varsayar"
     echo "$gpu" | grep -qi "H200" || warn "GPU H200 değil: bellek payları (models.toml gpu_share) yeniden hesaplanmalı"
     nvidia-smi -q | grep -q "Persistence Mode *: Enabled" && ok "persistence mode açık" \
@@ -50,6 +51,11 @@ if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
 else fail "docker çalışmıyor ya da bu kullanıcı docker grubunda değil"; fi
 
 section "Disk"
+while read -r name size rota tran model; do
+  kind=$([[ "$rota" == 0 ]] && { [[ "$tran" == nvme ]] && echo NVMe || echo SSD; } || echo "HDD (döner disk)")
+  ok "disk /dev/$name $size $kind ${model:-}"
+  [[ "$rota" == 1 ]] && warn "/dev/$name döner disk: model yükleme yavaş olur (27B ~30 GB okur); mümkünse SSD/NVMe"
+done < <(lsblk -d -n -o NAME,SIZE,ROTA,TRAN,MODEL -e 7,11 2>/dev/null)
 if [[ -d "$MODELS_DIR" ]]; then
   free_gb=$(df -BG --output=avail "$MODELS_DIR" | tail -1 | tr -dc 0-9)
   (( free_gb >= NEED_GB )) && ok "$MODELS_DIR: ${free_gb} GB boş" || fail "$MODELS_DIR: ${free_gb} GB boş, en az ${NEED_GB} GB gerekli"
@@ -58,6 +64,7 @@ if [[ -d "$MODELS_DIR" ]]; then
 else fail "$MODELS_DIR yok (ayrı bölüm önerilir: docs/08)"; fi
 
 section "Ağ ve araçlar"
+for c in git make curl; do command -v $c >/dev/null && ok "$c var" || fail "$c yok (sudo bash gpu/install-host.sh)"; done
 command -v python3 >/dev/null && python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' \
   && ok "python3 $(python3 -c 'import platform; print(platform.python_version())') (tomllib var)" \
   || fail "python3 ≥ 3.11 gerekli (models.toml okunur)"

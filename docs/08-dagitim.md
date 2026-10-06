@@ -14,6 +14,9 @@ başlatıldığında portal ve gateway ayakta kalsın.
 
 ## GPU sunucusu kurulumu
 
+Uygulama: `sudo bash infra/gpu/install-host.sh` (Docker CE, NVIDIA Container Toolkit, ayarlar) + sürücü
+elle (`nvidia-driver-<sürüm>-server-open`, Hopper için açık modül); adım adım `docs/15-gpu-kurulum.md`.
+
 ```
 Ubuntu 24.04 LTS
 ├── NVIDIA veri merkezi sürücüsü
