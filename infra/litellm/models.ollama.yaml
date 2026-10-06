@@ -6,6 +6,12 @@ model_list:
     api_base: os.environ/OLLAMA_BASE
     num_ctx: 16384
     keep_alive: 30m
+- model_name: bp-judge
+  litellm_params:
+    model: ollama_chat/qwen2.5:14b
+    api_base: os.environ/OLLAMA_BASE
+    num_ctx: 16384
+    keep_alive: 30m
 - model_name: bp-qwen2.5-7b
   litellm_params:
     model: ollama_chat/qwen2.5:7b

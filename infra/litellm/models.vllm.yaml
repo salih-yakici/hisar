@@ -5,6 +5,11 @@ model_list:
     model: openai/bp-qwen3.8-27b
     api_base: http://gpu-server:8001/v1
     api_key: dummy
+- model_name: bp-judge
+  litellm_params:
+    model: openai/bp-qwen3.8-27b
+    api_base: http://gpu-server:8001/v1
+    api_key: dummy
 - model_name: bp-bge-m3
   litellm_params:
     model: hosted_vllm/bp-bge-m3

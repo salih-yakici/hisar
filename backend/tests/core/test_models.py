@@ -50,6 +50,9 @@ def test_prefix_change_renames_every_layer():
     (lambda r: r["vllm"]["roles"].update(judge="qwen3guard-8b"), "customer = true"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(port=8001), "port"),
     (lambda r: r["vllm"]["models"]["qwen3.8-27b"].update(gpu_share=0.80), "0.92"),
+    (lambda r: r["vllm"]["aliases"].update(judge="qwen3.8-27b"), "çakışıyor"),
+    (lambda r: r["vllm"]["aliases"].update(reranker="Rerank"), "geçersiz"),
+    (lambda r: r["vllm"]["aliases"].update(yok="x"), "rol tanımlı değil"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)
@@ -61,3 +64,16 @@ def test_invalid_catalog_is_rejected(mutate, message):
 def test_unknown_role_lookup_is_configuration_error():
     with pytest.raises(ModelCatalogError, match="reranker"):
         parse(RAW, "ollama").name("reranker")                                 # yerelde yeniden sıralayıcı yok
+
+
+@pytest.mark.parametrize("backend", ["vllm", "ollama"])
+def test_judge_has_its_own_name_on_the_same_model(backend):
+    """Yargıç bp-judge adıyla çağrılır (kullanım/harcama ayrı satır), arka uç strong ile aynı model."""
+    import yaml
+
+    cat = parse(RAW, backend)
+    assert cat.name("judge") == "bp-judge" and cat.model("judge") is cat.model("strong")
+    assert "bp-judge" in cat.customer_names()                     # kurum anahtarı çağırabilsin (ADR-009)
+    entries = {e["model_name"]: e for e in yaml.safe_load(render_litellm(RAW, backend))["model_list"]}
+    assert entries["bp-judge"]["litellm_params"] == entries[cat.model("judge").name]["litellm_params"]
+    assert "bp-judge" not in render_gpu_compose(RAW)                # GPU tarafında ayrı servis yok

@@ -28,6 +28,9 @@ embedding = "bge-m3"
 reranker = "qwen3-reranker-0.6b"
 guard = "qwen3guard-8b"
 
+[vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
+judge = "judge"                 # bp-judge: değerlendirme harcaması analitikte ayrı görünür
+
 [vllm.models."qwen3.8-27b"]
 kind = "chat"
 customer = true
@@ -75,6 +78,9 @@ strong = "qwen2.5-14b"
 medium = "qwen2.5-7b"
 judge = "qwen2.5-14b"           # yerelde tek güçlü model: aynı model hem cevaplar hem yargılar (önizleme)
 embedding = "bge-m3"            # sunucuyla aynı model: vektörler aynı uzayda
+
+[ollama.aliases]
+judge = "judge"                 # bp-judge (sunucuyla aynı)
 
 [ollama.models."qwen2.5-14b"]
 kind = "chat"

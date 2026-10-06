@@ -48,13 +48,16 @@ class ModelCatalog:
     backend: str
     models: dict[str, Model]
     roles: dict[str, Model]
+    # Rolün kendi adı (ör. judge → "bp-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
+    aliases: dict[str, str] = field(default_factory=dict)
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
         try:
-            return self.roles[role].name
+            model = self.roles[role]
         except KeyError:
             raise ModelCatalogError(f"'{role}' rolü {self.backend} için tanımlı değil (models.toml)") from None
+        return self.aliases.get(role, model.name)
 
     def model(self, role: str) -> Model:
         self.name(role)                 # tanımsızsa aynı hata
@@ -64,8 +67,10 @@ class ModelCatalog:
         return role in self.roles
 
     def customer_names(self) -> list[str]:
-        """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni)."""
-        return sorted(m.name for m in self.models.values() if m.customer)
+        """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""
+        names = {m.name for m in self.models.values() if m.customer}
+        names |= {alias for role, alias in self.aliases.items() if self.roles[role].customer}
+        return sorted(names)
 
 
 def parse(raw: dict, backend: str) -> ModelCatalog:
@@ -89,6 +94,16 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         if key not in models:
             raise ModelCatalogError(f"{backend}.roles.{role} → '{key}' tanımlı model değil")
         roles[role] = models[key]
+    aliases: dict[str, str] = {}
+    for role, alias in (section.get("aliases") or {}).items():
+        if role not in roles:
+            raise ModelCatalogError(f"{backend}.aliases.{role}: rol tanımlı değil")
+        if not isinstance(alias, str) or not _KEY.fullmatch(alias):
+            raise ModelCatalogError(f"{backend}.aliases.{role}: takma ad geçersiz: {alias!r}")
+        name = f"{prefix}-{alias}"
+        if name in {m.name for m in models.values()} or name in aliases.values():
+            raise ModelCatalogError(f"{backend}.aliases.{role}: '{name}' başka bir adla çakışıyor")
+        aliases[role] = name
     missing = [r for r in REQUIRED_ROLES if r not in roles]
     if missing:
         raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
@@ -106,7 +121,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
         if share > 0.92:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
-    return ModelCatalog(prefix, backend, models, roles)
+    return ModelCatalog(prefix, backend, models, roles, aliases)
 
 
 def load(path: Path, backend: str) -> ModelCatalog:
@@ -138,10 +153,12 @@ def litellm_model_list(raw: dict, backend: str) -> list[dict]:
             provider = "openai" if m.kind == "chat" else "hosted_vllm"
             params = {"model": f"{provider}/{m.name}", "api_base": f"http://{VLLM_HOST}:{m.spec['port']}/v1",
                       "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
-        entry: dict = {"model_name": m.name, "litellm_params": params}
-        if m.kind != "chat":
-            entry["model_info"] = {"mode": m.kind}
-        out.append(entry)
+        names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
+        for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
+            entry: dict = {"model_name": name, "litellm_params": dict(params)}
+            if m.kind != "chat":
+                entry["model_info"] = {"mode": m.kind}
+            out.append(entry)
     return out
 
 

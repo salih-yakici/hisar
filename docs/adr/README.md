@@ -936,6 +936,9 @@ model dışarıya kendi adımızla (`bp-`) sunulmalı.
   yalnızca `customer = true` modelleri çağırır; `make models-sync` mevcut takımları ve indeksleme anahtarını
   yeni adlara çeker. Parçaya yazılan gömme modeli önekten bağımsız anahtardır (`bge-m3`): önek değişince
   yeniden indeksleme yok. Ad değişikliği müşterinin kodunu değiştirir; önceden duyurulur.
+- **Rol takma adı (2026-10-06).** `[<arka uç>.aliases]` bir role kendi adını verir (`judge = "judge"` →
+  `bp-judge`): LiteLLM'de aynı arka uca ikinci model adı, kurum takımı izninde; değerlendirme yargıcının
+  kullanımı/harcaması analitikte ayrı satır olur. GPU tarafında ayrı servis yok.
 
 **Lisans.** Hepsi Apache-2.0 ya da MIT: ticari, çok kiracılı kullanım ve yeniden adlandırma serbest. API
 olarak sunmak dağıtım sayılmaz; ağırlık dağıtılırsa LICENSE/NOTICE eklenir (indirilen klasörlerde duruyor).
