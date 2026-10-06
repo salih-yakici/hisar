@@ -417,6 +417,36 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - `/status` yalnızca çalışıyor/çalışmıyor ve işleme kuyruğu uzunluğu döner (hata metni, adres yok).
 - `/activity` yalnızca eylem adı ve zaman; kim/ne ayrıntısı dönmez.
 
+### Operatör konsolu — ops-api (ADR-029)
+
+Ayrı süreç ve ana makine (`OPS_HOST`); `/api` öneki Traefik'te kalkar. Oturum `hisar_ops_session` (SameSite=Strict),
+değişiklikler `X-Hisar-CSRF` ister. Müşteri portal-api'sinde bu yollar yoktur.
+
+```
+GET  /auth/login?next=/yonetim/…        → 302 hisar-ops realm'i (prompt=login: parola + OTP)
+GET  /auth/callback                      → 302 konsol; hata → /yonetim/giris?hata=<kod>
+POST /auth/logout                        → {logout_url}
+GET  /ops/me                             → {email}
+GET  /ops/applications                   → [kurum] (pending_approval + yarıda kalan provisioning)
+POST /ops/applications/{slug}/approve    → kurum (provisioning ise kurulumu sürdürür)
+POST /ops/applications/{slug}/reject     {reason} → 204
+GET  /ops/tenants?status=                → [kurum]   GET /ops/tenants/{slug} → {tenant, daily[], by_model[]}
+POST /ops/tenants/{slug}/suspend         {reason} → {keys_changed}   POST …/reactivate → {keys_changed}
+GET  /ops/mcp                            → [bekleyen bağlantı]   POST /ops/mcp/{id}/review {approve, reason?} → 204
+```
+
+Kurum = `{tenant_id, slug, name, status, requester_domain, created_at, users, collections, documents, assistants,
+last_activity, usage: metrics(30 gün)}` — yalnızca sayılar; içerik ve kullanıcı e-postası yok. Gerekçe 3–500
+karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
+
+| Kod | HTTP | Ne zaman |
+|---|---|---|
+| `operator_required` | 403 | Token'da `platform-operator` rolü yok (müşteri hesabı) |
+| `mfa_required` | 403 | Token'da ikinci etken (`amr: otp`) yok — TOTP kurulum girişi ya da SSO çerezi |
+| `tenant_not_found` | 404 | Kısa ad yok |
+| `provisioning_in_progress` | 409 | Başka bir onay sürüyor (tek kilit) |
+| `invalid_tenant_status` | 409 | Durum geçişe uygun değil |
+
 ### portal-api hata kodları
 
 | Kod | HTTP | Ne zaman |

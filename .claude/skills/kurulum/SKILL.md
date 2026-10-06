@@ -35,7 +35,7 @@ infra/
 |---|---|---|
 | (varsayılan) | postgres, redis (ACL), objectstore (RustFS, + objectstore-init), litellm, keycloak | Her zaman |
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
-| `app` | traefik, portal, portal-api, agent-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3) — `make up-app` / `make down-app` |
+| `app` | traefik, portal, portal-api, ops-api, agent-service, rag-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3); ops-api operatör konsolu (`ops.localhost`, ADR-029) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
 | `monitoring` | prometheus, loki, alloy, docker-api (salt okuma soket vekili), alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
 | `demo` | open-webui | Demo gösterimi |
@@ -134,7 +134,7 @@ make nuke      # clean + yerel imajları sil
 |---|---|---|
 | `hisar` (süper kullanıcı) | hepsi | yalnızca init ve bakım; hiçbir servis bununla bağlanmaz |
 | `hisar_owner` / `hisar_app` | `hisar` | göçler / uygulama |
-| `hisar_ops` | `hisar` (yalnızca `tenant_directory`) | operatör aracı (`make tenant-*`) |
+| `hisar_ops` | `hisar` (`tenant_directory`, `tenant_ops_stats()`) | operatör aracı (`make tenant-*`) ve ops-api |
 | `hisar_ro` | `hisar` (tüm tablolar) | yalnızca kişisel hata ayıklama; servis kullanmaz |
 | `kc_user` | `keycloak` | Keycloak |
 | `litellm_user` | `litellm` | LiteLLM |

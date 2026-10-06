@@ -1046,3 +1046,33 @@ Yerel veri `mc mirror` ile taşındı, her nesnenin SHA-256'sı karşılaştır�
 yükleme denemesi, Langfuse olay yüklemesi doğrulandı. Risk: 1.0 Eylül 2026'da çıktı (üç haftalık) — digest sabit,
 günlük doğrulanmış yedek; yükseltme bilinçli ve ölçümle. Varsayılan yönetici parolası (`rustfsadmin`) devreye
 giremez: compose `MINIO_ROOT_*` boşsa açılmaz.
+
+## ADR-029 — Operatör konsolu: ayrı süreç, ayrı realm (parola + OTP), ayrı ana makine
+
+**Bağlam.** Başvuru onayı yalnızca sunucuda CLI'dandı ve operatöre bildirim gitmiyordu; operatör kimliği müşteri
+realm'indeydi (kayıt açık, MFA yok, `manage-users` ile operatör rolü atanabiliyordu — 3. tur Y2). Tüm kurumları
+izleyecek bir ekran yoktu.
+
+**Karar.**
+1. **Bildirim:** başvuru kaydedilince `OPS_NOTIFY_EMAIL`'e e-posta (kurum, kısa ad, yalnızca alan adı, konsol
+   bağlantısı); posta hatası başvuruyu düşürmez.
+2. **Kimlik:** `hisar-ops` realm'i — kayıt ve parola sıfırlama kapalı, her kullanıcıya TOTP kurulumu zorunlu,
+   tarayıcı akışında parola + OTP ikisi de zorunlu, referans değerleriyle `amr: [pwd, otp]`. Konsol her girişte
+   `prompt=login` ister (SSO çereziyle ve TOTP kurulum girişinde `amr` boş gelir → `mfa_required`). Grafana da
+   bu realm'e taşındı; müşteri realm'inde `platform-operator` rolü yok (`make kc-ops-cleanup`).
+3. **Süreç:** `ops-api` = `portal_api.ops_main` (aynı paket, ayrı konteyner). Sağlama CLI ile aynı
+   `ProvisioningService`; denetim kaydında `ops:<e-posta>` (CLI'daki işletim sistemi kullanıcısından güçlü, Z12).
+   Keycloak kurum yönetimi sırrı ve `hisar_ops` rolü yalnızca operatör süreçlerinde; müşteri portal-api'si operatör
+   modüllerini hiç yüklemez (mimari test). Ayrı paket (`ops_api`) olmadı: servisler arası import yasağı sağlama
+   servisini paylaşmayı engellerdi; CLI de zaten bu paketteydi.
+4. **Görünürlük:** kurum başına yalnızca **sayılar** (göç 0017 `tenant_ops_stats()`, RLS atlanmaz) ve LiteLLM
+   kullanımı; doküman adı, içerik, kullanıcı e-postası yok.
+5. **Ağ:** `OPS_HOST` (yerelde `ops.localhost`), Traefik izin listesi yalnızca giriş + `/api/ops/*`, ana makinede
+   IP izin listesi (`OPS_ALLOWED_IPS`; sunucuda VPN / yönetim ağı). Redis'te ayrı ACL kullanıcısı (`~ops:*`), oturum
+   çerezi `SameSite=Strict`, 8 saat.
+
+**Sonuç.** Y2 kapandı. CLI kalır (betik ve acil durum); web konsolu günlük iş içindir. Bilinen sınır: konsol
+istemci sırrı ve kurum yönetimi sırrı aynı konteynerde — ops ana makinesinin ağ ayrımı ve IP izin listesi bu yüzden
+şart. Doğrulama: API testleri (rol/OTP, CSRF, kişisel denetim, içerik yok), canlı uçtan uca (yeni operatör → TOTP →
+`mfa_required` → parola + OTP), `make proxy-test`, tarayıcıda onay / ret / askı.
+

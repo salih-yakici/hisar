@@ -434,6 +434,10 @@ Müşteri doküman silerse:
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
+**Operatör sayıları (göç 0017).** `tenant_ops_stats()` (SECURITY DEFINER, yalnızca `hisar_ops`) kurum başına
+kullanıcı / koleksiyon / doküman / asistan sayısı, son denetim kaydı zamanı ve LiteLLM takımını döner; RLS atlanmaz
+(her kurum için `app.tenant_id` kurulur), satır içeriği dönmez (ADR-029).
+
 ## Kişisel veri silme talebi (KVKK md. 11)
 
 Bir kişi (kurum kullanıcısı) verisinin silinmesini isterse operatör şu yerlerin hepsine bakar. Müşterinin

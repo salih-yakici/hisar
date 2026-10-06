@@ -121,6 +121,12 @@ Alt alan adları: `api.` → litellm, `portal.` → portal, `demo.` → open-web
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 
+**Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
+üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
+Sunucuda `OPS_HOST=ops.<alan adı>` ve `OPS_ALLOWED_IPS` yalnızca VPN / yönetim ağı (varsayılan özel ağlar
+yalnızca yerel içindir). Yeni başvuru `OPS_NOTIFY_EMAIL`'e bildirilir. Sırlar: `KC_OPS_CLIENT_SECRET`,
+`REDIS_OPS_PASSWORD` (make init üretir).
+
 **Sertleştirme (3. tur Ö9).** Altısı da `x-hardened` çapasıyla: `cap_drop: [ALL]`, `no-new-privileges`, salt okunur
 kök dosya sistemi; yazılabilir tek yer bellekteki `/tmp` (256 MB, yükleme tamponu; `mem_limit`'e sayılır). Bellek
 sınırı: portal-api/agent 1 GB, rag 512 MB, ingest 2 GB (`*_MEM_LIMIT`). Sunucuda (`HISAR_ENV` ≠ local)
@@ -312,9 +318,10 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
 | `KeycloakAdminEventOutsideFlow` | Aşağıdaki yönetim olayları (Z11/Y9) | anında | kritik |
 
-Grafana erişimi: `platform-operator` realm rolü (`make kc-operator email=…`); var olan
-realm'e istemci `make kc-grafana` ile eklenir. Rol ve istemci değişikliği de
-`KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
+Grafana ve operatör konsolu erişimi: `hisar-ops` realm'inde `platform-operator` rolü (`make kc-operator
+email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi + TOTP kurulumu). Var olan kurulumda müşteri
+realm'inden eski rol ve Grafana istemcisi `make kc-ops-cleanup` ile kalkar (ADR-029). Rol ve istemci değişikliği
+de `KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
 
 **Loga sır sızarsa.** Maskeleme üç katmanda (uygulama, Alloy, Traefik sorgu dizesi için
 Alloy) ama yeni bir biçim kaçabilir. Bulununca: (1) maskeleme kuralını düzelt ve testini
