@@ -1167,5 +1167,6 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
    90) günden eskisini siler; satırlar değiştirilmez (UPDATE yetkisi yok).
 
 **Sonuç ve sınırlar.** Düz model çağrıları (asistan olmayan `bp-…`) bu tabloda yok — onların kullanımı ve hata
-sayısı Analitik'te LiteLLM'den. Gömülü pencerede bulamadım ayrıntısı ve kural adı gösterilmez (ziyaretçi kurum
-çalışanı değil). Çok örnekli agent-service'te kayıt her örnekten bağımsız yazılır, ek koordinasyon gerekmez.
+sayısı Analitik'te LiteLLM'den. Gömülü pencere ve API anahtarı aranan koleksiyonların adını almaz (ziyaretçi ya
+da uygulama kurum çalışanı değil); koruma kuralı etiketi hata gövdesinde onlara da gider (kişi kendi yazdığı veriyi
+öğrenir, kurumun kelime listesi yine gitmez). Çok örnekli agent-service'te kayıt her örnekten bağımsız yazılır, ek koordinasyon gerekmez.
