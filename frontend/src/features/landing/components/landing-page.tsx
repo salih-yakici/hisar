@@ -143,7 +143,7 @@ const FAQ = [
   {
     q: k("Kendi sistemlerimize bağlanabilir mi?"),
     a: k(
-      "MCP ile İK, ERP, Jira gibi sistemlerine bağlanabilir. Her bağlantı operatör onayından geçer, yalnızca okuma yapan araçlar açılabilir; bulut servislerde verinin dışarı çıkacağı açıkça belirtilir."
+      "MCP ile İK, ERP, Jira gibi sistemlerine bağlanabilir. Yalnızca okuma yapan araçlar açılabilir; özel adresler ve verinin dışarı çıktığı bulut servisler operatör onayından geçer."
     ),
   },
   {

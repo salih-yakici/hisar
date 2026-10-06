@@ -686,6 +686,12 @@ attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
    `tenant_directory` deseni; hisar_app okuyamaz, hisar_ops okur). `make mcp-pending / mcp-approve /
    mcp-reject`. LiteLLM'in kendi onay kuyruğu yalnızca yönetici olmayan kayıtlarda çalışıyor (master key ile
    oluşturulan sunucu hemen etkin — ölçüldü), bu yüzden onay bizde.
+   **Ek (2026-10-06): onay yalnızca riskli bağlantılarda.** Katalogdaki kurum içi kart (`hosting: kurum-ici`,
+   `data_leaves: false`) bağlanırken geçit üzerinden araç listesi denenir; ulaşılırsa bağlantı hemen `approved`
+   (`mcp.auto_approved` denetim kaydı, aktör `system`). Katalog dışı özel adres, bulut kartı (veri dışarı çıkar)
+   ve ulaşılamayan sunucu operatör konsoluna düşer. Gerekçe: operatörün kurum içi kartta ekleyebileceği bir
+   denetim yok — iç adres koruması (adres denetimi + çıkış vekili) ve yalnızca-okuma kuralı her durumda
+   geçerli; bekletmek yalnızca sürtünme. Bulutta ise "verimiz yurt dışına çıkıyor mu" sorusu insan kararıdır.
 5. **Yalnızca okuma araçları (kural 5):** araçlar MCP protokol ucundan okunur (REST listesi `annotations`'ı
    düşürüyor — ölçüldü); kurum yalnızca sunucunun `readOnlyHint: true` dediği araçları açabilir. Yazma ya da
    işaretsiz araçlar onay akışına (3.2) kadar açılamaz. Kiracı takımının LiteLLM izni (`object_permission`:

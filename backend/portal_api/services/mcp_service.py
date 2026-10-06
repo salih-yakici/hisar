@@ -12,6 +12,7 @@ from portal_api.domain.mcp import (
     CatalogServer,
     McpConnection,
     McpTool,
+    auto_approvable,
     check_resolved,
     check_tools,
     clean_url,
@@ -27,7 +28,8 @@ class McpService:
     """MCP bağlantıları (docs/03 › MCP, ADR-021).
 
     Başvuru (owner/admin): adres doğrulanır, sunucu LiteLLM'de etkisiz kurulur, kayıt `pending`.
-    Onay (operatör, CLI): kayıt `approved`. Araçlar (owner/admin): yalnızca salt okunur olanlar açılır;
+    Katalogdaki kurum içi sunucu ulaşılabilirse hemen `approved` (auto_approvable); diğerleri
+    onay (operatör, konsol/CLI) bekler. Araçlar (owner/admin): yalnızca salt okunur olanlar açılır;
     kiracı takımının LiteLLM izni her değişiklikte baştan yazılır (onaylı + aracı açık bağlantılar).
     """
 
@@ -91,7 +93,23 @@ class McpService:
                 await self._gateway.delete_server(server_id)      # DB yazılamadıysa LiteLLM'de artık kalmasın
                 raise
         assert created is not None
+        if auto_approvable(card):
+            created = await self._auto_approve(actor, created)
         return created
+
+    async def _auto_approve(self, actor: Principal, connection: McpConnection) -> McpConnection:
+        """Katalog + kurum içi: ulaşılabilirse hemen onaylı; ulaşılamazsa operatöre düşer (bekliyor kalır)."""
+        try:
+            await self._gateway.list_tools(connection.server_name)
+        except AppError:
+            return connection
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.set_status(connection.id, "approved", "otomatik: katalog, kurum içi")
+            await uow.audit.append("mcp.auto_approved", resource=str(connection.id), actor_type="system",
+                                   detail={"by": "otomatik", "catalog": connection.catalog_slug})
+            approved = await uow.mcp.get(connection.id)
+        assert approved is not None
+        return approved
 
     async def tools(self, actor: Principal, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]:
         actor.require_role(Role.OWNER, Role.ADMIN)

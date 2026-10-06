@@ -131,3 +131,10 @@ def team_permissions(connections: list[McpConnection]) -> dict[str, list[str]]:
     LiteLLM'de "hepsi" anlamına gelebilir; bu yüzden aracı açık olmayan sunucu hiç verilmez."""
     return {c.server_id: list(c.enabled_tools) for c in connections
             if c.status == "approved" and c.server_id and c.enabled_tools}
+
+
+def auto_approvable(card: CatalogServer | None) -> bool:
+    """Operatör onayı yalnızca riskli bağlantılara (karar 2026-10-06, ADR-021 eki): katalog dışı tamamen özel
+    adresler ve bulut sunucuları (veri dışarı çıkar). Katalogdaki kurum içi sunucu (kurumun kendi veri merkezi)
+    onaysız açılır; iç adres koruması (çıkış vekili + adres denetimi) her durumda geçerli."""
+    return card is not None and card.hosting == "kurum-ici" and not card.data_leaves

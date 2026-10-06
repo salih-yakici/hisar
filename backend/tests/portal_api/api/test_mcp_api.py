@@ -144,3 +144,20 @@ async def test_members_and_other_tenants_cannot_manage(client, idp, world):
     assert (await client.get("/mcp/connections")).json() == []
     r = await client.delete(f"/mcp/connections/{c['id']}", headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+
+
+async def test_only_risky_connections_wait_for_operator(client, idp, world, mcp_gw):
+    """Katalog + kurum içi ulaşılabilir → onaylı; özel adres, bulut ya da ulaşılamayan → operatör bekler."""
+    t = await _setup(client, idp, world)
+    card = {"name": "Kurum API", "catalog_slug": "kurum-api", "url": "https://api.firma.com.tr/mcp", "auth": "bearer",
+            "secret": "gizli"}
+    body = await _connect(client, card)
+    assert body["status"] == "approved" and body["hosting"] == "kurum-ici"
+    audit = next(d for tid, a, _, d in world.audit if tid == t.id and a == "mcp.auto_approved")
+    assert audit["catalog"] == "kurum-api"
+    assert (await _connect(client))["status"] == "pending"                    # katalog dışı özel adres
+    github = await _connect(client, {"name": "GitHub", "catalog_slug": "github", "auth": "none", "secret": "x"})
+    assert github["status"] == "pending"                                       # bulut: veri dışarı çıkar
+    mcp_gw.unreachable = True
+    body = await _connect(client, {**card, "name": "Kurum API 2"})
+    assert body["status"] == "pending"                                         # ulaşılamıyor: operatöre düşer

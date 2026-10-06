@@ -39,7 +39,7 @@
   "Kurumlar birbirini göremez": "Organizations can't see each other",
   "Kurumsal yapay zekâ için gereken her katman tek yerde ve birbirine bağlı: tek anahtar, tek adres, tek fatura.": "Every layer enterprise AI needs, in one place and connected: one key, one address, one invoice.",
   "Kurumunu başvur": "Apply for your organization",
-  "MCP ile İK, ERP, Jira gibi sistemlerine bağlanabilir. Her bağlantı operatör onayından geçer, yalnızca okuma yapan araçlar açılabilir; bulut servislerde verinin dışarı çıkacağı açıkça belirtilir.": "Via MCP it can connect to systems like HR, ERP and Jira. Every connection goes through operator approval and only read tools can be enabled; for cloud services it's stated clearly that data will leave.",
+  "MCP ile İK, ERP, Jira gibi sistemlerine bağlanabilir. Yalnızca okuma yapan araçlar açılabilir; özel adresler ve verinin dışarı çıktığı bulut servisler operatör onayından geçer.": "Via MCP it can connect to systems like HR, ERP and Jira. Only read tools can be enabled; custom addresses and cloud services where data leaves go through operator approval.",
   "Mevcut kodun değişmeden çalışır": "Your existing code works unchanged",
   "Model geçidi · KVKK koruması": "Model gateway · KVKK protection",
   "Model, veri ve ajan aynı surların içinde": "Model, data and agents within the same walls",

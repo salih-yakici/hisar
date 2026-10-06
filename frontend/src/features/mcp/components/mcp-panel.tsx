@@ -223,8 +223,9 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    let created
     try {
-      await connect.mutateAsync({
+      created = await connect.mutateAsync({
         name,
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
@@ -234,7 +235,11 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
     } catch {
       return
     }
-    toast.success(t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin."))
+    toast.success(
+      created.status === "approved"
+        ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
+        : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
+    )
     onDone()
   }
 

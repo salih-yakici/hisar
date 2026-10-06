@@ -50,5 +50,6 @@
   "{{name}} bağlantısını sil": "Delete connection {{name}}",
   "Özel MCP sunucusu": "Custom MCP server",
   "Özel MCP sunucusu ekle": "Add a custom MCP server",
-  "“{{name}}” bağlantısı silindi.": "Connection “{{name}}” deleted."
+  "“{{name}}” bağlantısı silindi.": "Connection “{{name}}” deleted.",
+  "Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.": "Connected. You can now choose the tools the assistant may use."
 }

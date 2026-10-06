@@ -391,7 +391,9 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
 
 - Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
-- Onay operatörde (`make mcp-approve id=…`); onaysız bağlantının araçları okunmaz (`mcp_not_approved`).
+- Katalogdaki kurum içi kart ulaşılabilirse yanıt hemen `status: approved` (ADR-021 eki). Özel adres, bulut kartı
+  ya da ulaşılamayan sunucu `pending` kalır; onay operatör konsolunda (`/ops/mcp`, ya da `make mcp-approve id=…`).
+  Onaysız bağlantının araçları okunmaz (`mcp_not_approved`).
   Kurum başına `mcp_connections_per_tenant` (`mcp_connection_limit_reached`).
 - Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`).
 
