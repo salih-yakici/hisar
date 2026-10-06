@@ -41,18 +41,45 @@ services:
               count: all
               capabilities: [gpu]
 
+  # Docker API salt okuma vekili (3. tur Y5): Alloy soketi görmez (uygulama sunucusundakiyle aynı yapılandırma)
+  docker-api:
+    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
+    restart: unless-stopped
+    command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/docker-api.conf"]
+    group_add: ["${DOCKER_GID:?.env.gpu: DOCKER_GID (stat -c %g /var/run/docker.sock)}"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    mem_limit: 64m
+    networks: [dockerapi]
+    volumes:
+      - ./observability/docker-api/nginx.conf:/etc/nginx/docker-api.conf:ro
+      - ./observability/docker-api/filter.js:/etc/nginx/docker-api-filter.js:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
   # vLLM ve makine logları → uygulama sunucusundaki Loki (observability/alloy/gpu.alloy)
   alloy:
     image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
     restart: unless-stopped
+    user: "473:473"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
     command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     environment:
       LOKI_PUSH_URL: ${LOKI_PUSH_URL}
       HISAR_ENV: ${HISAR_ENV:-prod}
+    networks: [default, dockerapi]
     volumes:
       - ./observability/alloy/gpu.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro   # 1.9: soket vekili arkasına (3. tur Y5)
       - alloydata:/var/lib/alloy
+    depends_on: [docker-api]
+
+networks:
+  dockerapi:
+    internal: true
 
 volumes:
   alloydata:

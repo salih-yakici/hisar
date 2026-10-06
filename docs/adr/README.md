@@ -491,8 +491,17 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
 bağlamak Docker API'sini kısıtlamaz (konteyner oluşturma/exec mümkün); `/var/lib/docker`
 bağlaması her konteynerin `config.v2.json`'ındaki ortam değişkenlerini (sırları) okutur;
 containerd soketi ikinci bir kontrol düzlemidir; Alloy root çalışır. Arayüzü yerelde
-127.0.0.1:12345. 1.9'da: Docker soket vekili (yalnızca konteyner listesi + log), cAdvisor
-ayrı ve ağsız konteynerde ya da bu bağlamalar kaldırılır, Alloy root olmayan + `cap_drop: ALL`.
+127.0.0.1:12345.
+
+**Düzeltme (2026-10-06).** Sokete yalnızca `docker-api` vekili dokunur: projede zaten kullanılan
+`nginx-unprivileged` imajı, kök değil (soket grubuyla, `DOCKER_GID`), `cap_drop: ALL`, salt okunur, yalnızca dahili
+`dockerapi` ağında. Yalnızca GET ve izinli uçlar (`containers/json`, inceleme, `logs`, `networks`, `_ping`,
+`version`, `info`); konteyner listesi ve inceleme njs ile **beyaz listeye** indirilir (`Env`, `Cmd`, `Args`,
+`Command`, `Mounts` gitmez — redis ACL parolaları komut satırındaydı). `/var/lib/docker` ve containerd soketi
+kaldırıldı; cAdvisor ham cgroup kipinde (`/sys` salt okuma) çalışır, konteyner kimliği `container_id`'ye alınır,
+ad vekilin `docker_container_info` serisinden (yalnızca bu compose projesi) kurallarda `group_left` ile eşlenir.
+Alloy `473:473`, `cap_drop: ALL`, salt okunur. Ayrı cAdvisor konteyneri gerekmedi (yeni imaj yok). Var olan
+kurulumda `alloydata` birimi bir kez silinir (eski dosyalar root'a ait; içinde yalnızca okuma konumları var).
 
 **Geri dönüş koşulu.** Loki + Prometheus sunucuda 2 GB belleği veya log hacmi günde
 20 GB'ı aşarsa VictoriaLogs/VictoriaMetrics değerlendirilir (Grafana ve Alertmanager

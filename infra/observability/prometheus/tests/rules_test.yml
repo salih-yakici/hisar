@@ -93,9 +93,13 @@ tests:
   # --- ContainerRestarting: 3 başlangıç → alarm, 1 → yok
   - interval: 1m
     input_series:
-      - series: 'container_start_time_seconds{name="hisar-litellm-1"}'
+      - series: 'docker_container_info{container_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",name="hisar-litellm-1"}'
+        values: "1x8"
+      - series: 'docker_container_info{container_id="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",name="hisar-redis-1"}'
+        values: "1x8"
+      - series: 'container_start_time_seconds{container_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",id="/docker/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
         values: "100 100 400 400 700 700 1000 1000"
-      - series: 'container_start_time_seconds{name="hisar-redis-1"}'
+      - series: 'container_start_time_seconds{container_id="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",id="/docker/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'
         values: "100 100 100 100 500 500 500 500"
     alert_rule_test:
       - eval_time: 7m
@@ -109,13 +113,17 @@ tests:
   # --- ContainerMemoryHigh: sınırı olan konteyner; sınırsız (0) olan alarm vermez
   - interval: 1m
     input_series:
-      - series: 'container_memory_working_set_bytes{name="hisar-keycloak-1"}'
+      - series: 'docker_container_info{container_id="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",name="hisar-keycloak-1"}'
+        values: "1x15"
+      - series: 'docker_container_info{container_id="dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",name="hisar-loki-1"}'
+        values: "1x15"
+      - series: 'container_memory_working_set_bytes{container_id="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",id="/docker/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}'
         values: "950x15"
-      - series: 'container_spec_memory_limit_bytes{name="hisar-keycloak-1"}'
+      - series: 'container_spec_memory_limit_bytes{container_id="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",id="/docker/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}'
         values: "1000x15"
-      - series: 'container_memory_working_set_bytes{name="hisar-loki-1"}'
+      - series: 'container_memory_working_set_bytes{container_id="dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",id="/docker/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}'
         values: "950x15"
-      - series: 'container_spec_memory_limit_bytes{name="hisar-loki-1"}'
+      - series: 'container_spec_memory_limit_bytes{container_id="dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",id="/docker/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}'
         values: "0x15"
     alert_rule_test:
       - eval_time: 12m

@@ -3,7 +3,7 @@
 
 // ---------- konteyner logları ----------
 discovery.docker "containers" {
-  host = "unix:///var/run/docker.sock"
+  host = "tcp://docker-api:2375"
 }
 
 discovery.relabel "containers" {
@@ -22,7 +22,7 @@ discovery.relabel "containers" {
 }
 
 loki.source.docker "containers" {
-  host          = "unix:///var/run/docker.sock"
+  host          = "tcp://docker-api:2375"
   targets       = discovery.docker.containers.targets
   relabel_rules = discovery.relabel.containers.rules
   forward_to    = [loki.process.pipeline.receiver]
@@ -112,16 +112,50 @@ loki.write "default" {
 }
 
 // ---------- konteyner metrikleri (yerleşik cAdvisor) ----------
+// Ham cgroup kipi (3. tur Y5): Docker/containerd soketi YOK, yalnızca /sys. Seriler id="/docker/<kimlik>" (cgroupfs)
+// ya da id="/system.slice/docker-<kimlik>.scope" (systemd) taşır; kimlik container_id etiketine alınır, Docker dışı
+// cgroup'lar atılır. Ad, docker-api vekilinin docker_container_info serisinden kurallarda/panolarda eşlenir.
 prometheus.exporter.cadvisor "containers" {
-  docker_host      = "unix:///var/run/docker.sock"
-  docker_only      = true
+  docker_only      = false
   storage_duration = "5m"
 }
 
 prometheus.scrape "cadvisor" {
   targets         = prometheus.exporter.cadvisor.containers.targets
   scrape_interval = "15s"
-  forward_to      = [prometheus.remote_write.prometheus.receiver]
+  forward_to      = [prometheus.relabel.cadvisor.receiver]
+}
+
+prometheus.relabel "cadvisor" {
+  rule {
+    source_labels = ["id"]
+    regex         = ".*(?:/docker/|docker-)([0-9a-f]{64})(?:\\.scope)?"
+    target_label  = "container_id"
+    replacement   = "$1"
+  }
+  rule {
+    source_labels = ["container_id"]
+    regex         = ""
+    action        = "drop"
+  }
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+// Konteyner kimliği → adı (docker-api vekili; yalnızca kimlik ve ad)
+prometheus.scrape "docker_names" {
+  targets         = [{"__address__" = "docker-api:2375", "job" = "docker-api"}]
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.docker_names.receiver]
+}
+
+// Yalnızca bu compose projesi (aynı makinedeki başka projelerin adları toplanmaz; loglarla aynı kural)
+prometheus.relabel "docker_names" {
+  rule {
+    source_labels = ["compose_project"]
+    regex         = sys.env("COMPOSE_PROJECT_NAME")
+    action        = "keep"
+  }
+  forward_to = [prometheus.remote_write.prometheus.receiver]
 }
 
 prometheus.remote_write "prometheus" {

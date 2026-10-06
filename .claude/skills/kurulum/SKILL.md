@@ -37,7 +37,7 @@ infra/
 | `dev` | mailpit | Yalnızca yerel; `.env` içinde `COMPOSE_PROFILES=dev` |
 | `app` | traefik, portal, portal-api, agent-service, ingest-worker | Uygulama konteynerleri (1.2c, 1.3) — `make up-app` / `make down-app` |
 | `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse | Yapay zekâ izleri (ADR-005) |
-| `monitoring` | prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
+| `monitoring` | prometheus, loki, alloy, docker-api (salt okuma soket vekili), alertmanager, grafana, postgres-exporter, redis-exporter | Metrik, log, alarm (ADR-016) — `make up-mon` |
 | `demo` | open-webui | Demo gösterimi |
 
 ```bash

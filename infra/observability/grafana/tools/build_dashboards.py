@@ -103,9 +103,9 @@ def system():
                        "{{service}} {{status}}")], "reqps"), 12, 8)
     L.row("Konteynerler")
     L.add(timeseries("Bellek (çalışma kümesi)",
-                     [('sum by (name) (container_memory_working_set_bytes{name!=""})', "{{name}}")], "bytes"), 12, 9)
+                     [('sum by (name) (container_memory_working_set_bytes * on(container_id) group_left(name) docker_container_info)', "{{name}}")], "bytes"), 12, 9)
     L.add(timeseries("CPU (çekirdek)",
-                     [('sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[5m]))', "{{name}}")],
+                     [('sum by (name) (rate(container_cpu_usage_seconds_total[5m]) * on(container_id) group_left(name) docker_container_info)', "{{name}}")],
                      "short"), 12, 9)
     L.row("Veri katmanı")
     L.add(timeseries("Postgres bağlantıları",

@@ -31,3 +31,45 @@ def test_app_containers_are_hardened(name):
 def test_grafana_cookie_secure_is_configurable():
     env = SERVICES["grafana"]["environment"]
     assert env["GF_SECURITY_COOKIE_SECURE"].startswith("${GRAFANA_COOKIE_SECURE")
+
+
+# --- 3. tur Y5: Alloy kök değil, Docker API yalnızca salt okuma vekilinden ---
+GPU = yaml.safe_load((INFRA_DIR / "compose.gpu.yml").read_text(encoding="utf-8"))["services"]
+PROXY_DIR = INFRA_DIR / "observability/docker-api"
+
+
+@pytest.mark.parametrize(("file", "services"), [("compose.yml", SERVICES), ("compose.gpu.yml", GPU)])
+def test_only_proxy_touches_docker_socket(file, services):
+    for name, svc in services.items():
+        mounts = " ".join(str(v) for v in svc.get("volumes", []))
+        assert "/var/lib/docker" not in mounts and "containerd.sock" not in mounts, f"{file}:{name}"
+        if "docker.sock" in mounts:
+            assert name == "docker-api", f"{file}:{name} soketi doğrudan bağlıyor"
+    proxy = services["docker-api"]
+    assert proxy["networks"] == ["dockerapi"] and "ports" not in proxy
+    assert proxy.get("user") in (None, "") and proxy["cap_drop"] == ["ALL"]      # imajın yetkisiz kullanıcısı
+
+
+@pytest.mark.parametrize("services", [SERVICES, GPU])
+def test_alloy_runs_unprivileged_via_proxy(services):
+    alloy = services["alloy"]
+    assert alloy["user"] == "473:473" and alloy["cap_drop"] == ["ALL"]
+    assert "dockerapi" in alloy["networks"]
+    for conf in ("config.alloy", "gpu.alloy"):
+        text = (INFRA_DIR / "observability/alloy" / conf).read_text(encoding="utf-8")
+        assert "unix:///var/run/docker.sock" not in text and "tcp://docker-api:2375" in text
+
+
+def test_proxy_allows_only_reads_and_strips_secrets():
+    conf = (PROXY_DIR / "nginx.conf").read_text(encoding="utf-8")
+    # her dışa açık konum ya yalnızca GET'e izin verir ya da 403/internal'dır
+    blocks = conf.split("location ")[1:]
+    for block in blocks:
+        body = block.split("}", 1)[0] + "}"
+        assert "limit_except GET" in block or "return 403" in body or "internal;" in body, block[:80]
+    for forbidden in ("exec", "create", "archive", "images", "secrets", "build", "attach", "events"):
+        assert all(forbidden not in line for line in conf.splitlines() if line.strip().startswith("location")), forbidden
+    js = (PROXY_DIR / "filter.js").read_text(encoding="utf-8")
+    for field in ("'Env'", "'Cmd'", "'Args'", "'Entrypoint'", "'Command'", "'Mounts'"):
+        assert field not in js.split("function list")[0], f"inspect beyaz listesinde {field}"
+    assert "'Command'" not in js and "'Env'" not in js

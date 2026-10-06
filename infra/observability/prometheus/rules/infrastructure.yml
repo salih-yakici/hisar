@@ -10,7 +10,9 @@ groups:
           description: "Bağlantı havuzu sızıntısı veya ani yük. pg_stat_activity'ye bak."
 
       - alert: ContainerRestarting
-        expr: changes(container_start_time_seconds{name!=""}[15m]) >= 3
+        # cAdvisor ham cgroup kipinde (Alloy soketsiz, 3. tur Y5) yalnızca container_id bilir; ad docker-api
+        # vekilinin docker_container_info serisinden eşlenir
+        expr: max by (name) (changes(container_start_time_seconds[15m]) * on(container_id) group_left(name) docker_container_info) >= 3
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.name }} 15 dakikada {{ $value }} kez yeniden başladı"
@@ -18,8 +20,10 @@ groups:
 
       - alert: ContainerMemoryHigh
         expr: |
-          (container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) > 0.9
-          and container_spec_memory_limit_bytes{name!=""} > 0
+          max by (name) (
+            (container_memory_working_set_bytes / container_spec_memory_limit_bytes > 0.9
+             and container_spec_memory_limit_bytes > 0)
+            * on(container_id) group_left(name) docker_container_info)
         for: 10m
         labels: {severity: warning}
         annotations:

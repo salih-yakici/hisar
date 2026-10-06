@@ -282,7 +282,7 @@ compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse'ta (ADR-005
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
 | Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |
-| Konteynerler | CPU, bellek, yeniden başlama (Alloy'un yerleşik cAdvisor'ı) | stdout/stderr | Her makine |
+| Konteynerler | CPU, bellek, yeniden başlama (Alloy'un yerleşik cAdvisor'ı, ham cgroup; ad `docker_container_info`'dan) | stdout/stderr (salt okuma `docker-api` vekili üzerinden, ADR-016) | Her makine |
 | vLLM | Kuyruk, KV cache, TTFT, TPOT (`/metrics`) | Konteyner çıktısı | GPU sunucusu |
 | GPU | Kullanım, bellek, sıcaklık, güç (NVIDIA `dcgm-exporter`) | — | GPU sunucusu |
 | Makine | Disk, bellek, CPU (node-exporter) | — | Her sunucu |

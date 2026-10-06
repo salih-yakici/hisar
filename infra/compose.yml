@@ -600,30 +600,46 @@ services:
     # İmajda kabuk yok (distroless): sağlık kontrolü yerine Prometheus kazıması + ServiceDown alarmı
 
   # Docker soketi salt okunur: kök yetkisine yakın (ADR-016 › Bilinen risk). Sunucuda soket vekili.
+  # Docker API salt okuma vekili (3. tur Y5): Alloy soketi görmez, yalnızca GET + izinli uçlar
+  docker-api:
+    <<: [*restart, *hardened]
+    profiles: [monitoring]
+    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
+    command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/docker-api.conf"]
+    group_add: ["${DOCKER_GID:-0}"]    # soketin grubu (sunucuda: stat -c %g /var/run/docker.sock); kök değil
+    mem_limit: 64m
+    networks: [dockerapi]
+    volumes:
+      - ./observability/docker-api/nginx.conf:/etc/nginx/docker-api.conf:ro
+      - ./observability/docker-api/filter.js:/etc/nginx/docker-api-filter.js:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2375/_ping"]
+      interval: 15s
+
   alloy:
-    <<: *restart
+    <<: [*restart, *hardened]
     profiles: [monitoring]
     image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
-    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
-    networks: [monitoring]
+    user: "473:473"                    # imajın alloy kullanıcısı; kök değil (3. tur Y5)
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz); Docker API yalnızca vekilden
+    networks: [monitoring, dockerapi]
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-hisar}
       HISAR_ENV: ${HISAR_ENV:-local}
     volumes:
       - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      # cAdvisor: konteyner cgroup'ları (Docker Desktop'ta bu yollar Linux VM'inindir)
+      # cAdvisor: yalnızca cgroup'lar (Docker Desktop'ta Linux VM'inin). /var/lib/docker ve containerd soketi
+      # YOK: konteyner yapılandırmaları (ortamdaki sırlar) okunamaz; adlar ve etiketler vekilden gelir
       - /sys:/sys:ro
-      - /var/lib/docker:/var/lib/docker:ro
-      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
       - ${OLLAMA_LOG_DIR:-./observability/alloy/empty}:/host/ollama:ro
       - alloydata:/var/lib/alloy
     ports: ["127.0.0.1:12345:12345"]
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 15s
-    depends_on: [loki, prometheus]
+    depends_on: [loki, prometheus, docker-api]
 
   alertmanager:
     <<: *restart
@@ -765,6 +781,8 @@ networks:
   # Y4: izleme. Uygulama konteynerleri yalnızca metrics'te (Prometheus kazısı); monitoring'e erişemez
   metrics: {}
   monitoring: {}
+  dockerapi:           # Y5: yalnızca alloy ↔ docker-api vekili; dışarı rota yok
+    internal: true
 
 volumes:
   pgdata:
