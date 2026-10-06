@@ -419,6 +419,14 @@ Risk sınıfı değişmez: aynı süreç zaten LiteLLM master key'i taşır. Dar
   oturum kapatır ve e-posta gönderir — security Y1).
 - Bkz. docs/08 › Keycloak yönetim olayları ve alarm.
 
+**FGAP v2 denendi (2026-10-06, Keycloak 26.4.7) — daraltılamıyor.** Realm'de ince taneli izinler açılıp servis
+hesabına yalnızca Users `view` + `manage` verildi, `manage-users` rolü kaldırıldı: kullanıcı OLUŞTURMA 403 (FGAP v2
+oluşturmayı yetkilendirmez, realm rolü ister); rol geri verilince FGAP hiç danışılmaz (rol her şeyi verir). Yani
+"oluştur ama parola sıfırlama / impersonation yapma" bu sürümde ifade edilemez; deneme geri alındı, davet testleri
+geçti. Kabul edilen risk, telafi: operatörler ayrı realm'de (ADR-029, rol atanacak operatör yok), parola sıfırlama
+ve impersonation anında kritik alarm, servis hesabıyla kullanıcı güncelleme patlaması alarmı (`KeycloakUserUpdateBurst`).
+Keycloak kullanıcı oluşturmayı FGAP'a açarsa yeniden ele alınır.
+
 **Reddedilenler.**
 - **Davet için web sürecine `manage-realm`** — Z11.
 - **Davetleri operatör aracından geçirmek** — her kullanıcı ekleme operatör
