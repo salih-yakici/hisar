@@ -171,6 +171,15 @@ Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri 
 Kayıt (`/realms/hisar/protocol/openid-connect/registrations`) ve "doğrulama
 e-postasını yeniden gönder" uçlarına proxy'de IP başına hız sınırı (Ö11).
 
+### E-posta (SMTP, 1. tur Ö10)
+
+Tek yapılandırma, üç kullanıcı: Keycloak (doğrulama, davet, parola), portal/konsol (onay, yeni başvuru bildirimi),
+Alertmanager (alarm). `.env`: `KC_SMTP_HOST`, `KC_SMTP_PORT`, `SMTP_STARTTLS` (587) ya da `SMTP_SSL` (465),
+`SMTP_AUTH` + `SMTP_USER` / `SMTP_PASSWORD`, `ALERT_SMTP_HOST`, `ALERT_SMTP_TLS`. Sunucuda TLS yoksa `make up`
+durur (`check-env`). Portal sunucu sertifikasını ve ana makine adını doğrular. Keycloak realm'leri ayarı ilk içe
+aktarmada okur; sonradan değişince `make kc-smtp`. Alertmanager parolayı yalnızca kendi konteynerinde, izni 600
+olan bir dosyadan okur.
+
 ### Keycloak yönetim olayları ve alarm (security Z11)
 
 Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,

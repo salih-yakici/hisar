@@ -294,6 +294,12 @@ services:
       KC_PORTAL_BACKCHANNEL_URI: ${KC_PORTAL_BACKCHANNEL_URI}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
       KC_SMTP_PORT: ${KC_SMTP_PORT}
+      KC_SMTP_STARTTLS: ${SMTP_STARTTLS:-false}           # realm içe aktarma ve make kc-smtp (Ö10)
+      KC_SMTP_SSL: ${SMTP_SSL:-false}
+      KC_SMTP_USER: ${SMTP_USER:-}
+      KC_SMTP_AUTH: ${SMTP_AUTH:-false}
+      KC_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      KC_SMTP_FROM: ${KC_SMTP_FROM:-noreply@hisar.local}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
       - ./keycloak/themes/hisar:/opt/keycloak/themes/hisar:ro   # giriş + e-posta teması (ADR-027)
@@ -315,6 +321,9 @@ services:
     profiles: [dev]
     image: axllent/mailpit:v1.31.3@sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]   # arayüz, SMTP (host'taki portal-api)
+    # monitoring: Alertmanager yalnızca o ağda (Y4); yerel alarm e-postası buraya gelsin. Sunucuda Mailpit yok,
+    # Alertmanager kurumun SMTP'sine dışarıdan ulaşır.
+    networks: [default, monitoring]
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 15s
@@ -430,6 +439,10 @@ services:
       SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
       SMTP_PORT: ${KC_SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-Hisar <noreply@hisar.local>}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPS_NOTIFY_EMAIL: ${OPS_NOTIFY_EMAIL:-}
       OPS_CONSOLE_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}/yonetim/basvurular
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -490,6 +503,10 @@ services:
       SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
       SMTP_PORT: ${KC_SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-Hisar <noreply@hisar.local>}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FORWARDED_ALLOW_IPS: 172.30.240.250
       METRICS_PORT: "9464"
@@ -710,6 +727,8 @@ services:
     environment:
       ALERT_SMTP_HOST: ${ALERT_SMTP_HOST}
       ALERT_SMTP_TLS: ${ALERT_SMTP_TLS:-false}
+      ALERT_SMTP_USER: ${SMTP_USER:-}
+      ALERT_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
     # Alertmanager ortam değişkeni açmaz: şablon açılışta doldurulur
@@ -717,7 +736,9 @@ services:
       - sh
       - -c
       - >-
+        umask 077 && printf %s "$$ALERT_SMTP_PASSWORD" > /tmp/smtp_password &&
         sed -e "s|\$${ALERT_SMTP_HOST}|$$ALERT_SMTP_HOST|" -e "s|\$${ALERT_SMTP_TLS}|$$ALERT_SMTP_TLS|"
+        -e "s|\$${ALERT_SMTP_USER}|$$ALERT_SMTP_USER|"
         -e "s|\$${ALERT_EMAIL_FROM}|$$ALERT_EMAIL_FROM|" -e "s|\$${ALERT_EMAIL_TO}|$$ALERT_EMAIL_TO|"
         /etc/alertmanager/alertmanager.yml.tmpl > /tmp/alertmanager.yml &&
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager

@@ -7,6 +7,9 @@ include:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+  # 3. tur Ö10: istemci IP'si Traefik'in X-Forwarded-For'undan (Traefik dışarıdan geleni güvenmez, kendisi yazar);
+  # aksi halde harcama kayıtlarında ve IP kurallarında herkes Traefik'in adresi görünür
+  use_x_forwarded_for: true
 
 litellm_settings:
   drop_params: true

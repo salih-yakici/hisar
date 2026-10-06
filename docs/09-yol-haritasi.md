@@ -68,7 +68,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
 | 1. tur Ö4 | ~~`hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi~~ **✅ 2026-10-06** (göç 0016: sütun yetkisi, DELETE yok, geçiş tetikleyicisi; docs/02) | 1.9 |
 | 1. tur Ö6 | Ters proxy arkasında `client_ip`: **güvenilen vekil 1.2c'de yapıldı** (edge ağı, `FORWARDED_ALLOW_IPS`); kalan: IPv6 /64 kovası, giriş/callback ayrı kova | 1.9 |
-| 1. tur Ö10 | SMTP STARTTLS + kimlik doğrulama (davet e-postaları parola bağlantısı taşır) | 1.9 |
+| 1. tur Ö10 | ~~SMTP STARTTLS + kimlik doğrulama~~ **✅ 2026-10-06** — tek SMTP yapılandırması (`SMTP_STARTTLS`/`SMTP_SSL`/`SMTP_AUTH`/`SMTP_USER`/`SMTP_PASSWORD`): portal/konsol e-postası (sertifika doğrulanır), iki Keycloak realm'i (`make kc-smtp`), Alertmanager; sunucuda TLS yoksa `make up` durur | 1.9 |
 | 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
 | 1. tur Ö13, 2. tur Y14 | ~~İmaj sürümlerini sabitle~~ **✅ 2026-10-05** (ad:sürüm@sha256, test korur; MinIO kendi imajımız, ADR-028); "özet Bearer olarak reddedilir" canlı testi | 1.9 |
 | 1. tur Ö14 | ~~Erişim loglarında `code=` maskeleme~~ **✅ 2026-10-06** (Alloy: `code/state/t=` + `hes_` belirteci; `tests/test_log_masking.py` kuralları gerçek log satırlarıyla dener) | 1.9 |
@@ -83,7 +83,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 3. tur Ö5 | LiteLLM her kimliksiz isteği `ERROR` + traceback yazar → 21 istekle `ErrorLogBurst` tetiklenir (alarm yorgunluğu); auth hatalarını Alloy'da `warn`'a indir, kimliksiz trafik için oran alarmı | 1.9 |
 | 3. tur Ö6 | ~~Keycloak `LOGIN_ERROR user_not_found` olayı kullanıcının yazdığını (bazen parola) `username` olarak kaydeder~~ **✅ 2026-10-06** — 26.4.7 artık yazmıyor (işaretli denemeyle log, Loki ve `event_entity`'de doğrulandı; HMAC gereksiz); sürüm geri getirirse Alloy maskeler (test); silme talebi tablosu docs/02, `make log-forget`. **Kalan:** aydınlatma metni/VERBİS'e log işleme (hukuk) | 1.9 (KVKK) |
 | 3. tur Ö9 | ~~Konteyner sertleştirme: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` + tmpfs (app profili); sunucuda `GF_SECURITY_COOKIE_SECURE=true`~~ **✅ 2026-10-06** (6 servis; 31 E2E + canlı testler sertleştirilmiş konteynerlerde geçti; sunucuda güvensiz çerez `make up`'ı durdurur) | 1.9 |
-| 3. tur Ö10 | LiteLLM istemcileri traefik IP'si olarak görüyor (`use_x_forwarded_for`); Alertmanager SMTP TLS'siz (sunucuda TLS); `OLLAMA_DEBUG` açıkken Ollama logu prompt içerir; Open WebUI debug log kapalı tutulmalı | 1.9 |
+| 3. tur Ö10 | ~~LiteLLM istemcileri traefik IP'si olarak görüyor; Alertmanager SMTP TLS'siz~~ **✅ 2026-10-06** — LiteLLM `use_x_forwarded_for`, Alertmanager TLS + kimlik doğrulama (parola dosyadan), sunucuda zorunlu. Yerelde alarm e-postası Y4'ten beri gitmiyordu (Mailpit ağı) — düzeltildi. `OLLAMA_DEBUG` yalnızca yerel ana makine (sunucuda Ollama yok); Open WebUI kurulmadı | 1.9 |
 
 ## Aşama 2 — Kısıt gevşetme
 

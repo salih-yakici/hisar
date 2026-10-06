@@ -43,7 +43,16 @@ SECURE_IN_PRODUCTION = ("SESSION_COOKIE_SECURE", "GRAFANA_COOKIE_SECURE")
 def production_problems(values: dict[str, str]) -> list[str]:
     if values.get("HISAR_ENV", "local") == "local":
         return []
-    return [k for k in SECURE_IN_PRODUCTION if values.get(k, "").lower() != "true"]
+    on = lambda k: values.get(k, "").lower() == "true"          # noqa: E731
+    problems = [k for k in SECURE_IN_PRODUCTION if not on(k)]
+    # E-posta (davet, onay, alarm) bağlantı ve kişisel veri taşır: sunucuda TLS (1. tur Ö10)
+    if not (on("SMTP_STARTTLS") or on("SMTP_SSL")):
+        problems.append("SMTP_STARTTLS ya da SMTP_SSL")
+    if not on("ALERT_SMTP_TLS"):
+        problems.append("ALERT_SMTP_TLS")
+    if on("SMTP_AUTH") and not (values.get("SMTP_USER") and values.get("SMTP_PASSWORD")):
+        problems.append("SMTP_USER ve SMTP_PASSWORD (SMTP_AUTH=true)")
+    return problems
 
 
 def fill(text: str) -> str:
@@ -98,7 +107,7 @@ def main(argv: list[str]) -> int:
                   if (m := _LINE.match(line))}
         insecure = production_problems(values)
         if insecure:
-            print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için şunlar true olmalı: {', '.join(insecure)}",
+            print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}",
                   file=sys.stderr)
             return 1
         if env.stat().st_mode & 0o077:

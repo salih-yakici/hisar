@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ kc-ops-cleanup: ## Müşteri realm'inden eski operatör rolü ve Grafana istemci
 
 kc-portal: ## Var olan realm'e konteyner adresleri: hisar-portal yönlendirmeleri + arka kanal portal-api (idempotent)
 	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-portal.sh
+
+kc-smtp: ## Keycloak realm'lerinin SMTP ayarını .env'den yaz (SMTP_STARTTLS/SSL/AUTH/USER/PASSWORD; Ö10)
+	@$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh smtp
 
 kc-operator: ## Operatör hesabı (hisar-ops realm'i, konsol + Grafana): make kc-operator email=<e-posta>; geçici parola bir kez
 	@test -n "$(email)" || (echo "email=<kullanıcı> gerekli" && exit 1)

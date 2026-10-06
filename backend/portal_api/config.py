@@ -73,6 +73,10 @@ class PortalSettings(CoreSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_from: str = "Hisar <noreply@hisar.local>"
+    smtp_starttls: bool = False         # sunucuda true (ya da smtp_ssl); check-env zorlar (1. tur Ö10)
+    smtp_ssl: bool = False
+    smtp_user: str = ""
+    smtp_password: str = ""
     # Yeni başvuru bildirimi: operatör posta kutusu (boşsa gönderilmez) ve konsoldaki başvurular sayfası
     ops_notify_email: str = ""
     ops_console_url: str = "http://ops.localhost:8088/yonetim/basvurular"

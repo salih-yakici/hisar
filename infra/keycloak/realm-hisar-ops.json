@@ -53,9 +53,11 @@
     "port": "${KC_SMTP_PORT:1025}",
     "from": "${KC_SMTP_FROM:noreply@hisar.local}",
     "fromDisplayName": "Hisar",
-    "auth": "false",
-    "ssl": "false",
-    "starttls": "false"
+    "auth": "${KC_SMTP_AUTH:false}",
+    "ssl": "${KC_SMTP_SSL:false}",
+    "starttls": "${KC_SMTP_STARTTLS:false}",
+    "user": "${KC_SMTP_USER:}",
+    "password": "${KC_SMTP_PASSWORD:}"
   },
   "roles": {
     "realm": [

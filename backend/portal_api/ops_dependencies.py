@@ -21,7 +21,7 @@ from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.config import get_ops_settings
-from portal_api.dependencies import usage_model_label
+from portal_api.dependencies import smtp_security, usage_model_label
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
@@ -45,7 +45,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
                       client_secret=s.kc_admin_client_secret),
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                      models=catalog(s.models_file, s.model_backend)),
-        SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url),
+        SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, security=smtp_security(s)),
         PgProvisioningLock(app_engine), defaults,
     )
 
