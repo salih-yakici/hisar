@@ -73,7 +73,7 @@ jobs:
       - name: Compose dosyaları örnek ortamla geçerli (make init → make up kırılmasın)
         run: |
           docker compose --env-file .env.example -f compose.yml --profile '*' config -q
-          DCGM_EXPORTER_TAG=ci docker compose --env-file .env.gpu.example -f compose.gpu.yml -f compose.gpu.models.yml config -q
+          DCGM_EXPORTER_TAG=ci DOCKER_GID=999 docker compose --env-file .env.gpu.example -f compose.gpu.yml -f compose.gpu.models.yml config -q
       - name: Alarm kuralları (promtool, ADR-016)
         run: |
           run="docker compose --env-file .env.example -f compose.yml --profile monitoring run --rm --no-deps --entrypoint promtool prometheus"
