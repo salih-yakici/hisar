@@ -105,10 +105,27 @@ def test_portal_web_settings_have_no_ops_secrets():
     assert _SECRETS_FORBIDDEN_IN_PORTAL_WEB.isdisjoint(PortalSettings.model_fields)
 
 
-def test_only_operator_cli_loads_ops_settings():
+# Operatör süreçleri (CLI ve konsol, ADR-029): Keycloak yönetim sırrı, hisar_ops rolü yalnızca bunlarda
+_OPS_FILES = {"portal_api/config.py", "portal_api/cli.py", "portal_api/ops_dependencies.py", "portal_api/ops_main.py",
+              "portal_api/api/ops.py"}
+
+
+def test_only_operator_processes_load_ops_settings():
     users = [str(f.relative_to(BACKEND)) for f in _files("portal_api")
-             if f.name not in ("config.py", "cli.py") and "get_ops_settings" in f.read_text()]
+             if str(f.relative_to(BACKEND)) not in _OPS_FILES and "get_ops_settings" in f.read_text()]
     assert users == []
+
+
+def test_customer_portal_does_not_import_operator_modules():
+    """portal-api (müşteriye açık) süreci operatör bağlamasını hiç yüklemez: sır ve uçlar ayrı süreçte."""
+    import subprocess
+    import sys
+
+    code = ("import sys, portal_api.main; "
+            "print(sorted(m for m in sys.modules if m in ('portal_api.ops_dependencies', 'portal_api.api.ops', "
+            "'portal_api.ops_main', 'portal_api.services.ops_console_service')))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"
 
 
 def test_ingest_settings_have_no_foreign_secrets():

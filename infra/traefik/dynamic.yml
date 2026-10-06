@@ -18,6 +18,13 @@ http:
     deny:
       ipAllowList:
         sourceRange: ["255.255.255.255/32"]
+    # Operatör konsolu (ADR-029): yalnızca izinli kaynak ağlar (OPS_ALLOWED_IPS, virgülle CIDR)
+    ops-ip-allow:
+      ipAllowList:
+        sourceRange:
+{{- range $ip := splitList "," (env "OPS_ALLOWED_IPS") }}
+          - "{{ trim $ip }}"
+{{- end }}
     # Sohbet isteği gövdesi: uzun konuşma geçmişi dahil 10 MB yeter (girdi tokeni kısıtı ayrıca)
     chat-body-limit:
       buffering:
@@ -72,6 +79,31 @@ http:
       service: portal
       priority: 10
 
+    # --- ops.* : operatör konsolu (ADR-029). Aynı SPA, API ayrı süreç (ops-api); IP izin listesi her yolda.
+    ops-api:
+      rule: >-
+        Host(`{{ env "OPS_HOST" }}`) && (
+        Path(`/api/health`)
+        || Path(`/api/auth/login`) || Path(`/api/auth/callback`) || Path(`/api/auth/logout`)
+        || PathPrefix(`/api/ops/`)
+        )
+      entryPoints: [web]
+      middlewares: [ops-ip-allow, strip-api]
+      service: ops-api
+      priority: 50
+    ops-api-closed:
+      rule: Host(`{{ env "OPS_HOST" }}`) && PathPrefix(`/api`)
+      entryPoints: [web]
+      middlewares: [deny]
+      service: ops-api
+      priority: 20
+    ops-portal:
+      rule: Host(`{{ env "OPS_HOST" }}`)
+      entryPoints: [web]
+      middlewares: [ops-ip-allow]
+      service: portal
+      priority: 10
+
     # --- api.* : müşterinin OpenAI uyumlu uçları (Ö12, 3. tur Ö7) ---
     # Sohbet agent-service'ten geçer (docs/03): `assistant:<slug>` ajanı çalıştırır, düz model adı
     # (strong, medium) müşterinin anahtarıyla LiteLLM'e aynen aktarılır. Tek adres, tek anahtar.
@@ -115,6 +147,9 @@ http:
     portal:
       loadBalancer:
         servers: [{url: "http://portal:8080"}]
+    ops-api:
+      loadBalancer:
+        servers: [{url: "http://ops-api:8100"}]
     litellm:
       loadBalancer:
         servers: [{url: "http://litellm:4000"}]

@@ -27,6 +27,8 @@ class KeycloakOIDC:
         client_secret: str,
         redirect_uri: str,
         post_logout_uri: str,
+        scope: str = "openid email profile organization",
+        prompt: str | None = None,
     ) -> None:
         self._client = client
         self._issuer = f"{public_url}/realms/{realm}"
@@ -34,6 +36,7 @@ class KeycloakOIDC:
         self._oidc_internal = f"{internal_url}/realms/{realm}/protocol/openid-connect"
         self._client_id, self._client_secret = client_id, client_secret
         self._redirect_uri, self._post_logout_uri = redirect_uri, post_logout_uri
+        self._scope, self._prompt = scope, prompt     # prompt="login": SSO çereziyle değil, her girişte yeniden
         self._jwks: jwt.PyJWKSet | None = None
         self._jwks_fetched_at = 0.0
 
@@ -41,7 +44,7 @@ class KeycloakOIDC:
         params = {
             "client_id": self._client_id,
             "response_type": "code",
-            "scope": "openid email profile organization",
+            "scope": self._scope,
             "redirect_uri": self._redirect_uri,
             "state": login.state,
             "nonce": login.nonce,
@@ -52,6 +55,8 @@ class KeycloakOIDC:
         }
         if register:
             params["prompt"] = "create"
+        elif self._prompt:
+            params["prompt"] = self._prompt
         return f"{self._oidc_public}/auth?{urlencode(params)}"
 
     def logout_url(self, id_token_hint: str | None) -> str:
@@ -97,6 +102,8 @@ class KeycloakOIDC:
             org_aliases=tuple(claims.get("organization") or ()),
             idp_session_id=claims.get("sid"),
             id_token=id_token,
+            roles=tuple((claims.get("realm_access") or {}).get("roles") or ()),
+            amr=tuple(claims.get("amr") or ()),
         )
 
     async def _verify(self, token: str, require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict:

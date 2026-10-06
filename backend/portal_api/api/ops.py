@@ -1,0 +1,150 @@
+"""Operatör konsolu uçları (ADR-029). Yalnızca ops ana makinesindeki ops-api süreci yükler (portal_api.ops_main);
+müşteri portal-api'sinde bu yollar yoktur. Her değişiklik denetim kaydında `ops:<e-posta>` ile görünür."""
+from datetime import date
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from hisar_core.errors import AppError
+from portal_api.api.schemas import (
+    LogoutOut,
+    NamedUsageOut,
+    OpsMcpOut,
+    OpsMcpReviewIn,
+    OpsMeOut,
+    OpsReasonIn,
+    OpsSuspendOut,
+    OpsTenantDetailOut,
+    OpsTenantOut,
+    UsageDayOut,
+)
+from portal_api.api.security import client_ip
+from portal_api.api.usage import metrics_out
+from portal_api.config import get_ops_settings
+from portal_api.domain.operator import TenantSummary, operator_actor
+from portal_api.domain.session import SessionData
+from portal_api.domain.tenant import TenantStatus
+from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console
+from portal_api.services.ops_auth_service import OpsAuthService
+from portal_api.services.ops_console_service import OpsConsoleService
+
+OPS_SESSION_COOKIE = "hisar_ops_session"
+OPS_LOGIN_COOKIE = "hisar_ops_login"
+
+auth_router = APIRouter(prefix="/auth")
+router = APIRouter(prefix="/ops")
+
+
+async def current_operator(request: Request, auth: OpsAuthService = Depends(get_ops_auth_service)) -> SessionData:
+    return await auth.session(request.cookies.get(OPS_SESSION_COOKIE))
+
+
+def _actor(op: SessionData) -> str:
+    return operator_actor(op.email, op.subject)
+
+
+# --- giriş ------------------------------------------------------------------------------------------------
+
+@auth_router.get("/login")
+async def login(request: Request, next: str | None = None, auth: OpsAuthService = Depends(get_ops_auth_service)):
+    s = get_ops_settings()
+    start = await auth.begin_login(next or "/yonetim", client_ip(request))
+    response = RedirectResponse(start.authorize_url, 302)
+    response.set_cookie(OPS_LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
+                        samesite="lax", secure=s.session_cookie_secure, path="/api/auth/callback")
+    return response
+
+
+@auth_router.get("/callback")
+async def callback(request: Request, code: str | None = None, state: str | None = None,
+                   auth: OpsAuthService = Depends(get_ops_auth_service)):
+    if not code or not state:
+        raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
+    sid, next_path = await auth.complete_login(code, state, request.cookies.get(OPS_LOGIN_COOKIE), client_ip(request))
+    s = get_ops_settings()
+    response = RedirectResponse(f"{s.ops_url}{next_path}", 302)
+    response.set_cookie(OPS_SESSION_COOKIE, sid, max_age=s.ops_session_max_s, httponly=True,
+                        samesite="strict", secure=s.session_cookie_secure, path="/")
+    response.delete_cookie(OPS_LOGIN_COOKIE, path="/api/auth/callback")
+    return response
+
+
+@auth_router.post("/logout", response_model=LogoutOut)
+async def logout(request: Request, auth: OpsAuthService = Depends(get_ops_auth_service)):
+    response = JSONResponse(LogoutOut(logout_url=await auth.logout(request.cookies.get(OPS_SESSION_COOKIE)))
+                            .model_dump())
+    response.delete_cookie(OPS_SESSION_COOKIE, path="/")
+    return response
+
+
+@router.get("/me", response_model=OpsMeOut)
+async def me(op: SessionData = Depends(current_operator)):
+    return OpsMeOut(email=op.email)
+
+
+# --- başvurular ve kurumlar -------------------------------------------------------------------------------
+
+def _tenant(t: TenantSummary) -> OpsTenantOut:
+    return OpsTenantOut(**{k: v for k, v in t.__dict__.items() if k != "usage"}, usage=metrics_out(t.usage))
+
+
+@router.get("/applications", response_model=list[OpsTenantOut])
+async def applications(_: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+    return [_tenant(t) for t in await svc.applications()]
+
+
+@router.post("/applications/{slug}/approve", response_model=OpsTenantOut)
+async def approve(slug: str, op: SessionData = Depends(current_operator),
+                  svc: OpsConsoleService = Depends(get_ops_console)):
+    return _tenant(await svc.approve(slug, _actor(op)))
+
+
+@router.post("/applications/{slug}/reject", status_code=204)
+async def reject(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+                 svc: OpsConsoleService = Depends(get_ops_console)):
+    await svc.reject(slug, _actor(op), body.reason)
+
+
+@router.get("/tenants", response_model=list[OpsTenantOut])
+async def tenants(status: Literal["pending_approval", "provisioning", "active", "suspended", "rejected"] | None = None,
+                  _: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+    return [_tenant(t) for t in await svc.tenants(TenantStatus(status) if status else None, date.today())]
+
+
+@router.get("/tenants/{slug}", response_model=OpsTenantDetailOut)
+async def tenant(slug: str, _: SessionData = Depends(current_operator),
+                 svc: OpsConsoleService = Depends(get_ops_console)):
+    d = await svc.tenant(slug, date.today())
+    return OpsTenantDetailOut(
+        tenant=_tenant(d.summary),
+        daily=[UsageDayOut(day=x.day, metrics=metrics_out(x.metrics),
+                           by_model={k: v.requests for k, v in x.by_model.items()}) for x in d.daily],
+        by_model=[NamedUsageOut(name=u.name, kind=u.kind, metrics=metrics_out(u.metrics)) for u in d.by_model],
+    )
+
+
+@router.post("/tenants/{slug}/suspend", response_model=OpsSuspendOut)
+async def suspend(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+                  svc: OpsConsoleService = Depends(get_ops_console)):
+    return OpsSuspendOut(keys_changed=await svc.suspend(slug, _actor(op), body.reason))
+
+
+@router.post("/tenants/{slug}/reactivate", response_model=OpsSuspendOut)
+async def reactivate(slug: str, op: SessionData = Depends(current_operator),
+                     svc: OpsConsoleService = Depends(get_ops_console)):
+    return OpsSuspendOut(keys_changed=await svc.reactivate(slug, _actor(op)))
+
+
+# --- MCP onayı --------------------------------------------------------------------------------------------
+
+@router.get("/mcp", response_model=list[OpsMcpOut])
+async def mcp_pending(_: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+    return [OpsMcpOut(**r) for r in await svc.mcp_pending()]
+
+
+@router.post("/mcp/{connection_id}/review", status_code=204)
+async def mcp_review(connection_id: UUID, body: OpsMcpReviewIn, op: SessionData = Depends(current_operator),
+                     svc: OpsConsoleService = Depends(get_ops_console)):
+    await svc.mcp_review(connection_id, body.approve, _actor(op), body.reason)

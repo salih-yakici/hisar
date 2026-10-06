@@ -80,3 +80,34 @@ def test_stream_router_matches_only_chat_stream_paths():
                 "/api/documents/x/chat/stream", f"/api/assistants/{uid}/chat/stream/../../metrics", "/api/auth/me"):
         assert not pattern.match(bad), bad
     assert "buffering" not in block and "chat-body-limit" not in block
+
+
+def _ops_rules() -> tuple[set[str], set[str]]:
+    text = DYNAMIC.read_text()
+    block = text[text.index("    ops-api:\n"): text.index("    ops-api-closed:")]
+    return set(re.findall(r"\bPath\(`([^`]+)`\)", block)), set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+
+
+def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
+    """ops.* (ADR-029): ops-api'nin her ucu yönlendirilir; iç yollar ve müşteri uçları kapalı; IP izin listesi var."""
+    from portal_api.config import get_ops_settings
+
+    for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+asyncpg://x:y@localhost:1/x")
+    monkeypatch.setenv("OPS_REDIS_URL", "redis://x@localhost:1/0")
+    get_ops_settings.cache_clear()
+    try:
+        from portal_api.ops_main import create_ops_app
+        paths = create_ops_app().openapi()["paths"]
+    finally:
+        get_ops_settings.cache_clear()
+    exact, prefixes = _ops_rules()
+    missing = [p for p in paths if not _allowed("/api" + re.sub(r"\{[^}]+\}", "x", p), exact, prefixes)]
+    assert not missing, f"ops-api izin listesine ekle: {missing}"
+    closed = MUST_STAY_CLOSED + ["/api/auth/me", "/api/users", "/api/collections"]
+    assert not [p for p in closed if _allowed(p, exact, prefixes)]
+    text = DYNAMIC.read_text()
+    for router in ("    ops-api:\n", "    ops-portal:\n"):
+        block = text[text.index(router):]
+        assert "ops-ip-allow" in block.split("service:")[0], router

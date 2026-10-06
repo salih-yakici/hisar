@@ -557,3 +557,53 @@ class EvalRunDetailOut(BaseModel):
     run: EvalRunOut
     results: list[EvalResultOut]
 
+
+
+# --- operatör konsolu (ADR-029) ------------------------------------------------------------------------
+
+class OpsMeOut(BaseModel):
+    email: str
+
+
+class OpsTenantOut(BaseModel):
+    tenant_id: UUID
+    slug: str
+    name: str
+    status: str
+    requester_domain: str | None
+    created_at: datetime
+    users: int
+    collections: int
+    documents: int
+    assistants: int
+    last_activity: datetime | None
+    usage: MetricsOut                 # son 30 gün (askıdaki ve etkin kurumlar)
+
+
+class OpsTenantDetailOut(BaseModel):
+    tenant: OpsTenantOut
+    daily: list[UsageDayOut]
+    by_model: list[NamedUsageOut]
+
+
+class OpsReasonIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class OpsSuspendOut(BaseModel):
+    keys_changed: int                 # askıya alma / geri açmada engeli değişen API anahtarı sayısı
+
+
+class OpsMcpOut(BaseModel):
+    connection_id: UUID
+    tenant_slug: str
+    name: str
+    url: str
+    catalog_slug: str | None
+    hosting: str
+    created_at: datetime
+
+
+class OpsMcpReviewIn(BaseModel):
+    approve: bool
+    reason: str | None = Field(default=None, max_length=500)

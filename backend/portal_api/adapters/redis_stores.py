@@ -22,14 +22,15 @@ class RedisSessionStore:
     """Oturum: sess:<özet>. Boşta kalma = TTL (her istekte yenilenir), mutlak üst sınır =
     created_at (yenilenmez). Arka kanal çıkışı için dizinler: sess:sid:<sid>, sess:sub:<sub>."""
 
-    def __init__(self, redis: Redis, idle_s: int, max_age_s: int) -> None:
-        self._redis, self._idle, self._max = redis, idle_s, max_age_s
+    def __init__(self, redis: Redis, idle_s: int, max_age_s: int, prefix: str = "") -> None:
+        """`prefix`: operatör konsolu `ops:` ile ayrı ACL kullanıcısının anahtar alanında tutar (ADR-029)."""
+        self._redis, self._idle, self._max, self._p = redis, idle_s, max_age_s, prefix
 
     async def create(self, data: SessionData) -> str:
         session_id = secrets.token_urlsafe(32)
         digest = _digest(session_id)
         async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.set(f"sess:{digest}", json.dumps(data.to_dict()), ex=self._idle)
+            pipe.set(f"{self._p}sess:{digest}", json.dumps(data.to_dict()), ex=self._idle)
             for index in self._indexes(data):
                 pipe.sadd(index, digest)
                 pipe.expire(index, self._max)
@@ -37,7 +38,7 @@ class RedisSessionStore:
         return session_id
 
     async def get(self, session_id: str) -> SessionData | None:
-        key = f"sess:{_digest(session_id)}"
+        key = f"{self._p}sess:{_digest(session_id)}"
         raw = await self._redis.get(key)
         if raw is None:
             return None
@@ -49,38 +50,37 @@ class RedisSessionStore:
         return data
 
     async def delete(self, session_id: str) -> None:
-        await self._redis.delete(f"sess:{_digest(session_id)}")
+        await self._redis.delete(f"{self._p}sess:{_digest(session_id)}")
 
     async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
-        indexes = [i for i in (f"sess:sid:{idp_session_id}" if idp_session_id else None,
-                               f"sess:sub:{subject}" if subject else None) if i]
+        indexes = [i for i in (f"{self._p}sess:sid:{idp_session_id}" if idp_session_id else None,
+                               f"{self._p}sess:sub:{subject}" if subject else None) if i]
         digests: set[str] = set()
         for index in indexes:
             digests |= await self._redis.smembers(index)
         if digests:
-            await self._redis.delete(*(f"sess:{d}" for d in digests))
+            await self._redis.delete(*(f"{self._p}sess:{d}" for d in digests))
         if indexes:
             await self._redis.delete(*indexes)
         return len(digests)
 
-    @staticmethod
-    def _indexes(data: SessionData) -> list[str]:
-        out = [f"sess:sub:{data.subject}"]
+    def _indexes(self, data: SessionData) -> list[str]:
+        out = [f"{self._p}sess:sub:{data.subject}"]
         if data.idp_session_id:
-            out.append(f"sess:sid:{data.idp_session_id}")
+            out.append(f"{self._p}sess:sid:{data.idp_session_id}")
         return out
 
 
 class RedisLoginStateStore:
-    def __init__(self, redis: Redis, ttl_s: int) -> None:
-        self._redis, self._ttl = redis, ttl_s
+    def __init__(self, redis: Redis, ttl_s: int, prefix: str = "") -> None:
+        self._redis, self._ttl, self._p = redis, ttl_s, prefix
 
     async def put(self, login: LoginState) -> None:
         payload = {"nonce": login.nonce, "code_verifier": login.code_verifier, "next_path": login.next_path}
-        await self._redis.set(f"login:{_digest(login.state)}", json.dumps(payload), ex=self._ttl)
+        await self._redis.set(f"{self._p}login:{_digest(login.state)}", json.dumps(payload), ex=self._ttl)
 
     async def pop(self, state: str) -> LoginState | None:
-        raw = await self._redis.getdel(f"login:{_digest(state)}")
+        raw = await self._redis.getdel(f"{self._p}login:{_digest(state)}")
         if raw is None:
             return None
         d = json.loads(raw)
@@ -90,11 +90,11 @@ class RedisLoginStateStore:
 class RedisRateLimiter:
     """Sabit pencere: ilk istekte süre başlar. Kesinlik değil kötüye kullanımı kesmek için."""
 
-    def __init__(self, redis: Redis) -> None:
-        self._redis = redis
+    def __init__(self, redis: Redis, prefix: str = "") -> None:
+        self._redis, self._p = redis, prefix
 
     async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
-        key = f"rl:{bucket}"
+        key = f"{self._p}rl:{bucket}"
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.incr(key)
             pipe.expire(key, window_s, nx=True)

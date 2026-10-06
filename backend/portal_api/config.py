@@ -103,6 +103,18 @@ class OpsSettings(PortalSettings):
     kc_admin_client_secret: str | None = None
     # Kiracılar arası dizini salt okunur rolle okur (ADR-014)
     ops_database_url: str | None = None
+    # Operatör konsolu (ADR-029): ayrı realm + istemci, ayrı ana makine, ayrı Redis ACL kullanıcısı (ops:*)
+    keycloak_ops_realm: str = "hisar-ops"
+    kc_ops_client_id: str = "hisar-ops-console"
+    kc_ops_client_secret: str | None = None
+    ops_url: str = "http://ops.localhost:8088"          # tarayıcının gördüğü konsol adresi
+    ops_redis_url: str | None = None
+    ops_session_idle_s: int = 3600                       # hisar-ops realm'iyle hizalı
+    ops_session_max_s: int = 28800
+
+    @property
+    def ops_callback_url(self) -> str:
+        return f"{self.ops_url}/api/auth/callback"
 
 
 @lru_cache

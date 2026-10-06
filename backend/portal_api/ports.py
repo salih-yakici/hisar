@@ -491,9 +491,13 @@ class ProvisioningLock(Protocol):
 
 
 class OpsDirectory(Protocol):
-    """Operatör aracı: kiracılar arası listeleme, hisar_ro ile (uygulama rolüne verilmez)."""
+    """Operatör aracı: kiracılar arası listeleme, hisar_ops ile (uygulama rolüne verilmez)."""
 
     async def list(self, status: TenantStatus | None = None) -> list[dict]: ...
+
+    async def stats(self) -> list[dict]:
+        """Kurum başına SAYILAR + LiteLLM takımı (göç 0017); içerik yok."""
+        ...
 
 
 class IdentityUsers(Protocol):
@@ -507,3 +511,9 @@ class IdentityUsers(Protocol):
     async def send_setup_email(self, user_id: str) -> None:
         """Parola belirleme + e-posta doğrulama bağlantısı (Keycloak e-postası)."""
         ...
+
+
+class OpsMcpQueue(Protocol):
+    async def pending(self) -> list[dict]: ...
+
+    async def tenant_of(self, connection_id) -> object | None: ...

@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-grafana kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -22,15 +22,15 @@ up-obs: check-env ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izle
 up-mon: check-env ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
 	$(COMPOSE) --profile monitoring up -d
 
-kc-grafana: ## Var olan realm'e Grafana girişi: platform-operator rolü + hisar-grafana istemcisi (idempotent)
-	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh
+kc-ops-cleanup: ## Müşteri realm'inden eski operatör rolü ve Grafana istemcisini kaldır (Y2; operatörler hisar-ops'ta)
+	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh cleanup
 
 kc-portal: ## Var olan realm'e konteyner adresleri: hisar-portal yönlendirmeleri + arka kanal portal-api (idempotent)
 	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-portal.sh
 
-kc-operator: ## Kullanıcıya platform-operator rolü (Grafana erişimi): make kc-operator email=<e-posta>
+kc-operator: ## Operatör hesabı (hisar-ops realm'i, konsol + Grafana): make kc-operator email=<e-posta>; geçici parola bir kez
 	@test -n "$(email)" || (echo "email=<kullanıcı> gerekli" && exit 1)
-	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-grafana.sh operator "$(email)"
+	@$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh operator "$(email)"
 
 alarm-test: ## Alarm kurallarının promtool birim testleri (metrik kuralları, ADR-016)
 	$(COMPOSE) --profile monitoring run --rm --no-deps --entrypoint promtool prometheus check rules /etc/prometheus/rules/services.yml /etc/prometheus/rules/infrastructure.yml /etc/prometheus/rules/gpu.yml

@@ -29,6 +29,18 @@ check spa  GET  "$P" /kullanicilar
 check open GET  "$A" /health/liveliness
 check open GET  "$A" /v1/models
 check open POST "$A" /v1/chat/completions
+# Operatör konsolu (ADR-029): ops.* yalnızca giriş + /api/ops/*; portal.* ve api.* üzerinden kapalı
+O="${OPS_HOST:-ops.localhost}"
+check open GET  "$O" /api/health
+check open GET  "$O" /api/ops/me
+check open GET  "$O" /api/auth/login
+check spa  GET  "$O" /yonetim
+check deny GET  "$O" /api/auth/me
+check deny GET  "$O" /api/users
+check deny GET  "$O" /api/metrics
+check deny GET  "$P" /api/ops/me
+check deny GET  "$P" /api/ops/applications
+check deny GET  "$A" /api/ops/me
 # Sohbet agent-service'e gidiyor mu (LiteLLM değil): anahtarsız istekte bizim hata kodumuz döner
 body=$(curl -s -X POST -H "Host: $A" -H "Content-Type: application/json" -d '{}' "$BASE/v1/chat/completions")
 if [[ $body == *'"missing_api_key"'* ]]; then printf "  ok   agent  POST   %-22s %s\n" "$A" "/v1/chat/completions → agent-service"

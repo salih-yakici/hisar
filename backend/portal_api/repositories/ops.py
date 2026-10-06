@@ -1,4 +1,6 @@
 """Operatör aracı için: kiracılar arası listeleme ve onay kilidi."""
+from __future__ import annotations
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -27,6 +29,13 @@ class PgOpsDirectory:
             params["s"] = status.value
         async with self._engine.connect() as conn:
             rows = await conn.execute(text(sql + " ORDER BY created_at"), params)
+            return [dict(r._mapping) for r in rows]
+
+
+    async def stats(self) -> list[dict]:
+        """Kurum başına sayılar (göç 0017): içerik yok, yalnızca sayı, son etkinlik ve LiteLLM takımı."""
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(text("SELECT * FROM tenant_ops_stats()"))
             return [dict(r._mapping) for r in rows]
 
 

@@ -1,0 +1,170 @@
+"""Operatör konsolu HTTP sözleşmesi (ADR-029, Y2): giriş rol + ikinci etken ister, işlemler CLI ile aynı
+sağlama servisinden geçer, denetim kaydında kişiye bağlı operatör görünür, müşteri portalında bu yollar yok."""
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+from portal_api.domain.login import IdentityClaims
+from portal_api.domain.tenant import TenantStatus
+from portal_api.services.ops_auth_service import OpsAuthService
+from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.provisioning_service import ProvisioningService
+
+from ..fakes import (
+    FakeIdP,
+    FakeLock,
+    FakeLoginStateStore,
+    FakeNotifier,
+    FakeOrgs,
+    FakeRateLimiter,
+    FakeSessionStore,
+    FakeTeams,
+    FakeUsageSource,
+    FakeWorld,
+)
+
+CSRF = {"X-Hisar-CSRF": "1"}
+
+
+class FakeOpsDirectory:
+    """hisar_ops görünümü: dizin satırları + sayılar (içerik yok)."""
+
+    def __init__(self, world: FakeWorld, teams: FakeTeams) -> None:
+        self._w, self._teams = world, teams
+
+    async def list(self, status=None):
+        return [{"tenant_id": t.id, "slug": t.slug, "status": t.status.value, "name": t.name, "idp_org_id": None,
+                 "requester_email_domain": "kurum.test", "created_at": datetime(2026, 10, 1, tzinfo=UTC)}
+                for t in self._w.tenants.values() if status is None or t.status is status]
+
+    async def stats(self):
+        return [{"tenant_id": tid, "litellm_team_id": self._teams.teams.get(tid), "n_users": len(users),
+                 "n_collections": 0, "n_documents": 3, "n_assistants": 1, "last_activity": None}
+                for tid, users in self._w.users.items()]
+
+
+class FakeMcpQueue:
+    async def pending(self):
+        return []
+
+    async def tenant_of(self, connection_id):
+        return None
+
+
+@pytest.fixture
+def parts():
+    return FakeWorld(), FakeTeams(), FakeIdP(), FakeSessionStore()
+
+
+@pytest.fixture
+async def client(parts, monkeypatch):
+    from portal_api import ops_dependencies as deps
+    from portal_api.config import get_ops_settings
+
+    for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+        monkeypatch.setenv(name, "test")
+    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+asyncpg://x:y@localhost:1/x")
+    monkeypatch.setenv("OPS_REDIS_URL", "redis://ops:x@localhost:1/0")
+    monkeypatch.setenv("OPS_URL", "http://ops.test")
+    get_ops_settings.cache_clear()
+    from portal_api.ops_main import create_ops_app
+
+    world, teams, idp, sessions = parts
+    app = create_ops_app()
+    auth = OpsAuthService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), 10)
+    provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeNotifier(), FakeLock(),
+                                       {Limit.ACTIVE_TENANTS: 50})
+    console = OpsConsoleService(provisioning, FakeOpsDirectory(world, teams), FakeMcpQueue(), None,
+                                FakeUsageSource())
+    app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console})
+    async with app.router.lifespan_context(app), \
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
+        yield c
+    get_ops_settings.cache_clear()
+
+
+def _operator(roles=("platform-operator",), amr=("pwd", "otp")) -> IdentityClaims:
+    return IdentityClaims("kc-op", "nobetci@hisar.test", True, (), idp_session_id="sid-op", id_token="idtok-op",
+                          roles=roles, amr=amr)
+
+
+async def _login(client, idp, who: IdentityClaims) -> httpx.Response:
+    r = await client.get("/auth/login")
+    assert r.status_code == 302
+    login, _ = idp.authorized[-1]
+    client.cookies.set("hisar_ops_login", r.cookies["hisar_ops_login"])     # testte /api öneki yok: yol elle
+    return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": login.state})
+
+
+async def test_login_requires_operator_role_and_second_factor(client, parts):
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/applications")).status_code == 401
+    r = await _login(client, idp, _operator(roles=()))                    # müşteri hesabı / rolsüz
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_required")
+    r = await _login(client, idp, _operator(amr=("pwd",)))               # OTP'siz (SSO çerezi vb.)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "mfa_required")
+    r = await _login(client, idp, _operator())
+    assert r.status_code == 302 and r.headers["location"] == "http://ops.test/yonetim"
+    cookie = r.headers["set-cookie"]
+    assert "hisar_ops_session=" in cookie and "HttpOnly" in cookie and "SameSite=strict" in cookie
+    assert (await client.get("/ops/me")).json() == {"email": "nobetci@hisar.test"}
+
+
+async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):
+    world, teams, idp, _ = parts
+    pending = world.add_tenant("basvuru", status=TenantStatus.PENDING_APPROVAL, requested_by="kc-b")
+    world.add_user(pending, "kc-b", role=Role.OWNER)
+    other = world.add_tenant("ikinci", status=TenantStatus.PENDING_APPROVAL, requested_by="kc-c")
+    world.add_user(other, "kc-c", role=Role.OWNER)
+    await _login(client, idp, _operator())
+
+    apps = (await client.get("/ops/applications")).json()
+    assert [a["slug"] for a in apps] == ["basvuru", "ikinci"] and apps[0]["requester_domain"] == "kurum.test"
+    assert (await client.post("/ops/applications/basvuru/approve")).status_code == 403          # CSRF yok
+    r = await client.post("/ops/applications/basvuru/approve", headers=CSRF)
+    assert r.status_code == 200 and r.json()["status"] == "active"
+    assert world.tenants[pending.id].status is TenantStatus.ACTIVE and pending.id in teams.teams
+
+    r = await client.post("/ops/applications/ikinci/reject", json={"reason": "x"}, headers=CSRF)
+    assert r.status_code == 422                                                                # gerekçe şart
+    assert (await client.post("/ops/applications/ikinci/reject", json={"reason": "Kurum doğrulanamadı"},
+                              headers=CSRF)).status_code == 204
+
+    r = await client.post("/ops/tenants/basvuru/suspend", json={"reason": "Ödeme gecikti"}, headers=CSRF)
+    assert r.status_code == 200 and world.tenants[pending.id].status is TenantStatus.SUSPENDED
+    assert (await client.post("/ops/tenants/basvuru/reactivate", headers=CSRF)).status_code == 200
+
+    by = {(a, d.get("by")) for _, a, _, d in world.audit if a.startswith("tenant.")}
+    assert ("tenant.activated", "ops:nobetci@hisar.test") in by and ("tenant.rejected", "ops:nobetci@hisar.test") in by
+
+
+async def test_tenant_list_and_detail_show_counts_and_usage_not_content(client, parts):
+    world, teams, idp, _ = parts
+    t = world.add_tenant("acme")
+    world.add_user(t, "kc-acme", role=Role.OWNER)
+    teams.teams[t.id] = "team-acme"
+    await _login(client, idp, _operator())
+    (row,) = [r for r in (await client.get("/ops/tenants", params={"status": "active"})).json() if r["slug"] == "acme"]
+    assert row["users"] == 1 and row["documents"] == 3 and row["usage"]["requests"] == 4
+    assert set(row) == {"tenant_id", "slug", "name", "status", "requester_domain", "created_at", "users",
+                        "collections", "documents", "assistants", "last_activity", "usage"}
+    detail = (await client.get("/ops/tenants/acme")).json()
+    assert detail["tenant"]["slug"] == "acme" and len(detail["daily"]) == 30
+    assert (await client.get("/ops/tenants/yok")).status_code == 404
+
+
+async def test_logout_ends_operator_session(client, parts):
+    _, _, idp, sessions = parts
+    await _login(client, idp, _operator())
+    r = await client.post("/auth/logout", headers=CSRF)
+    assert r.status_code == 200 and "id_token_hint=idtok-op" in r.json()["logout_url"] and sessions.data == {}
+
+
+async def test_customer_portal_has_no_operator_routes():
+    from portal_api.main import create_app
+
+    paths = {getattr(r, "path", "") for r in create_app().routes}
+    assert not any(p.startswith("/ops") for p in paths)

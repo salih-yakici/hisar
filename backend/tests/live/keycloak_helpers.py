@@ -126,3 +126,62 @@ async def mailpit_link(to: str, contains: str) -> str:
                     return links[0]
             await asyncio.sleep(0.5)
     raise AssertionError(f"e-posta gelmedi: {to}")
+
+
+def totp(secret: str, at: float | None = None) -> str:
+    """RFC 6238 (SHA-1, 6 hane, 30 sn) — Keycloak'ın hisar-ops OTP politikası. Anahtar, kurulum sayfasındaki
+    `totpSecret` değerinin baytlarıdır (karekod bunun Base32'si)."""
+    import hashlib
+    import hmac
+    import struct
+    import time
+
+    counter = int((time.time() if at is None else at) // 30)
+    digest = hmac.new(secret.encode(), struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    return f"{(struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+_USED_WINDOW: dict[str, int] = {}
+
+
+async def fresh_totp(secret: str) -> str:
+    """Keycloak aynı kodun ikinci kullanımını reddeder: bu sır için kullanılmış 30 sn penceresini bekle."""
+    import time
+
+    now = time.time()
+    if int(now // 30) <= _USED_WINDOW.get(secret, -1):
+        await asyncio.sleep(30 - now % 30 + 0.5)        # bir sonraki pencerenin başı
+    _USED_WINDOW[secret] = int(time.time() // 30)
+    return totp(secret)
+
+
+async def ops_login(authorize_url: str, email: str, password: str, redirect_prefix: str, *,
+                    new_password: str | None = None, totp_secret: str | None = None) -> tuple[dict, str | None]:
+    """hisar-ops realm'i girişi: parola → (geçici parolaysa) değişim → (ilk girişte) TOTP kurulumu → OTP kodu.
+    {code, state} ve (kurulduysa) TOTP sırrını döner."""
+    browser = Browser(redirect_prefix)
+    try:
+        page = await browser.open(authorize_url)
+        for _ in range(6):
+            if isinstance(page, dict):
+                return page, totp_secret
+            names = set(re.findall(r'name="([^"]+)"', page.text))
+            action = re.search(r'<form[^>]*action="([^"]+)"', page.text)
+            assert action, f"form yok: {_title(page)}"
+            if "password-new" in names:
+                fields = {"password-new": new_password, "password-confirm": new_password}
+            elif "totpSecret" in names:
+                totp_secret = html.unescape(re.search(r'name="totpSecret"[^>]*value="([^"]+)"', page.text).group(1))
+                fields = {"totp": await fresh_totp(totp_secret), "totpSecret": totp_secret, "userLabel": "test"}
+            elif "otp" in names:
+                assert totp_secret, "OTP sırrı yok"
+                fields = {"otp": await fresh_totp(totp_secret)}
+            elif "password" in names:
+                fields = {"username": email, "password": password, "credentialId": ""}
+            else:
+                raise AssertionError(f"bilinmeyen sayfa: {_title(page)}")
+            page = await browser.open(html.unescape(action.group(1)), fields)
+        raise AssertionError(f"giriş tamamlanmadı: {_title(page)}")
+    finally:
+        await browser.close()

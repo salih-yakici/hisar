@@ -12,9 +12,12 @@ from portal_api.services.usage_service import UsageService
 router = APIRouter()
 
 
-def _m(m: Metrics) -> MetricsOut:
+def metrics_out(m: Metrics) -> MetricsOut:
     return MetricsOut(requests=m.requests, failed=m.failed, prompt_tokens=m.prompt_tokens,
                       completion_tokens=m.completion_tokens, tokens=m.tokens, spend=round(m.spend, 4))
+
+
+_m = metrics_out
 
 
 @router.get("/usage", response_model=UsageOut)

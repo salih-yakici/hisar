@@ -19,25 +19,16 @@ import sys
 import uuid
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
-from hisar_core.limits import load_defaults
 from hisar_core.models import catalog
-from portal_api.adapters.dns_resolver import SystemResolver
-from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
-from portal_api.adapters.litellm_mcp import LiteLLMMcp
-from portal_api.adapters.mcp_catalog import load_mcp_catalog
-from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.config import get_ops_settings
 from portal_api.domain.tenant import TenantStatus
-from portal_api.repositories.directory import PgTenantDirectory
-from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
-from portal_api.repositories.uow import PgTenantScope
-from portal_api.services.mcp_service import McpService
-from portal_api.services.provisioning_service import ProvisioningService
+from portal_api.ops_dependencies import build_mcp, build_provisioning
+from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 
 
 def operator_identity() -> str:
@@ -47,31 +38,6 @@ def operator_identity() -> str:
     taklit edilebilir; güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion kaydıyla.
     """
     return f"operator:{getpass.getuser()}@{socket.gethostname()}"
-
-
-def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
-    """Onay sürecinin bağlaması — CLI ve canlı testler aynı kodu kullanır."""
-    s = get_ops_settings()
-    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    defaults = load_defaults(s.limits_file)
-    return ProvisioningService(
-        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults),
-        KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
-                      realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
-                      client_secret=s.kc_admin_client_secret),
-        LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
-                     models=catalog(s.models_file, s.model_backend)),
-        SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url),
-        PgProvisioningLock(app_engine), defaults,
-    )
-
-
-def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
-    s = get_ops_settings()
-    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file)),
-                      LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
-                      SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 
 
 async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:

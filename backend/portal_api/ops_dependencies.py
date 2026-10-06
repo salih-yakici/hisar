@@ -1,0 +1,93 @@
+"""Operatör süreçlerinin bağlaması (ADR-029): CLI (portal_api.cli) ve konsol (portal_api.ops_main).
+
+Yalnızca operatör süreçleri yükler: Keycloak yönetim sırrı (kurum organizasyonu), hisar_ops veritabanı rolü,
+operatör realm'i istemci sırrı. Müşteriye açık portal-api bu modülü içe aktarmaz (tests/test_architecture.py).
+"""
+from __future__ import annotations
+
+import httpx
+from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.models import catalog
+from portal_api.adapters.dns_resolver import SystemResolver
+from portal_api.adapters.keycloak_admin import KeycloakAdmin
+from portal_api.adapters.keycloak_oidc import KeycloakOIDC
+from portal_api.adapters.litellm_admin import LiteLLMAdmin
+from portal_api.adapters.litellm_mcp import LiteLLMMcp
+from portal_api.adapters.litellm_usage import LiteLLMUsage
+from portal_api.adapters.mcp_catalog import load_mcp_catalog
+from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
+from portal_api.adapters.smtp_notifier import SmtpNotifier
+from portal_api.config import get_ops_settings
+from portal_api.dependencies import usage_model_label
+from portal_api.repositories.directory import PgTenantDirectory
+from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
+from portal_api.repositories.uow import PgTenantScope
+from portal_api.services.mcp_service import McpService
+from portal_api.services.ops_auth_service import OpsAuthService
+from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.provisioning_service import ProvisioningService
+
+OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
+
+
+def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
+    """Onay sürecinin bağlaması — CLI, konsol ve canlı testler aynı kodu kullanır."""
+    s = get_ops_settings()
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    defaults = load_defaults(s.limits_file)
+    return ProvisioningService(
+        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults),
+        KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
+                      realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
+                      client_secret=s.kc_admin_client_secret),
+        LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
+                     models=catalog(s.models_file, s.model_backend)),
+        SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url),
+        PgProvisioningLock(app_engine), defaults,
+    )
+
+
+def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
+    s = get_ops_settings()
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file)),
+                      LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
+                      SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
+
+
+# --- konsol (istek başına) ---------------------------------------------------------------------------
+
+def _oidc(request: Request) -> KeycloakOIDC:
+    state = request.app.state
+    if state.ops_oidc is None:          # JWKS önbelleği süreç boyunca tek nesnede
+        s = get_ops_settings()
+        state.ops_oidc = KeycloakOIDC(
+            state.http, public_url=s.keycloak_public_url, internal_url=s.keycloak_backchannel_url,
+            realm=s.keycloak_ops_realm, client_id=s.kc_ops_client_id, client_secret=s.kc_ops_client_secret or "",
+            redirect_uri=s.ops_callback_url, post_logout_uri=f"{s.ops_url}/",
+            scope="openid email profile", prompt="login")     # her girişte parola + OTP (amr, ADR-029)
+    return state.ops_oidc
+
+
+def get_ops_auth_service(request: Request) -> OpsAuthService:
+    s, state = get_ops_settings(), request.app.state
+    return OpsAuthService(
+        _oidc(request),
+        RedisSessionStore(state.redis, s.ops_session_idle_s, s.ops_session_max_s, prefix=OPS_KEY_PREFIX),
+        RedisLoginStateStore(state.redis, s.login_state_ttl_s, prefix=OPS_KEY_PREFIX),
+        RedisRateLimiter(state.redis, prefix=OPS_KEY_PREFIX),
+        state.limit_defaults[Limit.LOGIN_PER_MINUTE_PER_IP],
+    )
+
+
+def get_ops_console(request: Request) -> OpsConsoleService:
+    s, state = get_ops_settings(), request.app.state
+    return OpsConsoleService(
+        build_provisioning(state.http, state.app_engine), PgOpsDirectory(state.ops_engine),
+        PgOpsMcpQueue(state.ops_engine), build_mcp(state.http, state.app_engine),
+        LiteLLMUsage(state.http, s.litellm_base_url, s.litellm_master_key or ""),
+        usage_model_label(catalog(s.models_file, s.model_backend)),
+    )

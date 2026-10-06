@@ -1,0 +1,53 @@
+"""Operatör konsolu kuralları (ADR-029, Y2): kim girebilir, denetim kaydında nasıl görünür."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from portal_api.domain.login import IdentityClaims
+from portal_api.domain.usage import DayUsage, Metrics, NamedUsage
+
+OPERATOR_ROLE = "platform-operator"
+# Keycloak amr değerleri: parola "pwd"; ikinci etken OTP "otp", donanım/yazılım anahtarı "hwk"/"swk"
+SECOND_FACTORS = frozenset({"otp", "hwk", "swk", "mfa"})
+
+
+def require_operator(claims: IdentityClaims) -> None:
+    """Rol hisar-ops realm'inde verilir (müşteri realm'inde yok); ikinci etkensiz giriş konsola giremez."""
+    if OPERATOR_ROLE not in claims.roles:
+        raise AppError("operator_required", 403, "Bu hesap operatör değil")
+    if not SECOND_FACTORS.intersection(claims.amr):
+        raise AppError("mfa_required", 403, "Operatör girişi iki aşamalı doğrulama ister")
+
+
+def operator_actor(email: str, subject: str) -> str:
+    """Denetim kaydında operatör: kişiye bağlı (CLI'daki işletim sistemi kullanıcısından güçlü, Z12)."""
+    return f"ops:{email or subject}"
+
+
+@dataclass(frozen=True)
+class TenantSummary:
+    """Konsoldaki kurum satırı: dizin + SAYILAR + kullanım toplamı. Müşteri içeriği (doküman adı, metin,
+    kullanıcı e-postası) yok; başvuranın yalnızca alan adı."""
+
+    tenant_id: UUID
+    slug: str
+    name: str
+    status: str
+    requester_domain: str | None
+    created_at: datetime
+    users: int = 0
+    collections: int = 0
+    documents: int = 0
+    assistants: int = 0
+    last_activity: datetime | None = None
+    usage: Metrics = Metrics()
+
+
+@dataclass(frozen=True)
+class TenantDetail:
+    summary: TenantSummary
+    daily: list[DayUsage]
+    by_model: list[NamedUsage]
