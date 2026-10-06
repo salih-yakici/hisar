@@ -48,7 +48,7 @@ price_out = 120.0
 hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
 dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
-gpu_share = 0.70
+gpu_share = 0.66                # ~93 GB VRAM: ~30 GB ağırlık + ~60 GB konuşma önbelleği (müşteri istekleri)
 args = ["--language-model-only", "--max-model-len", "65536", "--enable-prefix-caching",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
@@ -78,10 +78,10 @@ args = ["--runner", "pooling", "--max-model-len", "8192", "--hf-overrides",
 [vllm.models."qwen3guard-8b"]
 kind = "chat"
 customer = false
-hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.08
+hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.10
 dir = "Qwen3Guard-Gen-8B"
 port = 8005
-gpu_share = 0.13
+gpu_share = 0.17                # ~24 GB: 16 GB ağırlık + ~6 GB önbellek (0,13'te önbelleğe ~1 GB kalıyordu)
 args = ["--max-model-len", "8192"]
 
 # ---------------------------------------------------------------------------- yerel (MODEL_BACKEND=ollama)

@@ -26,14 +26,43 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 
 ## Kurulacak modeller (kaynak: `infra/models.toml`)
 
-| Sıra | Model (Hugging Face) | Boyut | Ad (API) | Rol | Port | Bellek payı |
+| Sıra | Model (Hugging Face) | Disk | Ad (API) | Rol | Port | VRAM payı |
 |---|---|---|---|---|---|---|
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `bp-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
 | 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `bp-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 (~6 GB) |
-| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `bp-qwen3guard-8b` | guard (koruma) | 8005 | 0,13 (~18 GB) |
-| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `bp-qwen3.8-27b` (+ `bp-judge`) | strong, medium, judge | 8001 | 0,70 (~99 GB) |
+| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `bp-qwen3guard-8b` | guard (koruma) | 8005 | 0,17 (~24 GB) |
+| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `bp-qwen3.8-27b` (+ `bp-judge`) | strong, medium, judge | 8001 | 0,66 (~93 GB) |
 
-Toplam ~51 GB disk, GPU belleğinin ~%91'i. Küçükten büyüğe kurulur: bellek sorunu çıkarsa hangi modelde
+**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~51 GB). **VRAM payı** = GPU belleğinden modele
+ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma önbelleği bu payın içindedir.
+
+### GPU belleği (141 GB) nasıl bölünüyor
+
+```
+H200 toplam VRAM: 141 GB
+│
+├── Ana model (pay 0,66) ................ 93 GB
+│     ├── ağırlıklar ..................... 30 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
+│     └── konuşma önbelleği (KV cache) ... ~60 GB  ← müşteri istekleri burada işlenir
+│
+├── Koruma modeli (pay 0,17) ............ 24 GB   (16 ağırlık + ~6 önbellek/çalışma)
+├── bge-m3 (pay 0,04) ...................  6 GB   (1 ağırlık + 5 önbellek/çalışma)
+├── Reranker (pay 0,04) .................  6 GB   (1 ağırlık + 5 önbellek/çalışma)
+│                                         ──────
+│                         vLLM'e ayrılan: 128 GB  (%91; ağırlıklar ~48 GB + önbellek/çalışma ~80 GB)
+│
+└── Boş bırakılan güvenlik payı ......... 13 GB   (bellek parçalanması, CUDA iç kullanımı)
+```
+
+- vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~128 GB dolu gösterir — normal.
+- **Müşteri kapasitesi = ana modelin konuşma önbelleği.** O an cevap üretilen her isteğin bağlamı (soru +
+  doküman parçaları + cevap) burada durur, istek bitince boşalır. Müşterinin dokümanları ve sohbet geçmişi
+  VRAM'de değil, uygulama sunucusundaki Postgres'tedir.
+- Kaba hesap (ölçülmeden): token başına ~0,25 MB önbellek → ~60 GB ≈ 240 bin token; tipik doküman sorusu
+  6–10 bin token → aynı anda ~25–40 istek (pratikte yüzlerce aktif kullanıcı). Kesin değer Adım 6'da logdan.
+- Kapasite yetmezse: `--kv-cache-dtype fp8` (≈ 2 kat, ölçerek), koruma modelini 4B'ye indirmek, ikinci GPU.
+
+Payların toplamı 0,92'yi geçmez (`models.toml` denetler). Küçükten büyüğe kurulur: bellek sorunu çıkarsa hangi modelde
 olduğu belli olur. **vLLM ayrıca kurulmaz:** her model, sabit sürümlü `vllm/vllm-openai` Docker imajıyla
 (`[vllm.server] image`) çalışır; CUDA ve PyTorch imajın içinde. Sunucuya gereken tek NVIDIA parçası sürücü
 ve Docker'ın GPU desteği (NVIDIA Container Toolkit).
@@ -215,11 +244,18 @@ Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph 
 |---|---|
 | bge-m3 | ~6 GB |
 | + reranker | ~12 GB |
-| + guard | ~30 GB |
-| + ana model | ~130 GB (%91) |
+| + guard | ~36 GB |
+| + ana model | ~128 GB (%91) |
 
-**Geçti:** dört servis `healthy`; toplam bellek tablodakine yakın. Rakamları not al (payları ölçümle
-güncelleyeceğiz).
+**Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen3.8-27b"`, açılış sırasında) ve not al:
+```
+GPU KV cache size: … tokens                                   ← konuşma önbelleğinin token kapasitesi
+Maximum concurrency for 65,536 tokens per request: …x          ← en uzun bağlamla aynı anda kaç istek
+```
+Koruma modelinin logunda da aynı iki satır olmalı; "No available memory for the cache blocks" hatası
+verirse payı yetmiyor demektir (§9).
+
+**Geçti:** dört servis `healthy`; toplam bellek tablodakine yakın; iki kapasite satırı not edildi.
 
 ---
 
@@ -354,7 +390,7 @@ cd ~/hisar/infra && make gpu-report
 sır içermez). Mac'e al: `scp kullanici@SUNUCU:~/hisar-gpu-rapor-*.txt ~/Desktop/`.
 
 Ayrıca not et:
-- Adım 6 tablosundaki gerçek bellek değerleri
+- Adım 6 tablosundaki gerçek bellek değerleri ve iki kapasite satırı (`GPU KV cache size`, `Maximum concurrency`)
 - Adım 7 hız (token/sn) ve süreler
 - Adım 8c test sonuçları (geçti/kaldı; eval-search ve eval-assistant puanları)
 - Takıldığın adım, komut ve hata mesajının tamamı

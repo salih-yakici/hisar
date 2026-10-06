@@ -34,7 +34,7 @@ services:
     - --default-chat-template-kwargs
     - '{"enable_thinking": false}'
     - --gpu-memory-utilization
-    - '0.70'
+    - '0.66'
     deploy:
       resources:
         reservations:
@@ -163,7 +163,7 @@ services:
     - --max-model-len
     - '8192'
     - --gpu-memory-utilization
-    - '0.13'
+    - '0.17'
     deploy:
       resources:
         reservations:

@@ -909,7 +909,7 @@ aday değerlendirilir. Gizli talimat saldırısı ayrıca ölçülür.
 gecikme ve GPU payı. Kurumun ham regex yazması: ADR-019 (ReDoS).
 
 **Açık.**
-- GPU payı: ADR-026 planında koruma modeline 0,13 ayrıldı (8B bf16); 4B seçilirse 0,08.
+- GPU payı: koruma modeline 0,17 (8B bf16: 16 GB ağırlık + ~6 GB önbellek; 0,13'te önbelleğe ~1 GB kalıyordu, 2026-10-06); 4B seçilirse 0,10.
 - Qwen3Guard'ın Türkçe performansı ve kategori eşlemesi (özellikle "Unethical Acts" kaba) ölçülmeden
   bilinmiyor. Yerelde Ollama'da yoksa küçük model GPU sunucusunda ölçülür; model indirme ayrıca onaylanır.
 - Kendine zarar yönlendirme metni (112, ruh sağlığı destek hatları) kurumun İK süreciyle birlikte yazılır.
@@ -932,10 +932,10 @@ model dışarıya kendi adımızla (`bp-`) sunulmalı.
 
 | Görev | Model | Lisans | Ağırlık | Sunulan ad | Pay |
 |---|---|---|---|---|---|
-| Sohbet, ajan, yargıç | Qwen/Qwen3.8-27B-FP8 | Apache-2.0 | 31 GB | `bp-qwen3.8-27b` | 0,70 |
+| Sohbet, ajan, yargıç | Qwen/Qwen3.8-27B-FP8 | Apache-2.0 | 31 GB | `bp-qwen3.8-27b` | 0,66 |
 | Gömme | BAAI/bge-m3 | MIT | 2,3 GB | `bp-bge-m3` | 0,04 |
 | Yeniden sıralama | Qwen/Qwen3-Reranker-0.6B | Apache-2.0 | 1,2 GB | `bp-qwen3-reranker-0.6b` | 0,04 |
-| Anlamsal koruma | Qwen/Qwen3Guard-Gen-8B (4B yedek) | Apache-2.0 | 16 GB | `bp-qwen3guard-8b` | 0,13 |
+| Anlamsal koruma | Qwen/Qwen3Guard-Gen-8B (4B yedek) | Apache-2.0 | 16 GB | `bp-qwen3guard-8b` | 0,17 |
 
 - **Ana model:** Qwen ailesinin en yeni (2026-08) yoğun modeli; FP8 ağırlık 31 GB → kalan bellek KV cache'e,
   yani eşzamanlılığa gider. Aynı nesil Qwen3.5-27B: 201 dil, MMMLU 85,9, MMLU-ProX 82,2, INCLUDE 81,6 (model
