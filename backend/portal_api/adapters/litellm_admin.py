@@ -120,6 +120,11 @@ class LiteLLMAdmin:
         await self._ok(await self._request("POST", "/team/update", json={
             "team_id": team_id, "max_budget": max_budget, "budget_duration": BUDGET_DURATION}))
 
+    async def set_team_rate(self, team_id: str, tpm: int, rpm: int) -> None:
+        """Takım hızı (Y12): kurumun tüm anahtarlarının toplamı; 0 = sınırsız (LiteLLM'de null)."""
+        await self._ok(await self._request("POST", "/team/update", json={
+            "team_id": team_id, "tpm_limit": tpm or None, "rpm_limit": rpm or None}))
+
     async def team_spend(self, team_id: str) -> float:
         """Bu dönemin (takvim ayı) takım harcaması, liste biriminde; bütçe ayın 1'inde sıfırlanınca sıfırlanır."""
         r = await self._request("GET", "/team/info", params={"team_id": team_id})

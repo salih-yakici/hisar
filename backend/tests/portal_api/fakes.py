@@ -18,7 +18,8 @@ from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
-                   Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20, Limit.ARCHIVE_MAX_MEMBERS: 100}
+                   Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20, Limit.ARCHIVE_MAX_MEMBERS: 100,
+                   Limit.TEAM_TPM: 200000, Limit.TEAM_RPM: 300}
 
 
 class FakeIdP:
@@ -565,6 +566,11 @@ class FakeTeams:
         self.suspended: set[str] = set()
 
     budgets: dict = {}
+
+    rates: dict = {}
+
+    async def set_team_rate(self, team_id: str, tpm: int, rpm: int):
+        self.rates = {**self.rates, team_id: (tpm, rpm)}
 
     async def set_team_budget(self, team_id: str, max_budget):
         self.budgets = {**self.budgets, team_id: max_budget}

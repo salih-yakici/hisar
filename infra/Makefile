@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -93,10 +93,14 @@ test-live: ## Canlı yığına karşı uçtan uca testler (make up + Ollama gere
 limits: ## Kiracının etkin kısıtları (make limits t=<tenant_id>)
 	cd ../backend && uv run python -m scripts.limits show $(t)
 
-limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=<değer> r="<gerekçe>")
+limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=<değer> r="<gerekçe>"); team_* LiteLLM'e de
 	cd ../backend && uv run python -m scripts.limits set $(t) $(k) $(v) --reason "$(r)"
+	@case "$(k)" in team_*) cd ../backend && uv run python -m portal_api.cli limits-sync --tenant $(t) ;; esac
 limit-reset: ## Kiracı kısıtını varsayılana döndür (make limit-reset t=<id> k=<anahtar> r="<gerekçe>")
 	cd ../backend && uv run python -m scripts.limits reset $(t) $(k) --reason "$(r)"
+	@case "$(k)" in team_*) cd ../backend && uv run python -m portal_api.cli limits-sync --tenant $(t) ;; esac
+limits-sync: ## limits.toml team_tpm/team_rpm değişince tüm kurum takımlarına yaz (Y12)
+	cd ../backend && uv run python -m portal_api.cli limits-sync
 
 mcp-pending: ## Onay bekleyen MCP bağlantıları (ADR-021)
 	cd ../backend && uv run python -m portal_api.cli mcp-pending

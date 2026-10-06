@@ -37,6 +37,8 @@ class Limit(StrEnum):
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
+    TEAM_TPM = "team_tpm"                   # LiteLLM takımı: dakikada token (kurumun tüm anahtarları), 0 = sınırsız
+    TEAM_RPM = "team_rpm"                   # LiteLLM takımı: dakikada istek, 0 = sınırsız
     KEY_CREATE_PER_DAY = "key_create_per_day"
     KEYS_PER_TENANT = "keys_per_tenant"
     INVITES_PER_DAY = "invites_per_day"

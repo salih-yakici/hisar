@@ -110,6 +110,7 @@ class ProvisioningService:
         for owner in owners:
             await self._orgs.ensure_member(org_id, owner.subject)
         team_id = await self._teams.ensure_team(tenant_id, tenant.slug)
+        await self._sync_rate(tenant_id, team_id)
 
         async with self._scope(tenant_id) as uow:
             await uow.tenants.set_idp_org(org_id)
@@ -126,6 +127,20 @@ class ProvisioningService:
             except Exception:  # noqa: BLE001 — SMTP hatası, kiracı yine de etkin
                 log.warning("onay bildirimi gönderilemedi: tenant=%s", tenant_id)
         return tenant
+
+    async def sync_team_limits(self, tenant_id: UUID) -> bool:
+        """Kurumun etkin team_tpm / team_rpm kısıtlarını LiteLLM takımına yazar (Y12). Takım yoksa False."""
+        async with self._scope(tenant_id) as uow:
+            team = await uow.tenants.litellm_team()
+        if team is None:
+            return False
+        await self._sync_rate(tenant_id, team)
+        return True
+
+    async def _sync_rate(self, tenant_id: UUID, team_id: str) -> None:
+        async with self._scope(tenant_id) as uow:
+            limits = await uow.effective_limits()
+        await self._teams.set_team_rate(team_id, limits[Limit.TEAM_TPM], limits[Limit.TEAM_RPM])
 
     async def _entry(self, slug: str):
         entry = await self._directory.by_org_alias(slug)

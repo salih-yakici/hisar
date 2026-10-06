@@ -101,6 +101,14 @@ async def _run(args: argparse.Namespace) -> int:
                 return 0
             svc = build_provisioning(http, app_engine)
             actor = operator_identity()
+            if args.command == "limits-sync":
+                # Kurumların team_tpm / team_rpm kısıtları → LiteLLM takımları (Y12); tek kurum ya da hepsi
+                ids = [uuid.UUID(args.tenant)] if args.tenant else [
+                    r["tenant_id"] for r in await PgOpsDirectory(ro_engine).list()
+                    if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)]
+                done = [i for i in ids if await svc.sync_team_limits(i)]
+                print(f"{len(done)} kurum takımının hız sınırı eşitlendi (team_tpm, team_rpm)")
+                return 0
             if args.command == "approve":
                 t = await svc.approve(args.slug, actor)
                 print(f"{t.slug}: {t.status} (Keycloak organizasyonu + LiteLLM takımı hazır, başvurana e-posta)")
@@ -140,6 +148,8 @@ def main() -> int:
     sub.add_parser("reactivate").add_argument("slug")
     sub.add_parser("ingest-key", help="sistem indeksleme anahtarı: yalnızca embedding (docs/05)")
     sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
+    sync = sub.add_parser("limits-sync", help="team_tpm / team_rpm kısıtlarını LiteLLM takımlarına yaz (Y12)")
+    sync.add_argument("--tenant", help="yalnızca bu kurum (tenant_id); yoksa etkin ve askıdaki tüm kurumlar")
     sub.add_parser("mcp-pending", help="onay bekleyen MCP bağlantıları (ADR-021)")
     sub.add_parser("mcp-approve").add_argument("connection_id", type=uuid.UUID)
     mrej = sub.add_parser("mcp-reject")

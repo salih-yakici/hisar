@@ -460,6 +460,10 @@ class TeamAdmin(Protocol):
         """Aylık takım bütçesi LİSTE biriminde (kurum bütçesi / çarpan); None = sınırsız (ADR-030)."""
         ...
 
+    async def set_team_rate(self, team_id: str, tpm: int, rpm: int) -> None:
+        """Takım hız sınırı (kısıtlar team_tpm / team_rpm); 0 = sınırsız."""
+        ...
+
 class ApiKeyGateway(Protocol):
     """LiteLLM sanal anahtarları (portal-api web, master key). Tek doğruluk kaynağı LiteLLM (ADR-003)."""
 

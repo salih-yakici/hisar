@@ -154,3 +154,12 @@ async def test_suspend_requires_active(svc, world):
     with pytest.raises(AppError) as exc:
         await svc.suspend("kurum", "op", "x")
     assert exc.value.code == "invalid_tenant_status"
+
+
+async def test_approval_applies_team_rate_limits(svc, world, parts):
+    """Y12: onayda LiteLLM takımı kurumun etkin team_tpm / team_rpm kısıtlarıyla kurulur; sonradan eşitlenir."""
+    _, teams, _, _ = parts
+    t = _applicant(world)
+    await svc.approve("kurum", "op")
+    assert teams.rates[teams.teams[t.id]] == (200000, 300)
+    assert await svc.sync_team_limits(t.id) is True
