@@ -98,6 +98,15 @@ loki.process "pipeline" {
   stage.labels {
     values = {level = ""}
   }
+  // 3. tur Ö5: LiteLLM her geçersiz/eksik anahtarı ERROR yazar → birkaç düzine kimliksiz istek ErrorLogBurst'ü
+  // tetikliyordu (alarm yorgunluğu). Kimlik hataları warn; kimliksiz trafik ayrı oran alarmıyla izlenir
+  // (LiteLLMAuthFailureSpike).
+  stage.match {
+    selector = "{service=\"litellm\"} |= \"Authentication Error\""
+    stage.static_labels {
+      values = {level = "warn"}
+    }
+  }
   stage.static_labels {
     values = {env = sys.env("HISAR_ENV")}
   }

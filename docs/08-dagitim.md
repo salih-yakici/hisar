@@ -326,6 +326,7 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
 | `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3) | anında | kritik |
+| `LiteLLMAuthFailureSpike` | Model geçidinde 5 dk'da 100+ geçersiz anahtarlı istek (anahtar tahmini); tek tük 401 `ErrorLogBurst`'e girmez (Alloy `warn`) | 5 dk | uyarı |
 | `KeycloakMasterAdminActivity` | Önyükleme yöneticisinden (master realm) diğer her yönetim işlemi — operatör hesabı açma dahil; portalın akış istisnaları yalnızca `hisar` realm'indeki servis hesaplarına tanınır | 10 dk | uyarı |
 | `KeycloakUserUpdateBurst` | Portal servis hesabıyla 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
