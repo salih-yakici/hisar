@@ -1,0 +1,38 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+import {
+  applicationsQueryOptions,
+  approveApplication,
+  mcpQueryOptions,
+  opsLogout,
+  opsMeQueryOptions,
+  reactivateTenant,
+  rejectApplication,
+  reviewMcp,
+  suspendTenant,
+  tenantQueryOptions,
+  tenantsQueryOptions,
+} from "./api"
+import type { TenantStatus } from "./types"
+
+export const useOpsMe = () => useQuery(opsMeQueryOptions)
+export const useApplications = () => useQuery(applicationsQueryOptions)
+export const useTenants = (status?: TenantStatus) => useQuery(tenantsQueryOptions(status))
+export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
+export const useMcpPending = () => useQuery(mcpQueryOptions)
+
+/** Çıkış: portal oturumu silinir, Keycloak oturumu da kapanır (id_token_hint ile dönen adrese gidilir). */
+export const useOpsLogout = () =>
+  useMutation({ mutationFn: opsLogout, onSuccess: ({ logout_url }) => window.location.assign(logout_url) })
+
+/** Her operatör işleminden sonra konsolun tüm listeleri tazelenir (başvuru ↔ kurum geçişi). */
+function useOpsMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient()
+  return useMutation({ mutationFn: fn, onSettled: () => queryClient.invalidateQueries({ queryKey: ["ops"] }) })
+}
+
+export const useApprove = () => useOpsMutation(approveApplication)
+export const useReject = () => useOpsMutation(rejectApplication)
+export const useSuspend = () => useOpsMutation(suspendTenant)
+export const useReactivate = () => useOpsMutation(reactivateTenant)
+export const useReviewMcp = () => useOpsMutation(reviewMcp)

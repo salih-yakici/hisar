@@ -51,7 +51,7 @@ async def test_operator_needs_otp_and_sees_applications():
 
         async with httpx.AsyncClient(base_url=PROXY) as client:
             r, secret = await _console_login(client, email, temp, new_password=final)      # ilk giriş: kurulum
-            assert (r.status_code, r.json()["error"]["code"]) == (403, "mfa_required")
+            assert r.headers["location"].endswith("/yonetim/giris?hata=mfa_required")
             r, _ = await _console_login(client, email, final, totp_secret=secret)          # parola + OTP
             assert r.status_code == 302 and r.headers["location"].startswith("http://ops.localhost:8088/yonetim")
             sid = r.cookies["hisar_ops_session"]

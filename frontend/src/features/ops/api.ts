@@ -1,0 +1,57 @@
+import { queryOptions } from "@tanstack/react-query"
+
+import { api } from "@/lib/api-client"
+import type { OpsMcp, OpsMe, OpsTenant, OpsTenantDetail, TenantStatus } from "./types"
+
+/** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
+export const opsKeys = {
+  me: ["ops", "me"] as const,
+  applications: ["ops", "applications"] as const,
+  tenants: (status?: TenantStatus) => ["ops", "tenants", status ?? "all"] as const,
+  tenant: (slug: string) => ["ops", "tenant", slug] as const,
+  mcp: ["ops", "mcp"] as const,
+}
+
+export const opsMeQueryOptions = queryOptions({
+  queryKey: opsKeys.me,
+  queryFn: ({ signal }) => api.get<OpsMe>("/ops/me", { signal }),
+  retry: false,
+  staleTime: 60_000,
+})
+
+export const applicationsQueryOptions = queryOptions({
+  queryKey: opsKeys.applications,
+  queryFn: ({ signal }) => api.get<OpsTenant[]>("/ops/applications", { signal }),
+})
+
+export const tenantsQueryOptions = (status?: TenantStatus) =>
+  queryOptions({
+    queryKey: opsKeys.tenants(status),
+    queryFn: ({ signal }) => api.get<OpsTenant[]>(`/ops/tenants${status ? `?status=${status}` : ""}`, { signal }),
+  })
+
+export const tenantQueryOptions = (slug: string) =>
+  queryOptions({
+    queryKey: opsKeys.tenant(slug),
+    queryFn: ({ signal }) => api.get<OpsTenantDetail>(`/ops/tenants/${encodeURIComponent(slug)}`, { signal }),
+  })
+
+export const mcpQueryOptions = queryOptions({
+  queryKey: opsKeys.mcp,
+  queryFn: ({ signal }) => api.get<OpsMcp[]>("/ops/mcp", { signal }),
+})
+
+const slugPath = (slug: string) => encodeURIComponent(slug)
+export const approveApplication = (slug: string) => api.post<OpsTenant>(`/ops/applications/${slugPath(slug)}/approve`)
+export const rejectApplication = ({ slug, reason }: { slug: string; reason: string }) =>
+  api.post<void>(`/ops/applications/${slugPath(slug)}/reject`, { reason })
+export const suspendTenant = ({ slug, reason }: { slug: string; reason: string }) =>
+  api.post<{ keys_changed: number }>(`/ops/tenants/${slugPath(slug)}/suspend`, { reason })
+export const reactivateTenant = (slug: string) =>
+  api.post<{ keys_changed: number }>(`/ops/tenants/${slugPath(slug)}/reactivate`)
+export const reviewMcp = ({ id, approve, reason }: { id: string; approve: boolean; reason?: string }) =>
+  api.post<void>(`/ops/mcp/${encodeURIComponent(id)}/review`, { approve, reason: reason ?? null })
+export const opsLogout = () => api.post<{ logout_url: string }>("/auth/logout")
+
+/** Keycloak'a tam sayfa (hisar-ops realm'i, her seferinde parola + doğrulama kodu). */
+export const opsLoginUrl = (next = "/yonetim/basvurular") => `/api/auth/login?next=${encodeURIComponent(next)}`

@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router"
 import { CastleIcon, ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { NAV_GROUPS, activeItem } from "@/app/navigation"
+import { NAV_GROUPS, activeItem, type NavGroup } from "@/app/navigation"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import {
@@ -29,14 +29,24 @@ export function AppShell({
   headerEnd,
   tenantName,
   canManage = false,
+  groups = NAV_GROUPS,
+  homeTo = "/",
+  footer,
 }: {
   children: ReactNode
   headerEnd?: ReactNode
   tenantName?: string
   canManage?: boolean
+  /** Operatör konsolu kendi menüsünü verir (ADR-029); varsayılan müşteri portalı */
+  groups?: NavGroup[]
+  homeTo?: "/" | "/yonetim/basvurular"
+  footer?: string
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const active = activeItem(pathname)
+  const active = activeItem(
+    pathname,
+    groups.flatMap((g) => g.items)
+  )
   const { t } = useTranslation()
   return (
     <SidebarProvider>
@@ -49,7 +59,7 @@ export function AppShell({
       <Sidebar collapsible="icon">
         <SidebarHeader className="px-3 pt-4 pb-2">
           <Link
-            to="/"
+            to={homeTo}
             className="flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
@@ -62,7 +72,8 @@ export function AppShell({
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          {NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => canManage || !i.managerOnly) }))
+          {groups
+            .map((g) => ({ ...g, items: g.items.filter((i) => canManage || !i.managerOnly) }))
             .filter((g) => g.items.length)
             .map((group) => (
               <SidebarGroup key={group.label}>
@@ -95,7 +106,7 @@ export function AppShell({
         <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">
             <ShieldCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
-            <span>{t("Verin bu veri merkezinden çıkmaz")}</span>
+            <span>{footer ?? t("Verin bu veri merkezinden çıkmaz")}</span>
           </div>
         </SidebarFooter>
         <SidebarRail />

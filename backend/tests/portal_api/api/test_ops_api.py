@@ -103,9 +103,10 @@ async def test_login_requires_operator_role_and_second_factor(client, parts):
     _, _, idp, _ = parts
     assert (await client.get("/ops/applications")).status_code == 401
     r = await _login(client, idp, _operator(roles=()))                    # müşteri hesabı / rolsüz
-    assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_required")
+    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/yonetim/giris?hata=operator_required")
     r = await _login(client, idp, _operator(amr=("pwd",)))               # OTP'siz (SSO çerezi vb.)
-    assert (r.status_code, r.json()["error"]["code"]) == (403, "mfa_required")
+    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/yonetim/giris?hata=mfa_required")
+    assert "hisar_ops_session" not in r.headers.get("set-cookie", "")
     r = await _login(client, idp, _operator())
     assert r.status_code == 302 and r.headers["location"] == "http://ops.test/yonetim"
     cookie = r.headers["set-cookie"]

@@ -44,3 +44,9 @@ export function formatBytes(v: number | null | undefined): string {
   const n = numberFormat({ maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)
   return `${n}\u00a0${units[unit]}`
 }
+
+/** Kısa sayı (12,3 B): küçük sayılar olduğu gibi; seçili dilde. */
+export const formatCompact = (n: number) =>
+  Math.abs(n) < 10_000
+    ? numberFormat().format(n)
+    : numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(n)

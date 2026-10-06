@@ -8,3 +8,5 @@ yarn.lock
 src/routeTree.gen.ts
 src/lib/api-types.gen.ts
 src/lib/openapi.json
+src/lib/ops-api-types.gen.ts
+src/lib/ops-openapi.json

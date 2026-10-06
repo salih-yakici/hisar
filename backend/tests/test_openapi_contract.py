@@ -6,14 +6,29 @@ tiplerle sessizce derlenmesin.
 import json
 from pathlib import Path
 
-from portal_api.main import create_app
+import pytest
 
-GENERATED = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "openapi.json"
+from scripts.openapi import schema
+
+LIB = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
 
 
-def test_frontend_openapi_snapshot_is_current():
-    current = json.loads(json.dumps(create_app().openapi(), ensure_ascii=False, sort_keys=True))
-    assert GENERATED.exists(), "frontend/src/lib/openapi.json yok: cd frontend && npm run gen:api"
-    assert json.loads(GENERATED.read_text()) == current, (
-        "portal-api sözleşmesi değişmiş ama frontend tipleri eski: cd frontend && npm run gen:api"
+@pytest.mark.parametrize(("app_name", "snapshot"), [("portal", "openapi.json"), ("ops", "ops-openapi.json")])
+def test_frontend_openapi_snapshot_is_current(app_name, snapshot, monkeypatch):
+    from portal_api.config import get_ops_settings
+
+    if app_name == "ops":       # ops-api açılış denetimi sır ister: yalnızca şema için, test sonunda geri alınır
+        for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+            monkeypatch.setenv(name, "openapi")
+        monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+asyncpg://openapi:x@localhost:1/x")
+        monkeypatch.setenv("OPS_REDIS_URL", "redis://openapi@localhost:1/0")
+    get_ops_settings.cache_clear()
+    try:
+        current = json.loads(json.dumps(schema(app_name), ensure_ascii=False, sort_keys=True))
+    finally:
+        get_ops_settings.cache_clear()
+    generated = LIB / snapshot
+    assert generated.exists(), f"frontend/src/lib/{snapshot} yok: cd frontend && npm run gen:api"
+    assert json.loads(generated.read_text()) == current, (
+        f"{app_name} sözleşmesi değişmiş ama frontend tipleri eski: cd frontend && npm run gen:api"
     )

@@ -2,7 +2,9 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
+  Building2Icon,
   FlaskConicalIcon,
+  InboxIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
   LibraryIcon,
@@ -28,6 +30,9 @@ export interface NavItem {
     | "/mcp"
     | "/koruma"
     | "/kullanicilar"
+    | "/yonetim/basvurular"
+    | "/yonetim/kurumlar"
+    | "/yonetim/mcp"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -71,9 +76,21 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
 
+/** Operatör konsolu (ADR-029): yalnızca ops ana makinesinde, ayrı oturum. */
+export const OPS_NAV_GROUPS: NavGroup[] = [
+  {
+    label: k("Operatör"),
+    items: [
+      { to: "/yonetim/basvurular", label: k("Başvurular"), icon: InboxIcon },
+      { to: "/yonetim/kurumlar", label: k("Kurumlar"), icon: Building2Icon },
+      { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
+    ],
+  },
+]
+
 /** Etkin öğe: en uzun eşleşen yol kazanır (Katalog, Asistanlar'ı etkin göstermez). */
-export function activeItem(pathname: string): NavItem | undefined {
-  const matches = NAV_ITEMS.filter((i) =>
+export function activeItem(pathname: string, items: NavItem[] = NAV_ITEMS): NavItem | undefined {
+  const matches = items.filter((i) =>
     i.exact ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + "/")
   )
   return matches.sort((a, b) => b.to.length - a.to.length)[0]

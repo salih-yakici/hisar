@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as BaslangicRouteImport } from './routes/baslangic'
 import { Route as HosGeldinRouteImport } from './routes/hos-geldin'
+import { Route as YonetimRouteImport } from './routes/yonetim'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
@@ -19,12 +20,18 @@ import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
+import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
+import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
+import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
+import { Route as YonetimGirisRouteImport } from './routes/yonetim_.giris'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
 import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
 import { Route as AppAsistanlarYeniRouteImport } from './routes/_app/asistanlar/yeni'
 import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
+import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
+import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -38,6 +45,11 @@ const BaslangicRoute = BaslangicRouteImport.update({
 const HosGeldinRoute = HosGeldinRouteImport.update({
   id: '/hos-geldin',
   path: '/hos-geldin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YonetimRoute = YonetimRouteImport.update({
+  id: '/yonetim',
+  path: '/yonetim',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -75,6 +87,26 @@ const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
   path: '/playground',
   getParentRoute: () => AppRoute,
 } as any)
+const YonetimIndexRoute = YonetimIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimBasvurularRoute = YonetimBasvurularRouteImport.update({
+  id: '/basvurular',
+  path: '/basvurular',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimMcpRoute = YonetimMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimGirisRoute = YonetimGirisRouteImport.update({
+  id: '/yonetim_/giris',
+  path: '/yonetim/giris',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAsistanlarIndexRoute = AppAsistanlarIndexRouteImport.update({
   id: '/asistanlar/',
   path: '/asistanlar/',
@@ -107,23 +139,40 @@ const AppKoleksiyonlarCollectionIdRoute =
     path: '/koleksiyonlar/$collectionId',
     getParentRoute: () => AppRoute,
   } as any)
+const YonetimKurumlarIndexRoute = YonetimKurumlarIndexRouteImport.update({
+  id: '/kurumlar/',
+  path: '/kurumlar/',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimKurumlarSlugRoute = YonetimKurumlarSlugRouteImport.update({
+  id: '/kurumlar/$slug',
+  path: '/kurumlar/$slug',
+  getParentRoute: () => YonetimRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/baslangic': typeof BaslangicRoute
   '/hos-geldin': typeof HosGeldinRoute
+  '/yonetim': typeof YonetimRouteWithChildren
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim/giris': typeof YonetimGirisRoute
+  '/yonetim/': typeof YonetimIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
+  '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
 }
 export interface FileRoutesByTo {
   '/baslangic': typeof BaslangicRoute
@@ -134,32 +183,45 @@ export interface FileRoutesByTo {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim/giris': typeof YonetimGirisRoute
   '/': typeof AppIndexRoute
+  '/yonetim': typeof YonetimIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
+  '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/baslangic': typeof BaslangicRoute
   '/hos-geldin': typeof HosGeldinRoute
+  '/yonetim': typeof YonetimRouteWithChildren
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/analitik': typeof AppAnalitikRoute
   '/_app/koruma': typeof AppKorumaRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
+  '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim_/giris': typeof YonetimGirisRoute
   '/_app/': typeof AppIndexRoute
+  '/yonetim/': typeof YonetimIndexRoute
   '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/_app/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
+  '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -167,18 +229,25 @@ export interface FileRouteTypes {
     | '/'
     | '/baslangic'
     | '/hos-geldin'
+    | '/yonetim'
     | '/anahtarlar'
     | '/analitik'
     | '/koruma'
     | '/kullanicilar'
     | '/mcp'
     | '/playground'
+    | '/yonetim/basvurular'
+    | '/yonetim/mcp'
+    | '/yonetim/giris'
+    | '/yonetim/'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
+    | '/yonetim/kurumlar/$slug'
     | '/asistanlar/'
     | '/koleksiyonlar/'
+    | '/yonetim/kurumlar/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/baslangic'
@@ -189,37 +258,52 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/mcp'
     | '/playground'
+    | '/yonetim/basvurular'
+    | '/yonetim/mcp'
+    | '/yonetim/giris'
     | '/'
+    | '/yonetim'
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
+    | '/yonetim/kurumlar/$slug'
     | '/asistanlar'
     | '/koleksiyonlar'
+    | '/yonetim/kurumlar'
   id:
     | '__root__'
     | '/_app'
     | '/baslangic'
     | '/hos-geldin'
+    | '/yonetim'
     | '/_app/anahtarlar'
     | '/_app/analitik'
     | '/_app/koruma'
     | '/_app/kullanicilar'
     | '/_app/mcp'
     | '/_app/playground'
+    | '/yonetim/basvurular'
+    | '/yonetim/mcp'
+    | '/yonetim_/giris'
     | '/_app/'
+    | '/yonetim/'
     | '/_app/asistanlar/$assistantId'
     | '/_app/asistanlar/katalog'
     | '/_app/asistanlar/yeni'
     | '/_app/koleksiyonlar/$collectionId'
+    | '/yonetim/kurumlar/$slug'
     | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
+    | '/yonetim/kurumlar/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   BaslangicRoute: typeof BaslangicRoute
   HosGeldinRoute: typeof HosGeldinRoute
+  YonetimRoute: typeof YonetimRouteWithChildren
+  YonetimGirisRoute: typeof YonetimGirisRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -243,6 +327,13 @@ declare module '@tanstack/react-router' {
       path: '/hos-geldin'
       fullPath: '/hos-geldin'
       preLoaderRoute: typeof HosGeldinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/yonetim': {
+      id: '/yonetim'
+      path: '/yonetim'
+      fullPath: '/yonetim'
+      preLoaderRoute: typeof YonetimRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -294,6 +385,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlaygroundRouteImport
       parentRoute: typeof AppRoute
     }
+    '/yonetim/': {
+      id: '/yonetim/'
+      path: '/'
+      fullPath: '/yonetim/'
+      preLoaderRoute: typeof YonetimIndexRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/basvurular': {
+      id: '/yonetim/basvurular'
+      path: '/basvurular'
+      fullPath: '/yonetim/basvurular'
+      preLoaderRoute: typeof YonetimBasvurularRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/mcp': {
+      id: '/yonetim/mcp'
+      path: '/mcp'
+      fullPath: '/yonetim/mcp'
+      preLoaderRoute: typeof YonetimMcpRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim_/giris': {
+      id: '/yonetim_/giris'
+      path: '/yonetim/giris'
+      fullPath: '/yonetim/giris'
+      preLoaderRoute: typeof YonetimGirisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/asistanlar/': {
       id: '/_app/asistanlar/'
       path: '/asistanlar'
@@ -336,6 +455,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKoleksiyonlarCollectionIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/yonetim/kurumlar/': {
+      id: '/yonetim/kurumlar/'
+      path: '/kurumlar'
+      fullPath: '/yonetim/kurumlar/'
+      preLoaderRoute: typeof YonetimKurumlarIndexRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/kurumlar/$slug': {
+      id: '/yonetim/kurumlar/$slug'
+      path: '/kurumlar/$slug'
+      fullPath: '/yonetim/kurumlar/$slug'
+      preLoaderRoute: typeof YonetimKurumlarSlugRouteImport
+      parentRoute: typeof YonetimRoute
+    }
   }
 }
 
@@ -373,10 +506,31 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface YonetimRouteChildren {
+  YonetimBasvurularRoute: typeof YonetimBasvurularRoute
+  YonetimMcpRoute: typeof YonetimMcpRoute
+  YonetimIndexRoute: typeof YonetimIndexRoute
+  YonetimKurumlarSlugRoute: typeof YonetimKurumlarSlugRoute
+  YonetimKurumlarIndexRoute: typeof YonetimKurumlarIndexRoute
+}
+
+const YonetimRouteChildren: YonetimRouteChildren = {
+  YonetimBasvurularRoute: YonetimBasvurularRoute,
+  YonetimMcpRoute: YonetimMcpRoute,
+  YonetimIndexRoute: YonetimIndexRoute,
+  YonetimKurumlarSlugRoute: YonetimKurumlarSlugRoute,
+  YonetimKurumlarIndexRoute: YonetimKurumlarIndexRoute,
+}
+
+const YonetimRouteWithChildren =
+  YonetimRoute._addFileChildren(YonetimRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   BaslangicRoute: BaslangicRoute,
   HosGeldinRoute: HosGeldinRoute,
+  YonetimRoute: YonetimRouteWithChildren,
+  YonetimGirisRoute: YonetimGirisRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

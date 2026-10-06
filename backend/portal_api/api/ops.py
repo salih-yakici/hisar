@@ -2,6 +2,7 @@
 müşteri portal-api'sinde bu yollar yoktur. Her değişiklik denetim kaydında `ops:<e-posta>` ile görünür."""
 from datetime import date
 from typing import Literal
+from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -60,10 +61,17 @@ async def login(request: Request, next: str | None = None, auth: OpsAuthService 
 @auth_router.get("/callback")
 async def callback(request: Request, code: str | None = None, state: str | None = None,
                    auth: OpsAuthService = Depends(get_ops_auth_service)):
-    if not code or not state:
-        raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
-    sid, next_path = await auth.complete_login(code, state, request.cookies.get(OPS_LOGIN_COOKIE), client_ip(request))
     s = get_ops_settings()
+    try:
+        if not code or not state:
+            raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
+        sid, next_path = await auth.complete_login(code, state, request.cookies.get(OPS_LOGIN_COOKIE),
+                                                   client_ip(request))
+    except AppError as exc:
+        # Tarayıcı Keycloak'tan buraya döner: ham JSON yerine konsolun giriş sayfası, nedeniyle (rol yok, OTP yok)
+        response = RedirectResponse(f"{s.ops_url}/yonetim/giris?{urlencode({'hata': exc.code})}", 302)
+        response.delete_cookie(OPS_LOGIN_COOKIE, path="/api/auth/callback")
+        return response
     response = RedirectResponse(f"{s.ops_url}{next_path}", 302)
     response.set_cookie(OPS_SESSION_COOKIE, sid, max_age=s.ops_session_max_s, httponly=True,
                         samesite="strict", secure=s.session_cookie_secure, path="/")

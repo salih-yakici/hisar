@@ -13,6 +13,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invalid_login_state: k("Giriş tamamlanamadı. Giriş sayfasından yeniden başla."),
   identity_unavailable: k("Kimlik servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
   email_not_verified: k("Önce e-posta adresini doğrula; gelen kutundaki bağlantıya tıkla."),
+  // operatör konsolu (ADR-029)
+  operator_required: k("Bu hesap operatör değil. Operatör hesabıyla giriş yap ya da platform yöneticisine başvur."),
+  mfa_required: k("İki aşamalı doğrulama gerekli. Yeniden giriş yap; bu kez doğrulama kodun sorulacak."),
+  tenant_not_found: k("Kurum bulunamadı. Listeyi yenile; kısa ad değişmiş olabilir."),
+  provisioning_in_progress: k("Başka bir onay işlemi sürüyor. Birkaç saniye sonra tekrar dene."),
+  invalid_tenant_status: k("Kurumun durumu bu arada değişmiş. Listeyi yenileyip tekrar bak."),
   // kiracı ve yetki
   no_tenant: k("Hesabın henüz bir kuruma bağlı değil. Başvuru yapabilir ya da davet bekleyebilirsin."),
   tenant_not_active: k("Kurum hesabı şu an etkin değil. Yöneticinle ya da destekle iletişime geç."),

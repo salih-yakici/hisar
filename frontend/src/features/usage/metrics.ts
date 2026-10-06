@@ -1,11 +1,8 @@
 /** Kullanım sayılarının biçimi ve dönem karşılaştırması (saf, testli). Biçim seçili dilde. */
-import { numberFormat } from "@/lib/format"
+import { formatCompact } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 
-export const formatCompact = (n: number) =>
-  Math.abs(n) < 10_000
-    ? numberFormat().format(n)
-    : numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(n)
+export { formatCompact }
 
 /** Önceki döneme göre değişim yüzdesi; önceki 0 ise null (sonsuz artış yerine "yeni"). */
 export function percentChange(current: number, previous: number): number | null {
