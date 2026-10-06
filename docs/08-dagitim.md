@@ -316,7 +316,9 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `GpuSaturated` | GPU kullanımı > %95 | 15 dk | uyarı (darboğaz) |
 | `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
-| `KeycloakAdminEventOutsideFlow` | Aşağıdaki yönetim olayları (Z11/Y9) | anında | kritik |
+| `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3) | anında | kritik |
+| `KeycloakMasterAdminActivity` | Önyükleme yöneticisinden (master realm) diğer her yönetim işlemi — operatör hesabı açma dahil; portalın akış istisnaları yalnızca `hisar` realm'indeki servis hesaplarına tanınır | 10 dk | uyarı |
+| `KeycloakUserUpdateBurst` | Portal servis hesabıyla 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
 Grafana ve operatör konsolu erişimi: `hisar-ops` realm'inde `platform-operator` rolü (`make kc-operator
 email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi + TOTP kurulumu). Var olan kurulumda müşteri

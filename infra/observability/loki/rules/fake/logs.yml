@@ -19,22 +19,60 @@ groups:
           summary: "5 dakikada {{ $value }} başarısız giriş"
           description: "Parola deneme saldırısı olabilir. ipAddress alanına göre grupla; portal giriş hız sınırı (docs/11) çalışıyor mu?"
 
-      # security Z11/Y9 (docs/08 › Keycloak yönetim olayları): kimlik altyapısında yapı değişikliği.
-      # Beklenen değişiklik (ör. operatörün istemci eklemesi) de alarm üretir — bilinçli: operatör onaylar.
-      # Onay akışının (ORGANIZATION, ORGANIZATION_MEMBERSHIP) ve davet akışının olayları (USER CREATE,
-      # execute-actions-email, doğrulanmamış hesabın kimlik bilgisi silme, oturum kapatma) hariç; kimlik bilgisi silmenin kimden geldiği ayrılamıyor (Y3, 1.9 FGAP).
+      # security Z11/Y9 + 3. tur Y3 (docs/08 › Keycloak yönetim olayları). `realm` = işlemi yapan yöneticinin oturum
+      # realm'i: "master" önyükleme yöneticisi (kcadm, make kc-*), "hisar" portalın servis hesapları.
+      # 1) Yapı değişikliği — kim yaparsa yapsın. Beklenen değişiklik (operatörün istemci eklemesi) de alarm üretir:
+      #    bilinçli, operatör onaylar. GROUP_MEMBERSHIP, CLIENT_INITIAL_ACCESS_MODEL (anonim istemci kaydı),
+      #    USER_LOGIN_FAILURE (kaba kuvvet kilidini kaldırma), impersonation ve parola sıfırlama dahil (3. tur Y3).
       - alert: KeycloakAdminEventOutsideFlow
         expr: |
           sum by (op, rtype, rpath) (count_over_time(
             {service="keycloak"} |= "operationType="
             | json
             | line_format "{{.message}}"
-            | regexp `operationType="(?P<op>[A-Z_]+)".*resourceType="(?P<rtype>[A-Z_]+)", resourcePath="(?P<rpath>[^"]*)"`
-            | rtype=~"REALM|CLIENT|CLIENT_SCOPE|CLIENT_SCOPE_MAPPING|PROTOCOL_MAPPER|IDENTITY_PROVIDER|IDENTITY_PROVIDER_MAPPER|AUTH_FLOW|AUTH_EXECUTION|AUTH_EXECUTION_FLOW|AUTHENTICATOR_CONFIG|REQUIRED_ACTION|COMPONENT|REALM_ROLE|CLIENT_ROLE|REALM_ROLE_MAPPING|CLIENT_ROLE_MAPPING"
-              or rpath=~".*/reset-password"
+            | regexp `operationType="(?P<op>[A-Z_]+)", realmId="[^"]*", realmName="(?P<realm>[^"]*)".*resourceType="(?P<rtype>[A-Z_]+)", resourcePath="(?P<rpath>[^"]*)"`
+            | rtype=~"REALM|CLIENT|CLIENT_SCOPE|CLIENT_SCOPE_MAPPING|PROTOCOL_MAPPER|IDENTITY_PROVIDER|IDENTITY_PROVIDER_MAPPER|AUTH_FLOW|AUTH_EXECUTION|AUTH_EXECUTION_FLOW|AUTHENTICATOR_CONFIG|REQUIRED_ACTION|COMPONENT|REALM_ROLE|CLIENT_ROLE|REALM_ROLE_MAPPING|CLIENT_ROLE_MAPPING|GROUP_MEMBERSHIP|CLIENT_INITIAL_ACCESS_MODEL|USER_LOGIN_FAILURE"
+              or rpath=~".*/reset-password|.*/impersonation"
               or (op="DELETE" and rtype="USER")
             [5m])) > 0
         labels: {severity: critical, service: keycloak}
         annotations:
           summary: "Keycloak yönetim olayı: {{ $labels.op }} {{ $labels.rtype }}"
           description: "Kaynak: {{ $labels.rpath }}. Beklenen bir operatör işlemi değilse kimlik altyapısı ele geçirilmiş olabilir (docs/08 › Keycloak yönetim olayları)."
+
+      # 2) Önyükleme yöneticisi (master realm) kullanıldı: operatör hesabı açma, realm bakımı — sunucuda nadir ve
+      #    kayıtlı olmalı. Portalın akış istisnaları (USER CREATE, e-posta eylemi, hesap sıfırlama) yalnızca "hisar"
+      #    realm'indeki servis hesaplarına tanınır; hisar-ops (operatör) realm'indeki her değişiklik buradan görünür.
+      #    1. kuralın yakaladıkları hariç (çift alarm yok).
+      - alert: KeycloakMasterAdminActivity
+        expr: |
+          sum by (op, rtype) (count_over_time(
+            {service="keycloak"} |= "operationType="
+            | json
+            | line_format "{{.message}}"
+            | regexp `operationType="(?P<op>[A-Z_]+)", realmId="[^"]*", realmName="(?P<realm>[^"]*)".*resourceType="(?P<rtype>[A-Z_]+)", resourcePath="(?P<rpath>[^"]*)"`
+            | realm="master"
+            | rtype!~"REALM|CLIENT|CLIENT_SCOPE|CLIENT_SCOPE_MAPPING|PROTOCOL_MAPPER|IDENTITY_PROVIDER|IDENTITY_PROVIDER_MAPPER|AUTH_FLOW|AUTH_EXECUTION|AUTH_EXECUTION_FLOW|AUTHENTICATOR_CONFIG|REQUIRED_ACTION|COMPONENT|REALM_ROLE|CLIENT_ROLE|REALM_ROLE_MAPPING|CLIENT_ROLE_MAPPING|GROUP_MEMBERSHIP|CLIENT_INITIAL_ACCESS_MODEL|USER_LOGIN_FAILURE"
+            | rpath!~".*/reset-password|.*/impersonation"
+            | op!="DELETE" or rtype!="USER"
+            [10m])) > 0
+        labels: {severity: warning, service: keycloak}
+        annotations:
+          summary: "Keycloak önyükleme yöneticisi: {{ $labels.op }} {{ $labels.rtype }}"
+          description: "master realm'den yönetim işlemi (kcadm / make kc-*). Planlı bir operatör işlemi değilse bootstrap yönetici parolası sızmış olabilir; Keycloak yönetim olaylarına bak."
+
+      # 3) Portal servis hesabıyla kullanıcı güncelleme patlaması: meşru UPDATE yalnızca doğrulanmamış hesabı
+      #    sıfırlarken (davet). Çok sayıda = servis hesabı kötüye kullanımı (e-posta değiştirip parola sıfırlatma).
+      - alert: KeycloakUserUpdateBurst
+        expr: |
+          sum(count_over_time(
+            {service="keycloak"} |= "operationType="
+            | json
+            | line_format "{{.message}}"
+            | regexp `operationType="(?P<op>[A-Z_]+)", realmId="[^"]*", realmName="(?P<realm>[^"]*)".*resourceType="(?P<rtype>[A-Z_]+)", resourcePath="(?P<rpath>[^"]*)"`
+            | realm="hisar" | op="UPDATE" | rtype="USER"
+            [10m])) > 5
+        labels: {severity: warning, service: keycloak}
+        annotations:
+          summary: "10 dakikada {{ $value }} kullanıcı güncellemesi (portal servis hesabı)"
+          description: "Davet akışı bu kadar güncelleme yapmaz. hisar-users istemcisinin sırrı sızmış olabilir; Keycloak yönetim olaylarına bak, gerekirse sırrı döndür."
