@@ -13,20 +13,28 @@ from collections.abc import AsyncIterator
 from fastapi.responses import StreamingResponse
 
 from hisar_core.errors import AppError
-from portal_api.api.schemas import ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut
-from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatProgress
+from portal_api.api.schemas import ChatNotFoundOut, ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut
+from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatStep
 
 log = logging.getLogger("hisar.chat")
+
+
 def chat_out(result) -> ChatOut:
     return ChatOut(
         answer=result.answer,
         sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
                                heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
-        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+        steps=[step_out(s) for s in result.steps],
         usage=ChatUsageOut(prompt_tokens=result.usage.prompt_tokens,
                            completion_tokens=result.usage.completion_tokens) if result.usage else None,
         duration_ms=result.duration_ms,
+        not_found=ChatNotFoundOut(reason=result.not_found.reason, collections=list(result.not_found.collections))
+        if getattr(result, "not_found", None) else None,
     )
+
+
+def step_out(s: ChatStep) -> ChatStepOut:
+    return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error)
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}
@@ -36,7 +44,7 @@ def _encode(event: ChatEvent) -> bytes:
     if isinstance(event, ChatDelta):
         payload = {"type": "delta", "text": event.text}
     elif isinstance(event, ChatProgress):
-        payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok, "arguments": event.step.arguments}
+        payload = {"type": "step", **step_out(event.step).model_dump(mode="json", exclude_none=True)}
     elif isinstance(event, ChatAnswer):
         payload = {"type": "done", **chat_out(event).model_dump(mode="json")}
     else:  # pragma: no cover
@@ -54,6 +62,8 @@ async def sse_response(events: AsyncIterator[ChatEvent]) -> StreamingResponse:
                 yield _encode(event)
         except AppError as exc:
             event = {"type": "error", "code": exc.code, "message": exc.message}
+            if exc.details:
+                event["details"] = exc.details
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode()
         except Exception:
             log.exception("chat.stream_failed")

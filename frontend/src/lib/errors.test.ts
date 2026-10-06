@@ -27,6 +27,14 @@ describe("hata kodu eşlemesi", () => {
     }
   })
 
+  it("koruma engelinde kural adı gösterilir; kelime listesinde kelime değil yalnızca listenin adı (ADR-031)", () => {
+    const blocked = (issue: string) => new ApiError(400, "content_blocked", "r", [{ field: "rule", issue }])
+    expect(errorMessage(blocked("TCKN"))).toContain("TC kimlik numarası")
+    expect(errorMessage(blocked("PROJE_KODU"))).toContain("PROJE_KODU")          // kurumun kendi kalıbının adı
+    expect(errorMessage(blocked("word"))).toContain("gizli ifade listesi")
+    expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(ERROR_MESSAGES.content_blocked)
+  })
+
   it("destek için istek kimliği taşınır", () => {
     expect(errorReference(new ApiError(403, "forbidden", "abc123"))).toBe("abc123")
     expect(errorReference(new Error("x"))).toBeNull()

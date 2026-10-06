@@ -6,6 +6,7 @@ import type { ChatProgress, ChatReply } from "@/lib/chat"
 export function streamChat(path: string, body: unknown, onProgress: (p: ChatProgress) => void): Promise<ChatReply> {
   return apiStream<ChatReply>(path, body, (e: StreamEvent) => {
     if (e.type === "delta") onProgress({ kind: "delta", text: e.text })
-    else if (e.type === "step") onProgress({ kind: "step", step: { tool: e.tool, ok: e.ok, arguments: e.arguments } })
+    else if (e.type === "step")
+      onProgress({ kind: "step", step: { tool: e.tool, ok: e.ok, arguments: e.arguments, error: e.error ?? null } })
   })
 }

@@ -48,7 +48,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(title="Hisar agent-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
-    errors.install(app, "agent-service", settings.metrics_port)
+    errors.install(app, "agent-service", settings.metrics_port, adopt_request_id=True)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)   # Traefik tamponlamadan (akış)
     app.include_router(health.router)
     app.include_router(chat.router)

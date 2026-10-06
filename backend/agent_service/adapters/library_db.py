@@ -50,6 +50,9 @@ _CHUNKS = text("""
 """)
 
 
+_NAMES = text("SELECT name FROM collections WHERE tenant_id = :t AND id = ANY(:ids) ORDER BY name")
+
+
 class DbDocumentLibrary:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -68,6 +71,13 @@ class DbDocumentLibrary:
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = (await s.execute(_GRANTS, {"t": tenant_id, "ids": list(collection_ids)})).all()
         return tuple(r.id for r in rows), tuple(dict.fromkeys(g for r in rows for g in r.allowed_groups))
+
+    async def collection_names(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> tuple[str, ...]:
+        if not collection_ids:
+            return ()
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(_NAMES, {"t": tenant_id, "ids": list(collection_ids)})
+            return tuple(r.name for r in rows)
 
     async def list_documents(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> list[DocumentInfo]:
         if not collection_ids:

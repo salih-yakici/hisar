@@ -412,6 +412,20 @@ class BillingRepository(Protocol):
     async def get(self) -> Billing: ...
 
 
+class AssistantRunRepository(Protocol):
+    """Asistan koşu özetleri (ADR-031): içeriksiz, yalnızca okuma; değerlendirme koşuları hariç."""
+
+    async def per_assistant(self, start: date, end: date) -> list[dict]: ...
+
+    async def errors_by_category(self, start: date, end: date) -> list[dict]: ...
+
+    async def guard_blocks(self, start: date, end: date) -> list[dict]: ...
+
+    async def connections(self, start: date, end: date) -> list[dict]: ...
+
+    async def recent_errors(self, start: date, end: date, limit: int) -> list[dict]: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -427,6 +441,7 @@ class TenantUnitOfWork(Protocol):
     mcp: McpRepository
     evals: EvalRepository
     billing: BillingRepository
+    runs: AssistantRunRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

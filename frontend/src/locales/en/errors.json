@@ -80,5 +80,17 @@
   "İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür.": "The requested response length exceeds the organization limit. Lower max_tokens.",
   "Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla.": "The assistant's collections have no ready documents. Upload documents and connect them to the assistant first.",
   "Soru önerisi üretilemedi. Biraz sonra tekrar dene.": "Couldn't generate question suggestions. Try again in a moment.",
-  "Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş.": "Your organization's monthly budget is used up; it renews on the 1st. Talk to your administrator to raise it."
+  "Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş.": "Your organization's monthly budget is used up; it renews on the 1st. Talk to your administrator to raise it.",
+  "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene.": "The conversation or the documents read exceed the model's limit. Start a new chat or narrow the question and try again.",
+  "Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç.": "The model didn't respond in time. Shorten the question and try again; if it persists, contact support.",
+  "TC kimlik numarası": "Turkish ID number",
+  "vergi kimlik numarası": "tax ID number",
+  "IBAN": "IBAN",
+  "telefon numarası": "phone number",
+  "e-posta adresi": "email address",
+  "kart numarası": "card number",
+  "araç plakası": "license plate",
+  "IP adresi": "IP address",
+  "kurumun gizli ifade listesi": "your organization's secret phrase list",
+  "Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.": "Your message hit your organization's guardrail: {{rule}}. Remove that information and try again."
 }

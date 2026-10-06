@@ -402,6 +402,11 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
 ```
 GET /usage?start=YYYY-MM-DD&end=YYYY-MM-DD   (owner/admin) → {start, end, totals, previous, daily[{day, metrics,
                                               by_model}], by_model[], by_key[], by_assistant[]}
+GET /usage/assistant-health?start&end         (owner/admin) → {start, end, retention_days, assistants[{slug, name,
+                                              runs, answered, not_found, errors, avg_ms, p95_ms, errors_by_category}],
+                                              guard_blocks[{rule, count}], connections[{connection, calls, failed,
+                                              failures_by_reason}], recent_errors[{started_at, assistant_slug,
+                                              assistant_name, error_code, error_category, guard_rule, request_id}]}
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)
 ```
@@ -647,7 +652,17 @@ POST /v1/chat/completions   → OpenAI uyumlu
 | `budget_exceeded` | 429 | Kurum aylık bütçesi ya da anahtar bütçesi doldu (ADR-030); ham LiteLLM mesajı aktarılmaz |
 | `quota_exceeded` | 429 | LiteLLM hız sınırı (429) |
 | `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
-| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor, zaman aşımı veya 5xx |
+| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor veya 5xx |
+| `model_timeout` | 504 | Model zamanında yanıt vermedi (LiteLLM 408/504 ya da bağlantı zaman aşımı; ADR-031) |
+| `context_too_long` | 400 | Konuşma + okunan dokümanlar modelin bağlam sınırını aşıyor (ham metin aktarılmaz; ADR-031) |
+
+`content_blocked` hatası kural etiketini `details: [{field: "rule", issue: "TCKN"}]` ile taşır (katalog etiketi
+ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Hata gövdesindeki
+`request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
+geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
+Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
+`failed`; bağlı sistemin ham hatası aktarılmaz) ve dayanak bulunamadığında `metadata.not_found = {reason:
+no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet anahtarında).
 
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı
 tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda

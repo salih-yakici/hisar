@@ -7,7 +7,8 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import REQUEST_ID_HEADER, AppError
+from hisar_core.log import request_id_var
 from portal_api.domain.chat import (
     ChatAnswer,
     ChatDelta,
@@ -17,6 +18,7 @@ from portal_api.domain.chat import (
     ChatSource,
     ChatStep,
     ChatUsage,
+    NotFound,
 )
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
@@ -32,7 +34,7 @@ class AgentServiceClient:
         try:
             r = await self._http.post(
                 f"{self._url}/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
+                headers=_headers(api_key),
                 json=body,
                 timeout=self._timeout,
             )
@@ -47,6 +49,7 @@ class AgentServiceClient:
                                      s.get("page_from")) for s in meta.get("sources", [])),
             steps=_steps(meta),
             usage=_usage(body.get("usage")),
+            not_found=_not_found(meta),
         )
 
 
@@ -57,7 +60,7 @@ class AgentServiceClient:
         body = _body(assistant, messages, metadata, system, temperature) | {
             "stream": True, "stream_options": {"include_usage": True}}
         request = self._http.build_request("POST", f"{self._url}/v1/chat/completions", json=body, timeout=self._timeout,
-                                           headers={"Authorization": f"Bearer {api_key}"})
+                                           headers=_headers(api_key))
         try:
             r = await self._http.send(request, stream=True)
         except httpx.HTTPError as exc:
@@ -82,10 +85,8 @@ class AgentServiceClient:
                         continue
                     if chunk.get("error"):
                         err = chunk["error"] if isinstance(chunk["error"], dict) else {}
-                        code = str(err.get("code", ""))
-                        if code == "content_blocked":
-                            raise AppError("content_blocked", 400, str(err.get("message") or "")[:200])
-                        raise AppError(*_UNAVAILABLE, f"Akış kesildi ({code})")
+                        raise _mapped(str(err.get("code", "")), str(err.get("message") or ""), err.get("details"),
+                                      fallback=f"Akış kesildi ({err.get('code', '')})")
                     if isinstance(chunk.get("hisar"), dict) and chunk["hisar"].get("type") == "step":
                         h = chunk["hisar"]
                         yield ChatProgress(_step(h, str(h.get("tool", ""))))
@@ -105,7 +106,8 @@ class AgentServiceClient:
             sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
                                      s.get("page_from")) for s in meta.get("sources", [])),
             steps=_steps(meta),
-            usage=usage)
+            usage=usage,
+            not_found=_not_found(meta))
 
 
 def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str | None,
@@ -118,19 +120,53 @@ def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str |
     return body
 
 
+def _headers(api_key: str) -> dict[str, str]:
+    """Kullanıcının gördüğü istek kimliği agent-service'e geçer: iki servisin logu ve koşu özeti aynı referansı
+    taşır (ADR-031)."""
+    headers = {"Authorization": f"Bearer {api_key}"}
+    if rid := request_id_var.get():
+        headers[REQUEST_ID_HEADER] = rid
+    return headers
+
+
+# Müşterinin bir şey yapabileceği hatalar kendi koduyla geçer (ADR-031); gerisi "asistan yanıt vermiyor"
+_PASS = {
+    "budget_exceeded": (429, "Kurumun aylık bütçesi doldu"),
+    "content_blocked": (400, "İleti kurumun koruma kuralına takıldı"),
+    "context_too_long": (400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor"),
+    "model_timeout": (504, "Model zamanında yanıt vermedi"),
+    "internal_error": (502, "Asistan servisinde beklenmeyen hata"),
+}
+
+
+def _mapped(code: str, message: str, details: object, fallback: str) -> AppError:
+    if code in ("agent_busy", "quota_exceeded", "rate_limited"):
+        return AppError("agent_busy" if code == "agent_busy" else "rate_limited", 429,
+                        "Asistan şu an meşgul; biraz sonra tekrar dene")
+    if code in _PASS:
+        status, default = _PASS[code]
+        rule = [{"field": "rule", "issue": str(d["issue"])} for d in details or []
+                if isinstance(d, dict) and d.get("field") == "rule"
+                and isinstance(d.get("issue"), str) and d["issue"].isalnum() and len(d["issue"]) <= 24] \
+            if code == "content_blocked" and isinstance(details, list) else []
+        # Koruma mesajı bizim (ADR-019): ham LiteLLM metni değil; diğerlerinde sabit metin
+        text = (message[:200] or default) if code == "content_blocked" else default
+        return AppError(code, status, text, rule[:1])
+    return AppError(*_UNAVAILABLE, fallback)
+
+
 def _raise_for(r: httpx.Response) -> None:
     code = _error_code(r)
     if r.status_code == 401:
         raise AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
-    if code == "budget_exceeded":        # kurumun aylık bütçesi (ADR-030)
-        raise AppError("budget_exceeded", 429, "Kurumun aylık bütçesi doldu")
-    if code in ("agent_busy", "quota_exceeded", "rate_limited"):
-        raise AppError("agent_busy" if code == "agent_busy" else "rate_limited", 429,
-                       "Asistan şu an meşgul; biraz sonra tekrar dene")
-    if code == "content_blocked":       # koruma kuralı (ADR-019): mesaj bizim, ham LiteLLM değil
-        raise AppError("content_blocked", 400, _error_message(r) or "İleti kurumun koruma kuralına takıldı")
     if r.status_code >= 400:
-        raise AppError(*_UNAVAILABLE, f"Asistan servisi HTTP {r.status_code} ({code})")
+        try:
+            err = r.json().get("error") or {}
+        except ValueError:
+            err = {}
+        raise _mapped(code, str(err.get("message") or "") if isinstance(err, dict) else "",
+                      err.get("details") if isinstance(err, dict) else None,
+                      fallback=f"Asistan servisi HTTP {r.status_code} ({code})")
 
 
 def _usage(raw: object) -> ChatUsage | None:
@@ -142,12 +178,6 @@ def _usage(raw: object) -> ChatUsage | None:
         return None
 
 
-def _error_message(r: httpx.Response) -> str:
-    try:
-        return str(r.json().get("error", {}).get("message", ""))[:200]
-    except ValueError:
-        return ""
-
 
 def _error_code(r: httpx.Response) -> str:
     try:
@@ -157,7 +187,17 @@ def _error_code(r: httpx.Response) -> str:
 
 
 def _step(d: dict, tool: str) -> ChatStep:
-    return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")))
+    error = d.get("error")
+    return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")),
+                    error if error in ("unreachable", "tool_error", "timeout", "failed") else None)
+
+
+def _not_found(meta: dict) -> NotFound | None:
+    raw = meta.get("not_found")
+    if not isinstance(raw, dict) or raw.get("reason") not in ("no_match", "no_collections"):
+        return None
+    names = raw.get("collections") if isinstance(raw.get("collections"), list) else []
+    return NotFound(raw["reason"], tuple(str(n)[:120] for n in names[:20]))
 
 
 def _steps(meta: dict) -> tuple[ChatStep, ...]:

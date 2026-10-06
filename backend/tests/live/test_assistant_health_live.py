@@ -1,0 +1,51 @@
+"""Canlı (ADR-031): agent-service gerçek LiteLLM + Postgres ile koşu özeti yazar — gelen referans kodunu korur,
+içerik tutmaz; portalın sağlık sorgusu kendi kurumunun satırını görür. `make test-live`."""
+import json
+import uuid
+from datetime import date
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from agent_service.main import create_app
+from hisar_core.db import make_engine, tenant_session
+from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+
+from .db_helpers import owner_exec
+from .test_agent_spend_live import tenant_key  # noqa: F401 — fixture
+
+pytestmark = pytest.mark.live
+QUESTION = "Yıllık izin kaç gün gizli-soru-izi?"
+
+
+async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_key):  # noqa: F811
+    key, tenant_id, _ = tenant_key
+    rid = uuid.uuid4().hex
+    app = create_app()
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent", timeout=120) as agent,
+    ):
+        r = await agent.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}", "x-request-id": rid},
+                             json={"model": "assistant:dokuman-asistani",
+                                   "messages": [{"role": "user", "content": QUESTION}]})
+        assert r.status_code == 200, r.text
+        assert r.headers["x-request-id"] == rid
+        assert r.json()["metadata"]["not_found"] == {"reason": "no_collections", "collections": []}
+
+    tid = uuid.UUID(tenant_id)
+    rows = await owner_exec(tid, "SELECT * FROM assistant_runs WHERE tenant_id = :t")
+    assert len(rows) == 1
+    row = rows[0]._mapping
+    assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
+        "dokuman-asistani", "not_found", "api", rid)
+    assert "gizli-soru-izi" not in json.dumps({k: str(v) for k, v in row.items()})            # içerik yok
+
+    engine = make_engine()
+    try:
+        async with tenant_session(async_sessionmaker(engine), tid) as s:
+            (stats,) = await PgAssistantRunRepository(s, tid).per_assistant(date.today(), date.today())
+        assert (stats["runs"], stats["not_found"]) == (1, 1)
+    finally:
+        await engine.dispose()

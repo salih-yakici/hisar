@@ -153,6 +153,12 @@ class ChatStepOut(BaseModel):
     tool: str
     arguments: dict
     ok: bool
+    error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed (içerik yok)
+
+
+class ChatNotFoundOut(BaseModel):
+    reason: str                       # no_match | no_collections
+    collections: list[str]            # aranan koleksiyonlar (kullanıcının zaten erişebildikleri)
 
 
 class ChatUsageOut(BaseModel):
@@ -166,6 +172,7 @@ class ChatOut(BaseModel):
     steps: list[ChatStepOut]
     usage: ChatUsageOut | None = None
     duration_ms: int = 0
+    not_found: ChatNotFoundOut | None = None
 
 
 class DocumentOut(BaseModel):
@@ -659,3 +666,49 @@ class OpsPriceIn(BaseModel):
     price_in: float = Field(ge=0, le=1_000_000)
     price_out: float = Field(ge=0, le=1_000_000)
     reason: str = Field(min_length=3, max_length=300)
+
+
+# --- asistan sağlığı (ADR-031) --------------------------------------------------------------------------
+
+class AssistantHealthOut(BaseModel):
+    slug: str
+    name: str
+    runs: int
+    answered: int
+    not_found: int                    # dayanak bulunamadı ("bulamadım" cevabı) — hata değil, doküman eksiği
+    errors: int
+    avg_ms: int
+    p95_ms: int                       # en yavaş %5'in sınırı
+    errors_by_category: dict[str, int]   # limit | guard | context | timeout | model | search | internal
+
+
+class GuardBlocksOut(BaseModel):
+    rule: str                         # TCKN, IBAN… ya da "word" (kelime listesi; kelime asla)
+    count: int
+
+
+class ConnectionHealthOut(BaseModel):
+    connection: str
+    calls: int
+    failed: int
+    failures_by_reason: dict[str, int]   # unreachable | tool_error | timeout
+
+
+class RecentErrorOut(BaseModel):
+    started_at: datetime
+    assistant_slug: str
+    assistant_name: str
+    error_code: str
+    error_category: str
+    guard_rule: str | None
+    request_id: str | None            # destek referansı (kullanıcının gördüğü istek kimliği)
+
+
+class AssistantHealthReportOut(BaseModel):
+    start: date
+    end: date
+    retention_days: int
+    assistants: list[AssistantHealthOut]
+    guard_blocks: list[GuardBlocksOut]
+    connections: list[ConnectionHealthOut]
+    recent_errors: list[RecentErrorOut]

@@ -1,5 +1,6 @@
 """Ortak hata biçimi: {"error": {"code", "message", "request_id"}} (docs/03) + istek logu (ADR-016)."""
 import logging
+import re
 import time
 import uuid
 
@@ -21,23 +22,39 @@ def bind_tenant(request: Request, tenant_id: object) -> None:
     tenant_id_var.set(str(tenant_id))
 
 
+_REQUEST_ID = re.compile(r"[0-9a-f]{32}")
+
+
 class AppError(Exception):
-    def __init__(self, code: str, status: int, message: str = "") -> None:
+    """`details`: istemcinin gösterebileceği yapılandırılmış ek bilgi ({field, issue}), ör. koruma kuralının
+    etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz."""
+
+    def __init__(self, code: str, status: int, message: str = "",
+                 details: list[dict[str, str]] | None = None) -> None:
         super().__init__(code)
         self.code, self.status, self.message = code, status, message or code
+        self.details = details or []
 
 
-def _body(code: str, message: str, request_id: str) -> dict:
-    return {"error": {"code": code, "message": message, "request_id": request_id}}
+def _body(code: str, message: str, request_id: str, details: list[dict[str, str]] | None = None) -> dict:
+    body: dict = {"error": {"code": code, "message": message, "request_id": request_id}}
+    if details:
+        body["error"]["details"] = details
+    return body
 
 
-def install(app: FastAPI, service: str, metrics_port: int | None = None) -> None:
-    """İstek kimliği + istek logu + metrik ara katmanı ve hata işleyicileri."""
+def install(app: FastAPI, service: str, metrics_port: int | None = None, adopt_request_id: bool = False) -> None:
+    """İstek kimliği + istek logu + metrik ara katmanı ve hata işleyicileri.
+
+    `adopt_request_id`: gelen `x-request-id` (32 küçük onaltılık) korunur — portal-api'nin kimliği agent-service'e
+    geçer, kullanıcının gördüğü referans koduyla iki servisin logu ve koşu kaydı aynı kimliği taşır. Biçim dışı
+    değer yok sayılır (log enjeksiyonu yok); yalnızca kendi kimliğini taşıması, istemciye bir yetki vermez."""
     metrics.install(app, metrics_port)
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
-        rid = uuid.uuid4().hex
+        incoming = request.headers.get(REQUEST_ID_HEADER, "") if adopt_request_id else ""
+        rid = incoming if _REQUEST_ID.fullmatch(incoming) else uuid.uuid4().hex
         request.state.request_id = rid
         request_id_var.set(rid)
         started = time.perf_counter()
@@ -72,7 +89,7 @@ def install(app: FastAPI, service: str, metrics_port: int | None = None) -> None
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
         rid = getattr(request.state, "request_id", "")
         request.state.error_code = exc.code   # istek logunda: alarm kuralları koda göre süzer
-        return JSONResponse(_body(exc.code, exc.message, rid), status_code=exc.status)
+        return JSONResponse(_body(exc.code, exc.message, rid, exc.details), status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

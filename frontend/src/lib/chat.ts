@@ -14,6 +14,14 @@ export interface ChatStepRef {
   tool: string
   arguments: Record<string, unknown>
   ok: boolean
+  /** Başarısızsa nedeni (ADR-031): unreachable | tool_error | timeout | failed — içerik yok */
+  error?: string | null
+}
+
+/** Dayanak bulunamadı: aranan koleksiyonlar (kullanıcının zaten erişebildikleri). */
+export interface ChatNotFound {
+  reason: "no_match" | "no_collections" | string
+  collections: string[]
 }
 
 export interface ChatReply {
@@ -23,6 +31,7 @@ export interface ChatReply {
   /** Model token kullanımı ve uçtan uca süre (playground'da gösterilir) */
   usage?: { prompt_tokens: number; completion_tokens: number } | null
   duration_ms?: number
+  not_found?: ChatNotFound | null
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

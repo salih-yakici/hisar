@@ -1134,3 +1134,38 @@ açılışta, her fiyat değişikliğinde ve `make models-sync` ile eşitler; ya
 anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İleri tarihli fiyat yok — gerekirse
 `effective_from` sütunu eklenir. Sınır: LiteLLM veritabanı kaybolursa modeller ops-api açılışında geri yazılır.
 
+## ADR-031 — Asistan sağlığı: içeriksiz koşu özeti, kategorili hata, referans kodu
+
+**Sorun.** Kurum yöneticisi "asistan yavaş", "cevap vermiyor", "hep bulamadım diyor" şikâyetlerini sayıya
+çeviremiyordu; sohbette hata tek tip mesajdı ("asistan yanıt vermiyor"), müşterinin kendi çözebileceği durumlar
+(bütçe, koruma kuralı, kendi sistemine ulaşılamaması) bizim hatamızdan ayrılmıyordu.
+
+**Karar.**
+1. **Kaynak Langfuse değil, kendi tablomuz.** Langfuse'da kiracılar tek projede, ayrım yalnızca etiket (RLS yok);
+   portalden sorgulamak başka kurumun izini gösterme riski ve izleme aracını ürün bağımlılığı yapmak demek.
+   agent-service her asistan koşusunda `assistant_runs`'a (göç 0020, RLS + FORCE) bir satır yazar: süre, sonuç
+   (`answered` / `not_found` / `error`), hata kodu ve kategorisi, koruma kuralı etiketi, araç adımlarının adı +
+   sonucu + başarısızlık nedeni, istek kimliği, token. Yazılamazsa cevap etkilenmez.
+2. **İçerik yok (kural 4, KVKK).** Soru, cevap, araç girdisi/çıktısı ve kullanıcı kimliği tutulmaz — kurum
+   yöneticisi çalışanının ne sorduğunu buradan göremez. Koruma kelime listesinde yalnızca `word` (kelime asla);
+   bağlı sistemin ham hata metni ve HTTP durumu tutulmaz/gösterilmez (LiteLLM MCP geçidi durumu zaten iletmiyor,
+   metin müşteri verisi içerebilir) — yalnızca neden: `unreachable` | `tool_error` | `timeout`.
+3. **Kategoriler** müşterinin ne yapacağına göre: `limit` (bütçe/hız), `guard`, `context`, `timeout`, `model`,
+   `search`, `internal` (bizim hatamız → referans koduyla destek). Yeni hata kodları: `context_too_long`,
+   `model_timeout`; `content_blocked` kural etiketini `details` ile taşır.
+4. **Referans kodu uçtan uca aynı:** portal-api `x-request-id`'yi agent-service'e geçirir, agent-service biçimi
+   doğru (32 onaltılık) gelen kimliği korur. Kullanıcının hata kutusunda gördüğü kod, operatörün Loki'de ve
+   koşu özetinde aradığı koddur.
+5. **Portal:** Analitik › Asistan sağlığı (owner/admin): asistan başına çağrı, ortalama ve en yavaş %5 süre,
+   "bulamadım" oranı, hata oranı (kategoriye göre), koruma engelleri (kural başına), bağlı sistem başarısı, son 20
+   hata (zaman, asistan, kategori, referans kodu). Sohbette: kategorili mesaj, koruma kuralının adı, başarısız
+   bağlı sistemin adı ve nedeni, "bulamadım" cevabında aranan koleksiyonlar (yalnızca portal kullanıcısına —
+   zaten erişebildikleri; API ve gömme yanıtında ad yok).
+6. **Değerlendirme koşuları** (`metadata.hisar_channel = "eval"`, yalnızca portal sohbet anahtarında geçerli)
+   kaydedilir ama ölçülere girmez; taslak denemeleri kaydedilmez.
+7. **Saklama:** ingest-worker süpürücüsü kurum kurum (RLS bağlamında) `ASSISTANT_RUN_RETENTION_DAYS` (varsayılan
+   90) günden eskisini siler; satırlar değiştirilmez (UPDATE yetkisi yok).
+
+**Sonuç ve sınırlar.** Düz model çağrıları (asistan olmayan `bp-…`) bu tabloda yok — onların kullanımı ve hata
+sayısı Analitik'te LiteLLM'den. Gömülü pencerede bulamadım ayrıntısı ve kural adı gösterilmez (ziyaretçi kurum
+çalışanı değil). Çok örnekli agent-service'te kayıt her örnekten bağımsız yazılır, ek koordinasyon gerekmez.

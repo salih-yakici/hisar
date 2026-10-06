@@ -15,6 +15,9 @@ class Jobs:
     async def sweep_candidates(self, stuck_after, pending_after):
         return self.candidates
 
+    async def purge_assistant_runs(self, older_than):
+        return 0
+
     async def purge_idempotency(self, older_than):
         return 4
 

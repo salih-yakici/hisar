@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
-from portal_api.api.chat_io import sse_response
+from portal_api.api.chat_io import sse_response, step_out
 from portal_api.api.schemas import (
     ChatIn,
+    ChatNotFoundOut,
     ChatOut,
     ChatSourceOut,
-    ChatStepOut,
     CollectionCreateIn,
     CollectionOut,
     CollectionUpdateIn,
@@ -80,7 +80,9 @@ async def chat(collection_id: UUID, body: ChatIn, principal: Principal = Depends
         answer=result.answer,
         sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
                                heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
-        steps=[ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok) for s in result.steps],
+        steps=[step_out(s) for s in result.steps],
+        not_found=ChatNotFoundOut(reason=result.not_found.reason, collections=list(result.not_found.collections))
+        if result.not_found else None,
     )
 
 

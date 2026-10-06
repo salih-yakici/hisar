@@ -211,6 +211,7 @@ class _FakeUoW:
         self.mcp = _FakeMcp(world, tenant_id)
         self.evals = _FakeEvals(world, tenant_id)
         self.billing = _FakeBilling(world, tenant_id)
+        self.runs = _FakeRuns(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -515,6 +516,30 @@ class _FakeIdempotency:
     async def release(self, scope: str, key: str) -> None:
         if self._w.idempotency.get((self._t, scope, key), ("", {}))[1] is None:
             self._w.idempotency.pop((self._t, scope, key), None)
+
+
+class _FakeRuns:
+    """Asistan koşu özetleri (ADR-031): SQL toplamı DB testinde; burada kuruma göre hazır satırlar."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._rows = getattr(world, "run_stats", {}).get(tenant_id, {})
+        self.ranges: list = []
+
+    async def per_assistant(self, start, end):
+        self.ranges.append((start, end))
+        return self._rows.get("per_assistant", [])
+
+    async def errors_by_category(self, start, end):
+        return self._rows.get("categories", [])
+
+    async def guard_blocks(self, start, end):
+        return self._rows.get("guards", [])
+
+    async def connections(self, start, end):
+        return self._rows.get("connections", [])
+
+    async def recent_errors(self, start, end, limit):
+        return self._rows.get("recent", [])[:limit]
 
 
 class _FakeBilling:

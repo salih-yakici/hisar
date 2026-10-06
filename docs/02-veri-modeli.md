@@ -347,6 +347,24 @@ CREATE TABLE eval_results (                     -- soru başına; soru/beklenen 
 );  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (kural 4).
 ```
 
+## Asistan koşu özeti (ADR-031, göç 0020)
+
+```sql
+CREATE TABLE assistant_runs (                   -- asistan çağrısı başına bir satır, İÇERİKSİZ
+  tenant_id uuid NOT NULL, id uuid NOT NULL, PRIMARY KEY (tenant_id, id),
+  assistant_slug text NOT NULL, channel text CHECK (channel IN ('portal', 'api', 'embed', 'eval')),
+  started_at timestamptz NOT NULL, duration_ms int NOT NULL,
+  outcome text CHECK (outcome IN ('answered', 'not_found', 'error')),
+  error_code text, error_category text CHECK (… 'limit','guard','context','timeout','model','search','internal'),
+  guard_rule text CHECK (guard_rule ~ '^[A-Za-z0-9_]{1,24}$'),   -- TCKN, IBAN… ya da "word"; kelime asla
+  tool_calls jsonb NOT NULL DEFAULT '[]',       -- [{tool, ok, error?}] — araç girdisi/çıktısı yok
+  request_id text CHECK (request_id ~ '^[0-9a-f]{32}$'),         -- kullanıcının gördüğü referans kodu
+  prompt_tokens int, completion_tokens int,
+  CHECK ((outcome = 'error') = (error_code IS NOT NULL))
+);  -- RLS + FORCE; agent-service yazar, portal okur; UPDATE yok. Soru, cevap, kullanıcı kimliği YOK (kural 4).
+    -- Saklama: ingest-worker süpürücüsü ASSISTANT_RUN_RETENTION_DAYS (90) günden eskisini siler.
+```
+
 ## Fiyat (ADR-030, göç 0018 / 0019)
 
 ```sql

@@ -5,6 +5,7 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - pending'de kalmış (kuyruğa atılamadı) → kuyruğa (aynı iş kimliği: kopya oluşmaz)
 - yetim nesneler (DB'de karşılığı yok / eski veya yarım sürüm) → sil
 - süresi dolmuş idempotency anahtarları (24 sa, docs/03) → sil (2. tur Y11)
+- saklama süresi dolmuş asistan koşu özetleri (ADR-031, ASSISTANT_RUN_RETENTION_DAYS) → sil
 """
 from __future__ import annotations
 
@@ -27,14 +28,15 @@ class SweepReport:
     timed_out: int = 0
     orphan_objects: int = 0
     idempotency_purged: int = 0
+    runs_purged: int = 0
     errors: list[str] = field(default_factory=list)
 
 
 class Sweeper:
     def __init__(self, directory: TenantDirectory, scope: TenantJobScope, store: ObjectStore, queue: Queue,
-                 max_attempts: int) -> None:
+                 max_attempts: int, run_retention: timedelta = timedelta(days=90)) -> None:
         self._dir, self._scope, self._store, self._queue = directory, scope, store, queue
-        self._max_attempts = max_attempts
+        self._max_attempts, self._run_retention = max_attempts, run_retention
 
     async def run(self) -> SweepReport:
         report = SweepReport()
@@ -46,13 +48,15 @@ class Sweeper:
                 log.warning("sweeper.tenant_failed", extra={"tenant_id": str(tenant_id), "error": type(exc).__name__})
         log.info("sweeper.done", extra={"requeued": report.requeued, "timed_out": report.timed_out,
                                         "orphan_objects": report.orphan_objects,
-                                        "idempotency_purged": report.idempotency_purged})
+                                        "idempotency_purged": report.idempotency_purged,
+                                        "runs_purged": report.runs_purged})
         return report
 
     async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
         async with self._scope(tenant_id) as jobs:
             candidates = await jobs.sweep_candidates(STUCK_AFTER, PENDING_AFTER)
             report.idempotency_purged += await jobs.purge_idempotency(IDEMPOTENCY_TTL)
+            report.runs_purged += await jobs.purge_assistant_runs(self._run_retention)
         for c in candidates:
             if c.status == "processing" and c.attempts >= self._max_attempts:
                 async with self._scope(tenant_id) as jobs:

@@ -14,6 +14,10 @@ from agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'i yanıt vermiyor")
+_TIMEOUT = ("model_timeout", 504, "Model zamanında yanıt vermedi")
+_CONTEXT = ("context_too_long", 400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor")
+# Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
+_CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
 _GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 
 
@@ -88,6 +92,8 @@ class LiteLLMGateway:
 async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:
     try:
         return await client.send(request, stream=stream)
+    except httpx.TimeoutException as exc:
+        raise AppError(*_TIMEOUT) from exc
     except httpx.HTTPError as exc:
         raise AppError(*_UNAVAILABLE) from exc
 
@@ -100,19 +106,33 @@ def _raise_for_status(r: httpx.Response) -> None:
         if _is_budget(r):        # takım/anahtar bütçesi (ADR-030): ham mesaj takım kimliği taşır, aktarılmaz
             raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
         raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
+    if r.status_code in (408, 504):
+        raise AppError(*_TIMEOUT)
+    if _CONTEXT_HINT.search(_error_text(r)):
+        raise AppError(*_CONTEXT)
     if r.status_code >= 500:
         raise AppError(*_UNAVAILABLE)
     blocked = _guardrail_block(r)
     if blocked is not None:
-        suffix = f" ({blocked})" if blocked else ""
-        raise AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}")
+        raise _block_error(blocked)
     # Ham LiteLLM mesajı müşteriye aktarılmaz: takım, bütçe, iç model adı sızabilir (security Ö9)
     raise AppError("gateway_rejected", r.status_code, "İstek model geçidi tarafından reddedildi")
 
 
 def _block_error(label: str) -> AppError:
+    """Kural etiketi (TCKN, IBAN…) `details` ile; kelime listesi engelinde etiket "word" — kurumun gizli
+    kelimesi asla yazılmaz (ADR-019)."""
     suffix = f" ({label})" if label else ""
-    return AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}")
+    return AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}",
+                    [{"field": "rule", "issue": label or "word"}])
+
+
+def _error_text(r: httpx.Response) -> str:
+    try:
+        error = r.json().get("error") or {}
+    except (ValueError, AttributeError):
+        return ""
+    return f"{error.get('type', '')} {error.get('message', '')}" if isinstance(error, dict) else ""
 
 
 # Sağlama koruyucusu (ADR-025 › 1, `custom_code`) istek tarafında engelleyince LiteLLM hata değil 200 + sentetik
@@ -214,7 +234,11 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
             if isinstance(chunk, dict) and chunk.get("error"):
                 message = str((chunk["error"] or {}).get("message", "")) if isinstance(chunk["error"], dict) else ""
                 if message.startswith("Content blocked"):
-                    raise AppError("content_blocked", 400, "İleti kurumun koruma kuralına takıldı")
+                    m = _SYNTHETIC.match(message)
+                    raise _block_error(m.group(1)) if m else AppError(
+                        "content_blocked", 400, "İleti kurumun koruma kuralına takıldı")
+                if _CONTEXT_HINT.search(message):
+                    raise AppError(*_CONTEXT)
                 raise AppError("gateway_rejected", 502, "Model akışı yarıda kesildi")
             choice = ((chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}) or {}
             content = str((choice.get("delta") or {}).get("content") or "")

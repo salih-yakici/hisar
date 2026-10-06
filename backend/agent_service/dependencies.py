@@ -9,6 +9,7 @@ from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.rag_search import RagSearch
+from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
@@ -67,7 +68,8 @@ def get_agent_runner(
     s = get_agent_settings()
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
                        DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
-                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name)
+                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
+                       run_log=DbRunLog(request.app.state.sessions))
 
 
 def get_chat_service(

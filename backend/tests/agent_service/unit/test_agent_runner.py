@@ -104,6 +104,9 @@ class Library:
     async def list_documents(self, tenant_id, collection_ids):
         return [DocumentInfo(DOC, COL, "izin.md", 4, 3)]
 
+    async def collection_names(self, tenant_id, collection_ids):
+        return tuple("İK Yönetmelikleri" for c in collection_ids if c == COL)
+
     async def read_document(self, tenant_id, collection_ids, groups, document_id, page_from, page_to):
         if document_id != DOC:
             return None
@@ -175,7 +178,8 @@ async def test_tool_failure_and_timeout_go_back_to_model():
 async def test_unknown_tool_name_is_reported_not_raised():
     model = ScriptedModel(tool_call("delete_everything", {}), answer("ok"))
     out = await runner(model).handle(CALLER, body())
-    assert out.body["metadata"]["steps"] == [{"tool": "delete_everything", "arguments": {}, "ok": False}]
+    assert out.body["metadata"]["steps"] == [{"tool": "delete_everything", "arguments": {}, "ok": False,
+                                              "error": "failed"}]
 
 
 async def test_groups_and_requested_collections_reach_library():
@@ -269,7 +273,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
     out = await AgentRunner(Broken(), Limits(agent_concurrency=1), Search(), Library(), gate, Store()).handle(
         CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
-    assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı"}}
+    assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı", "request_id": ""}}
     assert gate.try_enter(TENANT, 1)
 
 
@@ -481,3 +485,115 @@ async def test_mcp_tool_cap_from_limits():
     await mcp_runner(model, client=McpClient(specs=specs), limits=Limits(mcp_tools_per_assistant=2)).handle(
         CALLER, body(model="assistant:ik"))
     assert len(model.calls[0][1]["tools"]) == 2
+
+
+
+# --- koşu özeti ve hata nedeni (ADR-031) --------------------------------------------------------------------
+
+class RunLog:
+    def __init__(self, broken=False):
+        self.records, self.broken = [], broken
+
+    async def record(self, tenant_id, run):
+        if self.broken:
+            raise RuntimeError("db yok")
+        self.records.append((tenant_id, run))
+
+
+def logged(model, log, search=None, store=None, **kw):
+    return AgentRunner(model, Limits(), search or Search(), Library(), ConcurrencyGate(), store or Store(),
+                       run_log=log, **kw)
+
+
+async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    from hisar_core.log import request_id_var
+    request_id_var.set("ab" * 16)
+    log = RunLog()
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin günü gizli soru"}), answer("On dört [1]."))
+    await logged(model, log).handle(CALLER, body())
+    tenant, run = log.records[-1]
+    assert tenant == TENANT and run.outcome == "answered" and run.channel == "api" and run.request_id == "ab" * 16
+    assert run.prompt_tokens == 20 and run.duration_ms >= 0
+    assert {(c.tool, c.ok) for c in run.tool_calls} == {("search_documents", True)}       # ön arama + model
+    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # içerik yok (kural 4)
+
+    portal = replace(CALLER, purpose="portal-chat")
+    out = await logged(ScriptedModel(answer("uydurma")), log, search=EmptySearch()).handle(portal, body())
+    assert log.records[-1][1].outcome == "not_found" and log.records[-1][1].channel == "portal"
+    assert out.body["metadata"]["not_found"] == {"reason": "no_match", "collections": ["İK Yönetmelikleri"]}
+    out = await logged(ScriptedModel(answer("uydurma")), log, search=EmptySearch()).handle(CALLER, body())
+    assert out.body["metadata"]["not_found"] == {"reason": "no_match", "collections": []}   # API: ad yok
+
+
+async def test_run_record_error_category_guard_rule_and_eval_channel(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+
+    class Blocked(ScriptedModel):
+        async def complete(self, caller, body):
+            raise AppError("content_blocked", 400, "x", [{"field": "rule", "issue": "TCKN"}])
+
+    log = RunLog()
+    with pytest.raises(AppError):
+        await logged(Blocked(), log).handle(CALLER, body())
+    run = log.records[-1][1]
+    assert (run.outcome, run.error_code, run.error_category, run.guard_rule) == (
+        "error", "content_blocked", "guard", "TCKN")
+
+    class Broken(ScriptedModel):
+        async def complete(self, caller, body):
+            raise ValueError("iç ayrıntı")
+
+    with pytest.raises(ValueError):
+        await logged(Broken(), log).handle(CALLER, body())
+    assert (log.records[-1][1].error_code, log.records[-1][1].error_category) == ("internal_error", "internal")
+
+    portal = replace(CALLER, purpose="portal-chat")
+    await logged(ScriptedModel(answer("ok")), log).handle(portal, body(metadata={"hisar_channel": "eval"}))
+    assert log.records[-1][1].channel == "eval"
+    await logged(ScriptedModel(answer("ok")), log).handle(CALLER, body(metadata={"hisar_channel": "eval"}))
+    assert log.records[-1][1].channel == "api"                                   # işaret yalnızca portal anahtarında
+
+
+async def test_record_failure_does_not_break_answer_and_draft_is_not_recorded(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    out = await logged(ScriptedModel(answer("On dört [1].")), RunLog(broken=True),
+                       search=Search()).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"]
+    log = RunLog()
+    portal = replace(CALLER, purpose="portal-chat")
+    draft = {"draft": {"definition": DEF.to_dict(), "collection_ids": [str(COL)]}}
+    await logged(ScriptedModel(answer("ok")), log).handle(portal, body(model="assistant:taslak", metadata=draft))
+    assert log.records == []
+
+
+async def test_stream_records_run_and_error_chunk_carries_rule(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+
+    class Blocked(ScriptedModel):
+        async def stream_chat(self, caller, body):
+            raise AppError("content_blocked", 400, "x", [{"field": "rule", "issue": "IBAN"}])
+
+    log = RunLog()
+    out = await logged(Blocked(), log).handle(CALLER, body(stream=True))
+    events = _events(b"".join([c async for c in out.chunks]))
+    assert events[-1]["error"]["details"] == [{"field": "rule", "issue": "IBAN"}]
+    assert log.records[-1][1].guard_rule == "IBAN"
+
+
+async def test_mcp_failures_carry_reason_not_content():
+    class Failing(McpClient):
+        def __init__(self, mode):
+            super().__init__()
+            self.mode = mode
+
+        async def call(self, caller, name, arguments):
+            if self.mode == "down":
+                raise AppError("mcp_unreachable", 502, "x")
+            return "HTTP 401 iç ayrıntı", True
+
+    for mode, reason in (("down", "unreachable"), ("error", "tool_error")):
+        model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1"}), answer("yok"))
+        out = await mcp_runner(model, client=Failing(mode)).handle(CALLER, body(model="assistant:ik"))
+        step = out.body["metadata"]["steps"][0]
+        assert (step["ok"], step["error"]) == (False, reason) and "401" not in str(step)

@@ -873,6 +873,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/assistant-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Health
+         * @description Asistan sağlığı (ADR-031): içeriksiz koşu özetlerinden; owner/admin.
+         */
+        get: operations["assistant_health_usage_assistant_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1018,6 +1038,52 @@ export interface components {
             collection_ids?: string[];
             definition: components["schemas"]["DefinitionIO"];
         };
+        /** AssistantHealthOut */
+        AssistantHealthOut: {
+            /** Answered */
+            answered: number;
+            /** Avg Ms */
+            avg_ms: number;
+            /** Errors */
+            errors: number;
+            /** Errors By Category */
+            errors_by_category: {
+                [key: string]: number;
+            };
+            /** Name */
+            name: string;
+            /** Not Found */
+            not_found: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Runs */
+            runs: number;
+            /** Slug */
+            slug: string;
+        };
+        /** AssistantHealthReportOut */
+        AssistantHealthReportOut: {
+            /** Assistants */
+            assistants: components["schemas"]["AssistantHealthOut"][];
+            /** Connections */
+            connections: components["schemas"]["ConnectionHealthOut"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Guard Blocks */
+            guard_blocks: components["schemas"]["GuardBlocksOut"][];
+            /** Recent Errors */
+            recent_errors: components["schemas"]["RecentErrorOut"][];
+            /** Retention Days */
+            retention_days: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
         /** AssistantOut */
         AssistantOut: {
             /** Collection Ids */
@@ -1084,6 +1150,13 @@ export interface components {
              */
             role: "user" | "assistant";
         };
+        /** ChatNotFoundOut */
+        ChatNotFoundOut: {
+            /** Collections */
+            collections: string[];
+            /** Reason */
+            reason: string;
+        };
         /** ChatOut */
         ChatOut: {
             /** Answer */
@@ -1093,6 +1166,7 @@ export interface components {
              * @default 0
              */
             duration_ms: number;
+            not_found?: components["schemas"]["ChatNotFoundOut"] | null;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
             /** Steps */
@@ -1121,6 +1195,8 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            /** Error */
+            error?: string | null;
             /** Ok */
             ok: boolean;
             /** Tool */
@@ -1182,6 +1258,19 @@ export interface components {
             description?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** ConnectionHealthOut */
+        ConnectionHealthOut: {
+            /** Calls */
+            calls: number;
+            /** Connection */
+            connection: string;
+            /** Failed */
+            failed: number;
+            /** Failures By Reason */
+            failures_by_reason: {
+                [key: string]: number;
+            };
         };
         /** DefinitionIO */
         DefinitionIO: {
@@ -1502,6 +1591,13 @@ export interface components {
              */
             chat_streaming: boolean;
         };
+        /** GuardBlocksOut */
+        GuardBlocksOut: {
+            /** Count */
+            count: number;
+            /** Rule */
+            rule: string;
+        };
         /** GuardrailCustomRuleIO */
         GuardrailCustomRuleIO: {
             /**
@@ -1819,6 +1915,26 @@ export interface components {
              * @default 0.2
              */
             temperature: number;
+        };
+        /** RecentErrorOut */
+        RecentErrorOut: {
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Error Category */
+            error_category: string;
+            /** Error Code */
+            error_code: string;
+            /** Guard Rule */
+            guard_rule: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /**
          * Role
@@ -3872,6 +3988,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_health_usage_assistant_health_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantHealthReportOut"];
                 };
             };
             /** @description Validation Error */

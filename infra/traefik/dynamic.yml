@@ -47,7 +47,7 @@ http:
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`)
-        || Path(`/api/usage`) || Path(`/api/status`) || Path(`/api/activity`)
+        || Path(`/api/usage`) || Path(`/api/usage/assistant-health`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/chat`) || Path(`/api/playground/chat/stream`) || Path(`/api/playground/models`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`)

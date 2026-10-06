@@ -50,3 +50,38 @@ async def test_usage_is_shown_at_customer_price_with_monthly_budget(client, idp,
     assert body["totals"]["spend"] == pytest.approx(0.1)                    # sahte kaynak 0,2 liste
     assert body["daily"][-1]["metrics"]["spend"] == pytest.approx(0.1)
     assert (body["monthly_budget"], body["month_spend"]) == (100, 4.0)
+
+
+async def test_assistant_health_is_contentless_named_and_admin_only(client, idp, world):
+    """ADR-031: gecikme, sonuç, hata kategorisi, koruma etiketi, bağlı sistem; yalnızca owner/admin."""
+    from datetime import UTC, datetime
+
+    t = await _setup(client, idp, world)
+    await _create(client, [])
+    world.run_stats = {t.id: {
+        "per_assistant": [{"assistant_slug": "ik-asistani", "runs": 10, "answered": 6, "not_found": 2, "errors": 2,
+                           "avg_ms": 2100, "p95_ms": 7400},
+                          {"assistant_slug": "dokuman-asistani", "runs": 1, "answered": 1, "not_found": 0,
+                           "errors": 0, "avg_ms": 900, "p95_ms": 900}],
+        "categories": [{"assistant_slug": "ik-asistani", "error_category": "guard", "n": 1},
+                       {"assistant_slug": "ik-asistani", "error_category": "limit", "n": 1}],
+        "guards": [{"rule": "TCKN", "n": 1}],
+        "connections": [{"connection": "İK Sistemi", "calls": 4, "failed": 1, "unreachable": 1, "tool_error": 0,
+                         "timeout": 0}],
+        "recent": [{"started_at": datetime(2026, 10, 6, 9, tzinfo=UTC), "assistant_slug": "ik-asistani",
+                    "error_code": "content_blocked", "error_category": "guard", "guard_rule": "TCKN",
+                    "request_id": "ab" * 16}],
+    }}
+    r = await client.get("/usage/assistant-health")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    ik, doc = body["assistants"]
+    assert (ik["name"], ik["not_found"], ik["p95_ms"]) == ("İK Asistanı", 2, 7400)
+    assert ik["errors_by_category"] == {"guard": 1, "limit": 1} and doc["name"] == "Doküman asistanı"
+    assert body["guard_blocks"] == [{"rule": "TCKN", "count": 1}]
+    assert body["connections"][0]["failures_by_reason"] == {"unreachable": 1}
+    assert body["recent_errors"][0]["request_id"] == "ab" * 16 and body["retention_days"] == 90
+
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/usage/assistant-health")).json()["error"]["code"] == "forbidden"

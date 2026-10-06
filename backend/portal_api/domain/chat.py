@@ -33,6 +33,14 @@ class ChatStep:
     tool: str
     arguments: dict
     ok: bool
+    error: str | None = None          # başarısız adımın nedeni: unreachable | tool_error | timeout | failed
+
+
+@dataclass(frozen=True)
+class NotFound:
+    """Dayanak bulunamadı (ADR-031): aranan koleksiyonlar — yalnızca kullanıcının zaten görebildikleri."""
+    reason: str                       # no_match | no_collections
+    collections: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -48,6 +56,7 @@ class ChatAnswer:
     steps: tuple[ChatStep, ...]
     usage: ChatUsage | None = None
     duration_ms: int = 0              # portal-api'nin ölçtüğü uçtan uca süre (playground)
+    not_found: NotFound | None = None
 
 
 @dataclass(frozen=True)

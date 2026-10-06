@@ -253,6 +253,8 @@ function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: bo
           </ol>
         </div>
       )}
+      {result.not_found && <NotFoundNote notFound={result.not_found} />}
+      <FailedSystems steps={result.steps} />
       {result.steps.length > 0 && <Steps steps={result.steps} />}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
@@ -295,11 +297,58 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
         {steps.map((s, i) => (
           <li key={i} className="list-decimal break-words">
             {stepLabel(s)}
-            {!s.ok && t(" — başarısız")}
+            {!s.ok && ` — ${failureLabel(s.error)}`}
           </li>
         ))}
       </ol>
     </details>
+  )
+}
+
+/** Başarısız adımın nedeni (ADR-031): içerik ya da bağlı sistemin ham hatası gösterilmez. */
+function failureLabel(error: string | null | undefined): string {
+  switch (error) {
+    case "unreachable":
+      return translate("ulaşılamadı")
+    case "tool_error":
+      return translate("sistem hata döndü")
+    case "timeout":
+      return translate("zaman aşımı")
+    default:
+      return translate("başarısız")
+  }
+}
+
+/** Bağlı sisteme (MCP) ulaşılamadıysa adımlar kapalıyken de görünsün: cevap o sistem olmadan verildi. */
+function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  const failed = new Map<string, string | null | undefined>()
+  for (const s of steps) {
+    if (s.tool.startsWith("mcp:") && !s.ok) failed.set(s.tool.slice(4).split("/")[0], s.error)
+  }
+  if (failed.size === 0) return null
+  return (
+    <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
+      {[...failed].map(([name, error]) => (
+        <li key={name}>
+          {t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
+            name,
+            reason: failureLabel(error),
+          })}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** "Bulamadım" cevabında nerede arandığı: kullanıcı doğru koleksiyonun bağlı olup olmadığını görür. */
+function NotFoundNote({ notFound }: { notFound: NonNullable<ChatReply["not_found"]> }) {
+  const { t } = useTranslation()
+  if (notFound.collections.length === 0) return null
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      {t("Aranan koleksiyonlar: {{names}}", { names: notFound.collections.join(", ") })}
+    </p>
   )
 }
 

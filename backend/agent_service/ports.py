@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from agent_service.domain.caller import CallerKey
+from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
 from hisar_core.limits import Limit
 
@@ -86,6 +87,10 @@ class DocumentLibrary(Protocol):
 
     async def list_documents(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> list[DocumentInfo]: ...
 
+    async def collection_names(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> tuple[str, ...]:
+        """"Bulamadım" cevabında aranan koleksiyonlar (yalnızca çağıranın zaten erişebildikleri)."""
+        ...
+
     async def read_document(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], groups: tuple[str, ...],
                             document_id: UUID, page_from: int | None, page_to: int | None) -> DocumentText | None:
         ...
@@ -133,3 +138,9 @@ class AssistantStore(Protocol):
     """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
 
     async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None: ...
+
+
+class RunLog(Protocol):
+    """Asistan koşu özeti (ADR-031): içeriksiz; yazılamazsa cevap etkilenmez."""
+
+    async def record(self, tenant_id: UUID, run: RunRecord) -> None: ...

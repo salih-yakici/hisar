@@ -82,6 +82,11 @@ class FakeLiteLLM:
                 kind = {"pattern": "tckn"} if "10000000146" in text else {}
                 return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
                                                            "provider_specific_fields": kind}})
+            if "çok uzun belge" in text:                   # vLLM bağlam aşımı (LiteLLM sarmalar)
+                return httpx.Response(400, json={"error": {"type": "ContextWindowExceededError", "message":
+                                      "This model's maximum context length is 32768 tokens. iç ayrıntı"}})
+            if "yavaş soru" in text:
+                return httpx.Response(408, json={"error": {"message": "Request timed out. iç ayrıntı"}})
             if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
                 synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
                                           "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
@@ -221,6 +226,28 @@ async def test_guardrail_block_is_content_blocked(client, stream, content, messa
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "content_blocked" and r.json()["error"]["message"] == message
     assert "gizli proje" not in r.text and "Content blocked" not in r.text
+    # ADR-031: kural etiketi yapılandırılmış alanda; kelime engelinde yalnızca "word" (kelimenin kendisi asla)
+    rule = message.rsplit("(", 1)[1].rstrip(")") if "(" in message else "word"
+    assert r.json()["error"]["details"] == [{"field": "rule", "issue": rule}]
+
+
+@pytest.mark.parametrize("content,expected", [("çok uzun belge", (400, "context_too_long")),
+                                              ("yavaş soru", (504, "model_timeout"))])
+async def test_context_and_timeout_have_own_codes_without_raw_text(client, content, expected):
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}]}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert (r.status_code, r.json()["error"]["code"]) == expected
+    assert "iç ayrıntı" not in r.text and "32768" not in r.text
+
+
+async def test_request_id_from_caller_is_kept_only_in_safe_form(client):
+    rid = "0123456789abcdef0123456789abcdef"
+    r = await client.post("/v1/chat/completions", json=_chat("sk-acme")["json"],
+                          headers={"Authorization": "Bearer sk-acme", "x-request-id": rid})
+    assert r.headers["x-request-id"] == rid
+    r = await client.post("/v1/chat/completions", json=_chat("sk-acme")["json"],
+                          headers={"Authorization": "Bearer sk-acme", "x-request-id": "bad id; drop"})
+    assert r.headers["x-request-id"] != "bad id; drop" and len(r.headers["x-request-id"]) == 32
 
 
 @pytest.mark.parametrize("model", ["strong", "medium", "assistant:baska", "assistant:dokuman-asistani",

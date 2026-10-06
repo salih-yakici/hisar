@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
+from portal_api.repositories.assistant_runs import PgAssistantRunRepository
 from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.audit import PgAuditLog
 from portal_api.repositories.billing import PgBillingRepository
@@ -35,6 +36,7 @@ class PgTenantUnitOfWork:
         self.mcp = PgMcpRepository(session, tenant_id)
         self.evals = PgEvalRepository(session, tenant_id)
         self.billing = PgBillingRepository(session, tenant_id)
+        self.runs = PgAssistantRunRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self._tenant_id = tenant_id
 

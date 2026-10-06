@@ -2,6 +2,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
+from pydantic import Field
+
 from hisar_core.config import INFRA_DIR, CoreSettings
 
 
@@ -9,6 +11,8 @@ class PortalSettings(CoreSettings):
     """portal-api web süreci."""
 
     redis_url: str = "redis://localhost:6379/0"
+    # Asistan koşu özetlerinin saklama süresi (ADR-031; ingest-worker siler): sağlık ekranı en çok bu kadar geriye
+    assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
 
     # Keycloak (ADR-013). public: tarayıcının gördüğü adres ve token issuer'ı;
     # internal: servisin arka kanaldan eriştiği adres (konteynerde farklı olur).

@@ -112,9 +112,9 @@ export function apiUpload<T>(
 /** Akış olayları (portal-api SSE, docs/03 › Akış). Son olay `done` (yetkili cevap) ya da `error`. */
 export type StreamEvent =
   | { type: "delta"; text: string }
-  | { type: "step"; tool: string; ok: boolean; arguments: Record<string, unknown> }
+  | { type: "step"; tool: string; ok: boolean; arguments: Record<string, unknown>; error?: string | null }
   | ({ type: "done" } & Record<string, unknown>)
-  | { type: "error"; code: string; message: string }
+  | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }
 
 /**
  * POST + SSE: olaylar geldikçe `onEvent`; `done` gövdesini döner. Akış başlamadan hata → ApiError (aynı
@@ -162,7 +162,7 @@ export async function apiStream<T>(
       buffer = buffer.slice(cut + 2)
       if (!block.startsWith("data: ")) continue
       const event = JSON.parse(block.slice(6)) as StreamEvent
-      if (event.type === "error") throw new ApiError(502, event.code, requestId)
+      if (event.type === "error") throw new ApiError(502, event.code, requestId, event.details ?? [])
       onEvent(event)
       if (event.type === "done") return event as unknown as T // `type` alanı ChatOut'ta yok sayılır
     }

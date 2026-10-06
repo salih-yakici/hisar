@@ -71,10 +71,15 @@ class ChatService:
         return await self._send(await self._collection_call(actor, collection_id, messages))
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                            draft: tuple[Definition, list[UUID]] | None = None) -> ChatAnswer:
+                            draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False
+                            ) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
-        owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder."""
-        return await self._send(await self._assistant_call(actor, assistant_id, messages, draft))
+        owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
+        değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031)."""
+        call = await self._assistant_call(actor, assistant_id, messages, draft)
+        if evaluation:
+            call.metadata["hisar_channel"] = "eval"
+        return await self._send(call)
 
     async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                           messages: list[ChatMessage]) -> ChatAnswer:

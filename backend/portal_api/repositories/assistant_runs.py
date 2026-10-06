@@ -1,0 +1,64 @@
+"""Asistan koşu özetleri (göç 0020, ADR-031): yalnızca okuma; RLS + açık tenant_id (kural 1).
+Değerlendirme koşuları (channel = 'eval') sağlık ölçülerine girmez."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+_RANGE = "tenant_id = :t AND channel <> 'eval' AND started_at >= :s AND started_at < :e"
+
+
+class PgAssistantRunRepository:
+    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
+        self._s, self._t = session, tenant_id
+
+    def _p(self, start: date, end: date, **extra) -> dict:
+        return {"t": self._t, "s": start, "e": end + timedelta(days=1), **extra}
+
+    async def per_assistant(self, start: date, end: date) -> list[dict]:
+        rows = await self._s.execute(text(f"""
+            SELECT assistant_slug, count(*) AS runs,
+                   count(*) FILTER (WHERE outcome = 'answered') AS answered,
+                   count(*) FILTER (WHERE outcome = 'not_found') AS not_found,
+                   count(*) FILTER (WHERE outcome = 'error') AS errors,
+                   round(avg(duration_ms))::int AS avg_ms,
+                   round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms
+              FROM assistant_runs WHERE {_RANGE}
+             GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end))
+        return [dict(r._mapping) for r in rows]
+
+    async def errors_by_category(self, start: date, end: date) -> list[dict]:
+        rows = await self._s.execute(text(f"""
+            SELECT assistant_slug, error_category, count(*) AS n FROM assistant_runs
+             WHERE {_RANGE} AND outcome = 'error' GROUP BY assistant_slug, error_category"""), self._p(start, end))
+        return [dict(r._mapping) for r in rows]
+
+    async def guard_blocks(self, start: date, end: date) -> list[dict]:
+        rows = await self._s.execute(text(f"""
+            SELECT coalesce(guard_rule, 'word') AS rule, count(*) AS n FROM assistant_runs
+             WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""), self._p(start, end))
+        return [dict(r._mapping) for r in rows]
+
+    async def connections(self, start: date, end: date) -> list[dict]:
+        """MCP adımları: bağlantı adı = 'mcp:' ile '/' arası (araç adı ayrılır)."""
+        rows = await self._s.execute(text(f"""
+            SELECT split_part(substr(c->>'tool', 5), '/', 1) AS connection,
+                   count(*) AS calls,
+                   count(*) FILTER (WHERE NOT (c->>'ok')::boolean) AS failed,
+                   count(*) FILTER (WHERE c->>'error' = 'unreachable') AS unreachable,
+                   count(*) FILTER (WHERE c->>'error' = 'tool_error') AS tool_error,
+                   count(*) FILTER (WHERE c->>'error' = 'timeout') AS timeout
+              FROM assistant_runs r, jsonb_array_elements(r.tool_calls) AS c
+             WHERE {_RANGE.replace('tenant_id', 'r.tenant_id')} AND c->>'tool' LIKE 'mcp:%'
+             GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end))
+        return [dict(r._mapping) for r in rows]
+
+    async def recent_errors(self, start: date, end: date, limit: int) -> list[dict]:
+        rows = await self._s.execute(text(f"""
+            SELECT started_at, assistant_slug, error_code, error_category, guard_rule, request_id
+              FROM assistant_runs WHERE {_RANGE} AND outcome = 'error'
+             ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, n=limit))
+        return [dict(r._mapping) for r in rows]

@@ -1,5 +1,4 @@
 {
-  " — başarısız": " — failed",
   "(tamamlandı)": "(completed)",
   "AI-native bulut": "AI-native cloud",
   "API anahtarları": "API keys",
@@ -66,5 +65,11 @@
   "{{n}} sn": "{{n}} s",
   "İstek kimliği: {{id}}": "Request ID: {{id}}",
   "İçeriğe atla": "Skip to content",
-  "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.": "“{{bad}}” is invalid: use lowercase letters, digits, - and _ (no Turkish characters), at most 41 characters."
+  "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.": "“{{bad}}” is invalid: use lowercase letters, digits, - and _ (no Turkish characters), at most 41 characters.",
+  "ulaşılamadı": "unreachable",
+  "sistem hata döndü": "the system returned an error",
+  "zaman aşımı": "timed out",
+  "başarısız": "failed",
+  "{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.": "{{name}}: {{reason}}. The answer was given without this system's data.",
+  "Aranan koleksiyonlar: {{names}}": "Collections searched: {{names}}"
 }

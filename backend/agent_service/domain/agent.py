@@ -25,6 +25,7 @@ class Step:
     tool: str
     arguments: dict
     ok: bool
+    error: str | None = None      # başarısızsa: unreachable | tool_error | timeout | failed (içerik yok)
 
 
 @dataclass
@@ -34,6 +35,10 @@ class AgentResult:
     sources: list[Source] = field(default_factory=list)
     usage: dict[str, int] = field(default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0,
                                                            "total_tokens": 0})
+    # Dayanak bulunamadı (cevap sabit metinle değişti): aranan koleksiyonların adları — yalnızca çağıranın
+    # erişebildiği koleksiyonlar; "no_collections" → aranacak koleksiyon yoktu
+    not_found: str | None = None             # no_match | no_collections
+    searched_collections: tuple[str, ...] = ()
 
 
 def conversation(messages: object) -> list[dict]:

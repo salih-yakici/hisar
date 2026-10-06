@@ -1,6 +1,8 @@
 """ingest-worker ayarları: yalnızca kendi alanları (security Z4). Master key, Keycloak sırları YOK."""
 from functools import lru_cache
 
+from pydantic import Field
+
 from hisar_core.config import CoreSettings
 
 
@@ -17,6 +19,8 @@ class IngestSettings(CoreSettings):
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.
     vllm_metrics_url: str | None = None
     max_attempts: int = 5
+    # Asistan koşu özetlerinin saklama süresi (ADR-031): sağlık ekranı en çok bu kadar geriye bakar
+    assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
 
 
 @lru_cache

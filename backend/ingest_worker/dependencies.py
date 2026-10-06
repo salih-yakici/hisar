@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 import httpx
 from arq.connections import ArqRedis
@@ -50,7 +51,8 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
                                settings.embedding_dimensions)
     ingest = IngestService(scope, store, embedder, gauge, PgLimits(sessions, defaults), throttle,
                            settings.max_attempts)
-    sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts)
+    sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts,
+                      timedelta(days=settings.assistant_run_retention_days))
     return Wired(engine, http, ingest, sweeper)
 
 

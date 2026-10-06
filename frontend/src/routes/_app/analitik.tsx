@@ -11,12 +11,14 @@ import { ProgressMeter } from "@/components/shared/progress-meter"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { ActivityHeatmap } from "@/features/usage/components/activity-heatmap"
+import { AssistantHealthPanel } from "@/features/usage/components/assistant-health"
 import { ModelStackChart } from "@/features/usage/components/model-stack-chart"
 import { RangeTabs } from "@/features/usage/components/range-tabs"
 import { StatCard } from "@/features/usage/components/stat-card"
 import { UsageBreakdown } from "@/features/usage/components/usage-breakdown"
 import { UsageTrendChart } from "@/features/usage/components/usage-trend-chart"
 import { usageCsv } from "@/features/usage/csv"
+import { useAssistantHealth } from "@/features/usage/hooks/use-assistant-health"
 import { useUsage } from "@/features/usage/hooks/use-usage"
 import { formatCompact, percentChange } from "@/features/usage/metrics"
 import type { RangeKey } from "@/features/usage/range"
@@ -41,6 +43,7 @@ function AnalyticsPage() {
   const canManage = me.role === "owner" || me.role === "admin"
   const [range, setRange] = useState<RangeKey>("90g")
   const usage = useUsage(range, canManage)
+  const health = useAssistantHealth(range, canManage)
   if (!canManage) {
     return (
       <>
@@ -161,6 +164,13 @@ function AnalyticsPage() {
             <UsageBreakdown title={t("Modeller")} items={u!.by_model} empty={t("Bu dönemde model çağrısı yok.")} />
           </div>
         </>
+      )}
+      {health.isPending ? (
+        <LoadingSkeleton rows={4} />
+      ) : health.isError ? (
+        <ErrorState error={health.error} onRetry={() => health.refetch()} />
+      ) : (
+        <AssistantHealthPanel report={health.data} />
       )}
     </div>
   )

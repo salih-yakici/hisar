@@ -14,6 +14,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -30,6 +31,7 @@ from agent_service.domain.assistant import (
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
+from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import (
     AssistantStore,
@@ -38,12 +40,14 @@ from agent_service.ports import (
     McpDirectory,
     McpTools,
     ModelGateway,
+    RunLog,
     TenantLimits,
 )
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from hisar_core.log import request_id_var
 
 log = logging.getLogger("hisar.agent")
 
@@ -75,13 +79,14 @@ class AgentRunner:
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
                  skills: dict | None = None, mcp_directory: McpDirectory | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,
-                 model_name: Callable[[str], str] = str) -> None:
+                 model_name: Callable[[str], str] = str, run_log: RunLog | None = None) -> None:
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._model_name = model_name
         self._store, self._skills = store, skills or {}
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
+        self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -92,15 +97,23 @@ class AgentRunner:
 
         assistant, caller, collections = await self._resolve(caller, slug, body)
         tenant = caller.tenant_id
+        started, channel = _now(), _channel(caller, body)
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
-            raise AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
+            exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
+            await self._record(caller, assistant, channel, started, None, exc)
+            raise exc
         if body.get("stream") and self._streaming and assistant.stream:
             # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally)
-            return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens")))
+            return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens"),
+                                              channel, started))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"))
+        except Exception as exc:
+            await self._record(caller, assistant, channel, started, None, exc)
+            raise
         finally:
             self._gate.leave(tenant)
+        await self._record(caller, assistant, channel, started, result, None)
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
 
@@ -139,8 +152,32 @@ class AgentRunner:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
+    async def _record(self, caller: CallerKey, assistant: AssistantDefinition, channel: str, started: float,
+                      result: AgentResult | None, exc: BaseException | None) -> None:
+        """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
+        if self._run_log is None or assistant.slug == DRAFT_SLUG:
+            return
+        steps = result.steps if result is not None else []
+        code = category = rule = None
+        if exc is not None:
+            code, category, rule = classify(exc)
+        outcome = "error" if exc is not None else ("not_found" if result and result.not_found else "answered")
+        usage = result.usage if result is not None else {}
+        rid = request_id_var.get()
+        record = RunRecord(
+            assistant.slug, channel, _wall(started), int((time.monotonic() - started) * 1000), outcome,
+            code, category, rule if rule and re.fullmatch(r"[A-Za-z0-9_]{1,24}", rule) else None,
+            tuple(ToolCall(s.tool, s.ok, s.error) for s in steps),
+            rid if rid and re.fullmatch(r"[0-9a-f]{32}", rid) else None,
+            int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+        try:
+            await self._run_log.record(caller.tenant_id, record)
+        except Exception as err:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez
+            log.warning("agent.run_record_failed", extra={"error": type(err).__name__})
+
     async def _stream_events(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
-                             collections: tuple[uuid.UUID, ...], max_tokens: int | None) -> AsyncIterator[bytes]:
+                             collections: tuple[uuid.UUID, ...], max_tokens: int | None,
+                             channel: str = "api", started: float | None = None) -> AsyncIterator[bytes]:
         """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
         `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
         queue: asyncio.Queue = asyncio.Queue()
@@ -148,12 +185,17 @@ class AgentRunner:
         base = {"id": f"chatcmpl-hisar-{uuid.uuid4().hex}", "object": "chat.completion.chunk",
                 "created": int(time.time()), "model": model}
 
+        begun = started if started is not None else time.monotonic()
+
         async def work() -> None:
             try:
-                await queue.put(("done", await self.run(caller, assistant, messages, collections, max_tokens,
-                                                        sink=queue.put)))
+                result = await self.run(caller, assistant, messages, collections, max_tokens, sink=queue.put)
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
+                await self._record(caller, assistant, channel, begun, None, exc)
                 await queue.put(("error", exc))
+                return
+            await self._record(caller, assistant, channel, begun, result, None)
+            await queue.put(("done", result))
 
         def sse(payload: dict) -> bytes:
             return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
@@ -175,7 +217,10 @@ class AgentRunner:
                             ("internal_error", "Beklenmeyen hata")
                         if not isinstance(value, AppError):
                             log.exception("agent.stream_failed", exc_info=value)
-                        yield sse({"error": {"code": code, "message": message}})
+                        error: dict = {"code": code, "message": message, "request_id": request_id_var.get() or ""}
+                        if isinstance(value, AppError) and value.details:
+                            error["details"] = value.details
+                        yield sse({"error": error})
                     break
                 if item["type"] == "delta":
                     delta = {"content": item["text"]}
@@ -240,19 +285,23 @@ class AgentRunner:
             for call in calls:
                 name = call.get("function", {}).get("name", "")
                 args = _arguments(call.get("function", {}).get("arguments"))
+                step = toolbox.step_name(name)
+                error: str | None = None
                 try:
                     output = await asyncio.wait_for(toolbox.run(name, args), timeout=timeout_s)
                     ok = True
                 except ToolError as exc:
                     output, ok = f"Araç başarısız: {exc}", False
+                    error = "tool_error" if step.startswith("mcp:") else "failed"
                 except TimeoutError:
-                    output, ok = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False
-                except AppError as exc:                    # alt servis (rag) hatası: döngü sürer
+                    output, ok, error = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "timeout"
+                except AppError as exc:                    # alt servis (rag, MCP geçidi) hatası: döngü sürer
                     output, ok = f"Araç başarısız: {exc.message}", False
-                step = toolbox.step_name(name)
-                result.steps.append(Step(step, _public_args(args), ok))
+                    error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
+                result.steps.append(Step(step, _public_args(args), ok, error))
                 if sink is not None:
-                    await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args)})
+                    await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args),
+                                **({"error": error} if error else {})})
                 # Araç adı ve sonucu loglanır, içerik ve girdi loglanmaz (kural 4)
                 log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
                 replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
@@ -282,6 +331,12 @@ class AgentRunner:
                 for step in result.steps):
             # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
             result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
+            result.not_found = "no_match" if collections else "no_collections"
+            if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)
+                try:
+                    result.searched_collections = await self._library.collection_names(tenant, collections)
+                except Exception:  # noqa: BLE001 — ad yoksa cevap yine gider
+                    log.warning("agent.collection_names_failed")
             log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
         return result
 
@@ -314,11 +369,13 @@ class AgentRunner:
     async def _prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int) -> list[dict]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
         args = {"query": messages[-1]["content"][:500]}
+        error = None
         try:
             output, ok = await asyncio.wait_for(toolbox.run("search_documents", args), timeout=timeout_s), True
         except (ToolError, AppError, TimeoutError) as exc:
             output, ok = f"Araç başarısız: {getattr(exc, 'message', None) or exc or 'zaman aşımı'}", False
-        result.steps.append(Step("search_documents", _public_args(args), ok))
+            error = "timeout" if isinstance(exc, TimeoutError) else "failed"
+        result.steps.append(Step("search_documents", _public_args(args), ok, error))
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = "prefetch-search"
         return [*messages,
@@ -367,7 +424,10 @@ def _completion(model: str, result: AgentResult) -> dict:
         "metadata": {
             "sources": [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                          "heading_path": list(s.heading_path), "page_from": s.page_from} for s in result.sources],
-            "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok} for s in result.steps],
+            "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {})}
+                      for s in result.steps],
+            **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
+               if result.not_found else {}),
         },
     }
 
@@ -381,3 +441,23 @@ async def _as_sse(completion: dict) -> AsyncIterator[bytes]:
             chunk |= {"usage": completion["usage"], "metadata": completion["metadata"]}
         yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()
     yield b"data: [DONE]\n\n"
+
+
+def _now() -> float:
+    return time.monotonic()
+
+
+def _wall(started: float) -> datetime:
+    """Monoton başlangıç → duvar saati (koşu kaydı için)."""
+    return datetime.now(UTC) - timedelta(seconds=time.monotonic() - started)
+
+
+def _channel(caller: CallerKey, body: dict) -> str:
+    """Koşu kanalı (ADR-031). Değerlendirme koşusu portal anahtarıyla gelir ve kendini işaretler: sağlık
+    ölçülerine girmez. İşareti başka anahtar koysa yalnızca kendi kurumunun ölçüsünü etkiler."""
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    if caller.is_portal_chat and meta.get("hisar_channel") == "eval":
+        channel = "eval"
+    else:
+        channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else "api"
+    return channel if channel in CHANNELS else "api"

@@ -1,0 +1,72 @@
+"""Asistan koşu özeti (göç 0020, ADR-031): agent-service yazar, portal kendi kurumununkini toplar; RLS kurumları
+ayırır; değerlendirme koşuları ölçüye girmez; satır değiştirilemez; süpürücü saklama süresi dolanı siler."""
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from agent_service.adapters.run_log_db import DbRunLog
+from agent_service.domain.run_record import RunRecord, ToolCall
+from hisar_core.db import tenant_session
+from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+
+NOW = datetime.now(UTC)
+TODAY = NOW.date()
+
+
+def _run(slug="ik", ms=1000, outcome="answered", channel="portal", started=NOW, **kw):
+    code = kw.pop("code", None)
+    return RunRecord(slug, channel, started, ms, outcome, code, kw.pop("category", None), kw.pop("rule", None),
+                     kw.pop("tools", ()), kw.pop("rid", None))
+
+
+async def _stats(app_engine, tenant, start=TODAY - timedelta(days=1), end=TODAY):
+    async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
+        repo = PgAssistantRunRepository(s, tenant)
+        return (await repo.per_assistant(start, end), await repo.errors_by_category(start, end),
+                await repo.guard_blocks(start, end), await repo.connections(start, end),
+                await repo.recent_errors(start, end, 10))
+
+
+async def test_runs_are_aggregated_per_tenant_without_eval(app_engine, tenants):
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    mcp_ok, mcp_down = ToolCall("mcp:İK Sistemi/izin", True), ToolCall("mcp:İK Sistemi/izin", False, "unreachable")
+    for ms in (100, 200, 300, 400, 10_000):
+        await log.record(acme, _run(ms=ms, tools=(ToolCall("search_documents", True), mcp_ok)))
+    await log.record(acme, _run(outcome="not_found", ms=500, tools=(mcp_down,)))
+    await log.record(acme, _run(outcome="error", code="content_blocked", category="guard", rule="TCKN",
+                                rid="ab" * 16))
+    await log.record(acme, _run(outcome="error", code="content_blocked", category="guard", rule="word"))
+    await log.record(acme, _run(outcome="error", ms=99_999, channel="eval", code="model_timeout",
+                                category="timeout"))                                    # ölçüye girmez
+    await log.record(globex, _run(slug="satis"))
+
+    per, cats, guards, conns, recent = await _stats(app_engine, acme)
+    (ik,) = per
+    assert (ik["runs"], ik["answered"], ik["not_found"], ik["errors"]) == (8, 5, 1, 2)
+    assert ik["p95_ms"] > 1000 and ik["p95_ms"] < 99_999                                  # eval yok
+    assert cats == [{"assistant_slug": "ik", "error_category": "guard", "n": 2}]
+    assert {g["rule"]: g["n"] for g in guards} == {"TCKN": 1, "word": 1}
+    assert [(c["connection"], c["calls"], c["failed"], c["unreachable"]) for c in conns] == [("İK Sistemi", 6, 1, 1)]
+    assert recent[0]["error_code"] == "content_blocked" and {r["request_id"] for r in recent} == {"ab" * 16, None}
+    assert [p["assistant_slug"] for p in (await _stats(app_engine, globex))[0]] == ["satis"]   # RLS
+
+
+async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    await log.record(acme, _run(slug="eski", started=NOW - timedelta(days=120)))
+    await log.record(acme, _run(slug="yeni"))
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+            await s.execute(text("UPDATE assistant_runs SET outcome = 'answered' WHERE tenant_id = :t"), {"t": acme})
+    with pytest.raises(DBAPIError):                                                       # içerik alanı yok, biçim
+        await log.record(acme, _run(rule="kötü kelime var"))
+    async with PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme) as jobs:
+        assert await jobs.purge_assistant_runs(timedelta(days=90)) >= 1
+    per = (await _stats(app_engine, acme, start=date(2020, 1, 1)))[0]
+    assert "eski" not in {p["assistant_slug"] for p in per} and "yeni" in {p["assistant_slug"] for p in per}

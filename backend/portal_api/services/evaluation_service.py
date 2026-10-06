@@ -214,7 +214,7 @@ class EvalRunner:
         started = time.monotonic()
         try:
             reply = await self._retrying(lambda: self._chat.ask_assistant(
-                actor, assistant_id, [ChatMessage("user", case.question)], draft))
+                actor, assistant_id, [ChatMessage("user", case.question)], draft, evaluation=True))
         except AppError as exc:
             if exc.code in _FATAL:
                 raise

@@ -321,6 +321,119 @@
         "title": "AssistantDraftIn",
         "type": "object"
       },
+      "AssistantHealthOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "avg_ms": {
+            "title": "Avg Ms",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "errors_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Errors By Category",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "runs",
+          "answered",
+          "not_found",
+          "errors",
+          "avg_ms",
+          "p95_ms",
+          "errors_by_category"
+        ],
+        "title": "AssistantHealthOut",
+        "type": "object"
+      },
+      "AssistantHealthReportOut": {
+        "properties": {
+          "assistants": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantHealthOut"
+            },
+            "title": "Assistants",
+            "type": "array"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionHealthOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "guard_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/GuardBlocksOut"
+            },
+            "title": "Guard Blocks",
+            "type": "array"
+          },
+          "recent_errors": {
+            "items": {
+              "$ref": "#/components/schemas/RecentErrorOut"
+            },
+            "title": "Recent Errors",
+            "type": "array"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "retention_days",
+          "assistants",
+          "guard_blocks",
+          "connections",
+          "recent_errors"
+        ],
+        "title": "AssistantHealthReportOut",
+        "type": "object"
+      },
       "AssistantOut": {
         "properties": {
           "collection_ids": {
@@ -520,6 +633,27 @@
         "title": "ChatMessageIn",
         "type": "object"
       },
+      "ChatNotFoundOut": {
+        "properties": {
+          "collections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "collections"
+        ],
+        "title": "ChatNotFoundOut",
+        "type": "object"
+      },
       "ChatOut": {
         "properties": {
           "answer": {
@@ -530,6 +664,16 @@
             "default": 0,
             "title": "Duration Ms",
             "type": "integer"
+          },
+          "not_found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatNotFoundOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sources": {
             "items": {
@@ -614,6 +758,17 @@
             "additionalProperties": true,
             "title": "Arguments",
             "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
           },
           "ok": {
             "title": "Ok",
@@ -800,6 +955,37 @@
           }
         },
         "title": "CollectionUpdateIn",
+        "type": "object"
+      },
+      "ConnectionHealthOut": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Failures By Reason",
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection",
+          "calls",
+          "failed",
+          "failures_by_reason"
+        ],
+        "title": "ConnectionHealthOut",
         "type": "object"
       },
       "DefinitionIO": {
@@ -1704,6 +1890,24 @@
         "title": "FeaturesOut",
         "type": "object"
       },
+      "GuardBlocksOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "count"
+        ],
+        "title": "GuardBlocksOut",
+        "type": "object"
+      },
       "GuardrailCustomRuleIO": {
         "properties": {
           "action": {
@@ -2549,6 +2753,64 @@
           "model"
         ],
         "title": "PlaygroundChatIn",
+        "type": "object"
+      },
+      "RecentErrorOut": {
+        "properties": {
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "assistant_slug": {
+            "title": "Assistant Slug",
+            "type": "string"
+          },
+          "error_category": {
+            "title": "Error Category",
+            "type": "string"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "guard_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Rule"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "assistant_slug",
+          "assistant_name",
+          "error_code",
+          "error_category",
+          "guard_rule",
+          "request_id"
+        ],
+        "title": "RecentErrorOut",
         "type": "object"
       },
       "Role": {
@@ -5579,6 +5841,71 @@
           }
         },
         "summary": "Usage"
+      }
+    },
+    "/usage/assistant-health": {
+      "get": {
+        "description": "Asistan sağlığı (ADR-031): içeriksiz koşu özetlerinden; owner/admin.",
+        "operationId": "assistant_health_usage_assistant_health_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantHealthReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Health"
       }
     },
     "/users": {

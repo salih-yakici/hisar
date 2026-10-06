@@ -55,6 +55,7 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.api_keys_service import ApiKeysService
+from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
@@ -355,6 +356,10 @@ def get_usage_service(
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
     return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
+
+
+def get_assistant_health_service(scope: TenantScope = Depends(get_scope)) -> AssistantHealthService:
+    return AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days)
 
 
 def usage_model_label(catalog: ModelCatalog):

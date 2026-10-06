@@ -105,6 +105,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   budget_exceeded: k("Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş."),
   quota_exceeded: k("Bütçe ya da hız sınırına ulaşıldı. Sınır yenilenene kadar bekle ya da bütçeyi artır."),
   gateway_rejected: k("İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et."),
+  context_too_long: k(
+    "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene."
+  ),
+  model_timeout: k("Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç."),
   // yalnızca istemcide oluşanlar
   network_error: k("Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene."),
   service_unavailable: k("Portal servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -117,7 +121,33 @@ export function messageForCode(code: string): string {
   return translate(ERROR_MESSAGES[code] ?? ERROR_MESSAGES.unexpected_error)
 }
 
+/** Koruma kuralının etiketi (ADR-031): katalogdaki kurallar okunur adla; kurumun kendi kalıbı kendi adıyla;
+ * kelime listesi yalnızca "gizli ifade" — kelimenin kendisi hiçbir zaman gelmez. */
+const GUARD_RULES: Record<string, string> = {
+  TCKN: k("TC kimlik numarası"),
+  VKN: k("vergi kimlik numarası"),
+  IBAN: k("IBAN"),
+  TELEFON: k("telefon numarası"),
+  EPOSTA: k("e-posta adresi"),
+  KART: k("kart numarası"),
+  PLAKA: k("araç plakası"),
+  IP: k("IP adresi"),
+  word: k("kurumun gizli ifade listesi"),
+}
+
+export function guardRuleLabel(rule: string): string {
+  return GUARD_RULES[rule] ? translate(GUARD_RULES[rule]) : rule
+}
+
 export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "content_blocked") {
+    const rule = error.details.find((d) => d.field === "rule")?.issue
+    if (rule) {
+      return translate("Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.", {
+        rule: guardRuleLabel(rule),
+      })
+    }
+  }
   return messageForCode(error instanceof ApiError ? error.code : "unexpected_error")
 }
 
