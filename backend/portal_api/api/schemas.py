@@ -37,6 +37,7 @@ class MeOut(BaseModel):
     role: Role | None
     signup: SignupOut | None
     features: FeaturesOut = FeaturesOut()
+    currency: str = "TRY"             # fiyat, bütçe ve harcama birimi (models.toml [pricing], ADR-030)
 
 
 class TenantMeOut(TenantOut):
@@ -563,6 +564,7 @@ class EvalRunDetailOut(BaseModel):
 
 class OpsMeOut(BaseModel):
     email: str
+    currency: str
 
 
 class OpsTenantOut(BaseModel):

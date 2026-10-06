@@ -10,10 +10,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatCompact, formatDateTime, formatSpend } from "@/lib/format"
+import { formatCompact, formatDateTime } from "@/lib/format"
 import { useTenants } from "../hooks"
 import { STATUS, statusOf } from "../status"
 import type { OpsTenant, TenantStatus } from "../types"
+import { useFormatSpend } from "@/lib/currency"
 
 const FILTERS: (TenantStatus | "")[] = ["", "active", "suspended", "pending_approval", "provisioning", "rejected"]
 
@@ -107,6 +108,7 @@ function TenantName({ row }: { row: OpsTenant }) {
 
 function TenantTable({ rows }: { rows: OpsTenant[] }) {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   return (
     <div className="hidden rounded-lg border bg-card md:block">
       <Table>

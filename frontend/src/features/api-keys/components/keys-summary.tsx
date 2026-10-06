@@ -3,13 +3,15 @@ import { useTranslation } from "react-i18next"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatNumber, formatSpend } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
 import { useApiKeys } from "../hooks/use-api-keys"
+import { useFormatSpend } from "@/lib/currency"
 
 /** Genel bakış kartı: anahtar sayısı ve toplam harcama (LiteLLM, USD). */
 export function KeysSummary() {
   const keys = useApiKeys()
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   return (
     <section aria-labelledby="anahtar-ozet-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
       <div className="flex items-center justify-between gap-4">

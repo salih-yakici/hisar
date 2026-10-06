@@ -20,7 +20,7 @@ import { useUsage } from "@/features/usage/hooks/use-usage"
 import { formatCompact, percentChange } from "@/features/usage/metrics"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ErrorState } from "@/components/shared/error-state"
-import { formatSpend } from "@/lib/format"
+import { useFormatSpend } from "@/lib/currency"
 
 export const Route = createFileRoute("/_app/")({
   component: OverviewPage,
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/_app/")({
 
 function OverviewPage() {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   useDocumentTitle(t("Panel"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"

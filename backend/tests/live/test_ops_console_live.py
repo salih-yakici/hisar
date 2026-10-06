@@ -56,7 +56,7 @@ async def test_operator_needs_otp_and_sees_applications():
             assert r.status_code == 302 and r.headers["location"].startswith("http://ops.localhost:8088/yonetim")
             sid = r.cookies["hisar_ops_session"]
             cookie = {**OPS, "Cookie": f"hisar_ops_session={sid}"}
-            assert (await client.get("/api/ops/me", headers=cookie)).json() == {"email": email}
+            assert (await client.get("/api/ops/me", headers=cookie)).json()["email"] == email
             assert (await client.get("/api/ops/applications", headers=cookie)).status_code == 200
             assert (await client.get("/api/ops/me", headers={"Host": "portal.localhost",
                                                              "Cookie": f"hisar_ops_session={sid}"})).status_code == 403

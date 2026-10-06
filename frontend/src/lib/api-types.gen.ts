@@ -1743,6 +1743,11 @@ export interface components {
         };
         /** MeOut */
         MeOut: {
+            /**
+             * Currency
+             * @default TRY
+             */
+            currency: string;
             /** Email */
             email: string;
             /** Email Verified */

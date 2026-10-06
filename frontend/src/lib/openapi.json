@@ -2352,6 +2352,11 @@
       },
       "MeOut": {
         "properties": {
+          "currency": {
+            "default": "TRY",
+            "title": "Currency",
+            "type": "string"
+          },
           "email": {
             "title": "Email",
             "type": "string"

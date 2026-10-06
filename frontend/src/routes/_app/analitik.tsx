@@ -19,7 +19,8 @@ import { usageCsv } from "@/features/usage/csv"
 import { useUsage } from "@/features/usage/hooks/use-usage"
 import { formatCompact, percentChange } from "@/features/usage/metrics"
 import type { RangeKey } from "@/features/usage/range"
-import { formatSpend, numberFormat } from "@/lib/format"
+import { numberFormat } from "@/lib/format"
+import { useFormatSpend } from "@/lib/currency"
 
 export const Route = createFileRoute("/_app/analitik")({
   component: AnalyticsPage,
@@ -34,6 +35,7 @@ function download(name: string, content: string) {
 
 function AnalyticsPage() {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   const [range, setRange] = useState<RangeKey>("90g")

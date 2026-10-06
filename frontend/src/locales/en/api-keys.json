@@ -15,7 +15,6 @@
   "Bu anahtarı kullanan uygulamalar hemen çalışmayı durdurur. İşlem geri alınamaz.": "Applications using this key stop working immediately. This can't be undone.",
   "Bu istek daha önce işlenmiş; anahtar o yanıtta gösterildi ve güvenlik gereği bir daha gösterilemez. Kaybettiysen bu anahtarı silip yenisini oluştur.": "This request was already processed; the key was shown in that response and, for security, can't be shown again. If you lost it, delete this key and create a new one.",
   "Bütçe": "Budget",
-  "Bütçe (USD)": "Budget (USD)",
   "Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir": "Document assistant: searches your documents and answers with source numbers",
   "En az 1.": "At least 1.",
   "En fazla 1.000.000.": "At most 1,000,000.",
@@ -52,5 +51,6 @@
   "İlk anahtarını oluştur": "Create your first key",
   "İstek başına girdi/çıktı sınırları Genel bakış sayfasındaki kısıtlar tablosundadır.": "Per-request input/output limits are in the limits table on the Overview page.",
   "“{{name}}” anahtarı silindi.": "Key “{{name}}” deleted.",
-  "“{{name}}” oluşturuldu": "“{{name}}” created"
+  "“{{name}}” oluşturuldu": "“{{name}}” created",
+  "Bütçe ({{currency}})": "Budget ({{currency}})"
 }

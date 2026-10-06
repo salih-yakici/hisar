@@ -6,22 +6,30 @@ model_list:
     api_base: os.environ/OLLAMA_BASE
     num_ctx: 16384
     keep_alive: 30m
+    input_cost_per_token: 4.0e-05
+    output_cost_per_token: 0.00012
 - model_name: bp-judge
   litellm_params:
     model: ollama_chat/qwen2.5:14b
     api_base: os.environ/OLLAMA_BASE
     num_ctx: 16384
     keep_alive: 30m
+    input_cost_per_token: 4.0e-05
+    output_cost_per_token: 0.00012
 - model_name: bp-qwen2.5-7b
   litellm_params:
     model: ollama_chat/qwen2.5:7b
     api_base: os.environ/OLLAMA_BASE
     num_ctx: 16384
     keep_alive: 30m
+    input_cost_per_token: 1.5e-05
+    output_cost_per_token: 4.5e-05
 - model_name: bp-bge-m3
   litellm_params:
     model: ollama/bge-m3
     api_base: os.environ/OLLAMA_BASE
     keep_alive: 30m
+    input_cost_per_token: 2.0e-06
+    output_cost_per_token: 0.0
   model_info:
     mode: embedding

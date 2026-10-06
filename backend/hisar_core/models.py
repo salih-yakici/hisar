@@ -22,6 +22,7 @@ ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard")
 REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")       # reranker / guard isteğe bağlı (yerelde yok)
 TENANT_ROLES = REQUIRED_ROLES       # kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true)
 BACKENDS = ("vllm", "ollama")
+CURRENCIES = ("TRY", "USD", "EUR")
 KINDS = ("chat", "embedding", "rerank")
 Backend = Literal["vllm", "ollama"]
 _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
@@ -40,6 +41,8 @@ class Model:
     kind: str
     customer: bool
     spec: dict = field(default_factory=dict, compare=False, hash=False)
+    price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency)
+    price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,7 @@ class ModelCatalog:
     roles: dict[str, Model]
     # Rolün kendi adı (ör. judge → "bp-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
     aliases: dict[str, str] = field(default_factory=dict)
+    currency: str = "TRY"       # fiyat, bütçe ve harcama birimi (tek platform para birimi, ADR-030)
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
@@ -79,6 +83,9 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
     if backend not in BACKENDS:
         raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
+    currency = str((raw.get("pricing") or {}).get("currency", ""))
+    if currency not in CURRENCIES:
+        raise ModelCatalogError(f"[pricing].currency {CURRENCIES} olmalı: {currency!r}")
     section = raw.get(backend) or {}
     models: dict[str, Model] = {}
     for key, spec in (section.get("models") or {}).items():
@@ -86,7 +93,14 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
             raise ModelCatalogError(f"model anahtarı geçersiz: {key!r}")
         if spec.get("kind") not in KINDS:
             raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
-        models[key] = Model(key, f"{prefix}-{key}", spec["kind"], bool(spec.get("customer", False)), dict(spec))
+        customer = bool(spec.get("customer", False))
+        prices = [spec.get("price_in"), spec.get("price_out")]
+        if customer and any(v is None for v in prices):
+            raise ModelCatalogError(f"{key}: kurum modeli fiyat ister (price_in, price_out; 1M token)")
+        if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
+            raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
+        models[key] = Model(key, f"{prefix}-{key}", spec["kind"], customer, dict(spec),
+                            float(prices[0] or 0), float(prices[1] or 0))
     roles: dict[str, Model] = {}
     for role, key in (section.get("roles") or {}).items():
         if role not in ROLES:
@@ -121,7 +135,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
         if share > 0.92:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
-    return ModelCatalog(prefix, backend, models, roles, aliases)
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency)
 
 
 def load(path: Path, backend: str) -> ModelCatalog:
@@ -153,6 +167,9 @@ def litellm_model_list(raw: dict, backend: str) -> list[dict]:
             provider = "openai" if m.kind == "chat" else "hosted_vllm"
             params = {"model": f"{provider}/{m.name}", "api_base": f"http://{VLLM_HOST}:{m.spec['port']}/v1",
                       "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
+        if m.customer:          # liste fiyatı → LiteLLM harcaması, bütçeler ve analitik (ADR-030)
+            params["input_cost_per_token"] = m.price_in / 1_000_000
+            params["output_cost_per_token"] = m.price_out / 1_000_000
         names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
         for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
             entry: dict = {"model_name": name, "litellm_params": dict(params)}

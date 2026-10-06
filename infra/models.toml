@@ -16,6 +16,13 @@
 
 prefix = "bp"
 
+# Fiyat (tek platform para birimi). Model başına LİSTE fiyatı, 1M token: price_in (girdi), price_out (çıktı).
+# Kurumun ödediği = liste × kurum çarpanı (operatör konsolu, ADR-030). LiteLLM harcamayı bu fiyatla hesaplar;
+# bütçe ve analitik ondan gelir. customer = true modellerde zorunlu. Değişince: make models → LiteLLM yeniden başlar.
+# DEĞERLER ÖRNEKTİR — satış fiyat listesiyle güncellenir (iş kararı).
+[pricing]
+currency = "TRY"                 # TRY | USD | EUR
+
 # ---------------------------------------------------------------------------- sunucu (MODEL_BACKEND=vllm)
 [vllm.server]
 image = "vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90"          # Qwen3.6+ için >= 0.19; yükseltme ölçümle
@@ -34,6 +41,8 @@ judge = "judge"                 # bp-judge: değerlendirme harcaması analitikte
 [vllm.models."qwen3.8-27b"]
 kind = "chat"
 customer = true
+price_in = 40.0                 # 1M girdi tokeni
+price_out = 120.0
 hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
 dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
@@ -45,6 +54,8 @@ args = ["--language-model-only", "--max-model-len", "65536", "--enable-prefix-ca
 [vllm.models."bge-m3"]
 kind = "embedding"
 customer = true
+price_in = 2.0                 # 1M girdi tokeni
+price_out = 0.0
 hf = "BAAI/bge-m3"                           # MIT
 dir = "bge-m3"
 port = 8003
@@ -85,16 +96,22 @@ judge = "judge"                 # bp-judge (sunucuyla aynı)
 [ollama.models."qwen2.5-14b"]
 kind = "chat"
 customer = true
+price_in = 40.0                 # 1M girdi tokeni
+price_out = 120.0
 ollama = "qwen2.5:14b"
 num_ctx = 16384
 
 [ollama.models."qwen2.5-7b"]
 kind = "chat"
 customer = true
+price_in = 15.0                 # 1M girdi tokeni
+price_out = 45.0
 ollama = "qwen2.5:7b"
 num_ctx = 16384
 
 [ollama.models."bge-m3"]
 kind = "embedding"
 customer = true
+price_in = 2.0                 # 1M girdi tokeni
+price_out = 0.0
 ollama = "bge-m3"

@@ -51,6 +51,9 @@ def test_prefix_change_renames_every_layer():
     (lambda r: r["vllm"]["models"]["bge-m3"].update(port=8001), "port"),
     (lambda r: r["vllm"]["models"]["qwen3.8-27b"].update(gpu_share=0.80), "0.92"),
     (lambda r: r["vllm"]["aliases"].update(judge="qwen3.8-27b"), "çakışıyor"),
+    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].pop("price_out"), "fiyat ister"),
+    (lambda r: r["vllm"]["models"]["bge-m3"].update(price_in=-1), "negatif olmayan"),
+    (lambda r: r["pricing"].update(currency="GBP"), "currency"),
     (lambda r: r["vllm"]["aliases"].update(reranker="Rerank"), "geçersiz"),
     (lambda r: r["vllm"]["aliases"].update(yok="x"), "rol tanımlı değil"),
 ])
@@ -77,3 +80,19 @@ def test_judge_has_its_own_name_on_the_same_model(backend):
     entries = {e["model_name"]: e for e in yaml.safe_load(render_litellm(RAW, backend))["model_list"]}
     assert entries["bp-judge"]["litellm_params"] == entries[cat.model("judge").name]["litellm_params"]
     assert "bp-judge" not in render_gpu_compose(RAW)                # GPU tarafında ayrı servis yok
+
+
+@pytest.mark.parametrize("backend", ["vllm", "ollama"])
+def test_list_price_reaches_litellm_for_customer_models_only(backend):
+    """ADR-030: LiteLLM harcamayı liste fiyatından hesaplar (1M token → token başı); iç modellerde fiyat yok."""
+    import yaml
+
+    cat = parse(RAW, backend)
+    assert cat.currency == RAW["pricing"]["currency"]
+    entries = {e["model_name"]: e["litellm_params"] for e in yaml.safe_load(render_litellm(RAW, backend))["model_list"]}
+    strong = cat.model("strong")
+    assert entries[strong.name]["input_cost_per_token"] == pytest.approx(strong.price_in / 1e6)
+    assert entries[strong.name]["output_cost_per_token"] == pytest.approx(strong.price_out / 1e6)
+    assert entries["bp-judge"]["input_cost_per_token"] == entries[strong.name]["input_cost_per_token"]
+    for m in cat.models.values():
+        assert ("input_cost_per_token" in entries[m.name]) is m.customer

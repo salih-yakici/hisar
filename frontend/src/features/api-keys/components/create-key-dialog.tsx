@@ -19,6 +19,7 @@ import { applyServerError } from "@/lib/form-errors"
 import { useCreateApiKey } from "../hooks/use-api-keys"
 import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValues } from "../schemas"
 import type { ApiKeyCreated } from "../types"
+import { useCurrency } from "@/lib/currency"
 
 const FIELDS = ["name", "max_budget", "rpm_limit"] as const
 const EMPTY: CreateKeyInput = { name: "", max_budget: "", rpm_limit: "" }
@@ -47,6 +48,7 @@ export function CreateKeyDialog({
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const create = useCreateApiKey()
   const { t } = useTranslation()
+  const currency = useCurrency()
   const form = useForm<CreateKeyInput, unknown, CreateKeyValues>({
     resolver: zodResolver(createKeySchema),
     defaultValues: EMPTY,
@@ -106,7 +108,7 @@ export function CreateKeyDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 id="key-budget"
-                label={t("Bütçe (USD)")}
+                label={t("Bütçe ({{currency}})", { currency })}
                 error={errors.max_budget?.message}
                 help={t("Boş: sınırsız")}
               >

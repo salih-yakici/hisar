@@ -311,6 +311,8 @@ export interface components {
         };
         /** OpsMeOut */
         OpsMeOut: {
+            /** Currency */
+            currency: string;
             /** Email */
             email: string;
         };

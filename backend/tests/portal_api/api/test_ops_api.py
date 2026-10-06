@@ -111,7 +111,7 @@ async def test_login_requires_operator_role_and_second_factor(client, parts):
     assert r.status_code == 302 and r.headers["location"] == "http://ops.test/yonetim"
     cookie = r.headers["set-cookie"]
     assert "hisar_ops_session=" in cookie and "HttpOnly" in cookie and "SameSite=strict" in cookie
-    assert (await client.get("/ops/me")).json() == {"email": "nobetci@hisar.test"}
+    assert (await client.get("/ops/me")).json()["email"] == "nobetci@hisar.test"
 
 
 async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):

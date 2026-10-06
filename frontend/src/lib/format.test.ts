@@ -6,6 +6,11 @@ describe("tr-TR biçim", () => {
   it("sayı binlik ayracı nokta", () => expect(formatNumber(200000)).toBe("200.000"))
   it("boş değer tire", () => expect(formatDate(null)).toBe("—"))
   it("harcama ondalık virgül", () => expect(formatSpend(1.5)).toContain("1,50"))
+  it("harcama platform para biriminde; küçük tutar 4 ondalık", () => {
+    expect(formatSpend(12, "TRY")).toContain("₺")
+    expect(formatSpend(0.0008, "TRY")).toContain("0,0008")
+    expect(formatSpend(3, "USD")).toContain("$")
+  })
 })
 
 describe("formatBytes", () => {

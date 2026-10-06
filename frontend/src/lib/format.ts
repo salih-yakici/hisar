@@ -24,9 +24,17 @@ export const formatDate = (v: string | Date | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium" }).format(new Date(v)) : "—"
 export const formatNumber = (v: number | null | undefined) =>
   v == null ? "—" : numberFormat({ maximumFractionDigits: 0 }).format(v)
-/** LiteLLM harcamaları USD cinsinden gelir. */
-export const formatSpend = (v: number | null | undefined) =>
-  v == null ? "—" : numberFormat({ style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(v)
+/** Harcama ve bütçe: platform para birimi (bileşenlerde lib/currency useFormatSpend). Küçük tutarlar kuruş altında
+ * 0 görünmesin diye en çok 4 ondalık. */
+export const formatSpend = (v: number | null | undefined, currency = "TRY") =>
+  v == null
+    ? "—"
+    : numberFormat({
+        style: "currency",
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: v !== 0 && Math.abs(v) < 1 ? 4 : 2,
+      }).format(v)
 
 /** Seçili dilde metin karşılaştırma (sıralama). */
 export const compareText = (a: string, b: string) => a.localeCompare(b, intlLocale())

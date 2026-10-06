@@ -5,7 +5,9 @@ import { OPS_NAV_GROUPS } from "@/app/navigation"
 import { AppShell } from "@/app/app-shell"
 import { opsMeQueryOptions } from "@/features/ops/api"
 import { OpsUserMenu } from "@/features/ops/components/ops-user-menu"
+import { useOpsMe } from "@/features/ops/hooks"
 import { ApiError } from "@/lib/api-error"
+import { CurrencyProvider } from "@/lib/currency"
 import { isOpsHost } from "@/lib/ops-host"
 
 /** Operatör konsolu (ADR-029): yalnızca ops ana makinesinde; oturum yoksa konsol giriş sayfası. */
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/yonetim")({
 
 function OpsLayout() {
   const { t } = useTranslation()
+  const me = useOpsMe()
   return (
     <AppShell
       groups={OPS_NAV_GROUPS}
@@ -32,7 +35,9 @@ function OpsLayout() {
       footer={t("Müşteri içeriği burada görünmez")}
       headerEnd={<OpsUserMenu />}
     >
-      <Outlet />
+      <CurrencyProvider currency={me.data?.currency}>
+        <Outlet />
+      </CurrencyProvider>
     </AppShell>
   )
 }

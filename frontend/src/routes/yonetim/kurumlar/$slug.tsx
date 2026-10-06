@@ -7,7 +7,8 @@ import type { OpsTenantDetail } from "@/features/ops/types"
 import { StatCard } from "@/features/usage/components/stat-card"
 import { UsageBreakdown } from "@/features/usage/components/usage-breakdown"
 import { UsageTrendChart } from "@/features/usage/components/usage-trend-chart"
-import { formatCompact, formatSpend } from "@/lib/format"
+import { formatCompact } from "@/lib/format"
+import { useFormatSpend } from "@/lib/currency"
 
 export const Route = createFileRoute("/yonetim/kurumlar/$slug")({ component: TenantPage })
 
@@ -19,6 +20,7 @@ function TenantPage() {
 /** Kurumun sayıları ve son 30 günü — müşterinin kendi Analitik ekranıyla aynı bileşenler. */
 function TenantUsage({ detail }: { detail: OpsTenantDetail }) {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   const { tenant, daily, by_model } = detail
   return (
     <>

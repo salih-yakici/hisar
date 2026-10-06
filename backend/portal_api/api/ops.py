@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from hisar_core.errors import AppError
+from hisar_core.models import catalog
 from portal_api.api.schemas import (
     LogoutOut,
     NamedUsageOut,
@@ -89,7 +90,8 @@ async def logout(request: Request, auth: OpsAuthService = Depends(get_ops_auth_s
 
 @router.get("/me", response_model=OpsMeOut)
 async def me(op: SessionData = Depends(current_operator)):
-    return OpsMeOut(email=op.email)
+    s = get_ops_settings()
+    return OpsMeOut(email=op.email, currency=catalog(s.models_file, s.model_backend).currency)
 
 
 # --- başvurular ve kurumlar -------------------------------------------------------------------------------

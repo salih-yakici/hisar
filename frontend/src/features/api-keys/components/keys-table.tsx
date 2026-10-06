@@ -1,14 +1,16 @@
 import { useTranslation } from "react-i18next"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatDate, formatNumber, formatSpend } from "@/lib/format"
+import { formatDate, formatNumber } from "@/lib/format"
 import type { ApiKey } from "../types"
 import { DeleteKeyButton } from "./delete-key-dialog"
 import { KeyStatus } from "./key-status"
+import { useFormatSpend } from "@/lib/currency"
 
 /** Sunum: liste prop olarak gelir. Silme yalnızca sahip/yönetici için (backend de denetler). */
 export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   return (
     <>
       <KeysList keys={keys} canManage={canManage} />
@@ -73,6 +75,7 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
 /** Dar ekran (< md): kart listesi; silme butonu görünür kalır. */
 function KeysList({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
   const { t } = useTranslation()
+  const formatSpend = useFormatSpend()
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
       {keys.map((k) => (
