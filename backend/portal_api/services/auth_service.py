@@ -5,6 +5,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from portal_api.domain.client_ip import rate_bucket
 from portal_api.domain.login import IdentityClaims, LoginState
 from portal_api.domain.session import SessionData
 from portal_api.ports import (
@@ -43,7 +44,7 @@ class AuthService:
         self._login_limit = platform_limits[Limit.LOGIN_PER_MINUTE_PER_IP]
 
     async def begin_login(self, next_path: str | None, register: bool, client_ip: str, lang: str = "tr") -> LoginStart:
-        await self._throttle(client_ip)
+        await self._throttle("login", client_ip)
         login = LoginState.new(next_path)
         await self._login_states.put(login)
         return LoginStart(self._idp.authorization_url(login, register=register, lang=lang), login.state)
@@ -55,7 +56,7 @@ class AuthService:
         `browser_binding`: girişi başlatan tarayıcının çerezi. Yoksa veya `state` ile eşleşmiyorsa
         bu geri dönüş başka bir tarayıcıda başlatılmıştır (giriş CSRF'i) — reddedilir.
         """
-        await self._throttle(client_ip)
+        await self._throttle("callback", client_ip)
         if not browser_binding or not hmac.compare_digest(browser_binding, state):
             raise AppError("invalid_login_state", 400, "Giriş bu tarayıcıda başlatılmadı; yeniden dene")
         login = await self._login_states.pop(state)
@@ -110,6 +111,7 @@ class AuthService:
         entry = await self._directory.tenant_for_subject(claims.subject)
         return entry.tenant_id if entry else None
 
-    async def _throttle(self, client_ip: str) -> None:
-        if not await self._limiter.hit(f"login:{client_ip}", self._login_limit, 60):
+    async def _throttle(self, kind: str, client_ip: str) -> None:
+        """Giriş başlatma ve geri dönüş ayrı kovalar (Ö6): biri doldu diye diğeri kilitlenmez; IPv6 /64 (Ö6)."""
+        if not await self._limiter.hit(f"{kind}:{rate_bucket(client_ip)}", self._login_limit, 60):
             raise AppError("rate_limited", 429, "Çok fazla giriş denemesi; bir dakika sonra tekrar dene")

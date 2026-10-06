@@ -67,7 +67,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
 | 1. tur Ö4 | ~~`hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi~~ **✅ 2026-10-06** (göç 0016: sütun yetkisi, DELETE yok, geçiş tetikleyicisi; docs/02) | 1.9 |
-| 1. tur Ö6 | Ters proxy arkasında `client_ip`: **güvenilen vekil 1.2c'de yapıldı** (edge ağı, `FORWARDED_ALLOW_IPS`); kalan: IPv6 /64 kovası, giriş/callback ayrı kova | 1.9 |
+| 1. tur Ö6 | ~~Ters proxy arkasında `client_ip`~~ **✅** güvenilen vekil 1.2c'de; **2026-10-06**: IPv6 /64 kovası, giriş ve geri dönüş ayrı kova (portal, konsol, kayıt) | 1.9 |
 | 1. tur Ö10 | ~~SMTP STARTTLS + kimlik doğrulama~~ **✅ 2026-10-06** — tek SMTP yapılandırması (`SMTP_STARTTLS`/`SMTP_SSL`/`SMTP_AUTH`/`SMTP_USER`/`SMTP_PASSWORD`): portal/konsol e-postası (sertifika doğrulanır), iki Keycloak realm'i (`make kc-smtp`), Alertmanager; sunucuda TLS yoksa `make up` durur | 1.9 |
 | 1. tur Ö11 | Kayıtta `passwordBlacklist`, bot koruması (kendi barındırılan PoW) | 1.9 |
 | 1. tur Ö13, 2. tur Y14 | ~~İmaj sürümlerini sabitle~~ **✅ 2026-10-05** (ad:sürüm@sha256, test korur; MinIO kendi imajımız, ADR-028); "özet Bearer olarak reddedilir" canlı testi | 1.9 |
