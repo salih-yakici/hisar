@@ -1,6 +1,7 @@
 # ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).
 # GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.
 # Bellek payı toplamı: 0.91
+name: hisar-gpu
 services:
   vllm-qwen3-8-27b:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
@@ -181,3 +182,28 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 600s
+  gpu-test:
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+    profiles:
+    - tools
+    network_mode: none
+    entrypoint:
+    - nvidia-smi
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            device_ids:
+            - '0'
+            capabilities:
+            - gpu
+  model-tools:
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+    profiles:
+    - tools
+    network_mode: none
+    entrypoint:
+    - python3
+    volumes:
+    - /data/models:/models

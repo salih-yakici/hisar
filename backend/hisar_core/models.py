@@ -218,9 +218,23 @@ def render_gpu_compose(raw: dict) -> str:
             "healthcheck": {"test": ["CMD", "curl", "-fsS", "http://localhost:8000/health"],
                             "interval": "30s", "timeout": "5s", "start_period": "600s"},
         }
+    image = server["image"]
+    # Tek seferlik araçlar (profil "tools", elle docker run yok): GPU erişim denemesi ve ağırlık dönüştürme
+    # (bge-m3 yalnızca pickle .bin yayınlar → safetensors). Ağ yok; aynı vLLM imajı (torch + safetensors içinde).
+    services["gpu-test"] = {
+        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["nvidia-smi"],
+        "deploy": {"resources": {"reservations": {"devices": [
+            {"driver": "nvidia", "device_ids": ["0"], "capabilities": ["gpu"]}]}}},
+    }
+    services["model-tools"] = {
+        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["python3"],
+        "volumes": ["/data/models:/models"],
+    }
     header = GENERATED + ("# GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.\n"
                           f"# Bellek payı toplamı: {_total_share(cat):.2f}\n")
-    return header + yaml.safe_dump({"services": services}, allow_unicode=True, sort_keys=False, width=200)
+    # Proje adı compose.gpu.yml ile aynı: yalnızca modeller ya da izlemeyle birlikte açılsa da tek proje
+    return header + yaml.safe_dump({"name": "hisar-gpu", "services": services}, allow_unicode=True, sort_keys=False,
+                                   width=200)
 
 
 def outputs(infra: Path) -> dict[Path, str]:

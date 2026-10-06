@@ -59,6 +59,7 @@ customer = true
 price_in = 2.0                 # 1M girdi tokeni
 price_out = 0.0
 hf = "BAAI/bge-m3"                           # MIT
+hf_exclude = ["onnx/*", "colbert_linear.pt", "sparse_linear.pt", "imgs/*"]   # yalnızca yoğun gömme kullanılır
 dir = "bge-m3"
 port = 8003
 gpu_share = 0.04

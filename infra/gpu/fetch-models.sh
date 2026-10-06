@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Model ağırlıklarını resmî Hugging Face depolarından indirir (docs/15 › Aşama 2). Yeniden çalıştırılabilir:
+# inmiş dosyalar atlanır. Her model belirli bir commit'e (revision) sabitlenir ve MANIFEST.tsv'ye yazılır.
+#   make gpu-fetch                 # models.toml [vllm.models] içindeki hepsi
+#   make gpu-fetch m="bge-m3"      # yalnızca seçilenler (models.toml anahtarı)
+# Liste, depo ve klasör adları TEK yerde: models.toml (hf, hf_exclude, dir).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+MODELS_DIR=${MODELS_DIR:-/data/models}
+VENV=${HF_VENV:-$HOME/.cache/hisar-hf-venv}
+export HF_HUB_ENABLE_HF_TRANSFER=1 HF_HUB_DISABLE_TELEMETRY=1
+SELECTED=" ${*:-} "
+
+if [[ ! -x "$VENV/bin/hf" ]]; then
+  echo "→ huggingface_hub kuruluyor ($VENV)"
+  python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q "huggingface_hub[hf_transfer]>=0.34,<2"
+fi
+
+# models.toml → anahtar \t depo \t klasör \t hariç-tutma (JSON)
+mapfile -t ROWS < <(python3 - <<'PY'
+import json, tomllib
+raw = tomllib.load(open("models.toml", "rb"))
+for key, m in raw["vllm"]["models"].items():
+    print("\t".join([key, m["hf"], m["dir"], json.dumps(m.get("hf_exclude", []))]))
+PY
+)
+
+manifest="$MODELS_DIR/MANIFEST.tsv"
+[[ -f "$manifest" ]] || printf 'dir\trepo\trevision\tbytes\tfetched_at\n' > "$manifest"
+
+for row in "${ROWS[@]}"; do
+  IFS=$'\t' read -r key repo dir exclude <<<"$row"
+  [[ "$SELECTED" == "  " || "$SELECTED" == *" $key "* ]] || continue
+  target="$MODELS_DIR/$dir"
+  rev=$("$VENV/bin/python" -c "from huggingface_hub import HfApi; print(HfApi().model_info('$repo').sha)")
+  echo; echo "== $key ← $repo @ ${rev:0:12} → $target"
+  mapfile -t ex < <(python3 -c "import json,sys; [print(e) for e in json.loads(sys.argv[1])]" "$exclude")
+  args=()
+  (( ${#ex[@]} )) && args=(--exclude "${ex[@]}")
+  "$VENV/bin/hf" download "$repo" --revision "$rev" --local-dir "$target" "${args[@]}"
+
+  [[ -f "$target/config.json" ]] || { echo "HATA: $target/config.json yok — indirme eksik"; exit 1; }
+  if ! compgen -G "$target/*.safetensors" >/dev/null; then
+    if [[ -f "$target/pytorch_model.bin" ]]; then
+      # Pickle ağırlık: vLLM'e verilmez (kod çalıştırma riski). Ağsız araç konteynerinde güvenli kipte
+      # (weights_only) okunup safetensors'a çevrilir, doğrulanır, sonra .bin silinir.
+      echo "→ $dir: pytorch_model.bin → model.safetensors"
+      docker compose --env-file .env.gpu -f compose.gpu.models.yml --profile tools run --rm -T model-tools - <<PY
+import torch
+from safetensors.torch import load_file, save_file
+sd = torch.load("/models/$dir/pytorch_model.bin", weights_only=True, map_location="cpu")
+save_file({k: v.contiguous() for k, v in sd.items()}, "/models/$dir/model.safetensors")
+back = load_file("/models/$dir/model.safetensors")
+assert back.keys() == sd.keys() and all(torch.equal(back[k], sd[k]) for k in sd), "dönüşüm doğrulanamadı"
+print(f"  {len(sd)} tensör doğrulandı")
+PY
+      rm -f "$target/pytorch_model.bin"
+    else
+      echo "HATA: $target içinde safetensors ağırlık yok"; exit 1
+    fi
+  fi
+  compgen -G "$target/LICENSE*" >/dev/null || echo "UYARI: $dir içinde LICENSE yok (depo sayfasındaki lisansı kontrol et)"
+  bytes=$(du -sb "$target" | cut -f1)
+  printf '%s\t%s\t%s\t%s\t%s\n' "$dir" "$repo" "$rev" "$bytes" "$(date -u +%FT%TZ)" >> "$manifest"
+  echo "✓ $dir ($(numfmt --to=iec "$bytes"))"
+done
+echo; echo "Bitti. Kayıt: $manifest"

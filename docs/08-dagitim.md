@@ -40,6 +40,9 @@ ulaşılabilirken yap. Önceki çekirdeği GRUB listesinde bırak.
 
 ## GPU sunucusu: model kurulumu (ADR-026)
 
+> Adım adım uygulama (paket, ön kontrol, indirme, kademeli açılış, duman testi, yerelden tünelle test):
+> **`docs/15-gpu-kurulum.md`**. Bu bölüm başvuru içindir.
+
 Modeller, adları, portları ve bellek payları `infra/models.toml`'da; vLLM servisleri ondan üretilir
 (`make models` → `compose.gpu.models.yml`), izleme `compose.gpu.yml`'de. Elle `docker run` yok. Ağırlıklar
 elle, resmî depolardan indirilir.

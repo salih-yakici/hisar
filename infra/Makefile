@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -173,20 +173,66 @@ models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + k
 	cd ../backend && uv run python -m portal_api.cli models-sync
 
 GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.gpu.models.yml
+GPU_MODELS = docker compose --env-file .env.gpu -f compose.gpu.models.yml
+# models.toml anahtarı → servis adı (render_gpu_compose ile aynı kural): qwen3.8-27b → vllm-qwen3-8-27b
+gpu_services = $(shell python3 -c "import re,sys; print(' '.join('vllm-'+re.sub(r'[^a-z0-9]+','-',k) for k in sys.argv[1:]))" $(1))
+GPU_PORTS = $(shell python3 -c "import tomllib; print(' '.join(str(m['port']) for m in tomllib.load(open('models.toml','rb'))['vllm']['models'].values()))")
 
-gpu-up: ## GPU SUNUCUSUNDA: model servisleri (ağırlıklar /data/models'ta, .env.gpu hazır; docs/08)
+# --- GPU kurulumu (docs/15): yerelde paket → sunucuda ön kontrol, indirme, kademeli açılış, duman testi ---
+
+GPU_BUNDLE_FILES = infra/Makefile infra/models.toml infra/compose.gpu.yml infra/compose.gpu.models.yml \
+  infra/.env.gpu.example infra/gpu infra/observability/alloy/gpu.alloy infra/observability/docker-api \
+  docs/15-gpu-kurulum.md
+
+gpu-bundle: ## YERELDE: GPU sunucusuna kopyalanacak paket (commit'lenmiş GPU dosyaları, sır yok) → ../dist/
+	@cd .. && git diff --quiet HEAD -- $(GPU_BUNDLE_FILES) || { echo "HATA: GPU dosyalarında commit'lenmemiş değişiklik var (paket commit'ten üretilir)"; exit 1; }
+	@mkdir -p ../dist
+	@sha=$$(git rev-parse --short HEAD); out=../dist/hisar-gpu-$$sha.tar.gz; \
+	(cd .. && git archive --format=tar.gz -o dist/hisar-gpu-$$sha.tar.gz HEAD $(GPU_BUNDLE_FILES)) && \
+	(cd ../dist && shasum -a 256 hisar-gpu-$$sha.tar.gz > hisar-gpu-$$sha.tar.gz.sha256) && \
+	echo "Paket: dist/hisar-gpu-$$sha.tar.gz  ($$(du -h $$out | cut -f1))" && cat ../dist/hisar-gpu-$$sha.tar.gz.sha256
+
+gpu-preflight: ## GPU SUNUCUSUNDA: ön kontrol (sürücü, toolkit, disk, ağ, .env.gpu); hiçbir şeyi değiştirmez
+	@bash gpu/preflight.sh
+
+gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + konteynerden GPU erişimini dene
+	$(GPU_MODELS) --profile tools pull
+	$(GPU_MODELS) --profile tools run --rm gpu-test
+
+gpu-fetch: ## GPU SUNUCUSUNDA: ağırlıkları indir, revizyona sabitle (make gpu-fetch [m="bge-m3 ..."])
+	@bash gpu/fetch-models.sh $(m)
+
+gpu-models-up: ## GPU SUNUCUSUNDA: yalnızca model servisleri, izleme yok (test aşaması; make gpu-models-up [m="bge-m3"])
 	@test -f .env.gpu || { echo "HATA: .env.gpu yok. cp .env.gpu.example .env.gpu ve doldur."; exit 1; }
 	@for d in $$(grep -oE '/models/[^ ]+$$' compose.gpu.models.yml | grep -v '^/models:' | sed 's#^/models/##'); do \
-	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/08 › GPU sunucusu, adım 1)"; exit 1; }; done
+	  test -d /data/models/$$d || echo "UYARI: /data/models/$$d yok (make gpu-fetch)"; done
+	$(GPU_MODELS) up -d $(call gpu_services,$(m))
+
+gpu-smoke: ## Her modele doğrudan istek (GPU'da: make gpu-smoke; yerelden tünelle: make gpu-smoke host=127.0.0.1 [m=...])
+	@SMOKE_HOST=$(host) python3 gpu/smoke.py $(m)
+
+gpu-logs: ## GPU SUNUCUSUNDA: model servislerinin logu (make gpu-logs [m="qwen3.8-27b"])
+	$(GPU_MODELS) logs --tail=200 -f $(call gpu_services,$(m))
+
+gpu-tunnel: ## YERELDE: GPU portlarını SSH tüneliyle 127.0.0.1'e aç (make gpu-tunnel host=kullanici@sunucu [target=127.0.0.1])
+	@test -n "$(host)" || { echo "kullanım: make gpu-tunnel host=kullanici@sunucu"; exit 1; }
+	@echo "Tünel: $(GPU_PORTS) → $(host) ($(or $(target),127.0.0.1)). Kapatmak için Ctrl-C."
+	ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+	  $(foreach p,$(GPU_PORTS),-L 127.0.0.1:$(p):$(or $(target),127.0.0.1):$(p)) $(host)
+
+gpu-up: ## GPU SUNUCUSUNDA (üretim): model servisleri + izleme (alloy, dcgm, node-exporter); .env.gpu tam dolu
+	@test -f .env.gpu || { echo "HATA: .env.gpu yok. cp .env.gpu.example .env.gpu ve doldur."; exit 1; }
+	@for d in $$(grep -oE '/models/[^ ]+$$' compose.gpu.models.yml | grep -v '^/models:' | sed 's#^/models/##'); do \
+	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/15 › Aşama 2)"; exit 1; }; done
 	$(GPU_COMPOSE) up -d
 
 gpu-ps: ## GPU SUNUCUSUNDA: servis durumu + bellek kullanımı (payları ölçmek için)
-	$(GPU_COMPOSE) ps
+	$(GPU_MODELS) ps
 	nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu --format=csv
 	nvidia-smi --query-compute-apps=pid,used_memory --format=csv
 
-gpu-down:
-	$(GPU_COMPOSE) down
+gpu-down: ## GPU SUNUCUSUNDA: tüm GPU servislerini durdur (ağırlıklar diskte kalır)
+	$(GPU_MODELS) down
 
 gpu-check: ## UYGULAMA SUNUCUSUNDA: LiteLLM üzerinden her modele gerçek istek (sağlık) — models.toml adlarıyla
 	@key=$$(sed -n 's/^LITELLM_MASTER_KEY=//p' .env); \
