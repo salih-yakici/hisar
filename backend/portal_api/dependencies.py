@@ -24,6 +24,7 @@ from portal_api.adapters.redis_stores import (
     RedisRateLimiter,
     RedisSessionStore,
 )
+from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
 from portal_api.domain.usage import model_labeler
@@ -40,6 +41,7 @@ from portal_api.ports import (
     IngestQueue,
     LoginStateStore,
     McpGateway,
+    Notifier,
     ObjectStore,
     RateLimiter,
     SearchGateway,
@@ -144,13 +146,20 @@ def get_tenant_service(scope: TenantScope = Depends(get_scope)) -> TenantService
     return TenantService(scope)
 
 
+def get_notifier() -> Notifier:
+    s = get_portal_settings()
+    return SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, s.ops_console_url)
+
+
 def get_signup_service(
     request: Request,
     directory: TenantDirectory = Depends(get_directory),
     scope: TenantScope = Depends(get_scope),
     limiter: RateLimiter = Depends(get_rate_limiter),
+    notifier: Notifier = Depends(get_notifier),
 ) -> SignupService:
-    return SignupService(directory, scope, limiter, request.app.state.limit_defaults)
+    return SignupService(directory, scope, limiter, request.app.state.limit_defaults, notifier,
+                         get_portal_settings().ops_notify_email)
 
 
 def get_identity_users(request: Request) -> IdentityUsers:

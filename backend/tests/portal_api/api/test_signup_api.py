@@ -17,6 +17,14 @@ async def test_signup_flow(client, idp):
     assert me["tenant"] is None and me["signup"]["status"] == "pending_approval"
 
 
+async def test_signup_notifies_operator(client, idp, notifier, monkeypatch):
+    from portal_api.config import get_portal_settings
+    monkeypatch.setattr(get_portal_settings(), "ops_notify_email", "ops@hisar.test")
+    await sign_in(client, idp, claims("kc-bildirim"))
+    assert (await client.post("/signup", json=BODY, headers=CSRF)).status_code == 201
+    assert [(to, slug) for to, _, slug, _ in notifier.signups] == [("ops@hisar.test", "kurum")]
+
+
 async def test_signup_requires_session(client):
     r = await client.post("/signup", json=BODY, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (401, "not_authenticated")

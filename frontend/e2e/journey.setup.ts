@@ -56,6 +56,9 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   // 5. Bekleme ekranı → operatör onayı
   await expect(page.getByRole("heading", { name: "Başvurun inceleniyor" })).toBeVisible()
   await snap(page, info, "02-bekleme")
+  // Operatöre bildirim: kurum, kısa ad, yalnızca alan adı ve konsol bağlantısı (OPS_NOTIFY_EMAIL)
+  const opsMail = await waitForMailLink("ops@hisar.local", new RegExp(`Kısa ad: ${slug}[\\s\\S]*yonetim/basvurular`))
+  expect(opsMail).not.toContain(id.email) // tam adres e-postada değil, konsolda
   approveTenant(slug)
 
   // 6. Onay sonrası: eski oturum → kendiliğinden yeniden giriş (parola sorulmaz) → panel

@@ -575,7 +575,13 @@ class FakeTeams:
 class FakeNotifier:
     def __init__(self, broken: bool = False) -> None:
         self.sent: list[tuple[str, str]] = []
+        self.signups: list[tuple[str, str, str, str]] = []
         self.broken = broken
+
+    async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
+        if self.broken:
+            raise OSError("SMTP yok")
+        self.signups.append((to, tenant_name, slug, requester_domain))
 
     async def tenant_approved(self, email: str, tenant_name: str) -> None:
         if self.broken:

@@ -417,6 +417,12 @@ services:
       PORTAL_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}
       PORTAL_API_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}/api
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      # Posta: başvuru onayı ve operatöre yeni başvuru bildirimi (Keycloak ile aynı posta sunucusu)
+      SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
+      SMTP_PORT: ${KC_SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-Hisar <noreply@hisar.local>}
+      OPS_NOTIFY_EMAIL: ${OPS_NOTIFY_EMAIL:-}
+      OPS_CONSOLE_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}/yonetim/basvurular
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
       # IP başına hız sınırları (giriş, kayıt) herkes için tek kovaya düşer (Ö6)

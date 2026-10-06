@@ -74,6 +74,11 @@ Reddedilmiş başvurusu olan kullanıcı yeniden başvurabilir; reddedilen kısa
 serbest kalır. `slug_taken` bir kurumun başvurduğunu gösterir — kabul edilen
 sızıntı, IP başına saatlik sınırla yavaşlatılır.
 
+**Operatör bildirimi.** Başvuru kaydedildikten sonra `OPS_NOTIFY_EMAIL` adresine e-posta gider: kurum adı, kısa
+ad, başvuranın yalnızca **alan adı** ve operatör konsolundaki başvurular bağlantısı (`OPS_CONSOLE_URL`). Posta
+hatası başvuruyu düşürmez (log uyarısı; başvuru konsolda ve `make tenant-pending`'de görünür); gönderilince
+`tenant.signup_notified` denetim kaydı. Adres boşsa bildirim yoktur.
+
 Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`,
 `details` alanında alan bazında liste).
 

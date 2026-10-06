@@ -479,6 +479,10 @@ class ApiKeyGateway(Protocol):
 class Notifier(Protocol):
     async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
 
+    async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
+        """Operatöre yeni başvuru bildirimi (yalnızca alan adı; tam adres konsolda)."""
+        ...
+
 
 class ProvisioningLock(Protocol):
     """Onayları sıralar (ADR-014 madde 7). Kilit alınamazsa AppError(provisioning_in_progress)."""

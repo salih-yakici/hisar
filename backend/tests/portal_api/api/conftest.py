@@ -20,6 +20,7 @@ from ..fakes import (
     FakeLoginStateStore,
     FakeMcpGateway,
     FakeObjectStore,
+    FakeNotifier,
     FakeRateLimiter,
     FakeResolver,
     FakeSearchGateway,
@@ -118,8 +119,13 @@ def limiter():
 
 
 @pytest.fixture
+def notifier():
+    return FakeNotifier()
+
+
+@pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
-                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue):
+                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -143,6 +149,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_mcp_gateway: lambda: mcp_gw,
         deps.get_host_resolver: lambda: resolver,
         deps.get_eval_queue: lambda: eval_queue,
+        deps.get_notifier: lambda: notifier,
     })
     async with (
         app.router.lifespan_context(app),

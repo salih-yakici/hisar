@@ -69,6 +69,13 @@ class PortalSettings(CoreSettings):
 
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
+    # Posta: onay (ADR-014 madde 8) ve yeni başvuru bildirimi. Yerelde Mailpit.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "Hisar <noreply@hisar.local>"
+    # Yeni başvuru bildirimi: operatör posta kutusu (boşsa gönderilmez) ve konsoldaki başvurular sayfası
+    ops_notify_email: str = ""
+    ops_console_url: str = "http://ops.localhost:8088/yonetim/basvurular"
     portal_api_url: str = "http://localhost:8100"
     # Keycloak ile hizalı (realm: ssoSessionIdleTimeout / ssoSessionMaxLifespan 86400) — Z2; 1 gün (karar
     # 2026-10-05: 30 dk boşta düşmesi kullanımı bozuyordu). Değişirse realm de değişir (make kc-portal).
@@ -96,10 +103,6 @@ class OpsSettings(PortalSettings):
     kc_admin_client_secret: str | None = None
     # Kiracılar arası dizini salt okunur rolle okur (ADR-014)
     ops_database_url: str | None = None
-    # Onay bildirimi (ADR-014 madde 8). Yerelde Mailpit.
-    smtp_host: str = "localhost"
-    smtp_port: int = 1025
-    smtp_from: str = "Hisar <noreply@hisar.local>"
 
 
 @lru_cache
