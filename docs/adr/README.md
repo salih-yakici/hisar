@@ -677,7 +677,9 @@ attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
    Ölçüldü: LiteLLM'in MCP istemcisi vekili kullanıyor (vekil kaydında görünüyor); vekil Postgres, Ollama,
    metadata, keycloak ve 10.x isteklerini 403 ile reddediyor.
 2. **Ağ ayrımı (3. tur Y4):** izleme `monitoring` ağında (Loki, Alertmanager, Grafana, Alloy); uygulamalar
-   yalnızca `metrics` ağında (Prometheus kazısı, lifecycle kapalı); LiteLLM ikisinde de değil.
+   yalnızca `metrics` ağında (Prometheus kazısı, lifecycle kapalı); LiteLLM ikisinde de değil. Grafana'nın
+   OIDC girişi Keycloak'a sunucudan sunucuya çağrı yapar (token/userinfo): ikisini yalnızca `idp` ağı bağlar
+   (`internal`, başka üye yok; Keycloak monitoring'e girmez — 2026-10-06, `test_compose_hardening`).
 3. **Doğruluk kaynağı bizim tablomuz** (`mcp_connections`, göç 0014, RLS). Kimlik bilgisi tabloda değil,
    LiteLLM'de (kendi şifrelemesi). Başvuruda sunucu LiteLLM'de **etkisiz** kurulur (`allow_all_keys: false`,
    hiçbir takımda yok). Yalnızca `http` taşıması — `stdio` (LiteLLM ana makinesinde komut) asla.

@@ -73,3 +73,17 @@ def test_proxy_allows_only_reads_and_strips_secrets():
     for field in ("'Env'", "'Cmd'", "'Args'", "'Entrypoint'", "'Command'", "'Mounts'"):
         assert field not in js.split("function list")[0], f"inspect beyaz listesinde {field}"
     assert "'Command'" not in js and "'Env'" not in js
+
+
+def test_grafana_reaches_keycloak_only_over_idp_network():
+    """Grafana OIDC girişi sunucudan sunucuya Keycloak ister (token/userinfo). Y4 ayrımı korunur: Keycloak izleme
+    ağına, Grafana uygulama ağına girmez; ikisini yalnızca dışarı rotası olmayan `idp` ağı bağlar."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    assert services["grafana"]["networks"] == ["monitoring", "idp"]
+    assert "monitoring" not in services["keycloak"].get("networks", ["default"])
+    assert "idp" in services["keycloak"]["networks"] and "default" in services["keycloak"]["networks"]
+    assert networks["idp"] == {"internal": True}
+    members = {n for n, s in services.items() if "idp" in (s.get("networks") or [])}
+    assert members == {"keycloak", "grafana"}
+    env = services["grafana"]["environment"]
+    assert "//keycloak:8080/realms/hisar-ops/" in env["GF_AUTH_GENERIC_OAUTH_TOKEN_URL"]

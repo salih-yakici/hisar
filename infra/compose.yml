@@ -315,6 +315,8 @@ services:
       interval: 15s
       start_period: 60s
       retries: 10
+    # idp: Grafana'nın sunucudan sunucuya token/userinfo çağrısı (Grafana yalnızca monitoring + idp'de, Y4)
+    networks: [default, idp]
 
   # ---------- profil: dev ----------
   # E-posta yakalayıcı: Keycloak doğrulama/davet e-postaları http://localhost:8025 (ADR-014).
@@ -767,8 +769,9 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
-    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
-    networks: [monitoring]
+    # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz). idp: yalnızca Keycloak'a
+    # token/userinfo (OIDC girişi); Keycloak monitoring ağına girmez, Grafana uygulama ağına girmez.
+    networks: [monitoring, idp]
     depends_on: [prometheus, loki]
     environment:
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
@@ -862,6 +865,8 @@ networks:
   # Y4: izleme. Uygulama konteynerleri yalnızca metrics'te (Prometheus kazısı); monitoring'e erişemez
   metrics: {}
   monitoring: {}
+  idp:                 # yalnızca Keycloak ↔ Grafana (OIDC sunucu çağrıları); dışarı rota yok
+    internal: true
   dockerapi:           # Y5: yalnızca alloy ↔ docker-api vekili; dışarı rota yok
     internal: true
 
