@@ -37,7 +37,7 @@ class ProvisioningService:
         async with self._lock():
             entry = await self._entry(slug)
             if entry.status is TenantStatus.PENDING_APPROVAL:
-                if await self._directory.active_count() >= self._capacity:
+                if self._capacity and await self._directory.active_count() >= self._capacity:   # 0 = sınırsız
                     raise AppError("capacity_full", 409,
                                    f"Aktif kiracı sınırı ({self._capacity}) dolu; başvuru beklemede kalır")
                 await self._move(entry.tenant_id, {TenantStatus.PENDING_APPROVAL}, TenantStatus.PROVISIONING,

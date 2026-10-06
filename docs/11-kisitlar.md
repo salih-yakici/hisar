@@ -28,7 +28,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 
 | Anahtar | Kapsam | Varsayılan | Uygulama noktası | Aşama |
 |---|---|---|---|---|
-| `active_tenants` | global | 3 | portal-api, kiracı oluşturma | 1.1 |
+| `active_tenants` | global | 0 (sınırsız, karar 2026-10-06) | onay (portal-api CLI / ops-api); 0 = sınırsız, >0 ise dolunca `capacity_full` | 1.1 |
 | `collections_per_tenant` | tenant | 10 | portal-api `POST /collections` | 1.3 |
 | `documents_per_collection` | tenant | 500 | portal-api yükleme | 1.3 |
 | `document_max_bytes` | tenant | 52 428 800 (50 MB) | portal-api yükleme | 1.3 |

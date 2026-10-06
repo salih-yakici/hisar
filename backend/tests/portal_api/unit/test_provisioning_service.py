@@ -163,3 +163,12 @@ async def test_approval_applies_team_rate_limits(svc, world, parts):
     await svc.approve("kurum", "op")
     assert teams.rates[teams.teams[t.id]] == (200000, 300)
     assert await svc.sync_team_limits(t.id) is True
+
+
+async def test_zero_capacity_means_unlimited(world, parts):
+    """active_tenants = 0 → sınırsız (karar 2026-10-06); >0 tavan olarak kalır."""
+    orgs, teams, notifier, lock = parts
+    svc = ProvisioningService(world, world, orgs, teams, notifier, lock, {Limit.ACTIVE_TENANTS: 0})
+    for i in range(5):
+        _applicant(world, f"kurum-{i}")
+        assert (await svc.approve(f"kurum-{i}", "op")).status is TenantStatus.ACTIVE

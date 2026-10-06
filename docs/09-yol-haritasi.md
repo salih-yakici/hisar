@@ -91,7 +91,7 @@ Her gevşetme bir metrik ölçümüne dayanır (`docs/11-kisitlar.md`).
 
 | # | Gevşetme | Ön koşul |
 |---|---|---|
-| 2.1 | Kiracı sayısı 3 → 10 | Kapasite ölçümü, p95 gecikme kabul edilebilir |
+| ~~2.1~~ | ~~Kiracı sayısı 3 → 10~~ **Sınır kaldırıldı (karar 2026-10-06)**; GPU koruması kurum başına `team_tpm` / `team_rpm` ve aylık bütçeyle | Kapasite ölçümü 1.9'da yine yapılır; gerekirse `active_tenants` > 0 |
 | 2.2 | Parça sınırı 200K → 500K | pgvector p95 arama < 200 ms |
 | 2.3 | Eşzamanlı indeksleme 1 → 2 | İkinci GPU, veya gece penceresi |
 | 2.4 | Ajan eşzamanlılığı 3 → 10 | KV cache doluluk < %80 |

@@ -3,7 +3,7 @@
 # Anahtar kataloğu: backend/hisar_core/limits/catalog.py (eksik/fazla anahtar → servis başlamaz)
 
 [global]
-active_tenants = 3
+active_tenants = 0                   # etkin + kurulumdaki kurum tavanı; 0 = sınırsız (karar 2026-10-06)
 concurrent_ingest_jobs = 1
 embed_batch_size = 32
 embed_batch_pause_ms = 200
