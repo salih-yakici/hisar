@@ -439,7 +439,15 @@ GET  /ops/tenants?status=                → [kurum]   GET /ops/tenants/{slug} �
 POST /ops/tenants/{slug}/suspend         {reason} → {keys_changed}   POST …/reactivate → {keys_changed}
 PUT  /ops/tenants/{slug}/billing         {price_factor (0–10], monthly_budget|null} → kurum (ADR-030)
 GET  /ops/mcp                            → [bekleyen bağlantı]   POST /ops/mcp/{id}/review {approve, reason?} → 204
+GET  /ops/prices                         → {currency, models: [{model, kind, aliases[], price_in, price_out,
+                                            initial_in, initial_out, last_change|null}]}   (ADR-030 eki)
+GET  /ops/prices/{model}/history         → [{model, price_in, price_out, currency, changed_by, reason, changed_at}]
+PUT  /ops/prices/{model}                 {price_in, price_out (0–1.000.000, 1M token), reason (3–300)} → model
+GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
 ```
+
+Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
+LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
 
 Kurum = `{tenant_id, slug, name, status, requester_domain, created_at, users, collections, documents, assistants,
 last_activity, usage: metrics(30 gün, liste fiyatı), price_factor, monthly_budget, customer_spend}` — yalnızca sayılar; içerik ve kullanıcı e-postası yok. Gerekçe 3–500

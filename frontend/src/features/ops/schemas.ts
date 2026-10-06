@@ -30,3 +30,25 @@ export function toBillingBody(v: BillingInput) {
 }
 
 export const discountOf = (factor: number) => Math.round((1 - factor) * 10_000) / 100
+
+/** Liste fiyatı (ADR-030 eki): 1M token başına; backend OpsPriceIn 0 … 1.000.000, gerekçe 3–300 karakter. */
+const price = z
+  .string()
+  .trim()
+  .min(1, k("Fiyat gir; ücretsiz için 0."))
+  .refine((v) => Number.isFinite(number(v)), k("Sayı gir."))
+  .refine((v) => number(v) >= 0 && number(v) <= 1_000_000, k("0 ile 1.000.000 arasında olmalı."))
+
+export const priceSchema = z.object({
+  priceIn: price,
+  priceOut: price,
+  reason: z.string().trim().min(3, k("Gerekçe en az 3 karakter.")).max(300, k("Gerekçe en fazla 300 karakter.")),
+})
+
+export type PriceInput = z.input<typeof priceSchema>
+
+export const toPriceBody = (v: PriceInput) => ({
+  price_in: Math.round(number(v.priceIn) * 10_000) / 10_000,
+  price_out: Math.round(number(v.priceOut) * 10_000) / 10_000,
+  reason: v.reason.trim(),
+})

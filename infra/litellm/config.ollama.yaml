@@ -1,7 +1,5 @@
-# Yerel (MODEL_BACKEND=ollama). Model listesi infra/models.toml'dan üretilir (make models → models.ollama.yaml);
-# bu dosyada yalnızca geçit ayarları.
-include:
-  - models.ollama.yaml
+# Yerel (MODEL_BACKEND=ollama). Bu dosyada yalnızca geçit ayarları; model listesi infra/models.toml'dan LiteLLM
+# veritabanına eşitlenir (ops-api açılışı / make models-sync; fiyat operatör konsolundan, ADR-030 eki).
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

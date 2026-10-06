@@ -174,6 +174,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prices */
+        get: operations["prices_ops_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/prices/{model}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Price
+         * @description Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez.
+         */
+        put: operations["set_price_ops_prices__model__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/prices/{model}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price History */
+        get: operations["price_history_ops_prices__model__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants": {
         parameters: {
             query?: never;
@@ -362,6 +416,60 @@ export interface components {
             currency: string;
             /** Email */
             email: string;
+        };
+        /** OpsModelPriceOut */
+        OpsModelPriceOut: {
+            /** Aliases */
+            aliases: string[];
+            /** Initial In */
+            initial_in: number;
+            /** Initial Out */
+            initial_out: number;
+            /** Kind */
+            kind: string;
+            last_change: components["schemas"]["OpsPriceChangeOut"] | null;
+            /** Model */
+            model: string;
+            /** Price In */
+            price_in: number;
+            /** Price Out */
+            price_out: number;
+        };
+        /** OpsPriceChangeOut */
+        OpsPriceChangeOut: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string;
+            /** Currency */
+            currency: string;
+            /** Model */
+            model: string;
+            /** Price In */
+            price_in: number;
+            /** Price Out */
+            price_out: number;
+            /** Reason */
+            reason: string;
+        };
+        /** OpsPriceIn */
+        OpsPriceIn: {
+            /** Price In */
+            price_in: number;
+            /** Price Out */
+            price_out: number;
+            /** Reason */
+            reason: string;
+        };
+        /** OpsPricesOut */
+        OpsPricesOut: {
+            /** Currency */
+            currency: string;
+            /** Models */
+            models: components["schemas"]["OpsModelPriceOut"][];
         };
         /** OpsReasonIn */
         OpsReasonIn: {
@@ -725,6 +833,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsMeOut"];
+                };
+            };
+        };
+    };
+    prices_ops_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsPricesOut"];
+                };
+            };
+        };
+    };
+    set_price_ops_prices__model__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsModelPriceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    price_history_ops_prices__model__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsPriceChangeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

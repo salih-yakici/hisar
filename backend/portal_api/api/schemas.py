@@ -627,3 +627,35 @@ class OpsToolOut(BaseModel):
     name: str
     description: str
     url: str
+
+
+class OpsPriceChangeOut(BaseModel):
+    model: str
+    price_in: float
+    price_out: float
+    currency: str
+    changed_by: str
+    reason: str
+    changed_at: datetime
+
+
+class OpsModelPriceOut(BaseModel):
+    model: str
+    kind: str
+    aliases: list[str]                # aynı fiyatı taşıyan adlar (ör. bp-judge)
+    price_in: float                   # LİSTE fiyatı, 1M girdi tokeni (kurum fiyatı = liste × çarpan)
+    price_out: float                  # LİSTE fiyatı, 1M çıktı tokeni
+    initial_in: float                 # models.toml başlangıç değeri
+    initial_out: float
+    last_change: OpsPriceChangeOut | None    # None → models.toml fiyatı geçerli
+
+
+class OpsPricesOut(BaseModel):
+    currency: str
+    models: list[OpsModelPriceOut]
+
+
+class OpsPriceIn(BaseModel):
+    price_in: float = Field(ge=0, le=1_000_000)
+    price_out: float = Field(ge=0, le=1_000_000)
+    reason: str = Field(min_length=3, max_length=300)

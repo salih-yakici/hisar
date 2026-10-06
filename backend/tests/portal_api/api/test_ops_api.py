@@ -5,12 +5,15 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from hisar_core.models import catalog
 from portal_api.domain.login import IdentityClaims
 from portal_api.domain.tenant import TenantStatus
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
 from ..fakes import (
@@ -56,6 +59,30 @@ class FakeOpsDirectory:
         self._w.audit.append((tenant_id, "tenant.billing_changed", None, {"by": actor}))
 
 
+class FakePriceLog:
+    def __init__(self) -> None:
+        self.rows: list = []
+
+    async def latest(self):
+        return {c.model: c for c in self.rows}           # sırayla eklenir: sonuncu kazanır
+
+    async def history(self, model, limit):
+        return [c for c in reversed(self.rows) if c.model == model][:limit]
+
+    async def add(self, change):
+        self.rows.append(change)
+        return change
+
+
+class FakeDeployments:
+    def __init__(self) -> None:
+        self.desired: list[dict] = []
+
+    async def sync(self, desired):
+        self.desired = desired
+        return 0, len(desired), 0
+
+
 class FakeMcpQueue:
     async def pending(self):
         return []
@@ -83,7 +110,7 @@ async def client(parts, monkeypatch):
     from portal_api.ops_main import create_ops_app
 
     world, teams, idp, sessions = parts
-    app = create_ops_app()
+    app = create_ops_app(sync_models=False)
     auth = OpsAuthService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), 10)
     provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeNotifier(), FakeLock(),
                                        {Limit.ACTIVE_TENANTS: 50})
@@ -91,7 +118,10 @@ async def client(parts, monkeypatch):
     keys.month_spend = 10.0
     console = OpsConsoleService(provisioning, FakeOpsDirectory(world, teams), FakeMcpQueue(), None,
                                 FakeUsageSource(), teams=teams, keys=keys)
-    app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console})
+    pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
+    app.state.test_pricing = pricing
+    app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
+                                     deps.get_pricing: lambda: pricing})
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
@@ -217,3 +247,43 @@ async def test_tools_come_from_config_and_only_http(client, parts, monkeypatch):
     monkeypatch.setattr(s, "ops_link_prometheus", "javascript:alert(1)")  # http(s) değil = gizli
     tools = {t["key"]: t["url"] for t in (await client.get("/ops/tools")).json()}
     assert tools["grafana"] == s.ops_link_grafana and "mailpit" not in tools and "prometheus" not in tools
+
+
+async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway(client, parts):
+    """ADR-030 eki: konsoldan yeni liste fiyatı → geçmişe operatörle kaydedilir, LiteLLM'e hemen yazılır;
+    takma ad (bp-judge) modelinin fiyatını izler; iç modeller fiyatlanmaz."""
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/prices")).status_code == 401
+    await _login(client, idp, _operator())
+    pricing = client._transport.app.state.test_pricing  # type: ignore[attr-defined]
+    cat = catalog(INFRA_DIR / "models.toml", "ollama")
+    strong = cat.model("strong")
+
+    body = (await client.get("/ops/prices")).json()
+    assert body["currency"] == cat.currency
+    rows = {m["model"]: m for m in body["models"]}
+    assert set(rows) == {m.name for m in cat.models.values() if m.customer}
+    assert rows[strong.name]["price_in"] == strong.price_in and rows[strong.name]["last_change"] is None
+    assert "bp-judge" in rows[strong.name]["aliases"]
+
+    change = {"price_in": 55, "price_out": 160, "reason": "2027 fiyat listesi"}
+    assert (await client.put(f"/ops/prices/{strong.name}", json=change)).status_code == 403          # CSRF
+    r = await client.put(f"/ops/prices/{strong.name}", json=change, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert r.json()["price_in"] == 55 and r.json()["last_change"]["changed_by"] == "ops:nobetci@hisar.test"
+    pushed = {d["model_name"]: d["litellm_params"] for d in pricing._gateway.desired}
+    assert pushed[strong.name]["input_cost_per_token"] == pytest.approx(55 / 1e6)
+    assert pushed["bp-judge"]["output_cost_per_token"] == pytest.approx(160 / 1e6)
+
+    await client.put(f"/ops/prices/{strong.name}", json={**change, "price_in": 60}, headers=CSRF)
+    history = (await client.get(f"/ops/prices/{strong.name}/history")).json()
+    assert [h["price_in"] for h in history] == [60, 55] and history[0]["reason"] == "2027 fiyat listesi"
+
+    for model, payload, code in [
+        ("bp-judge", change, 404),                                   # takma ad ayrı fiyatlanmaz
+        ("bp-yok", change, 404),
+        (strong.name, {**change, "price_in": -1}, 422),
+        (strong.name, {**change, "reason": "x"}, 422),
+    ]:
+        r = await client.put(f"/ops/prices/{model}", json=payload, headers=CSRF)
+        assert r.status_code == code, (model, payload, r.text)

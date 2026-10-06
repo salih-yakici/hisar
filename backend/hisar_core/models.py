@@ -2,7 +2,8 @@
 
 Kod yalnızca ROL adını bilir (`strong`, `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna
 (MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı döner — önek + model anahtarı, ör. `bp-qwen3.8-27b`.
-LiteLLM model listesi ve GPU sunucusunun vLLM servisleri de aynı dosyadan üretilir:
+GPU sunucusunun vLLM servisleri bu dosyadan üretilir (make models); LiteLLM model listesi LiteLLM veritabanına
+eşitlenir (deployments → ops-api açılışı / make models-sync; fiyat konsoldan değişir, ADR-030 eki):
 
     python -m hisar_core.models render     # make models
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 import re
 import sys
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -153,11 +155,17 @@ def catalog(path: Path, backend: str) -> ModelCatalog:
 GENERATED = "# ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).\n"
 
 
-def litellm_model_list(raw: dict, backend: str) -> list[dict]:
-    cat = parse(raw, backend)
+DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
+
+
+def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | None = None) -> list[dict]:
+    """LiteLLM model listesi (veritabanında tutulur, ADR-030 eki). `prices`: ad → (1M girdi, 1M çıktı) liste
+    fiyatı — operatörün konsoldan verdiği güncel fiyat; olmayan model models.toml'daki başlangıç fiyatını kullanır.
+    Takma ad (ör. bp-judge) modelinin fiyatını taşır."""
+    prices = prices or {}
     out = []
     for m in cat.models.values():
-        if backend == "ollama":
+        if cat.backend == "ollama":
             params = {"model": f"{'ollama_chat' if m.kind == 'chat' else 'ollama'}/{m.spec['ollama']}",
                       "api_base": "os.environ/OLLAMA_BASE"}
             if "num_ctx" in m.spec:
@@ -168,20 +176,20 @@ def litellm_model_list(raw: dict, backend: str) -> list[dict]:
             params = {"model": f"{provider}/{m.name}", "api_base": f"http://{VLLM_HOST}:{m.spec['port']}/v1",
                       "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
         if m.customer:          # liste fiyatı → LiteLLM harcaması, bütçeler ve analitik (ADR-030)
-            params["input_cost_per_token"] = m.price_in / 1_000_000
-            params["output_cost_per_token"] = m.price_out / 1_000_000
+            price_in, price_out = prices.get(m.name, (m.price_in, m.price_out))
+            params["input_cost_per_token"] = price_in / 1_000_000
+            params["output_cost_per_token"] = price_out / 1_000_000
         names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
         for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
-            entry: dict = {"model_name": name, "litellm_params": dict(params)}
+            info: dict = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
             if m.kind != "chat":
-                entry["model_info"] = {"mode": m.kind}
-            out.append(entry)
+                info["mode"] = m.kind
+            out.append({"model_name": name, "litellm_params": dict(params), "model_info": info})
     return out
 
 
-def render_litellm(raw: dict, backend: str) -> str:
-    return GENERATED + yaml.safe_dump({"model_list": litellm_model_list(raw, backend)}, allow_unicode=True,
-                                      sort_keys=False, width=120)
+def litellm_model_list(raw: dict, backend: str) -> list[dict]:
+    return deployments(parse(raw, backend))
 
 
 def _total_share(cat: ModelCatalog) -> float:
@@ -218,8 +226,6 @@ def render_gpu_compose(raw: dict) -> str:
 def outputs(infra: Path) -> dict[Path, str]:
     raw = tomllib.loads((infra / "models.toml").read_text(encoding="utf-8"))
     return {
-        infra / "litellm" / "models.vllm.yaml": render_litellm(raw, "vllm"),
-        infra / "litellm" / "models.ollama.yaml": render_litellm(raw, "ollama"),
         infra / "compose.gpu.models.yml": render_gpu_compose(raw),
     }
 

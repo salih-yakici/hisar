@@ -6,9 +6,10 @@
 #
 # Değişiklik akışı (ad, önek ya da model):
 #   1. Bu dosyayı düzenle
-#   2. make models          → litellm/models.<arka uç>.yaml ve compose.gpu.models.yml üretilir
-#   3. make up              → servisler yeni adları okur (sunucuda GPU tarafında make gpu-up)
-#   4. make models-sync     → kurum takımlarının model izinleri ve sistem anahtarları güncellenir
+#   2. make models          → compose.gpu.models.yml üretilir (sunucuda GPU tarafında make gpu-up)
+#   3. make up-app          → servisler yeni adları okur
+#   4. make models-sync     → LiteLLM modelleri (veritabanında), kurum takımlarının model izinleri ve sistem
+#                             anahtarları güncellenir
 # Müşteri API'de adı kullandığı için ad değişikliği müşterinin kodunu da değiştirir: önceden duyur.
 #
 # `customer = true` → kurum anahtarları çağırabilir ve portalda görünür. false → yalnızca platform (koruma,
@@ -18,8 +19,9 @@ prefix = "bp"
 
 # Fiyat (tek platform para birimi). Model başına LİSTE fiyatı, 1M token: price_in (girdi), price_out (çıktı).
 # Kurumun ödediği = liste × kurum çarpanı (operatör konsolu, ADR-030). LiteLLM harcamayı bu fiyatla hesaplar;
-# bütçe ve analitik ondan gelir. customer = true modellerde zorunlu. Değişince: make models → LiteLLM yeniden başlar.
-# DEĞERLER ÖRNEKTİR — satış fiyat listesiyle güncellenir (iş kararı).
+# bütçe ve analitik ondan gelir. customer = true modellerde zorunlu.
+# Buradaki değer BAŞLANGIÇ fiyatıdır: operatör konsolundan (Fiyatlar) verilen fiyat geçmişiyle Postgres'te tutulur
+# ve bunun yerine geçer (ADR-030 eki); konsolda hiç değiştirilmemiş model buradaki fiyatla çalışır.
 [pricing]
 currency = "TRY"                 # TRY | USD | EUR
 

@@ -23,6 +23,7 @@ import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
 import { Route as YonetimAraclarRouteImport } from './routes/yonetim/araclar'
 import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
+import { Route as YonetimFiyatlarRouteImport } from './routes/yonetim/fiyatlar'
 import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
 import { Route as YonetimGirisRouteImport } from './routes/yonetim_.giris'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
@@ -103,6 +104,11 @@ const YonetimBasvurularRoute = YonetimBasvurularRouteImport.update({
   path: '/basvurular',
   getParentRoute: () => YonetimRoute,
 } as any)
+const YonetimFiyatlarRoute = YonetimFiyatlarRouteImport.update({
+  id: '/fiyatlar',
+  path: '/fiyatlar',
+  getParentRoute: () => YonetimRoute,
+} as any)
 const YonetimMcpRoute = YonetimMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim/giris': typeof YonetimGirisRoute
   '/yonetim/': typeof YonetimIndexRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim/giris': typeof YonetimGirisRoute
   '/': typeof AppIndexRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/_app/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
+  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
   '/yonetim_/giris': typeof YonetimGirisRoute
   '/_app/': typeof AppIndexRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/playground'
     | '/yonetim/araclar'
     | '/yonetim/basvurular'
+    | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
     | '/yonetim/giris'
     | '/yonetim/'
@@ -270,6 +280,7 @@ export interface FileRouteTypes {
     | '/playground'
     | '/yonetim/araclar'
     | '/yonetim/basvurular'
+    | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
     | '/yonetim/giris'
     | '/'
@@ -296,6 +307,7 @@ export interface FileRouteTypes {
     | '/_app/playground'
     | '/yonetim/araclar'
     | '/yonetim/basvurular'
+    | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
     | '/yonetim_/giris'
     | '/_app/'
@@ -418,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YonetimBasvurularRouteImport
       parentRoute: typeof YonetimRoute
     }
+    '/yonetim/fiyatlar': {
+      id: '/yonetim/fiyatlar'
+      path: '/fiyatlar'
+      fullPath: '/yonetim/fiyatlar'
+      preLoaderRoute: typeof YonetimFiyatlarRouteImport
+      parentRoute: typeof YonetimRoute
+    }
     '/yonetim/mcp': {
       id: '/yonetim/mcp'
       path: '/mcp'
@@ -528,6 +547,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface YonetimRouteChildren {
   YonetimAraclarRoute: typeof YonetimAraclarRoute
   YonetimBasvurularRoute: typeof YonetimBasvurularRoute
+  YonetimFiyatlarRoute: typeof YonetimFiyatlarRoute
   YonetimMcpRoute: typeof YonetimMcpRoute
   YonetimIndexRoute: typeof YonetimIndexRoute
   YonetimKurumlarSlugRoute: typeof YonetimKurumlarSlugRoute
@@ -537,6 +557,7 @@ interface YonetimRouteChildren {
 const YonetimRouteChildren: YonetimRouteChildren = {
   YonetimAraclarRoute: YonetimAraclarRoute,
   YonetimBasvurularRoute: YonetimBasvurularRoute,
+  YonetimFiyatlarRoute: YonetimFiyatlarRoute,
   YonetimMcpRoute: YonetimMcpRoute,
   YonetimIndexRoute: YonetimIndexRoute,
   YonetimKurumlarSlugRoute: YonetimKurumlarSlugRoute,

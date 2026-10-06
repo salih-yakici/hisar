@@ -3,6 +3,7 @@
 Müşteri portal-api'siyle aynı paket (sağlama servisi ve repository'ler ortak) ama ayrı süreç: Keycloak kurum
 yönetimi sırrı, hisar_ops rolü ve operatör realm'i istemcisi yalnızca burada yüklenir.
 """
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,9 +19,22 @@ from hisar_core.log import configure_logging
 from portal_api.api import health, ops
 from portal_api.api.security import require_csrf
 from portal_api.config import get_ops_settings
+from portal_api.ops_dependencies import build_pricing
+
+log = logging.getLogger("hisar.ops")
 
 
-def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
+    """LiteLLM modelleri models.toml + güncel fiyatla (ADR-030 eki). LiteLLM henüz hazır değilse açılış
+    durmaz: konsoldan fiyat kaydı ya da make models-sync aynı eşitlemeyi yapar."""
+    try:
+        added, updated, deleted = await build_pricing(http, ops_engine).sync()
+        log.info("models.synced", extra={"added": added, "updated": updated, "deleted": deleted})
+    except Exception as exc:          # noqa: BLE001 — açılışı düşürmemek bilinçli
+        log.warning("models.sync_failed", extra={"error": type(exc).__name__})
+
+
+def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:
     settings = get_ops_settings()
     missing = [n for n, v in (("KC_OPS_CLIENT_SECRET", settings.kc_ops_client_secret),
                               ("KC_ADMIN_CLIENT_SECRET", settings.kc_admin_client_secret),
@@ -42,6 +56,8 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None) -> Fa
         try:
             async with httpx.AsyncClient(timeout=60.0, transport=http_transport) as client:
                 app.state.http = client
+                if sync_models:
+                    await _sync_models(client, app.state.ops_engine)
                 with metrics.serve(settings.metrics_port):
                     yield
         finally:

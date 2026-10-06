@@ -1,0 +1,44 @@
+"""LiteLLMModels (ADR-030 eki): veritabanındaki hisar- modelleri istenen listeye eşitler; başkasına dokunmaz."""
+import json
+
+import httpx
+import pytest
+
+from hisar_core.errors import AppError
+from portal_api.adapters.litellm_models import LiteLLMModels
+
+
+def _entry(name, cost):
+    return {"model_name": name, "litellm_params": {"model": "ollama_chat/x", "input_cost_per_token": cost},
+            "model_info": {"id": f"hisar-{name}"}}
+
+
+async def test_sync_creates_updates_and_deletes_only_managed_db_models():
+    calls = []
+    existing = [
+        {"model_name": "bp-a", "model_info": {"id": "hisar-bp-a", "db_model": True}},
+        {"model_name": "bp-eski", "model_info": {"id": "hisar-bp-eski", "db_model": True}},
+        {"model_name": "elle", "model_info": {"id": "baska-1", "db_model": True}},          # elle eklenmiş
+        {"model_name": "bp-b", "model_info": {"id": "hisar-bp-b", "db_model": False}},      # yapılandırmada
+    ]
+
+    def handler(r):
+        calls.append((r.method, r.url.path, json.loads(r.content) if r.content else None))
+        if r.url.path == "/v2/model/info":
+            return httpx.Response(200, json={"data": existing})
+        return httpx.Response(200, json={})
+
+    gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="http://l",
+                       master_key="mk")
+    assert await gw.sync([_entry("bp-a", 5e-5), _entry("bp-b", 1e-6)]) == (1, 1, 1)
+    writes = [(m, p) for m, p, _ in calls if p != "/v2/model/info"]
+    assert writes == [("PATCH", "/model/hisar-bp-a/update"), ("POST", "/model/new"), ("POST", "/model/delete")]
+    assert calls[1][2]["litellm_params"]["input_cost_per_token"] == 5e-5
+    assert calls[3][2] == {"id": "hisar-bp-eski"}
+
+
+async def test_gateway_error_is_reported():
+    gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
+                       base_url="http://l", master_key="mk")
+    with pytest.raises(AppError, match="gateway"):
+        await gw.sync([_entry("bp-a", 1.0)])

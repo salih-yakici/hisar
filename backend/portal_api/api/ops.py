@@ -17,6 +17,10 @@ from portal_api.api.schemas import (
     OpsMcpOut,
     OpsMcpReviewIn,
     OpsMeOut,
+    OpsModelPriceOut,
+    OpsPriceChangeOut,
+    OpsPriceIn,
+    OpsPricesOut,
     OpsReasonIn,
     OpsSuspendOut,
     OpsTenantDetailOut,
@@ -28,11 +32,13 @@ from portal_api.api.security import client_ip
 from portal_api.api.usage import metrics_out
 from portal_api.config import get_ops_settings
 from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
+from portal_api.domain.pricing import ModelPrice, PriceChange
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console
+from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console, get_pricing
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.pricing_service import PricingService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
 OPS_LOGIN_COOKIE = "hisar_ops_login"
@@ -178,3 +184,33 @@ async def mcp_pending(_: SessionData = Depends(current_operator), svc: OpsConsol
 async def mcp_review(connection_id: UUID, body: OpsMcpReviewIn, op: SessionData = Depends(current_operator),
                      svc: OpsConsoleService = Depends(get_ops_console)):
     await svc.mcp_review(connection_id, body.approve, _actor(op), body.reason)
+
+
+# --- liste fiyatları (ADR-030 eki) ------------------------------------------------------------------------
+
+def _change(c: PriceChange | None) -> OpsPriceChangeOut | None:
+    return OpsPriceChangeOut(**c.__dict__) if c else None
+
+
+def _price(p: ModelPrice) -> OpsModelPriceOut:
+    return OpsModelPriceOut(model=p.model, kind=p.kind, aliases=list(p.aliases), price_in=p.price_in,
+                            price_out=p.price_out, initial_in=p.initial_in, initial_out=p.initial_out,
+                            last_change=_change(p.last_change))
+
+
+@router.get("/prices", response_model=OpsPricesOut)
+async def prices(_: SessionData = Depends(current_operator), svc: PricingService = Depends(get_pricing)):
+    return OpsPricesOut(currency=svc.currency, models=[_price(p) for p in await svc.prices()])
+
+
+@router.get("/prices/{model}/history", response_model=list[OpsPriceChangeOut])
+async def price_history(model: str, _: SessionData = Depends(current_operator),
+                        svc: PricingService = Depends(get_pricing)):
+    return [_change(c) for c in await svc.history(model)]
+
+
+@router.put("/prices/{model}", response_model=OpsModelPriceOut)
+async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(current_operator),
+                    svc: PricingService = Depends(get_pricing)):
+    """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
+    return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, _actor(op)))

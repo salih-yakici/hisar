@@ -6,3 +6,6 @@ export type OpsMcp = components["schemas"]["OpsMcpOut"]
 export type OpsMe = components["schemas"]["OpsMeOut"]
 export type TenantStatus = "pending_approval" | "provisioning" | "active" | "suspended" | "rejected"
 export type OpsTool = components["schemas"]["OpsToolOut"]
+export type OpsPrices = components["schemas"]["OpsPricesOut"]
+export type OpsModelPrice = components["schemas"]["OpsModelPriceOut"]
+export type OpsPriceChange = components["schemas"]["OpsPriceChangeOut"]

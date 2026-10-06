@@ -212,6 +212,9 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LANGFUSE_HOST: http://langfuse:3000
       JSON_LOGS: "True"            # Loki ayrıştırır; içerik zaten kapalı (ADR-005)
+      # Modeller LiteLLM veritabanında (ADR-030 eki): fiyat operatör konsolundan yeniden başlatmadan değişir.
+      # Kaynak yine models.toml; ops-api / make models-sync eşitler.
+      STORE_MODEL_IN_DB: "True"
       # MCP çıkışı (ADR-021): dış istekler yalnızca mcp-egress vekilinden; iç adresleri o reddeder.
       # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
       HTTP_PROXY: http://mcp-egress:3128
@@ -223,7 +226,7 @@ services:
     ports: ["127.0.0.1:4000:4000"]
     # metrics/monitoring ağlarında DEĞİL: MCP istemcisi izleme API'lerine ulaşamaz (3. tur Y4, ADR-021)
     networks: [default, edge, egress]
-    # gpu-server: GPU sunucusunun özel ağ adresi (models.<arka uç>.yaml bu adı kullanır, ADR-026)
+    # gpu-server: GPU sunucusunun özel ağ adresi (models.toml'dan eşitlenen vLLM adresleri bu adı kullanır, ADR-026)
     extra_hosts: ["host.docker.internal:host-gateway", "gpu-server:${GPU_HOST_IP:-127.0.0.1}"]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]

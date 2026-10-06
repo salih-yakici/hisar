@@ -166,10 +166,10 @@ nuke: clean ## clean + imajları da sil
 	$(COMPOSE) --profile observability down -v --rmi local
 	@echo ">> Ortam tamamen kaldırıldı."
 
-models: ## models.toml → LiteLLM model listesi + GPU vLLM servisleri (ADR-026); sonra make up / models-sync
+models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026); sonra make models-sync
 	cd ../backend && uv run python -m hisar_core.models render
 
-models-sync: ## models.toml değişince: kurum takımlarının model izni + indeksleme anahtarının modeli (yeniden uygulanabilir)
+models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + kurum takımlarının model izni + indeksleme anahtarı (yeniden uygulanabilir)
 	cd ../backend && uv run python -m portal_api.cli models-sync
 
 GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.gpu.models.yml

@@ -949,8 +949,8 @@ model dışarıya kendi adımızla (`bp-`) sunulmalı.
 - **vLLM v0.30.0** (2026-09-22; Qwen3.6+ için ≥ 0.19 gerekir). En yeni sürüm (v0.31.0, bugün) değil, bir geride.
 - **Ad (karar 2026-10-05):** her katmanda `bp-<model anahtarı>` (`bp-qwen3.8-27b`); müşteri API'de **yalnızca**
   bu adı kullanır (rol adı `strong` müşteriye kapalı). Tek kaynak `infra/models.toml`: önek, rol → model,
-  vLLM bayrakları, port, bellek payı, müşteriye açık mı. `make models` LiteLLM model listesini
-  (`litellm/models.<arka uç>.yaml`, ayarlar dosyasından `include`) ve `compose.gpu.models.yml`'i üretir; kod
+  vLLM bayrakları, port, bellek payı, müşteriye açık mı. `make models` `compose.gpu.models.yml`'i üretir;
+  LiteLLM model listesi LiteLLM veritabanına eşitlenir (ADR-030 eki; önceden üretilen `include` dosyasıydı); kod
   rolü `hisar_core.models` ile ada çevirir (kural 3); portal `GET /playground/models`. Kurum takımları
   yalnızca `customer = true` modelleri çağırır; `make models-sync` mevcut takımları ve indeksleme anahtarını
   yeni adlara çeker. Parçaya yazılan gömme modeli önekten bağımsız anahtardır (`bge-m3`): önek değişince
@@ -1121,4 +1121,16 @@ kurulamazdı. Kurumlara farklı fiyat (indirim) verilebilmeli.
 **Sonuç ve sınırlar.** Bütçe istekten önce denetlenir: son istek bütçeyi bir isteğin maliyeti kadar aşabilir.
 Geçmiş (fiyatsız) kayıtlar 0 kalır. Paket + dahil kota modeli istenirse çarpanın yanına kota alanı eklenir.
 Liste fiyatı değerleri örnektir; satış fiyat listesiyle güncellenir.
+
+**Ek (2026-10-06): liste fiyatı operatör konsolundan, geçmişli.** models.toml'daki fiyat yalnızca başlangıç
+değeri; operatör konsolu (Fiyatlar) yeni fiyatı gerekçeyle `model_prices`'a ekler (göç 0019, yalnızca ekleme —
+UPDATE/DELETE kimsede yok; hisar_ops yazar, hisar_app erişemez) ve LiteLLM'e hemen yazar. Bunun için LiteLLM
+model listesi yapılandırma dosyasından **LiteLLM veritabanına** taşındı (`STORE_MODEL_IN_DB`): yapılandırmadaki
+model API ile değiştirilemiyor (ölçüldü), dosyadan fiyat değişikliği ise LiteLLM'i yeniden başlatmak demekti.
+Model listesi yine models.toml'dan üretilir (`hisar_core.models.deployments`, kimlik `hisar-<ad>`); ops-api
+açılışta, her fiyat değişikliğinde ve `make models-sync` ile eşitler; yalnızca `hisar-` kimliklilere dokunur.
+Ölçüldü (v1.103): eklenen model hemen çağrılabilir, PATCH ile değişen fiyat sonraki çağrının harcamasına yansır
+(10 kat fiyat → 10 kat maliyet), `os.environ/…` adresleri çözülür. Geçmiş harcama değişmez (LiteLLM çağrı
+anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İleri tarihli fiyat yok — gerekirse
+`effective_from` sütunu eklenir. Sınır: LiteLLM veritabanı kaybolursa modeller ops-api açılışında geri yazılır.
 

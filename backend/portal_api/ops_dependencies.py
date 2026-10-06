@@ -16,6 +16,7 @@ from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
+from portal_api.adapters.litellm_models import LiteLLMModels
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
@@ -23,11 +24,12 @@ from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.config import get_ops_settings
 from portal_api.dependencies import smtp_security, usage_model_label
 from portal_api.repositories.directory import PgTenantDirectory
-from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
+from portal_api.repositories.ops import PgModelPriceLog, PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.mcp_service import McpService
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
@@ -56,6 +58,13 @@ def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     return McpService(PgTenantScope(sessions, load_defaults(s.limits_file)),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
+
+
+def build_pricing(http: httpx.AsyncClient, ops_engine: AsyncEngine) -> PricingService:
+    """Liste fiyatı (ADR-030 eki): geçmiş hisar_ops ile, model listesi LiteLLM veritabanına."""
+    s = get_ops_settings()
+    return PricingService(catalog(s.models_file, s.model_backend), PgModelPriceLog(ops_engine),
+                          LiteLLMModels(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""))
 
 
 # --- konsol (istek başına) ---------------------------------------------------------------------------
@@ -94,3 +103,7 @@ def get_ops_console(request: Request) -> OpsConsoleService:
         LiteLLMUsage(state.http, s.litellm_base_url, s.litellm_master_key or ""),
         usage_model_label(models), teams=litellm, keys=litellm,
     )
+
+
+def get_pricing(request: Request) -> PricingService:
+    return build_pricing(request.app.state.http, request.app.state.ops_engine)

@@ -5,7 +5,11 @@ from copy import deepcopy
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from hisar_core.models import ModelCatalogError, outputs, parse, render_gpu_compose, render_litellm
+from hisar_core.models import ModelCatalogError, deployments, outputs, parse, render_gpu_compose
+
+
+def _entries(raw, backend, prices=None):
+    return {e["model_name"]: e for e in deployments(parse(raw, backend), prices)}
 
 RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
 
@@ -22,8 +26,9 @@ def test_every_name_carries_prefix_and_tenant_roles_are_customer_models(backend)
     assert all(m.name.startswith(f"{cat.prefix}-") for m in cat.models.values())
     for role in ("strong", "medium", "judge", "embedding"):
         assert cat.name(role) in cat.customer_names()
-    rendered = render_litellm(RAW, backend)
-    assert all(f"model_name: {m.name}" in rendered for m in cat.models.values())
+    entries = _entries(RAW, backend)
+    assert all(m.name in entries for m in cat.models.values())
+    assert all(e["model_info"]["id"] == f"hisar-{name}" for name, e in entries.items())   # eşitleme kimliği
 
 
 def test_server_platform_models_are_not_customer_models():
@@ -38,8 +43,8 @@ def test_prefix_change_renames_every_layer():
     raw["prefix"] = "acme"
     cat = parse(raw, "vllm")
     assert cat.name("strong") == "acme-qwen3.8-27b"
-    assert "acme-qwen3.8-27b" in render_litellm(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
-    assert "bp-" not in render_litellm(raw, "vllm") + render_gpu_compose(raw)
+    assert "acme-qwen3.8-27b" in _entries(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
+    assert "bp-" not in str(_entries(raw, "vllm")) + render_gpu_compose(raw)
 
 
 @pytest.mark.parametrize("mutate,message", [
@@ -72,12 +77,10 @@ def test_unknown_role_lookup_is_configuration_error():
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
 def test_judge_has_its_own_name_on_the_same_model(backend):
     """Yargıç bp-judge adıyla çağrılır (kullanım/harcama ayrı satır), arka uç strong ile aynı model."""
-    import yaml
-
     cat = parse(RAW, backend)
     assert cat.name("judge") == "bp-judge" and cat.model("judge") is cat.model("strong")
     assert "bp-judge" in cat.customer_names()                     # kurum anahtarı çağırabilsin (ADR-009)
-    entries = {e["model_name"]: e for e in yaml.safe_load(render_litellm(RAW, backend))["model_list"]}
+    entries = _entries(RAW, backend)
     assert entries["bp-judge"]["litellm_params"] == entries[cat.model("judge").name]["litellm_params"]
     assert "bp-judge" not in render_gpu_compose(RAW)                # GPU tarafında ayrı servis yok
 
@@ -85,14 +88,24 @@ def test_judge_has_its_own_name_on_the_same_model(backend):
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
 def test_list_price_reaches_litellm_for_customer_models_only(backend):
     """ADR-030: LiteLLM harcamayı liste fiyatından hesaplar (1M token → token başı); iç modellerde fiyat yok."""
-    import yaml
-
     cat = parse(RAW, backend)
     assert cat.currency == RAW["pricing"]["currency"]
-    entries = {e["model_name"]: e["litellm_params"] for e in yaml.safe_load(render_litellm(RAW, backend))["model_list"]}
+    entries = {n: e["litellm_params"] for n, e in _entries(RAW, backend).items()}
     strong = cat.model("strong")
     assert entries[strong.name]["input_cost_per_token"] == pytest.approx(strong.price_in / 1e6)
     assert entries[strong.name]["output_cost_per_token"] == pytest.approx(strong.price_out / 1e6)
     assert entries["bp-judge"]["input_cost_per_token"] == entries[strong.name]["input_cost_per_token"]
     for m in cat.models.values():
         assert ("input_cost_per_token" in entries[m.name]) is m.customer
+
+
+@pytest.mark.parametrize("backend", ["vllm", "ollama"])
+def test_console_price_overrides_models_toml_and_alias_follows(backend):
+    """ADR-030 eki: konsoldaki güncel fiyat models.toml başlangıç değerinin yerine geçer; takma ad modelini izler."""
+    cat = parse(RAW, backend)
+    strong = cat.model("strong")
+    entries = {n: e["litellm_params"] for n, e in _entries(RAW, backend, {strong.name: (100, 300)}).items()}
+    assert entries[strong.name]["input_cost_per_token"] == pytest.approx(100 / 1e6)
+    assert entries["bp-judge"]["output_cost_per_token"] == pytest.approx(300 / 1e6)
+    emb = cat.model("embedding")
+    assert entries[emb.name]["input_cost_per_token"] == pytest.approx(emb.price_in / 1e6)   # değişmeyen model

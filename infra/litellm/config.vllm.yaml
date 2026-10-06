@@ -1,8 +1,7 @@
-# Sunucu (MODEL_BACKEND=vllm): GPU sunucusundaki vLLM servisleri (ADR-026). Model listesi infra/models.toml'dan
-# üretilir (make models → models.vllm.yaml); adresler `gpu-server` adıyla (compose.yml extra_hosts, GPU_HOST_IP).
+# Sunucu (MODEL_BACKEND=vllm): GPU sunucusundaki vLLM servisleri (ADR-026). Model listesi bu dosyada DEĞİL:
+# infra/models.toml'dan LiteLLM veritabanına eşitlenir (ops-api açılışı / make models-sync; fiyat operatör
+# konsolundan, ADR-030 eki). Adresler `gpu-server` adıyla (compose.yml extra_hosts, GPU_HOST_IP).
 # vLLM'in kimlik doğrulaması yok: portlar yalnızca uygulama sunucusuna açık (docs/08 › GPU sunucusu, adım 3).
-include:
-  - models.vllm.yaml
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

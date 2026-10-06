@@ -20,6 +20,7 @@ from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage,
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
+from portal_api.domain.pricing import PriceChange
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -521,6 +522,24 @@ class OpsDirectory(Protocol):
 
     async def set_billing(self, tenant_id: UUID, billing: Billing, actor: str) -> None:
         """set_tenant_billing() (göç 0018): yalnızca hisar_ops; denetim kaydı aynı işlemde."""
+        ...
+
+
+class ModelPriceLog(Protocol):
+    """model_prices (göç 0019): liste fiyatı geçmişi, yalnızca eklenir; hisar_ops okur/yazar."""
+
+    async def latest(self) -> dict[str, PriceChange]: ...
+
+    async def history(self, model: str, limit: int) -> list[PriceChange]: ...
+
+    async def add(self, change: PriceChange) -> PriceChange: ...
+
+
+class ModelDeployments(Protocol):
+    """LiteLLM veritabanındaki modeller (ADR-030 eki): yalnızca hisar- kimlikli olanlar yönetilir."""
+
+    async def sync(self, desired: list[dict]) -> tuple[int, int, int]:
+        """İstenen listeye eşitler. Döner: (eklenen, güncellenen, silinen)."""
         ...
 
 

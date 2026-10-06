@@ -1,7 +1,17 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
-import type { OpsMcp, OpsMe, OpsTenant, OpsTenantDetail, OpsTool, TenantStatus } from "./types"
+import type {
+  OpsMcp,
+  OpsMe,
+  OpsModelPrice,
+  OpsPriceChange,
+  OpsPrices,
+  OpsTenant,
+  OpsTenantDetail,
+  OpsTool,
+  TenantStatus,
+} from "./types"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {
@@ -11,6 +21,8 @@ export const opsKeys = {
   tenant: (slug: string) => ["ops", "tenant", slug] as const,
   mcp: ["ops", "mcp"] as const,
   tools: ["ops", "tools"] as const,
+  prices: ["ops", "prices"] as const,
+  priceHistory: (model: string) => ["ops", "prices", model, "history"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -81,3 +93,23 @@ export function grafanaTenantLogsUrl(grafana: string, tenantId: string): string 
   }
   return `${grafana.replace(/\/$/, "")}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`
 }
+
+/** Liste fiyatları (ADR-030 eki): 1M token, platform para birimi; değişiklik geçmişe eklenir, LiteLLM'e hemen yazılır. */
+export const pricesQueryOptions = queryOptions({
+  queryKey: opsKeys.prices,
+  queryFn: ({ signal }) => api.get<OpsPrices>("/ops/prices", { signal }),
+})
+
+export const priceHistoryQueryOptions = (model: string) =>
+  queryOptions({
+    queryKey: opsKeys.priceHistory(model),
+    queryFn: ({ signal }) => api.get<OpsPriceChange[]>(`/ops/prices/${encodeURIComponent(model)}/history`, { signal }),
+  })
+
+export const setPrice = ({
+  model,
+  body,
+}: {
+  model: string
+  body: { price_in: number; price_out: number; reason: string }
+}) => api.put<OpsModelPrice>(`/ops/prices/${encodeURIComponent(model)}`, body)

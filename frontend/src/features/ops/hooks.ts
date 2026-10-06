@@ -6,10 +6,13 @@ import {
   mcpQueryOptions,
   opsLogout,
   opsMeQueryOptions,
+  priceHistoryQueryOptions,
+  pricesQueryOptions,
   reactivateTenant,
   rejectApplication,
   reviewMcp,
   setBilling,
+  setPrice,
   suspendTenant,
   tenantQueryOptions,
   tenantsQueryOptions,
@@ -23,6 +26,9 @@ export const useTenants = (status?: TenantStatus) => useQuery(tenantsQueryOption
 export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
 export const useMcpPending = () => useQuery(mcpQueryOptions)
 export const useOpsTools = () => useQuery(toolsQueryOptions)
+export const usePrices = () => useQuery(pricesQueryOptions)
+export const usePriceHistory = (model: string, enabled: boolean) =>
+  useQuery({ ...priceHistoryQueryOptions(model), enabled })
 
 /** Çıkış: portal oturumu silinir, Keycloak oturumu da kapanır (id_token_hint ile dönen adrese gidilir). */
 export const useOpsLogout = () =>
@@ -40,3 +46,4 @@ export const useSuspend = () => useOpsMutation(suspendTenant)
 export const useReactivate = () => useOpsMutation(reactivateTenant)
 export const useReviewMcp = () => useOpsMutation(reviewMcp)
 export const useSetBilling = () => useOpsMutation(setBilling)
+export const useSetPrice = () => useOpsMutation(setPrice)

@@ -27,7 +27,7 @@ from hisar_core.models import catalog
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.config import get_ops_settings
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import build_mcp, build_provisioning
+from portal_api.ops_dependencies import build_mcp, build_pricing, build_provisioning
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 
 
@@ -86,6 +86,9 @@ async def _run(args: argparse.Namespace) -> int:
             admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                                  models=catalog(s.models_file, s.model_backend))
             if args.command == "models-sync":
+                created, updated, deleted = await build_pricing(http, ro_engine).sync()
+                print(f"LiteLLM modelleri (güncel fiyatla): {created} eklendi, {updated} güncellendi, "
+                      f"{deleted} silindi")
                 teams, ingest = await admin.sync_models()
                 names = catalog(s.models_file, s.model_backend).customer_names()
                 print(f"{teams} kurum takımı → {', '.join(names)}")

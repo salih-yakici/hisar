@@ -210,6 +210,157 @@
         "title": "OpsMeOut",
         "type": "object"
       },
+      "OpsModelPriceOut": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "initial_in": {
+            "title": "Initial In",
+            "type": "number"
+          },
+          "initial_out": {
+            "title": "Initial Out",
+            "type": "number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsPriceChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "price_in": {
+            "title": "Price In",
+            "type": "number"
+          },
+          "price_out": {
+            "title": "Price Out",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "kind",
+          "aliases",
+          "price_in",
+          "price_out",
+          "initial_in",
+          "initial_out",
+          "last_change"
+        ],
+        "title": "OpsModelPriceOut",
+        "type": "object"
+      },
+      "OpsPriceChangeOut": {
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "title": "Changed By",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "price_in": {
+            "title": "Price In",
+            "type": "number"
+          },
+          "price_out": {
+            "title": "Price Out",
+            "type": "number"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "price_in",
+          "price_out",
+          "currency",
+          "changed_by",
+          "reason",
+          "changed_at"
+        ],
+        "title": "OpsPriceChangeOut",
+        "type": "object"
+      },
+      "OpsPriceIn": {
+        "properties": {
+          "price_in": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Price In",
+            "type": "number"
+          },
+          "price_out": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Price Out",
+            "type": "number"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_in",
+          "price_out",
+          "reason"
+        ],
+        "title": "OpsPriceIn",
+        "type": "object"
+      },
+      "OpsPricesOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/OpsModelPriceOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency",
+          "models"
+        ],
+        "title": "OpsPricesOut",
+        "type": "object"
+      },
       "OpsReasonIn": {
         "properties": {
           "reason": {
@@ -805,6 +956,117 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/ops/prices": {
+      "get": {
+        "operationId": "prices_ops_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPricesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prices"
+      }
+    },
+    "/ops/prices/{model}": {
+      "put": {
+        "description": "Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez.",
+        "operationId": "set_price_ops_prices__model__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsPriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsModelPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Price"
+      }
+    },
+    "/ops/prices/{model}/history": {
+      "get": {
+        "operationId": "price_history_ops_prices__model__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsPriceChangeOut"
+                  },
+                  "title": "Response Price History Ops Prices  Model  History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Price History"
       }
     },
     "/ops/tenants": {
