@@ -171,6 +171,13 @@ Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri 
 Kayıt (`/realms/hisar/protocol/openid-connect/registrations`) ve "doğrulama
 e-postasını yeniden gönder" uçlarına proxy'de IP başına hız sınırı (Ö11).
 
+### Parola politikası (1. tur Ö11)
+
+Müşteri realm'i (`hisar`) en az 12, operatör realm'i (`hisar-ops`) en az 14 karakter; kullanıcı adı ve e-posta
+içeremez; `infra/keycloak/password-blacklists/hisar-yaygin.txt` kara listesindeki parolalar reddedilir (küçük harfe
+çevrilerek). Yeni kurulum içe aktarmada alır, var olan realm'lere `make kc-password-policy`. Liste değişince Keycloak
+yeniden başlatılır. Kaynak ve içerik: aynı dizindeki README.
+
 ### E-posta (SMTP, 1. tur Ö10)
 
 Tek yapılandırma, üç kullanıcı: Keycloak (doğrulama, davet, parola), portal/konsol (onay, yeni başvuru bildirimi),

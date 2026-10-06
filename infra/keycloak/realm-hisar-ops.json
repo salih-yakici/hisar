@@ -20,7 +20,7 @@
     "en"
   ],
   "defaultLocale": "tr",
-  "passwordPolicy": "length(14) and notUsername and notEmail",
+  "passwordPolicy": "length(14) and notUsername and notEmail and passwordBlacklist(hisar-yaygin.txt)",
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,

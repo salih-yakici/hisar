@@ -21,7 +21,7 @@
     "en"
   ],
   "defaultLocale": "tr",
-  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordBlacklist(hisar-yaygin.txt)",
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 86400,
   "ssoSessionMaxLifespan": 86400,

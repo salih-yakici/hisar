@@ -50,8 +50,14 @@ case "${1:-}" in
       echo "$REALM: SMTP ${KC_SMTP_HOST}:${KC_SMTP_PORT} starttls=${KC_SMTP_STARTTLS:-false} ssl=${KC_SMTP_SSL:-false} auth=${KC_SMTP_AUTH:-false}"
     done
     ;;
+  password-policy)
+    # 1. tur Ö11: yaygın parola kara listesi (password-blacklists/hisar-yaygin.txt) her iki realm'de
+    "$K" update realms/hisar "${C[@]}" -s 'passwordPolicy=length(12) and notUsername and notEmail and passwordBlacklist(hisar-yaygin.txt)'
+    "$K" update realms/hisar-ops "${C[@]}" -s 'passwordPolicy=length(14) and notUsername and notEmail and passwordBlacklist(hisar-yaygin.txt)'
+    echo "parola politikası: hisar 12+, hisar-ops 14+, kara liste hisar-yaygin.txt"
+    ;;
   *)
-    echo "kullanım: ensure-ops.sh operator <e-posta> | cleanup | smtp" >&2
+    echo "kullanım: ensure-ops.sh operator <e-posta> | cleanup | smtp | password-policy" >&2
     exit 2
     ;;
 esac
