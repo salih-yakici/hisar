@@ -3,7 +3,15 @@ import type { Usage } from "./types"
 /** Günlük kullanım CSV'si (Excel Türkçe yerelinde açılsın diye ; ayraç ve UTF-8 BOM). */
 export function usageCsv(u: Usage): string {
   const models = [...new Set(u.daily.flatMap((d) => Object.keys(d.by_model)))].sort()
-  const head = ["tarih", "istek", "hatali", "girdi_token", "cikti_token", "harcama", ...models.map((m) => `istek_${m}`)]
+  const head = [
+    "tarih",
+    "istek",
+    "hatali",
+    "girdi_token",
+    "cikti_token",
+    "harcama",
+    ...models.map((m) => `istek_${m || "diger"}`),
+  ]
   const rows = u.daily.map((d) => [
     d.day,
     d.metrics.requests,

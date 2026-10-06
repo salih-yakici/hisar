@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from hisar_core.identity import Principal, Role
@@ -12,6 +13,7 @@ from portal_api.domain.usage import (
     clean_range,
     fill_days,
     previous_range,
+    relabel_models,
     total,
 )
 from portal_api.ports import ApiKeyGateway, TenantScope, UsageSource
@@ -25,8 +27,11 @@ def assistant_tag(tenant_id, slug: str) -> str:
 class UsageService:
     """Kurum kullanım raporu (ADR-018, docs/03 › Kullanım). Harcama iş bilgisidir: owner/admin."""
 
-    def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway) -> None:
+    def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway,
+                 model_label: Callable[[str], str] = str) -> None:
+        """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları güncel bp- adına)."""
         self._scope, self._usage, self._keys = scope, usage, keys
+        self._label = model_label
 
     async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> UsageReport:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -38,7 +43,7 @@ class UsageService:
             empty = fill_days([], start, end)
             return UsageReport(start, end, total(empty), total([]), empty, [], [], [])
         prev_start, prev_end = previous_range(start, end)
-        days = await self._usage.team_days(team, prev_start, end)
+        days = relabel_models(await self._usage.team_days(team, prev_start, end), self._label)
         current = fill_days([d for d in days if d.day >= start], start, end)
         previous = [d for d in days if d.day < start]
         keys = await self._keys.list_keys(team)

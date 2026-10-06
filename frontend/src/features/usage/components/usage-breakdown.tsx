@@ -18,7 +18,7 @@ export function UsageBreakdown({ title, items, empty }: { title: string; items: 
           {items.map((it) => (
             <li key={`${it.kind}-${it.name}`} className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="truncate">{it.name}</span>
+                <span className="truncate">{it.name || t("Diğer (araç çağrısı, başarısız istek)")}</span>
                 <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
                   {t("{{requests}} istek · {{tokens}} token", {
                     requests: formatCompact(it.metrics.requests),

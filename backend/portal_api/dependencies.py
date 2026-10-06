@@ -26,6 +26,7 @@ from portal_api.adapters.redis_stores import (
 )
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
+from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
     ApiKeyGateway,
     AssistantGateway,
@@ -340,7 +341,14 @@ def get_usage_service(
     usage: UsageSource = Depends(get_usage_source),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
-    return UsageService(scope, usage, keys)
+    return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
+
+
+def usage_model_label(catalog: ModelCatalog):
+    """Bugünkü adlar (modeller + takma adlar) aynen; eski rol adı → rolün güncel adı (ADR-026 öncesi kayıtlar)."""
+    current = {m.name for m in catalog.models.values()} | set(catalog.aliases.values())
+    roles = {role: catalog.name(role) for role in catalog.roles}
+    return model_labeler(current, roles)
 
 
 def get_service_probe(request: Request) -> ServiceProbe:

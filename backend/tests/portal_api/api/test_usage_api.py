@@ -15,7 +15,8 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert usage.team_calls == ["team-acme"]
     assert usage.tag_calls == [[f"t:{t.id}:assistant:ik-asistani"]]           # yalnızca kendi etiketi
     assert len(body["daily"]) == 4 and body["totals"]["requests"] == 4 and body["totals"]["tokens"] == 50
-    assert body["by_model"][0]["name"] == "strong"
+    from portal_api.dependencies import get_model_catalog
+    assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel bp- adı
     assert body["by_assistant"] == [{"name": "İK Asistanı", "kind": "", "metrics": body["by_assistant"][0]["metrics"]}]
 
 

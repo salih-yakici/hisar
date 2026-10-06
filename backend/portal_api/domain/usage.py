@@ -1,6 +1,7 @@
 """Kurum kullanım raporu (ADR-018): LiteLLM günlük kullanımından, kurumun takımına süzülmüş."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -33,7 +34,7 @@ class Metrics:
 class DayUsage:
     day: date
     metrics: Metrics
-    by_model: dict[str, Metrics] = field(default_factory=dict)     # takma ad (strong, medium) — iç ad DEĞİL
+    by_model: dict[str, Metrics] = field(default_factory=dict)     # LiteLLM model grubu (bp-…) — iç ad DEĞİL
     by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict)   # anahtar özeti → (takma ad, ölçü)
 
 
@@ -86,6 +87,30 @@ def total(days: list[DayUsage]) -> Metrics:
     for d in days:
         acc = acc + d.metrics
     return acc
+
+
+OTHER_MODEL = ""     # model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve artık olmayan adlar
+
+
+def model_labeler(current: set[str], roles: dict[str, str]) -> Callable[[str], str]:
+    """LiteLLM geçmişindeki ad → bugün portalde gösterilen ad. ADR-026 öncesi kayıtlar rol adını taşır
+    (strong, judge…): rolün güncel adına (bp-…) birleşir. Tanınmayan ve boş adlar tek "diğer" satırında."""
+    def label(name: str) -> str:
+        if name in current:
+            return name
+        return roles.get(name, OTHER_MODEL)
+    return label
+
+
+def relabel_models(days: list[DayUsage], label: Callable[[str], str]) -> list[DayUsage]:
+    out = []
+    for d in days:
+        acc: dict[str, Metrics] = {}
+        for name, m in d.by_model.items():
+            key = label(name)
+            acc[key] = acc.get(key, Metrics()) + m
+        out.append(replace(d, by_model=acc))
+    return out
 
 
 def by_model(days: list[DayUsage]) -> list[NamedUsage]:

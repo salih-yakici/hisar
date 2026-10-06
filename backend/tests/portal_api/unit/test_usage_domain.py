@@ -30,3 +30,18 @@ def test_by_model_and_key_grouping():
     assert [u.name for u in by_model(days)] == ["strong", "medium"]
     keys = {u.name: (u.kind, u.metrics.requests) for u in by_key(days, {"h1": "Üretim"}, set())}
     assert keys == {"Üretim": ("customer", 2), "Portal sohbeti": ("portal", 1), "silinen": ("customer", 4)}
+
+
+def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
+    """ADR-026 öncesi LiteLLM kayıtları rol adı taşır (strong, judge…); portal yalnızca güncel bp- adlarını gösterir."""
+    from portal_api.domain.usage import OTHER_MODEL, model_labeler, relabel_models
+
+    label = model_labeler({"bp-qwen2.5-14b", "bp-qwen2.5-7b", "bp-judge", "bp-bge-m3"},
+                          {"strong": "bp-qwen2.5-14b", "medium": "bp-qwen2.5-7b", "judge": "bp-judge",
+                           "embedding": "bp-bge-m3"})
+    day = DayUsage(date(2026, 10, 5), Metrics(requests=9), {
+        "strong": Metrics(requests=2), "bp-qwen2.5-14b": Metrics(requests=3), "judge": Metrics(requests=1),
+        "guard-4b": Metrics(requests=1), "": Metrics(requests=2, failed=2)})
+    (out,) = relabel_models([day], label)
+    assert {n: m.requests for n, m in out.by_model.items()} == {"bp-qwen2.5-14b": 5, "bp-judge": 1, OTHER_MODEL: 3}
+    assert out.metrics == day.metrics                                     # toplamlar değişmez

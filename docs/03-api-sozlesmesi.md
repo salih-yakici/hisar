@@ -402,6 +402,9 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Kaynak:** LiteLLM `/team/daily/activity?team_ids=<kurumun takımı>` ve `/tag/daily/activity?tags=<kurumun
   etiketleri>` (ücretsiz uçlar). Varsayılan son 30 gün, en çok 400 gün; `previous` aynı uzunlukta bir önceki
   dönem (değişim rozeti).
+- **Model adları:** yalnızca güncel adlar (`bp-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
+  (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
+  artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").
 - **Ham yanıt aktarılmaz:** model kırılımı yalnızca API adlarıyla (`model_groups`: `bp-…`, models.toml) — iç model
   adı (`models` kırılımı) okunmaz (kural 3). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
   sohbet anahtarları "Portal sohbeti" tek satırında. Asistan kırılımı agent-service'in her model çağrısına

@@ -28,5 +28,7 @@
   "{{requests}} istek · {{tokens}} token": "{{requests}} requests · {{tokens}} tokens",
   "Çok": "More",
   "önceki döneme göre": "vs. previous period",
-  "İstek": "Requests"
+  "İstek": "Requests",
+  "Diğer": "Other",
+  "Diğer (araç çağrısı, başarısız istek)": "Other (tool calls, failed requests)"
 }
