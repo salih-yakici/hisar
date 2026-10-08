@@ -6,6 +6,7 @@ import { AssistantHealthPanel } from "@/components/shared/assistant-health"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { TenantDetail } from "@/features/ops/components/tenant-detail"
+import { TenantLimits } from "@/features/ops/components/tenant-limits"
 import { useTenantAssistantHealth } from "@/features/ops/hooks"
 import type { OpsTenantDetail } from "@/features/ops/types"
 import { StatCard } from "@/features/usage/components/stat-card"
@@ -25,6 +26,7 @@ function TenantPage() {
         <>
           <TenantUsage detail={d} />
           <TenantAssistantHealth slug={slug} />
+          <TenantLimits slug={slug} />
         </>
       )}
     />

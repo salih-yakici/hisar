@@ -5,7 +5,7 @@ from typing import Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from hisar_core.errors import AppError
@@ -18,6 +18,10 @@ from portal_api.api.schemas import (
     OpsAssistantHealthOut,
     OpsBillingIn,
     OpsHealthThresholdsOut,
+    OpsLimitChangeOut,
+    OpsLimitIn,
+    OpsLimitOut,
+    OpsLimitsOut,
     OpsMcpOut,
     OpsMcpReviewIn,
     OpsMeOut,
@@ -39,10 +43,17 @@ from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
 from portal_api.domain.pricing import ModelPrice, PriceChange
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console, get_ops_health, get_pricing
+from portal_api.ops_dependencies import (
+    get_ops_auth_service,
+    get_ops_console,
+    get_ops_health,
+    get_ops_limits,
+    get_pricing,
+)
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import PERIODS, OpsHealthService
+from portal_api.services.ops_limits_service import OpsLimitsService
 from portal_api.services.pricing_service import PricingService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
@@ -240,3 +251,30 @@ async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Dep
     if days not in PERIODS:
         raise AppError("validation_error", 422, f"days {PERIODS} olmalı")
     return health_report_out(await svc.tenant_report(slug, days, date.today()))
+
+
+# --- kurum kısıtları (ADR-032 › 3b, docs/11) --------------------------------------------------------------
+
+@router.get("/tenants/{slug}/limits", response_model=OpsLimitsOut)
+async def tenant_limits(slug: str, _: SessionData = Depends(current_operator),
+                        svc: OpsLimitsService = Depends(get_ops_limits)):
+    """Kurumun kısıtları: varsayılan, kuruma özel değer, etkin değer, tek seferde en çok; son değişiklikler."""
+    rows, changes = await svc.view(slug)
+    return OpsLimitsOut(model_context=svc.model_context, rows=[OpsLimitOut(**r.__dict__) for r in rows],
+                        changes=[OpsLimitChangeOut(**c.__dict__) for c in changes])
+
+
+@router.put("/tenants/{slug}/limits/{key}", status_code=204)
+async def set_tenant_limit(slug: str, key: str, body: OpsLimitIn, op: SessionData = Depends(current_operator),
+                           svc: OpsLimitsService = Depends(get_ops_limits)):
+    """Kuruma özel değer: tek seferde en çok iki katı, gerekçe zorunlu, denetim kaydı (make limit-set ile aynı)."""
+    await svc.change(slug, key, body.value, body.reason, _actor(op))
+    return Response(status_code=204)
+
+
+@router.post("/tenants/{slug}/limits/{key}/reset", status_code=204)
+async def reset_tenant_limit(slug: str, key: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+                             svc: OpsLimitsService = Depends(get_ops_limits)):
+    """Kuruma özel değeri kaldır: platform varsayılanını izler."""
+    await svc.reset(slug, key, body.reason, _actor(op))
+    return Response(status_code=204)

@@ -19,6 +19,10 @@ class LimitsService:
             return self._defaults[limit]
         return (await self._store.overrides(tenant_id)).get(limit, self._defaults[limit])
 
+    async def overrides(self, tenant_id: UUID) -> dict[Limit, int]:
+        """Kiracıya özel değerler (yalnızca TENANT kapsamı anlamlıdır)."""
+        return {k: v for k, v in (await self._store.overrides(tenant_id)).items() if scope_of(k) is Scope.TENANT}
+
     async def effective(self, tenant_id: UUID) -> dict[Limit, int]:
         overrides = await self._store.overrides(tenant_id)
         return {

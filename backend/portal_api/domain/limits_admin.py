@@ -1,0 +1,77 @@
+"""Kurum kısıtlarını operatör konsolundan yönetmek (ADR-032 › 3b, docs/11).
+
+Kurallar `hisar_core.limits.LimitsService`'te (tek seferde en çok iki katı, gerekçe zorunlu, denetim kaydı);
+burada yalnızca konsol görünümü ve model bağlamı tavanı. Platform varsayılanı (limits.toml) ve model bağlamı
+(models.toml `context`) konsoldan DEĞİŞMEZ: biri kod incelemesiyle, diğeri GPU'da vLLM yeniden başlatılarak.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+from hisar_core.limits.service import MAX_INCREASE_FACTOR
+
+# Modele giden bağlamla ilgili kısıtlar: modelin bağlamından büyük değer anlamsız
+TOKEN_LIMITS = frozenset({Limit.REQUEST_INPUT_TOKENS, Limit.CHAT_HISTORY_TOKENS})
+TEAM_LIMITS = frozenset({Limit.TEAM_TPM, Limit.TEAM_RPM})   # LiteLLM takımına da yazılır
+GROUPS: dict[str, tuple[Limit, ...]] = {
+    "chat": (Limit.CHAT_HISTORY_TOKENS, Limit.REQUEST_INPUT_TOKENS, Limit.REQUEST_OUTPUT_TOKENS,
+             Limit.AGENT_MAX_TURNS, Limit.AGENT_CONCURRENCY, Limit.TOOL_CALL_TIMEOUT_S, Limit.CONTEXT_CHUNKS,
+             Limit.CONVERSATION_MESSAGES_MAX, Limit.CONVERSATION_RETENTION_DAYS),
+    "rate": (Limit.TEAM_TPM, Limit.TEAM_RPM, Limit.AGENT_CALLS_PER_MINUTE, Limit.SEARCH_PER_MINUTE,
+             Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY),
+    "content": (Limit.COLLECTIONS_PER_TENANT, Limit.DOCUMENTS_PER_COLLECTION, Limit.DOCUMENT_MAX_BYTES,
+                Limit.CHUNKS_PER_TENANT, Limit.ASSISTANTS_PER_TENANT, Limit.TOOLS_PER_ASSISTANT,
+                Limit.MCP_CONNECTIONS_PER_TENANT, Limit.MCP_TOOLS_PER_ASSISTANT, Limit.GUARDRAIL_RULES_PER_TENANT,
+                Limit.EVAL_CASES_PER_ASSISTANT),
+    "account": (Limit.USERS_PER_TENANT, Limit.INVITES_PER_DAY, Limit.KEYS_PER_TENANT, Limit.KEY_CREATE_PER_DAY),
+}
+HISTORY = 20
+
+
+@dataclass(frozen=True)
+class LimitRow:
+    key: str
+    group: str
+    default: int
+    override: int | None
+    effective: int
+    max_allowed: int              # tek seferde en çok (2× etkin değer; token kısıtlarında model bağlamı da)
+
+
+@dataclass(frozen=True)
+class LimitChange:
+    key: str
+    old: int | None
+    new: int | None
+    by: str
+    reason: str
+    reset: bool
+    at: datetime
+
+
+def group_of(limit: Limit) -> str | None:
+    return next((g for g, keys in GROUPS.items() if limit in keys), None)
+
+
+def max_allowed(limit: Limit, effective: int, model_context: int) -> int:
+    cap = effective * MAX_INCREASE_FACTOR if effective else 0
+    return min(cap, model_context) if limit in TOKEN_LIMITS else cap
+
+
+def check_model_ceiling(limit: Limit, value: int, model_context: int) -> None:
+    if limit in TOKEN_LIMITS and value > model_context:
+        raise AppError("limit_above_model_context", 400,
+                       f"{limit.value}: {value} modelin bağlamından ({model_context} token) büyük olamaz")
+
+
+def editable(key: str) -> Limit:
+    try:
+        limit = Limit(key)
+    except ValueError:
+        raise AppError("not_found", 404, "Bilinmeyen kısıt") from None
+    if group_of(limit) is None:
+        raise AppError("limit_not_tenant_scoped", 400, f"{key} kurum bazında değiştirilemez")
+    return limit

@@ -9,7 +9,7 @@ from uuid import UUID
 
 from hisar_core.assistants import Definition
 from hisar_core.identity import Role
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, LimitsService
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.billing import Billing
@@ -413,6 +413,12 @@ class BillingRepository(Protocol):
     async def get(self) -> Billing: ...
 
 
+class LimitHistory(Protocol):
+    async def recent(self, limit: int) -> list[dict]:
+        """audit_log `limit.changed`: {key, detail{old, new, by, reason, reset?}, created_at}."""
+        ...
+
+
 class ConversationRepository(Protocol):
     """Portal konuşma geçmişi (ADR-032): her işlem sahibi kullanıcıya süzülü."""
 
@@ -462,6 +468,8 @@ class TenantUnitOfWork(Protocol):
     billing: BillingRepository
     runs: AssistantRunRepository
     conversations: ConversationRepository
+    limits: LimitsService
+    limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

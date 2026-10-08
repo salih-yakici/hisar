@@ -127,8 +127,13 @@ async def client(parts, monkeypatch):
     from portal_api.services.assistant_health_service import AssistantHealthService
     from portal_api.services.ops_health_service import OpsHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
+    from hisar_core.limits import load_defaults
+    from portal_api.services.ops_limits_service import OpsLimitsService
+    limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
+                              provisioning, model_context=16384)
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
-                                     deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health})
+                                     deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health,
+                                     deps.get_ops_limits: lambda: limits})
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
@@ -322,3 +327,36 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     report = (await client.get("/ops/tenants/acme/assistant-health")).json()
     assert report["assistants"][0]["errors"] == 20 and report["assistants"][0]["windowed"] == 2
     assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404
+
+
+async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
+    """ADR-032 › 3b: kuruma özel kısıt — 2× tavanı, gerekçe, model bağlamı tavanı, denetim kaydı, team_* senkronu;
+    platform-geneli (global) kısıt konsoldan değişmez."""
+    world, teams, idp, _ = parts
+    t = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    world.team_ids[t.id] = "team-acme"
+    await _login(client, idp, _operator())
+    body = (await client.get("/ops/tenants/acme/limits")).json()
+    rows = {r["key"]: r for r in body["rows"]}
+    assert body["model_context"] == 16384 and rows["chat_history_tokens"]["override"] is None
+    assert rows["chat_history_tokens"]["max_allowed"] == 16384                     # 2×12000 > model bağlamı
+    assert "active_tenants" not in rows
+
+    put = lambda key, value, reason="büyük dokümanlarla çalışıyorlar": client.put(  # noqa: E731
+        f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
+    assert (await put("chat_history_tokens", 16000)).status_code == 204
+    assert (await put("chat_history_tokens", 20000)).json()["error"]["code"] == "limit_above_model_context"
+    assert (await put("agent_max_turns", 40)).json()["error"]["code"] == "limit_increase_too_large"
+    assert (await put("agent_max_turns", 10, reason="x")).status_code == 422
+    assert (await put("active_tenants", 5)).json()["error"]["code"] == "limit_not_tenant_scoped"   # platform geneli
+    assert (await put("team_rpm", 500)).status_code == 204
+    assert teams.rates["team-acme"][1] == 500                                               # LiteLLM'e de yazıldı
+
+    body = (await client.get("/ops/tenants/acme/limits")).json()
+    assert {r["key"]: r["override"] for r in body["rows"]}["chat_history_tokens"] == 16000
+    assert body["changes"][0]["key"] == "team_rpm" and body["changes"][0]["by"] == "ops:nobetci@hisar.test"
+    r = await client.post("/ops/tenants/acme/limits/chat_history_tokens/reset",
+                          json={"reason": "deneme bitti"}, headers=CSRF)
+    assert r.status_code == 204
+    assert {r["key"]: r["override"] for r in (await client.get("/ops/tenants/acme/limits")).json()["rows"]}[
+        "chat_history_tokens"] is None

@@ -202,7 +202,7 @@ class FakeWorld:
 
 class _FakeUoW:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w = world
+        self._w, self._tenant_id = world, tenant_id
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)
@@ -217,6 +217,10 @@ class _FakeUoW:
         self.billing = _FakeBilling(world, tenant_id)
         self.runs = _FakeRuns(world, tenant_id)
         self.conversations = _FakeConversations(world, tenant_id)
+        from hisar_core.config import INFRA_DIR
+        from hisar_core.limits import LimitsService, load_defaults
+        self.limits = LimitsService(load_defaults(INFRA_DIR / "limits.toml"), _FakeLimitStore(world, tenant_id))
+        self.limit_history = _FakeLimitHistory(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -231,7 +235,8 @@ class _FakeUoW:
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
-                Limit.CONVERSATION_RETENTION_DAYS: 90}
+                Limit.CONVERSATION_RETENTION_DAYS: 90,
+                **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
 class _FakeGuardrails:
@@ -608,6 +613,42 @@ class _FakeBilling:
     async def get(self):
         from portal_api.domain.billing import Billing
         return getattr(self._w, "billing", {}).get(self._t, Billing())
+
+
+class _FakeLimitStore:
+    """LimitStore: kuruma özel değerler + gerçek depo gibi `limit.changed` denetim kaydı."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _mine(self) -> dict:
+        overrides = getattr(self._w, "limit_overrides", None)
+        if overrides is None:
+            self._w.limit_overrides = overrides = {}
+        return overrides.setdefault(self._t, {})
+
+    async def overrides(self, tenant_id):
+        return dict(self._mine())
+
+    async def save(self, tenant_id, limit, old, new, actor, reason):
+        self._mine()[limit] = new
+        self._w.audit.append((self._t, "limit.changed", limit.value, {"old": old, "new": new, "by": actor,
+                                                                      "reason": reason}))
+
+    async def remove(self, tenant_id, limit, old, new, actor, reason):
+        self._mine().pop(limit, None)
+        self._w.audit.append((self._t, "limit.changed", limit.value, {"old": old, "new": new, "by": actor,
+                                                                      "reason": reason, "reset": True}))
+
+
+class _FakeLimitHistory:
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def recent(self, limit):
+        rows = [{"key": r, "detail": d, "created_at": _now()} for t, a, r, d in self._w.audit
+                if t == self._t and a == "limit.changed"]
+        return list(reversed(rows))[:limit]
 
 
 class _FakeAudit:

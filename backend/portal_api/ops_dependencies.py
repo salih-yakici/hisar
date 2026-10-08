@@ -32,6 +32,7 @@ from portal_api.services.mcp_service import McpService
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import OpsHealthService
+from portal_api.services.ops_limits_service import OpsLimitsService
 from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
@@ -115,6 +116,15 @@ def get_ops_health(request: Request) -> OpsHealthService:
                             AssistantHealthService(scope, s.assistant_run_retention_days),
                             HealthThresholds(s.ops_health_min_runs, s.ops_health_error_rate, s.ops_health_p95_ms,
                                              s.ops_health_not_found_rate))
+
+
+def get_ops_limits(request: Request) -> OpsLimitsService:
+    s, state = get_ops_settings(), request.app.state
+    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults)
+    models = catalog(s.models_file, s.model_backend)
+    context = max(m.context for m in models.models.values() if m.customer and m.kind == "chat")
+    return OpsLimitsService(PgOpsDirectory(state.ops_engine), scope, state.limit_defaults,
+                            build_provisioning(state.http, state.app_engine), context)
 
 
 def get_pricing(request: Request) -> PricingService:

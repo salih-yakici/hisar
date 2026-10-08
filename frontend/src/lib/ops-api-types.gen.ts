@@ -322,6 +322,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/tenants/{slug}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tenant Limits
+         * @description Kurumun kısıtları: varsayılan, kuruma özel değer, etkin değer, tek seferde en çok; son değişiklikler.
+         */
+        get: operations["tenant_limits_ops_tenants__slug__limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/limits/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Tenant Limit
+         * @description Kuruma özel değer: tek seferde en çok iki katı, gerekçe zorunlu, denetim kaydı (make limit-set ile aynı).
+         */
+        put: operations["set_tenant_limit_ops_tenants__slug__limits__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/limits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Tenant Limit
+         * @description Kuruma özel değeri kaldır: platform varsayılanını izler.
+         */
+        post: operations["reset_tenant_limit_ops_tenants__slug__limits__key__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants/{slug}/reactivate": {
         parameters: {
             query?: never;
@@ -535,6 +595,57 @@ export interface components {
             not_found_rate: number;
             /** P95 Ms */
             p95_ms: number;
+        };
+        /** OpsLimitChangeOut */
+        OpsLimitChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Key */
+            key: string;
+            /** New */
+            new: number | null;
+            /** Old */
+            old: number | null;
+            /** Reason */
+            reason: string;
+            /** Reset */
+            reset: boolean;
+        };
+        /** OpsLimitIn */
+        OpsLimitIn: {
+            /** Reason */
+            reason: string;
+            /** Value */
+            value: number;
+        };
+        /** OpsLimitOut */
+        OpsLimitOut: {
+            /** Default */
+            default: number;
+            /** Effective */
+            effective: number;
+            /** Group */
+            group: string;
+            /** Key */
+            key: string;
+            /** Max Allowed */
+            max_allowed: number;
+            /** Override */
+            override: number | null;
+        };
+        /** OpsLimitsOut */
+        OpsLimitsOut: {
+            /** Changes */
+            changes: components["schemas"]["OpsLimitChangeOut"][];
+            /** Model Context */
+            model_context: number;
+            /** Rows */
+            rows: components["schemas"]["OpsLimitOut"][];
         };
         /** OpsMcpOut */
         OpsMcpOut: {
@@ -1248,6 +1359,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OpsTenantOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tenant_limits_ops_tenants__slug__limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsLimitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_tenant_limit_ops_tenants__slug__limits__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_tenant_limit_ops_tenants__slug__limits__key__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

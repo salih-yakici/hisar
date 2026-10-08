@@ -411,6 +411,159 @@
         "title": "OpsHealthThresholdsOut",
         "type": "object"
       },
+      "OpsLimitChangeOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reset": {
+            "title": "Reset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "old",
+          "new",
+          "by",
+          "reason",
+          "reset",
+          "at"
+        ],
+        "title": "OpsLimitChangeOut",
+        "type": "object"
+      },
+      "OpsLimitIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "reason"
+        ],
+        "title": "OpsLimitIn",
+        "type": "object"
+      },
+      "OpsLimitOut": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "max_allowed": {
+            "title": "Max Allowed",
+            "type": "integer"
+          },
+          "override": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "default",
+          "override",
+          "effective",
+          "max_allowed"
+        ],
+        "title": "OpsLimitOut",
+        "type": "object"
+      },
+      "OpsLimitsOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLimitChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "model_context": {
+            "title": "Model Context",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLimitOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_context",
+          "rows",
+          "changes"
+        ],
+        "title": "OpsLimitsOut",
+        "type": "object"
+      },
       "OpsMcpOut": {
         "properties": {
           "catalog_slug": {
@@ -1658,6 +1811,150 @@
           }
         },
         "summary": "Set Billing"
+      }
+    },
+    "/ops/tenants/{slug}/limits": {
+      "get": {
+        "description": "Kurumun kısıtları: varsayılan, kuruma özel değer, etkin değer, tek seferde en çok; son değişiklikler.",
+        "operationId": "tenant_limits_ops_tenants__slug__limits_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLimitsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tenant Limits"
+      }
+    },
+    "/ops/tenants/{slug}/limits/{key}": {
+      "put": {
+        "description": "Kuruma özel değer: tek seferde en çok iki katı, gerekçe zorunlu, denetim kaydı (make limit-set ile aynı).",
+        "operationId": "set_tenant_limit_ops_tenants__slug__limits__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsLimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Tenant Limit"
+      }
+    },
+    "/ops/tenants/{slug}/limits/{key}/reset": {
+      "post": {
+        "description": "Kuruma özel değeri kaldır: platform varsayılanını izler.",
+        "operationId": "reset_tenant_limit_ops_tenants__slug__limits__key__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Tenant Limit"
       }
     },
     "/ops/tenants/{slug}/reactivate": {

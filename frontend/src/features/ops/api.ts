@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type {
   OpsAssistantHealthList,
+  OpsLimits,
   OpsMcp,
   OpsMe,
   OpsModelPrice,
@@ -26,6 +27,7 @@ export const opsKeys = {
   prices: ["ops", "prices"] as const,
   health: (days: number) => ["ops", "assistant-health", days] as const,
   tenantHealth: (slug: string, days: number) => ["ops", "tenant", slug, "assistant-health", days] as const,
+  tenantLimits: (slug: string) => ["ops", "tenant", slug, "limits"] as const,
   priceHistory: (model: string) => ["ops", "prices", model, "history"] as const,
 }
 
@@ -135,3 +137,25 @@ export const tenantAssistantHealthQueryOptions = (slug: string, days: number) =>
       }),
     staleTime: 60_000,
   })
+
+/** Kurum kısıtları (ADR-032 › 3b): varsayılan, kuruma özel, etkin; tek seferde en çok 2×. */
+export const tenantLimitsQueryOptions = (slug: string) =>
+  queryOptions({
+    queryKey: opsKeys.tenantLimits(slug),
+    queryFn: ({ signal }) => api.get<OpsLimits>(`/ops/tenants/${encodeURIComponent(slug)}/limits`, { signal }),
+  })
+
+export const setTenantLimit = ({
+  slug,
+  key,
+  value,
+  reason,
+}: {
+  slug: string
+  key: string
+  value: number
+  reason: string
+}) => api.put<void>(`/ops/tenants/${encodeURIComponent(slug)}/limits/${encodeURIComponent(key)}`, { value, reason })
+
+export const resetTenantLimit = ({ slug, key, reason }: { slug: string; key: string; reason: string }) =>
+  api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/limits/${encodeURIComponent(key)}/reset`, { reason })

@@ -546,6 +546,13 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |
+| `conversation_full` | 409 | Konuşma `conversation_messages_max` iletiye ulaştı; yeni sohbet başlatılır (ADR-032) |
+| `limit_not_tenant_scoped` | 400 | Kısıt yalnızca platform varsayılanı; kurum bazında değişmez (konsol, ADR-032) |
+| `limit_increase_too_large` | 400 | Kurum kısıtı tek seferde iki katından fazla artırılamaz (docs/11) |
+| `limit_above_model_context` | 400 | Token kısıtı modelin bağlamından büyük olamaz (ADR-032) |
+| `limit_not_overridden` | 400 | Kuruma özel değer yok; varsayılana dönülecek bir şey yok |
+| `limit_reason_required` | 400 | Kısıt değişikliğinde gerekçe zorunlu |
+| `limit_invalid_value` | 400 | Kısıt değeri negatif olamaz |
 | `queue_unavailable` | 502 | İndeksleme kuyruğuna ulaşılamıyor (yüklemede dönmez: doküman `pending` kalır, süpürücü atar) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme, arama) |

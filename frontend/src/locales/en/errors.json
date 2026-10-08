@@ -93,5 +93,11 @@
   "IP adresi": "IP address",
   "kurumun gizli ifade listesi": "your organization's secret phrase list",
   "Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.": "Your message hit your organization's guardrail: {{rule}}. Remove that information and try again.",
-  "Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır.": "This chat has grown too long. Start a new chat; the previous one stays in your history."
+  "Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır.": "This chat has grown too long. Start a new chat; the previous one stays in your history.",
+  "Bu kısıt platform genelinde; kurum bazında değiştirilemez (limits.toml, kod incelemesiyle).": "This limit is platform-wide; it can't be changed per organization (limits.toml, via code review).",
+  "Tek seferde en çok iki katına çıkarılabilir. Daha küçük bir değer gir; gerekirse sonra tekrar artır.": "It can be at most doubled at once. Enter a smaller value; raise it again later if needed.",
+  "Değer modelin bağlam sınırından büyük olamaz. Daha küçük bir değer gir.": "The value can't exceed the model's context limit. Enter a smaller value.",
+  "Bu kurumda kısıt zaten varsayılan değerde.": "This limit is already at its default for this organization.",
+  "Gerekçe yaz; değişiklik denetim kaydına geçer.": "Write a reason; the change is recorded in the audit log.",
+  "Değer sıfır ya da daha büyük olmalı.": "The value must be zero or greater."
 }

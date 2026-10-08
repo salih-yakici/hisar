@@ -706,6 +706,36 @@ class OpsAssistantHealthListOut(BaseModel):
     rows: list[OpsAssistantHealthOut]
 
 
+class OpsLimitOut(BaseModel):
+    key: str
+    group: str                        # chat | rate | content | account
+    default: int                      # platform varsayılanı (limits.toml)
+    override: int | None              # kuruma özel değer; None → varsayılanı izler
+    effective: int
+    max_allowed: int                  # tek seferde en çok (2×; token kısıtlarında model bağlamı da)
+
+
+class OpsLimitChangeOut(BaseModel):
+    key: str
+    old: int | None
+    new: int | None
+    by: str
+    reason: str
+    reset: bool
+    at: datetime
+
+
+class OpsLimitsOut(BaseModel):
+    model_context: int                # kurum sohbet modelinin bağlamı (models.toml; konsoldan değişmez)
+    rows: list[OpsLimitOut]
+    changes: list[OpsLimitChangeOut]
+
+
+class OpsLimitIn(BaseModel):
+    value: int = Field(ge=0)
+    reason: str = Field(min_length=3, max_length=300)
+
+
 class OpsToolOut(BaseModel):
     key: str
     name: str
