@@ -12,6 +12,7 @@ from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.audit import PgAuditLog
 from portal_api.repositories.billing import PgBillingRepository
 from portal_api.repositories.collections import PgCollectionRepository
+from portal_api.repositories.conversations import PgConversationRepository
 from portal_api.repositories.documents import PgDocumentRepository
 from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.evals import PgEvalRepository
@@ -37,6 +38,7 @@ class PgTenantUnitOfWork:
         self.evals = PgEvalRepository(session, tenant_id)
         self.billing = PgBillingRepository(session, tenant_id)
         self.runs = PgAssistantRunRepository(session, tenant_id)
+        self.conversations = PgConversationRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self._tenant_id = tenant_id
 

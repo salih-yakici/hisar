@@ -22,6 +22,7 @@ from portal_api.api import (
     assistants,
     auth,
     collections,
+    conversations,
     documents,
     embed,
     evaluations,
@@ -92,6 +93,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(collections.router)
     app.include_router(documents.router)
     app.include_router(assistants.router)
+    app.include_router(conversations.router)
     app.include_router(evaluations.router)
     app.include_router(usage.router)
     app.include_router(overview.router)

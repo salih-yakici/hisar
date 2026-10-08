@@ -52,7 +52,7 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     ingest = IngestService(scope, store, embedder, gauge, PgLimits(sessions, defaults), throttle,
                            settings.max_attempts)
     sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts,
-                      timedelta(days=settings.assistant_run_retention_days))
+                      timedelta(days=settings.assistant_run_retention_days), PgLimits(sessions, defaults))
     return Wired(engine, http, ingest, sweeper)
 
 

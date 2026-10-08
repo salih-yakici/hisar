@@ -19,11 +19,13 @@ from portal_api.api.schemas import (
     TemplateOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_assistants_service, get_chat_service
+from portal_api.dependencies import get_assistants_service, get_chat_service, get_conversation_service
 from portal_api.domain.assistant import Assistant, is_verified
 from portal_api.domain.chat import ChatMessage
+from portal_api.domain.conversation import Target
 from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.chat_service import ChatService
+from portal_api.services.conversation_service import ConversationService
 
 router = APIRouter()
 
@@ -127,7 +129,12 @@ async def delete(assistant_id: UUID, principal: Principal = Depends(current_prin
 
 @router.post("/assistants/{assistant_id}/chat", response_model=ChatOut)
 async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
-               svc: ChatService = Depends(get_chat_service)):
+               svc: ChatService = Depends(get_chat_service),
+               conversations: ConversationService = Depends(get_conversation_service)):
+    """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
+    if body.message is not None:
+        return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
+                                                body.message))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
@@ -137,8 +144,12 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
 @router.post("/assistants/{assistant_id}/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
-                      svc: ChatService = Depends(get_chat_service)):
+                      svc: ChatService = Depends(get_chat_service),
+                      conversations: ConversationService = Depends(get_conversation_service)):
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
+    if body.message is not None:
+        return await sse_response(await conversations.stream(
+            principal, Target("assistant", assistant_id), body.conversation_id, body.message))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))

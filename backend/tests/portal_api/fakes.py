@@ -110,6 +110,8 @@ class FakeWorld:
     def __init__(self) -> None:
         self.tenants: dict[UUID, Tenant] = {}
         self.users: dict[UUID, dict[str, User]] = {}
+        self.conversations: dict[UUID, dict] = {}         # konuşma kimliği → {tenant, user, conv, messages}
+        self.conversation_messages_max = 100
         self.requested_by: dict[UUID, str] = {}
         self.audit: list[tuple[UUID, str, str | None, dict]] = []
         self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
@@ -186,13 +188,15 @@ class FakeWorld:
                     dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
                     dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
-                    dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results))
+                    dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
+                    {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()})
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results) = snapshot
+             self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
+             self.conversations) = snapshot
             raise
 
 
@@ -212,6 +216,7 @@ class _FakeUoW:
         self.evals = _FakeEvals(world, tenant_id)
         self.billing = _FakeBilling(world, tenant_id)
         self.runs = _FakeRuns(world, tenant_id)
+        self.conversations = _FakeConversations(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -224,7 +229,9 @@ class _FakeUoW:
                 Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant,
                 Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant,
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
-                Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day}
+                Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day,
+                Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
+                Limit.CONVERSATION_RETENTION_DAYS: 90}
 
 
 class _FakeGuardrails:
@@ -516,6 +523,58 @@ class _FakeIdempotency:
     async def release(self, scope: str, key: str) -> None:
         if self._w.idempotency.get((self._t, scope, key), ("", {}))[1] is None:
             self._w.idempotency.pop((self._t, scope, key), None)
+
+
+class _FakeConversations:
+    """Konuşma geçmişi (ADR-032): gerçek depo gibi kurum + kullanıcı süzgeçli."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _mine(self, user_id):
+        return [e for e in self._w.conversations.values() if e["tenant"] == self._t and e["user"] == user_id]
+
+    async def list(self, user_id, target, limit):
+        rows = [e["conv"] for e in self._mine(user_id) if e["conv"].target == target]
+        return sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]
+
+    async def get(self, user_id, conversation_id, lock=False):
+        e = self._w.conversations.get(conversation_id)
+        return e["conv"] if e and e["tenant"] == self._t and e["user"] == user_id else None
+
+    async def messages(self, conversation_id, last=None):
+        e = self._w.conversations.get(conversation_id)
+        msgs = e["messages"] if e and e["tenant"] == self._t else []
+        return msgs[-last:] if last else list(msgs)
+
+    async def create(self, user_id, target, title):
+        from datetime import UTC, datetime
+
+        from portal_api.domain.conversation import Conversation
+        now = datetime.now(UTC)
+        conv = Conversation(uuid4(), target, title, 0, now, now)
+        self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": []}
+        return conv
+
+    async def append(self, conversation, messages):
+        from dataclasses import replace
+        from datetime import UTC, datetime
+        e = self._w.conversations[conversation.id]
+        base = e["conv"].message_count
+        e["messages"] += [replace(m, seq=base + i) for i, m in enumerate(messages)]
+        e["conv"] = replace(e["conv"], message_count=base + len(messages), updated_at=datetime.now(UTC))
+
+    async def delete(self, user_id, conversation_id):
+        if await self.get(user_id, conversation_id) is None:
+            return False
+        del self._w.conversations[conversation_id]
+        return True
+
+    async def delete_all(self, user_id):
+        mine = [e["conv"].id for e in self._mine(user_id)]
+        for cid in mine:
+            del self._w.conversations[cid]
+        return len(mine)
 
 
 class _FakeRuns:

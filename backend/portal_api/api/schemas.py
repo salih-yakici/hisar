@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from hisar_core.identity import Role
 from portal_api.domain.tenant import SLUG_PATTERN, TenantStatus
@@ -141,6 +141,22 @@ class ChatIn(BaseModel):
     messages: list[ChatMessageIn] = Field(min_length=1, max_length=20)
 
 
+class PortalChatIn(BaseModel):
+    """Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
+    yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz."""
+    messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
+    message: str | None = Field(default=None, min_length=1, max_length=4000)
+    conversation_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_mode(self):
+        if (self.messages is None) == (self.message is None):
+            raise ValueError("messages ya da message (ikisinden biri) gerekli")
+        if self.conversation_id is not None and self.message is None:
+            raise ValueError("conversation_id yalnızca message ile")
+        return self
+
+
 class ChatSourceOut(BaseModel):
     n: int
     document_id: UUID
@@ -173,6 +189,7 @@ class ChatOut(BaseModel):
     usage: ChatUsageOut | None = None
     duration_ms: int = 0
     not_found: ChatNotFoundOut | None = None
+    conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
 
 
 class DocumentOut(BaseModel):
@@ -282,8 +299,40 @@ class AssistantDraftIn(BaseModel):
     collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
 
-class AssistantChatIn(ChatIn):
+class AssistantChatIn(PortalChatIn):
     draft: AssistantDraftIn | None = None
+
+    @model_validator(mode="after")
+    def _draft_is_stateless(self):
+        if self.draft is not None and self.messages is None:
+            raise ValueError("taslak denemesi messages ile (saklanmaz)")
+        return self
+
+
+class ConversationOut(BaseModel):
+    id: UUID
+    target_kind: str                  # assistant | collection
+    target_id: UUID
+    title: str
+    message_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConversationMessageOut(BaseModel):
+    role: str
+    content: str
+    sources: list[ChatSourceOut]
+    created_at: datetime | None
+
+
+class ConversationDetailOut(BaseModel):
+    conversation: ConversationOut
+    messages: list[ConversationMessageOut]
+
+
+class ConversationsDeletedOut(BaseModel):
+    deleted: int
 
 
 class MetricsOut(BaseModel):

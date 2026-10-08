@@ -6,6 +6,7 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - yetim nesneler (DB'de karşılığı yok / eski veya yarım sürüm) → sil
 - süresi dolmuş idempotency anahtarları (24 sa, docs/03) → sil (2. tur Y11)
 - saklama süresi dolmuş asistan koşu özetleri (ADR-031, ASSISTANT_RUN_RETENTION_DAYS) → sil
+- saklama süresi dolmuş portal konuşmaları (ADR-032, kurumun conversation_retention_days kısıtı) → sil
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
 
-from ingest_worker.ports import ClaimedDocument, ObjectStore, Queue, TenantDirectory, TenantJobScope
+from hisar_core.limits import Limit
+from ingest_worker.ports import ClaimedDocument, Limits, ObjectStore, Queue, TenantDirectory, TenantJobScope
 
 log = logging.getLogger("hisar.sweeper")
 STUCK_AFTER = timedelta(minutes=30)
@@ -29,14 +31,16 @@ class SweepReport:
     orphan_objects: int = 0
     idempotency_purged: int = 0
     runs_purged: int = 0
+    conversations_purged: int = 0
     errors: list[str] = field(default_factory=list)
 
 
 class Sweeper:
     def __init__(self, directory: TenantDirectory, scope: TenantJobScope, store: ObjectStore, queue: Queue,
-                 max_attempts: int, run_retention: timedelta = timedelta(days=90)) -> None:
+                 max_attempts: int, run_retention: timedelta = timedelta(days=90),
+                 limits: Limits | None = None) -> None:
         self._dir, self._scope, self._store, self._queue = directory, scope, store, queue
-        self._max_attempts, self._run_retention = max_attempts, run_retention
+        self._max_attempts, self._run_retention, self._limits = max_attempts, run_retention, limits
 
     async def run(self) -> SweepReport:
         report = SweepReport()
@@ -49,12 +53,18 @@ class Sweeper:
         log.info("sweeper.done", extra={"requeued": report.requeued, "timed_out": report.timed_out,
                                         "orphan_objects": report.orphan_objects,
                                         "idempotency_purged": report.idempotency_purged,
-                                        "runs_purged": report.runs_purged})
+                                        "runs_purged": report.runs_purged,
+                                        "conversations_purged": report.conversations_purged})
         return report
 
     async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
+        keep = None
+        if self._limits is not None:
+            keep = timedelta(days=(await self._limits.effective(tenant_id))[Limit.CONVERSATION_RETENTION_DAYS])
         async with self._scope(tenant_id) as jobs:
             candidates = await jobs.sweep_candidates(STUCK_AFTER, PENDING_AFTER)
+            if keep is not None:
+                report.conversations_purged += await jobs.purge_conversations(keep)
             report.idempotency_purged += await jobs.purge_idempotency(IDEMPOTENCY_TTL)
             report.runs_purged += await jobs.purge_assistant_runs(self._run_retention)
         for c in candidates:

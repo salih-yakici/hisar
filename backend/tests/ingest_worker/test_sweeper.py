@@ -18,6 +18,10 @@ class Jobs:
     async def purge_assistant_runs(self, older_than):
         return 0
 
+    async def purge_conversations(self, older_than):
+        self.conversation_ttls = [*getattr(self, "conversation_ttls", []), older_than]
+        return 0
+
     async def purge_idempotency(self, older_than):
         return 4
 
@@ -87,3 +91,24 @@ async def test_orphan_objects():
     report = await _sweeper(jobs, store, Queue()).run()
     assert sorted(store.deleted) == sorted([key(gone, 1), key(ready, 1), key(ready, 3)])
     assert report.orphan_objects == 3
+
+
+async def test_conversations_are_purged_with_each_tenants_retention():
+    """ADR-032: konuşma saklama süresi kurumun kısıtından (kurum bazında farklı olabilir)."""
+    from contextlib import asynccontextmanager
+    from datetime import timedelta
+
+    from hisar_core.limits import Limit
+
+    class Limits:
+        async def effective(self, tenant_id):
+            return {Limit.CONVERSATION_RETENTION_DAYS: 30}
+
+    jobs = Jobs([], {})
+
+    @asynccontextmanager
+    async def scope(tenant_id):
+        yield jobs
+
+    await Sweeper(Directory(), scope, Store({}), Queue(), max_attempts=3, limits=Limits()).run()
+    assert jobs.conversation_ttls and set(jobs.conversation_ttls) == {timedelta(days=30)}

@@ -30,6 +30,7 @@ def chat_out(result) -> ChatOut:
         duration_ms=result.duration_ms,
         not_found=ChatNotFoundOut(reason=result.not_found.reason, collections=list(result.not_found.collections))
         if getattr(result, "not_found", None) else None,
+        conversation_id=getattr(result, "conversation_id", None),
     )
 
 

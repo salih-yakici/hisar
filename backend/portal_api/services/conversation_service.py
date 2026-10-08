@@ -1,0 +1,125 @@
+"""Portal konuşma geçmişi (ADR-032): soru + cevap kullanıcının konuşmasına yazılır; geçmiş sunucudan gelir.
+
+Yalnızca portal: API ve gömülü pencere durumsuz kalır. Konuşmayı yalnızca sahibi görür (kurum yöneticisi
+dahil başkası 404). Cevap başarılı olmadan hiçbir şey yazılmaz; akışta yazma son olayda (`ChatAnswer`).
+İçerik loglanmaz (kural 4); denetim kaydında yalnızca silme sayısı.
+"""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from hisar_core.limits import Limit
+from portal_api.domain.chat import ChatAnswer, ChatEvent
+from portal_api.domain.conversation import (
+    LIST_LIMIT,
+    Conversation,
+    StoredMessage,
+    Target,
+    clean_message,
+    history_for_model,
+    title_of,
+)
+from portal_api.ports import TenantScope
+from portal_api.services.chat_service import ChatService
+
+_NOT_FOUND = ("not_found", 404, "Konuşma bulunamadı")
+
+
+class ConversationService:
+    def __init__(self, scope: TenantScope, chat: ChatService) -> None:
+        self._scope, self._chat = scope, chat
+
+    # --- okuma / silme ----------------------------------------------------------------------------------
+    async def list(self, actor: Principal, target: Target) -> list[Conversation]:
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.conversations.list(await _user_id(uow, actor), target, LIST_LIMIT)
+
+    async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
+        async with self._scope(actor.tenant_id) as uow:
+            conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
+            if conversation is None:
+                raise AppError(*_NOT_FOUND)
+            return conversation, await uow.conversations.messages(conversation.id)
+
+    async def delete(self, actor: Principal, conversation_id: UUID) -> None:
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            if not await uow.conversations.delete(user_id, conversation_id):
+                raise AppError(*_NOT_FOUND)
+            await uow.audit.append("conversation.deleted", detail={"count": 1}, actor_type="user", user_id=user_id)
+
+    async def delete_all(self, actor: Principal) -> int:
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            n = await uow.conversations.delete_all(user_id)
+            await uow.audit.append("conversation.deleted", detail={"count": n, "all": True}, actor_type="user",
+                                   user_id=user_id)
+            return n
+
+    # --- sohbet -------------------------------------------------------------------------------------------
+    async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str) -> ChatAnswer:
+        question, history = await self._prepare(actor, target, conversation_id, message)
+        messages = history_for_model(history, question)
+        if target.kind == "assistant":
+            answer = await self._chat.ask_assistant(actor, target.id, messages)
+        else:
+            answer = await self._chat.ask(actor, target.id, messages)
+        return replace(answer, conversation_id=await self._save(actor, target, conversation_id, question, answer))
+
+    async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
+                     message: str) -> AsyncIterator[ChatEvent]:
+        question, history = await self._prepare(actor, target, conversation_id, message)
+        messages = history_for_model(history, question)
+        if target.kind == "assistant":
+            events = await self._chat.stream_assistant(actor, target.id, messages)
+        else:
+            events = await self._chat.stream(actor, target.id, messages)
+
+        async def relay() -> AsyncIterator[ChatEvent]:
+            async for event in events:
+                if isinstance(event, ChatAnswer):
+                    saved = await self._save(actor, target, conversation_id, question, event)
+                    event = replace(event, conversation_id=saved)
+                yield event
+        return relay()
+
+    async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None,
+                       message: str) -> tuple[str, list[StoredMessage]]:
+        question = clean_message(message)
+        if conversation_id is None:
+            return question, []
+        async with self._scope(actor.tenant_id) as uow:
+            conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
+            if conversation is None or conversation.target != target:
+                raise AppError(*_NOT_FOUND)
+            limit = (await uow.effective_limits())[Limit.CONVERSATION_MESSAGES_MAX]
+            if conversation.message_count + 2 > limit:
+                raise AppError("conversation_full", 409, "Konuşma ileti sınırına ulaştı; yeni sohbet başlat")
+            return question, await uow.conversations.messages(conversation.id, last=limit)
+
+    async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
+                    answer: ChatAnswer) -> UUID:
+        sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
+                    "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
+        turn = [StoredMessage(0, "user", question), StoredMessage(0, "assistant", answer.answer or "—", sources)]
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            if conversation_id is None:
+                conversation = await uow.conversations.create(user_id, target, title_of(question))
+            else:
+                conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
+                if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
+                    conversation = await uow.conversations.create(user_id, target, title_of(question))
+            await uow.conversations.append(conversation, turn)
+            return conversation.id
+
+
+async def _user_id(uow, actor: Principal) -> UUID:
+    user = await uow.users.get_by_subject(actor.subject)
+    if user is None:
+        raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
+    return user.id

@@ -216,6 +216,25 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
 | `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
 
+### Konuşma geçmişi (ADR-032, yalnızca portal)
+
+```
+POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
+POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
+GET  /conversations?assistant_id=|collection_id=   → [{id, target_kind, target_id, title, message_count,
+                                                       created_at, updated_at}]   (kendi, en yeni önce, 50)
+GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
+DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
+```
+
+- `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
+  pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
+  yalnızca cevap başarılıysa yazılır; akışta son olayda. `messages` biçimi (durumsuz) taslak deneme ve eski
+  istemciler için kalır, saklanmaz; ikisi birlikte `validation_error`.
+- Konuşmayı yalnızca sahibi görür: kurum yöneticisi dahil başkası `not_found`. Başka hedefin konuşma kimliği
+  `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
+- API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
+
 ### Akış (ADR-022)
 
 Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collections/{id}/chat/stream`,

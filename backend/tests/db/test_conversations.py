@@ -1,0 +1,74 @@
+"""Portal konuşma geçmişi (göç 0022, ADR-032): kurum ayrımı RLS'te, kullanıcı ayrımı depoda; içerik hata
+ayıklama rolüne kapalı; asistan/kullanıcı silinince CASCADE; süpürücü saklama süresi dolanı siler."""
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from hisar_core.db import tenant_session
+from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+from portal_api.domain.conversation import StoredMessage, Target
+from portal_api.repositories.conversations import PgConversationRepository
+
+
+async def _new(app_engine, ids, title="İzin sorusu"):
+    async with tenant_session(async_sessionmaker(app_engine), ids["tenant"]) as s:
+        repo = PgConversationRepository(s, ids["tenant"])
+        conv = await repo.create(ids["user"], Target("assistant", ids["assistant"]), title)
+        locked = await repo.get(ids["user"], conv.id, lock=True)
+        await repo.append(locked, [StoredMessage(0, "user", "Yıllık izin kaç gün?"),
+                                   StoredMessage(0, "assistant", "On dört gün [1].",
+                                                 [{"n": 1, "filename": "izin.md"}])])
+        return conv
+
+
+async def test_owner_reads_tenant_isolated(app_engine, tenants):
+    acme, globex = tenants["acme"], tenants["globex"]
+    conv = await _new(app_engine, acme)
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        repo = PgConversationRepository(s, acme["tenant"])
+        (listed,) = await repo.list(acme["user"], Target("assistant", acme["assistant"]), 50)
+        assert listed.message_count == 2 and listed.title == "İzin sorusu"
+        msgs = await repo.messages(conv.id)
+        assert [(m.seq, m.role) for m in msgs] == [(0, "user"), (1, "assistant")]
+        assert msgs[1].sources == [{"n": 1, "filename": "izin.md"}]
+        assert await repo.get(globex["user"], conv.id) is None                    # başka kullanıcı
+    async with tenant_session(async_sessionmaker(app_engine), globex["tenant"]) as s:
+        assert (await s.execute(text("SELECT count(*) FROM conversation_messages"))).scalar() == 0   # RLS
+
+
+async def test_debug_role_cannot_read_content(ro_engine, app_engine, tenants):
+    await _new(app_engine, tenants["acme"])
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with ro_engine.connect() as conn:
+            await conn.execute(text("SELECT content FROM conversation_messages"))
+
+
+async def test_cascade_and_retention(app_engine, owner_engine, tenants):
+    acme = tenants["acme"]
+    conv = await _new(app_engine, acme)
+    async with tenant_session(async_sessionmaker(owner_engine), acme["tenant"]) as s:
+        await s.execute(text("UPDATE conversations SET updated_at = now() - interval '200 days' WHERE id = :c"),
+                        {"c": conv.id})
+    fresh = await _new(app_engine, acme, "Yeni")
+    async with PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme["tenant"]) as jobs:
+        assert await jobs.purge_conversations(timedelta(days=90)) == 1
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        left = {r.id for r in await s.execute(text("SELECT id FROM conversations"))}
+        assert conv.id not in left and fresh.id in left
+        assert (await s.execute(text("SELECT count(*) FROM conversation_messages WHERE conversation_id = :c"),
+                                {"c": conv.id})).scalar() == 0
+    # asistan silinince konuşmaları da gider (paylaşılan test asistanı değil, geçici bir asistan)
+    import uuid
+    temp = uuid.uuid4()
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        await s.execute(text("INSERT INTO assistants (id, tenant_id, slug, name, definition) "
+                             "VALUES (:a, :t, 'gecici', 'Geçici', '{}'::jsonb)"), {"a": temp, "t": acme["tenant"]})
+    doomed = await _new(app_engine, {**acme, "assistant": temp}, "Silinecek")
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        await s.execute(text("DELETE FROM assistants WHERE id = :a"), {"a": temp})
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"),
+                                {"c": doomed.id})).scalar() == 0

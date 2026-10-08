@@ -145,7 +145,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Chat */
+        /**
+         * Chat
+         * @description `message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz.
+         */
         post: operations["chat_assistants__assistant_id__chat_post"];
         delete?: never;
         options?: never;
@@ -465,7 +468,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Chat */
+        /**
+         * Chat
+         * @description `message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz.
+         */
         post: operations["chat_collections__collection_id__chat_post"];
         delete?: never;
         options?: never;
@@ -523,6 +529,48 @@ export interface paths {
         /** Search */
         post: operations["search_collections__collection_id__search_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Conversations
+         * @description Kendi konuşmaların, en yeni önce (en çok 50). `assistant_id` ya da `collection_id` (biri).
+         */
+        get: operations["list_conversations_conversations_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete All Conversations
+         * @description Bütün konuşmalarını sil (KVKK: kişi kendi geçmişini siler).
+         */
+        delete: operations["delete_all_conversations_conversations_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Conversation */
+        get: operations["get_conversation_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Conversation */
+        delete: operations["delete_conversation_conversations__conversation_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1016,9 +1064,13 @@ export interface components {
         };
         /** AssistantChatIn */
         AssistantChatIn: {
+            /** Conversation Id */
+            conversation_id?: string | null;
             draft?: components["schemas"]["AssistantDraftIn"] | null;
+            /** Message */
+            message?: string | null;
             /** Messages */
-            messages: components["schemas"]["ChatMessageIn"][];
+            messages?: components["schemas"]["ChatMessageIn"][] | null;
         };
         /** AssistantCreateIn */
         AssistantCreateIn: {
@@ -1165,6 +1217,8 @@ export interface components {
         ChatOut: {
             /** Answer */
             answer: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
             /**
              * Duration Ms
              * @default 0
@@ -1275,6 +1329,57 @@ export interface components {
             failures_by_reason: {
                 [key: string]: number;
             };
+        };
+        /** ConversationDetailOut */
+        ConversationDetailOut: {
+            conversation: components["schemas"]["ConversationOut"];
+            /** Messages */
+            messages: components["schemas"]["ConversationMessageOut"][];
+        };
+        /** ConversationMessageOut */
+        ConversationMessageOut: {
+            /** Content */
+            content: string;
+            /** Created At */
+            created_at: string | null;
+            /** Role */
+            role: string;
+            /** Sources */
+            sources: components["schemas"]["ChatSourceOut"][];
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message Count */
+            message_count: number;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Target Kind */
+            target_kind: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ConversationsDeletedOut */
+        ConversationsDeletedOut: {
+            /** Deleted */
+            deleted: number;
         };
         /** DefinitionIO */
         DefinitionIO: {
@@ -1919,6 +2024,19 @@ export interface components {
              * @default 0.2
              */
             temperature: number;
+        };
+        /**
+         * PortalChatIn
+         * @description Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
+         *     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz.
+         */
+        PortalChatIn: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Messages */
+            messages?: components["schemas"]["ChatMessageIn"][] | null;
         };
         /** RecentErrorOut */
         RecentErrorOut: {
@@ -3192,7 +3310,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChatIn"];
+                "application/json": components["schemas"]["PortalChatIn"];
             };
         };
         responses: {
@@ -3227,7 +3345,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChatIn"];
+                "application/json": components["schemas"]["PortalChatIn"];
             };
         };
         responses: {
@@ -3345,6 +3463,118 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_conversations_conversations_get: {
+        parameters: {
+            query?: {
+                assistant_id?: string | null;
+                collection_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_all_conversations_conversations_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationsDeletedOut"];
+                };
+            };
+        };
+    };
+    get_conversation_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -15,6 +15,7 @@ from portal_api.domain.assistant import Assistant
 from portal_api.domain.billing import Billing
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.collection import Collection, Document, DocumentSection
+from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
 from portal_api.domain.guardrails import GuardrailSettings
@@ -412,6 +413,24 @@ class BillingRepository(Protocol):
     async def get(self) -> Billing: ...
 
 
+class ConversationRepository(Protocol):
+    """Portal konuşma geçmişi (ADR-032): her işlem sahibi kullanıcıya süzülü."""
+
+    async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]: ...
+
+    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None: ...
+
+    async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
+
+    async def create(self, user_id: UUID, target: Target, title: str) -> Conversation: ...
+
+    async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
+
+    async def delete(self, user_id: UUID, conversation_id: UUID) -> bool: ...
+
+    async def delete_all(self, user_id: UUID) -> int: ...
+
+
 class AssistantRunRepository(Protocol):
     """Asistan koşu özetleri (ADR-031): içeriksiz, yalnızca okuma; değerlendirme koşuları hariç."""
 
@@ -442,6 +461,7 @@ class TenantUnitOfWork(Protocol):
     evals: EvalRepository
     billing: BillingRepository
     runs: AssistantRunRepository
+    conversations: ConversationRepository
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

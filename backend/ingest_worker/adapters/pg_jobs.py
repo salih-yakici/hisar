@@ -114,6 +114,13 @@ class PgDocumentJobs:
             {"t": self._t, "ttl": older_than})
         return result.rowcount or 0
 
+    async def purge_conversations(self, older_than: timedelta) -> int:
+        """Portal konuşma geçmişi (ADR-032): son iletisi saklama süresinden eski konuşmalar (iletiler CASCADE)."""
+        result = await self._s.execute(text(
+            "DELETE FROM conversations WHERE tenant_id = :t AND updated_at < now() - CAST(:ttl AS interval)"),
+            {"t": self._t, "ttl": older_than})
+        return result.rowcount or 0
+
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
         await self._s.execute(text("""
             INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)

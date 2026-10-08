@@ -46,6 +46,8 @@ class Limit(StrEnum):
     USERS_PER_TENANT = "users_per_tenant"
     EVAL_CASES_PER_ASSISTANT = "eval_cases_per_assistant"
     EVAL_RUNS_PER_DAY = "eval_runs_per_day"
+    CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
+    CONVERSATION_MESSAGES_MAX = "conversation_messages_max"       # bir konuşmada en çok ileti (soru + cevap)
 
 
 _GLOBAL = {

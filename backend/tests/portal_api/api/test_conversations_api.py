@@ -1,0 +1,102 @@
+"""HTTP sözleşmesi: portal konuşma geçmişi (ADR-032) — yalnızca sahibi görür, geçmiş sunucudan gelir,
+başarısız cevapta hiçbir şey yazılmaz, sınır dolunca yeni sohbet."""
+import json
+
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create
+from .test_chat_api import _setup
+from .test_documents_api import _collection
+
+
+async def _ask(client, path, message, conversation_id=None):
+    body = {"message": message, **({"conversation_id": conversation_id} if conversation_id else {})}
+    r = await client.post(path, json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_conversation_is_stored_and_history_comes_from_server(client, idp, world, assistants):
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    path = f"/assistants/{a['id']}/chat"
+    first = await _ask(client, path, "Yıllık izin kaç gün?")
+    cid = first["conversation_id"]
+    assert cid and first["answer"] == "On dört gün [1]."
+    await _ask(client, path, "Peki yarım gün izin olur mu?", cid)
+    sent = assistants.calls[-1]["messages"]
+    assert [(m.role, m.content) for m in sent] == [("user", "Yıllık izin kaç gün?"), ("assistant", "On dört gün [1]."),
+                                                    ("user", "Peki yarım gün izin olur mu?")]
+    listed = (await client.get("/conversations", params={"assistant_id": a["id"]})).json()
+    assert [(c["id"], c["title"], c["message_count"]) for c in listed] == [(cid, "Yıllık izin kaç gün?", 4)]
+    detail = (await client.get(f"/conversations/{cid}")).json()
+    assert [m["role"] for m in detail["messages"]] == ["user", "assistant", "user", "assistant"]
+    assert detail["messages"][1]["sources"][0]["filename"] == "izin.md"
+    # Koleksiyon sohbeti ayrı hedef; başka hedefin konuşma kimliği kullanılamaz
+    r = await client.post(f"/collections/{col['id']}/chat", json={"message": "x", "conversation_id": cid},
+                          headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+    assert (await _ask(client, f"/collections/{col['id']}/chat", "Mesai?"))["conversation_id"] != cid
+
+
+async def test_only_owner_sees_conversation_not_even_admin(client, idp, world):
+    t = await _setup(client, idp, world)
+    col = await _collection(client, "Genel", [])
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    cid = (await _ask(client, f"/collections/{col['id']}/chat", "Özel sorum"))["conversation_id"]
+    await sign_in(client, idp, claims("u-acme", "acme"))                     # aynı kurumun yöneticisi
+    assert (await client.get(f"/conversations/{cid}")).status_code == 404
+    assert (await client.get("/conversations", params={"collection_id": col["id"]})).json() == []
+    assert (await client.delete(f"/conversations/{cid}", headers=CSRF)).status_code == 404
+    r = await client.post(f"/collections/{col['id']}/chat", json={"message": "devam", "conversation_id": cid},
+                          headers=CSRF)
+    assert r.status_code == 404
+
+
+async def test_failure_writes_nothing_and_full_conversation_is_rejected(client, idp, world, assistants):
+    await _setup(client, idp, world)
+    col = await _collection(client, "Genel", [])
+    path = f"/collections/{col['id']}/chat"
+    assistants.down = True
+    r = await client.post(path, json={"message": "soru"}, headers=CSRF)
+    assert r.status_code == 502 and world.conversations == {}
+    assistants.down = False
+    world.conversation_messages_max = 4
+    cid = (await _ask(client, path, "bir"))["conversation_id"]
+    await _ask(client, path, "iki", cid)
+    r = await client.post(path, json={"message": "üç", "conversation_id": cid}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "conversation_full")
+
+
+async def test_stream_saves_on_done_and_modes_are_exclusive(client, idp, world):
+    await _setup(client, idp, world)
+    col = await _collection(client, "Genel", [])
+    r = await client.post(f"/collections/{col['id']}/chat/stream", json={"message": "Yıllık izin?"}, headers=CSRF)
+    done = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")][-1]
+    assert done["type"] == "done" and done["conversation_id"] in {str(k) for k in world.conversations}
+    for bad in ({"message": "x", "messages": [{"role": "user", "content": "x"}]}, {},
+                {"messages": [{"role": "user", "content": "x"}], "conversation_id": done["conversation_id"]}):
+        assert (await client.post(f"/collections/{col['id']}/chat", json=bad, headers=CSRF)).status_code == 422
+    # durumsuz biçim (taslak deneme, eski istemci) saklanmaz
+    before = len(world.conversations)
+    r = await client.post(f"/collections/{col['id']}/chat", json={"messages": [{"role": "user", "content": "x"}]},
+                          headers=CSRF)
+    assert r.status_code == 200 and r.json()["conversation_id"] is None and len(world.conversations) == before
+
+
+async def test_delete_one_and_all_with_audit_but_no_content(client, idp, world):
+    t = await _setup(client, idp, world)
+    col = await _collection(client, "Genel", [])
+    path = f"/collections/{col['id']}/chat"
+    a = (await _ask(client, path, "gizli soru bir"))["conversation_id"]
+    await _ask(client, path, "gizli soru iki")
+    assert (await client.delete(f"/conversations/{a}", headers=CSRF)).status_code == 204
+    assert (await client.delete("/conversations", headers=CSRF)).json() == {"deleted": 1}
+    assert world.conversations == {}
+    audits = [d for tid, act, _, d in world.audit if tid == t.id and act == "conversation.deleted"]
+    assert len(audits) == 2 and "gizli" not in str(audits)
+    assert (await client.get("/conversations")).status_code == 422          # hedef zorunlu

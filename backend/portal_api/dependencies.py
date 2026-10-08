@@ -60,6 +60,7 @@ from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
+from portal_api.services.conversation_service import ConversationService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
@@ -356,6 +357,11 @@ def get_usage_service(
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
     return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
+
+
+def get_conversation_service(scope: TenantScope = Depends(get_scope),
+                             chat: ChatService = Depends(get_chat_service)) -> ConversationService:
+    return ConversationService(scope, chat)
 
 
 def get_assistant_health_service(scope: TenantScope = Depends(get_scope)) -> AssistantHealthService:

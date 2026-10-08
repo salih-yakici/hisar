@@ -347,6 +347,24 @@ CREATE TABLE eval_results (                     -- soru başına; soru/beklenen 
 );  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (kural 4).
 ```
 
+## Konuşma geçmişi (ADR-032, göç 0022)
+
+```sql
+CREATE TABLE conversations (                    -- portal kullanıcısının asistan / koleksiyon sohbeti
+  tenant_id, id, PRIMARY KEY (tenant_id, id),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
+  target_kind text CHECK (target_kind IN ('assistant', 'collection')),
+  assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu
+  title text (1–120, ilk sorudan), message_count int, created_at, updated_at
+);
+CREATE TABLE conversation_messages (
+  tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
+  role text CHECK (role IN ('user', 'assistant')), content text (≤ 100 000), sources jsonb, created_at,
+  FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE
+);  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
+    -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
+```
+
 ## Asistan koşu özeti (ADR-031, göç 0020)
 
 ```sql
@@ -486,6 +504,7 @@ kayıtlar var:
 | Keycloak `event_entity` | userId, IP, istemci, hata türü (90 gün, `eventsExpiration`); yazılan kullanıcı adı **tutulmaz** (26.4, canlı doğrulandı) | `DELETE FROM event_entity WHERE user_id = '<id>'` (keycloak veritabanı, `kc_user`) |
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
+| `conversations` / `conversation_messages` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
 
