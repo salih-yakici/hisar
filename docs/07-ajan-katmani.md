@@ -32,6 +32,17 @@ nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
 İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
 Asistan tablosu, katalog ve çatallama 1.6.
 
+**Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin
+bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada: girdi tavanı = min(modelin `context`'i
+(models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
+penceresinden — son soru her zaman gider, eskiler düşer (`metadata.context.history_dropped`); döngü sürerken
+eski araç çıktıları kısaltılır (en son çıktı ve kaynak numaraları kalır); yine sığmazsa `context_too_long`.
+Token sayısı tahmindir (~3 karakter/token, Türkçe için temkinli). Düz model çağrısında geçmiş sessizce
+kırpılmaz, sığmıyorsa ret. Koşu özetine modele giden en büyük bağlam yazılır (Asistan sağlığı › Ort. bağlam).
+
+**Konuşma geçmişi (ADR-032).** Portal sohbetleri sunucuda (`conversations`): geçmiş istemciden değil
+veritabanından gelir; API ve gömülü pencere OpenAI gibi durumsuz kalır.
+
 ## Yerleşik araçlar
 
 | Araç | İmza | Yazma |

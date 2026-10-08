@@ -1172,3 +1172,41 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
 sayısı Analitik'te LiteLLM'den. Gömülü pencere ve API anahtarı aranan koleksiyonların adını almaz (ziyaretçi ya
 da uygulama kurum çalışanı değil); koruma kuralı etiketi hata gövdesinde onlara da gider (kişi kendi yazdığı veriyi
 öğrenir, kurumun kelime listesi yine gitmez). Çok örnekli agent-service'te kayıt her örnekten bağımsız yazılır, ek koordinasyon gerekmez.
+
+## ADR-032 — Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları
+
+**Sorun.** (1) Portal sohbeti tarayıcı belleğindeydi: sayfa yenilenince gidiyor, her soruda son 20 ileti
+yeniden yollanıyordu. (2) Modele giden bağlamın sınırı yoktu: `request_input_tokens` tanımlı ama uygulanmıyordu;
+20 × 4000 karakter geçmiş + 8 tur araç çıktısı 64K'ya yaklaşabiliyor, yerelde Ollama 16K'yı sessizce kesiyordu.
+KV cache'i dolduran şey de budur (eşzamanlı isteklerin bağlam uzunluğu). (3) Operatörün kurumlar arası asistan
+sağlığı görünümü ve alarmı yoktu. (4) Kurum kısıtları yalnızca CLI'dan değişiyordu.
+
+**Karar.**
+1. **Konuşma geçmişi yalnızca portalde sunucuda** (göç 0022, `conversations` + `conversation_messages`). API ve
+   gömülü pencere OpenAI uyumlu ve durumsuz kalır: müşteri uygulamasının son kullanıcı verisi bizde birikmez.
+   Konuşmayı yalnızca sahibi görür (kurum yöneticisi dahil başkası 404; RLS kurumları, depo kullanıcıyı ayırır);
+   içerik `hisar_ro`'ya kapalı, loglanmaz; soru + cevap yalnızca başarıda yazılır; kullanıcı/asistan/koleksiyon
+   silinince CASCADE; kişi kendisi silebilir (KVKK); saklama `conversation_retention_days` (90), konuşma başına
+   `conversation_messages_max` (100). Koruma kuralı modele giden metni maskeler; saklanan metin kullanıcının
+   yazdığıdır (kendi verisi, kendi veri merkezimizde) — süre ve silme hakkı bunun içindir.
+2. **Bağlam bütçesi, özet yok.** Model başına `context` models.toml'da (vLLM `--max-model-len` ve Ollama
+   `num_ctx` buradan — tek kaynak). Girdi tavanı = min(context − çıktı tavanı − 1024, `request_input_tokens`);
+   geçmiş `chat_history_tokens` (12K) penceresi; döngüde eski araç çıktıları kısaltılır; sığmazsa
+   `context_too_long`. Özetleme (eski kısmı modele özetletmek) her N iletide ek model çağrısı ve maliyet demek;
+   pencere çoğu iş sorusunda yeter, gerekirse sonra eklenir. Koşu özetine `context_tokens` / `history_dropped`.
+3. **Operatör sağlığı + alarm.** `assistant_ops_health()` (göç 0023, hisar_ops, yalnızca sayılar) → konsolda
+   Asistan sağlığı (eşik aşanlar önce; eşikler yapılandırmadan) ve kurum ayrıntısında kurum yöneticisinin raporu.
+   agent-service metrikleri `hisar_assistant_runs_total{outcome,category,channel}` ve
+   `hisar_assistant_run_seconds{channel}` — **kurum/asistan etiketi yok** (kardinalite); alarmlar
+   `AssistantErrorRateHigh` (yalnızca bizim tarafımızdaki hatalar: model, zaman aşımı, iç, arama > %5) ve
+   `AssistantLatencyHigh` (p95 > 30 sn); hangi kurum olduğu konsolda.
+4. **Kurum kısıtları konsoldan** (`make limit-set`in web karşılığı, aynı `LimitsService` kuralları: tek seferde
+   en çok 2×, gerekçe zorunlu, denetim kaydı; `team_*` LiteLLM'e de yazılır). Token kısıtları model bağlamını
+   aşamaz. **Konsoldan değişmeyenler:** platform varsayılanı (limits.toml, herkesi etkiler — kod incelemesi) ve
+   model bağlamı (models.toml — GPU'da vLLM yeniden başlatılır, VRAM/KV hesabı değişir; ops-api'nin GPU'ya
+   erişimi yok, olmamalı). Asistan başına VRAM sınırı yok: önbellek ortak; kurumu sınırlayan eşzamanlılık,
+   tur, çıktı ve girdi tavanları, dakikalık token/istek ve bütçedir.
+
+**Sonuç ve sınırlar.** Token sayısı tahmin (~3 karakter/token); kesin bekçi vLLM. Konuşma geçmişi yalnızca asistan
+ve koleksiyon sohbetinde; taslak deneme (kaydedilmemiş ayar) ve playground düz modeli saklanmaz.
+

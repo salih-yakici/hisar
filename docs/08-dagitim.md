@@ -293,6 +293,8 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `ServiceDown` | Kazınan hedef yanıt vermiyor | 2 dk | kritik |
 | `HighErrorRate` | Servis 5xx oranı > %1 | 5 dk | uyarı |
 | `HighLatency` | Servis p95 > 1 sn | 10 dk | uyarı |
+| `AssistantErrorRateHigh` | Asistan koşularında bizim tarafımızdaki hata (model, zaman aşımı, iç, arama) > %5; eval hariç (ADR-032) | 10 dk | uyarı |
+| `AssistantLatencyHigh` | Asistan koşusu p95 > 30 sn; eval hariç (ADR-032) | 10 dk | uyarı |
 | `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |
 | `ContainerRestarting` | Konteyner 15 dk'da 3+ kez yeniden başladı | — | uyarı |
 | `ContainerMemoryHigh` | Konteyner bellek sınırının > %90'ı | 10 dk | uyarı |
