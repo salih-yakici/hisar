@@ -276,6 +276,10 @@ services:
       KC_DB_USERNAME: kc_user                 # süper kullanıcı değil (Z5)
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HOSTNAME: ${KC_HOSTNAME}
+      # Traefik arkasında istemcinin gerçek adresi (sslRequired=external özel ağı buna göre ayırır); başlığa
+      # yalnızca Traefik'in sabit adresinden güvenilir — doğrudan 127.0.0.1:8180'e gelen istekte yok sayılır
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: 172.30.240.250
       KC_HEALTH_ENABLED: "true"
       # Loglar JSON (Loki ayrıştırır); kullanıcı/yönetim olayları bilgi seviyesinde (alarm: docs/08)
       KC_LOG_CONSOLE_OUTPUT: json
@@ -316,7 +320,8 @@ services:
       start_period: 60s
       retries: 10
     # idp: Grafana'nın sunucudan sunucuya token/userinfo çağrısı (Grafana yalnızca monitoring + idp'de, Y4)
-    networks: [default, idp]
+    # edge: Traefik giriş sayfalarını buradan sunar (KC_HOST; /admin ve master kapalı)
+    networks: [default, idp, edge]
 
   # ---------- profil: dev ----------
   # E-posta yakalayıcı: Keycloak doğrulama/davet e-postaları http://localhost:8025 (ADR-014).
@@ -407,11 +412,13 @@ services:
       PORTAL_HOST: ${PORTAL_HOST:-portal.localhost}
       API_HOST: ${API_HOST:-api.localhost}
       OPS_HOST: ${OPS_HOST:-ops.localhost}
+      KC_HOST: ${KC_HOST:-giris.localhost}     # Keycloak giriş sayfaları (yalnızca hisar / hisar-ops realm'i)
       # Operatör konsoluna izinli kaynaklar (virgülle CIDR). Sunucuda yalnızca VPN / yönetim ağı
       OPS_ALLOWED_IPS: ${OPS_ALLOWED_IPS:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
     volumes:
       - ./traefik:/etc/traefik:ro
-    ports: ["127.0.0.1:${PROXY_PORT:-8088}:8080"]
+    # PROXY_BIND: yerelde 127.0.0.1; VLAN'da sunucunun özel adresi (TLS'siz deneme, docs/08). Dışarı açılan TEK port
+    ports: ["${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8088}:8080"]
     networks:
       # YALNIZCA edge: default'ta da olsaydı portal-api'ye oradan ulaşır, güvenilen adres tutmazdı
       edge: {ipv4_address: 172.30.240.250}

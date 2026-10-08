@@ -243,6 +243,23 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
 veya tek seferlik konteyner) çalışır.
 
+### VLAN'da TLS'siz deneme (alan adı ve sertifika gelmeden)
+
+Yalnızca iç ağ / VPN; gerçek müşteri verisi YOK — parola ve API anahtarı VLAN içinde şifresiz gider.
+
+| `.env` | Değer |
+|---|---|
+| `PROXY_BIND` | sunucunun özel IP'si (ör. `172.16.225.10`) — dışarı açılan tek port Traefik |
+| `PORTAL_HOST` / `API_HOST` / `OPS_HOST` / `KC_HOST` | `portal.hisar.lan` / `api.hisar.lan` / `ops.hisar.lan` / `giris.hisar.lan` |
+| `KC_HOSTNAME` | `http://giris.hisar.lan:<PROXY_PORT>` |
+
+Sonra `make up && make up-app && make kc-portal` (portal ve operatör konsolu yönlendirme adresleri). İstemcide
+`/etc/hosts`: `<IP> portal.hisar.lan api.hisar.lan ops.hisar.lan giris.hisar.lan`. Keycloak'ın giriş sayfaları
+Traefik'ten (`/realms/hisar/`, `/realms/hisar-ops/`, `/resources/`); `/admin` ve `master` realm'i kapalı —
+yönetim yalnızca sunucuda `127.0.0.1:8180`. Keycloak istemci adresini yalnızca Traefik'in `X-Forwarded-For`
+başlığından alır (`sslRequired=external`: özel ağdan HTTP'ye izin). Docker'ın yayımladığı portları ufw
+süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde kapalı olmalı.
+
 ## Sohbet arayüzü
 
 Ayrı bir sohbet ürünü (Open WebUI) **kurulmaz** (karar 2026-10-06, ADR-008). Sohbet portalın kendisinde:

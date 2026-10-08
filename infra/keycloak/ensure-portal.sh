@@ -31,6 +31,17 @@ fi
   -s loginTheme=hisar -s emailTheme=hisar        # ADR-027 (themes/hisar compose ile bağlı)
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"
 
+# Operatör konsolu istemcisi (hisar-ops realm'i): adresler yalnızca ilk içe aktarmada yazılıyordu; OPS_HOST /
+# PROXY_PORT değişince (ör. VLAN'a açılınca) burada güncellenir.
+: "${KC_OPS_CONTAINER_URL:?}"
+OPS_ID=$("$K" get clients "${C[@]}" -r hisar-ops -q clientId=hisar-ops-console --fields id --format csv --noquotes)
+if [[ -n "$OPS_ID" ]]; then
+  "$K" update "clients/$OPS_ID" "${C[@]}" -r hisar-ops \
+    -s "redirectUris=[\"$KC_OPS_CONTAINER_URL/api/auth/callback\"]" \
+    -s "attributes.\"post.logout.redirect.uris\"=$KC_OPS_CONTAINER_URL/*"
+  echo "hisar-ops-console: $KC_OPS_CONTAINER_URL"
+fi
+
 # Kurum SSO'su (ADR-034): portal token'ına Keycloak'ın `identity_provider` notu ve kurum sağlayıcısının grupları
 # (idp_groups özniteliği); hisar-admin servis hesabına kimlik sağlayıcı yönetimi. İkisi de idempotent.
 MAPPERS=$("$K" get "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar --fields name --format csv --noquotes)

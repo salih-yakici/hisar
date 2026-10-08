@@ -142,7 +142,28 @@ http:
       service: litellm
       priority: 10
 
+    # --- giris.* : Keycloak giriş sayfaları (VLAN'da Keycloak portu açılmadan) ---
+    # Yalnızca müşteri ve operatör realm'i + tema dosyaları. Yönetim konsolu (/admin) ve master realm'i
+    # kapalı: yönetim yalnızca sunucuda 127.0.0.1:8180'den.
+    keycloak-login:
+      rule: >-
+        Host(`{{ env "KC_HOST" }}`) && (
+        PathPrefix(`/realms/hisar/`) || PathPrefix(`/realms/hisar-ops/`) || PathPrefix(`/resources/`)
+        )
+      entryPoints: [web]
+      service: keycloak
+      priority: 50
+    keycloak-closed:
+      rule: Host(`{{ env "KC_HOST" }}`)
+      entryPoints: [web]
+      middlewares: [deny]
+      service: keycloak
+      priority: 10
+
   services:
+    keycloak:
+      loadBalancer:
+        servers: [{url: "http://keycloak:8080"}]
     portal-api:
       loadBalancer:
         servers: [{url: "http://portal-api:8100"}]
