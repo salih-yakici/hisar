@@ -267,7 +267,8 @@ services:
   keycloak:
     <<: *restart
     image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
-    command: ["start-dev", "--import-realm"]
+    # Yerelde start-dev; üretimde start (KC_COMMAND, ADR-035). TLS Traefik'te biter: Keycloak düz HTTP dinler
+    command: ["${KC_COMMAND:-start-dev}", "--import-realm"]
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -276,6 +277,7 @@ services:
       KC_DB_USERNAME: kc_user                 # süper kullanıcı değil (Z5)
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HOSTNAME: ${KC_HOSTNAME}
+      KC_HTTP_ENABLED: "true"                 # start kipinde HTTP varsayılan kapalı; TLS Traefik'te
       # Traefik arkasında istemcinin gerçek adresi (sslRequired=external özel ağı buna göre ayırır); başlığa
       # yalnızca Traefik'in sabit adresinden güvenilir — doğrudan 127.0.0.1:8180'e gelen istekte yok sayılır
       KC_PROXY_HEADERS: xforwarded
@@ -293,9 +295,9 @@ services:
       KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
       KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # ADR-016
       KC_OPS_CLIENT_SECRET: ${KC_OPS_CLIENT_SECRET}              # hisar-ops realm'i, konsol istemcisi (ADR-029)
-      KC_OPS_CONTAINER_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}
+      KC_OPS_CONTAINER_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}
       GRAFANA_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
-      KC_PORTAL_CONTAINER_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}   # ensure-portal.sh
+      KC_PORTAL_CONTAINER_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}   # ensure-portal.sh
       HISAR_ENV: ${HISAR_ENV:-local}         # ensure-portal.sh: geliştirme adresleri yalnızca local
       KC_PORTAL_BACKCHANNEL_URI: ${KC_PORTAL_BACKCHANNEL_URI}
       KC_SMTP_HOST: ${KC_SMTP_HOST}
@@ -407,8 +409,11 @@ services:
     <<: [*restart, *hardened]
     profiles: [app]
     image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
-    command: ["--configFile=/etc/traefik/traefik.yml"]
+    # Statik ayar: yerelde traefik.yml (HTTP); üretimde traefik.prod.yml (make traefik-config ile .env'den, TLS +
+    # Let's Encrypt, ADR-035). TRAEFIK_ENTRYPOINT: yönlendirmelerin bağlandığı giriş (web | websecure)
+    command: ["--configFile=/etc/traefik/${TRAEFIK_STATIC:-traefik.yml}"]
     environment:
+      TRAEFIK_ENTRYPOINT: ${TRAEFIK_ENTRYPOINT:-web}
       PORTAL_HOST: ${PORTAL_HOST:-portal.localhost}
       API_HOST: ${API_HOST:-api.localhost}
       OPS_HOST: ${OPS_HOST:-ops.localhost}
@@ -417,8 +422,11 @@ services:
       OPS_ALLOWED_IPS: ${OPS_ALLOWED_IPS:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
     volumes:
       - ./traefik:/etc/traefik:ro
+      - traefikacme:/letsencrypt                 # Let's Encrypt hesabı + sertifikalar (yalnızca üretim ayarı yazar)
     # PROXY_BIND: yerelde 127.0.0.1; VLAN'da sunucunun özel adresi (TLS'siz deneme, docs/08). Dışarı açılan TEK port
-    ports: ["${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8088}:8080"]
+    ports:
+      - "${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8088}:8080"            # HTTP (üretimde yalnızca 443'e yönlendirir + ACME)
+      - "${PROXY_BIND:-127.0.0.1}:${PROXY_TLS_PORT:-8443}:8443"        # HTTPS (yalnızca üretim ayarı dinler)
     networks:
       # YALNIZCA edge: default'ta da olsaydı portal-api'ye oradan ulaşır, güvenilen adres tutmazdı
       edge: {ipv4_address: 172.30.240.250}
@@ -444,8 +452,8 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
       KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
-      PORTAL_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}
-      PORTAL_API_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}/api
+      PORTAL_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}
+      PORTAL_API_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}/api
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       # Posta: başvuru onayı ve operatöre yeni başvuru bildirimi (Keycloak ile aynı posta sunucusu)
       SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
@@ -459,7 +467,7 @@ services:
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # sağlık ekranı aralığı (ADR-031)
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
       QUESTION_TOPIC_MIN_PEOPLE: ${QUESTION_TOPIC_MIN_PEOPLE:-5}
-      OPS_CONSOLE_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}/yonetim/basvurular
+      OPS_CONSOLE_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}/yonetim/basvurular
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
       # IP başına hız sınırları (giriş, kayıt) herkes için tek kovaya düşer (Ö6)
@@ -475,7 +483,7 @@ services:
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
-      PUBLIC_API_URL: http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}   # gömme: iframe ve widget adresi (ADR-020)
+      PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
       SSO_DEV_HOSTS: ${SSO_DEV_HOSTS:-}                  # yalnızca geliştirme: deneme kimlik sağlayıcısı (ADR-034)
       SSO_DEV_DOMAINS: ${SSO_DEV_DOMAINS:-}              # yalnızca geliştirme: DNS kanıtı aranmayan deneme alanı
@@ -514,8 +522,8 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
       KC_OPS_CLIENT_SECRET: ${KC_OPS_CLIENT_SECRET}
-      OPS_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}
-      PORTAL_URL: http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}     # onay e-postasındaki bağlantı
+      OPS_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}
+      PORTAL_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}     # onay e-postasındaki bağlantı
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       SMTP_HOST: ${KC_SMTP_HOST:-mailpit}
       SMTP_PORT: ${KC_SMTP_PORT:-1025}
@@ -658,7 +666,7 @@ services:
     build:
       context: ../frontend
       args:
-        VITE_PUBLIC_API_URL: http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}/v1
+        VITE_PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}/v1
     image: hisar-portal:local
     networks: [edge]
     healthcheck:
@@ -702,7 +710,9 @@ services:
       - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
       - ./observability/loki/rules:/etc/loki/rules:ro
       - lokidata:/loki
-    ports: ["127.0.0.1:3100:3100"]
+    # LOKI_BIND: GPU sunucusundaki Alloy log gönderir (üretimde uygulama sunucusunun özel IP'si; erişim yalnızca
+    # GPU'dan — infra/host/docker-firewall.sh). Yerelde 127.0.0.1
+    ports: ["${LOKI_BIND:-127.0.0.1}:3100:3100"]
     # İmajda kabuk yok (distroless): sağlık kontrolü yerine Prometheus kazıması + ServiceDown alarmı
 
   # Docker soketi salt okunur: kök yetkisine yakın (ADR-016 › Bilinen risk). Sunucuda soket vekili.
@@ -889,6 +899,7 @@ volumes:
   redisdata:
   langfuseredisdata:
   objectdata:
+  traefikacme:         # Let's Encrypt (ADR-035)
   miniodata:          # eski MinIO verisi: geçiş doğrulandıktan sonra silinir (docs/08 › Nesne deposu geçişi)
   chdata:
   promdata:

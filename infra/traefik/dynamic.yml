@@ -19,6 +19,13 @@ http:
       ipAllowList:
         sourceRange: ["255.255.255.255/32"]
     # Operatör konsolu (ADR-029): yalnızca izinli kaynak ağlar (OPS_ALLOWED_IPS, virgülle CIDR)
+    # Üretimde websecure giriş noktasının tamamına (traefik.prod.yml, ADR-035). Çerçeve engeli YOK: gömülü
+    # asistan penceresi müşteri sitesinde iframe'de açılır (api.*); portalın kendi başlıkları nginx'te.
+    security-headers:
+      headers:
+        stsSeconds: 31536000             # 1 yıl; alt alan adlarına yayılmaz (bulutpark.com'un başka alanları)
+        contentTypeNosniff: true
+        referrerPolicy: strict-origin-when-cross-origin
     ops-ip-allow:
       ipAllowList:
         sourceRange:
@@ -54,7 +61,7 @@ http:
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`)
         )
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [body-limit, strip-api]
       service: portal-api
       priority: 50
@@ -63,7 +70,7 @@ http:
     portal-api-stream:
       rule: >-
         Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/(assistants/[0-9a-f-]{36}|assistants/preview|playground|collections/[0-9a-f-]{36})/chat/stream$`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [strip-api]
       service: portal-api
       priority: 60
@@ -71,13 +78,13 @@ http:
     # (Y6, Keycloak iç ağdan gelir), /metrics, /docs, /openapi.json, bilinmeyen uçlar
     portal-api-closed:
       rule: Host(`{{ env "PORTAL_HOST" }}`) && PathPrefix(`/api`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [deny]
       service: portal-api
       priority: 20
     portal:
       rule: Host(`{{ env "PORTAL_HOST" }}`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: portal
       priority: 10
 
@@ -89,19 +96,19 @@ http:
         || Path(`/api/auth/login`) || Path(`/api/auth/callback`) || Path(`/api/auth/logout`)
         || PathPrefix(`/api/ops/`)
         )
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [ops-ip-allow, strip-api]
       service: ops-api
       priority: 50
     ops-api-closed:
       rule: Host(`{{ env "OPS_HOST" }}`) && PathPrefix(`/api`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [deny]
       service: ops-api
       priority: 20
     ops-portal:
       rule: Host(`{{ env "OPS_HOST" }}`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [ops-ip-allow]
       service: portal
       priority: 10
@@ -111,7 +118,7 @@ http:
     # (strong, medium) müşterinin anahtarıyla LiteLLM'e aynen aktarılır. Tek adres, tek anahtar.
     agent-public:
       rule: Host(`{{ env "API_HOST" }}`) && Path(`/v1/chat/completions`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       # buffering yok: müşterinin stream: true yanıtı tamponlanırdı; gövde sınırı agent-service'te
       service: agent-service
       priority: 60
@@ -122,7 +129,7 @@ http:
         Host(`{{ env "API_HOST" }}`) && (
         Path(`/v1/embed/sessions`) || PathPrefix(`/embed/v1/`)
         )
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       # buffering yok: pencere sohbeti akışlı (ADR-022); gövde sınırı portal-api'de (hisar_core.body_limit)
       service: portal-api
       priority: 70
@@ -132,12 +139,12 @@ http:
         Path(`/v1/completions`) || Path(`/v1/embeddings`)
         || Path(`/v1/models`) || Path(`/health/liveliness`)
         )
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: litellm
       priority: 50
     litellm-closed:
       rule: Host(`{{ env "API_HOST" }}`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [deny]
       service: litellm
       priority: 10
@@ -150,12 +157,12 @@ http:
         Host(`{{ env "KC_HOST" }}`) && (
         PathPrefix(`/realms/hisar/`) || PathPrefix(`/realms/hisar-ops/`) || PathPrefix(`/resources/`)
         )
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: keycloak
       priority: 50
     keycloak-closed:
       rule: Host(`{{ env "KC_HOST" }}`)
-      entryPoints: [web]
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [deny]
       service: keycloak
       priority: 10

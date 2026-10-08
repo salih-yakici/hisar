@@ -1,0 +1,78 @@
+# ÜRETİM statik ayarı ŞABLONU (ADR-035). Elle düzenleme: `make traefik-config` bundan traefik.prod.yml üretir
+# (.env: ACME_EMAIL, ACME_CA_SERVER, TRUSTED_PROXY_IPS, TRUSTED_PROXY_MODE). Üretilen dosya commit'lenmez.
+# Yerel ayar traefik.yml'dir; ikisinin ortak kuralları (kodlanmış yol, loglama) birlikte değişir.
+entryPoints:
+  web:
+    address: ":8080"
+    http:
+      # Her şey 443'e. Let's Encrypt HTTP-01 doğrulaması (/.well-known/acme-challenge/) Traefik'in kendisinde
+      # yönlendirmeden önce yanıtlanır.
+      redirections:
+        # Hedef yayınlanan TLS portu (PROXY_TLS_PORT; üretimde 443), konteynerin iç portu (8443) değil
+        entryPoint: {to: ":$https_port", scheme: https, permanent: true}
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+$trusted
+  websecure:
+    address: ":8443"
+    http:
+      # Bu girişteki her yönlendirme TLS'li (sertifika Let's Encrypt'ten) ve güvenlik başlıklı (dynamic.yml)
+      tls: {certResolver: le}
+      middlewares: [security-headers@file]
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+$trusted
+  ops:
+    address: ":8082"          # ping + metrikler; dışarı yayınlanmaz, Prometheus iç ağdan kazır
+
+certificatesResolvers:
+  le:
+    acme:
+      email: "$acme_email"
+      storage: /letsencrypt/acme.json
+      caServer: "$ca_server"
+      httpChallenge: {entryPoint: web}
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+ping:
+  entryPoint: ops
+
+metrics:
+  prometheus:
+    entryPoint: ops
+    addRoutersLabels: true
+
+api:
+  dashboard: false
+
+log:
+  level: WARN
+  format: json
+
+# Başlıklar loglanmaz (çerez, Authorization). Sorgu dizesi RequestPath'te kalır: Alloy maskeler.
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: drop
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false

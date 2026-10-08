@@ -1274,3 +1274,41 @@ ile hesap kapatma ilk kurumsal talepte eklenecek.
 JWKS'ten kendiliğinden, SAML'da meta veri yeniden onayla güncellenir. "Yalnızca SSO" zorunluluğu (parolayı kapatma)
 yok — ilk talepte organizasyon düzeyinde eklenir. Yerelde deneme: `sso-deneme` realm'i, `SSO_DEV_HOSTS` /
 `SSO_DEV_DOMAINS` (sunucuda boş).
+
+## ADR-035 — Üretimde dış erişim: TLS Traefik'te, Let's Encrypt, öndeki WAF, operatör konsolu VPN'siz
+
+**Sorun.** Yığın internete açılacak (portal, API, Keycloak girişi, operatör konsolu). Bugüne dek yalnızca
+127.0.0.1'de düz HTTP çalışıyordu: dış adresler `http://<ad>:<port>` olarak sabit, Keycloak geliştirme kipinde,
+çerezler Secure değil. Uygulama sunucusunun önünde kurumun WAF / yük dengeleyicisi var.
+
+**Karar.**
+1. **Tek giriş Traefik**, 80 ve 443. 80 yalnızca 443'e yönlendirir ve Let's Encrypt HTTP-01 doğrulamasını yanıtlar.
+   Sertifikayı Traefik alır ve yeniler (`le` çözücüsü; önce staging, sonra production — hız sınırına takılmamak
+   için). Üretim statik ayarı `traefik.prod.yml.tmpl`'den `make traefik-config` ile `.env`'den üretilir; yerel
+   `traefik.yml` aynen kalır, yönlendirmeler (`dynamic.yml`) iki kipte ortak (`TRAEFIK_ENTRYPOINT`).
+2. **Dört ad:** `hisarportal.` (portal), `hisarapi.` (OpenAI uyumlu API + gömme), `hisargiris.` (Keycloak:
+   yalnızca `hisar` / `hisar-ops` realm sayfaları; `/admin` ve `master` kapalı), `hisarops.` (operatör konsolu).
+   Dış adresler `*_ORIGIN` ve `KC_HOSTNAME`'den; e-posta bağlantıları, Keycloak dönüş adresleri, gömme bunlarla.
+3. **Öndeki WAF / LB'ye güven açıkça verilir** (`TRUSTED_PROXY_IPS`, `TRUSTED_PROXY_MODE`): L7 WAF için
+   `X-Forwarded-For`, L4 geçiş için PROXY protokolü — yalnızca bu adreslerden. Hız sınırları ve IP izin listesi
+   istemcinin gerçek adresine dayanır; liste boşsa hiçbir başlığa güvenilmez. Keycloak da istemci adresini
+   yalnızca Traefik'in sabit adresinden gelen başlıktan alır (`sslRequired=external`).
+4. **Keycloak üretim kipi** (`KC_COMMAND=start`), düz HTTP dinler; TLS Traefik'te biter.
+5. **Operatör konsolu VPN'siz.** Gerekçe: operatörler dışarıdan da onay vermeli. Koruma: ayrı realm, parola +
+   TOTP zorunlu (token'da `amr` denetlenir), hesap başına 5 hatada kilit, oturum 1 saat boşta / 8 saat en çok,
+   SameSite=Strict + CSRF, girişte IP başına hız sınırı; operatör realm'indeki başarısız girişlere düşük eşikli
+   alarm (`OperatorLoginFailure`). IP izin listesi mekanizması (`OPS_ALLOWED_IPS`) durur: gerekirse daraltılır.
+   Konsoldaki araç bağlantıları (Grafana, LiteLLM, Langfuse, Keycloak yönetimi) dışarı AÇILMAZ — yalnızca iç ağ.
+6. **Sunucu güvenlik duvarı `DOCKER-USER` zincirinde** (`infra/host/docker-firewall.sh`): Docker'ın yayımladığı
+   portları ufw süzmez. Uygulama sunucusunda 80/443 yalnızca WAF/LB'den, 3100 (Loki) yalnızca GPU'dan; GPU
+   sunucusunda model ve izleme portları yalnızca uygulama sunucusundan. Kurallar Docker'ın çevirisinden önceki
+   porta (`ctorigdstport`) ve yalnızca dış arayüze uygulanır; açılışta systemd ile yeniden kurulur.
+7. **`make up` üretim ayarlarını zorlar** (`env_secrets.py`, `HISAR_ENV=staging|prod`): https adresleri, Secure
+   çerezler, Traefik üretim ayarı, Keycloak `start`, `ACME_EMAIL`, `BACKUP_PASSPHRASE`, SMTP TLS, `dev` profili
+   ve geliştirme kaçışları (`MCP_DEV_HOSTS`, `SSO_DEV_*`) kapalı. `local` ve `test` (VLAN'da TLS'siz deneme) serbest.
+
+**Sonuç ve sınırlar.** WAF TLS'i kendisi sonlandırıyorsa dış sertifika WAF'tadır; Traefik'in Let's Encrypt
+sertifikası WAF ile sunucu arasında kalır ve HTTP-01 için WAF'ın `/.well-known/acme-challenge/` isteklerini
+80'den Traefik'e geçirmesi gerekir. Bu ADR yazılırken Loki'deki `LoginFailureSpike` kuralının hiç tetiklenmediği
+bulundu (ham JSON satırındaki `\"` LogQL'de çift tırnakla kaçış sayılıyordu); kural ve Grafana paneli ham dizeyle
+düzeltildi.

@@ -52,13 +52,35 @@ def test_unknown_dsn_user_is_an_error_not_a_silent_mismatch():
         env_secrets.fill("X_URL=postgresql://bilinmeyen:degistir@postgres/x\n")
 
 
+# Üretim ayarlarının tamamı (ADR-035): bunlarla sorun listesi boş olmalı
+SECURE = {"SESSION_COOKIE_SECURE": "TRUE", "GRAFANA_COOKIE_SECURE": "true", "SMTP_STARTTLS": "true",
+          "ALERT_SMTP_TLS": "true", "PORTAL_ORIGIN": "https://hisarportal.bulutpark.com",
+          "API_ORIGIN": "https://hisarapi.bulutpark.com", "OPS_ORIGIN": "https://hisarops.bulutpark.com",
+          "KC_HOSTNAME": "https://hisargiris.bulutpark.com", "TRAEFIK_STATIC": "traefik.prod.yml",
+          "TRAEFIK_ENTRYPOINT": "websecure", "KC_COMMAND": "start", "ACME_EMAIL": "bt@bulutpark.com",
+          "COMPOSE_PROFILES": "", "BACKUP_PASSPHRASE": "x" * 32}
+
+
 def test_production_requires_secure_cookies():
     assert env_secrets.production_problems({"HISAR_ENV": "local", "SESSION_COOKIE_SECURE": "false"}) == []
-    secure = {"SESSION_COOKIE_SECURE": "TRUE", "GRAFANA_COOKIE_SECURE": "true", "SMTP_STARTTLS": "true",
-              "ALERT_SMTP_TLS": "true"}
-    assert env_secrets.production_problems({"HISAR_ENV": "prod", "SESSION_COOKIE_SECURE": "true"}) == [
-        "GRAFANA_COOKIE_SECURE", "SMTP_STARTTLS ya da SMTP_SSL", "ALERT_SMTP_TLS"]
-    assert env_secrets.production_problems({"HISAR_ENV": "staging", **secure}) == []
-    assert env_secrets.production_problems({"HISAR_ENV": "prod", **secure, "SMTP_AUTH": "true"}) == [
+    assert env_secrets.production_problems({"HISAR_ENV": "test", "SESSION_COOKIE_SECURE": "false"}) == []
+    problems = env_secrets.production_problems({"HISAR_ENV": "prod", **SECURE, "GRAFANA_COOKIE_SECURE": "false",
+                                                "SMTP_STARTTLS": "false", "ALERT_SMTP_TLS": "false"})
+    assert problems == ["GRAFANA_COOKIE_SECURE", "SMTP_STARTTLS ya da SMTP_SSL", "ALERT_SMTP_TLS"]
+    assert env_secrets.production_problems({"HISAR_ENV": "staging", **SECURE}) == []
+    assert env_secrets.production_problems({"HISAR_ENV": "prod", **SECURE, "SMTP_AUTH": "true"}) == [
         "SMTP_USER ve SMTP_PASSWORD (SMTP_AUTH=true)"]
+
+
+def test_production_requires_tls_and_no_dev_escape_hatches():
+    """ADR-035: dış adresler https, Traefik üretim ayarı, Keycloak start, geliştirme servisleri ve kaçışlar kapalı."""
+    problems = env_secrets.production_problems({
+        "HISAR_ENV": "prod", **SECURE, "PORTAL_ORIGIN": "http://hisarportal.bulutpark.com", "KC_COMMAND": "start-dev",
+        "TRAEFIK_ENTRYPOINT": "web", "COMPOSE_PROFILES": "dev,monitoring", "SSO_DEV_DOMAINS": "x.test",
+        "BACKUP_PASSPHRASE": "", "ACME_EMAIL": ""})
+    assert "PORTAL_ORIGIN=https://…" in problems and "KC_COMMAND=start" in problems
+    assert any(p.startswith("TRAEFIK_STATIC") for p in problems)
+    assert {"COMPOSE_PROFILES içinde dev olmamalı", "SSO_DEV_DOMAINS boş olmalı", "BACKUP_PASSPHRASE",
+            "ACME_EMAIL"} <= set(problems)
+    assert set(env_secrets.ORIGINS) <= set(_env(EXAMPLE)) | {"KC_HOSTNAME"}
     assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı

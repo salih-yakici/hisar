@@ -146,7 +146,7 @@ def logs():
            "options": {"showTime": True, "wrapLogMessage": True, "sortOrder": "Descending",
                        "enableLogDetails": True, "prettifyLogMessage": False, "dedupStrategy": "none"}}, 24, 18)
     L.add(timeseries("Keycloak olayları (giriş hatası, yönetim)",
-                     [('sum(count_over_time({service="keycloak"} |= "type=\\"LOGIN_ERROR\\"" [$__auto]))', "LOGIN_ERROR"),
+                     [('sum(count_over_time({service="keycloak"} |= `type=\\"LOGIN_ERROR\\"` [$__auto]))', "LOGIN_ERROR"),
                       ('sum(count_over_time({service="keycloak"} |= "operationType=" [$__auto]))', "yönetim olayı")],
                      ds=LOKI), 24, 7)
     return dashboard("hisar-logs", "Hisar — Loglar", L.panels, variables=[svc, level, rid, text],

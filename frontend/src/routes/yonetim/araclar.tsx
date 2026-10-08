@@ -12,7 +12,9 @@ function ToolsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("Araçlar")}
-        description={t("Ayrıntıya inmek için platform bileşenleri. Her biri kendi girişini ister.")}
+        description={t(
+          "Ayrıntıya inmek için platform bileşenleri. Her biri kendi girişini ister ve yalnızca sunucunun iç ağından açılır (VPN ya da SSH); konsol internete açık olsa da bu araçlar açık değildir."
+        )}
       />
       <ToolsPanel />
     </div>

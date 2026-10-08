@@ -253,12 +253,54 @@ Yalnızca iç ağ / VPN; gerçek müşteri verisi YOK — parola ve API anahtar�
 | `PORTAL_HOST` / `API_HOST` / `OPS_HOST` / `KC_HOST` | `portal.hisar.lan` / `api.hisar.lan` / `ops.hisar.lan` / `giris.hisar.lan` |
 | `KC_HOSTNAME` | `http://giris.hisar.lan:<PROXY_PORT>` |
 
+| `HISAR_ENV` | `test` — üretim denetimi (`staging`/`prod`) TLS ve Secure çerez ister; TLS'siz denemede `test` |
+
 Sonra `make up && make up-app && make kc-portal` (portal ve operatör konsolu yönlendirme adresleri). İstemcide
 `/etc/hosts`: `<IP> portal.hisar.lan api.hisar.lan ops.hisar.lan giris.hisar.lan`. Keycloak'ın giriş sayfaları
 Traefik'ten (`/realms/hisar/`, `/realms/hisar-ops/`, `/resources/`); `/admin` ve `master` realm'i kapalı —
 yönetim yalnızca sunucuda `127.0.0.1:8180`. Keycloak istemci adresini yalnızca Traefik'in `X-Forwarded-For`
 başlığından alır (`sslRequired=external`: özel ağdan HTTP'ye izin). Docker'ın yayımladığı portları ufw
 süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde kapalı olmalı.
+
+## Üretim ağ topolojisi (ADR-035)
+
+```
+İnternet ── WAF / yük dengeleyici (genel IP) ── 80, 443 ──▶ Uygulama sunucusu 172.16.225.10
+                                                              Traefik :80 → 443, :443 TLS (Let's Encrypt)
+                                                              ├─ hisarportal.bulutpark.com → portal + /api (portal-api)
+                                                              ├─ hisarapi.bulutpark.com    → /v1 (agent-service, LiteLLM), gömme
+                                                              ├─ hisargiris.bulutpark.com  → Keycloak hisar / hisar-ops (admin kapalı)
+                                                              └─ hisarops.bulutpark.com    → operatör konsolu (parola + TOTP)
+                                                              127.0.0.1: Grafana, Prometheus, Langfuse, LiteLLM UI, Keycloak yönetimi
+                                                       ┌──── 8001, 8003–8005 (vLLM), 9100, 9400 (izleme) ────┐
+                                                       ▼                                                      │
+                                          GPU sunucusu 172.16.225.20 ── 3100 (Alloy → Loki) ─────────────────┘
+```
+
+| Kaynak → hedef | Port | Not |
+|---|---|---|
+| İnternet → WAF/LB → uygulama | 80, 443 | Tek giriş; 80 yalnızca yönlendirme + ACME |
+| Uygulama → GPU | 8001, 8003–8005 | Model istekleri |
+| Uygulama → GPU | 9100, 9400 | Prometheus kazıması |
+| GPU → uygulama | 3100 | Alloy log gönderimi (`LOKI_BIND`, `.env.gpu` `LOKI_PUSH_URL`) |
+| Yönetim (VPN) → iki sunucu | 22 | SSH; internete kapalı |
+| Uygulama → dışarı | 587 / 465, 443 | SMTP; Let's Encrypt; MCP yalnızca squid izin listesi; yedek kopyası |
+| GPU → dışarı | 443 | Yalnızca model indirirken (Hugging Face) |
+
+**Docker portları ve ufw.** Docker yayımladığı portların kuralını ufw'den önce ekler; ufw bunları süzmez. Sunucu içi
+kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOCKER-USER` zincirine yazılır
+(`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok.
+
+**Ağ ekibinden istenecekler.**
+1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.com`) → WAF/LB genel IP'si.
+2. WAF/LB → `172.16.225.10:80` ve `:443`; başka gelen port yok.
+3. WAF modu: TLS'i WAF mı sonlandırıyor (L7, `TRUSTED_PROXY_MODE=headers`) yoksa geçiş mi (L4, `proxy`)?
+   WAF'ın uygulama sunucusuna bağlandığı iç IP'ler → `TRUSTED_PROXY_IPS`.
+4. 80'de `/.well-known/acme-challenge/` istekleri Traefik'e geçmeli (Let's Encrypt HTTP-01).
+5. Uygulama sunucusundan dışarı: SMTP (587 ya da 465) ve 443.
+6. SSH yalnızca VPN'den.
+
+Geçiş adımları: `docs/16-uretim-gecisi.md` (betik: `infra/host/uretim-gecis.sh`).
 
 ## Sohbet arayüzü
 

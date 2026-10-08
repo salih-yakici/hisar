@@ -87,3 +87,15 @@ def test_grafana_reaches_keycloak_only_over_idp_network():
     assert members == {"keycloak", "grafana"}
     env = services["grafana"]["environment"]
     assert "//keycloak:8080/realms/hisar-ops/" in env["GF_AUTH_GENERIC_OAUTH_TOKEN_URL"]
+
+
+# ADR-035: dışarıya (VLAN / internet) bağlanabilen yalnızca Traefik (tek giriş) ve Loki (GPU logları, host
+# güvenlik duvarıyla yalnızca GPU'ya). Diğer her yayımlanan port 127.0.0.1'e sabit.
+CONFIGURABLE_BIND = {"traefik": "${PROXY_BIND:-127.0.0.1}:", "loki": "${LOKI_BIND:-127.0.0.1}:"}
+
+
+@pytest.mark.parametrize("name", sorted(n for n, s in SERVICES.items() if s.get("ports")))
+def test_published_ports_bind_loopback_unless_designated(name):
+    prefix = CONFIGURABLE_BIND.get(name, "127.0.0.1:")
+    for port in SERVICES[name]["ports"]:
+        assert str(port).startswith(prefix), f"{name}: {port} — yalnızca {prefix} ile yayımlanabilir"

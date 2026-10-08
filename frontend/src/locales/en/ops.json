@@ -95,7 +95,6 @@
   "Yerel e-posta kutusu (yalnızca geliştirme)": "Local mailbox (development only)",
   "Bağlantı tanımlı değil. Sunucuda .env içinde OPS_LINK_* adreslerini ver.": "No links configured. On the server, set the OPS_LINK_* addresses in .env.",
   "(yeni sekmede açılır)": "(opens in a new tab)",
-  "Ayrıntıya inmek için platform bileşenleri. Her biri kendi girişini ister.": "Platform components for drilling down. Each one asks for its own sign-in.",
   "Fiyatlar": "Pricing",
   "Gömme": "Embedding",
   "Yeniden sıralama": "Reranking",
@@ -203,5 +202,6 @@
   "{{count}} kural_one": "{{count}} rule",
   "{{count}} kural_other": "{{count}} rules",
   "Son not": "Last note",
-  "Kurumların kendi kimlik sağlayıcısıyla giriş istekleri. Meta veri adresinin kuruma ait olduğunu ve alan adının doğrulandığını kontrol et.": "Organizations' requests to sign in with their own identity provider. Check that the metadata URL belongs to the organization and that the domain is verified."
+  "Kurumların kendi kimlik sağlayıcısıyla giriş istekleri. Meta veri adresinin kuruma ait olduğunu ve alan adının doğrulandığını kontrol et.": "Organizations' requests to sign in with their own identity provider. Check that the metadata URL belongs to the organization and that the domain is verified.",
+  "Ayrıntıya inmek için platform bileşenleri. Her biri kendi girişini ister ve yalnızca sunucunun iç ağından açılır (VPN ya da SSH); konsol internete açık olsa da bu araçlar açık değildir.": "Platform components for drilling down. Each requires its own sign-in and opens only from the server's internal network (VPN or SSH); they are not exposed even though the console is reachable from the internet."
 }

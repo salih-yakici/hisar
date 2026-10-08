@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-assistant eval-guard proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -65,6 +65,23 @@ eval-assistant: ## Asistan şablonu değerlendirmesi: make eval-assistant t=ik-p
 
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:bp-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
+
+traefik-config: ## Üretim: .env'den traefik/traefik.prod.yml (TLS + Let's Encrypt + öndeki cihaza güven; ADR-035)
+	@python3 traefik/render_prod.py
+
+traefik-acme-reset: ## Üretim: Let's Encrypt kayıtlarını sil (staging → production geçişinde); sertifika yeniden alınır
+	$(COMPOSE) --profile app stop traefik
+	$(COMPOSE) --profile app run --rm --no-deps --entrypoint sh traefik -c 'rm -f /letsencrypt/acme.json'
+	$(COMPOSE) --profile app up -d traefik
+
+host-firewall: ## UYGULAMA SUNUCUSUNDA: Docker port güvenlik duvarı (80/443 yalnızca WAF/LB, 3100 yalnızca GPU; sudo)
+	sudo bash host/docker-firewall.sh install app
+
+gpu-firewall: ## GPU SUNUCUSUNDA: model + izleme portları yalnızca uygulama sunucusuna (.env.gpu APP_HOST_IP; sudo)
+	sudo bash host/docker-firewall.sh install gpu
+
+firewall-status: ## Docker port güvenlik duvarı kuralları ve sayaçları (iki sunucuda da)
+	sudo bash host/docker-firewall.sh status
 
 proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline karşı; 3. tur Z1)
 	@bash traefik/check-routes.sh
@@ -184,7 +201,7 @@ GPU_PORTS = $(shell python3 -c "import tomllib; print(' '.join(str(m['port']) fo
 # --- GPU kurulumu (docs/15): yerelde paket → sunucuda ön kontrol, indirme, kademeli açılış, duman testi ---
 
 GPU_BUNDLE_FILES = infra/Makefile infra/models.toml infra/compose.gpu.yml infra/compose.gpu.models.yml \
-  infra/.env.gpu.example infra/gpu infra/observability/alloy/gpu.alloy infra/observability/docker-api \
+  infra/.env.gpu.example infra/gpu infra/host/docker-firewall.sh infra/observability/alloy/gpu.alloy infra/observability/docker-api \
   docs/15-gpu-kurulum.md
 
 gpu-bundle: ## YERELDE: GPU sunucusuna kopyalanacak paket (commit'lenmiş GPU dosyaları, sır yok) → ../dist/

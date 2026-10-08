@@ -3,7 +3,8 @@
 
   python3 env_secrets.py init    # .env yoksa .env.example'dan kurar, her yer tutucuya rastgele değer
   python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ANAHTAR ADLARINI yazar, çıkış 1 (değer yazılmaz);
-                                 # HISAR_ENV yerel değilse güvenli çerez ayarlarını da zorlar
+                                 # HISAR_ENV staging/prod ise üretim ayarlarını da zorlar (ADR-035);
+                                 # local ve test (VLAN'da TLS'siz deneme) serbest
 
 Önek korunur (sk-, pk-lf-, sk-lf-: LiteLLM/Langfuse biçimi). Bağlantı dizelerindeki parola aynı kullanıcının
 parola değişkeninden alınır; eşlemesi olmayan bağlantı dizesi hata verir (sessizce tutarsız .env üretilmez).
@@ -36,15 +37,34 @@ def placeholders(text: str) -> list[str]:
     return [m.group(1) for line in text.splitlines() if (m := _LINE.match(line)) and PLACEHOLDER in m.group(2)]
 
 
-# Sunucuda (HISAR_ENV yerel değilse) https zorunlu: çerezler yalnızca TLS ile gider (3. tur Ö9)
+# Sunucuda https zorunlu: çerezler yalnızca TLS ile gider (3. tur Ö9)
 SECURE_IN_PRODUCTION = ("SESSION_COOKIE_SECURE", "GRAFANA_COOKIE_SECURE")
+# TLS'siz ortamlar: yerel geliştirme ve VLAN'da deneme (docs/08). Diğer her değer (staging, prod) sıkı denetlenir
+RELAXED_ENVS = ("local", "test")
+ORIGINS = ("PORTAL_ORIGIN", "API_ORIGIN", "OPS_ORIGIN", "KC_HOSTNAME")
+DEV_ONLY = ("MCP_DEV_HOSTS", "SSO_DEV_HOSTS", "SSO_DEV_DOMAINS")
 
 
 def production_problems(values: dict[str, str]) -> list[str]:
-    if values.get("HISAR_ENV", "local") == "local":
+    if values.get("HISAR_ENV", "local") in RELAXED_ENVS:
         return []
     on = lambda k: values.get(k, "").lower() == "true"          # noqa: E731
     problems = [k for k in SECURE_IN_PRODUCTION if not on(k)]
+    # TLS Traefik'te (ADR-035): dış adresler https, üretim statik ayarı, Keycloak üretim kipi
+    problems += [f"{k}=https://…" for k in ORIGINS if not values.get(k, "").startswith("https://")]
+    if values.get("TRAEFIK_STATIC") != "traefik.prod.yml" or values.get("TRAEFIK_ENTRYPOINT") != "websecure":
+        problems.append("TRAEFIK_STATIC=traefik.prod.yml ve TRAEFIK_ENTRYPOINT=websecure (make traefik-config)")
+    if values.get("KC_COMMAND") != "start":
+        problems.append("KC_COMMAND=start")
+    if not values.get("ACME_EMAIL"):
+        problems.append("ACME_EMAIL")
+    # Geliştirme servisleri ve kaçış yolları kapalı: mailpit / mcp-demo, DNS kanıtsız SSO, http MCP
+    if "dev" in values.get("COMPOSE_PROFILES", "").split(","):
+        problems.append("COMPOSE_PROFILES içinde dev olmamalı")
+    problems += [f"{k} boş olmalı" for k in DEV_ONLY if values.get(k)]
+    # Yedek müşteri verisi taşır: şifresiz yedek sunucuda yok (KVKK, docs/08 › Yedekleme)
+    if not values.get("BACKUP_PASSPHRASE"):
+        problems.append("BACKUP_PASSPHRASE")
     # E-posta (davet, onay, alarm) bağlantı ve kişisel veri taşır: sunucuda TLS (1. tur Ö10)
     if not (on("SMTP_STARTTLS") or on("SMTP_SSL")):
         problems.append("SMTP_STARTTLS ya da SMTP_SSL")

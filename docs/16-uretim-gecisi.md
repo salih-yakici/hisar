@@ -1,0 +1,97 @@
+# Üretime geçiş — uygulama sunucusu internete açılır (ADR-035)
+
+Topoloji, port matrisi ve ağ ekibinden istenecekler: `docs/08-dagitim.md › Üretim ağ topolojisi`.
+Her adım betik ya da tek komut; `.env`'i elle düzenlemek gerekmez.
+
+| | |
+|---|---|
+| Uygulama sunucusu | 172.16.225.10 — `~/hisar` |
+| GPU sunucusu | 172.16.225.20 — `~/hisar` |
+| Alanlar | `hisarportal` · `hisarapi` · `hisargiris` · `hisarops` (`.bulutpark.com`) |
+| Sertifika | Let's Encrypt HTTP-01, önce staging |
+
+## Önkoşullar (geçmeden önce hepsi ✓)
+
+- [ ] DNS: dört ad WAF/LB'nin genel IP'sine çözülüyor — `dig +short hisarportal.bulutpark.com`
+- [ ] WAF/LB → `172.16.225.10:80` ve `:443`; 80'de `/.well-known/acme-challenge/` Traefik'e geçiyor
+- [ ] WAF modu (L7 `headers` / L4 `proxy`) ve WAF'ın iç IP'leri ağ ekibinden alındı
+- [ ] Kurum SMTP sunucusu: adres, port (587/465), kullanıcı, parola, gönderen adresi
+- [ ] Alarm e-postalarının gideceği adres
+- [ ] Yedek alındı: `cd ~/hisar/infra && make backup`
+
+## Adım 1 — Geçiş betiği (uygulama sunucusu)
+
+```bash
+bash ~/hisar/infra/host/uretim-gecis.sh 2>&1 | tee ~/hisar-uretim.log
+```
+
+Sorulanlar: Let's Encrypt e-postası, WAF IP'leri ve modu, SMTP bilgileri, alarm adresi. Betik sırasıyla:
+son sürümü çeker → `.env` yedeği + üretim ayarları → `env_secrets.py check` (eksik varsa durur, adını yazar)
+→ `make traefik-config` → çekirdek, uygulama, izleme → `kc-portal`, `kc-smtp`, `models-sync` →
+`make host-firewall` → kontroller.
+
+`BACKUP_PASSPHRASE` yoksa üretilir: **parola yöneticisine kaydet** (yedekler onsuz açılmaz):
+`grep ^BACKUP_PASSPHRASE= ~/hisar/infra/.env`
+
+**Geçti:** kontrollerde 301 → https, portal 200, HSTS satırı, API 401, giriş sayfası 200, yönetim 403,
+master 403, konsol 200; sertifika yayımcısı `(STAGING)` içerir; sağlıksız konteyner yok.
+
+## Adım 2 — Dışarıdan kontrol (sunucu dışı bir ağdan, ör. telefon)
+
+- `https://hisarportal.bulutpark.com` açılıyor (staging sertifikası: tarayıcı uyarır — beklenen)
+- `http://…` → `https://…`'e gidiyor
+- Girişte `hisargiris.bulutpark.com` sayfası geliyor
+
+## Adım 3 — Gerçek sertifika (Let's Encrypt production)
+
+```bash
+cd ~/hisar/infra && sed -i 's/^ACME_CA=.*/ACME_CA=production/' .env && make traefik-config && make traefik-acme-reset
+```
+
+Bir dakika sonra: `echo | openssl s_client -connect 172.16.225.10:443 -servername hisarportal.bulutpark.com 2>/dev/null | openssl x509 -noout -issuer -dates`
+→ yayımcıda `Let's Encrypt` (STAGING yok). Tarayıcı uyarısı kalkar.
+
+## Adım 4 — GPU sunucusu: loglar + güvenlik duvarı
+
+```bash
+cd ~/hisar && git pull && cd infra && sed -i -e 's#^LOKI_PUSH_URL=.*#LOKI_PUSH_URL=http://172.16.225.10:3100/loki/api/v1/push#' -e '/^APP_HOST_IP=/d' .env.gpu && echo 'APP_HOST_IP=172.16.225.10' >> .env.gpu && make gpu-up && make gpu-firewall
+```
+
+**Geçti:** uygulama sunucusunda `make gpu-check` dört model `SAĞLIKLI`; Grafana › Explore › Loki
+`{host="gpu-1"}` log getiriyor; VLAN'daki başka bir makineden `nc -vz -w 3 172.16.225.20 8001` zaman aşımı.
+
+## Adım 5 — Operatör hesabı ve ilk giriş
+
+```bash
+cd ~/hisar/infra && make kc-operator email=<operatörün e-postası>
+```
+
+Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.com` → parola + doğrulama uygulaması (TOTP) kurulumu.
+
+## Durum ve kurallar
+
+```bash
+cd ~/hisar/infra && make firewall-status
+```
+
+Sayaçlar (`pkts`) DROP satırlarında artıyorsa izin verilmeyen bir kaynaktan erişim deneniyor.
+
+## Geri dönüş
+
+`.env.yedek-<tarih>` dosyası betiğin başında alınır:
+
+```bash
+cd ~/hisar/infra && cp .env.yedek-<tarih> .env && make up && make up-app && make up-mon && make kc-portal
+```
+
+Güvenlik duvarını kaldırmak: `sudo bash host/docker-firewall.sh remove`.
+
+## Sorun giderme
+
+| Belirti | Bakılacak |
+|---|---|
+| Sertifika alınamıyor | `docker compose logs traefik \| grep -i acme` — DNS WAF'a mı çözülüyor, WAF 80'de challenge yolunu geçiriyor mu |
+| Herkes aynı IP'den görünüyor, hız sınırı herkesi kesiyor | `TRUSTED_PROXY_IPS` / `TRUSTED_PROXY_MODE` WAF'la uyumlu mu (`make traefik-config` sonrası `make up-app`) |
+| Girişte "Invalid redirect uri" | `make kc-portal` çalıştı mı; `PORTAL_ORIGIN` / `OPS_ORIGIN` https ve doğru ad mı |
+| `make up` "ayarlanmalı: …" ile duruyor | Yazılan anahtar eksik; betiği yeniden çalıştır |
+| GPU logları yok | `.env.gpu` `LOKI_PUSH_URL`; uygulama sunucusunda `make firewall-status` 3100 satırı |

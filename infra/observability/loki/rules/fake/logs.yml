@@ -13,11 +13,22 @@ groups:
           description: 'Grafana › Explore › Loki: {service="{{ $labels.service }}", level="error"}'
 
       - alert: LoginFailureSpike
-        expr: sum(count_over_time({service="keycloak"} |= "type=\"LOGIN_ERROR\"" [5m])) > 20
+        # Ters tırnak (ham dize): satır ham JSON, mesajdaki tırnaklar \" olarak durur. "…\"…" yazımı bu ters
+        # bölüyü kaçış sayar ve hiç eşleşmez (ADR-035 incelemesinde bulundu: kural o güne dek hiç tetiklenmemişti)
+        expr: sum(count_over_time({service="keycloak"} |= `type=\"LOGIN_ERROR\"` [5m])) > 20
         labels: {severity: warning, service: keycloak}
         annotations:
           summary: "5 dakikada {{ $value }} başarısız giriş"
           description: "Parola deneme saldırısı olabilir. ipAddress alanına göre grupla; portal giriş hız sınırı (docs/11) çalışıyor mu?"
+
+      # ADR-035: operatör konsolu VPN'siz internete açık. Hesap başına 5 hatada Keycloak kilitler (hisar-ops
+      # realm'i); bu alarm hesaplara ya da IP'lere yayılan denemeyi yakalar. Eşik düşük: operatör az, hata nadir.
+      - alert: OperatorLoginFailure
+        expr: sum(count_over_time({service="keycloak"} |= `realmName=\"hisar-ops\"` |~ `type=\\"(LOGIN_ERROR|CODE_TO_TOKEN_ERROR)\\"` [10m])) >= 3
+        labels: {severity: critical, service: keycloak}
+        annotations:
+          summary: "Operatör realm'inde 10 dakikada {{ $value }} başarısız giriş"
+          description: 'Konsol internete açık (ADR-035). Grafana › Explore › Loki: {service="keycloak"} |= "hisar-ops" |= "ERROR" — ipAddress ve username alanlarına bak; gerekirse OPS_ALLOWED_IPS ile daralt.'
 
       # 3. tur Ö5: geçersiz anahtar denemesi (anahtar tahmini, sızmış eski anahtarla deneme). Tek tük 401 normal;
       # bunlar ErrorLogBurst'e girmez (Alloy warn'a indirir).
