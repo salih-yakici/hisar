@@ -54,6 +54,9 @@ class FakeOpsDirectory:
                  "monthly_budget": billing.get(tid, Billing()).monthly_budget}
                 for tid, users in self._w.users.items()]
 
+    async def assistant_health(self, since):
+        return getattr(self._w, "ops_health_rows", [])
+
     async def set_billing(self, tenant_id, billing, actor):
         self._w.billing = {**getattr(self._w, "billing", {}), tenant_id: billing}
         self._w.audit.append((tenant_id, "tenant.billing_changed", None, {"by": actor}))
@@ -120,8 +123,12 @@ async def client(parts, monkeypatch):
                                 FakeUsageSource(), teams=teams, keys=keys)
     pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
     app.state.test_pricing = pricing
+    from portal_api.domain.assistant_health import HealthThresholds
+    from portal_api.services.assistant_health_service import AssistantHealthService
+    from portal_api.services.ops_health_service import OpsHealthService
+    health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
-                                     deps.get_pricing: lambda: pricing})
+                                     deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health})
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
@@ -287,3 +294,31 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
     ]:
         r = await client.put(f"/ops/prices/{model}", json=payload, headers=CSRF)
         assert r.status_code == code, (model, payload, r.text)
+
+
+async def test_assistant_health_across_tenants_flags_and_tenant_report(client, parts):
+    """ADR-032: eşik aşanlar önce; az koşuda işaret yok; kurum ayrıntısı kurum yöneticisinin raporuyla aynı."""
+    world, _, idp, _ = parts
+    acme = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    beta = world.add_tenant("beta", status=TenantStatus.ACTIVE)
+
+    def row(t, slug, runs, our, nf, p95):
+        return {"tenant_id": t.id, "assistant_slug": slug, "assistant_name": slug.upper(), "runs": runs,
+                "answered": runs - our - nf, "not_found": nf, "errors": our, "our_errors": our, "avg_ms": 2000,
+                "p95_ms": p95, "avg_context_tokens": 3000}
+    world.ops_health_rows = [row(acme, "sakin", 200, 1, 10, 5000), row(beta, "yavas", 50, 0, 0, 45_000),
+                             row(acme, "bozuk", 100, 20, 0, 9000), row(beta, "az", 3, 3, 0, 90_000)]
+    assert (await client.get("/ops/assistant-health")).status_code == 401
+    await _login(client, idp, _operator())
+    body = (await client.get("/ops/assistant-health", params={"days": 7})).json()
+    order = [(r["tenant_slug"], r["assistant_slug"], r["flags"]) for r in body["rows"]]
+    assert order[0] == ("acme", "bozuk", ["errors"]) and order[1] == ("beta", "yavas", ["slow"])
+    assert ("beta", "az", []) in order and body["thresholds"]["min_runs"] == 20          # 3 koşu: işaret yok
+    assert (await client.get("/ops/assistant-health", params={"days": 3})).status_code == 422
+
+    world.run_stats = {acme.id: {"per_assistant": [
+        {"assistant_slug": "bozuk", "runs": 100, "answered": 80, "not_found": 0, "errors": 20, "avg_ms": 2000,
+         "p95_ms": 9000, "avg_context_tokens": 3000, "windowed": 2}]}}
+    report = (await client.get("/ops/tenants/acme/assistant-health")).json()
+    assert report["assistants"][0]["errors"] == 20 and report["assistants"][0]["windowed"] == 2
+    assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404

@@ -1,6 +1,178 @@
 {
   "components": {
     "schemas": {
+      "AssistantHealthOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "avg_context_tokens": {
+            "title": "Avg Context Tokens",
+            "type": "integer"
+          },
+          "avg_ms": {
+            "title": "Avg Ms",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "errors_by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Errors By Category",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "windowed": {
+            "title": "Windowed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "runs",
+          "answered",
+          "not_found",
+          "errors",
+          "avg_ms",
+          "p95_ms",
+          "avg_context_tokens",
+          "windowed",
+          "errors_by_category"
+        ],
+        "title": "AssistantHealthOut",
+        "type": "object"
+      },
+      "AssistantHealthReportOut": {
+        "properties": {
+          "assistants": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantHealthOut"
+            },
+            "title": "Assistants",
+            "type": "array"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionHealthOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "guard_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/GuardBlocksOut"
+            },
+            "title": "Guard Blocks",
+            "type": "array"
+          },
+          "recent_errors": {
+            "items": {
+              "$ref": "#/components/schemas/RecentErrorOut"
+            },
+            "title": "Recent Errors",
+            "type": "array"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "retention_days",
+          "assistants",
+          "guard_blocks",
+          "connections",
+          "recent_errors"
+        ],
+        "title": "AssistantHealthReportOut",
+        "type": "object"
+      },
+      "ConnectionHealthOut": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Failures By Reason",
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection",
+          "calls",
+          "failed",
+          "failures_by_reason"
+        ],
+        "title": "ConnectionHealthOut",
+        "type": "object"
+      },
+      "GuardBlocksOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "count"
+        ],
+        "title": "GuardBlocksOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -87,6 +259,102 @@
         "title": "NamedUsageOut",
         "type": "object"
       },
+      "OpsAssistantHealthListOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OpsAssistantHealthOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/OpsHealthThresholdsOut"
+          }
+        },
+        "required": [
+          "days",
+          "thresholds",
+          "rows"
+        ],
+        "title": "OpsAssistantHealthListOut",
+        "type": "object"
+      },
+      "OpsAssistantHealthOut": {
+        "properties": {
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "assistant_slug": {
+            "title": "Assistant Slug",
+            "type": "string"
+          },
+          "avg_context_tokens": {
+            "title": "Avg Context Tokens",
+            "type": "integer"
+          },
+          "avg_ms": {
+            "title": "Avg Ms",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "our_errors": {
+            "title": "Our Errors",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "title": "Tenant Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_slug",
+          "tenant_name",
+          "assistant_slug",
+          "assistant_name",
+          "runs",
+          "not_found",
+          "errors",
+          "our_errors",
+          "avg_ms",
+          "p95_ms",
+          "avg_context_tokens",
+          "flags"
+        ],
+        "title": "OpsAssistantHealthOut",
+        "type": "object"
+      },
       "OpsBillingIn": {
         "properties": {
           "monthly_budget": {
@@ -113,6 +381,34 @@
           "price_factor"
         ],
         "title": "OpsBillingIn",
+        "type": "object"
+      },
+      "OpsHealthThresholdsOut": {
+        "properties": {
+          "error_rate": {
+            "title": "Error Rate",
+            "type": "number"
+          },
+          "min_runs": {
+            "title": "Min Runs",
+            "type": "integer"
+          },
+          "not_found_rate": {
+            "title": "Not Found Rate",
+            "type": "number"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_runs",
+          "error_rate",
+          "p95_ms",
+          "not_found_rate"
+        ],
+        "title": "OpsHealthThresholdsOut",
         "type": "object"
       },
       "OpsMcpOut": {
@@ -556,6 +852,64 @@
         "title": "OpsToolOut",
         "type": "object"
       },
+      "RecentErrorOut": {
+        "properties": {
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "assistant_slug": {
+            "title": "Assistant Slug",
+            "type": "string"
+          },
+          "error_category": {
+            "title": "Error Category",
+            "type": "string"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "guard_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Rule"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "assistant_slug",
+          "assistant_name",
+          "error_code",
+          "error_category",
+          "guard_rule",
+          "request_id"
+        ],
+        "title": "RecentErrorOut",
+        "type": "object"
+      },
       "UsageDayOut": {
         "properties": {
           "by_model": {
@@ -875,6 +1229,47 @@
         "summary": "Reject"
       }
     },
+    "/ops/assistant-health": {
+      "get": {
+        "description": "Tüm kurumların asistanları: eşik aşanlar önce (bizim hatamız, yavaşlık, bulamadım). Yalnızca sayılar.",
+        "operationId": "assistant_health_ops_assistant_health_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsAssistantHealthListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Health"
+      }
+    },
     "/ops/mcp": {
       "get": {
         "operationId": "mcp_pending_ops_mcp_get",
@@ -1163,6 +1558,56 @@
           }
         },
         "summary": "Tenant"
+      }
+    },
+    "/ops/tenants/{slug}/assistant-health": {
+      "get": {
+        "description": "Kurumun asistan sağlığı: kurum yöneticisinin Analitik'te gördüğü raporun aynısı (içerik yok).",
+        "operationId": "tenant_assistant_health_ops_tenants__slug__assistant_health_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantHealthReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tenant Assistant Health"
       }
     },
     "/ops/tenants/{slug}/billing": {

@@ -211,3 +211,56 @@ tests:
             exp_annotations:
               summary: "vLLM KV cache 97% dolu"
               description: "İstekler kuyruğa düşmeye başlar. Uzun bağlamlı istekleri ve request_input_tokens kısıtını incele."
+
+  # --- AssistantErrorRateHigh: bizim hatamız 4/32 → alarm; koruma kuralı paydada ama hata sayılmaz, eval hariç
+  - interval: 1m
+    input_series:
+      - series: 'hisar_assistant_runs_total{outcome="answered", category="", channel="portal"}'
+        values: "0+18x30"
+      - series: 'hisar_assistant_runs_total{outcome="error", category="timeout", channel="portal"}'
+        values: "0+4x30"
+      - series: 'hisar_assistant_runs_total{outcome="error", category="guard", channel="api"}'
+        values: "0+10x30"
+      - series: 'hisar_assistant_runs_total{outcome="error", category="internal", channel="eval"}'
+        values: "0+50x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AssistantErrorRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asistan hata oranı 12.5%"
+              description: "Son 10 dakikada asistan koşularının %5'inden fazlası bizim tarafımızdaki bir hatayla bitti (model, zaman aşımı, iç hata, arama). Hangi kurum ve asistan: operatör konsolu › Asistan sağlığı."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- AssistantErrorRateHigh: düşük trafik (dakikada 1 koşu) → alarm yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_assistant_runs_total{outcome="error", category="internal", channel="portal"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AssistantErrorRateHigh
+        exp_alerts: []
+
+  # --- AssistantLatencyHigh: koşuların çoğu 45–60 sn → alarm
+  - interval: 1m
+    input_series:
+      - series: 'hisar_assistant_run_seconds_bucket{channel="portal", le="30"}'
+        values: "0+1x30"
+      - series: 'hisar_assistant_run_seconds_bucket{channel="portal", le="60"}'
+        values: "0+10x30"
+      - series: 'hisar_assistant_run_seconds_bucket{channel="portal", le="+Inf"}'
+        values: "0+10x30"
+      - series: 'hisar_assistant_run_seconds_count{channel="portal"}'
+        values: "0+10x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AssistantLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asistan p95 süresi 58.33s"
+              description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+

@@ -23,12 +23,15 @@ from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimi
 from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.config import get_ops_settings
 from portal_api.dependencies import smtp_security, usage_model_label
+from portal_api.domain.assistant_health import HealthThresholds
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgModelPriceLog, PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
+from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.ops_health_service import OpsHealthService
 from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
@@ -103,6 +106,15 @@ def get_ops_console(request: Request) -> OpsConsoleService:
         LiteLLMUsage(state.http, s.litellm_base_url, s.litellm_master_key or ""),
         usage_model_label(models), teams=litellm, keys=litellm,
     )
+
+
+def get_ops_health(request: Request) -> OpsHealthService:
+    s, state = get_ops_settings(), request.app.state
+    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults)
+    return OpsHealthService(PgOpsDirectory(state.ops_engine),
+                            AssistantHealthService(scope, s.assistant_run_retention_days),
+                            HealthThresholds(s.ops_health_min_runs, s.ops_health_error_rate, s.ops_health_p95_ms,
+                                             s.ops_health_not_found_rate))
 
 
 def get_pricing(request: Request) -> PricingService:

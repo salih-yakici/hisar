@@ -129,6 +129,11 @@ class OpsSettings(PortalSettings):
     ops_link_prometheus: str = "http://localhost:9090"
     ops_link_alertmanager: str = "http://localhost:9093"
     ops_link_mailpit: str = "http://localhost:8025"
+    # Asistan sağlığı eşikleri (ADR-032): konsolda işaretlenir; Prometheus alarmı kurumdan bağımsız (services.yml)
+    ops_health_min_runs: int = 20                 # bundan az koşuda oranlar işaretlenmez (gürültü)
+    ops_health_error_rate: float = 0.05           # bizim tarafımızdaki hata (model, zaman aşımı, iç, arama)
+    ops_health_p95_ms: int = 30_000
+    ops_health_not_found_rate: float = 0.40       # doküman eksiği işareti (kurumla konuşulacak konu)
 
     @property
     def ops_callback_url(self) -> str:

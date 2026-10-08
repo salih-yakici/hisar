@@ -2,7 +2,11 @@ import { createFileRoute } from "@tanstack/react-router"
 import { BotIcon, FileTextIcon, SendIcon, UsersIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { AssistantHealthPanel } from "@/components/shared/assistant-health"
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { TenantDetail } from "@/features/ops/components/tenant-detail"
+import { useTenantAssistantHealth } from "@/features/ops/hooks"
 import type { OpsTenantDetail } from "@/features/ops/types"
 import { StatCard } from "@/features/usage/components/stat-card"
 import { UsageBreakdown } from "@/features/usage/components/usage-breakdown"
@@ -14,7 +18,25 @@ export const Route = createFileRoute("/yonetim/kurumlar/$slug")({ component: Ten
 
 function TenantPage() {
   const { slug } = Route.useParams()
-  return <TenantDetail slug={slug} usage={(d) => <TenantUsage detail={d} />} />
+  return (
+    <TenantDetail
+      slug={slug}
+      usage={(d) => (
+        <>
+          <TenantUsage detail={d} />
+          <TenantAssistantHealth slug={slug} />
+        </>
+      )}
+    />
+  )
+}
+
+/** Kurumun asistan sağlığı (ADR-032): kurum yöneticisinin Analitik'te gördüğü raporun aynısı, son 7 gün. */
+function TenantAssistantHealth({ slug }: { slug: string }) {
+  const health = useTenantAssistantHealth(slug, 7)
+  if (health.isPending) return <LoadingSkeleton rows={3} />
+  if (health.isError) return <ErrorState error={health.error} onRetry={() => void health.refetch()} />
+  return <AssistantHealthPanel report={health.data} />
 }
 
 /** Kurumun sayıları ve son 30 günü — müşterinin kendi Analitik ekranıyla aynı bileşenler. */

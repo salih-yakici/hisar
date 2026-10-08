@@ -66,3 +66,50 @@ class HealthReport:
 
 def name_of(slug: str, names: dict[str, str]) -> str:
     return names.get(slug) or BUILTIN_NAMES.get(slug) or slug
+
+
+# --- operatör: kurumlar arası (ADR-032) -------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class HealthThresholds:
+    min_runs: int = 20
+    error_rate: float = 0.05
+    p95_ms: int = 30_000
+    not_found_rate: float = 0.40
+
+
+@dataclass(frozen=True)
+class OpsAssistantHealth:
+    tenant_slug: str
+    tenant_name: str
+    assistant_slug: str
+    assistant_name: str
+    runs: int
+    not_found: int
+    errors: int
+    our_errors: int                   # bizim tarafımızdaki hata: model, zaman aşımı, iç, arama
+    avg_ms: int
+    p95_ms: int
+    avg_context_tokens: int
+    flags: tuple[str, ...]            # errors | slow | not_found
+
+
+def flags_of(runs: int, our_errors: int, not_found: int, p95_ms: int, t: HealthThresholds) -> tuple[str, ...]:
+    """Az koşuda oran gürültüdür: min_runs altında işaret yok. Sıra önem sırası (sıralamada kullanılır)."""
+    if runs < t.min_runs:
+        return ()
+    flags = []
+    if our_errors / runs > t.error_rate:
+        flags.append("errors")
+    if p95_ms > t.p95_ms:
+        flags.append("slow")
+    if not_found / runs > t.not_found_rate:
+        flags.append("not_found")
+    return tuple(flags)
+
+
+_SEVERITY = {"errors": 3, "slow": 2, "not_found": 1}
+
+
+def ops_sort_key(row: OpsAssistantHealth) -> tuple:
+    return (-sum(_SEVERITY[f] for f in row.flags), -row.runs)

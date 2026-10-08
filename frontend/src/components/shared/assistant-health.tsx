@@ -5,8 +5,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { guardRuleLabel } from "@/lib/errors"
 import { formatDateTime, numberFormat } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
-import { formatCompact } from "../metrics"
-import type { AssistantHealth, AssistantHealthReport, RecentError } from "../types"
+import type { components } from "@/lib/api-types.gen"
+import { formatCompact } from "@/lib/format"
+
+type AssistantHealthReport = components["schemas"]["AssistantHealthReportOut"]
+type AssistantHealth = components["schemas"]["AssistantHealthOut"]
+type RecentError = components["schemas"]["RecentErrorOut"]
 
 /** Hata kategorisi (ADR-031): müşterinin ne yapacağını söyleyen ad; "internal" bizim hatamız (referans kodu). */
 const CATEGORIES: Record<string, string> = {
@@ -145,7 +149,7 @@ function Categories({ row }: { row: AssistantHealth }) {
 function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
   const { t } = useTranslation()
   return (
-    <div className="hidden rounded-xl border bg-card shadow-xs md:block">
+    <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-xs md:block">
       <Table>
         <TableHeader>
           <TableRow>

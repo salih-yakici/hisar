@@ -22,6 +22,7 @@ import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
 import { Route as YonetimAraclarRouteImport } from './routes/yonetim/araclar'
+import { Route as YonetimAsistanSagligiRouteImport } from './routes/yonetim/asistan-sagligi'
 import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
 import { Route as YonetimFiyatlarRouteImport } from './routes/yonetim/fiyatlar'
 import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
@@ -99,6 +100,11 @@ const YonetimAraclarRoute = YonetimAraclarRouteImport.update({
   path: '/araclar',
   getParentRoute: () => YonetimRoute,
 } as any)
+const YonetimAsistanSagligiRoute = YonetimAsistanSagligiRouteImport.update({
+  id: '/asistan-sagligi',
+  path: '/asistan-sagligi',
+  getParentRoute: () => YonetimRoute,
+} as any)
 const YonetimBasvurularRoute = YonetimBasvurularRouteImport.update({
   id: '/basvurular',
   path: '/basvurular',
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
+  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
+  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
+  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
@@ -255,6 +264,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/playground'
     | '/yonetim/araclar'
+    | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/playground'
     | '/yonetim/araclar'
+    | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/_app/mcp'
     | '/_app/playground'
     | '/yonetim/araclar'
+    | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
@@ -421,6 +433,13 @@ declare module '@tanstack/react-router' {
       path: '/araclar'
       fullPath: '/yonetim/araclar'
       preLoaderRoute: typeof YonetimAraclarRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/asistan-sagligi': {
+      id: '/yonetim/asistan-sagligi'
+      path: '/asistan-sagligi'
+      fullPath: '/yonetim/asistan-sagligi'
+      preLoaderRoute: typeof YonetimAsistanSagligiRouteImport
       parentRoute: typeof YonetimRoute
     }
     '/yonetim/basvurular': {
@@ -546,6 +565,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface YonetimRouteChildren {
   YonetimAraclarRoute: typeof YonetimAraclarRoute
+  YonetimAsistanSagligiRoute: typeof YonetimAsistanSagligiRoute
   YonetimBasvurularRoute: typeof YonetimBasvurularRoute
   YonetimFiyatlarRoute: typeof YonetimFiyatlarRoute
   YonetimMcpRoute: typeof YonetimMcpRoute
@@ -556,6 +576,7 @@ interface YonetimRouteChildren {
 
 const YonetimRouteChildren: YonetimRouteChildren = {
   YonetimAraclarRoute: YonetimAraclarRoute,
+  YonetimAsistanSagligiRoute: YonetimAsistanSagligiRoute,
   YonetimBasvurularRoute: YonetimBasvurularRoute,
   YonetimFiyatlarRoute: YonetimFiyatlarRoute,
   YonetimMcpRoute: YonetimMcpRoute,

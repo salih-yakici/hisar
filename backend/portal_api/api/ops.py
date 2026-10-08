@@ -11,9 +11,13 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from hisar_core.errors import AppError
 from hisar_core.models import catalog
 from portal_api.api.schemas import (
+    AssistantHealthReportOut,
     LogoutOut,
     NamedUsageOut,
+    OpsAssistantHealthListOut,
+    OpsAssistantHealthOut,
     OpsBillingIn,
+    OpsHealthThresholdsOut,
     OpsMcpOut,
     OpsMcpReviewIn,
     OpsMeOut,
@@ -29,15 +33,16 @@ from portal_api.api.schemas import (
     UsageDayOut,
 )
 from portal_api.api.security import client_ip
-from portal_api.api.usage import metrics_out
+from portal_api.api.usage import health_report_out, metrics_out
 from portal_api.config import get_ops_settings
 from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
 from portal_api.domain.pricing import ModelPrice, PriceChange
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console, get_pricing
+from portal_api.ops_dependencies import get_ops_auth_service, get_ops_console, get_ops_health, get_pricing
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
+from portal_api.services.ops_health_service import PERIODS, OpsHealthService
 from portal_api.services.pricing_service import PricingService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
@@ -214,3 +219,24 @@ async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(curr
                     svc: PricingService = Depends(get_pricing)):
     """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
     return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, _actor(op)))
+
+
+# --- asistan sağlığı (ADR-032) ----------------------------------------------------------------------------
+
+@router.get("/assistant-health", response_model=OpsAssistantHealthListOut)
+async def assistant_health(days: int = 1, _: SessionData = Depends(current_operator),
+                           svc: OpsHealthService = Depends(get_ops_health)):
+    """Tüm kurumların asistanları: eşik aşanlar önce (bizim hatamız, yavaşlık, bulamadım). Yalnızca sayılar."""
+    rows = await svc.overview(days)
+    return OpsAssistantHealthListOut(days=days, thresholds=OpsHealthThresholdsOut(**svc.thresholds.__dict__),
+                                     rows=[OpsAssistantHealthOut(**{**r.__dict__, "flags": list(r.flags)})
+                                           for r in rows])
+
+
+@router.get("/tenants/{slug}/assistant-health", response_model=AssistantHealthReportOut)
+async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Depends(current_operator),
+                                  svc: OpsHealthService = Depends(get_ops_health)):
+    """Kurumun asistan sağlığı: kurum yöneticisinin Analitik'te gördüğü raporun aynısı (içerik yok)."""
+    if days not in PERIODS:
+        raise AppError("validation_error", 422, f"days {PERIODS} olmalı")
+    return health_report_out(await svc.tenant_report(slug, days, date.today()))

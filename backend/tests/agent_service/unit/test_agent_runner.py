@@ -624,3 +624,17 @@ async def test_question_too_long_for_model_is_rejected_before_model(monkeypatch)
     with pytest.raises(AppError) as e:
         await r.handle(CALLER, body(messages=[{"role": "user", "content": "x" * 4000}]))
     assert e.value.code == "context_too_long" and model.calls == []
+
+
+async def test_run_metrics_have_no_tenant_labels(monkeypatch):
+    """ADR-032 alarm metriği: sonuç/kategori/kanal; kurum ve asistan etiketi yok (kardinalite)."""
+    from prometheus_client import REGISTRY
+
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    labels = {"outcome": "answered", "category": "", "channel": "api"}
+    before = REGISTRY.get_sample_value("hisar_assistant_runs_total", labels) or 0
+    await runner(ScriptedModel(answer("On dört [1]."))).handle(CALLER, body())
+    assert REGISTRY.get_sample_value("hisar_assistant_runs_total", labels) == before + 1
+    names = {s.name for m in REGISTRY.collect() if m.name.startswith("hisar_assistant") for s in m.samples}
+    keys = {k for m in REGISTRY.collect() if m.name.startswith("hisar_assistant") for s in m.samples for k in s.labels}
+    assert names and not keys & {"tenant", "tenant_id", "assistant", "assistant_slug"}

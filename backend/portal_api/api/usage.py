@@ -51,7 +51,11 @@ async def assistant_health(start: date | None = None, end: date | None = None,
                            principal: Principal = Depends(current_principal),
                            svc: AssistantHealthService = Depends(get_assistant_health_service)):
     """Asistan sağlığı (ADR-031): içeriksiz koşu özetlerinden; owner/admin."""
-    r = await svc.report(principal, start, end, date.today())
+    return health_report_out(await svc.report(principal, start, end, date.today()))
+
+
+def health_report_out(r) -> AssistantHealthReportOut:
+    """Kurum yöneticisinin ve operatör konsolunun gördüğü aynı rapor (ADR-031/032)."""
     return AssistantHealthReportOut(
         start=r.start, end=r.end, retention_days=r.retention_days,
         assistants=[AssistantHealthOut(**a.__dict__) for a in r.assistants],

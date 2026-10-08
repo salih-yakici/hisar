@@ -52,6 +52,7 @@ from agent_service.ports import (
     TenantLimits,
 )
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
+from hisar_core import metrics
 from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -168,7 +169,7 @@ class AgentRunner:
     async def _record(self, caller: CallerKey, assistant: AssistantDefinition, channel: str, started: float,
                       result: AgentResult | None, exc: BaseException | None) -> None:
         """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
-        if self._run_log is None or assistant.slug == DRAFT_SLUG:
+        if assistant.slug == DRAFT_SLUG:
             return
         steps = result.steps if result is not None else []
         code = category = rule = None
@@ -184,6 +185,10 @@ class AgentRunner:
             rid if rid and re.fullmatch(r"[0-9a-f]{32}", rid) else None,
             int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
             result.context_tokens if result else 0, result.history_dropped if result else 0)
+        metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,
+                                      record.duration_ms / 1000)
+        if self._run_log is None:
+            return
         try:
             await self._run_log.record(caller.tenant_id, record)
         except Exception as err:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez

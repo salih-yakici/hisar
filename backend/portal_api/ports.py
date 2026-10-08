@@ -559,6 +559,10 @@ class OpsDirectory(Protocol):
         """set_tenant_billing() (göç 0018): yalnızca hisar_ops; denetim kaydı aynı işlemde."""
         ...
 
+    async def assistant_health(self, since: datetime) -> list[dict]:
+        """assistant_ops_health() (göç 0023): kurum + asistan başına yalnızca sayılar (ADR-032)."""
+        ...
+
 
 class ModelPriceLog(Protocol):
     """model_prices (göç 0019): liste fiyatı geçmişi, yalnızca eklenir; hisar_ops okur/yazar."""

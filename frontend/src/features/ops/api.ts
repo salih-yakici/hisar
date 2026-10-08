@@ -2,12 +2,14 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type {
+  OpsAssistantHealthList,
   OpsMcp,
   OpsMe,
   OpsModelPrice,
   OpsPriceChange,
   OpsPrices,
   OpsTenant,
+  OpsTenantAssistantHealth,
   OpsTenantDetail,
   OpsTool,
   TenantStatus,
@@ -22,6 +24,8 @@ export const opsKeys = {
   mcp: ["ops", "mcp"] as const,
   tools: ["ops", "tools"] as const,
   prices: ["ops", "prices"] as const,
+  health: (days: number) => ["ops", "assistant-health", days] as const,
+  tenantHealth: (slug: string, days: number) => ["ops", "tenant", slug, "assistant-health", days] as const,
   priceHistory: (model: string) => ["ops", "prices", model, "history"] as const,
 }
 
@@ -113,3 +117,21 @@ export const setPrice = ({
   model: string
   body: { price_in: number; price_out: number; reason: string }
 }) => api.put<OpsModelPrice>(`/ops/prices/${encodeURIComponent(model)}`, body)
+
+/** Asistan sağlığı (ADR-032): tüm kurumlar, eşik aşanlar önce; yalnızca sayılar. */
+export const assistantHealthQueryOptions = (days: number) =>
+  queryOptions({
+    queryKey: opsKeys.health(days),
+    queryFn: ({ signal }) => api.get<OpsAssistantHealthList>(`/ops/assistant-health?days=${days}`, { signal }),
+    staleTime: 60_000,
+  })
+
+export const tenantAssistantHealthQueryOptions = (slug: string, days: number) =>
+  queryOptions({
+    queryKey: opsKeys.tenantHealth(slug, days),
+    queryFn: ({ signal }) =>
+      api.get<OpsTenantAssistantHealth>(`/ops/tenants/${encodeURIComponent(slug)}/assistant-health?days=${days}`, {
+        signal,
+      }),
+    staleTime: 60_000,
+  })

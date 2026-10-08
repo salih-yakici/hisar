@@ -38,3 +38,32 @@ groups:
           summary: "{{ $labels.service }} p95 gecikme {{ $value | humanizeDuration }}"
           description: "Model çağrısı dışındaki isteklerin %5'i 1 saniyeden uzun sürüyor."
           runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # Asistan koşuları (ADR-032). Yalnızca BİZİM tarafımızdaki hatalar (model, zaman aşımı, iç hata, arama);
+      # kurumun kendi bütçesi/koruma kuralı/bağlam sınırı sayılmaz. Değerlendirme koşuları hariç. Metrikte kurum
+      # etiketi yok (kardinalite): hangi kurum ve asistan → operatör konsolu › Asistan sağlığı.
+      - alert: AssistantErrorRateHigh
+        expr: |
+          (
+            sum(rate(hisar_assistant_runs_total{outcome="error", category=~"internal|model|timeout|search", channel!="eval"}[10m]))
+            / sum(rate(hisar_assistant_runs_total{channel!="eval"}[10m]))
+          ) > 0.05
+          and sum(rate(hisar_assistant_runs_total{channel!="eval"}[10m])) > 0.02
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Asistan hata oranı {{ $value | humanizePercentage }}"
+          description: "Son 10 dakikada asistan koşularının %5'inden fazlası bizim tarafımızdaki bir hatayla bitti (model, zaman aşımı, iç hata, arama). Hangi kurum ve asistan: operatör konsolu › Asistan sağlığı."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      - alert: AssistantLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(hisar_assistant_run_seconds_bucket{channel!="eval"}[10m]))) > 30
+          and sum(rate(hisar_assistant_run_seconds_count{channel!="eval"}[10m])) > 0.02
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Asistan p95 süresi {{ $value | humanizeDuration }}"
+          description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+

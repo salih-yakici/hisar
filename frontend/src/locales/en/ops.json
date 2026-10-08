@@ -119,5 +119,22 @@
   "0 ile 1.000.000 arasında olmalı.": "Must be between 0 and 1,000,000.",
   "Gerekçe en az 3 karakter.": "Reason must be at least 3 characters.",
   "Gerekçe en fazla 300 karakter.": "Reason can be at most 300 characters.",
-  "Modellerin liste fiyatı. Kurumun ödediği = liste fiyatı × kurum indirimi (Kurumlar › kurum › Fiyat ve bütçe).": "List price of the models. An organization pays list price × its discount (Organizations › organization › Price and budget)."
+  "Modellerin liste fiyatı. Kurumun ödediği = liste fiyatı × kurum indirimi (Kurumlar › kurum › Fiyat ve bütçe).": "List price of the models. An organization pays list price × its discount (Organizations › organization › Price and budget).",
+  "Son 24 saat": "Last 24 hours",
+  "Son 7 gün": "Last 7 days",
+  "Son 30 gün": "Last 30 days",
+  "Bizim hatamız yüksek": "High errors on our side",
+  "Yavaş": "Slow",
+  "Çok bulamadım": "Many not-found",
+  "Bu dönemde hiçbir kurumda asistan çağrısı yok.": "No assistant calls in any organization in this period.",
+  "{{count}} asistan eşik aşıyor._one": "{{count}} assistant exceeds a threshold.",
+  "{{count}} asistan eşik aşıyor._other": "{{count}} assistants exceed a threshold.",
+  "Eşik aşan asistan yok.": "No assistant exceeds a threshold.",
+  "Eşikler: bizim hatamız %{{error}}, en yavaş %5 {{p95}}, bulamadım %{{nf}}; en az {{min}} çağrıda değerlendirilir.": "Thresholds: our errors {{error}}%, slowest 5% {{p95}}, not-found {{nf}}%; evaluated from {{min}} calls.",
+  "{{runs}} çağrı · hata {{err}} · p95 {{p95}} · bulamadım {{nf}}": "{{runs}} calls · errors {{err}} · p95 {{p95}} · not found {{nf}}",
+  "Kurum › asistan": "Organization › assistant",
+  "Bizim hatamız": "Our errors",
+  "Tüm hatalar": "All errors",
+  "Normal": "Normal",
+  "Tüm kurumların asistanları: hata, yavaşlık ve bulamadım oranı. Alarm gelince hangi kurum olduğu burada.": "Assistants across all organizations: error, latency and not-found rates. When an alert fires, this shows which organization."
 }

@@ -678,6 +678,34 @@ class OpsMcpReviewIn(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class OpsAssistantHealthOut(BaseModel):
+    tenant_slug: str
+    tenant_name: str
+    assistant_slug: str
+    assistant_name: str
+    runs: int
+    not_found: int
+    errors: int
+    our_errors: int                   # bizim tarafımızdaki hata (model, zaman aşımı, iç, arama)
+    avg_ms: int
+    p95_ms: int
+    avg_context_tokens: int
+    flags: list[str]                  # errors | slow | not_found
+
+
+class OpsHealthThresholdsOut(BaseModel):
+    min_runs: int
+    error_rate: float
+    p95_ms: int
+    not_found_rate: float
+
+
+class OpsAssistantHealthListOut(BaseModel):
+    days: int
+    thresholds: OpsHealthThresholdsOut
+    rows: list[OpsAssistantHealthOut]
+
+
 class OpsToolOut(BaseModel):
     key: str
     name: str

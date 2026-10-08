@@ -82,3 +82,28 @@ async def test_context_pressure_is_aggregated(app_engine, tenants):
     await log.record(acme, replace(_run(slug="baglam"), context_tokens=2000))
     (row,) = [p for p in (await _stats(app_engine, acme))[0] if p["assistant_slug"] == "baglam"]
     assert (row["avg_context_tokens"], row["windowed"]) == (3000, 1)
+
+
+async def test_ops_health_counts_across_tenants_only_for_ops(app_engine, ops_engine, tenants):
+    """ADR-032: operatör kurumlar arası yalnızca sayıları görür; uygulama rolü çağıramaz; eval hariç."""
+    from datetime import UTC, datetime, timedelta
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    await log.record(acme, _run(slug="saglik", outcome="error", code="model_timeout", category="timeout"))
+    await log.record(acme, _run(slug="saglik"))
+    await log.record(acme, _run(slug="saglik", outcome="error", code="content_blocked", category="guard"))
+    await log.record(acme, _run(slug="saglik", channel="eval"))
+    await log.record(globex, _run(slug="saglik-globex"))
+    since = datetime.now(UTC) - timedelta(days=1)
+    async with ops_engine.connect() as conn:
+        rows = {(r.tenant_id, r.assistant_slug): r for r in
+                await conn.execute(text("SELECT * FROM assistant_ops_health(:s)"), {"s": since})}
+        cols = list((await conn.execute(text("SELECT * FROM assistant_ops_health(:s) LIMIT 0"), {"s": since})).keys())
+    row = rows[(acme, "saglik")]
+    assert (row.runs, row.errors, row.our_errors, row.answered) == (3, 2, 1, 1)               # eval sayılmaz
+    assert (globex, "saglik-globex") in rows
+    assert not {"request_id", "content", "user_id", "guard_rule"} & set(cols)
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with app_engine.connect() as conn:
+            await conn.execute(text("SELECT * FROM assistant_ops_health(now())"))

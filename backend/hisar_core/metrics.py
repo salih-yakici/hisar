@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import FastAPI, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest, start_http_server
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest, start_http_server
 
 METRICS_PATH = "/metrics"
 
@@ -22,6 +22,23 @@ REQUEST_DURATION = Histogram(
     ["service", "method", "route", "status"],
     buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
 )
+
+
+# Asistan koşuları (ADR-032): alarm için — kurum/asistan etiketi YOK (kardinalite); kimin olduğu operatör
+# konsolunda (assistant_ops_health). category: limit | guard | context | timeout | model | search | internal | "".
+ASSISTANT_RUNS = Counter(
+    "hisar_assistant_runs_total", "Asistan koşuları (sonuç ve hata kategorisine göre)",
+    ["outcome", "category", "channel"],
+)
+ASSISTANT_RUN_SECONDS = Histogram(
+    "hisar_assistant_run_seconds", "Asistan koşusunun uçtan uca süresi", ["channel"],
+    buckets=(1, 2.5, 5, 10, 20, 30, 45, 60, 120, 300),
+)
+
+
+def observe_assistant_run(outcome: str, category: str | None, channel: str, seconds: float) -> None:
+    ASSISTANT_RUNS.labels(outcome, category or "", channel).inc()
+    ASSISTANT_RUN_SECONDS.labels(channel).observe(seconds)
 
 
 def route_template(request: Request) -> str:

@@ -1,4 +1,5 @@
 import {
+  ActivityIcon,
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
@@ -34,6 +35,7 @@ export interface NavItem {
     | "/kullanicilar"
     | "/yonetim/basvurular"
     | "/yonetim/kurumlar"
+    | "/yonetim/asistan-sagligi"
     | "/yonetim/fiyatlar"
     | "/yonetim/mcp"
     | "/yonetim/araclar"
@@ -87,6 +89,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/yonetim/basvurular", label: k("Başvurular"), icon: InboxIcon },
       { to: "/yonetim/kurumlar", label: k("Kurumlar"), icon: Building2Icon },
+      { to: "/yonetim/asistan-sagligi", label: k("Asistan sağlığı"), icon: ActivityIcon },
       { to: "/yonetim/fiyatlar", label: k("Fiyatlar"), icon: TagIcon },
       { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
       { to: "/yonetim/araclar", label: k("Araçlar"), icon: WrenchIcon },

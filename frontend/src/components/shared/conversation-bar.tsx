@@ -61,9 +61,7 @@ export function ConversationBar({
   const active = conversations?.find((c) => c.id === activeId)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="min-w-0 truncate text-[13px] text-muted-foreground">
-        {note ?? active?.title ?? ""}
-      </p>
+      <p className="min-w-0 truncate text-[13px] text-muted-foreground">{note ?? active?.title ?? ""}</p>
       <div className="flex shrink-0 gap-2">
         <Button variant="outline" size="sm" onClick={onNew} disabled={activeId === null && !note}>
           <PlusIcon aria-hidden /> {t("Yeni sohbet")}

@@ -47,6 +47,12 @@ class PgOpsDirectory:
                                {"t": tenant_id, "f": billing.price_factor, "b": billing.monthly_budget, "a": actor})
 
 
+    async def assistant_health(self, since) -> list[dict]:
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(text("SELECT * FROM assistant_ops_health(:s)"), {"s": since})
+            return [dict(r._mapping) for r in rows]
+
+
 class PgOpsMcpQueue:
     """mcp_review_queue (göç 0014): operatörün kiracılar arası onay kuyruğu, hisar_ops ile salt okunur."""
 

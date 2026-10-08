@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   applicationsQueryOptions,
+  assistantHealthQueryOptions,
+  tenantAssistantHealthQueryOptions,
   approveApplication,
   mcpQueryOptions,
   opsLogout,
@@ -27,6 +29,9 @@ export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
 export const useMcpPending = () => useQuery(mcpQueryOptions)
 export const useOpsTools = () => useQuery(toolsQueryOptions)
 export const usePrices = () => useQuery(pricesQueryOptions)
+export const useAssistantHealthOverview = (days: number) => useQuery(assistantHealthQueryOptions(days))
+export const useTenantAssistantHealth = (slug: string, days: number) =>
+  useQuery(tenantAssistantHealthQueryOptions(slug, days))
 export const usePriceHistory = (model: string, enabled: boolean) =>
   useQuery({ ...priceHistoryQueryOptions(model), enabled })
 

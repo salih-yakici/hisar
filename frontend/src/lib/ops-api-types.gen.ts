@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/assistant-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Health
+         * @description Tüm kurumların asistanları: eşik aşanlar önce (bizim hatamız, yavaşlık, bulamadım). Yalnızca sayılar.
+         */
+        get: operations["assistant_health_ops_assistant_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/mcp": {
         parameters: {
             query?: never;
@@ -262,6 +282,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/tenants/{slug}/assistant-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tenant Assistant Health
+         * @description Kurumun asistan sağlığı: kurum yöneticisinin Analitik'te gördüğü raporun aynısı (içerik yok).
+         */
+        get: operations["tenant_assistant_health_ops_tenants__slug__assistant_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants/{slug}/billing": {
         parameters: {
             query?: never;
@@ -340,6 +380,76 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssistantHealthOut */
+        AssistantHealthOut: {
+            /** Answered */
+            answered: number;
+            /** Avg Context Tokens */
+            avg_context_tokens: number;
+            /** Avg Ms */
+            avg_ms: number;
+            /** Errors */
+            errors: number;
+            /** Errors By Category */
+            errors_by_category: {
+                [key: string]: number;
+            };
+            /** Name */
+            name: string;
+            /** Not Found */
+            not_found: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Runs */
+            runs: number;
+            /** Slug */
+            slug: string;
+            /** Windowed */
+            windowed: number;
+        };
+        /** AssistantHealthReportOut */
+        AssistantHealthReportOut: {
+            /** Assistants */
+            assistants: components["schemas"]["AssistantHealthOut"][];
+            /** Connections */
+            connections: components["schemas"]["ConnectionHealthOut"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Guard Blocks */
+            guard_blocks: components["schemas"]["GuardBlocksOut"][];
+            /** Recent Errors */
+            recent_errors: components["schemas"]["RecentErrorOut"][];
+            /** Retention Days */
+            retention_days: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** ConnectionHealthOut */
+        ConnectionHealthOut: {
+            /** Calls */
+            calls: number;
+            /** Connection */
+            connection: string;
+            /** Failed */
+            failed: number;
+            /** Failures By Reason */
+            failures_by_reason: {
+                [key: string]: number;
+            };
+        };
+        /** GuardBlocksOut */
+        GuardBlocksOut: {
+            /** Count */
+            count: number;
+            /** Rule */
+            rule: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -373,12 +483,58 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** OpsAssistantHealthListOut */
+        OpsAssistantHealthListOut: {
+            /** Days */
+            days: number;
+            /** Rows */
+            rows: components["schemas"]["OpsAssistantHealthOut"][];
+            thresholds: components["schemas"]["OpsHealthThresholdsOut"];
+        };
+        /** OpsAssistantHealthOut */
+        OpsAssistantHealthOut: {
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Avg Context Tokens */
+            avg_context_tokens: number;
+            /** Avg Ms */
+            avg_ms: number;
+            /** Errors */
+            errors: number;
+            /** Flags */
+            flags: string[];
+            /** Not Found */
+            not_found: number;
+            /** Our Errors */
+            our_errors: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Runs */
+            runs: number;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Tenant Slug */
+            tenant_slug: string;
+        };
         /** OpsBillingIn */
         OpsBillingIn: {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** Price Factor */
             price_factor: number;
+        };
+        /** OpsHealthThresholdsOut */
+        OpsHealthThresholdsOut: {
+            /** Error Rate */
+            error_rate: number;
+            /** Min Runs */
+            min_runs: number;
+            /** Not Found Rate */
+            not_found_rate: number;
+            /** P95 Ms */
+            p95_ms: number;
         };
         /** OpsMcpOut */
         OpsMcpOut: {
@@ -539,6 +695,26 @@ export interface components {
             name: string;
             /** Url */
             url: string;
+        };
+        /** RecentErrorOut */
+        RecentErrorOut: {
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Error Category */
+            error_category: string;
+            /** Error Code */
+            error_code: string;
+            /** Guard Rule */
+            guard_rule: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /** UsageDayOut */
         UsageDayOut: {
@@ -764,6 +940,37 @@ export interface operations {
             };
         };
     };
+    assistant_health_ops_assistant_health_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsAssistantHealthListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mcp_pending_ops_mcp_get: {
         parameters: {
             query?: never;
@@ -972,6 +1179,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsTenantDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tenant_assistant_health_ops_tenants__slug__assistant_health_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantHealthReportOut"];
                 };
             };
             /** @description Validation Error */
