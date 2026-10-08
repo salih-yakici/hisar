@@ -17,6 +17,11 @@ export const ACTIVITY: Record<string, { text: string; to?: string }> = {
   "user.invited": { text: k("Kullanıcı davet edildi"), to: "/kullanicilar" },
   "user.updated": { text: k("Kullanıcı güncellendi"), to: "/kullanicilar" },
   "user.removed": { text: k("Kullanıcı kurumdan çıkarıldı") },
+  "user.sso_joined": { text: k("Kurumsal girişle yeni kullanıcı katıldı"), to: "/kullanicilar" },
+  "sso.submitted": { text: k("Kurumsal giriş onaya gönderildi"), to: "/kurumsal-giris" },
+  "sso.approved": { text: k("Kurumsal giriş onaylandı"), to: "/kurumsal-giris" },
+  "sso.rejected": { text: k("Kurumsal giriş isteği reddedildi"), to: "/kurumsal-giris" },
+  "sso.removed": { text: k("Kurumsal giriş kaldırıldı"), to: "/kurumsal-giris" },
 }
 
 export const SERVICE_LABEL: Record<string, string> = {

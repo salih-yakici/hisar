@@ -73,6 +73,30 @@ export const ERROR_MESSAGES: Record<string, string> = {
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
+  // kurum SSO'su (ADR-034)
+  sso_public_domain: k("Herkese açık e-posta alanı (gmail.com vb.) kullanılamaz. Kurumunun kendi alan adını gir."),
+  sso_url_not_public: k(
+    "Meta veri adresi genel internetten erişilebilir bir https adresi olmalı. Sağlayıcının yayımladığı adresi gir."
+  ),
+  sso_domain_taken: k("Bu alan adı başka bir kurumda kayıtlı. Doğru alan adını gir ya da destekle iletişime geç."),
+  sso_dns_not_found: k(
+    "DNS kaydı henüz görünmüyor. Kaydı eklediysen yayılması birkaç dakika sürebilir; biraz sonra yeniden doğrula."
+  ),
+  sso_domain_unverified: k("Önce alan adını DNS kaydıyla doğrula, sonra onaya gönder."),
+  sso_already_submitted: k("İstek zaten onayda. Operatör inceleyince burada sonucu görürsün."),
+  sso_not_configured: k("Önce bağlantı bilgilerini kaydet."),
+  sso_not_live: k("SSO henüz etkin değil. Onaylandıktan sonra açıp kapatabilirsin."),
+  sso_live: k(
+    "Etkin SSO bağlantısı buradan silinmez. Kapatabilir ya da kaldırma için destekle iletişime geçebilirsin."
+  ),
+  sso_metadata_unreadable: k(
+    "Sağlayıcının meta veri adresi okunamadı. Adresi ve sağlayıcının dışarıdan erişime açık olduğunu kontrol et."
+  ),
+  sso_not_submitted: k("Onay bekleyen SSO isteği yok. Listeyi yenile."),
+  sso_changed: k("Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele."),
+  identity_conflict: k(
+    "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene."
+  ),
   mcp_url_not_public: k(
     "MCP adresi genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."
   ),

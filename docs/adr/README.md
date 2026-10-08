@@ -1233,3 +1233,44 @@ soruluyor". Son madde, çalışanların sorularını yöneticiye göstermek deme
 Maskeleme desen tabanlıdır: desene uymayan kişisel veri (ör. serbest metinde ad) maskelenmez — k-anonimlik ve kısa
 saklama bu yüzden ayrıca vardır. Tohum soru tek kişinin ifadesidir ama ancak k kişi benzerini sorduysa görünür.
 
+
+## ADR-034 — Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı
+
+**Sorun.** Kurumlar çalışanlarının kendi kimlik sağlayıcısıyla (Entra ID, AD FS, Google Workspace, Okta) girmesini
+istiyor; rol ve gruplar elle verilmek yerine sağlayıcıdan gelsin. Her kuruma AD FS zorunlu değil: çoğu küçük kurum
+davet + parolayla yetinir. Kurulum operatörün elle Keycloak'a girmesini gerektirmemeli, ama Keycloak realm
+ayarı müşterinin tek başına değiştirebileceği bir şey de olmamalı.
+
+**Karar.**
+1. **İsteğe bağlı, kurum başına bir bağlantı.** Davet + parola girişi her zaman sürer; SSO yanında açılır.
+2. **Sihirbaz (portal, yalnızca owner):** sağlayıcı + protokol (OIDC ya da SAML) → bizim taraf (yönlendirme adresi,
+   SAML varlık kimliği ve meta verisi) kopyalanır → sağlayıcının meta veri adresi, OIDC istemci kimliği/sırrı,
+   kurumun e-posta alanı. Admin görür ve grup eşler; üye görmez. portal-api Keycloak'a DOKUNMAZ (yönetim sırrı yok).
+3. **Alan adı DNS ile kanıtlanır:** `_hisar-sso.<alan>` TXT `hisar-sso=<rastgele>`. Herkese açık posta alanları
+   (gmail.com …) reddedilir; alan kurumlar arasında tekil. Kanıt olmadan bir kurum başkasının alanını sahiplenip o
+   alandaki girişleri kendi sağlayıcısına yönlendirebilirdi. Sorgu standart kütüphaneyle (UDP, kesikse TCP) — yeni
+   bağımlılık yok.
+4. **Operatör onayı (ops konsolu › SSO onayları):** ops-api, Keycloak'ın meta veri okumasıyla (`import-config`)
+   sağlayıcıyı `sso-<kurum>` adıyla kurar, kurumun organizasyonuna alanıyla bağlar (alan doğrulanmış, e-posta
+   eşleşince yönlendir), e-posta ve grup taleplerini kullanıcı özniteliğine eşler. Meta veri adresi https ve genel
+   adres olmalı (Keycloak iç ağa istek atmasın; kayıtta ve onayda yeniden denetlenir). `hisar-admin` servis hesabına
+   `manage-identity-providers` eklendi (yalnızca ops-api / CLI).
+5. **Sır kısa ömürlü:** OIDC istemci sırrı yalnızca onay beklerken veritabanında (RLS, `hisar_ro`'ya kapalı), hiçbir
+   uçta dönmez; onay ya da retle silinir — sonra yalnızca Keycloak'ta.
+6. **Girişte kurum seçimi yalnızca Keycloak'ın notundan:** portal token'ına `identity_provider` (oturum notu) ve
+   `idp_groups` eklenir. Dış sağlayıcının hiçbir talebi kurum seçtirmez. Not `sso-<kurum>` ise: bağlantı canlı ve
+   açık, e-posta alanı kurumun doğrulanmış alanı, kişi başka kurumun üyesi değil, kullanıcı sınırı dolmamış → ilk
+   girişte `member` olarak eklenir; eşleme tanımlıysa grupları her girişte sağlayıcıdan (`sağlayıcı grubu → hisar
+   grubu`) gelir. Rol hiçbir zaman sağlayıcıdan gelmez (owner/admin portalda verilir).
+7. **Değişiklik ve kapatma:** canlı bağlantı yeni istek onaylanana kadar eski ayarla çalışır (`live_draft`,
+   `live_pending`). Sahip kapatırsa sağlayıcıdan gelen girişler kuruma bağlanmaz (Keycloak kaydı durur); kaldırmayı
+   operatör yapar.
+
+**Neden SCIM değil (şimdilik).** Girişte eşitleme (JIT) ayrılan çalışanı hemen kapatmaz: sağlayıcıda kapatılan
+hesap yeni oturum açamaz, ama açık portal oturumu süresince (en çok bir gün) sürer ve kullanıcı satırı kalır. SCIM
+ile hesap kapatma ilk kurumsal talepte eklenecek.
+
+**Sonuç ve sınırlar.** Keycloak kendi kayıtlı sertifikasıyla imza denetler; sağlayıcı anahtar değiştirirse OIDC
+JWKS'ten kendiliğinden, SAML'da meta veri yeniden onayla güncellenir. "Yalnızca SSO" zorunluluğu (parolayı kapatma)
+yok — ilk talepte organizasyon düzeyinde eklenir. Yerelde deneme: `sso-deneme` realm'i, `SSO_DEV_HOSTS` /
+`SSO_DEV_DOMAINS` (sunucuda boş).

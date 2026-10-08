@@ -32,6 +32,7 @@ from portal_api.api import (
     overview,
     playground,
     signup,
+    sso,
     tenants,
     usage,
     users,
@@ -88,6 +89,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(auth.router)
     app.include_router(signup.router)
     app.include_router(tenants.router)
+    app.include_router(sso.router)
     app.include_router(users.router)
     app.include_router(api_keys.router)
     app.include_router(collections.router)

@@ -377,6 +377,19 @@ CREATE TABLE question_topics (tenant_id, assistant_slug, rank, label, questions,
     -- gece işi: yalnızca en az QUESTION_TOPIC_MIN_PEOPLE (5) farklı kişinin sorduğu konular yazılır
 ```
 
+## Kurum SSO'su (ADR-034, göç 0025)
+
+```sql
+CREATE TABLE tenant_sso (                       -- kurum başına tek satır; RLS + FORCE; hisar_ro okuyamaz
+  tenant_id PK, protocol oidc|saml, provider entra|adfs|google|okta|other, metadata_url (https, genel),
+  client_id, client_secret (YALNIZCA onay beklerken; onay/retle NULL), domain (kurumlar arası UNIQUE),
+  domain_token, domain_verified_at, email_claim, group_claim, group_map jsonb {sağlayıcı grubu: hisar grubu},
+  status draft|submitted|approved|rejected, live bool (Keycloak'ta kurulu), enabled bool (sahip kapatabilir),
+  submitted_by/at, reviewed_by/at, review_note, updated_at
+);
+-- tenant_sso_queue(): bekleyen ve canlı bağlantılar, sır ve eşleme olmadan — yalnızca hisar_ops
+```
+
 ## Asistan koşu özeti (ADR-031, göç 0020)
 
 ```sql
@@ -479,6 +492,10 @@ Yazılan olaylar (security Z12):
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
+| `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.groups_changed` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan, kural sayısı — sır yok) | — |
+| `sso.approved` / `sso.rejected` / `sso.removed` | Operatör kararı (`detail.by` operatör, gerekçe) | — |
+| `user.sso_joined` / `user.sso_groups_synced` | SSO ile ilk giriş / gruplar sağlayıcıdan güncellendi | kullanıcı |
+| `auth.sso_refused` | Kurum sağlayıcısından gelen giriş bağlanmadı (`reason`: alan dışı e-posta, kullanıcı sınırı) | — |
 
 Operatör kimliği `operator:<os kullanıcısı>@<makine>`; makineye erişimi olan biri
 taklit edebilir (bilinen sınır). Güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion

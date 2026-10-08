@@ -948,6 +948,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sso
+         * @description Owner/admin: durum, bizim tarafın bilgileri (yönlendirme adresi, SAML meta verisi), DNS kaydı.
+         */
+        get: operations["get_sso_tenants_me_sso_get"];
+        /**
+         * Save Sso
+         * @description Owner: taslağı kaydet. Alan adı değişirse doğrulama sıfırlanır; onaydaki istek taslağa döner.
+         */
+        put: operations["save_sso_tenants_me_sso_put"];
+        post?: never;
+        /**
+         * Withdraw
+         * @description Owner: canlı olmayan isteği sil.
+         */
+        delete: operations["withdraw_tenants_me_sso_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/sso/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Enabled
+         * @description Owner: etkin SSO'yu kapat / aç (kapalıyken sağlayıcıdan gelen girişler kuruma bağlanmaz).
+         */
+        put: operations["set_enabled_tenants_me_sso_enabled_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/sso/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Groups
+         * @description Owner/admin: sağlayıcı grubu → Hisar grubu. Onay gerekmez; bir sonraki girişte uygulanır.
+         */
+        put: operations["set_groups_tenants_me_sso_groups_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/sso/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit
+         * @description Owner: operatör onayına gönder (alan adı doğrulanmış olmalı).
+         */
+        post: operations["submit_tenants_me_sso_submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/sso/verify-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Domain
+         * @description Owner: `_hisar-sso.<alan>` TXT kaydını denetle.
+         */
+        post: operations["verify_domain_tenants_me_sso_verify_domain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage": {
         parameters: {
             query?: never;
@@ -2270,6 +2378,108 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** SsoConfigOut */
+        SsoConfigOut: {
+            /** Client Id */
+            client_id: string | null;
+            /** Domain */
+            domain: string;
+            /** Domain Verified */
+            domain_verified: boolean;
+            /** Email Claim */
+            email_claim: string;
+            /** Group Claim */
+            group_claim: string;
+            /** Group Map */
+            group_map: {
+                [key: string]: string;
+            };
+            /** Has Secret */
+            has_secret: boolean;
+            /** Metadata Url */
+            metadata_url: string;
+            /**
+             * Protocol
+             * @enum {string}
+             */
+            protocol: "oidc" | "saml";
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "entra" | "adfs" | "google" | "okta" | "other";
+            /** Review Note */
+            review_note: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Submitted By */
+            submitted_by: string | null;
+        };
+        /** SsoEnabledIn */
+        SsoEnabledIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** SsoGroupsIn */
+        SsoGroupsIn: {
+            /** Group Map */
+            group_map: {
+                [key: string]: string;
+            };
+        };
+        /** SsoIn */
+        SsoIn: {
+            /** Client Id */
+            client_id?: string | null;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Domain */
+            domain: string;
+            /** Email Claim */
+            email_claim?: string | null;
+            /** Group Claim */
+            group_claim?: string | null;
+            /** Metadata Url */
+            metadata_url: string;
+            /**
+             * Protocol
+             * @enum {string}
+             */
+            protocol: "oidc" | "saml";
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "entra" | "adfs" | "google" | "okta" | "other";
+        };
+        /** SsoOut */
+        SsoOut: {
+            /** Claim Defaults */
+            claim_defaults: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            config: components["schemas"]["SsoConfigOut"] | null;
+            /** Dns Name */
+            dns_name: string | null;
+            /** Dns Value */
+            dns_value: string | null;
+            service_provider: components["schemas"]["SsoServiceProviderOut"];
+            /** Status */
+            status: string;
+        };
+        /** SsoServiceProviderOut */
+        SsoServiceProviderOut: {
+            /** Redirect Uri */
+            redirect_uri: string;
+            /** Saml Entity Id */
+            saml_entity_id: string;
+            /** Saml Metadata Url */
+            saml_metadata_url: string;
         };
         /** TemplateOut */
         TemplateOut: {
@@ -4426,6 +4636,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sso_tenants_me_sso_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+        };
+    };
+    save_sso_tenants_me_sso_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_tenants_me_sso_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_enabled_tenants_me_sso_enabled_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoEnabledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_groups_tenants_me_sso_groups_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoGroupsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_tenants_me_sso_submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+        };
+    };
+    verify_domain_tenants_me_sso_verify_domain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoOut"];
                 };
             };
         };

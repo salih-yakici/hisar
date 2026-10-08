@@ -74,6 +74,19 @@ class PortalSettings(CoreSettings):
     def mcp_dev_host_set(self) -> frozenset[str]:
         return frozenset(h.strip().lower() for h in self.mcp_dev_hosts.split(",") if h.strip())
 
+    # Kurum SSO'su (ADR-034) — YALNIZCA yerel geliştirme: http'ye izinli meta veri ana makineleri (ör. keycloak'taki
+    # deneme realm'i) ve DNS kanıtı aranmayan deneme alanları (ör. hisar.test). Sunucuda boş kalır.
+    sso_dev_hosts: str = ""
+    sso_dev_domains: str = ""
+
+    @property
+    def sso_dev_host_set(self) -> frozenset[str]:
+        return frozenset(h.strip().lower() for h in self.sso_dev_hosts.split(",") if h.strip())
+
+    @property
+    def sso_dev_domain_set(self) -> frozenset[str]:
+        return frozenset(h.strip().lower() for h in self.sso_dev_domains.split(",") if h.strip())
+
     # Oturum (docs/03 › Oturum ve CSRF)
     portal_url: str = "http://localhost:5173"
     # Posta: onay (ADR-014 madde 8) ve yeni başvuru bildirimi. Yerelde Mailpit.

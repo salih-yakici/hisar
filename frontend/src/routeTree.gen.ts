@@ -18,6 +18,7 @@ import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
 import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
+import { Route as AppKurumsalGirisRouteImport } from './routes/_app/kurumsal-giris'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
@@ -26,6 +27,7 @@ import { Route as YonetimAsistanSagligiRouteImport } from './routes/yonetim/asis
 import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
 import { Route as YonetimFiyatlarRouteImport } from './routes/yonetim/fiyatlar'
 import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
+import { Route as YonetimSsoRouteImport } from './routes/yonetim/sso'
 import { Route as YonetimGirisRouteImport } from './routes/yonetim_.giris'
 import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
@@ -81,6 +83,11 @@ const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
   path: '/kullanicilar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppKurumsalGirisRoute = AppKurumsalGirisRouteImport.update({
+  id: '/kurumsal-giris',
+  path: '/kurumsal-giris',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMcpRoute = AppMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -119,6 +126,11 @@ const YonetimFiyatlarRoute = YonetimFiyatlarRouteImport.update({
 const YonetimMcpRoute = YonetimMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimSsoRoute = YonetimSsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
   getParentRoute: () => YonetimRoute,
 } as any)
 const YonetimGirisRoute = YonetimGirisRouteImport.update({
@@ -184,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/analitik': typeof AppAnalitikRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -191,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim/sso': typeof YonetimSsoRoute
   '/yonetim/giris': typeof YonetimGirisRoute
   '/yonetim/': typeof YonetimIndexRoute
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
@@ -210,6 +224,7 @@ export interface FileRoutesByTo {
   '/analitik': typeof AppAnalitikRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
+  '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -217,6 +232,7 @@ export interface FileRoutesByTo {
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim/sso': typeof YonetimSsoRoute
   '/yonetim/giris': typeof YonetimGirisRoute
   '/': typeof AppIndexRoute
   '/yonetim': typeof YonetimIndexRoute
@@ -240,6 +256,7 @@ export interface FileRoutesById {
   '/_app/analitik': typeof AppAnalitikRoute
   '/_app/koruma': typeof AppKorumaRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
+  '/_app/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -247,6 +264,7 @@ export interface FileRoutesById {
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
   '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
   '/yonetim/mcp': typeof YonetimMcpRoute
+  '/yonetim/sso': typeof YonetimSsoRoute
   '/yonetim_/giris': typeof YonetimGirisRoute
   '/_app/': typeof AppIndexRoute
   '/yonetim/': typeof YonetimIndexRoute
@@ -271,6 +289,7 @@ export interface FileRouteTypes {
     | '/analitik'
     | '/koruma'
     | '/kullanicilar'
+    | '/kurumsal-giris'
     | '/mcp'
     | '/playground'
     | '/yonetim/araclar'
@@ -278,6 +297,7 @@ export interface FileRouteTypes {
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
+    | '/yonetim/sso'
     | '/yonetim/giris'
     | '/yonetim/'
     | '/asistanlar/$assistantId'
@@ -297,6 +317,7 @@ export interface FileRouteTypes {
     | '/analitik'
     | '/koruma'
     | '/kullanicilar'
+    | '/kurumsal-giris'
     | '/mcp'
     | '/playground'
     | '/yonetim/araclar'
@@ -304,6 +325,7 @@ export interface FileRouteTypes {
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
+    | '/yonetim/sso'
     | '/yonetim/giris'
     | '/'
     | '/yonetim'
@@ -326,6 +348,7 @@ export interface FileRouteTypes {
     | '/_app/analitik'
     | '/_app/koruma'
     | '/_app/kullanicilar'
+    | '/_app/kurumsal-giris'
     | '/_app/mcp'
     | '/_app/playground'
     | '/yonetim/araclar'
@@ -333,6 +356,7 @@ export interface FileRouteTypes {
     | '/yonetim/basvurular'
     | '/yonetim/fiyatlar'
     | '/yonetim/mcp'
+    | '/yonetim/sso'
     | '/yonetim_/giris'
     | '/_app/'
     | '/yonetim/'
@@ -420,6 +444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKullanicilarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/kurumsal-giris': {
+      id: '/_app/kurumsal-giris'
+      path: '/kurumsal-giris'
+      fullPath: '/kurumsal-giris'
+      preLoaderRoute: typeof AppKurumsalGirisRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/mcp': {
       id: '/_app/mcp'
       path: '/mcp'
@@ -474,6 +505,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/yonetim/mcp'
       preLoaderRoute: typeof YonetimMcpRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/sso': {
+      id: '/yonetim/sso'
+      path: '/sso'
+      fullPath: '/yonetim/sso'
+      preLoaderRoute: typeof YonetimSsoRouteImport
       parentRoute: typeof YonetimRoute
     }
     '/yonetim_/giris': {
@@ -554,6 +592,7 @@ interface AppRouteChildren {
   AppAnalitikRoute: typeof AppAnalitikRoute
   AppKorumaRoute: typeof AppKorumaRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
+  AppKurumsalGirisRoute: typeof AppKurumsalGirisRoute
   AppMcpRoute: typeof AppMcpRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -571,6 +610,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalitikRoute: AppAnalitikRoute,
   AppKorumaRoute: AppKorumaRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
+  AppKurumsalGirisRoute: AppKurumsalGirisRoute,
   AppMcpRoute: AppMcpRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppIndexRoute: AppIndexRoute,
@@ -592,6 +632,7 @@ interface YonetimRouteChildren {
   YonetimBasvurularRoute: typeof YonetimBasvurularRoute
   YonetimFiyatlarRoute: typeof YonetimFiyatlarRoute
   YonetimMcpRoute: typeof YonetimMcpRoute
+  YonetimSsoRoute: typeof YonetimSsoRoute
   YonetimIndexRoute: typeof YonetimIndexRoute
   YonetimKurumlarSlugRoute: typeof YonetimKurumlarSlugRoute
   YonetimKurumlarIndexRoute: typeof YonetimKurumlarIndexRoute
@@ -603,6 +644,7 @@ const YonetimRouteChildren: YonetimRouteChildren = {
   YonetimBasvurularRoute: YonetimBasvurularRoute,
   YonetimFiyatlarRoute: YonetimFiyatlarRoute,
   YonetimMcpRoute: YonetimMcpRoute,
+  YonetimSsoRoute: YonetimSsoRoute,
   YonetimIndexRoute: YonetimIndexRoute,
   YonetimKurumlarSlugRoute: YonetimKurumlarSlugRoute,
   YonetimKurumlarIndexRoute: YonetimKurumlarIndexRoute,

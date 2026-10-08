@@ -7,6 +7,7 @@ import {
   FlaskConicalIcon,
   InboxIcon,
   KeyRoundIcon,
+  LogInIcon,
   LayoutDashboardIcon,
   LibraryIcon,
   PlugIcon,
@@ -33,6 +34,8 @@ export interface NavItem {
     | "/mcp"
     | "/koruma"
     | "/kullanicilar"
+    | "/kurumsal-giris"
+    | "/yonetim/sso"
     | "/yonetim/basvurular"
     | "/yonetim/kurumlar"
     | "/yonetim/asistan-sagligi"
@@ -77,7 +80,13 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   { label: k("Güvenlik"), items: [{ to: "/koruma", label: k("Koruma kuralları"), icon: ShieldCheckIcon }] },
-  { label: k("Kurum"), items: [{ to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon }] },
+  {
+    label: k("Kurum"),
+    items: [
+      { to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon },
+      { to: "/kurumsal-giris", label: k("Kurumsal giriş"), icon: LogInIcon, managerOnly: true },
+    ],
+  },
 ]
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
@@ -92,6 +101,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
       { to: "/yonetim/asistan-sagligi", label: k("Asistan sağlığı"), icon: ActivityIcon },
       { to: "/yonetim/fiyatlar", label: k("Fiyatlar"), icon: TagIcon },
       { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
+      { to: "/yonetim/sso", label: k("SSO onayları"), icon: LogInIcon },
       { to: "/yonetim/araclar", label: k("Araçlar"), icon: WrenchIcon },
     ],
   },

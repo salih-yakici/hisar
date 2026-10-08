@@ -139,6 +139,7 @@ class FakeWorld:
         self.eval_cases_per_assistant = 100
         self.eval_passages: dict[UUID, list] = {}                  # tenant → [Passage]
         self.eval_runs_per_day = 10
+        self.sso: dict[UUID, tuple] = {}                           # tenant → (SsoConfig, sır)
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -189,14 +190,15 @@ class FakeWorld:
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
                     dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
-                    {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()})
+                    {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()},
+                    dict(self.sso))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
-             self.conversations) = snapshot
+             self.conversations, self.sso) = snapshot
             raise
 
 
@@ -222,6 +224,7 @@ class _FakeUoW:
         self.limits = LimitsService(load_defaults(INFRA_DIR / "limits.toml"), _FakeLimitStore(world, tenant_id))
         self.limit_history = _FakeLimitHistory(world, tenant_id)
         self.questions = _FakeQuestions(world, tenant_id)
+        self.sso = _FakeSso(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -640,6 +643,97 @@ class _FakeLimitStore:
         self._mine().pop(limit, None)
         self._w.audit.append((self._t, "limit.changed", limit.value, {"old": old, "new": new, "by": actor,
                                                                       "reason": reason, "reset": True}))
+
+
+class _FakeSso:
+    """SsoRepository (ADR-034): kurum başına tek satır; alan adı kurumlar arası tekil."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _put(self, **changes) -> None:
+        cfg, secret = self._w.sso[self._t]
+        secret = changes.pop("secret", secret)
+        self._w.sso[self._t] = (replace(cfg, updated_at=_now(), **changes), secret)
+
+    async def get(self, *, lock=False):
+        row = self._w.sso.get(self._t)
+        return row[0] if row else None
+
+    async def save_draft(self, d):
+        from portal_api.domain.sso import Protocol, SsoConfig, SsoStatus, new_domain_token
+        if any(c.domain == d.domain for t, (c, _) in self._w.sso.items() if t != self._t):
+            raise AppError("sso_domain_taken", 409, "x")
+        current = self._w.sso.get(self._t)
+        cfg, secret = current if current else (None, None)
+        same = cfg is not None and cfg.domain == d.domain
+        secret = None if d.protocol is Protocol.SAML else (d.client_secret or secret)
+        new = SsoConfig(d.protocol, d.provider, d.metadata_url, d.client_id, secret is not None, d.domain,
+                        cfg.domain_token if same else new_domain_token(), cfg.domain_verified_at if same else None,
+                        d.email_claim, d.group_claim, cfg.group_map if cfg else {}, SsoStatus.DRAFT,
+                        cfg.live if cfg else False, cfg.enabled if cfg else True, updated_at=_now())
+        self._w.sso[self._t] = (new, secret)
+        return new
+
+    async def mark_verified(self):
+        self._put(domain_verified_at=_now())
+
+    async def submit(self, actor):
+        from portal_api.domain.sso import SsoStatus
+        self._put(status=SsoStatus.SUBMITTED, submitted_by=actor, submitted_at=_now(), review_note=None)
+
+    async def review(self, approved, actor, note):
+        from portal_api.domain.sso import SsoStatus
+        cfg, _ = self._w.sso[self._t]
+        self._put(status=SsoStatus.APPROVED if approved else SsoStatus.REJECTED, reviewed_by=actor,
+                  reviewed_at=_now(), review_note=note, has_secret=False, secret=None, live=cfg.live or approved)
+
+    async def unlink(self, actor, note):
+        from portal_api.domain.sso import SsoStatus
+        self._put(live=False, status=SsoStatus.DRAFT, has_secret=False, secret=None, reviewed_by=actor,
+                  review_note=note)
+
+    async def secret(self):
+        row = self._w.sso.get(self._t)
+        return row[1] if row else None
+
+    async def set_group_map(self, group_map):
+        self._put(group_map=dict(group_map))
+
+    async def set_enabled(self, enabled):
+        self._put(enabled=enabled)
+
+    async def delete(self):
+        self._w.sso.pop(self._t, None)
+
+
+class FakeTxt:
+    def __init__(self) -> None:
+        self.records: dict[str, list[str]] = {}
+
+    async def txt(self, name):
+        return self.records.get(name, [])
+
+
+class FakeSsoIdentity:
+    """SsoIdentityAdmin: Keycloak'a uygulananlar kaydedilir."""
+
+    def __init__(self) -> None:
+        self.idps: dict[str, tuple[str, dict, list, str]] = {}    # idp alias → (org, temsil, eşleyiciler, alan)
+        self.imported: list[tuple[str, str]] = []
+        self.fail_import = False
+
+    async def import_idp_config(self, protocol, metadata_url):
+        if self.fail_import:
+            raise AppError("sso_metadata_unreadable", 422, "x")
+        self.imported.append((protocol, metadata_url))
+        return {"issuer": "https://login.example.com/x"} if protocol == "oidc" else {"entityId": "urn:x"}
+
+    async def ensure_idp(self, org_alias, representation, mappers, domain):
+        self.idps[representation["alias"]] = (org_alias, representation, mappers, domain)
+
+    async def remove_idp(self, org_alias, idp_alias, domain):
+        self.idps.pop(idp_alias, None)
 
 
 class _FakeQuestions:

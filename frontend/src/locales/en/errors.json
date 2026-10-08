@@ -99,5 +99,18 @@
   "Değer modelin bağlam sınırından büyük olamaz. Daha küçük bir değer gir.": "The value can't exceed the model's context limit. Enter a smaller value.",
   "Bu kurumda kısıt zaten varsayılan değerde.": "This limit is already at its default for this organization.",
   "Gerekçe yaz; değişiklik denetim kaydına geçer.": "Write a reason; the change is recorded in the audit log.",
-  "Değer sıfır ya da daha büyük olmalı.": "The value must be zero or greater."
+  "Değer sıfır ya da daha büyük olmalı.": "The value must be zero or greater.",
+  "Herkese açık e-posta alanı (gmail.com vb.) kullanılamaz. Kurumunun kendi alan adını gir.": "Public email domains (gmail.com etc.) can't be used. Enter your organization's own domain.",
+  "Meta veri adresi genel internetten erişilebilir bir https adresi olmalı. Sağlayıcının yayımladığı adresi gir.": "The metadata URL must be an https address reachable from the public internet. Enter the URL your provider publishes.",
+  "Bu alan adı başka bir kurumda kayıtlı. Doğru alan adını gir ya da destekle iletişime geç.": "This domain is registered to another organization. Enter the correct domain or contact support.",
+  "DNS kaydı henüz görünmüyor. Kaydı eklediysen yayılması birkaç dakika sürebilir; biraz sonra yeniden doğrula.": "The DNS record isn't visible yet. If you added it, propagation can take a few minutes; verify again shortly.",
+  "Önce alan adını DNS kaydıyla doğrula, sonra onaya gönder.": "Verify the domain with the DNS record first, then submit for approval.",
+  "İstek zaten onayda. Operatör inceleyince burada sonucu görürsün.": "The request is already awaiting approval. You'll see the result here once an operator reviews it.",
+  "Önce bağlantı bilgilerini kaydet.": "Save the connection details first.",
+  "SSO henüz etkin değil. Onaylandıktan sonra açıp kapatabilirsin.": "SSO isn't active yet. You can turn it on and off once it's approved.",
+  "Etkin SSO bağlantısı buradan silinmez. Kapatabilir ya da kaldırma için destekle iletişime geçebilirsin.": "An active SSO connection can't be deleted here. Turn it off, or contact support to remove it.",
+  "Sağlayıcının meta veri adresi okunamadı. Adresi ve sağlayıcının dışarıdan erişime açık olduğunu kontrol et.": "The provider's metadata URL couldn't be read. Check the URL and that the provider is reachable from outside.",
+  "Onay bekleyen SSO isteği yok. Listeyi yenile.": "No SSO request is awaiting approval. Refresh the list.",
+  "Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele.": "The organization changed the request during review. Refresh the list and review again.",
+  "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene.": "A record conflicted in the identity service. Check the organization in Keycloak and try again."
 }

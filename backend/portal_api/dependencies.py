@@ -8,6 +8,7 @@ from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.dns_resolver import SystemResolver
+from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
@@ -49,6 +50,7 @@ from portal_api.ports import (
     SessionStore,
     TenantDirectory,
     TenantScope,
+    TxtResolver,
     UsageSource,
 )
 from portal_api.repositories.directory import PgTenantDirectory
@@ -71,6 +73,7 @@ from portal_api.services.me_service import MeService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
+from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
 from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
@@ -369,6 +372,17 @@ def get_conversation_service(request: Request, scope: TenantScope = Depends(get_
 def get_question_insights_service(scope: TenantScope = Depends(get_scope)) -> QuestionInsightsService:
     s = get_portal_settings()
     return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)
+
+
+def get_txt_resolver() -> TxtResolver:
+    return SystemTxtResolver()
+
+
+def get_sso_service(scope: TenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),
+                    hosts: HostResolver = Depends(get_host_resolver)) -> SsoService:
+    s = get_portal_settings()
+    return SsoService(scope, txt, hosts, keycloak_public_url=s.keycloak_public_url,
+                      realm=s.keycloak_realm, dev_hosts=s.sso_dev_host_set, dev_verified_domains=s.sso_dev_domain_set)
 
 
 def get_assistant_insights_service(scope: TenantScope = Depends(get_scope),

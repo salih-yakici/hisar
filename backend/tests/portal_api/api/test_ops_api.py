@@ -24,7 +24,9 @@ from ..fakes import (
     FakeNotifier,
     FakeOrgs,
     FakeRateLimiter,
+    FakeResolver,
     FakeSessionStore,
+    FakeSsoIdentity,
     FakeTeams,
     FakeUsageSource,
     FakeWorld,
@@ -56,6 +58,12 @@ class FakeOpsDirectory:
 
     async def assistant_health(self, since):
         return getattr(self._w, "ops_health_rows", [])
+
+    async def sso_queue(self):
+        return [{"tenant_id": tid, "protocol": c.protocol.value, "provider": c.provider.value, "domain": c.domain,
+                 "status": c.status.value, "live": c.live, "enabled": c.enabled, "submitted_by": c.submitted_by,
+                 "submitted_at": c.submitted_at, "updated_at": c.updated_at}
+                for tid, (c, _) in self._w.sso.items() if c.status.value == "submitted" or c.live]
 
     async def set_billing(self, tenant_id, billing, actor):
         self._w.billing = {**getattr(self._w, "billing", {}), tenant_id: billing}
@@ -131,6 +139,10 @@ async def client(parts, monkeypatch):
     from portal_api.services.ops_limits_service import OpsLimitsService
     limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
                               provisioning, model_context=16384)
+    from portal_api.services.ops_sso_service import OpsSsoService
+    app.state.test_kc = FakeSsoIdentity()
+    sso = OpsSsoService(FakeOpsDirectory(world, teams), world, app.state.test_kc, FakeResolver())
+    app.dependency_overrides[deps.get_ops_sso] = lambda: sso
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
                                      deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health,
                                      deps.get_ops_limits: lambda: limits})
@@ -360,3 +372,33 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert r.status_code == 204
     assert {r["key"]: r["override"] for r in (await client.get("/ops/tenants/acme/limits")).json()["rows"]}[
         "chat_history_tokens"] is None
+
+
+async def test_sso_queue_approve_and_remove(client, parts):
+    """ADR-034: bekleyen istek kuyrukta; onay Keycloak'a uygular ve sırrı siler; kaldırma gerekçe ister."""
+    from portal_api.domain.sso import clean_draft
+
+    world, _, idp, _ = parts
+    t = world.add_tenant("acme")
+    async with world(t.id) as uow:
+        await uow.sso.save_draft(clean_draft(
+            protocol="saml", provider="adfs", metadata_url="https://adfs.acme.com.tr/FederationMetadata.xml",
+            client_id=None, client_secret=None, domain="acme.com.tr", email_claim=None, group_claim=None,
+            had_secret=False))
+        await uow.sso.mark_verified()
+        await uow.sso.submit("sahip@acme.com.tr")
+    await _login(client, idp, _operator())
+    rows = (await client.get("/ops/sso")).json()
+    assert [(r["tenant_slug"], r["status"]) for r in rows] == [("acme", "submitted")]
+    detail = (await client.get("/ops/tenants/acme/sso")).json()
+    assert detail["status"] == "submitted" and detail["dns_name"] == "_hisar-sso.acme.com.tr"
+    assert (await client.post("/ops/tenants/acme/sso/approve", json={})).status_code == 403          # CSRF
+    assert (await client.post("/ops/tenants/acme/sso/approve", json={}, headers=CSRF)).status_code == 204
+    kc = client._transport.app.state.test_kc
+    assert kc.idps["sso-acme"][1]["providerId"] == "saml"
+    assert (await client.get("/ops/tenants/acme/sso")).json()["status"] == "live"
+    assert (await client.post("/ops/tenants/acme/sso/remove", json={"reason": "x"}, headers=CSRF)).status_code == 422
+    r = await client.post("/ops/tenants/acme/sso/remove", json={"reason": "Kurum istedi"}, headers=CSRF)
+    assert r.status_code == 204 and not kc.idps
+    by = {(a, d.get("by")) for _, a, _, d in world.audit if a.startswith("sso.")}
+    assert ("sso.approved", "ops:nobetci@hisar.test") in by and ("sso.removed", "ops:nobetci@hisar.test") in by

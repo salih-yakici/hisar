@@ -33,6 +33,7 @@ from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import OpsHealthService
 from portal_api.services.ops_limits_service import OpsLimitsService
+from portal_api.services.ops_sso_service import OpsSsoService
 from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
@@ -125,6 +126,14 @@ def get_ops_limits(request: Request) -> OpsLimitsService:
     context = max(m.context for m in models.models.values() if m.customer and m.kind == "chat")
     return OpsLimitsService(PgOpsDirectory(state.ops_engine), scope, state.limit_defaults,
                             build_provisioning(state.http, state.app_engine), context)
+
+
+def get_ops_sso(request: Request) -> OpsSsoService:
+    s, state = get_ops_settings(), request.app.state
+    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults)
+    keycloak = KeycloakAdmin(state.http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
+                             client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret or "")
+    return OpsSsoService(PgOpsDirectory(state.ops_engine), scope, keycloak, SystemResolver(), s.sso_dev_host_set)
 
 
 def get_pricing(request: Request) -> PricingService:

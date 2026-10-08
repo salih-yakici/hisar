@@ -43,6 +43,9 @@ class IdentityClaims:
     id_token: str = ""                   # çıkışta id_token_hint (Z3); tarayıcıya verilmez
     roles: tuple[str, ...] = ()          # realm rolleri (operatör konsolu: platform-operator, ADR-029)
     amr: tuple[str, ...] = ()            # kimlik doğrulama yöntemleri (pwd, otp …): ikinci etken denetimi
+    # Kurum SSO'su (ADR-034): Keycloak'ın oturum notu — dış sağlayıcı yazamaz; yalnızca bu güvenilir
+    idp_alias: str | None = None
+    idp_groups: tuple[str, ...] = ()     # kurum sağlayıcısının grup talebi (eşleme kurumun ayarında)
 
 
 @dataclass(frozen=True)

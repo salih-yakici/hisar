@@ -104,6 +104,8 @@ class KeycloakOIDC:
             id_token=id_token,
             roles=tuple((claims.get("realm_access") or {}).get("roles") or ()),
             amr=tuple(claims.get("amr") or ()),
+            idp_alias=claims.get("identity_provider") or None,
+            idp_groups=_strings(claims.get("idp_groups")),
         )
 
     async def _verify(self, token: str, require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict:
@@ -144,3 +146,10 @@ class KeycloakOIDC:
             return await self._client.post(f"{self._oidc_internal}/token", data=form)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
+
+
+def _strings(value) -> tuple[str, ...]:
+    """Tek değerli öznitelik dize, çok değerli liste gelir (Keycloak eşleyicisi)."""
+    if isinstance(value, str):
+        return (value,)
+    return tuple(v for v in value if isinstance(v, str)) if isinstance(value, list) else ()

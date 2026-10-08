@@ -3510,6 +3510,339 @@
         "title": "SkillOut",
         "type": "object"
       },
+      "SsoConfigOut": {
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "domain_verified": {
+            "title": "Domain Verified",
+            "type": "boolean"
+          },
+          "email_claim": {
+            "title": "Email Claim",
+            "type": "string"
+          },
+          "group_claim": {
+            "title": "Group Claim",
+            "type": "string"
+          },
+          "group_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Group Map",
+            "type": "object"
+          },
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
+          "metadata_url": {
+            "title": "Metadata Url",
+            "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "entra",
+              "adfs",
+              "google",
+              "okta",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          }
+        },
+        "required": [
+          "protocol",
+          "provider",
+          "metadata_url",
+          "client_id",
+          "has_secret",
+          "domain",
+          "domain_verified",
+          "email_claim",
+          "group_claim",
+          "group_map",
+          "submitted_by",
+          "submitted_at",
+          "reviewed_at",
+          "review_note"
+        ],
+        "title": "SsoConfigOut",
+        "type": "object"
+      },
+      "SsoEnabledIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SsoEnabledIn",
+        "type": "object"
+      },
+      "SsoGroupsIn": {
+        "properties": {
+          "group_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Group Map",
+            "type": "object"
+          }
+        },
+        "required": [
+          "group_map"
+        ],
+        "title": "SsoGroupsIn",
+        "type": "object"
+      },
+      "SsoIn": {
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "domain": {
+            "maxLength": 253,
+            "title": "Domain",
+            "type": "string"
+          },
+          "email_claim": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Claim"
+          },
+          "group_claim": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Claim"
+          },
+          "metadata_url": {
+            "maxLength": 300,
+            "title": "Metadata Url",
+            "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "entra",
+              "adfs",
+              "google",
+              "okta",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "protocol",
+          "provider",
+          "metadata_url",
+          "domain"
+        ],
+        "title": "SsoIn",
+        "type": "object"
+      },
+      "SsoOut": {
+        "properties": {
+          "claim_defaults": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Claim Defaults",
+            "type": "object"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SsoConfigOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dns_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Name"
+          },
+          "dns_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Value"
+          },
+          "service_provider": {
+            "$ref": "#/components/schemas/SsoServiceProviderOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "config",
+          "service_provider",
+          "dns_name",
+          "dns_value",
+          "claim_defaults"
+        ],
+        "title": "SsoOut",
+        "type": "object"
+      },
+      "SsoServiceProviderOut": {
+        "properties": {
+          "redirect_uri": {
+            "title": "Redirect Uri",
+            "type": "string"
+          },
+          "saml_entity_id": {
+            "title": "Saml Entity Id",
+            "type": "string"
+          },
+          "saml_metadata_url": {
+            "title": "Saml Metadata Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_uri",
+          "saml_entity_id",
+          "saml_metadata_url"
+        ],
+        "title": "SsoServiceProviderOut",
+        "type": "object"
+      },
       "TemplateOut": {
         "properties": {
           "definition": {
@@ -6553,6 +6886,188 @@
           }
         },
         "summary": "Set Question Insights"
+      }
+    },
+    "/tenants/me/sso": {
+      "delete": {
+        "description": "Owner: canlı olmayan isteği sil.",
+        "operationId": "withdraw_tenants_me_sso_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw"
+      },
+      "get": {
+        "description": "Owner/admin: durum, bizim tarafın bilgileri (yönlendirme adresi, SAML meta verisi), DNS kaydı.",
+        "operationId": "get_sso_tenants_me_sso_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sso"
+      },
+      "put": {
+        "description": "Owner: taslağı kaydet. Alan adı değişirse doğrulama sıfırlanır; onaydaki istek taslağa döner.",
+        "operationId": "save_sso_tenants_me_sso_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sso"
+      }
+    },
+    "/tenants/me/sso/enabled": {
+      "put": {
+        "description": "Owner: etkin SSO'yu kapat / aç (kapalıyken sağlayıcıdan gelen girişler kuruma bağlanmaz).",
+        "operationId": "set_enabled_tenants_me_sso_enabled_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoEnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Enabled"
+      }
+    },
+    "/tenants/me/sso/groups": {
+      "put": {
+        "description": "Owner/admin: sağlayıcı grubu → Hisar grubu. Onay gerekmez; bir sonraki girişte uygulanır.",
+        "operationId": "set_groups_tenants_me_sso_groups_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoGroupsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Groups"
+      }
+    },
+    "/tenants/me/sso/submit": {
+      "post": {
+        "description": "Owner: operatör onayına gönder (alan adı doğrulanmış olmalı).",
+        "operationId": "submit_tenants_me_sso_submit_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Submit"
+      }
+    },
+    "/tenants/me/sso/verify-domain": {
+      "post": {
+        "description": "Owner: `_hisar-sso.<alan>` TXT kaydını denetle.",
+        "operationId": "verify_domain_tenants_me_sso_verify_domain_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Verify Domain"
       }
     },
     "/usage": {

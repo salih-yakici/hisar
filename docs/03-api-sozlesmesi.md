@@ -251,6 +251,26 @@ PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatın
 - Konular kurum açınca gece hesaplanır; yalnızca en az `min_people` farklı kişinin sorduğu konular döner; kimin
   sorduğu hiçbir uçta yok. `GET /tenants/me` → `question_insights` (sohbet ekranında çalışana not).
 
+### Kurum SSO'su (ADR-034, owner/admin)
+
+```
+GET    /tenants/me/sso                → {status, config|null, service_provider{redirect_uri, saml_entity_id,
+                                          saml_metadata_url}, dns_name, dns_value, claim_defaults}
+PUT    /tenants/me/sso                {protocol oidc|saml, provider entra|adfs|google|okta|other, metadata_url,
+                                       client_id?, client_secret? (boş = koru), domain, email_claim?, group_claim?}
+POST   /tenants/me/sso/verify-domain  → SSO   (`_hisar-sso.<alan>` TXT `hisar-sso=<değer>`)
+POST   /tenants/me/sso/submit         → SSO   (operatör onayına)
+PUT    /tenants/me/sso/groups         {group_map: {sağlayıcı grubu: hisar grubu}} → SSO  (owner/admin, onaysız)
+PUT    /tenants/me/sso/enabled        {enabled} → SSO   (owner; yalnızca etkin bağlantıda)
+DELETE /tenants/me/sso                → 204 (owner; canlı olmayan istek)
+```
+
+- Kurma, doğrulama, gönderme, aç/kapa yalnızca owner; admin görür ve grup eşler; üye `forbidden`.
+- `status`: `none | draft | submitted | rejected | live | live_pending | live_draft | disabled`. İstemci sırrı hiçbir
+  uçta dönmez (`has_secret`); onay ya da retle veritabanından silinir.
+- Girişte kurumun sağlayıcısından gelen kişi (Keycloak `identity_provider` notu `sso-<kurum>`) e-posta alanı kurumun
+  doğrulanmış alanıysa ilk girişte `member` olarak eklenir; eşleme tanımlıysa grupları her girişte sağlayıcıdan gelir.
+
 ### Akış (ADR-022)
 
 Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collections/{id}/chat/stream`,
@@ -484,6 +504,11 @@ GET  /ops/prices                         → {currency, models: [{model, kind, a
 GET  /ops/prices/{model}/history         → [{model, price_in, price_out, currency, changed_by, reason, changed_at}]
 PUT  /ops/prices/{model}                 {price_in, price_out (0–1.000.000, 1M token), reason (3–300)} → model
 GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
+GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
+                                            enabled, submitted_by, submitted_at, updated_at}]   (ADR-034)
+GET  /ops/tenants/{slug}/sso             → {status, config|null, dns_name, dns_value}   (sır yok)
+POST /ops/tenants/{slug}/sso/approve     {note?} → 204 (Keycloak'ta sağlayıcı + organizasyon alanı; sır silinir)
+POST /ops/tenants/{slug}/sso/reject      {reason} → 204   POST …/sso/remove {reason} → 204 (Keycloak'tan kaldırır)
 ```
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
@@ -500,6 +525,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `tenant_not_found` | 404 | Kısa ad yok |
 | `provisioning_in_progress` | 409 | Başka bir onay sürüyor (tek kilit) |
 | `invalid_tenant_status` | 409 | Durum geçişe uygun değil |
+| `sso_not_submitted` | 409 | Onay bekleyen SSO isteği yok |
+| `sso_changed` | 409 | Kurum isteği inceleme sırasında değiştirdi (Keycloak'a uygulanan eski hâl; yeniden onay) |
+| `sso_metadata_unreadable` | 422 | Keycloak meta veri adresini okuyamadı |
+| `identity_conflict` | 409 | Keycloak'ta organizasyon yok ya da sağlayıcı kaydedilemedi |
 
 ### portal-api hata kodları
 
@@ -535,6 +564,15 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
 | `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
 | `mcp_already_reviewed` | 409 | Operatör: bağlantı zaten değerlendirilmiş |
+| `sso_public_domain` | 422 | Herkese açık e-posta alanı (gmail.com …) kurum alanı olamaz |
+| `sso_url_not_public` | 422 | Meta veri adresi https/genel değil ya da iç adrese çözülüyor |
+| `sso_domain_taken` | 409 | Alan adı başka kurumda kayıtlı |
+| `sso_dns_not_found` | 409 | `_hisar-sso.<alan>` TXT kaydı bulunamadı |
+| `sso_domain_unverified` | 409 | Alan adı doğrulanmadan onaya gönderildi |
+| `sso_already_submitted` | 409 | İstek zaten operatör onayında |
+| `sso_not_configured` | 404 | SSO taslağı yok |
+| `sso_not_live` | 409 | Etkin olmayan bağlantı açılıp kapatılmak istendi |
+| `sso_live` | 409 | Etkin bağlantı kurumdan silinemez (kapat ya da operatörden kaldırma iste) |
 | `payload_too_large` | 413 | Akışlı uçta istek gövdesi sınırı (`stream_max_body_bytes`) aşıldı |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |

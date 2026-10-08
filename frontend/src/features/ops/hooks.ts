@@ -2,6 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   applicationsQueryOptions,
+  approveSso,
+  rejectSso,
+  removeSso,
+  ssoQueueQueryOptions,
+  tenantSsoQueryOptions,
   assistantHealthQueryOptions,
   resetTenantLimit,
   setTenantLimit,
@@ -36,6 +41,8 @@ export const useAssistantHealthOverview = (days: number) => useQuery(assistantHe
 export const useTenantLimits = (slug: string) => useQuery(tenantLimitsQueryOptions(slug))
 export const useTenantAssistantHealth = (slug: string, days: number) =>
   useQuery(tenantAssistantHealthQueryOptions(slug, days))
+export const useSsoQueue = () => useQuery(ssoQueueQueryOptions)
+export const useTenantSso = (slug: string, enabled = true) => useQuery({ ...tenantSsoQueryOptions(slug), enabled })
 export const usePriceHistory = (model: string, enabled: boolean) =>
   useQuery({ ...priceHistoryQueryOptions(model), enabled })
 
@@ -58,3 +65,6 @@ export const useSetBilling = () => useOpsMutation(setBilling)
 export const useSetPrice = () => useOpsMutation(setPrice)
 export const useSetTenantLimit = () => useOpsMutation(setTenantLimit)
 export const useResetTenantLimit = () => useOpsMutation(resetTenantLimit)
+export const useApproveSso = () => useOpsMutation(approveSso)
+export const useRejectSso = () => useOpsMutation(rejectSso)
+export const useRemoveSso = () => useOpsMutation(removeSso)

@@ -872,3 +872,82 @@ class AssistantInsightsOut(BaseModel):
     topics_enabled: bool
     topics: list[QuestionTopicOut]
     topics_computed_at: datetime | None
+
+
+# --- Kurum SSO'su (ADR-034) ------------------------------------------------------------------------------
+
+class SsoConfigOut(BaseModel):
+    protocol: Literal["oidc", "saml"]
+    provider: Literal["entra", "adfs", "google", "okta", "other"]
+    metadata_url: str
+    client_id: str | None
+    has_secret: bool                  # sır hiçbir zaman dönmez; onaylanınca veritabanından da silinir
+    domain: str
+    domain_verified: bool
+    email_claim: str
+    group_claim: str
+    group_map: dict[str, str]
+    submitted_by: str | None
+    submitted_at: datetime | None
+    reviewed_at: datetime | None
+    review_note: str | None
+
+
+class SsoServiceProviderOut(BaseModel):
+    redirect_uri: str
+    saml_entity_id: str
+    saml_metadata_url: str
+
+
+class SsoOut(BaseModel):
+    # none | draft | submitted | rejected | live | live_pending | live_draft | disabled
+    status: str
+    config: SsoConfigOut | None
+    service_provider: SsoServiceProviderOut
+    dns_name: str | None
+    dns_value: str | None
+    claim_defaults: dict[str, dict[str, str]]     # "oidc/entra" → {email, group}: sihirbazın önerisi
+
+
+class SsoIn(BaseModel):
+    protocol: Literal["oidc", "saml"]
+    provider: Literal["entra", "adfs", "google", "okta", "other"]
+    metadata_url: str = Field(max_length=300)
+    client_id: str | None = Field(default=None, max_length=200)
+    client_secret: str | None = Field(default=None, max_length=500)    # boş = var olanı koru
+    domain: str = Field(max_length=253)
+    email_claim: str | None = Field(default=None, max_length=200)
+    group_claim: str | None = Field(default=None, max_length=200)
+
+
+class SsoGroupsIn(BaseModel):
+    group_map: dict[str, str]
+
+
+class SsoEnabledIn(BaseModel):
+    enabled: bool
+
+
+class OpsSsoRowOut(BaseModel):
+    tenant_slug: str
+    tenant_name: str
+    protocol: str
+    provider: str
+    domain: str
+    status: str
+    live: bool
+    enabled: bool
+    submitted_by: str | None
+    submitted_at: datetime | None
+    updated_at: datetime | None
+
+
+class OpsSsoDetailOut(BaseModel):
+    status: str
+    config: SsoConfigOut | None
+    dns_name: str | None
+    dns_value: str | None
+
+
+class OpsSsoNoteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=300)

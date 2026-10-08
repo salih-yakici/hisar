@@ -53,6 +53,13 @@ class PgOpsDirectory:
             return [dict(r._mapping) for r in rows]
 
 
+    async def sso_queue(self) -> list[dict]:
+        """Onay bekleyen ve canlı SSO bağlantıları (göç 0025): sır ve grup eşlemesi dönmez."""
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(text("SELECT * FROM tenant_sso_queue()"))
+            return [dict(r._mapping) for r in rows]
+
+
 class PgOpsMcpQueue:
     """mcp_review_queue (göç 0014): operatörün kiracılar arası onay kuyruğu, hisar_ops ile salt okunur."""
 

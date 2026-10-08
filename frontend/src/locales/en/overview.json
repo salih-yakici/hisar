@@ -51,5 +51,10 @@
   "Çalışıyor": "Operational",
   "Üç adımda çalışan bir asistanın olur. {{done}}/{{total}} tamamlandı.": "You'll have a working assistant in three steps. {{done}}/{{total}} done.",
   "İlk anahtarını oluştur": "Create your first key",
-  "İlk koleksiyonunu aç ve doküman yükle": "Create your first collection and upload documents"
+  "İlk koleksiyonunu aç ve doküman yükle": "Create your first collection and upload documents",
+  "Kurumsal girişle yeni kullanıcı katıldı": "New user joined via company sign-in",
+  "Kurumsal giriş onaya gönderildi": "Company sign-in submitted for approval",
+  "Kurumsal giriş onaylandı": "Company sign-in approved",
+  "Kurumsal giriş isteği reddedildi": "Company sign-in request rejected",
+  "Kurumsal giriş kaldırıldı": "Company sign-in removed"
 }

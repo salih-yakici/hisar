@@ -1,0 +1,32 @@
+/** Kurum SSO'su (ADR-034): durum ve sağlayıcı etiketleri — portal sihirbazı ve operatör konsolu ortak. */
+import { k } from "@/lib/i18n"
+
+export type SsoStatus =
+  "none" | "draft" | "submitted" | "rejected" | "approved" | "live" | "live_pending" | "live_draft" | "disabled"
+export type SsoTone = "success" | "warning" | "danger" | "neutral"
+
+export const SSO_STATUS: Record<SsoStatus, { label: string; tone: SsoTone }> = {
+  none: { label: k("Kurulmadı"), tone: "neutral" },
+  draft: { label: k("Taslak"), tone: "neutral" },
+  submitted: { label: k("Onay bekliyor"), tone: "warning" },
+  rejected: { label: k("Reddedildi"), tone: "danger" },
+  approved: { label: k("Etkin"), tone: "success" },
+  live: { label: k("Etkin"), tone: "success" },
+  live_pending: { label: k("Etkin · değişiklik onayda"), tone: "warning" },
+  live_draft: { label: k("Etkin · değişiklik gönderilmedi"), tone: "warning" },
+  disabled: { label: k("Kapalı"), tone: "neutral" },
+}
+
+export const SSO_PROVIDERS = {
+  entra: k("Microsoft Entra ID"),
+  adfs: k("AD FS"),
+  google: k("Google Workspace"),
+  okta: k("Okta"),
+  other: k("Diğer"),
+} as const
+
+export type SsoProvider = keyof typeof SSO_PROVIDERS
+
+export function ssoStatus(value: string): { label: string; tone: SsoTone } {
+  return SSO_STATUS[value as SsoStatus] ?? SSO_STATUS.none
+}

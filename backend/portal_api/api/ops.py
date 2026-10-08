@@ -30,6 +30,9 @@ from portal_api.api.schemas import (
     OpsPriceIn,
     OpsPricesOut,
     OpsReasonIn,
+    OpsSsoDetailOut,
+    OpsSsoNoteIn,
+    OpsSsoRowOut,
     OpsSuspendOut,
     OpsTenantDetailOut,
     OpsTenantOut,
@@ -37,23 +40,27 @@ from portal_api.api.schemas import (
     UsageDayOut,
 )
 from portal_api.api.security import client_ip
+from portal_api.api.sso import config_out
 from portal_api.api.usage import health_report_out, metrics_out
 from portal_api.config import get_ops_settings
 from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
 from portal_api.domain.pricing import ModelPrice, PriceChange
 from portal_api.domain.session import SessionData
+from portal_api.domain.sso import status_label
 from portal_api.domain.tenant import TenantStatus
 from portal_api.ops_dependencies import (
     get_ops_auth_service,
     get_ops_console,
     get_ops_health,
     get_ops_limits,
+    get_ops_sso,
     get_pricing,
 )
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import PERIODS, OpsHealthService
 from portal_api.services.ops_limits_service import OpsLimitsService
+from portal_api.services.ops_sso_service import OpsSsoService
 from portal_api.services.pricing_service import PricingService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
@@ -277,4 +284,42 @@ async def reset_tenant_limit(slug: str, key: str, body: OpsReasonIn, op: Session
                              svc: OpsLimitsService = Depends(get_ops_limits)):
     """Kuruma özel değeri kaldır: platform varsayılanını izler."""
     await svc.reset(slug, key, body.reason, _actor(op))
+    return Response(status_code=204)
+
+
+# --- Kurum SSO'su (ADR-034) --------------------------------------------------------------------------------
+
+@router.get("/sso", response_model=list[OpsSsoRowOut])
+async def sso_queue(_: SessionData = Depends(current_operator), svc: OpsSsoService = Depends(get_ops_sso)):
+    """Onay bekleyen SSO istekleri önce, sonra canlı bağlantılar. Sır dönmez."""
+    return [OpsSsoRowOut(**r.__dict__) for r in await svc.queue()]
+
+
+@router.get("/tenants/{slug}/sso", response_model=OpsSsoDetailOut)
+async def tenant_sso(slug: str, _: SessionData = Depends(current_operator),
+                     svc: OpsSsoService = Depends(get_ops_sso)):
+    cfg, name, value = await svc.detail(slug)
+    return OpsSsoDetailOut(status=status_label(cfg), config=config_out(cfg), dns_name=name, dns_value=value)
+
+
+@router.post("/tenants/{slug}/sso/approve", status_code=204)
+async def approve_sso(slug: str, body: OpsSsoNoteIn, op: SessionData = Depends(current_operator),
+                      svc: OpsSsoService = Depends(get_ops_sso)):
+    """Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir."""
+    await svc.approve(slug, _actor(op), body.note)
+    return Response(status_code=204)
+
+
+@router.post("/tenants/{slug}/sso/reject", status_code=204)
+async def reject_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+                     svc: OpsSsoService = Depends(get_ops_sso)):
+    await svc.reject(slug, _actor(op), body.reason)
+    return Response(status_code=204)
+
+
+@router.post("/tenants/{slug}/sso/remove", status_code=204)
+async def remove_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+                     svc: OpsSsoService = Depends(get_ops_sso)):
+    """Keycloak'tan kaldırır: kurumun sağlayıcısıyla giriş biter; parola ve davet girişi sürer."""
+    await svc.remove(slug, _actor(op), body.reason)
     return Response(status_code=204)

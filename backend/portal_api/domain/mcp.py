@@ -82,7 +82,7 @@ def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:
     if host in dev_hosts and parts.scheme in ("http", "https"):
         return value
     if parts.scheme != "https":
-        raise AppError("validation_error", 422, "MCP adresi https olmalı")
+        raise AppError("validation_error", 422, "Adres https olmalı")
     try:
         ip = ipaddress.ip_address(host.strip("[]"))
     except ValueError:

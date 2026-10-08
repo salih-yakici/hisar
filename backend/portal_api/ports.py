@@ -24,6 +24,7 @@ from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.pricing import PriceChange
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
+from portal_api.domain.sso import SsoConfig, SsoDraft
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 from portal_api.domain.usage import DayUsage, Metrics
 
@@ -429,6 +430,36 @@ class QuestionInsightRepository(Protocol):
     async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
 
 
+class SsoRepository(Protocol):
+    """Kurum SSO'su (ADR-034): tek satır; sır yalnızca `secret()` ile okunur, onay/retle silinir."""
+
+    async def get(self, *, lock: bool = False) -> SsoConfig | None: ...
+
+    async def save_draft(self, draft: SsoDraft) -> SsoConfig: ...
+
+    async def mark_verified(self) -> None: ...
+
+    async def submit(self, actor: str) -> None: ...
+
+    async def review(self, approved: bool, actor: str, note: str | None) -> None: ...
+
+    async def unlink(self, actor: str, note: str) -> None: ...
+
+    async def secret(self) -> str | None: ...
+
+    async def set_group_map(self, group_map: dict[str, str]) -> None: ...
+
+    async def set_enabled(self, enabled: bool) -> None: ...
+
+    async def delete(self) -> None: ...
+
+
+class TxtResolver(Protocol):
+    async def txt(self, name: str) -> list[str]:
+        """TXT değerleri; çözülemezse boş liste."""
+        ...
+
+
 class LimitHistory(Protocol):
     async def recent(self, limit: int) -> list[dict]:
         """audit_log `limit.changed`: {key, detail{old, new, by, reason, reset?}, created_at}."""
@@ -486,6 +517,7 @@ class TenantUnitOfWork(Protocol):
     conversations: ConversationRepository
     limits: LimitsService
     questions: QuestionInsightRepository
+    sso: SsoRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
@@ -503,6 +535,20 @@ class OrganizationAdmin(Protocol):
         ...
 
     async def ensure_member(self, org_id: str, user_id: str) -> None: ...
+
+
+class SsoIdentityAdmin(Protocol):
+    """Kurum kimlik sağlayıcısı Keycloak'ta (ADR-034) — yalnızca ops-api; hepsi idempotent."""
+
+    async def import_idp_config(self, protocol: str, metadata_url: str) -> dict[str, str]:
+        """Keycloak meta veri adresini okur, sağlayıcı ayarını döner; okunamazsa AppError."""
+        ...
+
+    async def ensure_idp(self, org_alias: str, representation: dict, mappers: list[dict], domain: str) -> None:
+        """Sağlayıcıyı kurar ya da günceller, eşleyicileri yeniler, organizasyona bağlar, alanı doğrulanmış ekler."""
+        ...
+
+    async def remove_idp(self, org_alias: str, idp_alias: str, domain: str) -> None: ...
 
 
 class TeamAdmin(Protocol):
@@ -586,6 +632,10 @@ class OpsDirectory(Protocol):
 
     async def assistant_health(self, since: datetime) -> list[dict]:
         """assistant_ops_health() (göç 0023): kurum + asistan başına yalnızca sayılar (ADR-032)."""
+        ...
+
+    async def sso_queue(self) -> list[dict]:
+        """tenant_sso_queue() (göç 0025): bekleyen ve canlı SSO bağlantıları; sır yok."""
         ...
 
 

@@ -65,7 +65,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | Müşteri içeriği sunan yeni bir alt alan adı eklenirse, ondan önce |
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
-| 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme / kiracıya özel SSO ile |
+| 1. tur Ö2 | `ensure_org` var olan organizasyonu körce benimsiyor | Kiracı silme (kiracıya özel SSO ADR-034 ile geldi; organizasyon kurumun kısa adıyla eşleşir) |
 | 1. tur Ö4 | ~~`hisar_app`'in `tenants` üzerinde tam UPDATE/DELETE yetkisi~~ **✅ 2026-10-06** (göç 0016: sütun yetkisi, DELETE yok, geçiş tetikleyicisi; docs/02) | 1.9 |
 | 1. tur Ö6 | ~~Ters proxy arkasında `client_ip`~~ **✅** güvenilen vekil 1.2c'de; **2026-10-06**: IPv6 /64 kovası, giriş ve geri dönüş ayrı kova (portal, konsol, kayıt) | 1.9 |
 | 1. tur Ö10 | ~~SMTP STARTTLS + kimlik doğrulama~~ **✅ 2026-10-06** — tek SMTP yapılandırması (`SMTP_STARTTLS`/`SMTP_SSL`/`SMTP_AUTH`/`SMTP_USER`/`SMTP_PASSWORD`): portal/konsol e-postası (sertifika doğrulanır), iki Keycloak realm'i (`make kc-smtp`), Alertmanager; sunucuda TLS yoksa `make up` durur | 1.9 |

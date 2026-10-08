@@ -30,3 +30,22 @@ fi
   -s "ssoSessionIdleTimeout=${KC_SSO_IDLE_S:-86400}" -s "ssoSessionMaxLifespan=${KC_SSO_MAX_S:-86400}" \
   -s loginTheme=hisar -s emailTheme=hisar        # ADR-027 (themes/hisar compose ile bağlı)
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"
+
+# Kurum SSO'su (ADR-034): portal token'ına Keycloak'ın `identity_provider` notu ve kurum sağlayıcısının grupları
+# (idp_groups özniteliği); hisar-admin servis hesabına kimlik sağlayıcı yönetimi. İkisi de idempotent.
+MAPPERS=$("$K" get "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar --fields name --format csv --noquotes)
+if ! grep -qx identity_provider <<<"$MAPPERS"; then
+  "$K" create "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar -s name=identity_provider \
+    -s protocol=openid-connect -s protocolMapper=oidc-usersessionmodel-note-mapper \
+    -s 'config."user.session.note"=identity_provider' -s 'config."claim.name"=identity_provider' \
+    -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
+fi
+if ! grep -qx idp_groups <<<"$MAPPERS"; then
+  "$K" create "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar -s name=idp_groups \
+    -s protocol=openid-connect -s protocolMapper=oidc-usermodel-attribute-mapper \
+    -s 'config."user.attribute"=idp_groups' -s 'config."claim.name"=idp_groups' -s 'config.multivalued=true' \
+    -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
+fi
+"$K" add-roles "${C[@]}" -r hisar --uusername service-account-hisar-admin --cclientid realm-management \
+  --rolename manage-identity-providers --rolename view-identity-providers
+echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups) + hisar-admin kimlik sağlayıcı yetkisi"

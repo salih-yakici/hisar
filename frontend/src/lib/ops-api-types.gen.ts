@@ -248,6 +248,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sso Queue
+         * @description Onay bekleyen SSO istekleri önce, sonra canlı bağlantılar. Sır dönmez.
+         */
+        get: operations["sso_queue_ops_sso_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants": {
         parameters: {
             query?: never;
@@ -393,6 +413,80 @@ export interface paths {
         put?: never;
         /** Reactivate */
         post: operations["reactivate_ops_tenants__slug__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tenant Sso */
+        get: operations["tenant_sso_ops_tenants__slug__sso_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/sso/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Sso
+         * @description Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir.
+         */
+        post: operations["approve_sso_ops_tenants__slug__sso_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/sso/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Sso */
+        post: operations["reject_sso_ops_tenants__slug__sso_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/tenants/{slug}/sso/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Sso
+         * @description Keycloak'tan kaldırır: kurumun sağlayıcısıyla giriş biter; parola ve davet girişi sürer.
+         */
+        post: operations["remove_sso_ops_tenants__slug__sso_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -743,6 +837,46 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** OpsSsoDetailOut */
+        OpsSsoDetailOut: {
+            config: components["schemas"]["SsoConfigOut"] | null;
+            /** Dns Name */
+            dns_name: string | null;
+            /** Dns Value */
+            dns_value: string | null;
+            /** Status */
+            status: string;
+        };
+        /** OpsSsoNoteIn */
+        OpsSsoNoteIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /** OpsSsoRowOut */
+        OpsSsoRowOut: {
+            /** Domain */
+            domain: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Live */
+            live: boolean;
+            /** Protocol */
+            protocol: string;
+            /** Provider */
+            provider: string;
+            /** Status */
+            status: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Submitted By */
+            submitted_by: string | null;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Tenant Slug */
+            tenant_slug: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** OpsSuspendOut */
         OpsSuspendOut: {
             /** Keys Changed */
@@ -826,6 +960,45 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /** SsoConfigOut */
+        SsoConfigOut: {
+            /** Client Id */
+            client_id: string | null;
+            /** Domain */
+            domain: string;
+            /** Domain Verified */
+            domain_verified: boolean;
+            /** Email Claim */
+            email_claim: string;
+            /** Group Claim */
+            group_claim: string;
+            /** Group Map */
+            group_map: {
+                [key: string]: string;
+            };
+            /** Has Secret */
+            has_secret: boolean;
+            /** Metadata Url */
+            metadata_url: string;
+            /**
+             * Protocol
+             * @enum {string}
+             */
+            protocol: "oidc" | "saml";
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "entra" | "adfs" | "google" | "okta" | "other";
+            /** Review Note */
+            review_note: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Submitted By */
+            submitted_by: string | null;
         };
         /** UsageDayOut */
         UsageDayOut: {
@@ -1241,6 +1414,26 @@ export interface operations {
             };
         };
     };
+    sso_queue_ops_sso_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSsoRowOut"][];
+                };
+            };
+        };
+    };
     tenants_ops_tenants_get: {
         parameters: {
             query?: {
@@ -1489,6 +1682,136 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OpsSuspendOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tenant_sso_ops_tenants__slug__sso_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSsoDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_sso_ops_tenants__slug__sso_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSsoNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_sso_ops_tenants__slug__sso_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_sso_ops_tenants__slug__sso_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

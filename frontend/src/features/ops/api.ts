@@ -9,6 +9,8 @@ import type {
   OpsModelPrice,
   OpsPriceChange,
   OpsPrices,
+  OpsSsoDetail,
+  OpsSsoRow,
   OpsTenant,
   OpsTenantAssistantHealth,
   OpsTenantDetail,
@@ -29,6 +31,8 @@ export const opsKeys = {
   tenantHealth: (slug: string, days: number) => ["ops", "tenant", slug, "assistant-health", days] as const,
   tenantLimits: (slug: string) => ["ops", "tenant", slug, "limits"] as const,
   priceHistory: (model: string) => ["ops", "prices", model, "history"] as const,
+  sso: ["ops", "sso"] as const,
+  tenantSso: (slug: string) => ["ops", "tenant", slug, "sso"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -159,3 +163,24 @@ export const setTenantLimit = ({
 
 export const resetTenantLimit = ({ slug, key, reason }: { slug: string; key: string; reason: string }) =>
   api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/limits/${encodeURIComponent(key)}/reset`, { reason })
+
+/** Kurum SSO'su (ADR-034): bekleyen istekler önce, sonra canlı bağlantılar. Sır hiç dönmez. */
+export const ssoQueueQueryOptions = queryOptions({
+  queryKey: opsKeys.sso,
+  queryFn: ({ signal }) => api.get<OpsSsoRow[]>("/ops/sso", { signal }),
+})
+
+export const tenantSsoQueryOptions = (slug: string) =>
+  queryOptions({
+    queryKey: opsKeys.tenantSso(slug),
+    queryFn: ({ signal }) => api.get<OpsSsoDetail>(`/ops/tenants/${encodeURIComponent(slug)}/sso`, { signal }),
+  })
+
+export const approveSso = ({ slug }: { slug: string }) =>
+  api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/sso/approve`, { note: null })
+
+export const rejectSso = ({ slug, reason }: { slug: string; reason: string }) =>
+  api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/sso/reject`, { reason })
+
+export const removeSso = ({ slug, reason }: { slug: string; reason: string }) =>
+  api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/sso/remove`, { reason })

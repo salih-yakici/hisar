@@ -29,5 +29,9 @@
   "{{input}} girdi · {{output}} çıktı": "{{input}} input · {{output}} output",
   "{{rate}} hata oranı": "{{rate}} error rate",
   "İK, ERP, Jira gibi sistemlerini asistanlara bağla; sorulara canlı veriyle cevap versinler.": "Connect systems like HR, ERP and Jira to your assistants so they answer with live data.",
-  "İstek (30 gün)": "Requests (30 days)"
+  "İstek (30 gün)": "Requests (30 days)",
+  "Kurumsal giriş": "Company sign-in",
+  "Kurumsal giriş (SSO)": "Company sign-in (SSO)",
+  "Çalışanların Entra ID, AD FS, Google Workspace ya da Okta hesabıyla girsin.": "Let your employees sign in with their Entra ID, AD FS, Google Workspace or Okta account.",
+  "Kurumsal giriş ayarlarını kurum yöneticileri görür.": "Company sign-in settings are visible to organization admins."
 }

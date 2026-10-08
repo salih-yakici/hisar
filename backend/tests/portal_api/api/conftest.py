@@ -26,11 +26,17 @@ from ..fakes import (
     FakeSearchGateway,
     FakeServiceProbe,
     FakeSessionStore,
+    FakeTxt,
     FakeUsageSource,
     FakeWorld,
 )
 
 CSRF = {"X-Hisar-CSRF": "1"}
+
+
+@pytest.fixture
+def txt():
+    return FakeTxt()
 
 
 @pytest.fixture
@@ -125,7 +131,7 @@ def notifier():
 
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
-                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier):
+                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -150,6 +156,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_host_resolver: lambda: resolver,
         deps.get_eval_queue: lambda: eval_queue,
         deps.get_notifier: lambda: notifier,
+        deps.get_txt_resolver: lambda: txt,
     })
     async with (
         app.router.lifespan_context(app),

@@ -825,6 +825,158 @@
         "title": "OpsReasonIn",
         "type": "object"
       },
+      "OpsSsoDetailOut": {
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SsoConfigOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dns_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Name"
+          },
+          "dns_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Value"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "config",
+          "dns_name",
+          "dns_value"
+        ],
+        "title": "OpsSsoDetailOut",
+        "type": "object"
+      },
+      "OpsSsoNoteIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "OpsSsoNoteIn",
+        "type": "object"
+      },
+      "OpsSsoRowOut": {
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "protocol": {
+            "title": "Protocol",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "title": "Tenant Slug",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "tenant_slug",
+          "tenant_name",
+          "protocol",
+          "provider",
+          "domain",
+          "status",
+          "live",
+          "enabled",
+          "submitted_by",
+          "submitted_at",
+          "updated_at"
+        ],
+        "title": "OpsSsoRowOut",
+        "type": "object"
+      },
       "OpsSuspendOut": {
         "properties": {
           "keys_changed": {
@@ -1061,6 +1213,135 @@
           "request_id"
         ],
         "title": "RecentErrorOut",
+        "type": "object"
+      },
+      "SsoConfigOut": {
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "domain_verified": {
+            "title": "Domain Verified",
+            "type": "boolean"
+          },
+          "email_claim": {
+            "title": "Email Claim",
+            "type": "string"
+          },
+          "group_claim": {
+            "title": "Group Claim",
+            "type": "string"
+          },
+          "group_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Group Map",
+            "type": "object"
+          },
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
+          "metadata_url": {
+            "title": "Metadata Url",
+            "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "entra",
+              "adfs",
+              "google",
+              "okta",
+              "other"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          }
+        },
+        "required": [
+          "protocol",
+          "provider",
+          "metadata_url",
+          "client_id",
+          "has_secret",
+          "domain",
+          "domain_verified",
+          "email_claim",
+          "group_claim",
+          "group_map",
+          "submitted_by",
+          "submitted_at",
+          "reviewed_at",
+          "review_note"
+        ],
+        "title": "SsoConfigOut",
         "type": "object"
       },
       "UsageDayOut": {
@@ -1617,6 +1898,29 @@
         "summary": "Price History"
       }
     },
+    "/ops/sso": {
+      "get": {
+        "description": "Onay bekleyen SSO istekleri önce, sonra canlı bağlantılar. Sır dönmez.",
+        "operationId": "sso_queue_ops_sso_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsSsoRowOut"
+                  },
+                  "title": "Response Sso Queue Ops Sso Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sso Queue"
+      }
+    },
     "/ops/tenants": {
       "get": {
         "operationId": "tenants_ops_tenants_get",
@@ -1994,6 +2298,173 @@
           }
         },
         "summary": "Reactivate"
+      }
+    },
+    "/ops/tenants/{slug}/sso": {
+      "get": {
+        "operationId": "tenant_sso_ops_tenants__slug__sso_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsSsoDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tenant Sso"
+      }
+    },
+    "/ops/tenants/{slug}/sso/approve": {
+      "post": {
+        "description": "Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir.",
+        "operationId": "approve_sso_ops_tenants__slug__sso_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsSsoNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Sso"
+      }
+    },
+    "/ops/tenants/{slug}/sso/reject": {
+      "post": {
+        "operationId": "reject_sso_ops_tenants__slug__sso_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Sso"
+      }
+    },
+    "/ops/tenants/{slug}/sso/remove": {
+      "post": {
+        "description": "Keycloak'tan kaldırır: kurumun sağlayıcısıyla giriş biter; parola ve davet girişi sürer.",
+        "operationId": "remove_sso_ops_tenants__slug__sso_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Sso"
       }
     },
     "/ops/tenants/{slug}/suspend": {

@@ -69,12 +69,41 @@
         "profile",
         "email",
         "organization"
+      ],
+      "protocolMappers": [
+        {
+          "name": "identity_provider",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "config": {
+            "user.session.note": "identity_provider",
+            "claim.name": "identity_provider",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "idp_groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "idp_groups",
+            "claim.name": "idp_groups",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
       ]
     },
     {
       "clientId": "hisar-admin",
       "name": "Hisar yönetim servis hesabı",
-      "description": "YALNIZCA operatör aracı: organizasyon kurulumu, manage-realm (ADR-015, security Z11)",
+      "description": "YALNIZCA operatör aracı: organizasyon kurulumu ve kurum SSO sağlayıcıları, manage-realm + manage-identity-providers (ADR-015, ADR-034, security Z11)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -147,7 +176,9 @@
       "serviceAccountClientId": "hisar-admin",
       "clientRoles": {
         "realm-management": [
-          "manage-realm"
+          "manage-realm",
+          "manage-identity-providers",
+          "view-identity-providers"
         ]
       }
     },
