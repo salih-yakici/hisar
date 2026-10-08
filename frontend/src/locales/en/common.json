@@ -71,5 +71,15 @@
   "zaman aşımı": "timed out",
   "başarısız": "failed",
   "{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.": "{{name}}: {{reason}}. The answer was given without this system's data.",
-  "Aranan koleksiyonlar: {{names}}": "Collections searched: {{names}}"
+  "Aranan koleksiyonlar: {{names}}": "Collections searched: {{names}}",
+  "Sohbet geçmişi": "Chat history",
+  "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez. Bir süre sonra otomatik silinir.": "Only you can see your chats — not even your organization's admins. They're deleted automatically after a while.",
+  "Henüz kayıtlı sohbet yok. Sorduğun sorular ve cevaplar burada saklanır.": "No saved chats yet. Your questions and answers are kept here.",
+  "{{count}} ileti_one": "{{count}} message",
+  "{{count}} ileti_other": "{{count}} messages",
+  "{{title}} sohbetini sil": "Delete chat {{title}}",
+  "Tüm sohbet geçmişimi sil": "Delete all my chat history",
+  "Tüm sohbet geçmişin silinsin mi?": "Delete all your chat history?",
+  "Bütün asistan ve koleksiyon sohbetlerin kalıcı olarak silinir. Geri alınamaz.": "All your assistant and collection chats are permanently deleted. This can't be undone.",
+  "Hepsini sil": "Delete all"
 }

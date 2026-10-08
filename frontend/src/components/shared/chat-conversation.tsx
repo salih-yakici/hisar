@@ -15,17 +15,18 @@ import {
   type ChatSourceRef,
   type ChatStepRef,
 } from "@/lib/chat"
+import type { ChatTurn } from "@/lib/conversations"
 import { translate } from "@/lib/i18n"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 
-type Turn = { role: "user"; content: string } | { role: "assistant"; content: string; result: ChatReply }
+type Turn = ChatTurn
 
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
- * (koleksiyonda yerleşik asistan, asistan ekranında kaydedilmemiş taslak). Sohbet sunucuda saklanmaz;
- * sıfırlamak için çağıran `key` verir (ör. koleksiyon/asistan kimliği).
+ * (koleksiyonda yerleşik asistan, asistan ekranında kaydedilmemiş taslak). Konuşma geçmişi (ADR-032) çağıranda:
+ * kayıtlı konuşma `initialTurns` ile açılır; sıfırlamak/başka konuşmaya geçmek için çağıran `key` değiştirir.
  */
 export function ChatConversation({
   send,
@@ -34,6 +35,8 @@ export function ChatConversation({
   label,
   pendingLabel,
   showMeta = false,
+  initialTurns = [],
+  onNewChat,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
   send: (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) => Promise<ChatReply>
@@ -43,11 +46,15 @@ export function ChatConversation({
   pendingLabel?: string
   /** Cevabın altında süre ve token (playground) */
   showMeta?: boolean
+  /** Kayıtlı konuşmanın turları (yalnızca ilk kurulumda okunur) */
+  initialTurns?: Turn[]
+  /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
+  onNewChat?: () => void
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
   pendingLabel ??= t("Asistan dokümanlarda arıyor…")
-  const [turns, setTurns] = useState<Turn[]>([])
+  const [turns, setTurns] = useState<Turn[]>(initialTurns)
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
   const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
@@ -183,6 +190,7 @@ export function ChatConversation({
               variant="ghost"
               disabled={pending}
               onClick={() => {
+                if (onNewChat) return onNewChat()
                 setTurns([])
                 setError(null)
               }}

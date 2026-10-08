@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { ChatConversation } from "@/components/shared/chat-conversation"
+import { ConversationBar } from "@/components/shared/conversation-bar"
 import { CodeBlock } from "@/components/shared/code-block"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -27,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ChatMessageIn, ChatProgress } from "@/lib/chat"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { k, translate } from "@/lib/i18n"
+import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
 import type { PlaygroundModel } from "../api"
 import {
   useAssistantChat,
@@ -153,8 +155,15 @@ function AssistantPlayground({
     temperature !== saved.temperature ||
     collectionIds.length !== assistant.collection_ids.length
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
+  const target = { kind: "assistant", id: assistant.id } as const
+  const conversation = useConversationChat(target)
+  const removeConversation = useDeleteConversation(target)
+  const removeAll = useDeleteAllConversations()
+  const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
-    chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined, onProgress })
+    trying
+      ? chat.mutateAsync({ id: assistant.id, messages, draft, onProgress })
+      : conversation.send(messages[messages.length - 1].content, onProgress)
   const examples = catalog.data?.find((x) => x.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const reset = () => {
@@ -263,13 +272,36 @@ function AssistantPlayground({
         />
       }
     >
-      <ChatConversation
-        label={t("Asistanı dene")}
-        send={send}
-        showMeta
-        examples={examples}
-        intro={t("Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir.")}
+      <ConversationBar
+        conversations={conversation.list.data}
+        loading={conversation.list.isPending}
+        error={conversation.list.error}
+        onRetry={() => void conversation.list.refetch()}
+        activeId={trying ? null : conversation.activeId}
+        onOpen={conversation.open}
+        onNew={conversation.startNew}
+        onDelete={(id) => removeConversation.mutateAsync(id).then(() => conversation.forget(id))}
+        onDeleteAll={() => removeAll.mutateAsync().then(() => conversation.forget(null))}
+        note={trying ? t("Kaydedilmemiş ayarlarla deneme: bu sohbet geçmişe yazılmaz.") : undefined}
       />
+      {conversation.initialTurns === undefined ? (
+        conversation.detail.isError ? (
+          <ErrorState error={conversation.detail.error} onRetry={() => void conversation.detail.refetch()} />
+        ) : (
+          <LoadingSkeleton rows={3} />
+        )
+      ) : (
+        <ChatConversation
+          key={`${conversation.chatKey}-${trying ? "deneme" : "kayit"}`}
+          initialTurns={trying ? [] : conversation.initialTurns}
+          onNewChat={conversation.startNew}
+          label={t("Asistanı dene")}
+          send={send}
+          showMeta
+          examples={examples}
+          intro={t("Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir.")}
+        />
+      )}
     </PlaygroundLayout>
   )
 }

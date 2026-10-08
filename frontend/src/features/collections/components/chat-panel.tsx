@@ -1,15 +1,17 @@
 import { useTranslation } from "react-i18next"
 
-import { EmptyState } from "@/components/shared/empty-state"
 import { ChatConversation } from "@/components/shared/chat-conversation"
+import { ConversationBar } from "@/components/shared/conversation-bar"
+import { EmptyState } from "@/components/shared/empty-state"
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
 import { k } from "@/lib/i18n"
-import { useAskAssistant } from "../hooks/use-collections"
 
 const EXAMPLES = [k("Bu koleksiyonda hangi dokümanlar var?"), k("En önemli süreleri ve tarihleri özetler misin?")]
 
-/** Asistana sor (1.5): yerleşik doküman asistanı bu koleksiyondan cevap verir. */
+/** Asistana sor (1.5): yerleşik doküman asistanı bu koleksiyondan cevap verir; sohbetler geçmişte (ADR-032). */
 export function ChatPanel({ collectionId, readyCount }: { collectionId: string; readyCount: number }) {
-  const ask = useAskAssistant()
   const { t } = useTranslation()
   if (readyCount === 0) {
     return (
@@ -20,14 +22,46 @@ export function ChatPanel({ collectionId, readyCount }: { collectionId: string; 
       />
     )
   }
+  return <CollectionChat key={collectionId} collectionId={collectionId} />
+}
+
+function CollectionChat({ collectionId }: { collectionId: string }) {
+  const { t } = useTranslation()
+  const target = { kind: "collection", id: collectionId } as const
+  const chat = useConversationChat(target)
+  const remove = useDeleteConversation(target)
+  const removeAll = useDeleteAllConversations()
   return (
-    <ChatConversation
-      key={collectionId}
-      send={(messages, onProgress) => ask.mutateAsync({ collectionId, messages, onProgress })}
-      intro={t(
-        "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."
+    <div className="flex flex-col gap-3">
+      <ConversationBar
+        conversations={chat.list.data}
+        loading={chat.list.isPending}
+        error={chat.list.error}
+        onRetry={() => void chat.list.refetch()}
+        activeId={chat.activeId}
+        onOpen={chat.open}
+        onNew={chat.startNew}
+        onDelete={(id) => remove.mutateAsync(id).then(() => chat.forget(id))}
+        onDeleteAll={() => removeAll.mutateAsync().then(() => chat.forget(null))}
+      />
+      {chat.initialTurns === undefined ? (
+        chat.detail.isError ? (
+          <ErrorState error={chat.detail.error} onRetry={() => void chat.detail.refetch()} />
+        ) : (
+          <LoadingSkeleton rows={3} />
+        )
+      ) : (
+        <ChatConversation
+          key={chat.chatKey}
+          initialTurns={chat.initialTurns}
+          onNewChat={chat.startNew}
+          send={(messages, onProgress) => chat.send(messages[messages.length - 1].content, onProgress)}
+          intro={t(
+            "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."
+          )}
+          examples={EXAMPLES.map((e) => t(e))}
+        />
       )}
-      examples={EXAMPLES.map((e) => t(e))}
-    />
+    </div>
   )
 }

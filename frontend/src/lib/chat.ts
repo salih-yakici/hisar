@@ -32,6 +32,8 @@ export interface ChatReply {
   usage?: { prompt_tokens: number; completion_tokens: number } | null
   duration_ms?: number
   not_found?: ChatNotFound | null
+  /** Portal konuşma geçmişine yazıldıysa (ADR-032) */
+  conversation_id?: string | null
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

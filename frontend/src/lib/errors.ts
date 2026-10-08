@@ -109,6 +109,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
     "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene."
   ),
   model_timeout: k("Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç."),
+  conversation_full: k("Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır."),
   // yalnızca istemcide oluşanlar
   network_error: k("Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene."),
   service_unavailable: k("Portal servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),

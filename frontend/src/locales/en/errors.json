@@ -92,5 +92,6 @@
   "araç plakası": "license plate",
   "IP adresi": "IP address",
   "kurumun gizli ifade listesi": "your organization's secret phrase list",
-  "Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.": "Your message hit your organization's guardrail: {{rule}}. Remove that information and try again."
+  "Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.": "Your message hit your organization's guardrail: {{rule}}. Remove that information and try again.",
+  "Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır.": "This chat has grown too long. Start a new chat; the previous one stays in your history."
 }

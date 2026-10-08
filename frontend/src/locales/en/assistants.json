@@ -168,5 +168,6 @@
   "“{{query}}” ile eşleşen asistan yok.": "No assistants match “{{query}}”.",
   "“{{query}}” ile eşleşen şablon yok.": "No templates match “{{query}}”.",
   "Güçlü": "Strong",
-  "Hızlı": "Fast"
+  "Hızlı": "Fast",
+  "Kaydedilmemiş ayarlarla deneme: bu sohbet geçmişe yazılmaz.": "Trying unsaved settings: this chat isn't saved to history."
 }
