@@ -31,6 +31,14 @@ from agent_service.domain.assistant import (
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
+from agent_service.domain.context import (
+    compact_tool_results,
+    estimate_tokens,
+    fit_history,
+    input_budget,
+    message_tokens,
+    total_tokens,
+)
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import (
@@ -50,6 +58,8 @@ from hisar_core.limits import Limit
 from hisar_core.log import request_id_var
 
 log = logging.getLogger("hisar.agent")
+_CONTEXT_TOO_LONG = ("context_too_long", 400,
+                     "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 
 
 class ConcurrencyGate:
@@ -79,7 +89,9 @@ class AgentRunner:
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
                  skills: dict | None = None, mcp_directory: McpDirectory | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,
-                 model_name: Callable[[str], str] = str, run_log: RunLog | None = None) -> None:
+                 model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
+                 model_context: Callable[[str], int] = lambda role: 16384) -> None:
+        """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._model_name = model_name
@@ -87,6 +99,7 @@ class AgentRunner:
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
+        self._model_context = model_context
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -169,7 +182,8 @@ class AgentRunner:
             code, category, rule if rule and re.fullmatch(r"[A-Za-z0-9_]{1,24}", rule) else None,
             tuple(ToolCall(s.tool, s.ok, s.error) for s in steps),
             rid if rid and re.fullmatch(r"[0-9a-f]{32}", rid) else None,
-            int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+            int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
+            result.context_tokens if result else 0, result.history_dropped if result else 0)
         try:
             await self._run_log.record(caller.tenant_id, record)
         except Exception as err:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez
@@ -243,9 +257,29 @@ class AgentRunner:
         result = AgentResult(answer="")
         system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
 
+        # Bağlam bütçesi (ADR-032): sistem + araç şemaları sabit; kalan bütçeye geçmiş (pencere) ve araç çıktıları
+        output_cap = max_tokens or await self._limits.get(tenant, Limit.REQUEST_OUTPUT_TOKENS)
+        budget = input_budget(self._model_context(assistant.model), output_cap,
+                              await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
+        fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
+        room = budget - fixed
+        history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
+        messages, result.history_dropped = fit_history(messages, max(0, min(history_cap, room)))
+        if total_tokens(messages) > room:
+            raise AppError(*_CONTEXT_TOO_LONG)
+        if result.history_dropped:
+            log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
+
         async def call_model(state: _State, with_tools: bool) -> dict:
+            convo, compacted = compact_tool_results(state["messages"], room)
+            used = total_tokens(convo)
+            if used > room:
+                raise AppError(*_CONTEXT_TOO_LONG)
+            result.context_tokens = max(result.context_tokens, used + fixed)
+            if compacted:
+                log.info("agent.tool_results_compacted", extra={"count": compacted})
             body: dict = {"model": self._model_name(assistant.model), "temperature": assistant.temperature,
-                          "messages": [{"role": "system", "content": system_prompt}, *state["messages"]]}
+                          "messages": [{"role": "system", "content": system_prompt}, *convo]}
             if max_tokens:
                 body["max_tokens"] = max_tokens
             # Kullanım analitiği (ADR-018): kiracıya özgü etiket — portal yalnızca kendi etiketlerini sorgular
@@ -428,6 +462,7 @@ def _completion(model: str, result: AgentResult) -> dict:
                       for s in result.steps],
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
+            "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens},
         },
     }
 

@@ -39,7 +39,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `embed_batch_size` | global | 32 | ingest-worker | 1.3 |
 | `embed_batch_pause_ms` | global | 200 | ingest-worker | 1.3 |
 | `ingest_pause_queue_depth` | global | 20 | ingest-worker ön kontrolü | 1.3 |
-| `request_input_tokens` | tenant | 100 000 | agent-service | 1.5 |
+| `request_input_tokens` | tenant | 100 000 | agent-service: modele giden tahmini bağlam en çok min(bu, model `context` − çıktı tavanı − 1024); aşılırsa eski araç çıktıları kısaltılır, sığmazsa `context_too_long` | **ADR-032 — uygulanıyor** |
+| `chat_history_tokens` | tenant | 12 000 | agent-service: sohbet geçmişi penceresi — son ileti her zaman, eskiler bütçe dolunca düşer (`metadata.context.history_dropped`) | **ADR-032 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 8 | agent-service | **1.5 — uygulanıyor** |
 | `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |

@@ -23,6 +23,8 @@ class AssistantHealth:
     errors: int
     avg_ms: int
     p95_ms: int
+    avg_context_tokens: int = 0       # ortalama bağlam (token): KV cache baskısı (ADR-032)
+    windowed: int = 0                 # geçmişi bütçeye sığmayıp kırpılan koşu
     errors_by_category: dict[str, int] = field(default_factory=dict)
 
 

@@ -45,6 +45,7 @@ class Model:
     spec: dict = field(default_factory=dict, compare=False, hash=False)
     price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency)
     price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni
+    context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032)
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,13 @@ class ModelCatalog:
 
     def has(self, role: str) -> bool:
         return role in self.roles
+
+    def context_of(self, name: str) -> int | None:
+        """Dışarıya görünen ad (takma ad dahil) → bağlam (token); bilinmeyen ad None (ADR-032)."""
+        for role, alias in self.aliases.items():
+            if alias == name:
+                return self.roles[role].context
+        return next((m.context for m in self.models.values() if m.name == name), None)
 
     def customer_names(self) -> list[str]:
         """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""
@@ -101,8 +109,13 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
             raise ModelCatalogError(f"{key}: kurum modeli fiyat ister (price_in, price_out; 1M token)")
         if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
             raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
+        context = spec.get("context")
+        if isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576:
+            raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
+        if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
+            raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
         models[key] = Model(key, f"{prefix}-{key}", spec["kind"], customer, dict(spec),
-                            float(prices[0] or 0), float(prices[1] or 0))
+                            float(prices[0] or 0), float(prices[1] or 0), context)
     roles: dict[str, Model] = {}
     for role, key in (section.get("roles") or {}).items():
         if role not in ROLES:
@@ -168,8 +181,8 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
         if cat.backend == "ollama":
             params = {"model": f"{'ollama_chat' if m.kind == 'chat' else 'ollama'}/{m.spec['ollama']}",
                       "api_base": "os.environ/OLLAMA_BASE"}
-            if "num_ctx" in m.spec:
-                params["num_ctx"] = m.spec["num_ctx"]
+            if m.kind == "chat":
+                params["num_ctx"] = m.context
             params["keep_alive"] = "30m"
         else:
             provider = "openai" if m.kind == "chat" else "hosted_vllm"
@@ -202,7 +215,7 @@ def render_gpu_compose(raw: dict) -> str:
     services = {}
     for m in cat.models.values():
         command = ["--model", f"/models/{m.spec['dir']}", "--served-model-name", m.name,
-                   *[str(a) for a in m.spec.get("args", [])],
+                   "--max-model-len", str(m.context), *[str(a) for a in m.spec.get("args", [])],
                    "--gpu-memory-utilization", f"{float(m.spec['gpu_share']):.2f}"]
         services[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"] = {
             "image": server["image"],

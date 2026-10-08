@@ -13,9 +13,10 @@ from hisar_core.db import tenant_session
 
 _INSERT = text("""
     INSERT INTO assistant_runs (tenant_id, id, assistant_slug, channel, started_at, duration_ms, outcome, error_code,
-                                error_category, guard_rule, tool_calls, request_id, prompt_tokens, completion_tokens)
+                                error_category, guard_rule, tool_calls, request_id, prompt_tokens, completion_tokens,
+                                context_tokens, history_dropped)
     VALUES (:t, :id, :slug, :channel, :started, :ms, :outcome, :code, :category, :rule, CAST(:tools AS jsonb),
-            :rid, :pt, :ct)
+            :rid, :pt, :ct, :ctx, :hd)
 """)
 
 
@@ -31,4 +32,5 @@ class DbRunLog:
                 "t": tenant_id, "id": uuid.uuid4(), "slug": run.assistant_slug[:80], "channel": run.channel,
                 "started": run.started_at, "ms": run.duration_ms, "outcome": run.outcome, "code": run.error_code,
                 "category": run.error_category, "rule": run.guard_rule, "tools": json.dumps(tools, ensure_ascii=False),
-                "rid": run.request_id, "pt": run.prompt_tokens, "ct": run.completion_tokens})
+                "rid": run.request_id, "pt": run.prompt_tokens, "ct": run.completion_tokens,
+                "ctx": run.context_tokens, "hd": run.history_dropped})

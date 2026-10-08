@@ -25,6 +25,7 @@ class Limit(StrEnum):
     CHUNKS_PER_TENANT = "chunks_per_tenant"
     REQUEST_INPUT_TOKENS = "request_input_tokens"
     REQUEST_OUTPUT_TOKENS = "request_output_tokens"
+    CHAT_HISTORY_TOKENS = "chat_history_tokens"     # ADR-032: modele giden geçmiş penceresi
     AGENT_MAX_TURNS = "agent_max_turns"
     AGENT_CONCURRENCY = "agent_concurrency"
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"

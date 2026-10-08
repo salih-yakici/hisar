@@ -71,6 +71,8 @@ class ScriptedModel:
 class Limits:
     def __init__(self, **over):
         self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
+                       Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
+                       Limit.CHAT_HISTORY_TOKENS: 12000,
                        Limit.TOOLS_PER_ASSISTANT: 6, Limit.MCP_TOOLS_PER_ASSISTANT: 15} | {
             Limit(k): v for k, v in over.items()}
 
@@ -597,3 +599,28 @@ async def test_mcp_failures_carry_reason_not_content():
         out = await mcp_runner(model, client=Failing(mode)).handle(CALLER, body(model="assistant:ik"))
         step = out.body["metadata"]["steps"][0]
         assert (step["ok"], step["error"]) == (False, reason) and "401" not in str(step)
+
+
+# --- bağlam bütçesi (ADR-032) ---------------------------------------------------------------------------
+
+async def test_long_history_is_windowed_and_reported(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    history = [{"role": r, "content": f"eski {i} " + "x" * 3000} for i in range(30)
+               for r in ("user", "assistant")] + [{"role": "user", "content": "Yıllık izin kaç gün?"}]
+    model = ScriptedModel(answer("On dört gün [1]."))
+    r = AgentRunner(model, Limits(chat_history_tokens=5000), Search(), Library(), ConcurrencyGate(), Store())
+    out = await r.handle(CALLER, body(messages=history))
+    sent = [m for m in model.calls[0][1]["messages"] if m["role"] in ("user", "assistant") and m["content"]]
+    assert sent[-1]["content"] == "Yıllık izin kaç gün?" and len(sent) < len(history)   # ön arama iletisi hariç
+    ctx = out.body["metadata"]["context"]
+    assert ctx["history_dropped"] == len(history) - len(sent) and ctx["estimated_tokens"] > 0
+
+
+async def test_question_too_long_for_model_is_rejected_before_model(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    model = ScriptedModel(answer("x"))
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(),
+                    model_context=lambda role: 9500)                     # 9500 − 8000 − 1024 ≈ 476 token
+    with pytest.raises(AppError) as e:
+        await r.handle(CALLER, body(messages=[{"role": "user", "content": "x" * 4000}]))
+    assert e.value.code == "context_too_long" and model.calls == []

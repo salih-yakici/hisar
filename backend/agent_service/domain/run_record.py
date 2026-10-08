@@ -44,6 +44,8 @@ class RunRecord:
     request_id: str | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    context_tokens: int = 0          # modele giden en büyük tahmini bağlam (ADR-032)
+    history_dropped: int = 0
 
 
 def classify(exc: BaseException) -> tuple[str, str, str | None]:

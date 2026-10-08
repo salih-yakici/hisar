@@ -327,6 +327,10 @@
             "title": "Answered",
             "type": "integer"
           },
+          "avg_context_tokens": {
+            "title": "Avg Context Tokens",
+            "type": "integer"
+          },
           "avg_ms": {
             "title": "Avg Ms",
             "type": "integer"
@@ -361,6 +365,10 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "windowed": {
+            "title": "Windowed",
+            "type": "integer"
           }
         },
         "required": [
@@ -372,6 +380,8 @@
           "errors",
           "avg_ms",
           "p95_ms",
+          "avg_context_tokens",
+          "windowed",
           "errors_by_category"
         ],
         "title": "AssistantHealthOut",

@@ -112,6 +112,22 @@ export function AssistantHealthPanel({ report }: { report: AssistantHealthReport
   )
 }
 
+/** Ortalama bağlam (token): uzun konuşma ve araç çıktıları KV cache'i doldurur (ADR-032); kırpılan geçmiş not. */
+function ContextCell({ row }: { row: AssistantHealth }) {
+  const { t } = useTranslation()
+  if (!row.avg_context_tokens) return <>—</>
+  return (
+    <span className="flex flex-col items-end">
+      <span>{t("{{n}} token", { n: formatCompact(row.avg_context_tokens) })}</span>
+      {row.windowed > 0 && (
+        <span className="text-xs text-muted-foreground">
+          {t("{{count}} konuşmada geçmiş kırpıldı", { count: row.windowed })}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function Categories({ row }: { row: AssistantHealth }) {
   const entries = Object.entries(row.errors_by_category)
   if (entries.length === 0) return null
@@ -137,6 +153,7 @@ function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
             <TableHead className="text-right">{t("Çağrı")}</TableHead>
             <TableHead className="text-right">{t("Ortalama süre")}</TableHead>
             <TableHead className="text-right">{t("En yavaş %5")}</TableHead>
+            <TableHead className="text-right">{t("Ort. bağlam")}</TableHead>
             <TableHead className="text-right">{t("Bulamadım")}</TableHead>
             <TableHead className="text-right">{t("Hata")}</TableHead>
             <TableHead>{t("Hata türleri")}</TableHead>
@@ -149,6 +166,9 @@ function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
               <TableCell className="text-right tabular-nums">{formatCompact(r.runs)}</TableCell>
               <TableCell className="text-right tabular-nums">{seconds(r.avg_ms)}</TableCell>
               <TableCell className="text-right tabular-nums">{seconds(r.p95_ms)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                <ContextCell row={r} />
+              </TableCell>
               <TableCell className="text-right tabular-nums">{percent(r.not_found, r.runs)}</TableCell>
               <TableCell className="text-right tabular-nums">{percent(r.errors, r.runs)}</TableCell>
               <TableCell>
@@ -192,6 +212,12 @@ function AssistantCards({ rows }: { rows: AssistantHealth[] }) {
             <div>
               <dt className="text-xs text-muted-foreground">{t("Hata")}</dt>
               <dd className="tabular-nums">{percent(r.errors, r.runs)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-muted-foreground">{t("Ort. bağlam")}</dt>
+              <dd className="tabular-nums">
+                <ContextCell row={r} />
+              </dd>
             </div>
           </dl>
           <Categories row={r} />

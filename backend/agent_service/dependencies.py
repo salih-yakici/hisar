@@ -69,7 +69,8 @@ def get_agent_runner(
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
                        DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
-                       run_log=DbRunLog(request.app.state.sessions))
+                       run_log=DbRunLog(request.app.state.sessions),
+                       model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context)
 
 
 def get_chat_service(
@@ -77,7 +78,8 @@ def get_chat_service(
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
 ) -> ChatService:
-    service = ChatService(models, limits)
+    s = get_agent_settings()
+    service = ChatService(models, limits, catalog(s.models_file, s.model_backend).context_of)
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     return service
 

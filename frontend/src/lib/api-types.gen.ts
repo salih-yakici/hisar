@@ -1042,6 +1042,8 @@ export interface components {
         AssistantHealthOut: {
             /** Answered */
             answered: number;
+            /** Avg Context Tokens */
+            avg_context_tokens: number;
             /** Avg Ms */
             avg_ms: number;
             /** Errors */
@@ -1060,6 +1062,8 @@ export interface components {
             runs: number;
             /** Slug */
             slug: string;
+            /** Windowed */
+            windowed: number;
         };
         /** AssistantHealthReportOut */
         AssistantHealthReportOut: {

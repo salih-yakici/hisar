@@ -22,9 +22,9 @@ services:
     - /models/Qwen3.8-27B-FP8
     - --served-model-name
     - bp-qwen3.8-27b
-    - --language-model-only
     - --max-model-len
     - '65536'
+    - --language-model-only
     - --enable-prefix-caching
     - --reasoning-parser
     - qwen3
@@ -72,10 +72,10 @@ services:
     - /models/bge-m3
     - --served-model-name
     - bp-bge-m3
-    - --runner
-    - pooling
     - --max-model-len
     - '8192'
+    - --runner
+    - pooling
     - --gpu-memory-utilization
     - '0.04'
     deploy:
@@ -115,10 +115,10 @@ services:
     - /models/Qwen3-Reranker-0.6B
     - --served-model-name
     - bp-qwen3-reranker-0.6b
-    - --runner
-    - pooling
     - --max-model-len
     - '8192'
+    - --runner
+    - pooling
     - --hf-overrides
     - '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}'
     - --gpu-memory-utilization

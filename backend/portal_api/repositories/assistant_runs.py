@@ -25,7 +25,9 @@ class PgAssistantRunRepository:
                    count(*) FILTER (WHERE outcome = 'not_found') AS not_found,
                    count(*) FILTER (WHERE outcome = 'error') AS errors,
                    round(avg(duration_ms))::int AS avg_ms,
-                   round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms
+                   round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms,
+                   round(avg(context_tokens) FILTER (WHERE context_tokens > 0))::int AS avg_context_tokens,
+                   count(*) FILTER (WHERE history_dropped > 0) AS windowed
               FROM assistant_runs WHERE {_RANGE}
              GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end))
         return [dict(r._mapping) for r in rows]

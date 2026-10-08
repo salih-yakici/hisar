@@ -20,6 +20,7 @@ document_max_bytes = 52428800      # 50 MB
 chunks_per_tenant = 200000
 request_input_tokens = 100000
 request_output_tokens = 8000
+chat_history_tokens = 12000          # ADR-032: sohbet geçmişi penceresi (token); eskisi modele gitmez, KV cache korunur
 agent_max_turns = 8
 agent_concurrency = 3
 tool_call_timeout_s = 30

@@ -39,6 +39,8 @@ class AgentResult:
     # erişebildiği koleksiyonlar; "no_collections" → aranacak koleksiyon yoktu
     not_found: str | None = None             # no_match | no_collections
     searched_collections: tuple[str, ...] = ()
+    history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
+    context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)
 
 
 def conversation(messages: object) -> list[dict]:

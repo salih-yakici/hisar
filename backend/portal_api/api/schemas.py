@@ -679,6 +679,8 @@ class AssistantHealthOut(BaseModel):
     errors: int
     avg_ms: int
     p95_ms: int                       # en yavaş %5'in sınırı
+    avg_context_tokens: int           # ortalama tahmini bağlam (token) — KV cache baskısı (ADR-032)
+    windowed: int                     # geçmişi bütçeye sığmayıp kırpılan koşu sayısı
     errors_by_category: dict[str, int]   # limit | guard | context | timeout | model | search | internal
 
 

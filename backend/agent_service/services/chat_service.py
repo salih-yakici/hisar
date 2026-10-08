@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
+from agent_service.domain.context import input_budget, total_tokens
 from agent_service.domain.token_cap import apply_output_cap
 from agent_service.ports import ModelGateway, TenantLimits
 from hisar_core.errors import AppError
@@ -17,8 +18,10 @@ class ChatService:
     `register_prefix` ile eklenir, bu sınıfın gövdesi değişmez.
     """
 
-    def __init__(self, models: ModelGateway, limits: TenantLimits) -> None:
-        self._models, self._limits = models, limits
+    def __init__(self, models: ModelGateway, limits: TenantLimits,
+                 context_of: Callable[[str], int | None] = lambda name: None) -> None:
+        """`context_of`: model adı → bağlam (token); düz model çağrısında girdi bütçesi (ADR-032)."""
+        self._models, self._limits, self._context_of = models, limits, context_of
         self._prefixed: dict[str, Handler] = {}
 
     def register_prefix(self, prefix: str, handler: Handler) -> None:
@@ -37,7 +40,16 @@ class ChatService:
         return await self._passthrough(caller, body)
 
     async def _passthrough(self, caller: CallerKey, body: dict) -> ChatOutcome:
-        """Düz model adı: LiteLLM'e aynen, müşterinin anahtarıyla."""
+        """Düz model adı: LiteLLM'e aynen, müşterinin anahtarıyla. Girdi bütçeyi aşıyorsa modele gitmeden ret
+        (ADR-032): kırpmak istemcinin geçmişini sessizce değiştirmek olur."""
+        context = self._context_of(str(body.get("model", "")))
+        messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+        if context is not None:
+            cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_INPUT_TOKENS)
+            budget = input_budget(context, int(body.get("max_tokens") or 0), cap)
+            if total_tokens([m for m in messages if isinstance(m, dict)]) > budget:
+                raise AppError("context_too_long", 400,
+                               f"İletiler modelin bağlam sınırını aşıyor (en çok ~{budget} token girdi)")
         if body.get("stream"):
             return Stream(await self._models.open_stream(caller, body))
         return Completion(await self._models.complete(caller, body))

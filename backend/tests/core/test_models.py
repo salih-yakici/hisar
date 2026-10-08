@@ -61,6 +61,8 @@ def test_prefix_change_renames_every_layer():
     (lambda r: r["pricing"].update(currency="GBP"), "currency"),
     (lambda r: r["vllm"]["aliases"].update(reranker="Rerank"), "geçersiz"),
     (lambda r: r["vllm"]["aliases"].update(yok="x"), "rol tanımlı değil"),
+    (lambda r: r["vllm"]["models"]["bge-m3"].pop("context"), "context"),
+    (lambda r: r["vllm"]["models"]["bge-m3"]["args"].extend(["--max-model-len", "512"]), "tek kaynak"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)
@@ -109,3 +111,16 @@ def test_console_price_overrides_models_toml_and_alias_follows(backend):
     assert entries["bp-judge"]["output_cost_per_token"] == pytest.approx(300 / 1e6)
     emb = cat.model("embedding")
     assert entries[emb.name]["input_cost_per_token"] == pytest.approx(emb.price_in / 1e6)   # değişmeyen model
+
+
+def test_context_is_single_source_for_vllm_and_ollama():
+    """ADR-032: bağlam models.toml `context`'ten — vLLM --max-model-len ve Ollama num_ctx aynı değeri taşır."""
+    cat = parse(RAW, "vllm")
+    compose = render_gpu_compose(RAW)
+    for m in cat.models.values():
+        assert f"--max-model-len\n    - '{m.context}'" in compose
+    local = parse(RAW, "ollama")
+    entries = _entries(RAW, "ollama")
+    strong = local.model("strong")
+    assert entries[strong.name]["litellm_params"]["num_ctx"] == strong.context
+    assert "num_ctx" not in entries[local.model("embedding").name]["litellm_params"]

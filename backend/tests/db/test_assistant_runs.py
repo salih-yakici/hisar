@@ -70,3 +70,15 @@ async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, tenants
         assert await jobs.purge_assistant_runs(timedelta(days=90)) >= 1
     per = (await _stats(app_engine, acme, start=date(2020, 1, 1)))[0]
     assert "eski" not in {p["assistant_slug"] for p in per} and "yeni" in {p["assistant_slug"] for p in per}
+
+
+async def test_context_pressure_is_aggregated(app_engine, tenants):
+    """ADR-032: ortalama bağlam (KV baskısı) ve geçmişi kırpılan koşu sayısı."""
+    from dataclasses import replace
+
+    acme = tenants["acme"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    await log.record(acme, replace(_run(slug="baglam"), context_tokens=4000, history_dropped=3))
+    await log.record(acme, replace(_run(slug="baglam"), context_tokens=2000))
+    (row,) = [p for p in (await _stats(app_engine, acme))[0] if p["assistant_slug"] == "baglam"]
+    assert (row["avg_context_tokens"], row["windowed"]) == (3000, 1)

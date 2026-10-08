@@ -41,7 +41,8 @@ class AssistantHealthService:
             start, end,
             [AssistantHealth(r["assistant_slug"], name_of(r["assistant_slug"], names), int(r["runs"]),
                              int(r["answered"]), int(r["not_found"]), int(r["errors"]), int(r["avg_ms"] or 0),
-                             int(r["p95_ms"] or 0), by_cat.get(r["assistant_slug"], {})) for r in rows],
+                             int(r["p95_ms"] or 0), int(r.get("avg_context_tokens") or 0), int(r.get("windowed") or 0),
+                             by_cat.get(r["assistant_slug"], {})) for r in rows],
             [GuardBlocks(g["rule"], int(g["n"])) for g in guards],
             [ConnectionHealth(c["connection"], int(c["calls"]), int(c["failed"]),
                               {k: int(c[k]) for k in ("unreachable", "tool_error", "timeout") if c[k]})

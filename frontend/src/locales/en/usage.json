@@ -61,5 +61,9 @@
   "Son hatalar": "Recent errors",
   "Destekle görüşürken referans kodunu ver; ekibimiz aynı isteği bu kodla bulur.": "Give the reference code when you contact support; our team finds the same request with it.",
   "Bu dönemde hata yok.": "No errors in this period.",
-  "Referans: {{id}}": "Reference: {{id}}"
+  "Referans: {{id}}": "Reference: {{id}}",
+  "Ort. bağlam": "Avg. context",
+  "{{n}} token": "{{n}} tokens",
+  "{{count}} konuşmada geçmiş kırpıldı_one": "history trimmed in {{count}} conversation",
+  "{{count}} konuşmada geçmiş kırpıldı_other": "history trimmed in {{count}} conversations"
 }

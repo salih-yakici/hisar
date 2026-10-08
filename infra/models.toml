@@ -49,7 +49,8 @@ hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
 dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
 gpu_share = 0.66                # ~93 GB VRAM: ~30 GB ağırlık + ~60 GB konuşma önbelleği (müşteri istekleri)
-args = ["--language-model-only", "--max-model-len", "65536", "--enable-prefix-caching",
+context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
+args = ["--language-model-only", "--enable-prefix-caching",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
 
@@ -63,7 +64,8 @@ hf_exclude = ["onnx/*", "colbert_linear.pt", "sparse_linear.pt", "imgs/*"]   # y
 dir = "bge-m3"
 port = 8003
 gpu_share = 0.04
-args = ["--runner", "pooling", "--max-model-len", "8192"]
+context = 8192
+args = ["--runner", "pooling"]
 
 [vllm.models."qwen3-reranker-0.6b"]
 kind = "rerank"
@@ -72,7 +74,8 @@ hf = "Qwen/Qwen3-Reranker-0.6B"              # Apache-2.0
 dir = "Qwen3-Reranker-0.6B"
 port = 8004
 gpu_share = 0.04
-args = ["--runner", "pooling", "--max-model-len", "8192", "--hf-overrides",
+context = 8192
+args = ["--runner", "pooling", "--hf-overrides",
         '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}']
 
 [vllm.models."qwen3guard-8b"]
@@ -82,7 +85,8 @@ hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.
 dir = "Qwen3Guard-Gen-8B"
 port = 8005
 gpu_share = 0.17                # ~24 GB: 16 GB ağırlık + ~6 GB önbellek (0,13'te önbelleğe ~1 GB kalıyordu)
-args = ["--max-model-len", "8192"]
+context = 8192
+args = []
 
 # ---------------------------------------------------------------------------- yerel (MODEL_BACKEND=ollama)
 # Bağlam ve bellekte tutma (ölçüldü 2026-10-04, M4 32 GB): Ollama varsayılanı 32K bağlam açıyordu (14B: 15 GB),
@@ -102,7 +106,7 @@ customer = true
 price_in = 40.0                 # 1M girdi tokeni
 price_out = 120.0
 ollama = "qwen2.5:14b"
-num_ctx = 16384
+context = 16384                 # Ollama num_ctx buradan (ADR-032)
 
 [ollama.models."qwen2.5-7b"]
 kind = "chat"
@@ -110,7 +114,7 @@ customer = true
 price_in = 15.0                 # 1M girdi tokeni
 price_out = 45.0
 ollama = "qwen2.5:7b"
-num_ctx = 16384
+context = 16384                 # Ollama num_ctx buradan (ADR-032)
 
 [ollama.models."bge-m3"]
 kind = "embedding"
@@ -118,3 +122,4 @@ customer = true
 price_in = 2.0                 # 1M girdi tokeni
 price_out = 0.0
 ollama = "bge-m3"
+context = 8192
