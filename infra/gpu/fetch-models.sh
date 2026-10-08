@@ -37,10 +37,15 @@ for row in "${ROWS[@]}"; do
   target="$MODELS_DIR/$dir"
   rev=$("$VENV/bin/python" -c "from huggingface_hub import HfApi; print(HfApi().model_info('$repo').sha)")
   echo; echo "== $key ← $repo @ ${rev:0:12} → $target"
-  mapfile -t ex < <(python3 -c "import json,sys; [print(e) for e in json.loads(sys.argv[1])]" "$exclude")
-  args=()
-  (( ${#ex[@]} )) && args=(--exclude "${ex[@]}")
-  "$VENV/bin/hf" download "$repo" --revision "$rev" --local-dir "$target" "${args[@]}"
+  # Python API ile (CLI değil): `hf download --exclude a b c` 1.x'te yalnızca ilk deseni dışlar, kalanları
+  # İNDİRİLECEK dosya adı sayar (bge-m3'te yalnızca dışlananlar indi); 0.x'te tekrarlanan --exclude'un sonuncusu
+  # geçer. snapshot_download(ignore_patterns=[…]) iki sürümde de aynı.
+  "$VENV/bin/python" - "$repo" "$rev" "$target" "$exclude" <<'PY'
+import json, sys
+from huggingface_hub import snapshot_download
+repo, rev, target, exclude = sys.argv[1:5]
+snapshot_download(repo_id=repo, revision=rev, local_dir=target, ignore_patterns=json.loads(exclude) or None)
+PY
 
   [[ -f "$target/config.json" ]] || { echo "HATA: $target/config.json yok — indirme eksik"; exit 1; }
   if ! compgen -G "$target/*.safetensors" >/dev/null; then
