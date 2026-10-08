@@ -18,5 +18,18 @@
   "sn": "s",
   "token": "tokens",
   "İstek başına girdi": "Input per request",
-  "İstek başına çıktı": "Output per request"
+  "İstek başına çıktı": "Output per request",
+  "Soru konuları açık.": "Question topics are on.",
+  "Açmak için kurum sahibine başvur.": "Ask your organization's owner to turn it on.",
+  "Soru konuları kapatıldı.": "Question topics turned off.",
+  "Soru konuları açıldı.": "Question topics turned on.",
+  "Soru konularını kapat": "Turn off question topics",
+  "Soru konularını aç": "Turn on question topics",
+  "Soru konuları kapatılsın mı?": "Turn off question topics?",
+  "Soru konuları açılsın mı?": "Turn on question topics?",
+  "Saklanan bütün sorular ve hesaplanmış konular hemen silinir.": "All stored questions and computed topics are deleted immediately.",
+  "Portal sohbetindeki sorular kişisel veriler maskelenerek {{days}} gün tutulur ve her gece konulara gruplanır. Kimin sorduğu gösterilmez; bir konu en az {{k}} farklı kişi sorunca görünür. Çalışanlar sohbet ekranında bu konuda bilgilendirilir; aydınlatma metninizde de yer almalı.": "Portal chat questions are kept for {{days}} days with personal data masked and grouped into topics every night. Who asked is never shown; a topic appears once at least {{k}} different people ask it. Employees are informed in the chat screen; this should also be in your privacy notice.",
+  "Kapat ve sil": "Turn off and delete",
+  "Aç": "Turn on",
+  "Kurumun, sorularını kişisel veriler maskelenerek konu istatistiği için kısa süre saklıyor; kimin sorduğu gösterilmez.": "Your organization briefly keeps your questions, with personal data masked, for topic statistics; who asked is never shown."
 }

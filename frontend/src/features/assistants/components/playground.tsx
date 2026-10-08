@@ -65,15 +65,26 @@ export function Playground({
   assistantId,
   canManage,
   onChange,
+  chatNotice,
 }: {
   mode: PlaygroundMode
   assistantId?: string
   canManage: boolean
   onChange: (next: { mod: PlaygroundMode; asistan?: string }) => void
+  /** Asistan sohbeti saklanıyor ve kurum soru konularını açtıysa çalışana not (ADR-033) */
+  chatNotice?: string
 }) {
   const switcher = <ModeSwitch mode={mode} onChange={(mod) => onChange({ mod, asistan: assistantId })} />
   if (mode === "model") return <ModelPlayground switcher={switcher} />
-  return <AssistantMode assistantId={assistantId} canManage={canManage} switcher={switcher} onChange={onChange} />
+  return (
+    <AssistantMode
+      assistantId={assistantId}
+      canManage={canManage}
+      switcher={switcher}
+      onChange={onChange}
+      chatNotice={chatNotice}
+    />
+  )
 }
 
 function AssistantMode({
@@ -81,11 +92,13 @@ function AssistantMode({
   canManage,
   switcher,
   onChange,
+  chatNotice,
 }: {
   assistantId?: string
   canManage: boolean
   switcher: ReactNode
   onChange: (next: { mod: PlaygroundMode; asistan?: string }) => void
+  chatNotice?: string
 }) {
   const assistants = useAssistants()
   const { t } = useTranslation()
@@ -123,6 +136,7 @@ function AssistantMode({
       canManage={canManage}
       switcher={switcher}
       onSelect={(id) => onChange({ mod: "asistan", asistan: id })}
+      chatNotice={chatNotice}
     />
   )
 }
@@ -133,12 +147,14 @@ function AssistantPlayground({
   canManage,
   switcher,
   onSelect,
+  chatNotice,
 }: {
   assistant: Assistant
   assistants: Assistant[]
   canManage: boolean
   switcher: ReactNode
   onSelect: (id: string) => void
+  chatNotice?: string
 }) {
   const saved = assistant.definition
   const [model, setModel] = useState<PlaygroundModel>(saved.model)
@@ -295,6 +311,7 @@ function AssistantPlayground({
           key={`${conversation.chatKey}-${trying ? "deneme" : "kayit"}`}
           initialTurns={trying ? [] : conversation.initialTurns}
           onNewChat={conversation.startNew}
+          notice={trying ? undefined : chatNotice}
           label={t("Asistanı dene")}
           send={send}
           showMeta

@@ -221,6 +221,7 @@ class _FakeUoW:
         from hisar_core.limits import LimitsService, load_defaults
         self.limits = LimitsService(load_defaults(INFRA_DIR / "limits.toml"), _FakeLimitStore(world, tenant_id))
         self.limit_history = _FakeLimitHistory(world, tenant_id)
+        self.questions = _FakeQuestions(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -589,21 +590,21 @@ class _FakeRuns:
         self._rows = getattr(world, "run_stats", {}).get(tenant_id, {})
         self.ranges: list = []
 
-    async def per_assistant(self, start, end):
+    async def per_assistant(self, start, end, slug=None):
         self.ranges.append((start, end))
-        return self._rows.get("per_assistant", [])
+        return [r for r in self._rows.get("per_assistant", []) if slug is None or r["assistant_slug"] == slug]
 
-    async def errors_by_category(self, start, end):
-        return self._rows.get("categories", [])
+    async def errors_by_category(self, start, end, slug=None):
+        return [r for r in self._rows.get("categories", []) if slug is None or r["assistant_slug"] == slug]
 
-    async def guard_blocks(self, start, end):
+    async def guard_blocks(self, start, end, slug=None):
         return self._rows.get("guards", [])
 
-    async def connections(self, start, end):
+    async def connections(self, start, end, slug=None):
         return self._rows.get("connections", [])
 
-    async def recent_errors(self, start, end, limit):
-        return self._rows.get("recent", [])[:limit]
+    async def recent_errors(self, start, end, limit, slug=None):
+        return [r for r in self._rows.get("recent", []) if slug is None or r["assistant_slug"] == slug][:limit]
 
 
 class _FakeBilling:
@@ -639,6 +640,38 @@ class _FakeLimitStore:
         self._mine().pop(limit, None)
         self._w.audit.append((self._t, "limit.changed", limit.value, {"old": old, "new": new, "by": actor,
                                                                       "reason": reason, "reset": True}))
+
+
+class _FakeQuestions:
+    """Soru konuları (ADR-033): kurum ayarı + yakalanan (maskeli) sorular + hazır konular."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+        for name in ("question_settings", "captured_questions", "question_topics"):
+            if not hasattr(world, name):
+                setattr(world, name, {} if name != "captured_questions" else [])
+
+    async def setting(self):
+        return self._w.question_settings.get(self._t, (False, None, None, None))
+
+    async def enabled(self):
+        return (await self.setting())[0]
+
+    async def set_enabled(self, enabled, actor):
+        was, salt, _, _ = await self.setting()
+        if enabled and not was:
+            salt = f"{len(self._w.question_settings):032x}"
+        self._w.question_settings[self._t] = (enabled, salt, actor, _now())
+        if not enabled:
+            self._w.captured_questions[:] = [q for q in self._w.captured_questions if q[0] != self._t]
+            self._w.question_topics.pop(self._t, None)
+
+    async def capture(self, assistant_slug, person, question, not_found):
+        self._w.captured_questions.append((self._t, assistant_slug, person, question, not_found))
+
+    async def topics(self, assistant_slug):
+        rows = self._w.question_topics.get(self._t, {}).get(assistant_slug, [])
+        return rows, (_now() if rows else None)
 
 
 class _FakeLimitHistory:
@@ -1182,6 +1215,12 @@ class FakeUsageSource:
 
         self.tag_calls.append(list(tags))
         return {t: Metrics(requests=1) for t in tags}
+
+    async def tag_days(self, tag, start, end):
+        from portal_api.domain.usage import DayUsage, Metrics
+
+        self.tag_calls.append([tag])
+        return [DayUsage(end, Metrics(requests=3, prompt_tokens=300, completion_tokens=30, spend=0.5))]
 
 
 class FakeServiceProbe:

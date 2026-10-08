@@ -35,6 +35,7 @@ import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksi
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
 import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
 import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
+import { Route as AppAsistanlarAssistantIdIstatistikRouteImport } from './routes/_app/asistanlar/$assistantId_.istatistik'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -167,6 +168,12 @@ const YonetimKurumlarSlugRoute = YonetimKurumlarSlugRouteImport.update({
   path: '/kurumlar/$slug',
   getParentRoute: () => YonetimRoute,
 } as any)
+const AppAsistanlarAssistantIdIstatistikRoute =
+  AppAsistanlarAssistantIdIstatistikRouteImport.update({
+    id: '/asistanlar/$assistantId_/istatistik',
+    path: '/asistanlar/$assistantId/istatistik',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
 export interface FileRoutesByTo {
   '/baslangic': typeof BaslangicRoute
@@ -220,6 +228,7 @@ export interface FileRoutesByTo {
   '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
   '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
+  '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -249,6 +258,7 @@ export interface FileRoutesById {
   '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/_app/asistanlar/$assistantId_/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/asistanlar/'
     | '/koleksiyonlar/'
     | '/yonetim/kurumlar/'
+    | '/asistanlar/$assistantId/istatistik'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/baslangic'
@@ -304,6 +315,7 @@ export interface FileRouteTypes {
     | '/asistanlar'
     | '/koleksiyonlar'
     | '/yonetim/kurumlar'
+    | '/asistanlar/$assistantId/istatistik'
   id:
     | '__root__'
     | '/_app'
@@ -332,6 +344,7 @@ export interface FileRouteTypes {
     | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
     | '/yonetim/kurumlar/'
+    | '/_app/asistanlar/$assistantId_/istatistik'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -526,6 +539,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YonetimKurumlarSlugRouteImport
       parentRoute: typeof YonetimRoute
     }
+    '/_app/asistanlar/$assistantId_/istatistik': {
+      id: '/_app/asistanlar/$assistantId_/istatistik'
+      path: '/asistanlar/$assistantId/istatistik'
+      fullPath: '/asistanlar/$assistantId/istatistik'
+      preLoaderRoute: typeof AppAsistanlarAssistantIdIstatistikRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -543,6 +563,7 @@ interface AppRouteChildren {
   AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
   AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
   AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
+  AppAsistanlarAssistantIdIstatistikRoute: typeof AppAsistanlarAssistantIdIstatistikRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -559,6 +580,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
   AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
   AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
+  AppAsistanlarAssistantIdIstatistikRoute:
+    AppAsistanlarAssistantIdIstatistikRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

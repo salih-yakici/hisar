@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from portal_api.domain.chat import ChatAnswer, ChatEvent
+from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatEvent
 from portal_api.domain.conversation import (
     LIST_LIMIT,
     Conversation,
@@ -23,6 +23,8 @@ from portal_api.domain.conversation import (
     history_for_model,
     title_of,
 )
+from portal_api.domain.guardrails import GuardrailSettings, Pack
+from portal_api.domain.question_insights import mask_for_storage, person_key
 from portal_api.ports import TenantScope
 from portal_api.services.chat_service import ChatService
 
@@ -30,8 +32,9 @@ _NOT_FOUND = ("not_found", 404, "Konuşma bulunamadı")
 
 
 class ConversationService:
-    def __init__(self, scope: TenantScope, chat: ChatService) -> None:
-        self._scope, self._chat = scope, chat
+    def __init__(self, scope: TenantScope, chat: ChatService, guardrail_pack: Pack | None = None) -> None:
+        """`guardrail_pack`: soru konuları açıksa soru saklanmadan önce bu desenlerle maskelenir (ADR-033)."""
+        self._scope, self._chat, self._pack = scope, chat, guardrail_pack
 
     # --- okuma / silme ----------------------------------------------------------------------------------
     async def list(self, actor: Principal, target: Target) -> list[Conversation]:
@@ -115,7 +118,25 @@ class ConversationService:
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
                     conversation = await uow.conversations.create(user_id, target, title_of(question))
             await uow.conversations.append(conversation, turn)
+            await self._capture_question(uow, actor, target, question, answer)
             return conversation.id
+
+    async def _capture_question(self, uow, actor: Principal, target: Target, question: str,
+                                answer: ChatAnswer) -> None:
+        """Soru konuları (ADR-033): yalnızca kurum açtıysa; maskeli soru + kurum tuzlu kişi anahtarı."""
+        enabled, salt, _, _ = await uow.questions.setting()
+        if not enabled or not salt or self._pack is None:
+            return
+        stored = await uow.guardrails.get()
+        settings = stored[0] if stored else GuardrailSettings.defaults(self._pack)
+        if target.kind == "assistant":
+            assistant = await uow.assistants.get(target.id)
+            slug = assistant.slug if assistant else None
+        else:
+            slug = PORTAL_ASSISTANT.removeprefix("assistant:")
+        if slug:
+            await uow.questions.capture(slug, person_key(salt, actor.subject),
+                                        mask_for_storage(settings, self._pack, question), answer.not_found is not None)
 
 
 async def _user_id(uow, actor: Principal) -> UUID:

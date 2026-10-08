@@ -44,9 +44,15 @@ async def sweep(ctx: dict) -> None:
     await ctx["wired"].sweeper.run()
 
 
+async def question_topics(ctx: dict) -> None:
+    """Gece 03:15: soru konuları (ADR-033); yalnızca açan kurumlar."""
+    await ctx["wired"].question_topics.run()
+
+
 class WorkerSettings:
     functions = [ingest_document]
-    cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True, unique=True)]
+    cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True, unique=True),
+                 cron(question_topics, hour=3, minute=15, unique=True, timeout=3600)]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     on_startup = startup
     on_shutdown = shutdown

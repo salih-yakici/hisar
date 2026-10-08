@@ -1,14 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
 import { useMe } from "@/features/auth/hooks/use-me"
 import { CollectionDetail } from "@/features/collections/components/collection-detail"
+import { useTenant } from "@/features/tenant/hooks/use-tenant"
+import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 
 export const Route = createFileRoute("/_app/koleksiyonlar/$collectionId")({
   component: CollectionPage,
 })
 
 function CollectionPage() {
+  const { t } = useTranslation()
   const me = useMe()
   const { collectionId } = Route.useParams()
-  return <CollectionDetail collectionId={collectionId} canManage={me.role === "owner" || me.role === "admin"} />
+  const tenant = useTenant()
+  return (
+    <CollectionDetail
+      collectionId={collectionId}
+      canManage={me.role === "owner" || me.role === "admin"}
+      chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
+    />
+  )
 }

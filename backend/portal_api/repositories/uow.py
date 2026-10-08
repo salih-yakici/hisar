@@ -20,6 +20,7 @@ from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.limits import PgLimitHistory
 from portal_api.repositories.mcp import PgMcpRepository
+from portal_api.repositories.questions import PgQuestionInsightRepository
 from portal_api.repositories.tenants import PgTenantRepository
 from portal_api.repositories.users import PgUserRepository
 
@@ -40,6 +41,7 @@ class PgTenantUnitOfWork:
         self.billing = PgBillingRepository(session, tenant_id)
         self.runs = PgAssistantRunRepository(session, tenant_id)
         self.conversations = PgConversationRepository(session, tenant_id)
+        self.questions = PgQuestionInsightRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

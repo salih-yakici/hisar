@@ -5,6 +5,8 @@ import { z } from "zod"
 import { PageHeader } from "@/components/shared/page-header"
 import { Playground } from "@/features/assistants/components/playground"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useTenant } from "@/features/tenant/hooks/use-tenant"
+import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 
 const searchSchema = z.object({
   mod: z.enum(["asistan", "model"]).optional().catch(undefined),
@@ -22,6 +24,7 @@ function PlaygroundPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
+  const tenant = useTenant()
   return (
     <>
       <PageHeader
@@ -33,6 +36,7 @@ function PlaygroundPage() {
         assistantId={asistan}
         canManage={canManage}
         onChange={(next) => navigate({ search: next, replace: true })}
+        chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
       />
     </>
   )

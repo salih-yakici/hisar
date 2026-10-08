@@ -15,6 +15,11 @@ class LiteLLMEmbedder:
         önek değişince yeniden indeksleme gerekmez (chunks.embedding_model, ADR-011)."""
         self._http, self._key, self._name, self.model, self._dims = http, key, model.name, model.key, dimensions
 
+    async def embed_questions(self, texts: list[str], tenant_id: UUID) -> list[list[float]]:
+        """Soru konuları (ADR-033): maskeli sorular; harcama etiketi ayrı amaçla."""
+        metadata = {"tenant_id": str(tenant_id), "purpose": "question_topics"}
+        return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)
+
     async def embed(self, texts: list[str], tenant_id: UUID, document_id: UUID) -> list[list[float]]:
         metadata = {"tenant_id": str(tenant_id), "document_id": str(document_id), "purpose": "ingest"}
         return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)

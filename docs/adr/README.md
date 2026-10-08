@@ -1210,3 +1210,26 @@ sağlığı görünümü ve alarmı yoktu. (4) Kurum kısıtları yalnızca CLI'
 **Sonuç ve sınırlar.** Token sayısı tahmin (~3 karakter/token); kesin bekçi vLLM. Konuşma geçmişi yalnızca asistan
 ve koleksiyon sohbetinde; taslak deneme (kaydedilmemiş ayar) ve playground düz modeli saklanmaz.
 
+## ADR-033 — Asistan istatistiği ve k-anonim soru konuları (kurum açar)
+
+**Sorun.** Kurum yöneticisi asistan başına ayrıntı istiyor: kullanım, sağlık, son kalite skoru ve "en çok ne
+soruluyor". Son madde, çalışanların sorularını yöneticiye göstermek demek — KVKK açısından çalışan izleme.
+
+**Karar.**
+1. **Asistan istatistiği** (owner/admin; üye görmez): `GET /assistants/{id}/insights` — LiteLLM asistan etiketiyle
+   gün gün kullanım (kurum fiyatıyla), koşu özetinden sağlık (ADR-031, asistana süzülü), son 5 değerlendirme
+   (geçen/toplam; taslak denemesi hariç), bağlı sistemler ve son hatalar. Portal: Asistanlar › İstatistik.
+2. **Soru konuları — kişi değil konu, varsayılan kapalı.** Kurum SAHİBİ açar (açarken aydınlatma uyarısı; portal
+   sohbetinde çalışana not). Açıkken portal sorusu, kurumun koruma ayarından bağımsız olarak paketteki bütün
+   kişisel veri desenleri + kurum kuralları MASKE kipinde uygulanarak saklanır (`assistant_questions`, ≤ 1000 kr,
+   30 gün); kişi yalnızca kurum tuzlu özetle (farklı kişi sayımı için) — kimin sorduğu hiçbir uçta yok.
+3. **Gece işi** (ingest-worker 03:15): eskiyenleri siler, maskeli sorulara sistem anahtarıyla gömme (indeksleme gibi
+   platform maliyeti), asistan başına pgvector kosinüs komşuluğuyla açgözlü kümeleme (benzerlik ≥ 0,80, en son
+   1000 soru), **en az k = 5 farklı kişinin** sorduğu konular yazılır (ilk 20). Konu başlığı kümenin tohum
+   sorusudur (maskeli); "bulamadım" sayısı doküman eksiğini gösterir. numpy yok — benzerlik veritabanında.
+4. Kapatınca saklanan sorular ve konular hemen silinir; yeniden açınca yeni tuz (eski sayımlarla bağ yok).
+
+**Sonuç ve sınırlar.** Yalnızca portal sohbeti (çalışan); API ve gömülü pencere soruları bu kapsamda değil.
+Maskeleme desen tabanlıdır: desene uymayan kişisel veri (ör. serbest metinde ad) maskelenmez — k-anonimlik ve kısa
+saklama bu yüzden ayrıca vardır. Tohum soru tek kişinin ifadesidir ama ancak k kişi benzerini sorduysa görünür.
+

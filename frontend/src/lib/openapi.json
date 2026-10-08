@@ -473,6 +473,128 @@
         "title": "AssistantHealthReportOut",
         "type": "object"
       },
+      "AssistantInsightsOut": {
+        "properties": {
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionHealthOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "evals": {
+            "items": {
+              "$ref": "#/components/schemas/EvalScoreOut"
+            },
+            "title": "Evals",
+            "type": "array"
+          },
+          "guard_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/GuardBlocksOut"
+            },
+            "title": "Guard Blocks",
+            "type": "array"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantHealthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "recent_errors": {
+            "items": {
+              "$ref": "#/components/schemas/RecentErrorOut"
+            },
+            "title": "Recent Errors",
+            "type": "array"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionTopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "topics_computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topics Computed At"
+          },
+          "topics_enabled": {
+            "title": "Topics Enabled",
+            "type": "boolean"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MetricsOut"
+          }
+        },
+        "required": [
+          "assistant_id",
+          "slug",
+          "name",
+          "start",
+          "end",
+          "totals",
+          "daily",
+          "health",
+          "guard_blocks",
+          "connections",
+          "recent_errors",
+          "evals",
+          "retention_days",
+          "topics_enabled",
+          "topics",
+          "topics_computed_at"
+        ],
+        "title": "AssistantInsightsOut",
+        "type": "object"
+      },
       "AssistantOut": {
         "properties": {
           "collection_ids": {
@@ -1974,6 +2096,58 @@
         "title": "EvalRunOut",
         "type": "object"
       },
+      "EvalScoreOut": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "finished_at",
+          "total",
+          "passed",
+          "partial",
+          "failed",
+          "score"
+        ],
+        "title": "EvalScoreOut",
+        "type": "object"
+      },
       "EvalSourceOut": {
         "properties": {
           "filename": {
@@ -2973,6 +3147,95 @@
         "title": "PortalChatIn",
         "type": "object"
       },
+      "QuestionInsightsIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "QuestionInsightsIn",
+        "type": "object"
+      },
+      "QuestionInsightsOut": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "min_people": {
+            "title": "Min People",
+            "type": "integer"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "changed_by",
+          "changed_at",
+          "retention_days",
+          "min_people"
+        ],
+        "title": "QuestionInsightsOut",
+        "type": "object"
+      },
+      "QuestionTopicOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "questions",
+          "people",
+          "not_found"
+        ],
+        "title": "QuestionTopicOut",
+        "type": "object"
+      },
       "RecentErrorOut": {
         "properties": {
           "assistant_name": {
@@ -3328,6 +3591,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "question_insights": {
+            "default": false,
+            "title": "Question Insights",
+            "type": "boolean"
           },
           "slug": {
             "title": "Slug",
@@ -4601,6 +4869,81 @@
           }
         },
         "summary": "Suggest"
+      }
+    },
+    "/assistants/{assistant_id}/insights": {
+      "get": {
+        "description": "Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033).",
+        "operationId": "insights_assistants__assistant_id__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantInsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Insights"
       }
     },
     "/auth/callback": {
@@ -6154,6 +6497,62 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/tenants/me/question-insights": {
+      "get": {
+        "description": "Soru konuları ayarı (ADR-033): owner/admin görür.",
+        "operationId": "question_insights_tenants_me_question_insights_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionInsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Question Insights"
+      },
+      "put": {
+        "description": "Yalnızca kurum sahibi açar/kapatır; kapatınca saklanan sorular ve konular hemen silinir.",
+        "operationId": "set_question_insights_tenants_me_question_insights_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionInsightsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionInsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Question Insights"
       }
     },
     "/usage": {

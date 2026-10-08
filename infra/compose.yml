@@ -450,6 +450,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPS_NOTIFY_EMAIL: ${OPS_NOTIFY_EMAIL:-}
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # sağlık ekranı aralığı (ADR-031)
+      QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
+      QUESTION_TOPIC_MIN_PEOPLE: ${QUESTION_TOPIC_MIN_PEOPLE:-5}
       OPS_CONSOLE_URL: http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}/yonetim/basvurular
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
@@ -623,6 +625,8 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET}
       VLLM_METRICS_URL: ${VLLM_METRICS_URL:-}            # sunucuda vLLM /metrics (kuyruk eşiği); yerelde boş
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
+      QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
+      QUESTION_TOPIC_MIN_PEOPLE: ${QUESTION_TOPIC_MIN_PEOPLE:-5}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro

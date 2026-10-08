@@ -365,6 +365,18 @@ CREATE TABLE conversation_messages (
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
 
+## Soru konuları (ADR-033, göç 0024)
+
+```sql
+CREATE TABLE question_insights (tenant_id PK, enabled bool DEFAULT false, salt text, changed_by, changed_at);
+CREATE TABLE assistant_questions (               -- yalnızca kurum açtıysa; portal sohbeti
+  tenant_id, id, assistant_slug, person text (kurum tuzlu sha256 — yalnızca farklı kişi sayımı),
+  question text (≤ 1000, KİŞİSEL VERİ DESENLERİYLE MASKELİ), not_found bool, embedding vector(1024), created_at
+);  -- QUESTION_RETENTION_DAYS (30) sonra silinir; ayar kapanınca hemen silinir; hisar_ro okuyamaz
+CREATE TABLE question_topics (tenant_id, assistant_slug, rank, label, questions, people, not_found, computed_at);
+    -- gece işi: yalnızca en az QUESTION_TOPIC_MIN_PEOPLE (5) farklı kişinin sorduğu konular yazılır
+```
+
 ## Asistan koşu özeti (ADR-031, göç 0020)
 
 ```sql
@@ -505,6 +517,7 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
 

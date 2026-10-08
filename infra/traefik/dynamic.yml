@@ -40,7 +40,7 @@ http:
         || Path(`/api/auth/login`) || Path(`/api/auth/register`) || Path(`/api/auth/callback`)
         || Path(`/api/auth/logout`) || Path(`/api/auth/me`)
         || Path(`/api/signup`)
-        || Path(`/api/tenants/me`)
+        || Path(`/api/tenants/me`) || Path(`/api/tenants/me/question-insights`)
         || Path(`/api/users`) || PathPrefix(`/api/users/`)
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
         || Path(`/api/collections`) || PathPrefix(`/api/collections/`)

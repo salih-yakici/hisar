@@ -26,18 +26,19 @@ class AssistantHealthService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         return await self.report_for_tenant(actor.tenant_id, start, end, today)
 
-    async def report_for_tenant(self, tenant_id, start: date | None, end: date | None, today: date) -> HealthReport:
+    async def report_for_tenant(self, tenant_id, start: date | None, end: date | None, today: date,
+                                slug: str | None = None) -> HealthReport:
         """Yetki çağıranda: kurum yöneticisi (`report`) ya da operatör konsolu (ops-api, ADR-032). İçerik yok."""
         start, end = clean_range(start, end, today)
         start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
         end = max(end, start)
         async with self._scope(tenant_id) as uow:
             names = {a.slug: a.name for a in await uow.assistants.list()}
-            rows = await uow.runs.per_assistant(start, end)
-            categories = await uow.runs.errors_by_category(start, end)
-            guards = await uow.runs.guard_blocks(start, end)
-            connections = await uow.runs.connections(start, end)
-            recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS)
+            rows = await uow.runs.per_assistant(start, end, slug)
+            categories = await uow.runs.errors_by_category(start, end, slug)
+            guards = await uow.runs.guard_blocks(start, end, slug)
+            connections = await uow.runs.connections(start, end, slug)
+            recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug)
         by_cat: dict[str, dict[str, int]] = {}
         for c in categories:
             by_cat.setdefault(c["assistant_slug"], {})[c["error_category"] or "internal"] = int(c["n"])

@@ -11,7 +11,15 @@ import { k } from "@/lib/i18n"
 const EXAMPLES = [k("Bu koleksiyonda hangi dokümanlar var?"), k("En önemli süreleri ve tarihleri özetler misin?")]
 
 /** Asistana sor (1.5): yerleşik doküman asistanı bu koleksiyondan cevap verir; sohbetler geçmişte (ADR-032). */
-export function ChatPanel({ collectionId, readyCount }: { collectionId: string; readyCount: number }) {
+export function ChatPanel({
+  collectionId,
+  readyCount,
+  notice,
+}: {
+  collectionId: string
+  readyCount: number
+  notice?: string
+}) {
   const { t } = useTranslation()
   if (readyCount === 0) {
     return (
@@ -22,10 +30,10 @@ export function ChatPanel({ collectionId, readyCount }: { collectionId: string; 
       />
     )
   }
-  return <CollectionChat key={collectionId} collectionId={collectionId} />
+  return <CollectionChat key={collectionId} collectionId={collectionId} notice={notice} />
 }
 
-function CollectionChat({ collectionId }: { collectionId: string }) {
+function CollectionChat({ collectionId, notice }: { collectionId: string; notice?: string }) {
   const { t } = useTranslation()
   const target = { kind: "collection", id: collectionId } as const
   const chat = useConversationChat(target)
@@ -55,6 +63,7 @@ function CollectionChat({ collectionId }: { collectionId: string }) {
           key={chat.chatKey}
           initialTurns={chat.initialTurns}
           onNewChat={chat.startNew}
+          notice={notice}
           send={(messages, onProgress) => chat.send(messages[messages.length - 1].content, onProgress)}
           intro={t(
             "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."

@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -9,20 +10,36 @@ from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
     AssistantChatIn,
     AssistantCreateIn,
+    AssistantHealthOut,
+    AssistantInsightsOut,
     AssistantOut,
     AssistantPreviewChatIn,
     AssistantUpdateIn,
     ChatOut,
+    ConnectionHealthOut,
     DefinitionIO,
+    EvalScoreOut,
     EvaluationOut,
+    GuardBlocksOut,
+    QuestionTopicOut,
+    RecentErrorOut,
     SkillOut,
     TemplateOut,
+    UsageDayOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_assistants_service, get_chat_service, get_conversation_service
+from portal_api.api.usage import metrics_out
+from portal_api.config import get_portal_settings
+from portal_api.dependencies import (
+    get_assistant_insights_service,
+    get_assistants_service,
+    get_chat_service,
+    get_conversation_service,
+)
 from portal_api.domain.assistant import Assistant, is_verified
 from portal_api.domain.chat import ChatMessage
 from portal_api.domain.conversation import Target
+from portal_api.services.assistant_insights_service import AssistantInsightsService
 from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.conversation_service import ConversationService
@@ -153,3 +170,23 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))
+
+
+@router.get("/assistants/{assistant_id}/insights", response_model=AssistantInsightsOut)
+async def insights(assistant_id: UUID, start: date | None = None, end: date | None = None,
+                   principal: Principal = Depends(current_principal),
+                   svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
+    """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033)."""
+    r = await svc.insights(principal, assistant_id, start, end, date.today())
+    return AssistantInsightsOut(
+        assistant_id=r.assistant_id, slug=r.slug, name=r.name, start=r.start, end=r.end, totals=metrics_out(r.totals),
+        daily=[UsageDayOut(day=d.day, metrics=metrics_out(d.metrics), by_model={}) for d in r.days],
+        health=AssistantHealthOut(**r.health.__dict__) if r.health else None,
+        guard_blocks=[GuardBlocksOut(**g.__dict__) for g in r.guard_blocks],
+        connections=[ConnectionHealthOut(**c.__dict__) for c in r.connections],
+        recent_errors=[RecentErrorOut(**e.__dict__) for e in r.recent_errors],
+        evals=[EvalScoreOut(**e.__dict__, score=round(e.score, 4)) for e in r.evals],
+        retention_days=get_portal_settings().assistant_run_retention_days, topics_enabled=r.topics_enabled,
+        topics=[QuestionTopicOut(**t.__dict__) for t in r.topics],
+        topics_computed_at=r.topics_computed_at,
+    )

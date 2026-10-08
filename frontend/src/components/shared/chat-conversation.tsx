@@ -37,6 +37,7 @@ export function ChatConversation({
   showMeta = false,
   initialTurns = [],
   onNewChat,
+  notice,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
   send: (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) => Promise<ChatReply>
@@ -50,6 +51,8 @@ export function ChatConversation({
   initialTurns?: Turn[]
   /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
   onNewChat?: () => void
+  /** Sohbet altındaki bilgi notu (ör. kurum soru konularını açtıysa çalışana aydınlatma, ADR-033) */
+  notice?: string
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -199,6 +202,7 @@ export function ChatConversation({
             </Button>
           )}
         </div>
+        {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       </form>
     </section>
   )

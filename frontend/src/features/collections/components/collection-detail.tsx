@@ -21,7 +21,15 @@ import { SearchPanel } from "./search-panel"
 import { UploadArea } from "./upload-area"
 
 /** Koleksiyon detayı: başlık, erişim grupları; sekmeler: dokümanlar (yükleme + liste) ve arama denemesi. */
-export function CollectionDetail({ collectionId, canManage }: { collectionId: string; canManage: boolean }) {
+export function CollectionDetail({
+  collectionId,
+  canManage,
+  chatNotice,
+}: {
+  collectionId: string
+  canManage: boolean
+  chatNotice?: string
+}) {
   const collections = useCollections()
   const documents = useDocuments(collectionId)
   const navigate = useNavigate()
@@ -131,7 +139,11 @@ export function CollectionDetail({ collectionId, canManage }: { collectionId: st
           {documents.isPending ? (
             <LoadingSkeleton rows={2} />
           ) : (
-            <ChatPanel collectionId={collectionId} readyCount={documents.isSuccess ? ready : collection.ready_count} />
+            <ChatPanel
+              collectionId={collectionId}
+              readyCount={documents.isSuccess ? ready : collection.ready_count}
+              notice={chatNotice}
+            />
           )}
         </TabsContent>
         <TabsContent value="search">

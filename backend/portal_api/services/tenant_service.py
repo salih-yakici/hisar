@@ -11,6 +11,7 @@ from portal_api.ports import TenantScope
 class TenantView:
     tenant: Tenant
     limits: Mapping[Limit, int]
+    question_insights: bool = False      # ADR-033: açıksa sohbette çalışana not gösterilir
 
 
 class TenantService:
@@ -21,5 +22,6 @@ class TenantService:
         async with self._scope(principal.tenant_id) as uow:
             tenant = await uow.tenants.get()
             limits = await uow.effective_limits()
+            questions = await uow.questions.enabled()
         assert tenant is not None  # AccessService etkin kiracıyı zaten doğruladı
-        return TenantView(tenant, limits)
+        return TenantView(tenant, limits, questions)

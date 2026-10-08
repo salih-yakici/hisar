@@ -304,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Insights
+         * @description Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033).
+         */
+        get: operations["insights_assistants__assistant_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -904,6 +924,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/question-insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Question Insights
+         * @description Soru konuları ayarı (ADR-033): owner/admin görür.
+         */
+        get: operations["question_insights_tenants_me_question_insights_get"];
+        /**
+         * Set Question Insights
+         * @description Yalnızca kurum sahibi açar/kapatır; kapatınca saklanan sorular ve konular hemen silinir.
+         */
+        put: operations["set_question_insights_tenants_me_question_insights_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage": {
         parameters: {
             query?: never;
@@ -1139,6 +1183,48 @@ export interface components {
              * Format: date
              */
             start: string;
+        };
+        /** AssistantInsightsOut */
+        AssistantInsightsOut: {
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+            /** Connections */
+            connections: components["schemas"]["ConnectionHealthOut"][];
+            /** Daily */
+            daily: components["schemas"]["UsageDayOut"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Evals */
+            evals: components["schemas"]["EvalScoreOut"][];
+            /** Guard Blocks */
+            guard_blocks: components["schemas"]["GuardBlocksOut"][];
+            health: components["schemas"]["AssistantHealthOut"] | null;
+            /** Name */
+            name: string;
+            /** Recent Errors */
+            recent_errors: components["schemas"]["RecentErrorOut"][];
+            /** Retention Days */
+            retention_days: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Topics */
+            topics: components["schemas"]["QuestionTopicOut"][];
+            /** Topics Computed At */
+            topics_computed_at: string | null;
+            /** Topics Enabled */
+            topics_enabled: boolean;
+            totals: components["schemas"]["MetricsOut"];
         };
         /** AssistantOut */
         AssistantOut: {
@@ -1667,6 +1753,26 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** EvalScoreOut */
+        EvalScoreOut: {
+            /** Failed */
+            failed: number;
+            /** Finished At */
+            finished_at: string | null;
+            /** Partial */
+            partial: number;
+            /** Passed */
+            passed: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Score */
+            score: number;
+            /** Total */
+            total: number;
+        };
         /** EvalSourceOut */
         EvalSourceOut: {
             /** Filename */
@@ -2038,6 +2144,35 @@ export interface components {
             /** Messages */
             messages?: components["schemas"]["ChatMessageIn"][] | null;
         };
+        /** QuestionInsightsIn */
+        QuestionInsightsIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** QuestionInsightsOut */
+        QuestionInsightsOut: {
+            /** Changed At */
+            changed_at: string | null;
+            /** Changed By */
+            changed_by: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Min People */
+            min_people: number;
+            /** Retention Days */
+            retention_days: number;
+        };
+        /** QuestionTopicOut */
+        QuestionTopicOut: {
+            /** Label */
+            label: string;
+            /** Not Found */
+            not_found: number;
+            /** People */
+            people: number;
+            /** Questions */
+            questions: number;
+        };
         /** RecentErrorOut */
         RecentErrorOut: {
             /** Assistant Name */
@@ -2168,6 +2303,11 @@ export interface components {
             };
             /** Name */
             name: string;
+            /**
+             * Question Insights
+             * @default false
+             */
+            question_insights: boolean;
             /** Slug */
             slug: string;
             status: components["schemas"]["TenantStatus"];
@@ -2993,6 +3133,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_assistants__assistant_id__insights_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantInsightsOut"];
                 };
             };
             /** @description Validation Error */
@@ -4199,6 +4373,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMeOut"];
+                };
+            };
+        };
+    };
+    question_insights_tenants_me_question_insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionInsightsOut"];
+                };
+            };
+        };
+    };
+    set_question_insights_tenants_me_question_insights_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInsightsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

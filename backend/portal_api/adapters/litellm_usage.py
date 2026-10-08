@@ -55,6 +55,17 @@ class LiteLLMUsage:
             days.append(DayUsage(date.fromisoformat(r["date"]), _metrics(r.get("metrics") or {}), models, keys))
         return days
 
+    async def tag_days(self, tag: str, start: date, end: date) -> list[DayUsage]:
+        """Tek etiketin (kurumun asistanı) gün gün kullanımı; başka etiketin satırı alınmaz."""
+        rows = await self._pages("/tag/daily/activity", {"tags": tag, "start_date": start.isoformat(),
+                                                         "end_date": end.isoformat()})
+        days = []
+        for r in rows:
+            entity = ((r.get("breakdown") or {}).get("entities") or {}).get(tag)
+            if entity is not None:
+                days.append(DayUsage(date.fromisoformat(r["date"]), _metrics(entity.get("metrics") or {})))
+        return days
+
     async def tag_totals(self, tags: list[str], start: date, end: date) -> dict[str, Metrics]:
         if not tags:
             return {}

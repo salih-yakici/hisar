@@ -19,6 +19,7 @@ export const assistantKeys = {
   one: (id: string) => ["assistants", id] as const,
   catalog: ["catalog", "assistants"] as const,
   skills: ["catalog", "skills"] as const,
+  insights: (id: string, start: string, end: string) => ["assistants", id, "insights", start, end] as const,
 }
 
 export const skillsQueryOptions = queryOptions({
@@ -110,3 +111,17 @@ export const mcpConnectionsQueryOptions = queryOptions({
   queryKey: ["mcp", "connections"] as const,
   queryFn: ({ signal }) => api.get<McpConnectionChoice[]>("/mcp/connections", { signal }),
 })
+
+export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
+
+/** Asistan detayı (owner/admin): kullanım, sağlık, kalite skoru, soru konuları (ADR-033). */
+export const assistantInsightsQueryOptions = (id: string, start: string, end: string) =>
+  queryOptions({
+    queryKey: assistantKeys.insights(id, start, end),
+    queryFn: ({ signal }) =>
+      api.get<AssistantInsights>(
+        `/assistants/${encodeURIComponent(id)}/insights?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+        { signal }
+      ),
+    staleTime: 60_000,
+  })

@@ -56,6 +56,7 @@ from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
+from portal_api.services.assistant_insights_service import AssistantInsightsService
 from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
@@ -67,6 +68,7 @@ from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, Eva
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
+from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.tenant_service import TenantService
@@ -359,9 +361,20 @@ def get_usage_service(
     return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
 
 
-def get_conversation_service(scope: TenantScope = Depends(get_scope),
+def get_conversation_service(request: Request, scope: TenantScope = Depends(get_scope),
                              chat: ChatService = Depends(get_chat_service)) -> ConversationService:
-    return ConversationService(scope, chat)
+    return ConversationService(scope, chat, request.app.state.guardrail_pack)
+
+
+def get_question_insights_service(scope: TenantScope = Depends(get_scope)) -> QuestionInsightsService:
+    s = get_portal_settings()
+    return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)
+
+
+def get_assistant_insights_service(scope: TenantScope = Depends(get_scope),
+                                   usage: UsageSource = Depends(get_usage_source)) -> AssistantInsightsService:
+    return AssistantInsightsService(scope, usage,
+                                    AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days))
 
 
 def get_assistant_health_service(scope: TenantScope = Depends(get_scope)) -> AssistantHealthService:

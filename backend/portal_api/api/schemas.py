@@ -42,6 +42,38 @@ class MeOut(BaseModel):
 
 class TenantMeOut(TenantOut):
     limits: dict[str, int]
+    question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
+
+
+class QuestionInsightsOut(BaseModel):
+    enabled: bool
+    changed_by: str | None
+    changed_at: datetime | None
+    retention_days: int               # maskeli soruların saklama süresi
+    min_people: int                   # bir konunun görünmesi için en az farklı kişi (k-anonimlik)
+
+
+class QuestionInsightsIn(BaseModel):
+    enabled: bool
+
+
+class EvalScoreOut(BaseModel):
+    run_id: UUID
+    finished_at: datetime | None
+    total: int
+    passed: int
+    partial: int
+    failed: int
+    score: float                      # geçen / toplam
+
+
+class QuestionTopicOut(BaseModel):
+    label: str                        # konunun temsilci sorusu (maskeli)
+    questions: int
+    people: int
+    not_found: int
+
+
 
 
 class LogoutOut(BaseModel):
@@ -821,3 +853,22 @@ class AssistantHealthReportOut(BaseModel):
     guard_blocks: list[GuardBlocksOut]
     connections: list[ConnectionHealthOut]
     recent_errors: list[RecentErrorOut]
+
+
+class AssistantInsightsOut(BaseModel):
+    assistant_id: UUID
+    slug: str
+    name: str
+    start: date
+    end: date
+    totals: MetricsOut
+    daily: list[UsageDayOut]
+    health: AssistantHealthOut | None
+    guard_blocks: list[GuardBlocksOut]
+    connections: list[ConnectionHealthOut]
+    recent_errors: list[RecentErrorOut]
+    evals: list[EvalScoreOut]                 # son değerlendirmeler, en yeni önce
+    retention_days: int                       # koşu özeti saklama (sağlık bölümünün en çok geriye bakışı)
+    topics_enabled: bool
+    topics: list[QuestionTopicOut]
+    topics_computed_at: datetime | None

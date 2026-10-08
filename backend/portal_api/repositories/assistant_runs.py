@@ -8,17 +8,18 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_RANGE = "tenant_id = :t AND channel <> 'eval' AND started_at >= :s AND started_at < :e"
+_RANGE = ("tenant_id = :t AND channel <> 'eval' AND started_at >= :s AND started_at < :e"
+          " AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)")
 
 
 class PgAssistantRunRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    def _p(self, start: date, end: date, **extra) -> dict:
-        return {"t": self._t, "s": start, "e": end + timedelta(days=1), **extra}
+    def _p(self, start: date, end: date, slug: str | None = None, **extra) -> dict:
+        return {"t": self._t, "s": start, "e": end + timedelta(days=1), "a": slug, **extra}
 
-    async def per_assistant(self, start: date, end: date) -> list[dict]:
+    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, count(*) AS runs,
                    count(*) FILTER (WHERE outcome = 'answered') AS answered,
@@ -29,22 +30,23 @@ class PgAssistantRunRepository:
                    round(avg(context_tokens) FILTER (WHERE context_tokens > 0))::int AS avg_context_tokens,
                    count(*) FILTER (WHERE history_dropped > 0) AS windowed
               FROM assistant_runs WHERE {_RANGE}
-             GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end))
+             GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
-    async def errors_by_category(self, start: date, end: date) -> list[dict]:
+    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, error_category, count(*) AS n FROM assistant_runs
-             WHERE {_RANGE} AND outcome = 'error' GROUP BY assistant_slug, error_category"""), self._p(start, end))
+             WHERE {_RANGE} AND outcome = 'error' GROUP BY assistant_slug, error_category"""),
+            self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
-    async def guard_blocks(self, start: date, end: date) -> list[dict]:
+    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT coalesce(guard_rule, 'word') AS rule, count(*) AS n FROM assistant_runs
-             WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""), self._p(start, end))
+             WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
-    async def connections(self, start: date, end: date) -> list[dict]:
+    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         """MCP adımları: bağlantı adı = 'mcp:' ile '/' arası (araç adı ayrılır)."""
         rows = await self._s.execute(text(f"""
             SELECT split_part(substr(c->>'tool', 5), '/', 1) AS connection,
@@ -55,12 +57,12 @@ class PgAssistantRunRepository:
                    count(*) FILTER (WHERE c->>'error' = 'timeout') AS timeout
               FROM assistant_runs r, jsonb_array_elements(r.tool_calls) AS c
              WHERE {_RANGE.replace('tenant_id', 'r.tenant_id')} AND c->>'tool' LIKE 'mcp:%'
-             GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end))
+             GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
-    async def recent_errors(self, start: date, end: date, limit: int) -> list[dict]:
+    async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT started_at, assistant_slug, error_code, error_category, guard_rule, request_id
               FROM assistant_runs WHERE {_RANGE} AND outcome = 'error'
-             ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, n=limit))
+             ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, n=limit))
         return [dict(r._mapping) for r in rows]

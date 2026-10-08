@@ -17,8 +17,10 @@ from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
 from ingest_worker.adapters.minio_store import MinioObjectStore
 from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantDirectory, PgTenantJobScope
+from ingest_worker.adapters.pg_questions import PgQuestionScope
 from ingest_worker.config import IngestSettings
 from ingest_worker.services.ingest_service import IngestService, Throttle
+from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
 from ingest_worker.services.sweeper import Sweeper
 
 
@@ -28,6 +30,7 @@ class Wired:
     http: httpx.AsyncClient
     ingest: IngestService
     sweeper: Sweeper
+    question_topics: QuestionTopicsJob
 
 
 def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
@@ -53,7 +56,10 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
                            settings.max_attempts)
     sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts,
                       timedelta(days=settings.assistant_run_retention_days), PgLimits(sessions, defaults))
-    return Wired(engine, http, ingest, sweeper)
+    topics = QuestionTopicsJob(PgTenantDirectory(sessions), PgQuestionScope(sessions), embedder, TopicSettings(
+        timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
+        settings.question_topic_similarity))
+    return Wired(engine, http, ingest, sweeper, topics)
 
 
 def max_jobs(settings: IngestSettings) -> int:

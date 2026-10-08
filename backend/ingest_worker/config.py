@@ -21,6 +21,10 @@ class IngestSettings(CoreSettings):
     max_attempts: int = 5
     # Asistan koşu özetlerinin saklama süresi (ADR-031): sağlık ekranı en çok bu kadar geriye bakar
     assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
+    # Soru konuları (ADR-033): portal ile aynı değerler (QUESTION_RETENTION_DAYS, QUESTION_TOPIC_MIN_PEOPLE)
+    question_retention_days: int = Field(default=30, ge=1, le=365)
+    question_topic_min_people: int = Field(default=5, ge=2, le=100)
+    question_topic_similarity: float = Field(default=0.80, gt=0, lt=1)
 
 
 @lru_cache

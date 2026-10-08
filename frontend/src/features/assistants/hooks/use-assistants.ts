@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  assistantInsightsQueryOptions,
   assistantKeys,
   assistantQueryOptions,
   assistantsQueryOptions,
@@ -21,6 +22,8 @@ import {
 export const useCatalog = () => useQuery(catalogQueryOptions)
 export const useAssistants = () => useQuery(assistantsQueryOptions)
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
+export const useAssistantInsights = (id: string, start: string, end: string, enabled = true) =>
+  useQuery({ ...assistantInsightsQueryOptions(id, start, end), enabled })
 export const useCollectionChoices = () => useQuery(collectionChoicesQueryOptions)
 export const useSkills = () => useQuery(skillsQueryOptions)
 export const useMcpConnections = () => useQuery(mcpConnectionsQueryOptions)

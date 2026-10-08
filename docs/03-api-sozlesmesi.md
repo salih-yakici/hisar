@@ -235,6 +235,22 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
 
+### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
+
+```
+GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, end, totals, daily[], health,
+                                              guard_blocks[], connections[], recent_errors[], evals[{run_id,
+                                              finished_at, total, passed, partial, failed, score}], retention_days,
+                                              topics_enabled, topics[{label, questions, people, not_found}],
+                                              topics_computed_at}
+GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
+PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
+```
+
+- Üye `forbidden`. Kalite skoru = geçen / toplam, taslak denemesi sayılmaz, en yeni 5 koşu.
+- Konular kurum açınca gece hesaplanır; yalnızca en az `min_people` farklı kişinin sorduğu konular döner; kimin
+  sorduğu hiçbir uçta yok. `GET /tenants/me` → `question_insights` (sohbet ekranında çalışana not).
+
 ### Akış (ADR-022)
 
 Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collections/{id}/chat/stream`,

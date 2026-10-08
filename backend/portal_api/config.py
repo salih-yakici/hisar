@@ -13,6 +13,9 @@ class PortalSettings(CoreSettings):
     redis_url: str = "redis://localhost:6379/0"
     # Asistan koşu özetlerinin saklama süresi (ADR-031; ingest-worker siler): sağlık ekranı en çok bu kadar geriye
     assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
+    # Soru konuları (ADR-033): maskeli soruların saklama süresi ve k-anonimlik eşiği (ingest-worker ile aynı değer)
+    question_retention_days: int = Field(default=30, ge=1, le=365)
+    question_topic_min_people: int = Field(default=5, ge=2, le=100)
 
     # Keycloak (ADR-013). public: tarayıcının gördüğü adres ve token issuer'ı;
     # internal: servisin arka kanaldan eriştiği adres (konteynerde farklı olur).

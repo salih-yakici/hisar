@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { CheckIcon } from "lucide-react"
+import { BarChart3Icon, CheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -125,7 +125,17 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                   </dl>
                   <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="truncate">{a.template_name ?? t("Şablonsuz")}</span>
-                    <span className="tabular-nums">{formatDate(a.updated_at)}</span>
+                    {canManage ? (
+                      <Link
+                        to="/asistanlar/$assistantId/istatistik"
+                        params={{ assistantId: a.id }}
+                        className="relative z-10 inline-flex items-center gap-1 rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <BarChart3Icon aria-hidden className="size-3.5" /> {t("İstatistik")}
+                      </Link>
+                    ) : (
+                      <span className="tabular-nums">{formatDate(a.updated_at)}</span>
+                    )}
                   </div>
                 </VisualCard>
               </li>
