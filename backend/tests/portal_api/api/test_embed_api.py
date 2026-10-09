@@ -244,3 +244,28 @@ async def test_suspended_tenant_cannot_open_session_or_chat(client, idp, world, 
     assert (r.status_code, r.json()["error"]["code"]) == (403, "tenant_not_active")
     world.tenants[t.id] = replace(world.tenants[t.id], status=TenantStatus.ACTIVE)
     assert (await client.post("/embed/v1/chat", json=msg, headers=auth)).status_code == 200
+
+
+async def test_portal_preview_frames_only_in_portal_even_when_disabled(client, idp, world, gateway, assistants):
+    """Portal önizlemesi: gömme kapalıyken de açılır; pencere yalnızca portalın adresinde çerçevelenir; sohbet
+    çalışır; yalnızca owner/admin."""
+    from urllib.parse import parse_qs, urlsplit
+
+    from hisar_core.identity import Role
+    from portal_api.config import get_portal_settings
+
+    t = await _setup(client, idp, world)
+    a = await _create(client, [], name="İK Asistanı")                           # gömme hiç açılmadı
+    r = await client.post(f"/assistants/{a['id']}/embed/preview", headers=CSRF)
+    assert r.status_code == 201, r.text
+    token = parse_qs(urlsplit(r.json()["frame_url"]).query)["t"][0]
+    portal = urlsplit(get_portal_settings().portal_url)
+    frame = await client.get("/embed/v1/frame", params={"t": token})
+    assert f"frame-ancestors {portal.scheme}://{portal.netloc}" in frame.headers["content-security-policy"]
+    chat = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "İzin?"}]},
+                             headers={"Authorization": f"Bearer {token}"})
+    assert chat.status_code == 200, chat.text
+
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.post(f"/assistants/{a['id']}/embed/preview", headers=CSRF)).status_code == 403

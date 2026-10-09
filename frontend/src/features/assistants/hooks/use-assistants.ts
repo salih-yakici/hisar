@@ -9,6 +9,7 @@ import {
   chatWithAssistant,
   collectionChoicesQueryOptions,
   createAssistant,
+  createEmbedPreview,
   deleteAssistant,
   embedQueryOptions,
   mcpConnectionsQueryOptions,
@@ -63,3 +64,6 @@ export function useSaveEmbed() {
 /** Analitik'in asistan görünümü (slug; yerleşikler dahil). */
 export const useAssistantUsage = (slug: string | undefined, start: string, end: string) =>
   useQuery({ ...assistantUsageQueryOptions(slug ?? "", start, end), enabled: !!slug })
+
+/** Pencere önizlemesi: her açılışta yeni kısa ömürlü oturum (önbelleğe girmez). */
+export const useEmbedPreview = () => useMutation({ mutationFn: createEmbedPreview })

@@ -555,6 +555,12 @@ class EmbedSessionOut(BaseModel):
     assistant: str
 
 
+class EmbedPreviewOut(BaseModel):
+    """Portal önizlemesi: pencere adresi (kısa ömürlü belirteç içerir; yalnızca portalda çerçevelenir)."""
+    frame_url: str
+    expires_at: datetime
+
+
 class EmbedSessionInfoOut(BaseModel):
     assistant_name: str
     expires_at: datetime

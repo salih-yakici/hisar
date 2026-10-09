@@ -5,6 +5,7 @@
 import json
 from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
@@ -15,6 +16,7 @@ from hisar_core.identity import Principal
 from portal_api.api.schemas import (
     ChatIn,
     EmbedChatOut,
+    EmbedPreviewOut,
     EmbedSessionIn,
     EmbedSessionInfoOut,
     EmbedSessionOut,
@@ -23,6 +25,7 @@ from portal_api.api.schemas import (
     EmbedSourceOut,
 )
 from portal_api.api.security import current_principal
+from portal_api.config import get_portal_settings
 from portal_api.dependencies import get_embed_service
 from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress
 from portal_api.domain.embed import EmbedSettings, frame_ancestors
@@ -65,6 +68,16 @@ async def get_settings(assistant_id: UUID, principal: Principal = Depends(curren
 async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
                         svc: EmbedService = Depends(get_embed_service)):
     return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins), svc)
+
+
+@router.post("/assistants/{assistant_id}/embed/preview", response_model=EmbedPreviewOut, status_code=201)
+async def preview(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                  svc: EmbedService = Depends(get_embed_service)):
+    """Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, 10 dakikalık oturumla;
+    yalnızca portalın adresinde çerçevelenir. Gömme kapalıyken de açılır."""
+    origin = urlsplit(get_portal_settings().portal_url)
+    token, session = await svc.create_preview(principal, assistant_id, f"{origin.scheme}://{origin.netloc}")
+    return EmbedPreviewOut(frame_url=f"{svc.public_url}/embed/v1/frame?t={token}", expires_at=session.expires_at)
 
 
 @router.post("/v1/embed/sessions", response_model=EmbedSessionOut, status_code=201)

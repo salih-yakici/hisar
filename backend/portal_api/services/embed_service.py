@@ -16,6 +16,7 @@ from portal_api.domain.embed import (
     EmbedSession,
     EmbedSettings,
     clean_groups,
+    clean_origin,
     clean_settings,
     clean_ttl,
     new_token,
@@ -28,6 +29,7 @@ from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
 log = logging.getLogger("hisar.embed")
 
 _INVALID_KEY = ("invalid_api_key", 401, "API anahtarı geçersiz")
+PREVIEW_TTL_S = 600                  # portal önizlemesi 10 dakika
 _INVALID_SESSION = ("embed_session_invalid", 401, "Oturumun süresi doldu; sayfayı yenile")
 
 
@@ -98,6 +100,24 @@ class EmbedService:
         token = new_token()
         session = EmbedSession(tenant_id, assistant.id, assistant.slug, assistant.name, group_set, restricted,
                                settings.origins, datetime.now(UTC) + timedelta(seconds=ttl))
+        await self._sessions.put(token_digest(token) or "", session, ttl)
+        return token, session
+
+    async def create_preview(self, actor: Principal, assistant_id: UUID, portal_origin: str
+                             ) -> tuple[str, EmbedSession]:
+        """Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, kısa ömürlü.
+        Yalnızca portalın kendi adresinde çerçevelenir; gömme kapalıyken de açılır (açmadan önce görülsün).
+        Gruplar müşterinin varsayılanı gibi verilmez (yalnızca grupsuz koleksiyonlar); harcama kiracıya."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        origin = clean_origin(portal_origin)
+        if not await self._limiter.hit(f"embed-session:{actor.tenant_id}", self._sessions_per_minute, 60):
+            raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = await _assistant(uow, assistant_id)
+        ttl = min(PREVIEW_TTL_S, self._max_ttl)
+        token = new_token()
+        session = EmbedSession(actor.tenant_id, assistant.id, assistant.slug, assistant.name, (), False, (origin,),
+                               datetime.now(UTC) + timedelta(seconds=ttl), preview=True)
         await self._sessions.put(token_digest(token) or "", session, ttl)
         return token, session
 
@@ -175,7 +195,7 @@ class EmbedService:
             assistant = await uow.assistants.get(session.assistant_id)
             per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
         _require_active(tenant)                                          # oturum açıldıktan sonra askıya alındı
-        if team is None or not settings.enabled or assistant is None:   # sonradan kapatıldı / silindi
+        if team is None or not (settings.enabled or session.preview) or assistant is None:   # kapatıldı / silindi
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
         if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")

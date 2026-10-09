@@ -450,6 +450,9 @@ PUT /assistants/{id}/embed  {enabled, allowed_origins[]}   (en çok 10; açıkke
 
 `api.*` (çerezsiz; traefik `portal-embed`):
 ```
+POST /assistants/{id}/embed/preview  (owner/admin, portal oturumu) → 201 {frame_url, expires_at}
+          Portal önizlemesi: 10 dakikalık oturum, yalnızca portalın adresinde çerçevelenir (frame-ancestors),
+          gömme kapalıyken de açılır; müşterinin göreceği pencerenin aynısı (sohbet harcaması kiracıya).
 POST /v1/embed/sessions   Authorization: Bearer <API anahtarı>
      {assistant: "<kısa ad>" | "assistant:<kısa ad>", user_groups?: string[], ttl_s?: 60–900}
      → 201 {token: "hes_…", expires_at, frame_url, assistant}

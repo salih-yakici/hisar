@@ -1739,6 +1739,26 @@
         "title": "EmbedChatOut",
         "type": "object"
       },
+      "EmbedPreviewOut": {
+        "description": "Portal önizlemesi: pencere adresi (kısa ömürlü belirteç içerir; yalnızca portalda çerçevelenir).",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "frame_url": {
+            "title": "Frame Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame_url",
+          "expires_at"
+        ],
+        "title": "EmbedPreviewOut",
+        "type": "object"
+      },
       "EmbedSessionIn": {
         "properties": {
           "assistant": {
@@ -5558,6 +5578,47 @@
           }
         },
         "summary": "Save Settings"
+      }
+    },
+    "/assistants/{assistant_id}/embed/preview": {
+      "post": {
+        "description": "Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, 10 dakikalık oturumla;\nyalnızca portalın adresinde çerçevelenir. Gömme kapalıyken de açılır.",
+        "operationId": "preview_assistants__assistant_id__embed_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview"
       }
     },
     "/assistants/{assistant_id}/eval/candidates": {

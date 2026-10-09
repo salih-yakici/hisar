@@ -237,5 +237,9 @@
   "Kendi görselini yükle": "Upload your own image",
   "Hazır avatarlar": "Ready-made avatars",
   "Hazır avatar {{n}}": "Ready-made avatar {{n}}",
-  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır.": "PNG, JPEG or WebP · up to 1 MB · at least 256×256 pixels · roughly square. The image is cropped square."
+  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır.": "PNG, JPEG or WebP · up to 1 MB · at least 256×256 pixels · roughly square. The image is cropped square.",
+  "Müşterinin göreceği pencerenin aynısı; deneyebilirsin. Oturum saat {{until}} itibarıyla sona erer.": "Exactly the window your users will see; try it out. The session ends at {{until}}.",
+  "Müşterinin göreceği pencerenin aynısı; deneyebilirsin.": "Exactly the window your users will see; try it out.",
+  "Önizlemeyi yenile": "Refresh preview",
+  "{{name}} pencere önizlemesi": "{{name}} window preview"
 }

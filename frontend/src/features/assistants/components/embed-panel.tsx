@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import type { EmbedSettings } from "../api"
 import { embedSnippets } from "../embed-snippets"
+import { EmbedPreview } from "./embed-preview"
 import { useEmbed, useSaveEmbed } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 
@@ -44,7 +45,10 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
-        <EmbedForm key={q.data.allowed_origins.join(",") + q.data.enabled} assistant={assistant} data={q.data} />
+        <>
+          <EmbedForm key={q.data.allowed_origins.join(",") + q.data.enabled} assistant={assistant} data={q.data} />
+          <EmbedPreview assistant={assistant} origin={q.data.allowed_origins[0]} />
+        </>
       )}
     </section>
   )

@@ -259,6 +259,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/embed/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, 10 dakikalık oturumla;
+         *     yalnızca portalın adresinde çerçevelenir. Gömme kapalıyken de açılır.
+         */
+        post: operations["preview_assistants__assistant_id__embed_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/eval/candidates": {
         parameters: {
             query?: never;
@@ -2024,6 +2045,19 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["EmbedSourceOut"][];
         };
+        /**
+         * EmbedPreviewOut
+         * @description Portal önizlemesi: pencere adresi (kısa ömürlü belirteç içerir; yalnızca portalda çerçevelenir).
+         */
+        EmbedPreviewOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Frame Url */
+            frame_url: string;
+        };
         /** EmbedSessionIn */
         EmbedSessionIn: {
             /**
@@ -3690,6 +3724,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbedSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_assistants__assistant_id__embed_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedPreviewOut"];
                 };
             };
             /** @description Validation Error */

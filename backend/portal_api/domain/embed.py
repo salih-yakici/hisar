@@ -40,6 +40,7 @@ class EmbedSession:
     restricted: bool          # grup verildiyse: yalnızca bu grupların gördüğü bağlı koleksiyonlar
     origins: tuple[str, ...]
     expires_at: datetime
+    preview: bool = False     # portal önizlemesi: gömme kapalıyken de açılır, yalnızca portalın adresinde
 
 
 def clean_origin(raw: str) -> str:

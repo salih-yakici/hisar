@@ -201,6 +201,9 @@ Son adımda dış `<form>` yok (sohbetin formu iç içe girmez). Hızlı yol "Ku
 izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,
 API anahtarı ortam değişkeninden) ② sayfana pencereyi koy (SDK ya da iframe). Gömülü pencere portaldan
 bağımsız, kendi başına bir sayfa (vtron renkleri, açık/koyu, kaynak numaralı cevap).
+**Önizleme:** aynı bölümde, örnek bir müşteri sayfasının (adres çubuğunda ilk izinli adres) sağında gerçek pencere —
+açık / koyu tema, yenile; içinden soru sorulabilir. 10 dakikalık oturum, yalnızca portalda çerçevelenir; gömme
+kapalıyken de görülür. Portal CSP'si yalnızca kendi API kökünü `frame-src` ile çerçeveler (derlemede yazılır).
 
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.

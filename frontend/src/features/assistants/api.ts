@@ -108,6 +108,11 @@ export const embedQueryOptions = (assistantId: string) =>
     queryFn: ({ signal }) => api.get<EmbedSettings>(`/assistants/${encodeURIComponent(assistantId)}/embed`, { signal }),
   })
 
+/** Portalda pencere önizlemesi: 10 dakikalık oturum, yalnızca portalda çerçevelenir (gömme kapalıyken de). */
+export type EmbedPreview = components["schemas"]["EmbedPreviewOut"]
+export const createEmbedPreview = (id: string) =>
+  api.post<EmbedPreview>(`/assistants/${encodeURIComponent(id)}/embed/preview`)
+
 export const saveEmbed = ({ id, body }: { id: string; body: { enabled: boolean; allowed_origins: string[] } }) =>
   api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
 
