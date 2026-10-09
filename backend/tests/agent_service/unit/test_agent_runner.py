@@ -691,3 +691,17 @@ async def test_attachments_ground_answer_fit_budget_and_only_from_portal():
         CALLER, body(model="assistant:hesap", metadata={"attachments": attachments}))
     assert out.body["choices"][0]["message"]["content"] != "Uydurma"
     assert [m["role"] for m in model.calls[0][1]["messages"]] == ["system", "user"]
+
+
+async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
+    """Atlassian gibi büyük şemalı sunucu: araçların hepsi bağlama sığmıyorsa sığanlar verilir, istek düşmez."""
+    big = {"type": "object", "properties": {f"alan_{i}": {"type": "string", "description": "x" * 300}
+                                            for i in range(20)}}
+    specs = [McpToolSpec(f"hx_ik_sistemi-arac_{i}", "uzun", big) for i in range(12)]
+    model = ScriptedModel(answer("x"))
+    runner = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
+                         McpDir(), McpClient(specs=specs), model_context=lambda role: 16384)
+    out = await runner.handle(CALLER, body(model="assistant:ik"))
+    offered = len(model.calls[0][1]["tools"])
+    assert 0 < offered < 12
+    assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered

@@ -68,6 +68,7 @@ class McpTool:
     description: str
     read_only: bool           # yalnızca sunucu readOnlyHint: true dediyse
     destructive: bool = False  # sunucu destructiveHint: true dediyse (silme vb.) — hiç açılamaz
+    schema_tokens: int = 0     # tanımın (açıklama + girdi şeması) modele maliyeti, yaklaşık token
 
 
 def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:

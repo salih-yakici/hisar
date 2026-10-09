@@ -74,6 +74,7 @@ log = logging.getLogger("hisar.agent")
 _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
+MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 
 
 class ConcurrencyGate:
@@ -296,15 +297,20 @@ class AgentRunner:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
-        mcp = await self._mcp_bindings(caller, assistant, allow_write)
-        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
         result = AgentResult(answer="")
-        system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
 
         # Bağlam bütçesi (ADR-032): sistem + araç şemaları sabit; kalan bütçeye geçmiş (pencere) ve araç çıktıları
         output_cap = max_tokens or await self._limits.get(tenant, Limit.REQUEST_OUTPUT_TOKENS)
         budget = input_budget(self._model_context(assistant.model), output_cap,
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
+        # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
+        # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
+        mcp, result.mcp_tools_dropped = fit_tool_schemas(await self._mcp_bindings(caller, assistant, allow_write),
+                                                         int(budget * MCP_SCHEMA_SHARE))
+        if result.mcp_tools_dropped:
+            log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
+        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
+        system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -561,6 +567,18 @@ def _arguments(raw: object) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:
+    """Sunucunun bildirdiği sırayla, şemaları bütçeye sığan araçlar; (kalanlar, düşen sayısı)."""
+    kept: dict[str, McpBinding] = {}
+    used = 0
+    for name, b in mcp.items():
+        cost = estimate_tokens(json.dumps(b.schema, ensure_ascii=False) + b.description) + 20
+        if used + cost <= cap_tokens:
+            kept[name] = b
+            used += cost
+    return kept, len(mcp) - len(kept)
+
+
 def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
     if not mcp:
         return ""
@@ -599,7 +617,8 @@ def _completion(model: str, result: AgentResult) -> dict:
                       for s in result.steps],
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
-            "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens},
+            "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,
+                        **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {})},
             **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
             **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,
                                    "arguments": a.arguments, "expires_at": a.expires_at}}

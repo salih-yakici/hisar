@@ -61,6 +61,7 @@ class AgentResult:
     searched_collections: tuple[str, ...] = ()
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)
+    mcp_tools_dropped: int = 0               # bağlama sığmadığı için bu koşuda verilmeyen MCP aracı
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret

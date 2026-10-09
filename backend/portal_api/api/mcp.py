@@ -45,7 +45,8 @@ async def tools(connection_id: UUID, principal: Principal = Depends(current_prin
     enabled, writes = set(connection.enabled_tools), set(connection.write_tools)
     return McpToolsOut(connection=_out(connection), tools=[
         McpToolOut(name=t.name, title=t.title, description=t.description, read_only=t.read_only,
-                   destructive=t.destructive, enabled=t.name in enabled, write_enabled=t.name in writes)
+                   destructive=t.destructive, schema_tokens=t.schema_tokens, enabled=t.name in enabled,
+                   write_enabled=t.name in writes)
         for t in available])
 
 

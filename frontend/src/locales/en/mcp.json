@@ -58,5 +58,7 @@
   "Onaylı yazma araçları": "Approved write tools",
   "Asistan bu araçları kendiliğinden çalıştırmaz: önce sohbette ne yapacağını gösterir, kullanıcı onaylarsa çalıştırır. Yalnızca portal sohbetinde ve asistanda “Onaylı yazma” açıksa; API ve gömülü pencerede kapalı.": "The agent never runs these tools on its own: it first shows what it will do in the chat and runs it only if the user approves. Only in portal chat and when “Approved writes” is on for the agent; off in the API and the embedded window.",
   "{{description}} — silme gibi geri alınamaz işlem; açılamaz.": "{{description}} — irreversible action such as deletion; cannot be enabled.",
-  "Yazma · onaylı": "Write · approved"
+  "Yazma · onaylı": "Write · approved",
+  "Seçili araçların tanımı her soruda modele gider: yaklaşık {{tokens}} token. Çok araç açmak modelin bağlamını doldurur; sığmayan araçlar o soruda kullanılmaz. Yalnızca gerekenleri aç.": "The definitions of the selected tools go to the model with every question: about {{tokens}} tokens. Enabling many tools fills the model's context; tools that don't fit are skipped for that question. Enable only what you need.",
+  "~{{tokens}} token": "~{{tokens}} tokens"
 }

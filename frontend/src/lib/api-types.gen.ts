@@ -2692,6 +2692,11 @@ export interface components {
             name: string;
             /** Read Only */
             read_only: boolean;
+            /**
+             * Schema Tokens
+             * @default 0
+             */
+            schema_tokens: number;
             /** Title */
             title: string | null;
             /**

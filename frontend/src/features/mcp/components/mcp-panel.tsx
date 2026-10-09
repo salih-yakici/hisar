@@ -33,7 +33,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { errorMessage } from "@/lib/errors"
-import { formatDate } from "@/lib/format"
+import { formatDate, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import {
   useConnect,
@@ -497,6 +497,7 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
             items={readTools.map((tool) => ({
               name: tool.name,
               description: tool.description,
+              tokens: tool.schema_tokens,
               checked: selected.includes(tool.name),
               onChange: (on: boolean) => toggle(setSelected, tool.name, on),
             }))}
@@ -515,6 +516,7 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
               }
               items={writeTools.map((tool) => ({
                 name: tool.name,
+                tokens: tool.schema_tokens,
                 description: tool.destructive
                   ? t("{{description}} — silme gibi geri alınamaz işlem; açılamaz.", { description: tool.description })
                   : tool.description,
@@ -526,6 +528,20 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
             />
           )}
         </>
+      )}
+      {tools.data && tools.data.tools.length > 0 && (
+        <p className="text-[13px] text-muted-foreground" aria-live="polite">
+          {t(
+            "Seçili araçların tanımı her soruda modele gider: yaklaşık {{tokens}} token. Çok araç açmak modelin bağlamını doldurur; sığmayan araçlar o soruda kullanılmaz. Yalnızca gerekenleri aç.",
+            {
+              tokens: numberFormat().format(
+                tools.data.tools
+                  .filter((x) => selected.includes(x.name) || writes.includes(x.name))
+                  .reduce((n, x) => n + (x.schema_tokens ?? 0), 0)
+              ),
+            }
+          )}
+        </p>
       )}
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -549,9 +565,17 @@ function ToolGroup({
   title: string
   note?: ReactNode
   empty?: string
-  items: { name: string; description: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }[]
+  items: {
+    name: string
+    description: string
+    tokens?: number
+    checked: boolean
+    disabled?: boolean
+    onChange: (on: boolean) => void
+  }[]
   badge: ReactNode
 }) {
+  const { t } = useTranslation()
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{title}</legend>
@@ -581,6 +605,11 @@ function ToolGroup({
                       {tool.name}
                     </span>
                     {badge}
+                    {tool.tokens ? (
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        {t("~{{tokens}} token", { tokens: numberFormat().format(tool.tokens) })}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-xs break-words text-muted-foreground">{tool.description}</span>
                 </span>

@@ -5,6 +5,8 @@ Araç keşfi MCP protokol ucundan (`/<sunucu>/mcp`, JSON-RPC): REST listesi read
 """
 from __future__ import annotations
 
+import json
+
 import httpx
 
 from hisar_core.errors import AppError
@@ -69,7 +71,8 @@ class LiteLLMMcp:
             tools.append(McpTool(name=name.removeprefix(prefix), title=annotations.get("title") or t.get("title"),
                                  description=str(t.get("description") or "")[:500],
                                  read_only=annotations.get("readOnlyHint") is True,
-                                 destructive=annotations.get("destructiveHint") is True))
+                                 destructive=annotations.get("destructiveHint") is True,
+                                 schema_tokens=_tokens(t)))
         return tools
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
@@ -84,3 +87,9 @@ class LiteLLMMcp:
             return await self._client.request(method, f"{self._base}{path}", timeout=40, **kwargs)
         except httpx.HTTPError:
             raise AppError(*_UNREACHABLE) from None
+
+
+def _tokens(tool: dict) -> int:
+    """Asistanın her istekte modele gönderdiği araç tanımının yaklaşık boyutu (3 karakter ≈ 1 token)."""
+    text = json.dumps(tool.get("inputSchema") or {}, ensure_ascii=False) + str(tool.get("description") or "")
+    return len(text) // 3 + 20

@@ -650,6 +650,7 @@ class McpToolOut(BaseModel):
     description: str
     read_only: bool
     destructive: bool = False
+    schema_tokens: int = 0            # aracın tanımının modele maliyeti (yaklaşık token, her istekte)
     enabled: bool
     write_enabled: bool = False
 
