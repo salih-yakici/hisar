@@ -604,7 +604,13 @@ async def test_mcp_failures_carry_reason_not_content():
         model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1"}), answer("yok"))
         out = await mcp_runner(model, client=Failing(mode)).handle(CALLER, body(model="assistant:ik"))
         step = out.body["metadata"]["steps"][0]
-        assert (step["ok"], step["error"]) == (False, reason) and "401" not in str(step)
+        assert (step["ok"], step["error"]) == (False, reason) and "401" not in str(step)   # API: iç ayrıntı yok
+
+    # Portal sohbeti (kurumun kendi kullanıcısı): sistemin hata metni adımda görünür
+    model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1"}), answer("yok"))
+    out = await mcp_runner(model, client=Failing("error")).handle(replace(CALLER, purpose="portal-chat"),
+                                                                 body(model="assistant:ik"))
+    assert out.body["metadata"]["steps"][0]["message"] == "HTTP 401 iç ayrıntı"
 
 
 # --- bağlam bütçesi (ADR-032) ---------------------------------------------------------------------------

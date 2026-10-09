@@ -119,6 +119,7 @@ export type StreamEvent =
       arguments: Record<string, unknown>
       error?: string | null
       pending?: boolean
+      message?: string | null
     }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

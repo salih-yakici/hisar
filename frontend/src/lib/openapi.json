@@ -1194,6 +1194,17 @@
             ],
             "title": "Error"
           },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"

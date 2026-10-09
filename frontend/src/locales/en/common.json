@@ -124,5 +124,6 @@
   "kullanıcı vazgeçti": "user cancelled",
   "Onayını istedi: {{name}}": "Asked for approval: {{name}}",
   "Onayla": "Approve",
-  "Tamamını göster": "Show all"
+  "Tamamını göster": "Show all",
+  "Sistemin hatası: {{message}}": "System error: {{message}}"
 }

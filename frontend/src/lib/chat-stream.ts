@@ -9,7 +9,14 @@ export function streamChat(path: string, body: unknown, onProgress: (p: ChatProg
     else if (e.type === "step")
       onProgress({
         kind: "step",
-        step: { tool: e.tool, ok: e.ok, arguments: e.arguments, error: e.error ?? null, pending: e.pending ?? false },
+        step: {
+          tool: e.tool,
+          ok: e.ok,
+          arguments: e.arguments,
+          error: e.error ?? null,
+          pending: e.pending ?? false,
+          message: e.message ?? null,
+        },
       })
   })
 }

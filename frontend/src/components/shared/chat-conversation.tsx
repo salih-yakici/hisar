@@ -516,6 +516,7 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
           <li key={i} className="list-decimal break-words">
             {stepLabel(s)}
             {!s.ok && ` — ${failureLabel(s.error)}`}
+            {!s.ok && s.message && `: “${s.message}”`}
           </li>
         ))}
       </ol>
@@ -542,19 +543,25 @@ function failureLabel(error: string | null | undefined): string {
 /** Bağlı sisteme (MCP) ulaşılamadıysa adımlar kapalıyken de görünsün: cevap o sistem olmadan verildi. */
 function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
   const { t } = useTranslation()
-  const failed = new Map<string, string | null | undefined>()
+  const failed = new Map<string, { error: string | null | undefined; message: string | null | undefined }>()
   for (const s of steps) {
-    if (s.tool.startsWith("mcp:") && !s.ok && s.error !== "rejected") failed.set(s.tool.slice(4).split("/")[0], s.error)
+    if (s.tool.startsWith("mcp:") && !s.ok && s.error !== "rejected")
+      failed.set(s.tool.slice(4).split("/")[0], { error: s.error, message: s.message })
   }
   if (failed.size === 0) return null
   return (
     <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
-      {[...failed].map(([name, error]) => (
-        <li key={name}>
+      {[...failed].map(([name, { error, message }]) => (
+        <li key={name} className="break-words">
           {t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
             name,
             reason: failureLabel(error),
           })}
+          {message && (
+            <span className="mt-0.5 block font-mono text-xs text-muted-foreground" translate="no">
+              {t("Sistemin hatası: {{message}}", { message })}
+            </span>
+          )}
         </li>
       ))}
     </ul>

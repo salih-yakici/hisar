@@ -22,7 +22,7 @@ async def test_ask_mints_tenant_chat_key_with_groups_and_reuses_it(client, idp, 
     body = r.json()
     assert body["answer"] == "On dört gün [1]." and body["sources"][0]["filename"] == "izin.md"
     assert body["steps"] == [{"tool": "search_documents", "arguments": {"query": "yıllık izin"}, "ok": True,
-                             "error": None, "pending": False}]
+                             "error": None, "pending": False, "message": None}]
     call = assistants.calls[0]
     assert call["assistant"] == "assistant:dokuman-asistani" and [str(c) for c in call["collection_ids"]] == [col["id"]]
     assert call["groups"] == ("yonetim", "ik")                               # aramadaki gruplarla aynı kural

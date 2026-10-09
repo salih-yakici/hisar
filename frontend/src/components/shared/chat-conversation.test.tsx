@@ -115,3 +115,31 @@ describe("ChatConversation (ADR-040 onaylı yazma)", () => {
     expect(screen.queryByRole("button", { name: "Onayla" })).not.toBeInTheDocument()
   })
 })
+
+describe("ChatConversation (bağlı sistem hatası)", () => {
+  it("sistemin döndürdüğü hata metni cevabın altında görünür", () => {
+    const turns: ChatTurn[] = [
+      { role: "user", content: "SCRUM açık kayıtlar?" },
+      {
+        role: "assistant",
+        content: "Jira hata döndü.",
+        result: {
+          answer: "Jira hata döndü.",
+          sources: [],
+          steps: [
+            {
+              tool: "mcp:Atlassian Cloud/searchJiraIssuesUsingJql",
+              arguments: {},
+              ok: false,
+              error: "tool_error",
+              message: "Cloud id isn't explicitly granted by the user.",
+            },
+          ],
+        },
+      },
+    ]
+    render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
+    expect(screen.getByText(/Atlassian Cloud: sistem hata döndü/)).toBeInTheDocument()
+    expect(screen.getByText("Sistemin hatası: Cloud id isn't explicitly granted by the user.")).toBeInTheDocument()
+  })
+})

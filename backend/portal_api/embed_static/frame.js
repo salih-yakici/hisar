@@ -63,6 +63,7 @@
         if (!r.ok) {
           var e = new Error((data.error && data.error.code) || "error")
           e.code = (data.error && data.error.code) || "error"
+          e.detail = data.error && data.error.message
           throw e
         }
         return data
@@ -83,6 +84,7 @@
         return r.json().catch(function () { return {} }).then(function (data) {
           var e = new Error((data.error && data.error.code) || "error")
           e.code = (data.error && data.error.code) || "error"
+          e.detail = data.error && data.error.message
           throw e
         })
       }
@@ -101,6 +103,7 @@
             if (event.type === "error") {
               var e = new Error(event.code)
               e.code = event.code
+              e.detail = event.message
               throw e
             }
             if (event.type === "done") done = event
@@ -203,7 +206,8 @@
         return
       }
       turns.pop()
-      bubble("err", MESSAGES[e.code] || T.generic)
+      // Bilinen kod → pencerenin kendi metni; yoksa sunucunun açıklaması (ör. bağlam sınırı); o da yoksa genel
+      bubble("err", MESSAGES[e.code] || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
     }).then(function () {
       if (pendingRetry) return
       send.disabled = false

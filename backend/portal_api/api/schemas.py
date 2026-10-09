@@ -242,6 +242,7 @@ class ChatStepOut(BaseModel):
     ok: bool
     error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
     pending: bool = False             # yazma önerildi, kullanıcı onayı bekliyor (ADR-040)
+    message: str | None = None        # bağlı sistemin hata metni (kısa)
 
 
 class ChatPendingActionOut(BaseModel):

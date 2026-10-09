@@ -1857,6 +1857,8 @@ export interface components {
             };
             /** Error */
             error?: string | null;
+            /** Message */
+            message?: string | null;
             /** Ok */
             ok: boolean;
             /**

@@ -1473,3 +1473,7 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
 - **Araç şemaları bağlam bütçesine sığdırılır:** bağlı sistem araç şemalarına girdi bütçesinin en çok yarısı;
   sığmayan araç o koşuda verilmez (`metadata.context.mcp_tools_dropped`). Araçlar penceresi her aracın yaklaşık
   token boyutunu ve seçilenlerin toplamını gösterir (Atlassian'ın 20 aracı ~20 bin token; yerel model 16K).
+- **Bağlı sistemin hata metni gösterilir** (yalnızca portal sohbetinde): araç hata dönerse adımda kısa hata metni
+  (`message`, ≤ 300) ve sohbette "Sistemin hatası: …". Gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya
+  gitmez, ADR-031); loglanmaz, koşu özetine yazılmaz. Model hata alınca tahmin yürütmez, hatayı söyler. Gömülü
+  pencere bilmediği hata kodunda genel metin yerine sunucunun açıklamasını gösterir.

@@ -27,6 +27,9 @@ class Step:
     ok: bool
     error: str | None = None      # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
     pending: bool = False         # yazma aracı: çalışmadı, kullanıcı onayı bekliyor (ADR-040)
+    # Bağlı sistemin döndürdüğü hata metni (kısa): yalnızca portal sohbetinde (kurumun kendi kullanıcısı);
+    # gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya gitmez, ADR-031). Loglanmaz, koşu özetine yazılmaz
+    message: str | None = None
 
 
 @dataclass(frozen=True)

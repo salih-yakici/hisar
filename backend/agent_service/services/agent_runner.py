@@ -385,6 +385,7 @@ class AgentRunner:
                 args = _arguments(call.get("function", {}).get("arguments"))
                 step = toolbox.step_name(name)
                 error: str | None = None
+                message: str | None = None
                 binding = toolbox.binding(name)
                 if binding is not None and binding.write:
                     output = await propose(binding, args)
@@ -396,15 +397,17 @@ class AgentRunner:
                 except ToolError as exc:
                     output, ok = f"Araç başarısız: {exc}", False
                     error = "tool_error" if step.startswith("mcp:") else "failed"
+                    message = _short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
                 except TimeoutError:
                     output, ok, error = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "timeout"
                 except AppError as exc:                    # alt servis (rag, MCP geçidi) hatası: döngü sürer
                     output, ok = f"Araç başarısız: {exc.message}", False
                     error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
-                result.steps.append(Step(step, _public_args(args), ok, error))
+                    message = _short(exc.message) if caller.is_portal_chat else None
+                result.steps.append(Step(step, _public_args(args), ok, error, message=message))
                 if sink is not None:
                     await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args),
-                                **({"error": error} if error else {})})
+                                **({"error": error} if error else {}), **({"message": message} if message else {})})
                 # Araç adı ve sonucu loglanır, içerik ve girdi loglanmaz (kural 4)
                 log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
                 replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
@@ -477,6 +480,7 @@ class AgentRunner:
         name = found[0] if found else re.sub(r"[^A-Za-z0-9_-]", "_", f"{pending.connection_slug}__{pending.tool}")[:64]
         step = found[1].step if found else f"mcp:{pending.connection_slug}/{pending.tool}"
         error: str | None = None
+        message: str | None = None
         if not approve:
             output, ok, status, error = ("Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt.",
                                          False, "rejected", "rejected")
@@ -489,6 +493,7 @@ class AgentRunner:
                 ok, status = True, "approved"
             except ToolError as exc:
                 output, ok, status, error = f"Araç başarısız: {exc}", False, "failed", "tool_error"
+                message = _short(str(exc))
             except TimeoutError:
                 output, ok, status, error = (f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "failed",
                                              "timeout")
@@ -498,9 +503,10 @@ class AgentRunner:
             if not ok:
                 await self._pending.failed(caller.tenant_id, action_id)
         result.decision = ActionDecision(action_id, status)
-        result.steps.append(Step(step, {}, ok, error))
+        result.steps.append(Step(step, {}, ok, error, message=message))
         if sink is not None:
-            await sink({"type": "step", "tool": step, "ok": ok, "arguments": {}, **({"error": error} if error else {})})
+            await sink({"type": "step", "tool": step, "ok": ok, "arguments": {}, **({"error": error} if error else {}),
+                        **({"message": message} if message else {})})
         log.info("agent.tool", extra={"tool": "mcp", "ok": ok, "decision": status})
         call_id = f"action-{action_id.hex[:12]}"
         return [*messages,
@@ -596,6 +602,8 @@ def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
         text += "".join(f"\n{name} bağlantı bilgisi: {context}" for name, context in contexts)
         text += ("\nAraçların istediği site adresi, bulut kimliği (cloudId), proje anahtarı gibi değerleri bu "
                  "bağlantı bilgisinden al; kullanıcı başka bir değer söylemedikçe ona sorma.")
+    text += ("\nBir araç hata dönerse tahmin yürütme ya da genel bilgi verme: işlemin yapılamadığını ve sistemin "
+             "döndürdüğü hatayı kısaca kullanıcıya söyle.")
     writes = [b.tool for b in mcp.values() if b.write]
     if writes:
         text += (f"\nYazma araçları ({', '.join(writes)}) yalnızca kullanıcı açıkça bir değişiklik isterse çağrılır. "
@@ -624,7 +632,7 @@ def _completion(model: str, result: AgentResult) -> dict:
             "sources": [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                          "heading_path": list(s.heading_path), "page_from": s.page_from} for s in result.sources],
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
-                       **({"pending": True} if s.pending else {})}
+                       **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {})}
                       for s in result.steps],
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
@@ -682,3 +690,8 @@ def _channel(caller: CallerKey, body: dict) -> str:
     else:
         channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else "api"
     return channel if channel in CHANNELS else "api"
+
+
+def _short(text: str) -> str:
+    """Kullanıcıya gösterilecek kısa hata metni (tek satır, ≤ 300 karakter)."""
+    return " ".join(text.split())[:300]

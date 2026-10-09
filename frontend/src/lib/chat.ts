@@ -18,6 +18,8 @@ export interface ChatStepRef {
   error?: string | null
   /** Yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040) */
   pending?: boolean
+  /** Bağlı sistemin hata metni (yalnızca portal sohbetinde) */
+  message?: string | null
 }
 
 /** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */
