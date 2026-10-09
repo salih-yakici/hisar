@@ -37,3 +37,7 @@ body { background: var(--bg); color: var(--fg); font: 14px/1.55 "Open Sans", sys
 .composer button:disabled { opacity: .5; cursor: default; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) { .msg { animation: in .16s ease-out; } @keyframes in { from { opacity: 0; transform: translateY(4px); } } }
+
+/* Asistan avatarı (ADR-039): hazır avatar ya da kurumun görseli; varsa "H" işaretinin yerini alır */
+.avatar { width: 32px; height: 32px; flex: none; border-radius: 9px; object-fit: cover; }
+.avatar[hidden], .logo[hidden] { display: none; }

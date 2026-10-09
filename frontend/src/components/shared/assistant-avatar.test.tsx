@@ -9,13 +9,19 @@ describe("asistan avatarı (ADR-039)", () => {
     expect(new Set(PRESET_AVATARS).size).toBe(40)
     expect(defaultAvatar("ik-asistani")).toBe(defaultAvatar("ik-asistani"))
     expect(defaultAvatar("genel-asistan")).toBe("kivilcim-lacivert")
+    // Sunucu (gömülü pencere) aynı değerleri seçer: tests/portal_api/api/test_avatars_api.py
+    expect(["ik-politika-asistani", "sözleşme-ğüş", "hukuk"].map(defaultAvatar)).toEqual([
+      "kivilcim-mor",
+      "atom-turkuaz",
+      "atom-grafit",
+    ])
   })
 
-  it("her zaman YZ işareti ve 'yapay zekâ asistanı' adı; yüklenen görsel sürümlü adresle", () => {
+  it("erişilebilir ad 'yapay zekâ asistanı'; yüklenen görsel sürümlü adresle", () => {
     const { container, rerender } = render(<AssistantAvatar avatar="preset:beyin-mor" seed="x" name="İK" />)
-    expect(screen.getByRole("img", { name: "İK (yapay zekâ asistanı)" })).toHaveTextContent("YZ")
+    expect(screen.getByRole("img", { name: "İK (yapay zekâ asistanı)" })).toBeInTheDocument()
     rerender(<AssistantAvatar avatar="upload:abc123" seed="x" name="İK" assistantId="a1" />)
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/api/assistants/a1/avatar.webp?v=abc123")
-    expect(screen.getByRole("img", { name: "İK (yapay zekâ asistanı)" })).toHaveTextContent("YZ")
+    expect(screen.getByRole("img", { name: "İK (yapay zekâ asistanı)" })).not.toHaveTextContent("YZ")
   })
 })

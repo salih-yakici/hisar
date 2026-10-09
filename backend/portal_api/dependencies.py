@@ -8,6 +8,7 @@ from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.avatar_image import normalize_avatar
+from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
@@ -326,7 +327,7 @@ def get_embed_service(
     return EmbedService(scope, keys, assistants, key_store, sessions, limiter, max_ttl_s=s.embed_session_max_ttl_s,
                         messages_per_minute=s.embed_messages_per_minute,
                         sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url,
-                        streaming=s.chat_streaming)
+                        streaming=s.chat_streaming, render_avatar=preset_svg)
 
 
 def get_mcp_gateway(request: Request) -> McpGateway:

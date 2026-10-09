@@ -83,3 +83,35 @@ async def test_upload_standards(client, idp, world):
     assert await code("uzun.png", _image((600, 300))) == (422, "avatar_invalid")
     assert await code("dev.png", b"x" * (1024 * 1024 + 70_000)) == (413, "avatar_too_large")
     assert (await code("ok.webp", _image((512, 512), "WEBP")))[0] == 200
+
+
+def test_default_preset_matches_frontend_hash():
+    """Avatar seçilmemiş asistan: ön yüz (`defaultAvatar`) ve sunucu (gömülü pencere) aynı hazır avatarı seçer."""
+    from portal_api.domain.avatar import default_preset
+
+    assert [default_preset(s) for s in ("ik-politika-asistani", "sözleşme-ğüş", "hukuk", "genel-asistan")] == [
+        "kivilcim-mor", "atom-turkuaz", "atom-grafit", "kivilcim-lacivert"]
+
+
+async def test_embed_window_gets_avatar(client, idp, world, gateway):
+    """Gömülü pencere (ADR-039): hazır avatar sunucuda SVG olarak, yüklenen görsel WebP olarak data URL ile."""
+    import base64
+
+    from .test_embed_api import _ready, _session
+
+    _, a, key = await _ready(client, idp, world, gateway)
+
+    async def avatar():
+        token = (await _session(client, key, a["slug"])).json()["token"]
+        info = (await client.get("/embed/v1/session", headers={"Authorization": f"Bearer {token}"})).json()
+        return info["avatar"]
+
+    svg = await avatar()                                                           # varsayılan: addan türetilen
+    assert svg.startswith("data:image/svg+xml;base64,")
+    markup = base64.b64decode(svg.split(",", 1)[1]).decode()
+    assert markup.startswith("<svg") and "<script" not in markup
+    await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "atom-mor"}, headers=CSRF)
+    assert "#a855f7" in base64.b64decode((await avatar()).split(",", 1)[1]).decode()     # mor ton
+    await client.post(f"/assistants/{a['id']}/avatar/upload", files={"file": ("a.png", _image((300, 300)))},
+                      headers=CSRF)
+    assert (await avatar()).startswith("data:image/webp;base64,")

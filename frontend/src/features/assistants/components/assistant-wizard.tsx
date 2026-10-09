@@ -22,7 +22,6 @@ import type { ChatProgress } from "@/lib/chat"
 import { ChatConversation } from "@/components/shared/chat-conversation"
 import { CodeBlock } from "@/components/shared/code-block"
 import { FormField } from "@/components/shared/form-field"
-import { GeneratedArt } from "@/components/shared/generated-art"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Stepper } from "@/components/shared/stepper"
@@ -428,7 +427,7 @@ function StepBasics({
                   )}
                 >
                   <span className="h-14">
-                    <GeneratedArt seed={`sablon-${tpl.slug}`} />
+                    <AssistantArt seed={`sablon-${tpl.slug}`} />
                   </span>
                   <span className="flex flex-col gap-0.5 p-3">
                     <span className="flex items-center gap-1.5 text-sm font-medium">

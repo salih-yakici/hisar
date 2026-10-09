@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ProgressMeter } from "@/components/shared/progress-meter"
+import { AssistantArt } from "@/components/shared/assistant-art"
 import { GlassBadge, VisualCard } from "@/components/shared/visual-card"
 import { Link } from "@tanstack/react-router"
 
@@ -63,6 +64,7 @@ export function CatalogGrid({ canManage }: { canManage: boolean }) {
               <VisualCard
                 className="flex-1"
                 seed={`sablon-${tpl.slug}`}
+                art={<AssistantArt seed={`sablon-${tpl.slug}`} />}
                 badge={
                   tpl.verified ? (
                     <GlassBadge tone="success">

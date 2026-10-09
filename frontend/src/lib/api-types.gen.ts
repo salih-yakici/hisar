@@ -2045,6 +2045,8 @@ export interface components {
             allowed_origins: string[];
             /** Assistant Name */
             assistant_name: string;
+            /** Avatar */
+            avatar?: string | null;
             /**
              * Expires At
              * Format: date-time

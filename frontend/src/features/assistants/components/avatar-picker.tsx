@@ -15,7 +15,7 @@ const TYPES = ["image/png", "image/jpeg", "image/webp"]
 
 /** Yükleme standartları (ADR-039) — sunucu da aynı kuralla denetler. */
 export const AVATAR_RULES = k(
-  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır ve köşesine her zaman “YZ” işareti eklenir."
+  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır."
 )
 
 /** Seçilen dosyayı sunucuya göndermeden denetler (hızlı geri bildirim); kabul edilirse null. */
@@ -102,9 +102,6 @@ export function AvatarPicker({
         {preview ? (
           <span className="relative inline-flex size-20 shrink-0">
             <img src={preview} alt="" className="size-full rounded-full object-cover ring-1 ring-border" />
-            <span className="absolute -right-1 -bottom-1 rounded-full bg-background px-1.5 text-[10px] font-semibold text-primary ring-1 ring-border">
-              {t("YZ")}
-            </span>
           </span>
         ) : (
           <AssistantAvatar avatar={value} seed={seed} name={name || t("Asistan")} assistantId={assistantId} size="xl" />

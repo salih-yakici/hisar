@@ -30,3 +30,21 @@ def clean_preset(value: str) -> str:
     if not _PRESET.match(f"preset:{name}") or name not in PRESETS:
         raise AppError("avatar_invalid", 422, "Hazır avatar bulunamadı")
     return f"preset:{name}"
+
+
+BUILTIN = {"genel-asistan": "kivilcim-lacivert", "dokuman-asistani": "tarama-turkuaz"}
+PRESET_ORDER = tuple(f"{i}-{t}" for i in ICONS for t in TONES)
+
+
+def _fnv1a(text: str) -> int:
+    """Ön yüzdeki `hashSeed` ile aynı (JS `Math.imul` 32 bit, UTF-16 kod birimleri)."""
+    h = 2166136261
+    for unit in text.encode("utf-16-le").hex(" ", 2).split():
+        code = int(unit[2:] + unit[:2], 16)
+        h = ((h ^ code) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def default_preset(seed: str) -> str:
+    """Avatar seçilmemiş asistanın addan türetilen hazır avatarı — ön yüzdeki `defaultAvatar` ile aynı."""
+    return BUILTIN.get(seed) or PRESET_ORDER[_fnv1a(seed) % len(PRESET_ORDER)]

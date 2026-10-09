@@ -49,8 +49,9 @@ Analitiğe boğulmaz; "bugün ne var, nereye gideyim".
 
 ### Asistan avatarı (ADR-039)
 Asistan formu › Temel: 40 hazır YZ avatarı (ok tuşlarıyla gezilen radyo ızgarası), "Kendi görselini yükle"
-(kurallar yazılı; tarayıcı yüklemeden önce denetler, sunucu yeniden kodlar), "Varsayılana dön". Her avatarın
-köşesinde "YZ" rozeti — kaldırılamaz. Asistan kartı: ağ deseni + avatar; koleksiyon kartı manzarada kalır.
+(kurallar yazılı; tarayıcı yüklemeden önce denetler, sunucu yeniden kodlar), "Varsayılana dön". Erişilebilir
+ad "<ad> (yapay zekâ asistanı)". Asistan ve şablon kartları: ağ deseni (+ avatar); koleksiyon kartı manzarada
+kalır. Gömülü pencerenin başlığında da asistanın avatarı.
 
 ### Analitik
 `/analitik?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.

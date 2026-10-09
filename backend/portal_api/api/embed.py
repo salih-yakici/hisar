@@ -107,7 +107,7 @@ async def session_info(authorization: str | None = Header(default=None),
                        svc: EmbedService = Depends(get_embed_service)):
     s = await svc.session(_bearer(authorization))
     return EmbedSessionInfoOut(assistant_name=s.assistant_name, expires_at=s.expires_at,
-                               allowed_origins=list(s.origins))
+                               allowed_origins=list(s.origins), avatar=await svc.avatar(s))
 
 
 @router.post("/embed/v1/chat", response_model=EmbedChatOut)

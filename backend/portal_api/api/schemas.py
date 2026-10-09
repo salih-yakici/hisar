@@ -559,6 +559,7 @@ class EmbedSessionInfoOut(BaseModel):
     assistant_name: str
     expires_at: datetime
     allowed_origins: list[str]
+    avatar: str | None = None      # data URL: yüklenmiş WebP ya da hazır avatar SVG (ADR-039)
 
 
 class EmbedSourceOut(BaseModel):

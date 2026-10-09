@@ -1797,6 +1797,17 @@
             "title": "Assistant Name",
             "type": "string"
           },
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",

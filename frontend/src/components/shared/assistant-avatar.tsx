@@ -20,8 +20,7 @@ import { API_BASE } from "@/lib/auth-urls"
 
 /**
  * Asistan avatarı (ADR-039): 40 hazır YZ avatarı (ikon × ton; biçim tona bağlı) ya da kurumun yüklediği görsel.
- * Her avatarın köşesinde **her zaman** "YZ" rozeti — kullanıcı bir yapay zekâ asistanıyla konuştuğunu bilir;
- * yüklenen görselde de kaldırılamaz. Liste backend'deki `portal_api/domain/avatar.py` ile aynı (test denetler).
+ * Erişilebilir ad her zaman "<ad> (yapay zekâ asistanı)"; hazır avatarların hepsi YZ ikonu taşır. Liste backend'deki `portal_api/domain/avatar.py` ile aynı (test denetler).
  */
 const ICONS: Record<string, LucideIcon> = {
   bot: BotIcon,
@@ -53,10 +52,10 @@ export function defaultAvatar(seed: string): string {
 }
 
 const SIZES = {
-  sm: { box: "size-7", icon: "size-4", badge: "h-3 px-0.5 text-[7px]" },
-  md: { box: "size-9", icon: "size-5", badge: "h-3.5 px-1 text-[8px]" },
-  lg: { box: "size-14", icon: "size-7", badge: "h-4 px-1 text-[9px]" },
-  xl: { box: "size-20", icon: "size-10", badge: "h-5 px-1.5 text-[10px]" },
+  sm: { box: "size-7", icon: "size-4" },
+  md: { box: "size-9", icon: "size-5" },
+  lg: { box: "size-14", icon: "size-7" },
+  xl: { box: "size-20", icon: "size-10" },
 } as const
 
 export function AssistantAvatar({
@@ -104,15 +103,6 @@ export function AssistantAvatar({
           <Icon className={cn(s.icon, "drop-shadow-sm")} strokeWidth={1.75} />
         </span>
       )}
-      <span
-        aria-hidden
-        className={cn(
-          "absolute -right-1 -bottom-1 flex items-center rounded-full bg-background font-semibold tracking-wide text-primary ring-1 ring-border",
-          s.badge
-        )}
-      >
-        {t("YZ")}
-      </span>
     </span>
   )
 }

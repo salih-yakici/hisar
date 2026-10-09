@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import base64
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import INTERNAL_PURPOSES
+from portal_api.domain.avatar import default_preset
 from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
 from portal_api.domain.embed import (
     EmbedSession,
@@ -40,7 +42,9 @@ class EmbedService:
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, sessions: EmbedSessionStore, limiter: RateLimiter, *,
                  max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str,
-                 streaming: bool = True) -> None:
+                 streaming: bool = True, render_avatar: Callable[[str], str] | None = None) -> None:
+        """`render_avatar`: hazır avatar adı → SVG (ADR-039; pencere ön yüzün çizicisini taşımaz)."""
+        self._render_avatar = render_avatar
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self.public_url, self.max_ttl_s = public_url.rstrip("/"), max_ttl_s
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -103,6 +107,22 @@ class EmbedService:
         if session is None or session.expires_at <= datetime.now(UTC):
             raise AppError(*_INVALID_SESSION)
         return session
+
+    async def avatar(self, session: EmbedSession) -> str | None:
+        """Pencere başlığındaki avatar (ADR-039): data URL — yüklenmiş WebP ya da hazır avatarın SVG'si."""
+        async with self._scope(session.tenant_id) as uow:
+            assistant = await uow.assistants.get(session.assistant_id)
+            if assistant is None:
+                return None
+            if (assistant.avatar or "").startswith("upload:"):
+                found = await uow.assistants.avatar_image(assistant.id)
+                if found:
+                    return "data:image/webp;base64," + base64.b64encode(found[0]).decode()
+        if self._render_avatar is None:
+            return None
+        preset = assistant.avatar[7:] if (assistant.avatar or "").startswith("preset:") \
+            else default_preset(assistant.slug)
+        return "data:image/svg+xml;base64," + base64.b64encode(self._render_avatar(preset).encode()).decode()
 
     async def chat(self, token: str, messages: list[ChatMessage]) -> ChatAnswer:
         session, team, slug, messages, _stream = await self._prepare(token, messages)

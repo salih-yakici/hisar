@@ -227,7 +227,6 @@
   "Memnuniyet %": "Satisfaction %",
   "Kalite skoru %": "Quality score %",
   "Avatar güncellendi.": "Avatar updated.",
-  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır ve köşesine her zaman “YZ” işareti eklenir.": "PNG, JPEG or WebP · up to 1 MB · at least 256×256 pixels · roughly square. The image is cropped square and an “AI” mark is always added to its corner.",
   "Yalnızca PNG, JPEG ya da WebP görsel yüklenebilir.": "Only PNG, JPEG or WebP images can be uploaded.",
   "Görsel en fazla 1 MB olabilir.": "The image can be at most 1 MB.",
   "Görsel okunamadı.": "The image could not be read.",
@@ -237,5 +236,6 @@
   "Sohbette asistanın cevaplarında ve kartında görünür. Hazır bir avatar seç ya da kendi görselini yükle.": "Shown next to the assistant's answers in chat and on its card. Pick a ready-made avatar or upload your own image.",
   "Kendi görselini yükle": "Upload your own image",
   "Hazır avatarlar": "Ready-made avatars",
-  "Hazır avatar {{n}}": "Ready-made avatar {{n}}"
+  "Hazır avatar {{n}}": "Ready-made avatar {{n}}",
+  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır.": "PNG, JPEG or WebP · up to 1 MB · at least 256×256 pixels · roughly square. The image is cropped square."
 }

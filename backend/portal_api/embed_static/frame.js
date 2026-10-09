@@ -245,6 +245,13 @@
   api("/embed/v1/session").then(function (s) {
     origins = s.allowed_origins || []
     document.getElementById("title").textContent = s.assistant_name
+    // Asistan avatarı (ADR-039): yalnızca sunucunun ürettiği data URL (WebP ya da SVG) kabul edilir
+    if (s.avatar && /^data:image\/(webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(s.avatar)) {
+      var avatar = document.getElementById("avatar")
+      avatar.src = s.avatar
+      avatar.hidden = false
+      document.querySelector(".logo").hidden = true
+    }
   }).catch(function () {
     send.disabled = true
     input.disabled = true

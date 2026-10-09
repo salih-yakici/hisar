@@ -1413,9 +1413,13 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
    - `assistant_avatars`'ta saklanır (≤ 64 KB, RLS, asistanla CASCADE). Kurumun herkesi görür, owner/admin
      değiştirir.
    - Görsel `GET /assistants/{id}/avatar.webp` ile ETag'li sunulur.
-3. **"YZ" işareti zorunlu:** arayüz her avatarın köşesine, yüklenen görsel dahil, "YZ" rozetini koyar;
-   erişilebilir ad "<ad> (yapay zekâ asistanı)". Kaldırılamaz.
+3. **Yapay zekâ olduğu:** hazır avatarların hepsi YZ ikonu taşır; erişilebilir ad her zaman "<ad> (yapay zekâ
+   asistanı)". Avatar köşesindeki görünür "YZ" rozeti kullanıcı isteğiyle kaldırıldı (2026-10-09).
 4. Asistan kartı görseli düğüm / ağ deseni (`AssistantArt`); koleksiyonlar manzarada kalır.
-5. Avatar şuralarda görünür: sohbet cevap başlığı, Sohbet seçicisi, Playground, asistan formu, Analitik.
-
-**Sınır.** Gömülü pencerede avatar bu sürümde yok (statik pencere hazır avatar çizicisini taşımıyor); sonraki iş.
+5. Avatar şuralarda görünür: sohbet cevap başlığı, Sohbet seçicisi, Playground, asistan formu, Analitik ve
+   **gömülü pencere**.
+6. **Gömülü pencere** ön yüzün çizicisini taşımaz: sunucu oturum bilgisinde avatarı data URL olarak verir.
+   - Hazır avatar sunucuda SVG çizilir (lucide ikonları, ISC).
+   - Yüklenen görsel WebP olarak gider.
+   - Pencere yalnızca bu iki biçimi kabul eder.
+   - Varsayılan avatar seçimi ön yüzle aynı karma (test iki tarafı da denetler).
