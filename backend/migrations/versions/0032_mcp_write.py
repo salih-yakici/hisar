@@ -6,7 +6,8 @@ Revises: 0031
 mcp_connections.write_tools: kurumun "onaylı yazma" için açtığı araçlar (salt okunur olmayan, yıkıcı olmayan).
   Asistan bunları yalnızca portal sohbetinde, kullanıcı onayından sonra çalıştırır.
 mcp_pending_actions: onay bekleyen yazma işlemi. Argümanlar yalnızca karar verilene kadar tutulur (sonra NULL);
-  durum ve zaman denetim için kalır; hisar_ro okuyamaz. Bağlantı silinirse satır kalır ama çalıştırılamaz (bağlantı yeniden aranır).
+  durum ve zaman denetim için kalır; hisar_ro okuyamaz. Bağlantı silinirse satır kalır ama çalıştırılamaz
+  (bağlantı yeniden aranır).
 conversation_messages.action: cevabın onay kartı (öneri) ya da uyguladığı karar.
 """
 from alembic import op
