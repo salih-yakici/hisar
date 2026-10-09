@@ -74,11 +74,11 @@ class ChatService:
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                             draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False,
-                            attachments: list[dict] | None = None) -> ChatAnswer:
+                            attachments: list[dict] | None = None, action: dict | None = None) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
         değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031)."""
-        call = _attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments)
+        call = _act(_attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments), action)
         if evaluation:
             call.metadata["hisar_channel"] = "eval"
         return await self._send(call)
@@ -119,8 +119,10 @@ class ChatService:
 
     async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                                draft: tuple[Definition, list[UUID]] | None = None,
-                               attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
-        return await self._open(_attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments))
+                               attachments: list[dict] | None = None,
+                               action: dict | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(_act(_attach(await self._assistant_call(actor, assistant_id, messages, draft),
+                                             attachments), action))
 
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
@@ -249,7 +251,7 @@ class ChatService:
         if cached:
             return cached
         key_id, secret = await self._keys.create_chat_key(call.team, actor.tenant_id, call.slug, call.groups,
-                                                          CHAT_KEY_TTL_S)
+                                                          CHAT_KEY_TTL_S, user=actor.subject)
         previous = await self._store.put(actor.tenant_id, actor.subject, call.groups, key_id, secret, CHAT_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
@@ -296,3 +298,10 @@ def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[
 async def _approved_mcp(uow) -> frozenset[str]:
     """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
     return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")
+
+
+def _act(call: _Call, action: dict | None) -> _Call:
+    """Onay kartındaki karar (ADR-040) agent-service'e; yalnızca portal sohbet anahtarından okunur."""
+    if action:
+        call.metadata["hisar_action"] = action
+    return call

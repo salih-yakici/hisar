@@ -103,3 +103,40 @@ async def test_delete_one_and_all_with_audit_but_no_content(client, idp, world):
     assert (await client.get("/conversations")).json() == []                # süzgeçsiz: bütün konuşmalar (ADR-037)
     assert (await client.get("/conversations", params={"kind": "general",
                                                         "assistant_id": str(uuid4())})).status_code == 422
+
+
+async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client, idp, world, assistants):
+    """ADR-040: onay kartı konuşmada saklanır (yeniden açınca görünür); karar agent-service'e metadata ile gider,
+    yalnızca kayıtlı konuşmada ve asistan sohbetinde kabul edilir."""
+    from datetime import UTC, datetime, timedelta
+
+    from portal_api.domain.chat import ActionResult, ChatAnswer, ChatStep, PendingActionInfo
+
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    path = f"/assistants/{a['id']}/chat"
+    action_id = uuid4()
+    card = PendingActionInfo(action_id, "Atlassian Cloud", "createJiraIssue", {"summary": "Hisar deneme"},
+                             datetime.now(UTC) + timedelta(minutes=15))
+    assistants.next_answers = [
+        ChatAnswer("Onayını bekliyorum.", (), (ChatStep("mcp:Atlassian Cloud/createJiraIssue", {}, True, None, True),),
+                   pending_action=card),
+        ChatAnswer("SCRUM-12 oluşturuldu.", (), (ChatStep("mcp:Atlassian Cloud/createJiraIssue", {}, True),),
+                   action=ActionResult(action_id, "approved"))]
+    first = await _ask(client, path, "SCRUM'a kayıt aç")
+    assert first["pending_action"]["tool"] == "createJiraIssue" and first["steps"][0]["pending"] is True
+    cid = first["conversation_id"]
+
+    r = await client.post(path, json={"message": "Onaylıyorum", "action": {"id": str(action_id), "decision": "approve"}},
+                          headers=CSRF)
+    assert r.status_code == 422                                                  # kayıtlı konuşma şart
+    r = await client.post(path, json={"message": "Onaylıyorum", "conversation_id": cid,
+                                      "action": {"id": str(action_id), "decision": "approve"}}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["action"] == {"id": str(action_id), "status": "approved"}
+    assert assistants.calls[-1]["metadata"]["hisar_action"] == {"id": str(action_id), "decision": "approve"}
+
+    detail = (await client.get(f"/conversations/{cid}")).json()
+    replies = [m for m in detail["messages"] if m["role"] == "assistant"]
+    assert replies[0]["pending_action"]["arguments"] == {"summary": "Hisar deneme"}
+    assert replies[1]["action"]["status"] == "approved" and replies[1]["pending_action"] is None

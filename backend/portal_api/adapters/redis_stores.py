@@ -115,7 +115,8 @@ class RedisChatKeyStore:
 
     @staticmethod
     def _keys(tenant_id, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
-        base = f"chatkey:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
+        # v2: anahtar metadata'sında kullanıcı kimliği var (ADR-040); eski önbellekteki anahtarlar kullanılmaz
+        base = f"chatkey:v2:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
         return base, f"{base}:id"
 
     async def get(self, tenant_id, subject: str, groups: tuple[str, ...]) -> str | None:

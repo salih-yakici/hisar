@@ -16,7 +16,8 @@ def load_mcp_catalog(path: Path) -> dict[str, CatalogServer]:
             slug=s["slug"], name=s["name"], vendor=s["vendor"], category=s["category"], hosting=s["hosting"],
             data_leaves=bool(s["data_leaves"]), connectable=bool(s["connectable"]), auth=s["auth"],
             description=" ".join(str(s["description"]).split()), url=s.get("url"), dev_only=bool(s.get("dev_only")))
-        if server.hosting not in ("kurum-ici", "bulut") or server.auth not in ("none", "bearer", "api_key", "oauth"):
+        if server.hosting not in ("kurum-ici", "bulut") or \
+                server.auth not in ("none", "bearer", "api_key", "basic", "oauth"):
             raise ValueError(f"mcp kataloğu: geçersiz kart {server.slug}")
         if server.hosting == "bulut" and not server.data_leaves:
             raise ValueError(f"mcp kataloğu: bulut kartı veri dışarı çıkar diye işaretli olmalı ({server.slug})")

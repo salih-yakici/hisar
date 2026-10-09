@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useModelNames } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
@@ -62,6 +63,7 @@ function fromTemplate(t: Template): Partial<WizardValues> {
     tools: d.tools,
     skills: d.skills ?? [],
     mcp: [],
+    mcp_write: false,
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -80,6 +82,7 @@ function fromAssistant(a: Assistant): WizardValues {
     tools: d.tools,
     skills: d.skills ?? [],
     mcp: d.mcp ?? [],
+    mcp_write: d.mcp_write ?? false,
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -96,6 +99,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     tools: v.tools,
     skills: v.skills,
     mcp: v.mcp,
+    mcp_write: v.mcp.length > 0 && v.mcp_write,
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
@@ -163,6 +167,7 @@ function WizardBody({
         tools: [],
         skills: [],
         mcp: [],
+        mcp_write: false,
         stream: true,
         model: "strong",
         temperature: 0.2,
@@ -575,12 +580,18 @@ function StepCapabilities({ form }: { form: Form }) {
   )
 }
 
-/** Bağlı sistemler (ADR-021): yalnızca onaylı ve en az bir salt okunur aracı açık bağlantılar. */
+/**
+ * Bağlı sistemler (ADR-021): onaylı ve en az bir aracı açık bağlantılar. Seçilenlerde onaylı yazma aracı varsa
+ * "Onaylı yazma" anahtarı (ADR-040): açıksa asistan yazma araçlarını sohbette kullanıcı onayıyla çalıştırır.
+ */
 function McpPicker({ form }: { form: Form }) {
   const connections = useMcpConnections()
   const { t } = useTranslation()
-  const usable = (connections.data ?? []).filter((c) => c.status === "approved" && c.enabled_tools.length > 0)
+  const usable = (connections.data ?? []).filter(
+    (c) => c.status === "approved" && (c.enabled_tools.length > 0 || (c.write_tools?.length ?? 0) > 0)
+  )
   const chosen = useWatch({ control: form.control, name: "mcp" })
+  const writeTools = usable.filter((c) => chosen.includes(c.slug)).flatMap((c) => c.write_tools ?? [])
   return (
     <CapabilitySection
       id="yetenek-mcp"
@@ -613,12 +624,49 @@ function McpPicker({ form }: { form: Form }) {
                     field.onChange(on ? [...field.value, c.slug] : field.value.filter((v) => v !== c.slug))
                   }
                   title={c.name}
-                  body={t("{{count}} okuma aracı: {{tools}}", {
-                    count: c.enabled_tools.length,
-                    tools: c.enabled_tools.join(", "),
-                  })}
+                  body={[
+                    c.enabled_tools.length &&
+                      t("{{count}} okuma aracı: {{tools}}", {
+                        count: c.enabled_tools.length,
+                        tools: c.enabled_tools.join(", "),
+                      }),
+                    c.write_tools?.length &&
+                      t("{{count}} onaylı yazma aracı: {{tools}}", {
+                        count: c.write_tools.length,
+                        tools: c.write_tools.join(", "),
+                      }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 />
               ))}
+            </div>
+          )}
+        />
+      )}
+      {writeTools.length > 0 && (
+        <Controller
+          control={form.control}
+          name="mcp_write"
+          render={({ field }) => (
+            <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border border-warning/30 bg-warning/5 p-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor="wz-mcp-yazma" className="text-sm font-medium">
+                  {t("Onaylı yazma")}
+                </label>
+                <p id="wz-mcp-yazma-aciklama" className="text-[13px] break-words text-muted-foreground">
+                  {t(
+                    "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.",
+                    { tools: writeTools.join(", ") }
+                  )}
+                </p>
+              </div>
+              <Switch
+                id="wz-mcp-yazma"
+                aria-describedby="wz-mcp-yazma-aciklama"
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
             </div>
           )}
         />
@@ -991,6 +1039,7 @@ function Summary({
                 {m}
               </StatusBadge>
             ))}
+            {values.mcp.length > 0 && values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
             {!values.tools.length && !values.skills.length && !values.mcp.length && (
               <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>
             )}

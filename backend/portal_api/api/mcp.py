@@ -15,7 +15,8 @@ router = APIRouter(prefix="/mcp")
 def _out(c: McpConnection) -> McpConnectionOut:
     return McpConnectionOut(id=c.id, slug=c.slug, name=c.name, catalog_slug=c.catalog_slug, url=c.url,
                             hosting=c.hosting, status=c.status, review_note=c.review_note,
-                            enabled_tools=list(c.enabled_tools), created_at=c.created_at, reviewed_at=c.reviewed_at)
+                            enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
+                            created_at=c.created_at, reviewed_at=c.reviewed_at)
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -41,16 +42,17 @@ async def connect(body: McpConnectIn, principal: Principal = Depends(current_pri
 async def tools(connection_id: UUID, principal: Principal = Depends(current_principal),
                 svc: McpService = Depends(get_mcp_service)):
     connection, available = await svc.tools(principal, connection_id)
-    enabled = set(connection.enabled_tools)
+    enabled, writes = set(connection.enabled_tools), set(connection.write_tools)
     return McpToolsOut(connection=_out(connection), tools=[
         McpToolOut(name=t.name, title=t.title, description=t.description, read_only=t.read_only,
-                   enabled=t.name in enabled) for t in available])
+                   destructive=t.destructive, enabled=t.name in enabled, write_enabled=t.name in writes)
+        for t in available])
 
 
 @router.put("/connections/{connection_id}/tools", response_model=McpConnectionOut)
 async def set_tools(connection_id: UUID, body: McpToolsIn, principal: Principal = Depends(current_principal),
                     svc: McpService = Depends(get_mcp_service)):
-    return _out(await svc.set_tools(principal, connection_id, body.tools))
+    return _out(await svc.set_tools(principal, connection_id, body.tools, body.write_tools))
 
 
 @router.delete("/connections/{connection_id}", status_code=204)

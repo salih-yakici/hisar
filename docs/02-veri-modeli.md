@@ -314,10 +314,17 @@ CREATE TABLE mcp_connections (
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
   review_note text, server_id text, server_name text NOT NULL UNIQUE,   -- LiteLLM sunucusu
   enabled_tools text[] NOT NULL DEFAULT '{}',                           -- yalnızca readOnlyHint: true
+  write_tools text[] NOT NULL DEFAULT '{}',                             -- onaylı yazma (ADR-040, göç 0032)
   created_by uuid, created_at, updated_at, reviewed_at timestamptz,
   UNIQUE (tenant_id, slug)
 );  -- RLS. Kimlik bilgisi YOK (LiteLLM'de).
 CREATE TABLE mcp_review_queue (...);  -- tetikleyiciyle beslenen RLS'siz izdüşüm; yalnızca hisar_ops okur
+CREATE TABLE mcp_pending_actions (    -- onay bekleyen yazma (ADR-040, göç 0032); RLS + FORCE, hisar_ro okuyamaz
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_subject text, assistant_slug text, connection_slug text,
+  tool text, arguments jsonb,          -- karar verilince NULL
+  status text CHECK (status IN ('pending', 'approved', 'rejected', 'failed')),
+  created_at, expires_at, decided_at timestamptz
+);
 ```
 
 ## Asistan değerlendirmesi (ADR-024, göç 0015)
@@ -360,6 +367,7 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
 CREATE TABLE conversation_messages (
   tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
   role text CHECK (role IN ('user', 'assistant')), content text (≤ 100 000), sources jsonb, created_at,
+  action jsonb,   -- cevabın onay kartı {"pending": {...}} ya da uyguladığı karar {"decision": {...}} (ADR-040)
   FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE
 );  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.

@@ -14,8 +14,31 @@ export interface ChatStepRef {
   tool: string
   arguments: Record<string, unknown>
   ok: boolean
-  /** Başarısızsa nedeni (ADR-031): unreachable | tool_error | timeout | failed — içerik yok */
+  /** Başarısızsa nedeni (ADR-031): unreachable | tool_error | timeout | failed | rejected — içerik yok */
   error?: string | null
+  /** Yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040) */
+  pending?: boolean
+}
+
+/** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */
+export interface ChatPendingAction {
+  id: string
+  connection: string
+  tool: string
+  arguments: Record<string, unknown>
+  expires_at: string
+}
+
+/** Bir cevapta uygulanan karar. */
+export interface ChatActionResult {
+  id: string
+  status: "approved" | "rejected" | "failed"
+}
+
+/** Kullanıcının onay kartındaki kararı (sonraki sohbet turuyla gider). */
+export interface ChatDecision {
+  id: string
+  decision: "approve" | "reject"
 }
 
 /** Dayanak bulunamadı: aranan koleksiyonlar (kullanıcının zaten erişebildikleri). */
@@ -36,6 +59,10 @@ export interface ChatReply {
   conversation_id?: string | null
   /** Kaydedilen cevabın konuşmadaki sırası: geri bildirim bununla verilir (ADR-036) */
   message_seq?: number | null
+  /** Onay bekleyen yazma işlemi (ADR-040) */
+  pending_action?: ChatPendingAction | null
+  /** Bu cevapta uygulanan karar */
+  action?: ChatActionResult | null
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

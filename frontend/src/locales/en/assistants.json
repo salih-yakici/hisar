@@ -247,5 +247,8 @@
   "Sitene göm": "Embed on your site",
   "{{count}} / {{total}} seçili": "{{count}} / {{total}} selected",
   "{{count}} seçili": "{{count}} selected",
-  "Seçili yok": "None selected"
+  "Seçili yok": "None selected",
+  "{{count}} onaylı yazma aracı: {{tools}}": "{{count}} approved write tools: {{tools}}",
+  "Onaylı yazma": "Approved writes",
+  "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.": "The agent can make changes with these tools: {{tools}}. Before each action it shows what it will do in the chat; nothing is written unless the user approves. Portal chat only; off in the API and the embedded window."
 }

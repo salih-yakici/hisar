@@ -112,7 +112,14 @@ export function apiUpload<T>(
 /** Akış olayları (portal-api SSE, docs/03 › Akış). Son olay `done` (yetkili cevap) ya da `error`. */
 export type StreamEvent =
   | { type: "delta"; text: string }
-  | { type: "step"; tool: string; ok: boolean; arguments: Record<string, unknown>; error?: string | null }
+  | {
+      type: "step"
+      tool: string
+      ok: boolean
+      arguments: Record<string, unknown>
+      error?: string | null
+      pending?: boolean
+    }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }
 

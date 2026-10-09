@@ -1,5 +1,14 @@
-import { useState, type FormEvent } from "react"
-import { CloudIcon, LockIcon, PlugIcon, PlusIcon, ServerIcon, TriangleAlertIcon, WrenchIcon } from "lucide-react"
+import { useState, type FormEvent, type ReactNode } from "react"
+import {
+  CloudIcon,
+  LockIcon,
+  PencilLineIcon,
+  PlugIcon,
+  PlusIcon,
+  ServerIcon,
+  TriangleAlertIcon,
+  WrenchIcon,
+} from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { toast } from "sonner"
@@ -79,7 +88,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
         <LockIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
         <p className="text-muted-foreground">
           <Trans
-            i18nKey="Her bağlantı platform operatörünce onaylanır ve yalnızca dışarıdaki genel adreslere, çıkış vekili üzerinden bağlanır. Asistanlar yalnızca senin açtığın <b>okuma</b> araçlarını kullanır; yazma yapan araçlar onay akışı gelene kadar kapalı."
+            i18nKey="Riskli bağlantılar platform operatörünce onaylanır; hepsi yalnızca dışarıdaki genel adreslere, çıkış vekili üzerinden bağlanır. Asistanlar senin açtığın <b>okuma</b> araçlarını kullanır; <b>yazma</b> araçlarını ayrıca açarsan her işlemden önce sohbette kullanıcının onayını alır."
             components={{ b: <strong className="font-medium text-foreground" /> }}
           />
           {pending > 0 && " " + t("{{count}} bağlantın onay bekliyor.", { count: pending })}
@@ -214,8 +223,11 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
   const card = target === "ozel" ? null : target
   const [name, setName] = useState(card?.name ?? "")
   const [url, setUrl] = useState(card?.url ?? "")
-  const [auth, setAuth] = useState<"none" | "bearer" | "api_key">(card && card.auth !== "oauth" ? card.auth : "bearer")
+  const [auth, setAuth] = useState<"none" | "bearer" | "api_key" | "basic">(
+    card && card.auth !== "oauth" ? card.auth : "bearer"
+  )
   const [secret, setSecret] = useState("")
+  const [user, setUser] = useState("") // basic: kullanıcı adı (Atlassian'da e-posta)
   const [accepted, setAccepted] = useState(false)
   const connect = useConnect()
   const { t } = useTranslation()
@@ -230,7 +242,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
         auth,
-        secret: auth === "none" ? null : secret,
+        secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret}` : secret,
       })
     } catch {
       return
@@ -298,8 +310,28 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
           )}
         </FormField>
       )}
+      {auth === "basic" && (
+        <FormField
+          id="mcp-kullanici"
+          label={t("E-posta (kullanıcı adı)")}
+          help={t("Anahtarı oluşturan hesabın e-postası; araçlar bu hesabın yetkileriyle çalışır.")}
+        >
+          {(aria) => (
+            <Input
+              id="mcp-kullanici"
+              {...aria}
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={user}
+              maxLength={200}
+              onChange={(e) => setUser(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
       {auth !== "none" && (
-        <FormField id="mcp-belirtec" label={auth === "api_key" ? t("API anahtarı") : t("Belirteç")}>
+        <FormField id="mcp-belirtec" label={auth === "api_key" || auth === "basic" ? t("API anahtarı") : t("Belirteç")}>
           {(aria) => (
             <Input
               id="mcp-belirtec"
@@ -341,6 +373,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
           name.trim().length < 3 ||
           (!card?.url && !url.trim()) ||
           (auth !== "none" && !secret) ||
+          (auth === "basic" && !/^[^:\s]+$/.test(user.trim())) ||
           (needsAck && !accepted)
         }
       >
@@ -380,8 +413,13 @@ function Connections({ onAdd }: { onAdd: () => void }) {
               </span>
               <span className="text-xs text-muted-foreground">
                 {c.status === "approved"
-                  ? c.enabled_tools.length
-                    ? t("Açık araçlar: {{tools}}", { tools: c.enabled_tools.join(", ") })
+                  ? c.enabled_tools.length || c.write_tools?.length
+                    ? [
+                        c.enabled_tools.length && t("Açık araçlar: {{tools}}", { tools: c.enabled_tools.join(", ") }),
+                        c.write_tools?.length && t("Onaylı yazma: {{tools}}", { tools: c.write_tools.join(", ") }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
                     : t("Henüz araç açılmadı")
                   : c.status === "rejected"
                     ? t("Gerekçe: {{note}}", { note: c.review_note ?? "—" })
@@ -418,10 +456,11 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
   const save = useSaveTools()
   const { t } = useTranslation()
   const [selected, setSelected] = useState<string[]>(connection.enabled_tools)
+  const [writes, setWrites] = useState<string[]>(connection.write_tools ?? [])
 
   async function onSave() {
     try {
-      await save.mutateAsync({ id: connection.id, tools: selected })
+      await save.mutateAsync({ id: connection.id, tools: selected, write_tools: writes })
     } catch {
       return
     }
@@ -429,13 +468,18 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
     onDone()
   }
 
+  const toggle = (set: typeof setSelected, name: string, on: boolean) =>
+    set((cur) => (on ? [...cur, name] : cur.filter((x) => x !== name)))
+  const readTools = tools.data?.tools.filter((x) => x.read_only) ?? []
+  const writeTools = tools.data?.tools.filter((x) => !x.read_only) ?? []
+
   return (
     <div className="flex flex-col gap-4">
       <DialogHeader>
         <DialogTitle>{t("{{name}} araçları", { name: connection.name })}</DialogTitle>
         <DialogDescription>
           {t(
-            "Yalnızca sunucunun “salt okunur” işaretlediği araçlar açılabilir. Açtığın araçları bu bağlantıyı seçen tüm asistanlar kullanır."
+            "Açtığın araçları bu bağlantıyı seçen asistanlar kullanır. Okuma araçları doğrudan çalışır; yazma araçları yalnızca kullanıcı sohbette onayladıktan sonra."
           )}
         </DialogDescription>
       </DialogHeader>
@@ -446,45 +490,42 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
       ) : tools.data.tools.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("Sunucu araç bildirmedi.")}</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label={t("Araçlar")}>
-          {tools.data.tools.map((tool) => (
-            <li key={tool.name}>
-              <label
-                className={cn(
-                  "flex items-start gap-3 rounded-lg border p-3",
-                  tool.read_only ? "cursor-pointer" : "cursor-not-allowed bg-secondary/40 opacity-80"
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-[var(--primary)]"
-                  disabled={!tool.read_only}
-                  checked={selected.includes(tool.name)}
-                  onChange={(e) =>
-                    setSelected((cur) => (e.target.checked ? [...cur, tool.name] : cur.filter((x) => x !== tool.name)))
-                  }
-                />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    <span className="font-mono" translate="no">
-                      {tool.name}
-                    </span>
-                    <StatusBadge tone={tool.read_only ? "success" : "danger"}>
-                      {tool.read_only ? t("Okuma") : t("Yazma")}
-                    </StatusBadge>
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {tool.read_only
-                      ? tool.description
-                      : t("{{description}} — yazma araçları onay akışı gelince açılabilecek.", {
-                          description: tool.description,
-                        })}
-                  </span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ToolGroup
+            title={t("Okuma araçları")}
+            empty={t("Sunucu salt okunur araç bildirmedi.")}
+            items={readTools.map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              checked: selected.includes(tool.name),
+              onChange: (on: boolean) => toggle(setSelected, tool.name, on),
+            }))}
+            badge={<StatusBadge tone="success">{t("Okuma")}</StatusBadge>}
+          />
+          {writeTools.length > 0 && (
+            <ToolGroup
+              title={t("Onaylı yazma araçları")}
+              note={
+                <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px]">
+                  <PencilLineIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                  {t(
+                    "Asistan bu araçları kendiliğinden çalıştırmaz: önce sohbette ne yapacağını gösterir, kullanıcı onaylarsa çalıştırır. Yalnızca portal sohbetinde ve asistanda “Onaylı yazma” açıksa; API ve gömülü pencerede kapalı."
+                  )}
+                </p>
+              }
+              items={writeTools.map((tool) => ({
+                name: tool.name,
+                description: tool.destructive
+                  ? t("{{description}} — silme gibi geri alınamaz işlem; açılamaz.", { description: tool.description })
+                  : tool.description,
+                disabled: tool.destructive,
+                checked: writes.includes(tool.name),
+                onChange: (on: boolean) => toggle(setWrites, tool.name, on),
+              }))}
+              badge={<StatusBadge tone="warning">{t("Yazma · onaylı")}</StatusBadge>}
+            />
+          )}
+        </>
       )}
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -495,6 +536,60 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
         {save.isPending ? t("Kaydediliyor…") : t("Araçları kaydet")}
       </Button>
     </div>
+  )
+}
+
+function ToolGroup({
+  title,
+  note,
+  empty,
+  items,
+  badge,
+}: {
+  title: string
+  note?: ReactNode
+  empty?: string
+  items: { name: string; description: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }[]
+  badge: ReactNode
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{title}</legend>
+      {note}
+      {items.length === 0 && empty ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((tool) => (
+            <li key={tool.name}>
+              <label
+                className={cn(
+                  "flex items-start gap-3 rounded-lg border p-3",
+                  tool.disabled ? "cursor-not-allowed bg-secondary/40 opacity-80" : "cursor-pointer"
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-[var(--primary)]"
+                  disabled={tool.disabled}
+                  checked={tool.checked}
+                  onChange={(e) => tool.onChange(e.target.checked)}
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span className="font-mono break-all" translate="no">
+                      {tool.name}
+                    </span>
+                    {badge}
+                  </span>
+                  <span className="text-xs break-words text-muted-foreground">{tool.description}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
   )
 }
 

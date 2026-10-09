@@ -55,6 +55,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
 | `assistants_per_tenant` | tenant | 20 | portal-api `POST /assistants` (`assistant_limit_reached`) | **1.6 — uygulanıyor** |
 | `mcp_tools_per_assistant` | tenant | 15 | agent-service: modele verilen MCP aracı (fazlası verilmez) | **1.10.8 — uygulanıyor** |
+| `mcp_action_ttl_s` | tenant | 900 | agent-service: onay bekleyen yazma işleminin ömrü; sonra `mcp_action_expired` (ADR-040) | **uygulanıyor** |
 | `mcp_connections_per_tenant` | tenant | 10 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`) | **1.10.8 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |

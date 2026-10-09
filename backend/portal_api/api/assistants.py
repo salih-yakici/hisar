@@ -47,12 +47,12 @@ def _definition_out(d: Definition) -> DefinitionIO:
     return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
                         max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
-                        stream=d.stream)
+                        stream=d.stream, mcp_write=d.mcp_write)
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
     return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
-                      tuple(d.skills), tuple(d.mcp), d.stream)
+                      tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write)
 
 
 
@@ -205,7 +205,8 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
-                                                body.message, body.attachment_ids))
+                                                body.message, body.attachment_ids,
+                                                body.action.model_dump(mode="json") if body.action else None))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
@@ -220,7 +221,8 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
     if body.message is not None:
         return await sse_response(await conversations.stream(
-            principal, Target("assistant", assistant_id), body.conversation_id, body.message, body.attachment_ids))
+            principal, Target("assistant", assistant_id), body.conversation_id, body.message, body.attachment_ids,
+            body.action.model_dump(mode="json") if body.action else None))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))

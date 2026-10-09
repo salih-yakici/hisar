@@ -10,12 +10,13 @@ from hisar_core.errors import AppError
 from portal_api.domain.mcp import McpConnection
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
-         "created_at, reviewed_at")
+         "created_at, reviewed_at, write_tools")
 
 
 def _row(r) -> McpConnection:
     return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, r.status, r.review_note,
-                         r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at)
+                         r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
+                         tuple(r.write_tools))
 
 
 class PgMcpRepository:
@@ -52,10 +53,11 @@ class PgMcpRepository:
             UPDATE mcp_connections SET status = :s, review_note = :n, reviewed_at = now(), updated_at = now()
              WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": connection_id, "s": status, "n": note})
 
-    async def set_tools(self, connection_id: UUID, tools: tuple[str, ...]) -> None:
+    async def set_tools(self, connection_id: UUID, tools: tuple[str, ...], write_tools: tuple[str, ...] = ()) -> None:
         await self._s.execute(text("""
-            UPDATE mcp_connections SET enabled_tools = :tools, updated_at = now()
-             WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": connection_id, "tools": list(tools)})
+            UPDATE mcp_connections SET enabled_tools = :tools, write_tools = :w, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "tools": list(tools), "w": list(write_tools)})
 
     async def delete(self, connection_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM mcp_connections WHERE tenant_id = :t AND id = :i"),

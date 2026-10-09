@@ -25,6 +25,7 @@ class AssistantDefinition:
     require_sources: bool = True
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
+    mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -35,7 +36,7 @@ class AssistantDefinition:
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
                    prefetch_search="search_documents" in d.tools, require_sources=True, mcp=d.mcp,
-                   stream=d.stream)
+                   stream=d.stream, mcp_write=d.mcp_write)
 
 
 NO_COLLECTIONS_ANSWER = (

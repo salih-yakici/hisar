@@ -42,6 +42,12 @@ class ChatService:
     async def _passthrough(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """Düz model adı: LiteLLM'e aynen, müşterinin anahtarıyla. Girdi bütçeyi aşıyorsa modele gitmeden ret
         (ADR-032): kırpmak istemcinin geçmişini sessizce değiştirmek olur."""
+        tools = body.get("tools")
+        if tools is not None and (not isinstance(tools, list) or any(
+                not isinstance(t, dict) or t.get("type") != "function" for t in tools)):
+            # LiteLLM'in "mcp" araç türü, bağlı sistemlerin araçlarını müşterinin anahtarıyla onaysız çalıştırır;
+            # MCP yalnızca asistan üzerinden (salt okunur + onaylı yazma, ADR-021/040)
+            raise AppError("validation_error", 422, "Yalnızca function türünde araç tanımlanabilir")
         context = self._context_of(str(body.get("model", "")))
         messages = body.get("messages") if isinstance(body.get("messages"), list) else []
         if context is not None:

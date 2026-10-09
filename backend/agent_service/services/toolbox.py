@@ -59,6 +59,8 @@ class McpBinding:
     tool: str
     description: str
     schema: dict
+    connection_slug: str = ""
+    write: bool = False       # onaylı yazma aracı (ADR-040): yalnızca kullanıcı onayından sonra çalışır
 
     @property
     def step(self) -> str:
@@ -84,7 +86,16 @@ class Toolbox:
     def step_name(self, name: str) -> str:
         return self._mcp[name].step if name in self._mcp else name
 
-    async def run(self, name: str, args: dict) -> str:
+    def binding(self, name: str) -> McpBinding | None:
+        return self._mcp.get(name)
+
+    def write_binding(self, connection_slug: str, tool: str) -> tuple[str, McpBinding] | None:
+        return next(((n, b) for n, b in self._mcp.items()
+                     if b.write and b.connection_slug == connection_slug and b.tool == tool), None)
+
+    async def run(self, name: str, args: dict, confirmed: bool = False) -> str:
+        if name in self._mcp and self._mcp[name].write and not confirmed:
+            raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir
         if name in self._mcp and self._mcp_client is not None:
             text, failed = await self._mcp_client.call(self._caller, self._mcp[name].litellm_name, args)
             if failed:

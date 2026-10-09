@@ -76,9 +76,13 @@ servers:
     category: Proje yönetimi
     hosting: bulut
     data_leaves: true
-    connectable: false
-    auth: oauth
-    description: Jira ve Confluence Cloud. OAuth ile bağlanır; yakında.
+    connectable: true
+    auth: basic
+    url: https://mcp.atlassian.com/v2/mcp
+    description: >-
+      Jira ve Confluence Cloud (Atlassian'ın barındırdığı Rovo MCP sunucusu). E-posta + "Atlassian MCP 2"
+      kapsamlı API anahtarıyla; kurum yöneticisinin Atlassian'da API anahtarı erişimini açması gerekir. Kayıt arama
+      ve okuma; kayıt açma, yorum gibi yazma araçları yalnızca kullanıcı onayıyla.
   - slug: notion
     name: Notion
     vendor: Notion

@@ -106,6 +106,16 @@ async def test_approve_then_enable_only_read_only_tools(client, idp, world, mcp_
     (sid,) = mcp_gw.servers
     assert mcp_gw.team_permissions["team-acme"] == {sid: ["izin_bakiyesi"]}
 
+    # Onaylı yazma (ADR-040): ayrı listede açılır, izne eklenir; okuma listesi değişmez
+    r = await client.put(f"/mcp/connections/{c['id']}/tools",
+                         json={"tools": ["izin_bakiyesi"], "write_tools": ["izin_talebi_olustur"]}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["write_tools"] == ["izin_talebi_olustur"]
+    assert mcp_gw.team_permissions["team-acme"] == {sid: ["izin_bakiyesi", "izin_talebi_olustur"]}
+    tools = {x["name"]: x for x in (await client.get(f"/mcp/connections/{c['id']}/tools")).json()["tools"]}
+    assert tools["izin_talebi_olustur"]["write_enabled"] and not tools["izin_talebi_olustur"]["enabled"]
+    r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
+    assert r.json()["write_tools"] == ["izin_talebi_olustur"]                  # write_tools verilmezse değişmez
+
     # Silme: önce takım izni kalkar, sonra LiteLLM sunucusu
     r = await client.delete(f"/mcp/connections/{c['id']}", headers=CSRF)
     assert r.status_code == 204 and mcp_gw.team_permissions["team-acme"] == {} and mcp_gw.servers == {}

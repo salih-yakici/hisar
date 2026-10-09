@@ -13,6 +13,7 @@ import {
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { ActionApproval } from "@/components/shared/action-approval"
 import { AnswerFeedback } from "@/components/shared/answer-feedback"
 import {
   ATTACHMENT_ACCEPT,
@@ -27,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { citedNumbers, parseAnswer, type Inline } from "@/lib/answer-format"
 import {
   replyMeta,
+  type ChatDecision,
   type ChatMessageIn,
   type ChatProgress,
   type ChatReply,
@@ -79,13 +81,16 @@ export function ChatConversation({
   feedback,
   attachments,
   speaker,
+  approvals = false,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
-   * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette) */
+   * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
+   * `action`: onay kartındaki karar (ADR-040; yalnızca `approvals` açık sohbette) */
   send: (
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
-    attachmentIds?: string[]
+    attachmentIds?: string[],
+    action?: ChatDecision
   ) => Promise<ChatReply>
   intro: string
   examples?: readonly string[]
@@ -105,6 +110,8 @@ export function ChatConversation({
   attachments?: ChatAttachments
   /** Cevap başlığında asistanın avatarı ve adı (ADR-039) */
   speaker?: ChatSpeaker
+  /** Onaylı yazma kartında Onayla / Vazgeç (ADR-040): yalnızca kayıtlı asistan konuşmasında */
+  approvals?: boolean
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -115,6 +122,7 @@ export function ChatConversation({
   const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
   const [error, setError] = useState<unknown>(null)
   const [files, setFiles] = useState<PendingFile[]>([])
+  const [deciding, setDeciding] = useState<ChatDecision | null>(null)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const inputId = useId()
@@ -124,7 +132,7 @@ export function ChatConversation({
     endRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [turns.length, pending])
 
-  async function run(history: Turn[]) {
+  async function run(history: Turn[], action?: ChatDecision) {
     setPending(true)
     setError(null)
     setLive({ text: "", steps: [] })
@@ -138,14 +146,35 @@ export function ChatConversation({
       const result = await send(
         history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content })),
         onProgress,
-        attachmentIds
+        attachmentIds,
+        action
       )
       setTurns([...history, { role: "assistant", content: result.answer, result }])
+      setDeciding(null)
     } catch (e) {
       setError(e)
     } finally {
       setPending(false)
     }
+  }
+
+  /** Onay kartındaki karar (ADR-040): kullanıcının cevabı olarak yeni tur; işlem agent-service'te çalışır. */
+  function decide(id: string, decision: ChatDecision["decision"]) {
+    if (pending) return
+    const action = { id, decision }
+    const history: Turn[] = [
+      ...turns,
+      { role: "user", content: decision === "approve" ? t("Onaylıyorum.") : t("Vazgeçtim, yapma.") },
+    ]
+    setTurns(history)
+    setDeciding(action)
+    void run(history, action)
+  }
+
+  // Bir işlem için sonraki cevaplarda uygulanan karar (kart kilitlenir)
+  const decisions = new Map<string, "approved" | "rejected" | "failed">()
+  for (const turn of turns) {
+    if (turn.role === "assistant" && turn.result.action) decisions.set(turn.result.action.id, turn.result.action.status)
   }
 
   const uploading = files.some((f) => f.status === "uploading")
@@ -241,6 +270,17 @@ export function ChatConversation({
             ) : (
               <li key={i} className="flex flex-col gap-1.5">
                 <AssistantAnswer result={turn.result} showMeta={showMeta} speaker={speaker} />
+                {turn.result.pending_action && (
+                  <ActionApproval
+                    action={turn.result.pending_action}
+                    decided={
+                      decisions.get(turn.result.pending_action.id) ??
+                      (deciding?.id === turn.result.pending_action.id ? `deciding-${deciding.decision}` : undefined)
+                    }
+                    disabled={pending}
+                    onDecide={approvals ? (decision) => decide(turn.result.pending_action!.id, decision) : undefined}
+                  />
+                )}
                 {feedback && turn.result.message_seq != null && (
                   <AnswerFeedback
                     initial={turn.feedback}
@@ -270,7 +310,7 @@ export function ChatConversation({
         </ol>
       )}
 
-      {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns)} />}
+      {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns, deciding ?? undefined)} />}
       <div ref={endRef} />
 
       <form
@@ -492,6 +532,8 @@ function failureLabel(error: string | null | undefined): string {
       return translate("sistem hata döndü")
     case "timeout":
       return translate("zaman aşımı")
+    case "rejected":
+      return translate("kullanıcı vazgeçti")
     default:
       return translate("başarısız")
   }
@@ -502,7 +544,7 @@ function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
   const { t } = useTranslation()
   const failed = new Map<string, string | null | undefined>()
   for (const s of steps) {
-    if (s.tool.startsWith("mcp:") && !s.ok) failed.set(s.tool.slice(4).split("/")[0], s.error)
+    if (s.tool.startsWith("mcp:") && !s.ok && s.error !== "rejected") failed.set(s.tool.slice(4).split("/")[0], s.error)
   }
   if (failed.size === 0) return null
   return (
@@ -552,7 +594,9 @@ function stepLabel(s: ChatStepRef): string {
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     default:
       return s.tool.startsWith("mcp:")
-        ? translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
+        ? s.pending
+          ? translate("Onayını istedi: {{name}}", { name: s.tool.slice(4) })
+          : translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
         : s.tool
   }
 }

@@ -53,7 +53,7 @@ Kullanılmayacaklar ve nedenleri: `docs/adr/README.md`
    rol → ad (`bp-` önekli) yalnızca `infra/models.toml`'da; LiteLLM ve vLLM yapılandırması ondan
    üretilir (`make models`, ADR-026).
 4. **Araç çıktısı varsayılan olarak loglanmaz.** Müşteri verisi içerebilir.
-5. **Yazma yetkisi olan araçlar varsayılan kapalı** ve onay gerektirir.
+5. **Yazma yetkisi olan araçlar varsayılan kapalı** ve onay gerektirir (onay akışı: ADR-040).
 6. **Göç (migration) olmadan şema değişmez.** Alembic kullanılır.
 7. **agent-service müşterinin anahtarını aşağıya geçirir.** Kendi servis
    anahtarını kullanmaz — harcama yanlış yere yazılır (ADR-009).

@@ -309,10 +309,10 @@ class _FakeMcp:
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
 
-    async def set_tools(self, connection_id, tools):
+    async def set_tools(self, connection_id, tools, write_tools=()):
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, enabled_tools=tuple(tools)))
+        self._w.mcp[connection_id] = (t, replace(c, enabled_tools=tuple(tools), write_tools=tuple(write_tools)))
 
     async def delete(self, connection_id):
         if connection_id in self._mine():
@@ -1111,7 +1111,7 @@ class FakeApiKeyGateway:
         self.embed_meta[secret] = (assistant_slug, restricted)
         return key.id, secret
 
-    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s):
+    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None):
         secret = "sk-chat-" + secrets.token_urlsafe(8)
         key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
                      0.0, False, datetime.now(UTC), purpose="portal-chat")
@@ -1413,6 +1413,8 @@ class FakeAssistantGateway:
                               ChatUsage(200, 20))
         if not assistant.startswith("assistant:"):
             return ChatAnswer("Merhaba!", (), (), ChatUsage(12, 3))
+        if getattr(self, "next_answers", None):
+            return self.next_answers.pop(0)
         return ChatAnswer("On dört gün [1].", (ChatSource(1, uuid4(), "izin.md", ("Madde 2",), 3),),
                           (ChatStep("search_documents", {"query": "yıllık izin"}, True),), ChatUsage(900, 40))
 

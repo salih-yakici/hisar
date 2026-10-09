@@ -43,6 +43,7 @@ test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → 
   await page.getByRole("button", { name: "Asistanı oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText(`“${name}” oluşturuldu.`)).toBeVisible()
+  await page.getByRole("tab", { name: "API ile kullan" }).click()
   await expect(page.getByLabel("model", { exact: true })).toContainText("assistant:e2e-asistan-")
 
   // Düzenle: kaydedilmemiş değişiklik dene adımında taslakla çalışır

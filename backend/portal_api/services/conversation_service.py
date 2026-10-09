@@ -67,29 +67,34 @@ class ConversationService:
 
     # --- sohbet -------------------------------------------------------------------------------------------
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                  attachment_ids: list[UUID] | None = None) -> ChatAnswer:
-        """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038)."""
+                  attachment_ids: list[UUID] | None = None, action: dict | None = None) -> ChatAnswer:
+        """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038). `action`: onay kartındaki
+        karar (ADR-040) — yalnızca asistan konuşmasında; doğrulama ve yürütme agent-service'te."""
+        _check_action(target, action)
         question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
                                                                   attachment_ids or [])
         messages = history_for_model(history, question)
         if target.kind == "general":
             answer = await self._chat.ask_general(actor, messages, attachments)
         elif target.kind == "assistant":
-            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments)
+            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments, action=action)
         else:
             answer = await self._chat.ask(actor, target.id, messages, attachments)
         saved, seq = await self._save(actor, target, conversation_id, question, answer, new)
         return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
-                     message: str, attachment_ids: list[UUID] | None = None) -> AsyncIterator[ChatEvent]:
+                     message: str, attachment_ids: list[UUID] | None = None,
+                     action: dict | None = None) -> AsyncIterator[ChatEvent]:
+        _check_action(target, action)
         question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
                                                                   attachment_ids or [])
         messages = history_for_model(history, question)
         if target.kind == "general":
             events = await self._chat.stream_general(actor, messages, attachments)
         elif target.kind == "assistant":
-            events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments)
+            events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments,
+                                                       action=action)
         else:
             events = await self._chat.stream(actor, target.id, messages, attachments)
 
@@ -142,7 +147,15 @@ class ConversationService:
         """(konuşma, kaydedilen cevabın sırası)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
-        turn = [StoredMessage(0, "user", question), StoredMessage(0, "assistant", answer.answer or "—", sources)]
+        stored_action = None
+        if answer.pending_action is not None:
+            p = answer.pending_action
+            stored_action = {"pending": {"id": str(p.id), "connection": p.connection, "tool": p.tool,
+                                         "arguments": p.arguments, "expires_at": p.expires_at.isoformat()}}
+        elif answer.action is not None:
+            stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
+        turn = [StoredMessage(0, "user", question),
+                StoredMessage(0, "assistant", answer.answer or "—", sources, action=stored_action)]
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if conversation_id is None:
@@ -175,6 +188,11 @@ class ConversationService:
         if slug:
             await uow.questions.capture(slug, person_key(salt, actor.subject),
                                         mask_for_storage(settings, self._pack, question), answer.not_found is not None)
+
+
+def _check_action(target: Target, action: dict | None) -> None:
+    if action is not None and target.kind != "assistant":
+        raise AppError("validation_error", 422, "Onay kararı yalnızca asistan sohbetinde")
 
 
 async def _user_id(uow, actor: Principal) -> UUID:

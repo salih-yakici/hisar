@@ -25,7 +25,27 @@ class Step:
     tool: str
     arguments: dict
     ok: bool
-    error: str | None = None      # başarısızsa: unreachable | tool_error | timeout | failed (içerik yok)
+    error: str | None = None      # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
+    pending: bool = False         # yazma aracı: çalışmadı, kullanıcı onayı bekliyor (ADR-040)
+
+
+@dataclass(frozen=True)
+class ProposedAction:
+    """Kullanıcının onayını bekleyen yazma işlemi (ADR-040): sohbette onay kartı olarak gösterilir."""
+
+    id: UUID
+    connection: str               # bağlantının görünen adı
+    tool: str
+    arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (kural 4)
+    expires_at: str               # ISO 8601
+
+
+@dataclass(frozen=True)
+class ActionDecision:
+    """Bu turda uygulanan karar: approved (çalıştı) | rejected | failed (onaylandı ama araç hata verdi)."""
+
+    id: UUID
+    status: str
 
 
 @dataclass
@@ -42,6 +62,8 @@ class AgentResult:
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
+    pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
+    decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
 
 
 def conversation(messages: object) -> list[dict]:

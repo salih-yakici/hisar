@@ -9,6 +9,8 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (
     AttachmentOut,
+    ChatActionOut,
+    ChatPendingActionOut,
     ChatSourceOut,
     ConversationDetailOut,
     ConversationMessageOut,
@@ -66,7 +68,8 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
     return ConversationDetailOut(conversation=_out(conversation), messages=[
         ConversationMessageOut(seq=m.seq, role=m.role, content=m.content, created_at=m.created_at,
                                sources=[ChatSourceOut(**s) for s in m.sources],
-                               feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []))
+                               feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
+                               pending_action=_stored_pending(m.action), action=_stored_decision(m.action))
         for m in messages])
 
 
@@ -100,3 +103,19 @@ async def delete_all_conversations(principal: Principal = Depends(current_princi
                                    svc: ConversationService = Depends(get_conversation_service)):
     """Bütün konuşmalarını sil (KVKK: kişi kendi geçmişini siler)."""
     return ConversationsDeletedOut(deleted=await svc.delete_all(principal))
+
+
+def _stored_pending(action: dict | None) -> ChatPendingActionOut | None:
+    raw = (action or {}).get("pending")
+    try:
+        return ChatPendingActionOut(**raw) if isinstance(raw, dict) else None
+    except ValueError:
+        return None
+
+
+def _stored_decision(action: dict | None) -> ChatActionOut | None:
+    raw = (action or {}).get("decision")
+    try:
+        return ChatActionOut(**raw) if isinstance(raw, dict) else None
+    except ValueError:
+        return None

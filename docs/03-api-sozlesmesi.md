@@ -480,9 +480,10 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 ```
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url}]
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
-POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key, secret?}  → 201 (status: pending)
+POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?}  → 201 (status: pending)
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
-PUT    /mcp/connections/{id}/tools {tools[]}   → yalnızca read_only araçlar (`mcp_write_tool_blocked`)
+PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
+       write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
 DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra LiteLLM sunucusu)
 ```
 
@@ -492,7 +493,21 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
   ya da ulaşılamayan sunucu `pending` kalır; onay operatör konsolunda (`/ops/mcp`, ya da `make mcp-approve id=…`).
   Onaysız bağlantının araçları okunmaz (`mcp_not_approved`).
   Kurum başına `mcp_connections_per_tenant` (`mcp_connection_limit_reached`).
-- Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`).
+- Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`) ve
+  `mcp_write: bool` (onaylı yazma, varsayılan false; `mcp` boşsa false).
+- `basic` kimlikte `secret` = `kullanıcı:anahtar` (Atlassian Cloud: e-posta + API anahtarı); LiteLLM base64'ler.
+
+### Onaylı yazma (ADR-040)
+
+- Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt
+  `pending_action: {id, connection, tool, arguments, expires_at}` taşıyabilir; adımda `pending: true`.
+- Karar: aynı uca `{message, conversation_id, action: {id, decision: approve|reject}}`. Yanıtta
+  `action: {id, status: approved|rejected|failed}`. Kayıtlı konuşma şart (yoksa 422); yalnızca asistan sohbeti.
+- Hatalar: `mcp_action_not_found` 404 (başka kullanıcı / asistan / yok), `mcp_action_expired` 410,
+  `mcp_action_decided` 409.
+- Konuşma ayrıntısında (`GET /conversations/{id}`) cevap iletisinde `pending_action` / `action`.
+- agent-service: `metadata.hisar_action` yalnızca portal sohbet anahtarından okunur; yazma araçları API,
+  gömme, değerlendirme ve taslakta modele verilmez. Düz model çağrısında `tools[].type` yalnızca `function`.
 
 ### Kullanım, servis durumu, etkinlik (1.10.2, ADR-018)
 
@@ -608,7 +623,11 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |
 | `mcp_connection_exists` | 409 | Kurumda aynı kısa adlı bağlantı var |
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
-| `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç açılmak istendi (kural 5) |
+| `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (kural 5) |
+| `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
+| `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
+| `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |
+| `mcp_action_decided` | 409 | İşlem için zaten karar verildi |
 | `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
 | `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
 | `mcp_already_reviewed` | 409 | Operatör: bağlantı zaten değerlendirilmiş |

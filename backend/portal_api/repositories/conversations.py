@@ -51,13 +51,15 @@ class PgConversationRepository:
     async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]:
         """Sahiplik çağıranda (get) doğrulanır; burada konuşmanın iletileri, eskiden yeniye."""
         rows = await self._s.execute(text("""
-            SELECT seq, role, content, sources, created_at FROM (
+            SELECT seq, role, content, sources, created_at, action FROM (
               SELECT * FROM conversation_messages WHERE tenant_id = :t AND conversation_id = :c
                ORDER BY seq DESC LIMIT :n) m ORDER BY seq"""),
             {"t": self._t, "c": conversation_id, "n": last if last is not None else 1_000_000})
         return [StoredMessage(r.seq, r.role, r.content,
                               r.sources if isinstance(r.sources, list) else json.loads(r.sources or "[]"),
-                              r.created_at) for r in rows]
+                              r.created_at,
+                              r.action if isinstance(r.action, dict) or r.action is None else json.loads(r.action))
+                for r in rows]
 
     async def create(self, user_id: UUID, target: Target, title: str) -> Conversation:
         row = (await self._s.execute(text(f"""
@@ -72,10 +74,11 @@ class PgConversationRepository:
         """Konuşma satırı çağıranda kilitli (get(lock=True)); sıra numarası ileti sayısından."""
         for i, m in enumerate(messages):
             await self._s.execute(text("""
-                INSERT INTO conversation_messages (tenant_id, conversation_id, seq, role, content, sources)
-                VALUES (:t, :c, :seq, :role, :content, CAST(:sources AS jsonb))"""), {
+                INSERT INTO conversation_messages (tenant_id, conversation_id, seq, role, content, sources, action)
+                VALUES (:t, :c, :seq, :role, :content, CAST(:sources AS jsonb), CAST(:action AS jsonb))"""), {
                 "t": self._t, "c": conversation.id, "seq": conversation.message_count + i, "role": m.role,
-                "content": m.content, "sources": json.dumps(m.sources, ensure_ascii=False)})
+                "content": m.content, "sources": json.dumps(m.sources, ensure_ascii=False),
+                "action": json.dumps(m.action, ensure_ascii=False) if m.action else None})
         await self._s.execute(text("""
             UPDATE conversations SET message_count = message_count + :n, updated_at = now()
              WHERE tenant_id = :t AND id = :c"""), {"t": self._t, "c": conversation.id, "n": len(messages)})

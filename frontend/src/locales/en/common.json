@@ -108,5 +108,21 @@
   "Ölçü": "Metric",
   "Zaman aralığı": "Interval",
   "{{name}} (yapay zekâ asistanı)": "{{name}} (AI agent)",
-  "yazıyor…": "is writing…"
+  "yazıyor…": "is writing…",
+  "Onayın gerekiyor": "Your approval is needed",
+  "Yazma işlemi": "Write action",
+  "{{count}} dk içinde onaylanmazsa geçersiz olur": "Expires if not approved within {{count}} min",
+  "Onaylandı ve çalıştırıldı.": "Approved and executed.",
+  "Onaylandı ama sistem işlemi tamamlayamadı.": "Approved, but the system couldn't complete the action.",
+  "Vazgeçildi; hiçbir şey yazılmadı.": "Cancelled; nothing was written.",
+  "Onay süresi doldu; hiçbir şey yazılmadı.": "Approval expired; nothing was written.",
+  "Onaylandı, çalıştırılıyor…": "Approved, running…",
+  "Vazgeçiliyor…": "Cancelling…",
+  "Onay bekliyor.": "Awaiting approval.",
+  "Onaylıyorum.": "I approve.",
+  "Vazgeçtim, yapma.": "Cancel, don't do it.",
+  "kullanıcı vazgeçti": "user cancelled",
+  "Onayını istedi: {{name}}": "Asked for approval: {{name}}",
+  "Onayla": "Approve",
+  "Tamamını göster": "Show all"
 }

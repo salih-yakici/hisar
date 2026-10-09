@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -33,7 +34,25 @@ class ChatStep:
     tool: str
     arguments: dict
     ok: bool
-    error: str | None = None          # başarısız adımın nedeni: unreachable | tool_error | timeout | failed
+    error: str | None = None          # başarısız adımın nedeni: unreachable | tool_error | timeout | failed | rejected
+    pending: bool = False             # yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040)
+
+
+@dataclass(frozen=True)
+class PendingActionInfo:
+    """Onay kartı (ADR-040): hangi sistemin hangi aracı, hangi alanlarla. Argümanlar kullanıcının kendi verisi."""
+    id: UUID
+    connection: str
+    tool: str
+    arguments: dict
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class ActionResult:
+    """Bu cevapta uygulanan karar: approved | rejected | failed."""
+    id: UUID
+    status: str
 
 
 @dataclass(frozen=True)
@@ -59,6 +78,8 @@ class ChatAnswer:
     not_found: NotFound | None = None
     conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
     message_seq: int | None = None        # kayıtlı cevabın konuşmadaki sırası: geri bildirim bununla (ADR-036)
+    pending_action: PendingActionInfo | None = None   # onay bekleyen yazma (ADR-040)
+    action: ActionResult | None = None                # bu turda uygulanan karar
 
 
 @dataclass(frozen=True)

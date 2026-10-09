@@ -28,7 +28,7 @@ export const toolsQueryOptions = (id: string) =>
 
 export const connect = (body: McpConnectInput) => api.post<McpConnection>("/mcp/connections", body)
 
-export const saveTools = ({ id, tools }: { id: string; tools: string[] }) =>
-  api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { tools })
+export const saveTools = ({ id, tools, write_tools }: { id: string; tools: string[]; write_tools?: string[] }) =>
+  api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { tools, write_tools })
 
 export const deleteConnection = (id: string) => api.delete<void>(`/mcp/connections/${encodeURIComponent(id)}`)

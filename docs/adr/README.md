@@ -1423,3 +1423,42 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
    - Yüklenen görsel WebP olarak gider.
    - Pencere yalnızca bu iki biçimi kabul eder.
    - Varsayılan avatar seçimi ön yüzle aynı karma (test iki tarafı da denetler).
+
+## ADR-040 — Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde)
+
+**Sorun.** Kurumlar asistanın bağlı sistemlerde iş yapmasını istiyor (Jira'da kayıt açmak, yorum yazmak, izin
+talebi oluşturmak). Kural 5 ve ADR-021 madde 5 yazma araçlarını "onay akışı gelene kadar" kapalı tutuyordu.
+Modelin kendi kararıyla dış sistemde değişiklik yapması kabul edilemez: yanlış alan, yanlış kayıt, ya da istem
+enjeksiyonuyla (doküman ya da araç çıktısındaki talimat) istenmeyen işlem.
+
+**Karar.**
+1. **İki kapı.** Kurum MCP ekranında yazma aracını okuma listesinden ayrı açar (`mcp_connections.write_tools`).
+   `destructiveHint: true` araçlar (silme vb.) hiç açılamaz. Asistan tanımında `mcp_write` (varsayılan kapalı)
+   ayrıca açılır.
+2. **Yalnızca portal sohbeti.** Yazma araçları modele yalnızca portal sohbet anahtarında, kimliği bilinen
+   kullanıcıyla (anahtar metadata'sında `user`, master key yazar) ve kayıtlı asistanda verilir. API anahtarı,
+   gömülü pencere, değerlendirme koşusu ve taslak denemede hiç verilmez: onay verecek doğrulanmış kişi yok,
+   değerlendirme dış sisteme yazmamalı.
+3. **Öner → onay → çalıştır.** Model yazma aracını çağırınca araç çalışmaz. `mcp_pending_actions` satırı yazılır
+   (kullanıcı, asistan, bağlantı, araç, argümanlar, ömür `mcp_action_ttl_s` = 900 sn). Modele "işlem yapılmadı,
+   onay bekliyor" sonucu gider. Yanıtta `metadata.pending_action` sohbette onay kartı olur (sistem, araç, alanlar,
+   geri sayım, Onayla / Vazgeç). Koşu başına en çok bir bekleyen işlem.
+4. **Karar yeni bir sohbet turudur** (`action: {id, decision}` → agent-service `metadata.hisar_action`, yalnızca
+   portal anahtarından okunur). Satır kilitlenir: aynı kullanıcı + aynı asistan + süresi geçmemiş + bekleyen.
+   Onaysa araç **müşterinin anahtarıyla** çalışır (ADR-009), retse çalışmaz. Sonuç modele araç çağrısı +
+   sonucu olarak verilir, model kullanıcıya anlatır. Karar sonrası argümanlar satırdan silinir; durum kalır.
+   İşlem en çok bir kez çalışır.
+5. **Kaçak yollar kapalı.** LiteLLM `/mcp` ucu dışarı açık değil (Traefik). Düz model geçişinde `function` dışı
+   araç türü reddedilir: LiteLLM'in `mcp` araç türü bağlı sistemleri müşteri anahtarıyla onaysız çalıştırırdı.
+   Kiracı takımının LiteLLM izni yazma araçlarını içerir (ajan çalıştırabilsin); kapı agent-service'te.
+6. **Denetim ve log.** `mcp.write_tools_changed`, `mcp.action_proposed`, `mcp.action_approved`,
+   `mcp.action_rejected`: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (kural 4). Araç girdisi ve
+   çıktısı loglanmaz. `mcp_pending_actions` RLS + FORCE, hisar_ro okuyamaz.
+7. **Kimlik türü `basic`** (Atlassian Cloud): sır `kullanıcı:anahtar`, LiteLLM base64'ler ve kendi şifrelemesiyle
+   saklar. Atlassian Cloud kartı bu türle bağlanabilir (`https://mcp.atlassian.com/v2/mcp`, "Atlassian MCP 2"
+   kapsamlı API anahtarı). Bulut kartı: veri dışarı çıkar, operatör onayı.
+
+**Sınırlar.** Onay, kullanıcının gördüğü alanlara verilir; dış sistemin işlemi geri alınamayabilir (geri alma
+3.3). Onay kartı konuşma geçmişinde argümanlarıyla saklanır (konuşma verisi, saklama süresi kurumun kısıtı).
+Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıcıya sorar; açık istek gerekir (14B,
+ölçüldü). Politika motoru (OPA) ve kural tabanlı otomatik onay ileride (3.3–3.4).

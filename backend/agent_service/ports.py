@@ -1,6 +1,7 @@
 """agent-service'in dış dünyaya bağımlılıkları. Servisler yalnızca bunları bilir."""
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -110,6 +111,32 @@ class McpServer:
     slug: str
     name: str
     server_name: str
+    write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
+
+
+@dataclass(frozen=True)
+class PendingAction:
+    """Onay bekleyen yazma işlemi (ADR-040). `arguments` yalnızca karar anına kadar saklanır."""
+    id: UUID
+    connection_slug: str
+    tool: str
+    arguments: dict
+    expires_at: datetime
+
+
+class PendingActions(Protocol):
+    """Onaylı yazma (ADR-040): öneri ve karar. Karar atomik — bir işlem en çok bir kez çalışır."""
+
+    async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
+                      arguments: dict, ttl_s: int) -> PendingAction: ...
+
+    async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
+                     approve: bool) -> PendingAction:
+        """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
+        kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409)."""
+        ...
+
+    async def failed(self, tenant_id: UUID, action_id: UUID) -> None: ...
 
 
 @dataclass(frozen=True)

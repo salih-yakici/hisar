@@ -2,7 +2,8 @@
 
 Kurum karttan ya da kendi adresiyle bağlantı başvurusu yapar; sunucu LiteLLM'de **etkisiz** kurulur
 (hiçbir takıma açık değil), operatör onaylar, kurum yalnızca sunucunun `readOnlyHint: true` dediği
-araçları açabilir (kural 5: yazma araçları kapalı; onay akışı 3.2). Kimlik bilgisi yalnızca LiteLLM'de.
+araçları açabilir. Yazma araçları ayrı listede, yalnızca kullanıcı onayıyla çalışır (kural 5, ADR-040); yıkıcı
+araçlar (destructiveHint) açılamaz. Kimlik bilgisi yalnızca LiteLLM'de.
 """
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 
 Hosting = Literal["kurum-ici", "bulut"]
-Auth = Literal["none", "bearer", "api_key", "oauth"]    # api_key: X-API-Key başlığı (LiteLLM şifreler)
+# api_key: X-API-Key başlığı; basic: sır "kullanıcı:anahtar", LiteLLM base64'ler (Atlassian Cloud, ADR-040)
+Auth = Literal["none", "bearer", "api_key", "basic", "oauth"]
 Status = Literal["pending", "approved", "rejected"]
 MAX_TOOLS_PER_CONNECTION = 20
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
@@ -56,6 +58,7 @@ class McpConnection:
     enabled_tools: tuple[str, ...]
     created_at: datetime
     reviewed_at: datetime | None
+    write_tools: tuple[str, ...] = ()      # onaylı yazma (ADR-040)
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,7 @@ class McpTool:
     title: str | None
     description: str
     read_only: bool           # yalnızca sunucu readOnlyHint: true dediyse
+    destructive: bool = False  # sunucu destructiveHint: true dediyse (silme vb.) — hiç açılamaz
 
 
 def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:
@@ -110,27 +114,39 @@ def server_name(tenant_id: UUID, slug: str) -> str:
     return f"h{tenant_id.hex[:10]}_{slug.replace('-', '_')}"
 
 
-def check_tools(selected: list[str], available: list[McpTool]) -> tuple[str, ...]:
-    """Açılacak araçlar sunucuda olmalı ve salt okunur olmalı (kural 5)."""
+def check_tools(selected: list[str], available: list[McpTool],
+                write: list[str] | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Açılacak araçlar sunucuda olmalı. Okuma listesi yalnızca salt okunur araçlar (kural 5); yazma listesi
+    (ADR-040) yalnızca salt okunur olmayan ve yıkıcı olmayan araçlar — onların her çağrısı kullanıcı onayı ister."""
     by_name = {t.name: t for t in available}
     chosen = tuple(dict.fromkeys(selected))
-    if len(chosen) > MAX_TOOLS_PER_CONNECTION:
+    writes = tuple(dict.fromkeys(write or []))
+    if len(chosen) + len(writes) > MAX_TOOLS_PER_CONNECTION:
         raise AppError("validation_error", 422, f"Bağlantı başına en fazla {MAX_TOOLS_PER_CONNECTION} araç")
-    unknown = [t for t in chosen if t not in by_name]
+    unknown = [t for t in (*chosen, *writes) if t not in by_name]
     if unknown:
         raise AppError("validation_error", 422, f"Sunucuda olmayan araç: {', '.join(unknown)}")
-    writes = [t for t in chosen if not by_name[t].read_only]
-    if writes:
+    not_read = [t for t in chosen if not by_name[t].read_only]
+    if not_read:
         raise AppError("mcp_write_tool_blocked", 422,
-                       f"Yazma yapabilen araç açılamaz (onay akışı gelince): {', '.join(writes)}")
-    return chosen
+                       f"Yazma yapabilen araç okuma listesinde açılamaz; onaylı yazma olarak aç: {', '.join(not_read)}")
+    destructive = [t for t in writes if by_name[t].destructive]
+    if destructive:
+        raise AppError("mcp_destructive_tool_blocked", 422,
+                       f"Silme gibi geri alınamaz işlem yapan araç açılamaz: {', '.join(destructive)}")
+    read_in_write = [t for t in writes if by_name[t].read_only]
+    if read_in_write:
+        raise AppError("validation_error", 422, f"Salt okunur araç okuma listesinde açılır: {', '.join(read_in_write)}")
+    return chosen, writes
 
 
 def team_permissions(connections: list[McpConnection]) -> dict[str, list[str]]:
     """Kiracı takımının LiteLLM izni: yalnızca onaylı ve en az bir aracı açık bağlantılar. Boş araç listesi
-    LiteLLM'de "hepsi" anlamına gelebilir; bu yüzden aracı açık olmayan sunucu hiç verilmez."""
-    return {c.server_id: list(c.enabled_tools) for c in connections
-            if c.status == "approved" and c.server_id and c.enabled_tools}
+    LiteLLM'de "hepsi" anlamına gelebilir; bu yüzden aracı açık olmayan sunucu hiç verilmez. Yazma araçları da
+    izinde (ajan çalıştırabilsin); onaysız çalışmamaları agent-service'in kapısında (ADR-040) — LiteLLM'in /mcp
+    ucu dışarı açık değil, düz model geçişi MCP araç türünü reddeder."""
+    return {c.server_id: [*c.enabled_tools, *c.write_tools] for c in connections
+            if c.status == "approved" and c.server_id and (c.enabled_tools or c.write_tools)}
 
 
 def auto_approvable(card: CatalogServer | None) -> bool:

@@ -57,9 +57,61 @@ describe("ChatConversation (ADR-038 dosya ekleme)", () => {
     expect(remove).not.toHaveBeenCalled() // hata alan dosya sunucuda yok
 
     await userEvent.type(screen.getByRole("textbox"), "Özetle{Enter}")
-    expect(send).toHaveBeenCalledWith([{ role: "user", content: "Özetle" }], expect.any(Function), ["a1"])
+    expect(send).toHaveBeenCalledWith([{ role: "user", content: "Özetle" }], expect.any(Function), ["a1"], undefined)
     expect(await screen.findByText("Özet hazır.")).toBeInTheDocument()
     expect(screen.getByRole("list", { name: "Ekli dosyalar" })).toHaveTextContent("notlar.md")
     expect(screen.queryByRole("list", { name: "Eklenen dosyalar" })).not.toBeInTheDocument()
+  })
+})
+
+describe("ChatConversation (ADR-040 onaylı yazma)", () => {
+  const proposal: ChatTurn[] = [
+    { role: "user", content: "SCRUM'a kayıt aç" },
+    {
+      role: "assistant",
+      content: "Onayını bekliyorum.",
+      result: {
+        answer: "Onayını bekliyorum.",
+        sources: [],
+        steps: [],
+        pending_action: {
+          id: "a1",
+          connection: "Atlassian Cloud",
+          tool: "createJiraIssue",
+          arguments: { summary: "Hisar deneme" },
+          expires_at: new Date(Date.now() + 600_000).toISOString(),
+        },
+      },
+    },
+  ]
+
+  it("onay yeni tur olarak kararla gider; cevaptaki karar kartı kilitler", async () => {
+    const send = vi.fn().mockResolvedValue({
+      answer: "SCRUM-12 oluşturuldu.",
+      sources: [],
+      steps: [],
+      action: { id: "a1", status: "approved" },
+    })
+    render(<ChatConversation send={send} intro="giriş" initialTurns={proposal} approvals />)
+    await userEvent.click(screen.getByRole("button", { name: "Onayla" }))
+    expect(send).toHaveBeenCalledWith(
+      [
+        { role: "user", content: "SCRUM'a kayıt aç" },
+        { role: "assistant", content: "Onayını bekliyorum." },
+        { role: "user", content: "Onaylıyorum." },
+      ],
+      expect.any(Function),
+      [],
+      { id: "a1", decision: "approve" }
+    )
+    expect(await screen.findByText("SCRUM-12 oluşturuldu.")).toBeInTheDocument()
+    expect(screen.getByText("Onaylandı ve çalıştırıldı.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Onayla" })).not.toBeInTheDocument()
+  })
+
+  it("onay yetkisi verilmeyen sohbette kart yalnızca okunur", () => {
+    render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={proposal} />)
+    expect(screen.getByRole("group", { name: "Yazma işlemi" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Onayla" })).not.toBeInTheDocument()
   })
 })

@@ -1509,6 +1509,7 @@ export interface components {
         };
         /** AssistantChatIn */
         AssistantChatIn: {
+            action?: components["schemas"]["ChatActionIn"] | null;
             /** Attachment Ids */
             attachment_ids?: string[];
             /** Conversation Id */
@@ -1737,6 +1738,32 @@ export interface components {
             /** Preset */
             preset: string;
         };
+        /** ChatActionIn */
+        ChatActionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** ChatActionOut */
+        ChatActionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "rejected" | "failed";
+        };
         /** ChatIn */
         ChatIn: {
             /** Messages */
@@ -1761,6 +1788,7 @@ export interface components {
         };
         /** ChatOut */
         ChatOut: {
+            action?: components["schemas"]["ChatActionOut"] | null;
             /** Answer */
             answer: string;
             /** Conversation Id */
@@ -1773,11 +1801,36 @@ export interface components {
             /** Message Seq */
             message_seq?: number | null;
             not_found?: components["schemas"]["ChatNotFoundOut"] | null;
+            pending_action?: components["schemas"]["ChatPendingActionOut"] | null;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
             /** Steps */
             steps: components["schemas"]["ChatStepOut"][];
             usage?: components["schemas"]["ChatUsageOut"] | null;
+        };
+        /**
+         * ChatPendingActionOut
+         * @description Onay kartı (ADR-040).
+         */
+        ChatPendingActionOut: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Connection */
+            connection: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Tool */
+            tool: string;
         };
         /** ChatSourceOut */
         ChatSourceOut: {
@@ -1805,6 +1858,11 @@ export interface components {
             error?: string | null;
             /** Ok */
             ok: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             /** Tool */
             tool: string;
         };
@@ -1886,6 +1944,7 @@ export interface components {
         };
         /** ConversationMessageOut */
         ConversationMessageOut: {
+            action?: components["schemas"]["ChatActionOut"] | null;
             /** Attachments */
             attachments?: components["schemas"]["AttachmentOut"][];
             /** Content */
@@ -1893,6 +1952,7 @@ export interface components {
             /** Created At */
             created_at: string | null;
             feedback?: components["schemas"]["FeedbackOut"] | null;
+            pending_action?: components["schemas"]["ChatPendingActionOut"] | null;
             /** Role */
             role: string;
             /** Seq */
@@ -1942,6 +2002,11 @@ export interface components {
             max_tool_calls: number;
             /** Mcp */
             mcp?: string[];
+            /**
+             * Mcp Write
+             * @default false
+             */
+            mcp_write: boolean;
             /**
              * Model
              * @enum {string}
@@ -2533,7 +2598,7 @@ export interface components {
              * Auth
              * @enum {string}
              */
-            auth: "none" | "bearer" | "api_key" | "oauth";
+            auth: "none" | "bearer" | "api_key" | "basic" | "oauth";
             /** Category */
             category: string;
             /** Connectable */
@@ -2563,7 +2628,7 @@ export interface components {
              * @default bearer
              * @enum {string}
              */
-            auth: "none" | "bearer" | "api_key";
+            auth: "none" | "bearer" | "api_key" | "basic";
             /** Catalog Slug */
             catalog_slug?: string | null;
             /** Name */
@@ -2609,11 +2674,18 @@ export interface components {
             status: "pending" | "approved" | "rejected";
             /** Url */
             url: string;
+            /** Write Tools */
+            write_tools?: string[];
         };
         /** McpToolOut */
         McpToolOut: {
             /** Description */
             description: string;
+            /**
+             * Destructive
+             * @default false
+             */
+            destructive: boolean;
             /** Enabled */
             enabled: boolean;
             /** Name */
@@ -2622,11 +2694,18 @@ export interface components {
             read_only: boolean;
             /** Title */
             title: string | null;
+            /**
+             * Write Enabled
+             * @default false
+             */
+            write_enabled: boolean;
         };
         /** McpToolsIn */
         McpToolsIn: {
             /** Tools */
             tools?: string[];
+            /** Write Tools */
+            write_tools?: string[] | null;
         };
         /** McpToolsOut */
         McpToolsOut: {
@@ -2721,6 +2800,7 @@ export interface components {
          *     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz.
          */
         PortalChatIn: {
+            action?: components["schemas"]["ChatActionIn"] | null;
             /** Attachment Ids */
             attachment_ids?: string[];
             /** Conversation Id */

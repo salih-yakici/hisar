@@ -18,6 +18,9 @@ class CallerKey:
     # metadata.embed (ADR-020): gömme anahtarı yalnızca bu asistanı çağırır; restricted → grupla daralır
     embed_assistant: str | None = None
     embed_restricted: bool = False
+    # metadata.user (yalnızca portal sohbet anahtarı, master key yazar): onaylı yazmada işlemi öneren ve
+    # onaylayabilecek tek kişi (ADR-040). Yoksa yazma araçları verilmez.
+    user: str | None = None
 
     @property
     def is_portal_chat(self) -> bool:

@@ -14,7 +14,7 @@ from portal_api.domain.mcp import McpTool
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
 _UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
-_AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key"}
+_AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
 
 def rpc_result(response: httpx.Response) -> dict:
@@ -68,7 +68,8 @@ class LiteLLMMcp:
             annotations = t.get("annotations") or {}
             tools.append(McpTool(name=name.removeprefix(prefix), title=annotations.get("title") or t.get("title"),
                                  description=str(t.get("description") or "")[:500],
-                                 read_only=annotations.get("readOnlyHint") is True))
+                                 read_only=annotations.get("readOnlyHint") is True,
+                                 destructive=annotations.get("destructiveHint") is True))
         return tools
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:

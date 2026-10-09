@@ -20,7 +20,8 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
-                 "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections"]
+                 "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
+                 "mcp_pending_actions"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -160,6 +161,10 @@ async def _seed_tenant(sessions, slug: str) -> dict:
             text("INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name) "
                  "VALUES (:t, 'ik-sistemi', 'İK sistemi', :u, 'kurum-ici', :sn)"),
             {"t": ids["tenant"], "u": f"https://mcp.{slug}.example.com/", "sn": f"h{slug}_ik-sistemi"})
+        await s.execute(
+            text("INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, "
+                 "arguments, expires_at) VALUES (:t, 'u', 'ik', 'ik-sistemi', 'izin_talebi_olustur', '{}', "
+                 "now() + interval '1 hour')"), {"t": ids["tenant"]})
         await s.execute(
             text("INSERT INTO tenant_guardrails (tenant_id, settings, pack_version) VALUES (:t, :s, 1)"),
             {"t": ids["tenant"], "s": '{"enabled": true, "custom": [{"kind": "kelime", "label": "Gizli", '

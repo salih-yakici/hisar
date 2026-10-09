@@ -1,13 +1,20 @@
-/** 1.10.8 kabul ölçütü (ADR-021): demo MCP sunucusunu bağla → operatör onayı (gerçek CLI) → yalnızca okuma
- * aracı açılır (yazma kilitli) → asistan formunda bağlı sistem seçilir. Araçlar LiteLLM üzerinden, çıkış
- * vekilinden geçerek gerçekten okunur. Geliştirme ortamı gerekir: MCP_DEV_HOSTS=mcp-demo, compose profili dev. */
+/** 1.10.8 kabul ölçütü (ADR-021, ADR-040): demo MCP sunucusunu bağla → kurum içi katalog kartı otomatik onaylı →
+ * okuma aracı açılır; yazma aracı yalnızca "onaylı yazma" grubunda → asistan formunda bağlı sistem ve onaylı yazma
+ * seçilir. Araçlar LiteLLM üzerinden, çıkış vekilinden geçerek gerçekten okunur. Geliştirme ortamı gerekir:
+ * MCP_DEV_HOSTS=mcp-demo, compose profili dev. */
 import { expect, test } from "@playwright/test"
 
-import { approveMcp, expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, snap } from "./support.ts"
 
-test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, info) => {
+test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", async ({ page }, info) => {
   test.setTimeout(180_000)
   const name = `İK demo ${info.project.name}`
+
+  // Yarıda kalmış önceki koşunun bağlantısı varsa kaldır (aynı ad ikinci kez bağlanamaz)
+  const stale = (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string }[]
+  for (const c of stale.filter((x) => x.name === name)) {
+    await page.request.delete(`/api/mcp/connections/${c.id}`, { headers: { "X-Hisar-CSRF": "1" } })
+  }
 
   await page.goto("/mcp")
   await expect(page.getByRole("heading", { name: "MCP bağlantıları", level: 1 })).toBeVisible()
@@ -20,15 +27,10 @@ test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, 
   await dialog.getByLabel("Bağlantı adı").fill(name)
   await dialog.getByLabel("Belirteç").fill("demo-anahtar") // demo sunucusunun sabit test belirteci (infra/mcp-demo)
   await dialog.getByRole("button", { name: "Bağlantı başvurusu yap" }).click()
-  await expect(page.getByText("Başvuru alındı.", { exact: false })).toBeVisible()
+  // Katalogdaki kurum içi kart ulaşılabilirse hemen onaylı (ADR-021 eki): operatör kuyruğuna düşmez
+  await expect(page.getByText("Bağlandı.", { exact: false })).toBeVisible()
   await expect(page).toHaveURL(/sekme=baglantilar/)
   const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
-  await expect(row).toContainText("Onay bekliyor")
-
-  // Operatör: kiracılar arası kuyruktan onay (LiteLLM üzerinden ulaşılabilirlik denetimi dahil)
-  const connections = (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string }[]
-  approveMcp(connections.find((c) => c.name === name)!.id)
-  await page.reload()
   await expect(row).toContainText("Onaylandı")
 
   await row.getByRole("button", { name: `${name} araçları` }).click()
@@ -36,13 +38,14 @@ test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, 
   const read = tools.getByRole("listitem").filter({ hasText: "izin_bakiyesi" })
   const write = tools.getByRole("listitem").filter({ hasText: "izin_talebi_olustur" })
   await expect(read).toContainText("Okuma")
-  await expect(write).toContainText("Yazma")
-  await expect(write.getByRole("checkbox")).toBeDisabled() // kural 5
+  await expect(write).toContainText("Yazma · onaylı")
+  await expect(tools.getByRole("group", { name: "Onaylı yazma araçları" })).toContainText("kendiliğinden çalıştırmaz")
   await read.getByRole("checkbox").check()
+  await write.getByRole("checkbox").check() // kural 5: her çağrı kullanıcı onayıyla (ADR-040)
   await snap(page, info, "91-mcp-araclar")
   await tools.getByRole("button", { name: "Araçları kaydet" }).click()
   await expect(page.getByText("Araçlar güncellendi.")).toBeVisible()
-  await expect(row).toContainText("Açık araçlar: izin_bakiyesi")
+  await expect(row).toContainText("Açık araçlar: izin_bakiyesi · Onaylı yazma: izin_talebi_olustur")
 
   // Asistan formu: bağlı sistem seçilebilir
   const created = await page.request.post("/api/assistants", {
@@ -53,6 +56,11 @@ test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, 
   await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
   await page.getByRole("button", { name: /^Bağlı sistemler \(MCP\)/ }).click()
   await page.getByRole("checkbox", { name: new RegExp(name) }).check()
+  const writeSwitch = page.getByRole("switch", { name: "Onaylı yazma" })
+  await expect(writeSwitch).not.toBeChecked() // varsayılan kapalı
+  await writeSwitch.click()
+  await expect(page.getByRole("complementary", { name: "Özet" })).toContainText("Onaylı yazma")
+  await expectNoHorizontalScroll(page)
   await page.getByRole("button", { name: "Şimdi kaydet" }).click()
   await expect(page.getByText("Tüm değişiklikler kayıtlı.")).toBeVisible()
 

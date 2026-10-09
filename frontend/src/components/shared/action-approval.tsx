@@ -1,0 +1,136 @@
+import { useEffect, useId, useState } from "react"
+import { CheckIcon, CircleSlashIcon, ClockIcon, PencilLineIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { Button } from "@/components/ui/button"
+import type { ChatActionResult, ChatPendingAction } from "@/lib/chat"
+
+const LONG = 280 // bundan uzun alan değeri katlanır
+
+/**
+ * Onay kartı (ADR-040): asistanın bağlı sistemde yapmak istediği yazma işlemi. Kullanıcı onaylamadan hiçbir şey
+ * yazılmaz; karar sonraki sohbet turuyla gider. Karar verilmiş ya da süresi dolmuş kart kilitlenir.
+ */
+export function ActionApproval({
+  action,
+  decided,
+  disabled,
+  onDecide,
+}: {
+  action: ChatPendingAction
+  /** Bu işlem için sonraki cevapta uygulanan karar (varsa) */
+  decided?: ChatActionResult["status"] | "deciding-approve" | "deciding-reject"
+  disabled?: boolean
+  /** Verilmezse kart yalnızca okunur (ör. onay yetkisi olmayan görünüm) */
+  onDecide?: (decision: "approve" | "reject") => void
+}) {
+  const { t } = useTranslation()
+  const titleId = useId()
+  const now = useNow()
+  const left = Math.max(0, new Date(action.expires_at).getTime() - now)
+  const expired = left === 0
+  const minutes = Math.ceil(left / 60_000)
+  const entries = Object.entries(action.arguments)
+  const open = !decided && !expired && onDecide
+  return (
+    <div
+      role="group"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
+    >
+      <div className="flex items-start gap-2">
+        <PencilLineIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span id={titleId} className="text-sm font-medium">
+            {open ? t("Onayın gerekiyor") : t("Yazma işlemi")}
+          </span>
+          <span className="text-[13px] break-words text-muted-foreground">
+            {action.connection} ›{" "}
+            <span className="font-mono" translate="no">
+              {action.tool}
+            </span>
+          </span>
+        </div>
+      </div>
+      {entries.length > 0 && (
+        <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+          {entries.map(([key, value]) => (
+            <ArgumentRow key={key} name={key} value={value} />
+          ))}
+        </dl>
+      )}
+      <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+        {open ? (
+          <>
+            <Button size="sm" disabled={disabled} onClick={() => onDecide("approve")}>
+              <CheckIcon aria-hidden /> {t("Onayla")}
+            </Button>
+            <Button size="sm" variant="outline" disabled={disabled} onClick={() => onDecide("reject")}>
+              <XIcon aria-hidden /> {t("Vazgeç")}
+            </Button>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <ClockIcon aria-hidden className="size-3.5" />
+              {t("{{count}} dk içinde onaylanmazsa geçersiz olur", { count: minutes })}
+            </span>
+          </>
+        ) : (
+          <DecisionNote state={decided ?? (expired ? "expired" : "readonly")} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function DecisionNote({ state }: { state: string }) {
+  const { t } = useTranslation()
+  const note: Record<string, [typeof CheckIcon, string, string]> = {
+    approved: [CheckIcon, "text-success", t("Onaylandı ve çalıştırıldı.")],
+    failed: [TriangleAlertIcon, "text-destructive", t("Onaylandı ama sistem işlemi tamamlayamadı.")],
+    rejected: [CircleSlashIcon, "text-muted-foreground", t("Vazgeçildi; hiçbir şey yazılmadı.")],
+    expired: [ClockIcon, "text-muted-foreground", t("Onay süresi doldu; hiçbir şey yazılmadı.")],
+    "deciding-approve": [ClockIcon, "text-muted-foreground", t("Onaylandı, çalıştırılıyor…")],
+    "deciding-reject": [ClockIcon, "text-muted-foreground", t("Vazgeçiliyor…")],
+    readonly: [ClockIcon, "text-muted-foreground", t("Onay bekliyor.")],
+  }
+  const [Icon, tone, text] = note[state] ?? note.readonly
+  return (
+    <span className="flex items-center gap-1.5 text-[13px]">
+      <Icon aria-hidden className={`size-4 ${tone}`} />
+      {text}
+    </span>
+  )
+}
+
+function ArgumentRow({ name, value }: { name: string; value: unknown }) {
+  const { t } = useTranslation()
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2)
+  return (
+    <>
+      <dt className="font-mono break-all text-muted-foreground" translate="no">
+        {name}
+      </dt>
+      <dd className="min-w-0 break-words whitespace-pre-wrap">
+        {text.length > LONG ? (
+          <details>
+            <summary className="cursor-pointer select-none">
+              {text.slice(0, LONG)}… <span className="text-primary">{t("Tamamını göster")}</span>
+            </summary>
+            {text}
+          </details>
+        ) : (
+          text
+        )}
+      </dd>
+    </>
+  )
+}
+
+/** Geri sayım için yarım dakikada bir yenilenen saat. */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}

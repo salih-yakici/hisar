@@ -70,7 +70,6 @@
   "Seçtiğin koleksiyonlardan biri bulunamadı; silinmiş olabilir. Listeyi yenileyip tekrar seç.": "One of the selected collections was not found; it may have been deleted. Refresh the list and select again.",
   "Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.": "Couldn't reach the server. Check your internet connection and try again.",
   "Taranmış PDF: dosyada metin katmanı yok. Metin içeren bir PDF yükle (OCR yakında).": "Scanned PDF: the file has no text layer. Upload a PDF that contains text (OCR coming soon).",
-  "Yazma yapabilen araçlar açılamaz; yalnızca okuma araçlarını seç.": "Tools that can write can't be enabled; select only read tools.",
   "Çok fazla deneme yaptın. Biraz bekleyip tekrar dene.": "Too many attempts. Wait a moment and try again.",
   "Önce e-posta adresini doğrula; gelen kutundaki bağlantıya tıkla.": "Verify your email address first; click the link in your inbox.",
   "İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "The indexing queue is unreachable right now. Try again in a few minutes.",
@@ -118,5 +117,10 @@
   "Genel asistan kurumunda kapalı. Listeden bir asistan seç.": "The general agent is turned off in your organization. Pick an agent from the list.",
   "Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle.": "Files in this chat reached the limit. Attach the file in a new chat.",
   "Avatar geçersiz. PNG, JPEG ya da WebP; en az 256×256, kareye yakın bir görsel seç.": "Invalid avatar. Choose a roughly square PNG, JPEG or WebP image of at least 256×256.",
-  "Görsel çok büyük. En fazla 1 MB yükle.": "The image is too large. Upload at most 1 MB."
+  "Görsel çok büyük. En fazla 1 MB yükle.": "The image is too large. Upload at most 1 MB.",
+  "Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç.": "Write tools can't be enabled as read tools; enable them as approved writes.",
+  "Silme gibi geri alınamaz işlem yapan araçlar açılamaz.": "Tools that perform irreversible actions such as deletion can't be enabled.",
+  "Onay bekleyen işlem bulunamadı.": "No action awaiting approval was found.",
+  "İşlemin onay süresi doldu; asistandan yeniden iste.": "The approval window for this action expired; ask the agent again.",
+  "Bu işlem için zaten karar verildi.": "A decision has already been made for this action."
 }

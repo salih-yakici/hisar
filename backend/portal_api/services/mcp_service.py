@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -29,7 +30,8 @@ class McpService:
 
     Başvuru (owner/admin): adres doğrulanır, sunucu LiteLLM'de etkisiz kurulur, kayıt `pending`.
     Katalogdaki kurum içi sunucu ulaşılabilirse hemen `approved` (auto_approvable); diğerleri
-    onay (operatör, konsol/CLI) bekler. Araçlar (owner/admin): yalnızca salt okunur olanlar açılır;
+    onay (operatör, konsol/CLI) bekler. Araçlar (owner/admin): okuma listesinde yalnızca salt okunurlar; yazma
+    listesinde (ADR-040) yalnızca yıkıcı olmayanlar ve her çağrısı kullanıcı onayı ister;
     kiracı takımının LiteLLM izni her değişiklikte baştan yazılır (onaylı + aracı açık bağlantılar).
     """
 
@@ -59,10 +61,12 @@ class McpService:
             if not card.connectable:
                 raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
             url, auth = card.url or url, card.auth
-        if auth not in ("none", "bearer", "api_key"):
-            raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer ya da api_key")
+        if auth not in ("none", "bearer", "api_key", "basic"):
+            raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
         if auth != "none" and not (secret or "").strip():
             raise AppError("validation_error", 422, "Belirteç gerekli")
+        if auth == "basic" and not re.fullmatch(r"[^:\s]+:\S+", (secret or "").strip()):
+            raise AppError("validation_error", 422, "Kullanıcı adı (e-posta) ve API anahtarı gerekli")
         clean = clean_url(url or "", self._dev_hosts)
         host = urlsplit(clean).hostname or ""
         if host not in self._dev_hosts:
@@ -119,17 +123,22 @@ class McpService:
             return connection, []
         return connection, await self._gateway.list_tools(connection.server_name)
 
-    async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str]) -> McpConnection:
+    async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str],
+                        write_tools: list[str] | None = None) -> McpConnection:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
             if connection.status != "approved":
                 raise AppError("mcp_not_approved", 409, "Bağlantı henüz onaylanmadı")
-            chosen = check_tools(tools, await self._gateway.list_tools(connection.server_name))
-            await uow.mcp.set_tools(connection_id, chosen)
+            chosen, writes = check_tools(tools, await self._gateway.list_tools(connection.server_name),
+                                         connection.write_tools if write_tools is None else write_tools)
+            await uow.mcp.set_tools(connection_id, chosen, writes)
             await self._sync_team(uow)
             await uow.audit.append("mcp.tools_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject, "tools": list(chosen)})
+            if writes != connection.write_tools:
+                await uow.audit.append("mcp.write_tools_changed", resource=str(connection_id), actor_type="user",
+                                       detail={"by": actor.subject, "write_tools": list(writes)})
             updated = await uow.mcp.get(connection_id)
         assert updated is not None
         return updated

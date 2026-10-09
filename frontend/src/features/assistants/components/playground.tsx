@@ -25,7 +25,7 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import type { ChatMessageIn, ChatProgress } from "@/lib/chat"
+import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { k, translate } from "@/lib/i18n"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
@@ -176,10 +176,15 @@ function AssistantPlayground({
   const removeConversation = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
-  const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
+  const send = (
+    messages: ChatMessageIn[],
+    onProgress?: (p: ChatProgress) => void,
+    _attachmentIds?: string[],
+    action?: ChatDecision
+  ) =>
     trying
       ? chat.mutateAsync({ id: assistant.id, messages, draft, onProgress })
-      : conversation.send(messages[messages.length - 1].content, onProgress)
+      : conversation.send(messages[messages.length - 1].content, onProgress, [], action)
   const examples = catalog.data?.find((x) => x.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const reset = () => {
@@ -326,6 +331,7 @@ function AssistantPlayground({
             ),
           }}
           initialTurns={trying ? [] : conversation.initialTurns}
+          approvals={!trying}
           onNewChat={conversation.startNew}
           notice={trying ? undefined : chatNotice}
           feedback={

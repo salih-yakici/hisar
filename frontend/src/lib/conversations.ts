@@ -8,7 +8,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 
 import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
-import type { ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat"
+import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat"
 import { streamChat } from "@/lib/chat-stream"
 
 export type Conversation = components["schemas"]["ConversationOut"]
@@ -84,17 +84,21 @@ export function sendConversationMessage({
   conversationId,
   onProgress,
   attachmentIds = [],
+  action,
 }: {
   target: ConversationTarget
   message: string
   conversationId: string | null
   onProgress?: (p: ChatProgress) => void
   attachmentIds?: string[]
+  /** Onay kartındaki karar (ADR-040); yalnızca kayıtlı asistan konuşmasında */
+  action?: ChatDecision
 }): Promise<ChatReply> {
   const body = {
     message,
     ...(conversationId ? { conversation_id: conversationId } : {}),
     ...(attachmentIds.length ? { attachment_ids: attachmentIds } : {}),
+    ...(action ? { action } : {}),
   }
   const path = chatPath(target)
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
@@ -108,7 +112,14 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
       : {
           role: "assistant",
           content: m.content,
-          result: { answer: m.content, sources: m.sources as ChatSourceRef[], steps: [], message_seq: m.seq },
+          result: {
+            answer: m.content,
+            sources: m.sources as ChatSourceRef[],
+            steps: [],
+            message_seq: m.seq,
+            pending_action: m.pending_action ?? null,
+            action: m.action ?? null,
+          },
           feedback: m.feedback ?? null,
         }
   )
@@ -144,13 +155,19 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
     activate(null)
     setChatKey(`yeni-${Date.now()}`)
   }
-  const send = async (message: string, onProgress?: (p: ChatProgress) => void, attachmentIds: string[] = []) => {
+  const send = async (
+    message: string,
+    onProgress?: (p: ChatProgress) => void,
+    attachmentIds: string[] = [],
+    action?: ChatDecision
+  ) => {
     const reply = await sendConversationMessage({
       target,
       message,
       conversationId: activeRef.current,
       onProgress,
       attachmentIds,
+      action,
     })
     if (reply.conversation_id) activate(reply.conversation_id)
     void refreshList()

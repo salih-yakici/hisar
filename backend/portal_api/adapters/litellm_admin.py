@@ -182,13 +182,17 @@ class LiteLLMAdmin:
         return _key(body), body["key"]
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int) -> tuple[str, str]:
+                              ttl_s: int, user: str | None = None) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
-        kullanıcının grupları metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar)."""
+        kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
+        kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040)."""
+        meta = {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)}
+        if user:
+            meta["user"] = user
         r = await self._request("POST", "/key/generate", json={
             "team_id": team_id, "duration": f"{ttl_s}s",
             "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}",
-            "metadata": {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)},
+            "metadata": meta,
         })
         await self._ok(r)
         body = r.json()

@@ -8,6 +8,7 @@ from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.mcp_db import DbMcpDirectory
+from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
@@ -70,6 +71,7 @@ def get_agent_runner(
                        DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        run_log=DbRunLog(request.app.state.sessions),
+                       pending=DbPendingActions(request.app.state.sessions),
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context)
 
 

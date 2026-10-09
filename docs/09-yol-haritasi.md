@@ -105,7 +105,7 @@ Teknik yetenek zaten var; açılan şey **izin**.
 | # | Açılan | Ön koşul |
 |---|---|---|
 | 3.1 | `mcp` araç kaynağı + saha konnektörü | Konnektör imzalama hattı |
-| 3.2 | Yazma yetkili araçlar (taslak modu) | Onay akışı çalışıyor |
+| 3.2 | Yazma yetkili araçlar (taslak modu) | Onay akışı çalışıyor — **MCP için yapıldı (ADR-040, 2026-10-09)**: öner → kullanıcı onayı → çalıştır, yalnızca portal sohbeti |
 | 3.3 | Onaylı uygulama | Geri alma mekanizması + denetim kaydı |
 | 3.4 | Sınırlı otonomi | Müşteri bazında, kanıt biriktikten sonra |
 

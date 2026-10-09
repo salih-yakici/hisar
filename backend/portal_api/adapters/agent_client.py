@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from datetime import datetime
 from uuid import UUID
 
 import httpx
@@ -10,6 +11,7 @@ import httpx
 from hisar_core.errors import REQUEST_ID_HEADER, AppError
 from hisar_core.log import request_id_var
 from portal_api.domain.chat import (
+    ActionResult,
     ChatAnswer,
     ChatDelta,
     ChatEvent,
@@ -19,6 +21,7 @@ from portal_api.domain.chat import (
     ChatStep,
     ChatUsage,
     NotFound,
+    PendingActionInfo,
 )
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
@@ -50,6 +53,8 @@ class AgentServiceClient:
             steps=_steps(meta),
             usage=_usage(body.get("usage")),
             not_found=_not_found(meta),
+            pending_action=_pending(meta),
+            action=_action(meta),
         )
 
 
@@ -107,7 +112,9 @@ class AgentServiceClient:
                                      s.get("page_from")) for s in meta.get("sources", [])),
             steps=_steps(meta),
             usage=usage,
-            not_found=_not_found(meta))
+            not_found=_not_found(meta),
+            pending_action=_pending(meta),
+            action=_action(meta))
 
 
 def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str | None,
@@ -136,6 +143,9 @@ _PASS = {
     "context_too_long": (400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor"),
     "model_timeout": (504, "Model zamanında yanıt vermedi"),
     "internal_error": (502, "Asistan servisinde beklenmeyen hata"),
+    "mcp_action_not_found": (404, "Onay bekleyen işlem bulunamadı"),
+    "mcp_action_expired": (410, "İşlemin onay süresi doldu; asistandan yeniden iste"),
+    "mcp_action_decided": (409, "Bu işlem için zaten karar verildi"),
 }
 
 
@@ -189,7 +199,31 @@ def _error_code(r: httpx.Response) -> str:
 def _step(d: dict, tool: str) -> ChatStep:
     error = d.get("error")
     return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")),
-                    error if error in ("unreachable", "tool_error", "timeout", "failed") else None)
+                    error if error in ("unreachable", "tool_error", "timeout", "failed", "rejected") else None,
+                    d.get("pending") is True)
+
+
+def _pending(meta: dict) -> PendingActionInfo | None:
+    raw = meta.get("pending_action")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return PendingActionInfo(UUID(str(raw["id"])), str(raw.get("connection") or "")[:120],
+                                 str(raw.get("tool") or "")[:120],
+                                 raw["arguments"] if isinstance(raw.get("arguments"), dict) else {},
+                                 datetime.fromisoformat(str(raw["expires_at"])))
+    except (KeyError, ValueError):
+        return None
+
+
+def _action(meta: dict) -> ActionResult | None:
+    raw = meta.get("action")
+    if not isinstance(raw, dict) or raw.get("status") not in ("approved", "rejected", "failed"):
+        return None
+    try:
+        return ActionResult(UUID(str(raw["id"])), raw["status"])
+    except (KeyError, ValueError):
+        return None
 
 
 def _not_found(meta: dict) -> NotFound | None:

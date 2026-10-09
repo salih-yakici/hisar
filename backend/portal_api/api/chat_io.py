@@ -13,7 +13,15 @@ from collections.abc import AsyncIterator
 from fastapi.responses import StreamingResponse
 
 from hisar_core.errors import AppError
-from portal_api.api.schemas import ChatNotFoundOut, ChatOut, ChatSourceOut, ChatStepOut, ChatUsageOut
+from portal_api.api.schemas import (
+    ChatActionOut,
+    ChatNotFoundOut,
+    ChatOut,
+    ChatPendingActionOut,
+    ChatSourceOut,
+    ChatStepOut,
+    ChatUsageOut,
+)
 from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatStep
 
 log = logging.getLogger("hisar.chat")
@@ -32,11 +40,20 @@ def chat_out(result) -> ChatOut:
         if getattr(result, "not_found", None) else None,
         conversation_id=getattr(result, "conversation_id", None),
         message_seq=getattr(result, "message_seq", None),
+        pending_action=pending_out(getattr(result, "pending_action", None)),
+        action=ChatActionOut(id=a.id, status=a.status) if (a := getattr(result, "action", None)) else None,  # type: ignore[arg-type]
     )
 
 
+def pending_out(p) -> ChatPendingActionOut | None:
+    if p is None:
+        return None
+    return ChatPendingActionOut(id=p.id, connection=p.connection, tool=p.tool, arguments=p.arguments,
+                                expires_at=p.expires_at)
+
+
 def step_out(s: ChatStep) -> ChatStepOut:
-    return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error)
+    return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error, pending=s.pending)
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

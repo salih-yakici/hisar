@@ -47,7 +47,8 @@ class LiteLLMKeyVerifier:
             raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
         return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"),
                          user_groups=_groups(meta.get("user_groups")), purpose=purpose,
-                         embed_assistant=assistant, embed_restricted=embed.get("restricted") is True)
+                         embed_assistant=assistant, embed_restricted=embed.get("restricted") is True,
+                         user=_user(meta.get("user")) if purpose == "portal-chat" else None)
 
 
 def _groups(raw: object) -> tuple[str, ...]:
@@ -55,6 +56,10 @@ def _groups(raw: object) -> tuple[str, ...]:
     if not isinstance(raw, list):
         return ()
     return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
+
+
+def _user(raw: object) -> str | None:
+    return raw if isinstance(raw, str) and 0 < len(raw) <= 200 else None
 
 
 def _purpose(raw: object) -> str | None:

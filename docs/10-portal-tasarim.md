@@ -249,10 +249,19 @@ vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan 
 ### MCP (1.10.8)
 `/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Marketplace** (kurum içi / bulut grupları, "Özel MCP
 sunucusu ekle" kutusu, bulut kartlarında "veri dışarı çıkar" uyarısı, OAuth'lular "Yakında") ve
-**Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar; Araçlar,
-Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı), bulutta açık onay
-kutusu. Araçlar penceresi: okuma araçları seçilebilir, yazma araçları kilitli ve gerekçeli. Asistan formunun
-③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; cevap adımlarında "Bağlı sistemi sorguladı".
+**Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
+araçları; Araçlar, Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
+`basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki
+grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli).
+Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; seçilenlerde yazma aracı
+varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
+sistemi sorguladı" / "Onayını istedi".
+
+**Onay kartı (ADR-040):** asistan yazma aracını çağırınca cevabın altında kart: "Onayın gerekiyor · <sistem> ›
+<araç>", alanlar tanım listesi (uzun değer katlanır), geri sayım, **Onayla** / **Vazgeç**. Karar kullanıcının
+iletisi olarak gider ("Onaylıyorum." / "Vazgeçtim, yapma."); kart kilitlenir (Onaylandı ve çalıştırıldı /
+Vazgeçildi / Süresi doldu / Sistem tamamlayamadı). Konuşma yeniden açılınca kart durumuyla görünür. Yalnızca
+Sohbet ve Playground'ın kayıtlı asistan sohbetinde düğmeli; başka yerde yalnızca okunur.
 
 ### Akış (ADR-022)
 Tüm sohbet bileşenleri (koleksiyon, asistan formu, playground) akış ucunu kullanır: önce son adım ("Dokümanlarda

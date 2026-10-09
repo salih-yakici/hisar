@@ -221,6 +221,16 @@
       },
       "AssistantChatIn": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachment_ids": {
             "items": {
               "format": "uuid",
@@ -872,6 +882,53 @@
         "title": "AvatarPresetIn",
         "type": "object"
       },
+      "ChatActionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "decision"
+        ],
+        "title": "ChatActionIn",
+        "type": "object"
+      },
+      "ChatActionOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "rejected",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "ChatActionOut",
+        "type": "object"
+      },
       "ChatIn": {
         "properties": {
           "messages": {
@@ -937,6 +994,16 @@
       },
       "ChatOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "title": "Answer",
             "type": "string"
@@ -979,6 +1046,16 @@
               }
             ]
           },
+          "pending_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatPendingActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/ChatSourceOut"
@@ -1010,6 +1087,43 @@
           "steps"
         ],
         "title": "ChatOut",
+        "type": "object"
+      },
+      "ChatPendingActionOut": {
+        "description": "Onay kartı (ADR-040).",
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "connection",
+          "tool",
+          "arguments",
+          "expires_at"
+        ],
+        "title": "ChatPendingActionOut",
         "type": "object"
       },
       "ChatSourceOut": {
@@ -1076,6 +1190,11 @@
           },
           "ok": {
             "title": "Ok",
+            "type": "boolean"
+          },
+          "pending": {
+            "default": false,
+            "title": "Pending",
             "type": "boolean"
           },
           "tool": {
@@ -1314,6 +1433,16 @@
       },
       "ConversationMessageOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/AttachmentOut"
@@ -1341,6 +1470,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FeedbackOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatPendingActionOut"
               },
               {
                 "type": "null"
@@ -1467,6 +1606,11 @@
             "maxItems": 5,
             "title": "Mcp",
             "type": "array"
+          },
+          "mcp_write": {
+            "default": false,
+            "title": "Mcp Write",
+            "type": "boolean"
           },
           "model": {
             "enum": [
@@ -3104,6 +3248,7 @@
               "none",
               "bearer",
               "api_key",
+              "basic",
               "oauth"
             ],
             "title": "Auth",
@@ -3179,7 +3324,8 @@
             "enum": [
               "none",
               "bearer",
-              "api_key"
+              "api_key",
+              "basic"
             ],
             "title": "Auth",
             "type": "string"
@@ -3314,6 +3460,13 @@
           "url": {
             "title": "Url",
             "type": "string"
+          },
+          "write_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Write Tools",
+            "type": "array"
           }
         },
         "required": [
@@ -3338,6 +3491,11 @@
             "title": "Description",
             "type": "string"
           },
+          "destructive": {
+            "default": false,
+            "title": "Destructive",
+            "type": "boolean"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -3360,6 +3518,11 @@
               }
             ],
             "title": "Title"
+          },
+          "write_enabled": {
+            "default": false,
+            "title": "Write Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3381,6 +3544,21 @@
             "maxItems": 50,
             "title": "Tools",
             "type": "array"
+          },
+          "write_tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Write Tools"
           }
         },
         "title": "McpToolsIn",
@@ -3621,6 +3799,16 @@
       "PortalChatIn": {
         "description": "Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa\nyeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz.",
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachment_ids": {
             "items": {
               "format": "uuid",

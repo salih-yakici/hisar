@@ -208,6 +208,7 @@ class PortalChatIn(BaseModel):
     message: str | None = Field(default=None, min_length=1, max_length=4000)
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
+    action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
 
     @model_validator(mode="after")
     def _one_mode(self):
@@ -217,7 +218,14 @@ class PortalChatIn(BaseModel):
             raise ValueError("conversation_id yalnızca message ile")
         if self.attachment_ids and self.message is None:
             raise ValueError("attachment_ids yalnızca message ile")
+        if self.action is not None and self.conversation_id is None:
+            raise ValueError("action yalnızca conversation_id ile")
         return self
+
+
+class ChatActionIn(BaseModel):
+    id: UUID
+    decision: Literal["approve", "reject"]
 
 
 class ChatSourceOut(BaseModel):
@@ -232,7 +240,22 @@ class ChatStepOut(BaseModel):
     tool: str
     arguments: dict
     ok: bool
-    error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed (içerik yok)
+    error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
+    pending: bool = False             # yazma önerildi, kullanıcı onayı bekliyor (ADR-040)
+
+
+class ChatPendingActionOut(BaseModel):
+    """Onay kartı (ADR-040)."""
+    id: UUID
+    connection: str
+    tool: str
+    arguments: dict
+    expires_at: datetime
+
+
+class ChatActionOut(BaseModel):
+    id: UUID
+    status: Literal["approved", "rejected", "failed"]
 
 
 class ChatNotFoundOut(BaseModel):
@@ -254,6 +277,8 @@ class ChatOut(BaseModel):
     not_found: ChatNotFoundOut | None = None
     conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
     message_seq: int | None = None        # kayıtlı cevabın sırası; geri bildirim ucu bununla (ADR-036)
+    pending_action: ChatPendingActionOut | None = None   # onay bekleyen yazma (ADR-040)
+    action: ChatActionOut | None = None                  # bu cevapta uygulanan karar
 
 
 class DocumentOut(BaseModel):
@@ -301,6 +326,7 @@ class DefinitionIO(BaseModel):
     skills: list[str] = Field(default_factory=list, max_length=6)
     mcp: list[str] = Field(default_factory=list, max_length=5)   # onaylı MCP bağlantılarının kısa adları
     stream: bool = True                                           # cevap yazıldıkça aksın
+    mcp_write: bool = False                                       # onaylı yazma (ADR-040)
 
 
 class SkillOut(BaseModel):
@@ -397,6 +423,8 @@ class ConversationMessageOut(BaseModel):
     created_at: datetime | None
     feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
     attachments: list["AttachmentOut"] = Field(default_factory=list)   # kullanıcı iletisinin ekleri (ADR-038)
+    pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
+    action: ChatActionOut | None = None                  # cevabın uyguladığı karar
 
 
 class ConversationDetailOut(BaseModel):
@@ -588,7 +616,7 @@ class McpCatalogOut(BaseModel):
     hosting: Literal["kurum-ici", "bulut"]
     data_leaves: bool
     connectable: bool
-    auth: Literal["none", "bearer", "api_key", "oauth"]
+    auth: Literal["none", "bearer", "api_key", "basic", "oauth"]
     description: str
     url: str | None
 
@@ -597,8 +625,8 @@ class McpConnectIn(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     catalog_slug: str | None = Field(default=None, max_length=60)
     url: str | None = Field(default=None, max_length=300)
-    auth: Literal["none", "bearer", "api_key"] = "bearer"
-    secret: str | None = Field(default=None, max_length=4000)
+    auth: Literal["none", "bearer", "api_key", "basic"] = "bearer"
+    secret: str | None = Field(default=None, max_length=4000)   # basic: "kullanıcı:anahtar"
 
 
 class McpConnectionOut(BaseModel):
@@ -611,6 +639,7 @@ class McpConnectionOut(BaseModel):
     status: Literal["pending", "approved", "rejected"]
     review_note: str | None
     enabled_tools: list[str]
+    write_tools: list[str] = Field(default_factory=list)   # onaylı yazma (ADR-040)
     created_at: datetime
     reviewed_at: datetime | None
 
@@ -620,7 +649,9 @@ class McpToolOut(BaseModel):
     title: str | None
     description: str
     read_only: bool
+    destructive: bool = False
     enabled: bool
+    write_enabled: bool = False
 
 
 class McpToolsOut(BaseModel):
@@ -630,6 +661,7 @@ class McpToolsOut(BaseModel):
 
 class McpToolsIn(BaseModel):
     tools: list[str] = Field(default_factory=list, max_length=50)
+    write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez
 
 
 # --- asistan değerlendirmesi (ADR-024) ---
