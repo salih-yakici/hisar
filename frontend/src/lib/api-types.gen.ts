@@ -1530,7 +1530,7 @@ export interface components {
             /** Name */
             name: string;
             /** Template Slug */
-            template_slug: string;
+            template_slug?: string | null;
         };
         /** AssistantDraftIn */
         AssistantDraftIn: {

@@ -17,7 +17,7 @@ describe("asistan formları", () => {
 })
 
 describe("adım adım form", () => {
-  it("her alan bir adıma ait; şablon ve ad zorunlu", async () => {
+  it("her alan bir adıma ait; ad zorunlu, şablon değil (boş asistan)", async () => {
     const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
     const all = WIZARD_STEPS.flatMap((s) => s.fields as readonly string[])
     expect(new Set(all)).toEqual(new Set(Object.keys(wizardSchema.shape)))
@@ -32,7 +32,11 @@ describe("adım adım form", () => {
       temperature: 0.2,
       output_format: "markdown",
       system_prompt: "x",
+      mcp: [],
+      mcp_write: false,
+      stream: true,
     })
     expect(r.success).toBe(false)
+    expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
   })
 })

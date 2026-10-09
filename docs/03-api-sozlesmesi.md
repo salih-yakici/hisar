@@ -351,7 +351,8 @@ GET    /catalog/assistants              → [{slug, version, name, description, 
 GET    /catalog/skills                  → [{slug, name, category, description}]
 GET    /assistants                      → [{id, slug, model_name, name, description, template_slug,
                                             template_name, verified, definition, collection_ids, ...}]
-POST   /assistants  {template_slug, name, collection_ids?, description?, definition?}  (admin) → 201
+POST   /assistants  {template_slug?, name, collection_ids?, description?, definition?}  (admin) → 201
+       template_slug yoksa şablonsuz (boş asistan): definition şart (yoksa 422 validation_error)
 GET    /assistants/{id}
 PUT    /assistants/{id} {name, description?, definition, collection_ids}   (admin)
 DELETE /assistants/{id}                                                    (admin) → 204

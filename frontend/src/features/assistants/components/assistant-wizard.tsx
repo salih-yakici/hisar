@@ -8,6 +8,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   FlaskConicalIcon,
+  PlusIcon,
   MessageSquareIcon,
   PlugIcon,
   SparklesIcon,
@@ -55,6 +56,19 @@ import { DeleteAssistantButton } from "./delete-assistant-dialog"
 import { EmbedPanel } from "./embed-panel"
 
 const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
+
+/** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
+const BLANK: Partial<WizardValues> = {
+  template_slug: "",
+  tools: [],
+  skills: [],
+  stream: true,
+  model: "strong",
+  temperature: 0.2,
+  output_format: "markdown",
+  system_prompt:
+    "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
+}
 
 function fromTemplate(t: Template): Partial<WizardValues> {
   const d = t.definition
@@ -173,7 +187,7 @@ function WizardBody({
         temperature: 0.2,
         output_format: "markdown",
         system_prompt: "",
-        ...(template ? fromTemplate(template) : {}),
+        ...(template ? fromTemplate(template) : BLANK),
       }
   const form = useForm<WizardValues>({
     resolver: zodResolver(wizardSchema),
@@ -212,7 +226,7 @@ function WizardBody({
           form.reset(fromAssistant(saved))
         } else {
           const created = await create.mutateAsync({
-            template_slug: v.template_slug,
+            template_slug: v.template_slug || null,
             name: v.name,
             description: v.description || null,
             collection_ids: v.collection_ids,
@@ -406,11 +420,37 @@ function StepBasics({
   const { t } = useTranslation()
   return (
     <>
-      <StepHead title={t("Temel bilgiler")} body={t("Bir şablonla başla; adı ve açıklamayı sen belirle.")} />
+      <StepHead
+        title={t("Temel bilgiler")}
+        body={t("İstersen bir şablonla başla ya da boş asistanla kendin kur; adı ve açıklamayı sen belirle.")}
+      />
       {!editing && (
         <div className="flex flex-col gap-2">
-          <span className="text-sm leading-none font-medium">{t("Şablon")}</span>
-          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t("Şablon")}>
+          <span className="text-sm leading-none font-medium">{t("Başlangıç (isteğe bağlı)")}</span>
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t("Başlangıç seçimi")}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selected === ""}
+              onClick={() => form.reset({ ...form.getValues(), ...BLANK }, { keepDirty: true })}
+              className={cn(
+                "flex flex-col overflow-hidden rounded-lg border border-dashed text-left transition-[border-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                selected === "" ? "border-primary shadow-md ring-1 ring-primary" : "hover:border-border-strong"
+              )}
+            >
+              <span className="flex h-14 items-center justify-center bg-secondary/60 text-muted-foreground">
+                <PlusIcon aria-hidden className="size-5" />
+              </span>
+              <span className="flex flex-col gap-0.5 p-3">
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {selected === "" && <CheckIcon aria-hidden className="size-4 text-primary" />}
+                  {t("Boş asistan")}
+                </span>
+                <span className="line-clamp-2 text-xs text-muted-foreground">
+                  {t("Şablonsuz başla: araçları, bağlı sistemleri ve talimatı sen seç.")}
+                </span>
+              </span>
+            </button>
             {templates.map((tpl) => {
               const active = selected === tpl.slug
               return (
@@ -445,9 +485,6 @@ function StepBasics({
               )
             })}
           </div>
-          {errors.template_slug?.message && (
-            <p className="text-xs text-destructive">{t(errors.template_slug.message)}</p>
-          )}
         </div>
       )}
       <FormField id="wz-name" label={t("Asistanın adı")} error={errors.name?.message}>

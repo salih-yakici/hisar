@@ -26,7 +26,7 @@ export type EditorValues = z.output<typeof editorSchema>
 
 /** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema. */
 export const wizardSchema = z.object({
-  template_slug: z.string().min(1, k("Bir şablon seç.")),
+  template_slug: z.string(), // "" = boş asistan (şablonsuz)
   name: z.string().trim().min(1, k("Asistana bir ad ver.")).max(80, k("En fazla 80 karakter.")),
   description: z.string().trim().max(500, k("En fazla 500 karakter.")),
   collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),

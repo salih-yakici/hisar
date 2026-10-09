@@ -42,13 +42,16 @@ class AssistantsService:
         async with self._scope(actor.tenant_id) as uow:
             return _found(await uow.assistants.get(assistant_id))
 
-    async def create(self, actor: Principal, template_slug: str, name: str, collection_ids: list[UUID],
+    async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],
                      description: str | None, user_id: UUID | None, definition: Definition | None = None) -> Assistant:
-        """Hızlı oluşturma (şablon olduğu gibi) ya da adım adım form (özelleştirilmiş tanım)."""
+        """Hızlı oluşturma (şablon olduğu gibi) ya da adım adım form (özelleştirilmiş tanım). Şablonsuz
+        (boş asistan) yalnızca tanımla."""
         actor.require_role(Role.OWNER, Role.ADMIN)
-        template = self._catalog.get(template_slug)
-        if template is None:
+        template = self._catalog.get(template_slug) if template_slug is not None else None
+        if template_slug is not None and template is None:
             raise AppError("template_not_found", 404, "Şablon bulunamadı")
+        if template is None and definition is None:
+            raise AppError("validation_error", 422, "Şablonsuz asistan için tanım (model, talimat) gerekli")
         name, description = clean_name(name), clean_description(description)
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
@@ -57,14 +60,19 @@ class AssistantsService:
                 raise AppError("assistant_limit_reached", 409,
                                f"Asistan sınırı ({limits[Limit.ASSISTANTS_PER_TENANT]}) dolu")
             await _require_collections(uow, ids)
-            definition = (definition or template.definition).validated(limits[Limit.TOOLS_PER_ASSISTANT],
+            if definition is None:
+                assert template is not None                   # yukarıda denetlendi
+                definition = template.definition
+            definition = definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                                                       frozenset(self._skills), await _approved_mcp(uow))
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
-            assistant_id = await uow.assistants.create(slug, name, description or template.description,
-                                                       template.slug, template.version, definition, user_id)
+            assistant_id = await uow.assistants.create(
+                slug, name, description or (template.description if template else None),
+                template.slug if template else None, template.version if template else None, definition, user_id)
             await uow.assistants.set_collections(assistant_id, ids)
             await uow.audit.append("assistant.created", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "template": template.slug, "collections": len(ids)})
+                                   detail={"by": actor.subject, "template": template.slug if template else None,
+                                           "collections": len(ids)})
             created = await uow.assistants.get(assistant_id)
         return _found(created)
 

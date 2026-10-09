@@ -43,6 +43,22 @@ async def test_fork_template_with_collections_three_clicks(client, idp, world):
     assert [x["slug"] for x in (await client.get("/assistants")).json()] == ["ik-asistani", "ik-asistani-2"]
 
 
+async def test_blank_assistant_without_template_needs_definition(client, idp, world):
+    """Şablon seçimi zorunlu değil: şablonsuz asistan tanımıyla oluşur; tanımsız şablonsuz istek 422."""
+    await _setup(client, idp, world)
+    r = await client.post("/assistants", json={"name": "Jira asistanı"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    definition = {"model": "strong", "system_prompt": "Sen Jira asistanısın.", "tools": []}
+    r = await client.post("/assistants", json={"name": "Jira asistanı", "definition": definition}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    a = r.json()
+    assert a["template_slug"] is None and a["template_name"] is None and a["slug"] == "jira-asistani"
+    assert a["definition"]["system_prompt"] == "Sen Jira asistanısın." and a["description"] is None
+    r = await client.post("/assistants", json={"template_slug": "yok", "name": "x", "definition": definition},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "template_not_found"
+
+
 async def test_reserved_slug_is_never_taken(client, idp, world):
     await _setup(client, idp, world)
     a = await _create(client, [], "Doküman asistanı", "genel-dokuman")

@@ -189,7 +189,7 @@ talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değ
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
 Adım adım form (1.10.4): oluşturma (`/asistanlar/yeni?sablon=`, katalogda "Özelleştir") ve düzenleme
-(`/asistanlar/$id`) aynı altı adımlı form — ① Temel (şablon, ad, açıklama) ② Bilgi tabanı ③ Yetenekler
+(`/asistanlar/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
 (yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
 ⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.

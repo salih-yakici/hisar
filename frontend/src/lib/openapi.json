@@ -335,14 +335,20 @@
             "type": "string"
           },
           "template_slug": {
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Template Slug",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Slug"
           }
         },
         "required": [
-          "template_slug",
           "name"
         ],
         "title": "AssistantCreateIn",

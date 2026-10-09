@@ -29,8 +29,6 @@
   "Bilgi tabanı (koleksiyonlar)": "Knowledge base (collections)",
   "Bir müşteri şikâyetine nazik bir yanıt taslağı yaz.": "Draft a polite reply to a customer complaint.",
   "Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir.": "Ask a question; the agent searches the connected collections and answers with source numbers.",
-  "Bir şablon seç.": "Pick a template.",
-  "Bir şablonla başla; adı ve açıklamayı sen belirle.": "Start from a template; you choose the name and description.",
   "Biçimli (markdown)": "Formatted (markdown)",
   "Bu asistana bağlı koleksiyon yok.": "No collections are connected to this agent.",
   "Buradaki değişiklikler kaydedilmez; yalnızca bu denemede geçerli.": "Changes here aren't saved; they apply only to this test.",
@@ -152,7 +150,6 @@
   "İK, ERP gibi uygulamalara iframe ya da SDK ile gömmek için asistan sayfasının son adımındaki “Uygulamana göm” bölümünü kullan.": "To embed it in apps like HR or ERP with an iframe or the SDK, use the “Embed in your app” section on the last step of the agent page.",
   "İleri": "Next",
   "İzinli adresler": "Allowed addresses",
-  "Şablon": "Template",
   "Şablon seçilmedi": "No template selected",
   "Şablondaki talimata dön": "Revert to the template's instructions",
   "Şablonlarda ara…": "Search templates…",
@@ -250,5 +247,10 @@
   "Seçili yok": "None selected",
   "{{count}} onaylı yazma aracı: {{tools}}": "{{count}} approved write tools: {{tools}}",
   "Onaylı yazma": "Approved writes",
-  "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.": "The agent can make changes with these tools: {{tools}}. Before each action it shows what it will do in the chat; nothing is written unless the user approves. Portal chat only; off in the API and the embedded window."
+  "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.": "The agent can make changes with these tools: {{tools}}. Before each action it shows what it will do in the chat; nothing is written unless the user approves. Portal chat only; off in the API and the embedded window.",
+  "İstersen bir şablonla başla ya da boş asistanla kendin kur; adı ve açıklamayı sen belirle.": "Start from a template if you like, or build it yourself from a blank agent; you set the name and description.",
+  "Başlangıç (isteğe bağlı)": "Starting point (optional)",
+  "Boş asistan": "Blank agent",
+  "Şablonsuz başla: araçları, bağlı sistemleri ve talimatı sen seç.": "Start without a template: you choose the tools, connected systems and instructions.",
+  "Başlangıç seçimi": "Starting point choice"
 }

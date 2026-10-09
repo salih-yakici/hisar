@@ -375,7 +375,7 @@ class AvatarPresetIn(BaseModel):
 
 
 class AssistantCreateIn(BaseModel):
-    template_slug: str = Field(min_length=1, max_length=60)
+    template_slug: str | None = Field(default=None, min_length=1, max_length=60)   # yoksa şablonsuz (definition şart)
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
