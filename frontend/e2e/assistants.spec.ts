@@ -25,6 +25,9 @@ test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → 
   // ② Bilgi tabanı boş geçilebilir · ③ Yetenekler: skill ekle
   await next()
   await expect(page).toHaveURL(/adim=yetenek/)
+  // Gruplar kapalı başlar: başlığa tıklayınca seçenekler açılır
+  await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeHidden()
+  await page.getByRole("button", { name: /^Skill'ler/ }).click()
   await page.getByRole("checkbox", { name: /Kısa ve doğrudan/ }).check()
   await expect(page.getByRole("complementary", { name: "Özet" })).toContainText("Kısa ve doğrudan")
   await expectNoHorizontalScroll(page)
@@ -66,6 +69,7 @@ test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → 
   // Sil (kayıt kalıcı mı önce bak)
   await card.getByRole("link", { name }).click()
   await page.getByRole("button", { name: "Yetenekler" }).click()
+  await page.getByRole("button", { name: /^Skill'ler 1/ }).click()
   await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeChecked()
   await page.getByRole("button", { name: "Sil", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Asistanı sil" }).click()

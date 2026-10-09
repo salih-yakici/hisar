@@ -6,10 +6,13 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   FlaskConicalIcon,
   MessageSquareIcon,
   PlugIcon,
   SparklesIcon,
+  WrenchIcon,
+  type LucideIcon,
 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { AssistantArt } from "@/components/shared/assistant-art"
@@ -488,6 +491,8 @@ function StepCapabilities({ form }: { form: Form }) {
   const skills = useSkills()
   const { errors } = form.formState
   const { t } = useTranslation()
+  const tools = useWatch({ control: form.control, name: "tools" })
+  const chosenSkills = useWatch({ control: form.control, name: "skills" })
   const byCategory = new Map<string, NonNullable<typeof skills.data>>()
   for (const s of skills.data ?? []) byCategory.set(s.category, [...(byCategory.get(s.category) ?? []), s])
   return (
@@ -496,8 +501,14 @@ function StepCapabilities({ form }: { form: Form }) {
         title={t("Yetenekler")}
         body={t("Araçlar asistanın yapabildikleri; skill'ler nasıl cevap vereceğini belirleyen hazır yönergeler.")}
       />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{t("Araçlar")}</legend>
+      <CapabilitySection
+        id="yetenek-arac"
+        icon={WrenchIcon}
+        title={t("Araçlar")}
+        selected={tools.length}
+        total={TOOLS.length}
+        error={errors.tools?.message}
+      >
         <Controller
           control={form.control}
           name="tools"
@@ -517,12 +528,15 @@ function StepCapabilities({ form }: { form: Form }) {
             </div>
           )}
         />
-        {errors.tools?.message && <p className="text-xs text-destructive">{t(errors.tools.message)}</p>}
-      </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-          <SparklesIcon aria-hidden className="size-4 text-primary" /> {t("Skill'ler")}
-        </legend>
+      </CapabilitySection>
+      <CapabilitySection
+        id="yetenek-skill"
+        icon={SparklesIcon}
+        title={t("Skill'ler")}
+        selected={chosenSkills.length}
+        total={skills.data?.length}
+        error={errors.skills?.message}
+      >
         {skills.isPending ? (
           <LoadingSkeleton rows={2} />
         ) : (
@@ -555,8 +569,7 @@ function StepCapabilities({ form }: { form: Form }) {
             )}
           />
         )}
-        {errors.skills?.message && <p className="text-xs text-destructive">{t(errors.skills.message)}</p>}
-      </fieldset>
+      </CapabilitySection>
       <McpPicker form={form} />
     </>
   )
@@ -567,11 +580,16 @@ function McpPicker({ form }: { form: Form }) {
   const connections = useMcpConnections()
   const { t } = useTranslation()
   const usable = (connections.data ?? []).filter((c) => c.status === "approved" && c.enabled_tools.length > 0)
+  const chosen = useWatch({ control: form.control, name: "mcp" })
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-        <PlugIcon aria-hidden className="size-4 text-primary" /> {t("Bağlı sistemler (MCP)")}
-      </legend>
+    <CapabilitySection
+      id="yetenek-mcp"
+      icon={PlugIcon}
+      title={t("Bağlı sistemler (MCP)")}
+      selected={chosen.length}
+      total={connections.isPending ? undefined : usable.length}
+      error={form.formState.errors.mcp?.message}
+    >
       {connections.isPending ? (
         <LoadingSkeleton rows={1} />
       ) : usable.length === 0 ? (
@@ -605,10 +623,68 @@ function McpPicker({ form }: { form: Form }) {
           )}
         />
       )}
-      {form.formState.errors.mcp?.message && (
-        <p className="text-xs text-destructive">{t(form.formState.errors.mcp.message)}</p>
-      )}
-    </fieldset>
+    </CapabilitySection>
+  )
+}
+
+/**
+ * Yetenekler adımında açılır kapanır grup: başlıkta ad ve seçili sayısı, tıklanınca seçenekler. Kapalı başlar;
+ * hata varsa açılır (hata başlığın altında her zaman görünür).
+ */
+function CapabilitySection({
+  id,
+  icon: Icon,
+  title,
+  selected,
+  total,
+  error,
+  children,
+}: {
+  id: string
+  icon: LucideIcon
+  title: string
+  selected: number
+  total?: number
+  error?: string
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const expanded = open || !!error
+  return (
+    <section className={cn("rounded-xl border bg-card", error && "border-destructive/50")}>
+      <button
+        type="button"
+        id={`${id}-baslik`}
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setOpen(!expanded)}
+        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon aria-hidden className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-medium">{title}</span>
+          <span className="text-xs text-muted-foreground">
+            {selected > 0
+              ? total != null
+                ? t("{{count}} / {{total}} seçili", { count: selected, total })
+                : t("{{count}} seçili", { count: selected })
+              : t("Seçili yok")}
+          </span>
+        </span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")}
+        />
+      </button>
+      {error && <p className="px-4 pb-2 text-xs text-destructive">{t(error)}</p>}
+      <fieldset id={id} hidden={!expanded} className="border-t px-4 py-4">
+        <legend className="sr-only">{title}</legend>
+        {children}
+      </fieldset>
+    </section>
   )
 }
 

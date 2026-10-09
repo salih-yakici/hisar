@@ -38,7 +38,7 @@
   "Model servisi": "Model service",
   "Arama servisi": "Search service",
   "Bizim tarafımızda hata": "Error on our side",
-  "Asistan sağlığı": "Assistant health",
+  "Asistan sağlığı": "Agent health",
   "Koruma engelleri": "Guardrail blocks",
   "Bu dönemde koruma kuralına takılan istek yok.": "No requests hit a guardrail in this period.",
   "{{count}} kez_one": "{{count}} time",
@@ -51,7 +51,7 @@
   "En yavaş %5": "Slowest 5%",
   "Bulamadım": "Not found",
   "Hata türleri": "Error types",
-  "Bulamadım: asistan dokümanlarda dayanak bulamadı. Oran yüksekse bu konularda doküman eksik olabilir; ilgili dokümanı yükleyip asistana bağla.": "Not found: the assistant found no basis in the documents. If the rate is high, documents on these topics may be missing; upload the relevant document and connect it to the assistant.",
+  "Bulamadım: asistan dokümanlarda dayanak bulamadı. Oran yüksekse bu konularda doküman eksik olabilir; ilgili dokümanı yükleyip asistana bağla.": "Not found: the agent found no basis in the documents. If the rate is high, documents on these topics may be missing; upload the relevant document and connect it to the agent.",
   "Ortalama / en yavaş %5": "Average / slowest 5%",
   "Son hatalar": "Recent errors",
   "Destekle görüşürken referans kodunu ver; ekibimiz aynı isteği bu kodla bulur.": "Give the reference code when you contact support; our team finds the same request with it.",
@@ -72,9 +72,9 @@
   "Çağrı yok": "No calls",
   "Sorunsuz": "Healthy",
   "Hata yüksek": "High errors",
-  "Asistan sağlığı, günlere göre": "Assistant health by day",
+  "Asistan sağlığı, günlere göre": "Agent health by day",
   "{{day}}: {{runs}} çağrı, {{errors}} hata, {{nf}} bulamadım": "{{day}}: {{runs}} calls, {{errors}} errors, {{nf}} not found",
   "{{day}}: çağrı yok": "{{day}}: no calls",
   "Lejant": "Legend",
-  "Yalnızca asistan çağrıları (sohbet, API'den asistan, gömülü pencere); doğrudan model çağrıları sayılmaz. Son {{days}} gün tutulur; soru ve cevaplar saklanmaz, değerlendirme koşuları sayılmaz.": "Assistant calls only (chat, assistants via API, embedded widget); direct model calls are not counted. Kept for {{days}} days; questions and answers are not stored, evaluation runs are not counted."
+  "Yalnızca asistan çağrıları (sohbet, API'den asistan, gömülü pencere); doğrudan model çağrıları sayılmaz. Son {{days}} gün tutulur; soru ve cevaplar saklanmaz, değerlendirme koşuları sayılmaz.": "Agent calls only (chat, agents via API, embedded widget); direct model calls are not counted. Kept for {{days}} days; questions and answers are not stored, evaluation runs are not counted."
 }

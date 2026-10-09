@@ -51,6 +51,7 @@ test("mcp: bağla → onay → okuma aracı → asistana ver", async ({ page }, 
   })
   const assistant = (await created.json()) as { id: string }
   await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
+  await page.getByRole("button", { name: /^Bağlı sistemler \(MCP\)/ }).click()
   await page.getByRole("checkbox", { name: new RegExp(name) }).check()
   await page.getByRole("button", { name: "Şimdi kaydet" }).click()
   await expect(page.getByText("Tüm değişiklikler kayıtlı.")).toBeVisible()
