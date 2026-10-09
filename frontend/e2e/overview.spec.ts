@@ -24,7 +24,7 @@ test.describe("Panel", () => {
 
     // Analitik: ısı haritası ve dönem seçici
     await page.goto("/analitik") // mobilde kenar çubuğu menü düğmesinin arkasında
-    await expect(page.getByRole("heading", { name: "Aktivite" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Trend" })).toBeVisible()
     await page.getByRole("tab", { name: "30 gün" }).click()
     await expect(page.getByRole("tab", { name: "30 gün" })).toHaveAttribute("aria-selected", "true")
     await expectNoHorizontalScroll(page)

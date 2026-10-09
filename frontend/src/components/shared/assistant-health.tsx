@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -39,7 +40,7 @@ const seconds = (ms: number) =>
  * Asistan sağlığı: gecikme, "bulamadım" oranı, hata oranı (kategoriye göre), koruma engelleri, bağlı sistemler
  * ve son hatalar. Soru/cevap içeriği ve kullanıcı yok — yalnızca sayılar ve destek referansı. Veri çekmez.
  */
-export function AssistantHealthPanel({ report }: { report: AssistantHealthReport }) {
+export function AssistantHealthPanel({ report, overview }: { report: AssistantHealthReport; overview?: ReactNode }) {
   const { t } = useTranslation()
   return (
     <section aria-labelledby="saglik-baslik" className="flex flex-col gap-4">
@@ -53,6 +54,7 @@ export function AssistantHealthPanel({ report }: { report: AssistantHealthReport
           })}
         </p>
       </div>
+      {overview}
       {report.assistants.length === 0 ? (
         <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground shadow-xs">
           {t("Bu dönemde asistan çağrısı yok.")}

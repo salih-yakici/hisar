@@ -491,13 +491,18 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
 
 ```
 GET /usage?start=YYYY-MM-DD&end=YYYY-MM-DD   (owner/admin) → {start, end, totals, previous, daily[{day, metrics,
-                                              by_model}], by_model[], by_key[], by_assistant[]}
+                                              by_model, by_key}], by_model[], by_key[], by_assistant[{…, ref: slug}]}
+                                              (asistanlarda yerleşik genel ve doküman asistanı da)
+GET /usage/assistants/{slug}?start&end        (owner/admin) → asistan görünümü: AssistantInsights + builtin,
+                                              satisfaction_daily[{day, up, down}], health_daily[{day, runs, errors,
+                                              not_found, p95_ms}]; yerleşiklerde evals ve soru konuları boş
 GET /usage/assistant-health?start&end         (owner/admin) → {start, end, retention_days, assistants[{slug, name,
                                               runs, answered, not_found, errors, avg_ms, p95_ms, errors_by_category,
                                               liked, disliked}],   (👍/👎: genel → genel-asistan, koleksiyon → dokuman-asistani)
                                               guard_blocks[{rule, count}], connections[{connection, calls, failed,
                                               failures_by_reason}], recent_errors[{started_at, assistant_slug,
-                                              assistant_name, error_code, error_category, guard_rule, request_id}]}
+                                              assistant_name, error_code, error_category, guard_rule, request_id}],
+                                              daily[{slug, day, runs, errors, not_found, p95_ms}], pending_candidates}
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)
 ```

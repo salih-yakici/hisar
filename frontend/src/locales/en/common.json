@@ -102,5 +102,9 @@
   "{{name}} dosyasını kaldır": "Remove {{name}}",
   "Ekli dosyalar": "Attachments",
   "Dosya ekle": "Attach file",
-  "Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})": "Attach file (PDF, Word, Excel, PowerPoint, text; up to {{max}})"
+  "Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})": "Attach file (PDF, Word, Excel, PowerPoint, text; up to {{max}})",
+  "Haftalık": "Weekly",
+  "Aylık": "Monthly",
+  "Ölçü": "Metric",
+  "Zaman aralığı": "Interval"
 }

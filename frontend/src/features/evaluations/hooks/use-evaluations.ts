@@ -55,7 +55,7 @@ export function useAcceptCandidate(assistantId: string) {
     onSuccess: (cases) => queryClient.setQueryData(evalKeys.cases(assistantId), cases),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
-      void queryClient.invalidateQueries({ queryKey: ["assistants", assistantId, "insights"] })
+      void queryClient.invalidateQueries({ queryKey: ["assistants", "usage"] })
     },
   })
 }
@@ -66,7 +66,7 @@ export function useDismissCandidate(assistantId: string) {
     mutationFn: dismissCandidate,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
-      void queryClient.invalidateQueries({ queryKey: ["assistants", assistantId, "insights"] })
+      void queryClient.invalidateQueries({ queryKey: ["assistants", "usage"] })
     },
   })
 }

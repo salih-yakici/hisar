@@ -38,11 +38,37 @@ shadcn/ui'nin `llms-full.txt` dosyası yok; bileşen detayı için
 
 ## Ekranlar
 
-### Genel bakış
-Dört kart: bu ayki token, istek sayısı, aktif anahtar, hazır koleksiyon.
-Altında son 30 günlük kullanım grafiği (Recharts) ve son aktivite listesi.
+### Panel (yalnızca yönetici; üye Sohbet'e düşer)
+Analitiğe boğulmaz; "bugün ne var, nereye gideyim".
+- Karşılama ve başlangıç kılavuzu (tamamlanmadıysa).
+- **¾ hızlı erişim:** üretilmiş manzara görselli kutucuklar (koleksiyon kartlarıyla aynı `GeneratedArt`):
+  Sohbet, Asistan oluştur, Doküman yükle, Dokümanlarda ara, Analitik, API anahtarı, MCP.
+- **¼ özet:** bu ay harcama (+ bütçe çubuğu), istek (30 g) ve değişim, memnuniyet, eşik aşan asistan, bekleyen
+  değerlendirme adayı, servis durumu; "Analitik'te ayrıntı".
+- Altta son etkinlik, kurum ve kısıtlar.
 
-Veri kaynağı: LiteLLM `/spend/logs`, kendi `documents` ve `collections` tablolarımız.
+### Analitik
+`/analitik?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.
+"Görünüm" seçici: **Tüm kurum** (kümülatif) ya da tek asistan (yerleşik genel ve doküman asistanı dahil).
+Eski `/asistanlar/$id/istatistik` buraya yönlenir.
+- **Tüm kurum:**
+  - dikkat şeridi (harcama ya da hata sıçraması, bütçe aşım tahmini, eşik aşan asistan);
+  - KPI: İstek, Token, Harcama + ay sonu tahmini, Hatalı istek %, Memnuniyet;
+  - bütçe çubuğu;
+  - **Trend:** İstek / Token / Harcama; Günlük / Haftalık / Aylık; CSV;
+  - aktivite ısı haritası;
+  - **Kırılım:** Asistanlar / API anahtarları / Modeller için ortak şablon. Pay çubuğu; ilk 6 + "Tümünü göster".
+    Asistan satırı asistan görünümüne geçer; anahtar ve model satırı sekme içinde günlük ayrıntı açar;
+  - **Asistan sağlığı ısı haritası** (asistan × gün: sorunsuz / çok bulamadım / hata yüksek / çağrı yok), altında
+    tablo (memnuniyet dahil), koruma engelleri, bağlı sistemler, son hatalar.
+- **Asistan:**
+  - KPI: istek, harcama, süre, bulamadım, memnuniyet;
+  - **kalite halkası** (son değerlendirme %, önceki 3 ölçüm ve değişim);
+  - **ölçülen kalite × kullanıcı memnuniyeti** (haftalık 👍/👎 sütun, memnuniyet % çizgi, ölçüm noktası; fark
+    ≥ 15 puansa açıklama; veri eksikse ne yapılacağı);
+  - Trend (İstek / Sonuç / Harcama; Günlük / Haftalık / Aylık);
+  - günlük sağlık şeridi;
+  - memnuniyet nedenleri, eksik bilgi, soru konuları (kurum asistanında), sağlık ayrıntısı.
 
 ### Landing (1.10.9)
 `/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). Kendi üst çubuğu (Özellikler, Nasıl çalışır,
