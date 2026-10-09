@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ingest_worker.domain.blocks import Block, Heading, Paragraph, Table
+from hisar_core.documents.blocks import Block, Heading, Paragraph, Table
 from ingest_worker.domain.normalize import join_lines, normalize
 from ingest_worker.domain.sentences import split_sentences
 

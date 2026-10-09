@@ -1,6 +1,6 @@
 import pytest
 
-from ingest_worker.domain.blocks import Heading, Paragraph, Table
+from hisar_core.documents.blocks import Heading, Paragraph, Table
 from ingest_worker.domain.chunking import MAX_TOKENS, chunk, embedding_input, estimate_tokens
 from ingest_worker.domain.normalize import fix_mojibake, normalize
 

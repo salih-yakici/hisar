@@ -8,7 +8,9 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import {
+  deleteAttachment,
   targetOf,
+  uploadAttachment,
   useConversationChat,
   useDeleteAllConversations,
   useDeleteConversation,
@@ -57,6 +59,7 @@ export function ChatHome({
   generalEnabled,
   assistants,
   notice,
+  attachmentMax = 3,
 }: {
   value: string
   conversationId: string | null
@@ -65,6 +68,8 @@ export function ChatHome({
   assistants: ChatAssistant[]
   /** Soru konuları açıksa çalışana not (ADR-033); genel asistanın soruları saklanmaz, orada gösterilmez */
   notice?: string
+  /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
+  attachmentMax?: number
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
@@ -149,6 +154,7 @@ export function ChatHome({
           intro={introOf(t, target, assistants)}
           examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : []}
           notice={target.kind === "general" ? undefined : notice}
+          attachmentMax={attachmentMax}
         />
       </section>
     </div>
@@ -185,6 +191,7 @@ function TargetChat({
   intro,
   examples,
   notice,
+  attachmentMax,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -193,6 +200,7 @@ function TargetChat({
   intro: string
   examples: string[]
   notice?: string
+  attachmentMax: number
 }) {
   const { t } = useTranslation()
   const chat = useConversationChat(target, conversationId)
@@ -223,11 +231,16 @@ function TargetChat({
       key={chat.chatKey}
       initialTurns={chat.initialTurns}
       onNewChat={onNew}
-      notice={notice}
+      notice={[notice, t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.")]
+        .filter(Boolean)
+        .join(" ")}
+      attachments={{ upload: uploadAttachment, remove: deleteAttachment, max: attachmentMax }}
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
       feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
-      send={(messages, onProgress) => chat.send(messages[messages.length - 1].content, onProgress)}
+      send={(messages, onProgress, attachmentIds) =>
+        chat.send(messages[messages.length - 1].content, onProgress, attachmentIds)
+      }
       intro={intro}
       examples={examples}
     />

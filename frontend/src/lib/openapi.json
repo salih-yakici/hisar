@@ -221,6 +221,15 @@
       },
       "AssistantChatIn": {
         "properties": {
+          "attachment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -766,6 +775,36 @@
         "title": "AssistantUpdateIn",
         "type": "object"
       },
+      "AttachmentOut": {
+        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.",
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "chars",
+          "truncated"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
       "ChatIn": {
         "properties": {
           "messages": {
@@ -1208,6 +1247,13 @@
       },
       "ConversationMessageOut": {
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -2525,6 +2571,15 @@
       "GeneralChatIn": {
         "description": "Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).",
         "properties": {
+          "attachment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -3418,6 +3473,15 @@
       "PortalChatIn": {
         "description": "Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa\nyeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz.",
         "properties": {
+          "attachment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -6076,6 +6140,78 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/chat/attachments": {
+      "post": {
+        "description": "Sohbete dosya ekle (ADR-038): metni çıkarılır, dosyanın kendisi saklanmaz. Sohbet iletisinde\n`attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir.",
+        "operationId": "upload_attachment_chat_attachments_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload Attachment"
+      }
+    },
+    "/chat/attachments/{attachment_id}": {
+      "delete": {
+        "description": "Gönderilmemiş eki kaldır.",
+        "operationId": "delete_attachment_chat_attachments__attachment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Attachment"
       }
     },
     "/chat/stream": {

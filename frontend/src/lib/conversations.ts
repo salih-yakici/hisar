@@ -6,7 +6,7 @@
 import { useRef, useState } from "react"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { api } from "@/lib/api-client"
+import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import type { ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat"
 import { streamChat } from "@/lib/chat-stream"
@@ -15,12 +15,13 @@ export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
 export type MessageFeedback = components["schemas"]["FeedbackOut"]
 export type FeedbackInput = components["schemas"]["FeedbackIn"]
+export type AttachmentRef = components["schemas"]["AttachmentOut"]
 export type ConversationTarget = { kind: "assistant" | "collection"; id: string } | { kind: "general" }
 
 /** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). Kayıtlı cevapta sıra ve kullanıcının kendi
  * geri bildirimi de gelir (ADR-036). */
 export type ChatTurn =
-  | { role: "user"; content: string }
+  | { role: "user"; content: string; attachments?: AttachmentRef[] }
   | { role: "assistant"; content: string; result: ChatReply; feedback?: MessageFeedback | null }
 
 const targetQuery = (t: ConversationTarget) =>
@@ -71,19 +72,30 @@ export const conversationQueryOptions = (id: string) =>
     queryFn: ({ signal }) => api.get<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`, { signal }),
   })
 
+/** Sohbete dosya ekle (ADR-038): metni çıkarılır; iletiyle gönderilince konuşmaya bağlanır. */
+export const uploadAttachment = (file: File) => apiUpload<AttachmentRef>("/chat/attachments", file)
+/** Gönderilmemiş eki kaldır. */
+export const deleteAttachment = (id: string) => api.delete<void>(`/chat/attachments/${encodeURIComponent(id)}`)
+
 /** Yeni soru: geçmiş sunucudan; `conversationId` yoksa yeni konuşma açılır (yanıtta kimliği gelir). */
 export function sendConversationMessage({
   target,
   message,
   conversationId,
   onProgress,
+  attachmentIds = [],
 }: {
   target: ConversationTarget
   message: string
   conversationId: string | null
   onProgress?: (p: ChatProgress) => void
+  attachmentIds?: string[]
 }): Promise<ChatReply> {
-  const body = { message, ...(conversationId ? { conversation_id: conversationId } : {}) }
+  const body = {
+    message,
+    ...(conversationId ? { conversation_id: conversationId } : {}),
+    ...(attachmentIds.length ? { attachment_ids: attachmentIds } : {}),
+  }
   const path = chatPath(target)
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
 }
@@ -92,7 +104,7 @@ export function sendConversationMessage({
 export function turnsOf(detail: ConversationDetail): ChatTurn[] {
   return detail.messages.map((m) =>
     m.role === "user"
-      ? { role: "user", content: m.content }
+      ? { role: "user", content: m.content, attachments: m.attachments ?? [] }
       : {
           role: "assistant",
           content: m.content,
@@ -132,8 +144,14 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
     activate(null)
     setChatKey(`yeni-${Date.now()}`)
   }
-  const send = async (message: string, onProgress?: (p: ChatProgress) => void) => {
-    const reply = await sendConversationMessage({ target, message, conversationId: activeRef.current, onProgress })
+  const send = async (message: string, onProgress?: (p: ChatProgress) => void, attachmentIds: string[] = []) => {
+    const reply = await sendConversationMessage({
+      target,
+      message,
+      conversationId: activeRef.current,
+      onProgress,
+      attachmentIds,
+    })
     if (reply.conversation_id) activate(reply.conversation_id)
     void refreshList()
     return reply

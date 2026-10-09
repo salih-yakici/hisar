@@ -95,5 +95,12 @@
   "Not (isteğe bağlı)": "Note (optional)",
   "ör. doğru cevap 20 gün olmalıydı": "e.g. the correct answer should be 20 days",
   "Soruyu ve cevabı kurum yöneticisiyle paylaş": "Share the question and answer with your organization admin",
-  "Asistanı iyileştirmek için kullanılır; kişisel veriler gizlenir. Paylaşmazsan yöneticiye yalnızca sayı gider.": "Used to improve the assistant; personal data is hidden. If you don't share, your admin only sees counts."
+  "Asistanı iyileştirmek için kullanılır; kişisel veriler gizlenir. Paylaşmazsan yöneticiye yalnızca sayı gider.": "Used to improve the assistant; personal data is hidden. If you don't share, your admin only sees counts.",
+  "Eklenen dosyalar": "Attached files",
+  "{{chars}} karakter · sınırda kırpıldı": "{{chars}} characters · trimmed at the limit",
+  "{{chars}} karakter": "{{chars}} characters",
+  "{{name}} dosyasını kaldır": "Remove {{name}}",
+  "Ekli dosyalar": "Attachments",
+  "Dosya ekle": "Attach file",
+  "Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})": "Attach file (PDF, Word, Excel, PowerPoint, text; up to {{max}})"
 }

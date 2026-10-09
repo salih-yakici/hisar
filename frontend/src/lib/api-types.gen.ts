@@ -518,6 +518,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Attachment
+         * @description Sohbete dosya ekle (ADR-038): metni çıkarılır, dosyanın kendisi saklanmaz. Sohbet iletisinde
+         *     `attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir.
+         */
+        post: operations["upload_attachment_chat_attachments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Attachment
+         * @description Gönderilmemiş eki kaldır.
+         */
+        delete: operations["delete_attachment_chat_attachments__attachment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat/stream": {
         parameters: {
             query?: never;
@@ -1361,6 +1402,8 @@ export interface components {
         };
         /** AssistantChatIn */
         AssistantChatIn: {
+            /** Attachment Ids */
+            attachment_ids?: string[];
             /** Conversation Id */
             conversation_id?: string | null;
             draft?: components["schemas"]["AssistantDraftIn"] | null;
@@ -1541,6 +1584,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * AttachmentOut
+         * @description Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.
+         */
+        AttachmentOut: {
+            /** Chars */
+            chars: number;
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** ChatIn */
         ChatIn: {
             /** Messages */
@@ -1690,6 +1750,8 @@ export interface components {
         };
         /** ConversationMessageOut */
         ConversationMessageOut: {
+            /** Attachments */
+            attachments?: components["schemas"]["AttachmentOut"][];
             /** Content */
             content: string;
             /** Created At */
@@ -2150,6 +2212,8 @@ export interface components {
          * @description Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).
          */
         GeneralChatIn: {
+            /** Attachment Ids */
+            attachment_ids?: string[];
             /** Conversation Id */
             conversation_id?: string | null;
             /** Message */
@@ -2486,6 +2550,8 @@ export interface components {
          *     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz.
          */
         PortalChatIn: {
+            /** Attachment Ids */
+            attachment_ids?: string[];
             /** Conversation Id */
             conversation_id?: string | null;
             /** Message */
@@ -3943,6 +4009,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_attachment_chat_attachments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+        };
+    };
+    delete_attachment_chat_attachments__attachment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

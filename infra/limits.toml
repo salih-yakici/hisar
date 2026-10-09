@@ -45,3 +45,7 @@ eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başı
 eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)
 conversation_retention_days = 90     # ADR-032: portal konuşma geçmişi; son ileti bundan eskiyse silinir
 conversation_messages_max = 100      # ADR-032: bir konuşmada en çok ileti (soru + cevap); dolunca yeni sohbet
+chat_attachment_max_bytes = 10485760 # ADR-038: sohbete eklenen dosya (10 MB); ham dosya saklanmaz, yalnızca metni
+chat_attachments_per_message = 3     # ADR-038: ileti başına ek
+chat_attachment_chars = 60000        # ADR-038: bir konuşmanın eklerinin toplam metni (~40 sayfa); fazlası kırpılır
+chat_attachments_per_hour = 30       # ADR-038: kişi başına saatlik ek yükleme

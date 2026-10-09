@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Response
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (
+    AttachmentOut,
     ChatSourceOut,
     ConversationDetailOut,
     ConversationMessageOut,
@@ -58,10 +59,14 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
                            feedback: FeedbackService = Depends(get_feedback_service)):
     conversation, messages = await svc.get(principal, conversation_id)
     given = await feedback.for_conversation(principal, conversation.id)
+    attached: dict[int, list[AttachmentOut]] = {}
+    for a in await svc.attachments(principal, conversation.id):
+        attached.setdefault(a.message_seq, []).append(
+            AttachmentOut(id=a.id, filename=a.filename, chars=a.chars, truncated=a.truncated))
     return ConversationDetailOut(conversation=_out(conversation), messages=[
         ConversationMessageOut(seq=m.seq, role=m.role, content=m.content, created_at=m.created_at,
                                sources=[ChatSourceOut(**s) for s in m.sources],
-                               feedback=_feedback_out(given.get(m.seq)))
+                               feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []))
         for m in messages])
 
 

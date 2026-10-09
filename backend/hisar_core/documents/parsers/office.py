@@ -5,7 +5,7 @@ import io
 import re
 import zipfile
 
-from ingest_worker.domain.blocks import Block, Heading, Paragraph, ParsedDocument, ParseError, Table
+from hisar_core.documents.blocks import Block, Heading, Paragraph, ParsedDocument, ParseError, Table
 
 _HEADING_STYLE = re.compile(r"^(Heading|Başlık|Baslik)\s*(\d)$", re.IGNORECASE)
 MAX_SHEET_ROWS = 20_000      # tek sayfada sınırsız satır parça sınırını boşa harcamasın

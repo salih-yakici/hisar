@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from hisar_core.documents.blocks import ParsedDocument
+from hisar_core.documents.parsers import office, pdf, text
 from hisar_core.documents.types import DocType
-from ingest_worker.domain.blocks import ParsedDocument
-from ingest_worker.parsers import office, pdf, text
 
 Parser = Callable[[bytes], ParsedDocument]
 

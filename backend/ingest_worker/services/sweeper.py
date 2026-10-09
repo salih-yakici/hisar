@@ -7,6 +7,7 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - süresi dolmuş idempotency anahtarları (24 sa, docs/03) → sil (2. tur Y11)
 - saklama süresi dolmuş asistan koşu özetleri (ADR-031, ASSISTANT_RUN_RETENTION_DAYS) → sil
 - saklama süresi dolmuş portal konuşmaları (ADR-032, kurumun conversation_retention_days kısıtı) → sil
+- gönderilmemiş sohbet ekleri (ADR-038, 24 sa) → sil
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ log = logging.getLogger("hisar.sweeper")
 STUCK_AFTER = timedelta(minutes=30)
 PENDING_AFTER = timedelta(minutes=2)
 IDEMPOTENCY_TTL = timedelta(hours=24)
+PENDING_ATTACHMENT_TTL = timedelta(hours=24)
 
 
 @dataclass
@@ -32,6 +34,7 @@ class SweepReport:
     idempotency_purged: int = 0
     runs_purged: int = 0
     conversations_purged: int = 0
+    attachments_purged: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -54,7 +57,8 @@ class Sweeper:
                                         "orphan_objects": report.orphan_objects,
                                         "idempotency_purged": report.idempotency_purged,
                                         "runs_purged": report.runs_purged,
-                                        "conversations_purged": report.conversations_purged})
+                                        "conversations_purged": report.conversations_purged,
+                                        "attachments_purged": report.attachments_purged})
         return report
 
     async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
@@ -67,6 +71,7 @@ class Sweeper:
                 report.conversations_purged += await jobs.purge_conversations(keep)
             report.idempotency_purged += await jobs.purge_idempotency(IDEMPOTENCY_TTL)
             report.runs_purged += await jobs.purge_assistant_runs(self._run_retention)
+            report.attachments_purged += await jobs.purge_pending_attachments(PENDING_ATTACHMENT_TTL)
         for c in candidates:
             if c.status == "processing" and c.attempts >= self._max_attempts:
                 async with self._scope(tenant_id) as jobs:

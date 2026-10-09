@@ -13,6 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from portal_api.domain.attachment import Attachment, check_budget, check_count
 from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatEvent
 from portal_api.domain.conversation import (
     LIST_LIMIT,
@@ -65,53 +66,79 @@ class ConversationService:
             return n
 
     # --- sohbet -------------------------------------------------------------------------------------------
-    async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str) -> ChatAnswer:
-        question, history = await self._prepare(actor, target, conversation_id, message)
+    async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
+                  attachment_ids: list[UUID] | None = None) -> ChatAnswer:
+        """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038)."""
+        question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
+                                                                  attachment_ids or [])
         messages = history_for_model(history, question)
         if target.kind == "general":
-            answer = await self._chat.ask_general(actor, messages)
+            answer = await self._chat.ask_general(actor, messages, attachments)
         elif target.kind == "assistant":
-            answer = await self._chat.ask_assistant(actor, target.id, messages)
+            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments)
         else:
-            answer = await self._chat.ask(actor, target.id, messages)
-        saved, seq = await self._save(actor, target, conversation_id, question, answer)
+            answer = await self._chat.ask(actor, target.id, messages, attachments)
+        saved, seq = await self._save(actor, target, conversation_id, question, answer, new)
         return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
-                     message: str) -> AsyncIterator[ChatEvent]:
-        question, history = await self._prepare(actor, target, conversation_id, message)
+                     message: str, attachment_ids: list[UUID] | None = None) -> AsyncIterator[ChatEvent]:
+        question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
+                                                                  attachment_ids or [])
         messages = history_for_model(history, question)
         if target.kind == "general":
-            events = await self._chat.stream_general(actor, messages)
+            events = await self._chat.stream_general(actor, messages, attachments)
         elif target.kind == "assistant":
-            events = await self._chat.stream_assistant(actor, target.id, messages)
+            events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments)
         else:
-            events = await self._chat.stream(actor, target.id, messages)
+            events = await self._chat.stream(actor, target.id, messages, attachments)
 
         async def relay() -> AsyncIterator[ChatEvent]:
             async for event in events:
                 if isinstance(event, ChatAnswer):
-                    saved, seq = await self._save(actor, target, conversation_id, question, event)
+                    saved, seq = await self._save(actor, target, conversation_id, question, event, new)
                     event = replace(event, conversation_id=saved, message_seq=seq)
                 yield event
         return relay()
 
-    async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None,
-                       message: str) -> tuple[str, list[StoredMessage]]:
-        question = clean_message(message)
-        if conversation_id is None:
-            return question, []
+    async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]:
+        """Konuşmanın ekleri (yalnızca sahibi); metin API'de dönmez, yalnızca ad ve boyut."""
         async with self._scope(actor.tenant_id) as uow:
             conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
-            if conversation is None or conversation.target != target:
+            if conversation is None:
                 raise AppError(*_NOT_FOUND)
-            limit = (await uow.effective_limits())[Limit.CONVERSATION_MESSAGES_MAX]
-            if conversation.message_count + 2 > limit:
-                raise AppError("conversation_full", 409, "Konuşma ileti sınırına ulaştı; yeni sohbet başlat")
-            return question, await uow.conversations.messages(conversation.id, last=limit)
+            return await uow.attachments.for_conversation(conversation.id)
+
+    async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
+                       attachment_ids: list[UUID]
+                       ) -> tuple[str, list[StoredMessage], list[dict], list[Attachment]]:
+        """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri)."""
+        question = clean_message(message)
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            limits = await uow.effective_limits()
+            ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
+            new = await uow.attachments.pending(user_id, ids)
+            if len(new) != len(ids):
+                raise AppError("not_found", 404, "Ek bulunamadı ya da zaten gönderildi")
+            history: list[StoredMessage] = []
+            existing: list[Attachment] = []
+            if conversation_id is not None:
+                conversation = await uow.conversations.get(user_id, conversation_id)
+                if conversation is None or conversation.target != target:
+                    raise AppError(*_NOT_FOUND)
+                limit = limits[Limit.CONVERSATION_MESSAGES_MAX]
+                if conversation.message_count + 2 > limit:
+                    raise AppError("conversation_full", 409, "Konuşma ileti sınırına ulaştı; yeni sohbet başlat")
+                history = await uow.conversations.messages(conversation.id, last=limit)
+                existing = await uow.attachments.for_conversation(conversation.id)
+            if new:
+                check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
+        everything = [{"name": a.filename, "text": a.content} for a in (*existing, *new)]
+        return question, history, everything, new
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
-                    answer: ChatAnswer) -> tuple[UUID, int]:
+                    answer: ChatAnswer, new: list[Attachment] = ()) -> tuple[UUID, int]:
         """(konuşma, kaydedilen cevabın sırası)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
@@ -124,6 +151,8 @@ class ConversationService:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
                     conversation = await uow.conversations.create(user_id, target, title_of(question))
+            if new:                                   # ekler soru iletisine bağlanır (sırası ileti sayısı)
+                await uow.attachments.link([a.id for a in new], conversation.id, conversation.message_count)
             await uow.conversations.append(conversation, turn)
             await self._capture_question(uow, actor, target, question, answer)
             return conversation.id, conversation.message_count + 1

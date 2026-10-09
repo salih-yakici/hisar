@@ -48,6 +48,10 @@ class Limit(StrEnum):
     EVAL_RUNS_PER_DAY = "eval_runs_per_day"
     CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
     CONVERSATION_MESSAGES_MAX = "conversation_messages_max"       # bir konuşmada en çok ileti (soru + cevap)
+    CHAT_ATTACHMENT_MAX_BYTES = "chat_attachment_max_bytes"       # ADR-038: sohbete eklenen dosya boyutu
+    CHAT_ATTACHMENTS_PER_MESSAGE = "chat_attachments_per_message"
+    CHAT_ATTACHMENT_CHARS = "chat_attachment_chars"               # konuşmanın eklerinin toplam metni (karakter)
+    CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
 
 
 _GLOBAL = {

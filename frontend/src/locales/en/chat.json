@@ -14,5 +14,6 @@
   "Bugün": "Today",
   "Dün": "Yesterday",
   "Daha eski": "Older",
-  "Doküman asistanı": "Document assistant"
+  "Doküman asistanı": "Document assistant",
+  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.": "The text of files you attach is kept with this chat; the file itself is not stored."
 }

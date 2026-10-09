@@ -16,9 +16,9 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass
 
-from ingest_worker.domain.blocks import ParsedDocument, ParseError, Table
-from ingest_worker.parsers.headings import MAX_HEADING_CHARS
-from ingest_worker.parsers.structure import Item, Line, structure
+from hisar_core.documents.blocks import ParsedDocument, ParseError, Table
+from hisar_core.documents.parsers.headings import MAX_HEADING_CHARS
+from hisar_core.documents.parsers.structure import Item, Line, structure
 
 LARGE_FONT_RATIO = 1.2       # gövde yazısının 1,2 katı ve kısa satır → başlık
 SUPERSCRIPT_RATIO = 0.8      # gövdenin %80'inden küçük karakter: üst simge (dipnot işareti)

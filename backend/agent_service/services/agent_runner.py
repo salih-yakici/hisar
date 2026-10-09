@@ -30,10 +30,12 @@ from agent_service.domain.assistant import (
     AssistantDefinition,
     general_assistant,
 )
+from agent_service.domain.attachments import Attachment, attachment_message, read_attachments
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.citations import repair_citations
 from agent_service.domain.context import (
+    CHARS_PER_TOKEN,
     compact_tool_results,
     estimate_tokens,
     fit_history,
@@ -63,6 +65,7 @@ from hisar_core.log import request_id_var
 log = logging.getLogger("hisar.agent")
 _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
+ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 
 
 class ConcurrencyGate:
@@ -112,6 +115,8 @@ class AgentRunner:
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
 
         assistant, caller, collections = await self._resolve(caller, slug, body)
+        # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
+        attachments = read_attachments(body) if caller.is_portal_chat else []
         tenant = caller.tenant_id
         started, channel = _now(), _channel(caller, body)
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
@@ -121,9 +126,10 @@ class AgentRunner:
         if body.get("stream") and self._streaming and assistant.stream:
             # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally)
             return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens"),
-                                              channel, started))
+                                              channel, started, attachments))
         try:
-            result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"))
+            result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"),
+                                    attachments=attachments)
         except Exception as exc:
             await self._record(caller, assistant, channel, started, None, exc)
             raise
@@ -207,7 +213,8 @@ class AgentRunner:
 
     async def _stream_events(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
-                             channel: str = "api", started: float | None = None) -> AsyncIterator[bytes]:
+                             channel: str = "api", started: float | None = None,
+                             attachments: list[Attachment] | None = None) -> AsyncIterator[bytes]:
         """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
         `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
         queue: asyncio.Queue = asyncio.Queue()
@@ -219,7 +226,8 @@ class AgentRunner:
 
         async def work() -> None:
             try:
-                result = await self.run(caller, assistant, messages, collections, max_tokens, sink=queue.put)
+                result = await self.run(caller, assistant, messages, collections, max_tokens, sink=queue.put,
+                                        attachments=attachments)
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
                 await self._record(caller, assistant, channel, begun, None, exc)
                 await queue.put(("error", exc))
@@ -264,7 +272,8 @@ class AgentRunner:
             self._gate.leave(caller.tenant_id)
 
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
-                  collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None) -> AgentResult:
+                  collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
+                  attachments: list[Attachment] | None = None) -> AgentResult:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -285,6 +294,14 @@ class AgentRunner:
             raise AppError(*_CONTEXT_TOO_LONG)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
+        attached = bool(attachments)
+        if attachments:
+            # Ekler son sorudan önce ayrı ileti: kalan bütçeye (araç çıktılarına pay bırakarak) sığacak kadar
+            reserve = ATTACHMENT_TOOL_RESERVE if set(assistant.tools) & {"search_documents", "get_document"} else 500
+            available = max(0, room - total_tokens(messages) - reserve) * CHARS_PER_TOKEN
+            text, result.attachments_truncated = attachment_message(attachments, available)
+            messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]
+            log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})
 
         async def call_model(state: _State, with_tools: bool) -> dict:
             convo, compacted = compact_tool_results(state["messages"], room)
@@ -319,7 +336,7 @@ class AgentRunner:
             return message
 
         def grounded() -> bool:
-            return not assistant.require_sources or bool(toolbox.sources) or any(
+            return not assistant.require_sources or attached or bool(toolbox.sources) or any(
                 step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
                 for step in result.steps)
 
@@ -376,7 +393,7 @@ class AgentRunner:
                                               config={"recursion_limit": 2 * max_turns + 4})
         result.sources = toolbox.sources
         result.answer = repair_citations(final["answer"] or "", result.sources)
-        if assistant.require_sources and not result.sources and not any(
+        if assistant.require_sources and not attached and not result.sources and not any(
                 step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
                 for step in result.steps):
             # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
@@ -479,6 +496,7 @@ def _completion(model: str, result: AgentResult) -> dict:
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
             "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens},
+            **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
         },
     }
 

@@ -74,6 +74,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
   eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
+  attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   // kurum SSO'su (ADR-034)

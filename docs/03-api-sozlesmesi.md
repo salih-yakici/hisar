@@ -221,7 +221,10 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
-POST /chat[/stream]                       {message, conversation_id?}  → ChatOut + conversation_id  (genel asistan)
+POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
+                                                                         (genel asistan)
+POST /chat/attachments                    multipart file  → 201 {id, filename, chars, truncated}   (ADR-038)
+DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
 GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
                                                        title, message_count, created_at, updated_at}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
@@ -229,6 +232,13 @@ GET  /conversations/{id}                  → {conversation, messages[{role, con
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
+- Ek (ADR-038): sohbet gövdelerinde (`/chat`, `/assistants/{id}/chat`, `/collections/{id}/chat`, akışlıları)
+  `attachment_ids` yalnızca `message` ile. Ek kişinin ve gönderilmemiş olmalı (yoksa 404); ileti başına
+  `chat_attachments_per_message`; konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşarsa 409
+  `attachment_budget_full`. Gönderilince soru iletisine bağlanır; konuşmanın bütün ekleri sonraki sorularda da
+  modele gider. Yüklemede: 415 `unsupported_document_type`, 413 `document_too_large` / `archive_too_large`,
+  422 `scanned_pdf` / `encrypted_document` / `empty_document` / `parse_failed` (OCR yok), 429 `rate_limited`.
+  Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated}]` (metin dönmez).
 - Genel asistan (ADR-037): dokümansız yerleşik asistan, her zaman konuşma geçmişiyle; `target_kind=general`,
   `target_id` yok. Kurum kapattıysa 403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
@@ -617,6 +627,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
+| `attachment_budget_full` | 409 | Konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşıyor; yeni sohbette ekle (ADR-038) |
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |

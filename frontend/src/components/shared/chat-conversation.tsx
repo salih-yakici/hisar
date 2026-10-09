@@ -1,8 +1,24 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
-import { SendIcon } from "lucide-react"
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react"
+import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AnswerFeedback } from "@/components/shared/answer-feedback"
+import {
+  ATTACHMENT_ACCEPT,
+  PendingAttachments,
+  SentAttachments,
+  type PendingFile,
+} from "@/components/shared/attachment-chips"
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -16,7 +32,7 @@ import {
   type ChatSourceRef,
   type ChatStepRef,
 } from "@/lib/chat"
-import type { ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/conversations"
+import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/conversations"
 import { translate } from "@/lib/i18n"
 
 const CONTENT_MAX = 4000
@@ -29,6 +45,13 @@ export interface ChatFeedback {
   canShare: boolean
   give: (seq: number, input: FeedbackInput) => Promise<MessageFeedback>
   withdraw: (seq: number) => Promise<void>
+}
+
+/** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. */
+export interface ChatAttachments {
+  upload: (file: File) => Promise<AttachmentRef>
+  remove: (id: string) => Promise<void>
+  max: number
 }
 
 /**
@@ -47,9 +70,15 @@ export function ChatConversation({
   onNewChat,
   notice,
   feedback,
+  attachments,
 }: {
-  /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
-  send: (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) => Promise<ChatReply>
+  /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
+   * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette) */
+  send: (
+    messages: ChatMessageIn[],
+    onProgress?: (p: ChatProgress) => void,
+    attachmentIds?: string[]
+  ) => Promise<ChatReply>
   intro: string
   examples?: readonly string[]
   label?: string
@@ -64,6 +93,8 @@ export function ChatConversation({
   notice?: string
   /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
   feedback?: ChatFeedback
+  /** Dosya ekleme (ADR-038; Sohbet ekranı) */
+  attachments?: ChatAttachments
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -73,6 +104,9 @@ export function ChatConversation({
   const [pending, setPending] = useState(false)
   const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
   const [error, setError] = useState<unknown>(null)
+  const [files, setFiles] = useState<PendingFile[]>([])
+  const [dragging, setDragging] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -88,10 +122,13 @@ export function ChatConversation({
       setLive((cur) =>
         p.kind === "delta" ? { ...cur, text: cur.text + p.text } : { ...cur, steps: [...cur.steps, p.step] }
       )
+    const last = history[history.length - 1]
+    const attachmentIds = last?.role === "user" ? (last.attachments ?? []).map((a) => a.id) : []
     try {
       const result = await send(
         history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content })),
-        onProgress
+        onProgress,
+        attachmentIds
       )
       setTurns([...history, { role: "assistant", content: result.answer, result }])
     } catch (e) {
@@ -101,13 +138,52 @@ export function ChatConversation({
     }
   }
 
+  const uploading = files.some((f) => f.status === "uploading")
+  const ready = files.flatMap((f) => (f.status === "ready" ? [f.ref] : []))
+
   function submit(text: string) {
     const content = text.trim()
-    if (!content || pending) return
-    const history: Turn[] = [...turns, { role: "user", content }]
+    if (!content || pending || uploading) return
+    const history: Turn[] = [...turns, { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
     setTurns(history)
     setDraft("")
+    setFiles([])
     void run(history)
+  }
+
+  function addFiles(list: FileList | File[]) {
+    if (!attachments) return
+    const room = attachments.max - files.length
+    for (const file of Array.from(list).slice(0, Math.max(0, room))) {
+      const key = `${file.name}-${Date.now()}-${Math.random()}`
+      setFiles((cur) => [...cur, { key, name: file.name, status: "uploading" }])
+      attachments
+        .upload(file)
+        .then((ref) =>
+          setFiles((cur) => cur.map((f) => (f.key === key ? { key, name: file.name, status: "ready", ref } : f)))
+        )
+        .catch((e: unknown) =>
+          setFiles((cur) => cur.map((f) => (f.key === key ? { key, name: file.name, status: "error", error: e } : f)))
+        )
+    }
+  }
+
+  function removeFile(key: string) {
+    const file = files.find((f) => f.key === key)
+    if (file?.status === "ready") void attachments?.remove(file.ref.id).catch(() => undefined)
+    setFiles((cur) => cur.filter((f) => f.key !== key))
+  }
+
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
+    if (e.target.files) addFiles(e.target.files)
+    e.target.value = ""
+  }
+
+  function onDrop(e: DragEvent) {
+    if (!attachments) return
+    e.preventDefault()
+    setDragging(false)
+    addFiles(e.dataTransfer.files)
   }
 
   function onSubmit(e: FormEvent) {
@@ -149,6 +225,7 @@ export function ChatConversation({
             turn.role === "user" ? (
               <li key={i} className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted-foreground">{t("Sen")}</span>
+                {turn.attachments && <SentAttachments items={turn.attachments} />}
                 <p className="text-sm break-words whitespace-pre-line">{turn.content}</p>
               </li>
             ) : (
@@ -186,7 +263,22 @@ export function ChatConversation({
       {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns)} />}
       <div ref={endRef} />
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <form
+        onSubmit={onSubmit}
+        className={
+          dragging ? "flex flex-col gap-2 rounded-lg outline-2 outline-offset-4 outline-primary" : "flex flex-col gap-2"
+        }
+        onDragOver={
+          attachments
+            ? (e) => {
+                e.preventDefault()
+                setDragging(true)
+              }
+            : undefined
+        }
+        onDragLeave={attachments ? () => setDragging(false) : undefined}
+        onDrop={attachments ? onDrop : undefined}
+      >
         <label htmlFor={inputId} className="sr-only">
           {label}
         </label>
@@ -201,8 +293,34 @@ export function ChatConversation({
           disabled={pending}
           className="max-h-40"
         />
+        {attachments && <PendingAttachments files={files} onRemove={removeFile} />}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={pending || !draft.trim()}>
+          {attachments && (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={ATTACHMENT_ACCEPT}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden
+                onChange={onPick}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={t("Dosya ekle")}
+                title={t("Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})", { max: attachments.max })}
+                disabled={pending || files.length >= attachments.max}
+                onClick={() => fileInput.current?.click()}
+              >
+                <PaperclipIcon aria-hidden />
+              </Button>
+            </>
+          )}
+          <Button type="submit" disabled={pending || uploading || !draft.trim()}>
             <SendIcon aria-hidden />
             {pending ? t("Yanıt bekleniyor…") : t("Gönder")}
           </Button>

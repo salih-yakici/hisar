@@ -74,6 +74,15 @@ class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: UUID | None = None
+    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
+
+
+class AttachmentOut(BaseModel):
+    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
+    id: UUID
+    filename: str
+    chars: int
+    truncated: bool                   # metin konuşma sınırında kırpıldı
 
 
 class EvalScoreOut(BaseModel):
@@ -198,6 +207,7 @@ class PortalChatIn(BaseModel):
     messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
     message: str | None = Field(default=None, min_length=1, max_length=4000)
     conversation_id: UUID | None = None
+    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
 
     @model_validator(mode="after")
     def _one_mode(self):
@@ -205,6 +215,8 @@ class PortalChatIn(BaseModel):
             raise ValueError("messages ya da message (ikisinden biri) gerekli")
         if self.conversation_id is not None and self.message is None:
             raise ValueError("conversation_id yalnızca message ile")
+        if self.attachment_ids and self.message is None:
+            raise ValueError("attachment_ids yalnızca message ile")
         return self
 
 
@@ -379,6 +391,7 @@ class ConversationMessageOut(BaseModel):
     sources: list[ChatSourceOut]
     created_at: datetime | None
     feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
+    attachments: list["AttachmentOut"] = Field(default_factory=list)   # kullanıcı iletisinin ekleri (ADR-038)
 
 
 class ConversationDetailOut(BaseModel):

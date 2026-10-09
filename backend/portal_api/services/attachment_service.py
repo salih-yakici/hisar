@@ -1,0 +1,71 @@
+"""Sohbete dosya ekleme (ADR-038): dosya tanınır (uzantı + imza), zip bombası denetlenir, metin çıkarılır (OCR yok)
+ve konuşma toplamı sınırında kırpılır. Ham dosya hiçbir yerde saklanmaz; metin içeriği loglanmaz (kural 4)."""
+from __future__ import annotations
+
+import asyncio
+from typing import BinaryIO
+from uuid import UUID
+
+from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
+from hisar_core.documents.blocks import ParseError
+from hisar_core.documents.parsers import parse
+from hisar_core.documents.plain_text import clip, to_text
+from hisar_core.documents.types import detect
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from hisar_core.limits import Limit
+from portal_api.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, Attachment
+from portal_api.domain.collection import clean_filename
+from portal_api.ports import RateLimiter, TenantScope
+
+
+class AttachmentService:
+    def __init__(self, scope: TenantScope, limiter: RateLimiter) -> None:
+        self._scope, self._limiter = scope, limiter
+
+    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int) -> Attachment:
+        filename = clean_filename(raw_filename)
+        doc_type = detect(filename, file)
+        if doc_type is None:
+            raise AppError("unsupported_document_type", 415,
+                           "Desteklenen türler: PDF, DOCX, XLSX, PPTX, HTML, MD, TXT (uzantı ve içerik uyuşmalı)")
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            limits = await uow.effective_limits()
+        if size > limits[Limit.CHAT_ATTACHMENT_MAX_BYTES]:
+            raise AppError("document_too_large", 413, f"Dosya en fazla {limits[Limit.CHAT_ATTACHMENT_MAX_BYTES]} bayt")
+        file.seek(0)
+        try:
+            check_archive(file, bounds_from(limits))
+        except ArchiveTooLarge as exc:
+            raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
+        if not await self._limiter.hit(f"chatfile:{actor.tenant_id}:{actor.subject}",
+                                       limits[Limit.CHAT_ATTACHMENTS_PER_HOUR], 3600):
+            raise AppError("rate_limited", 429, "Saatlik dosya ekleme sınırı doldu")
+        file.seek(0)
+        data = file.read()
+        try:
+            parsed = await asyncio.wait_for(asyncio.to_thread(parse, doc_type, data), PARSE_TIMEOUT_S)
+        except ParseError as exc:
+            raise AppError(exc.code if exc.code in PARSE_ERRORS else "parse_failed", 422,
+                           PARSE_ERRORS.get(exc.code, "Dosya okunamadı; bozuk olabilir")) from None
+        except TimeoutError:
+            raise AppError("parse_failed", 422, "Dosya zamanında okunamadı; daha küçük bir dosya dene") from None
+        content, truncated = clip(to_text(parsed), limits[Limit.CHAT_ATTACHMENT_CHARS])
+        if not content.strip():
+            raise AppError("empty_document", 422, PARSE_ERRORS["empty_document"])
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.attachments.create(user_id, filename, doc_type.value, content, truncated)
+
+    async def delete(self, actor: Principal, attachment_id: UUID) -> None:
+        """Gönderilmemiş eki kaldır (gönderilmiş ek konuşmayla birlikte silinir)."""
+        async with self._scope(actor.tenant_id) as uow:
+            if not await uow.attachments.delete_pending(await _user_id(uow, actor), attachment_id):
+                raise AppError("not_found", 404, "Ek bulunamadı")
+
+
+async def _user_id(uow, actor: Principal) -> UUID:
+    user = await uow.users.get_by_subject(actor.subject)
+    if user is None:
+        raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
+    return user.id

@@ -3,9 +3,9 @@ import io
 
 import pytest
 
+from hisar_core.documents.blocks import Heading, Paragraph, ParseError, Table
+from hisar_core.documents.parsers import parse
 from hisar_core.documents.types import DocType
-from ingest_worker.domain.blocks import Heading, Paragraph, ParseError, Table
-from ingest_worker.parsers import parse
 
 from .pdf_builder import scanned_pdf, text_pdf
 

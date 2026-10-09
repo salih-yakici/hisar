@@ -1369,3 +1369,29 @@ girmiyor. Playground aslında yöneticinin test aracı; iki farklı kişinin iki
 
 **Sonuç.** Playground'un model modu yöneticinin "modeli dene + kodu al" aracı olarak kalır. Genel asistanın
 cevabı kurum dokümanına dayanmaz; yanlış bilgi riski ekranda ve talimatta açıkça söylenir.
+
+## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
+
+**Sorun.** (1) Çalışan Sohbet'te "şu PDF'i özetle / bu sözleşmeyi yönetmelikle karşılaştır" diyemiyor; dokümanı
+koleksiyona yüklemek hem yetki (yalnızca yönetici) hem de kalıcılık açısından bu iş için yanlış yer. (2) Genel
+asistanın ve koleksiyon sohbetinin 👍/👎'ı hiçbir sayımda görünmüyordu (sayım `assistants` tablosuna bağlıydı).
+
+**Karar.**
+1. **Ham dosya saklanmaz.** Yüklemede dosya tanınır (uzantı + imza), zip bombası denetlenir, metin çıkarılır
+   (ingest ile aynı ayrıştırıcılar — `hisar_core/documents/parsers`'a taşındı; OCR yok) ve
+   `conversation_attachments`'a yazılır. Gönderilince soru iletisine bağlanır; konuşmayla birlikte silinir
+   (kişi, saklama süresi). Gönderilmemiş ek 24 saatte süpürülür. Yalnızca sahibi görür; hisar_ro'ya kapalı.
+2. **Konuşmanın bütün ekleri her soruda modele gider** (takip soruları dosyayı görür). Portal metni
+   `metadata.attachments` ile geçirir; agent-service bunu **yalnızca portal sohbet anahtarından** kabul eder,
+   son sorudan önce ayrı kullanıcı iletisi olarak koyar (koruma kuralları pre_call'da tarar; ön arama yine
+   soruyla) ve modelin bağlamına sığacak kadar kırpar (`metadata.attachments.truncated`).
+3. Ek varken cevap **dayanaklı sayılır**: kaynak koruması (`require_sources`) cevabı "bulunamadı" ile
+   değiştirmez; doküman araması asistanda yine çalışır.
+4. Sınırlar kısıtlardan: `chat_attachment_max_bytes` (10 MB), `chat_attachments_per_message` (3),
+   `chat_attachment_chars` (60 000; konuşma toplamı → `attachment_budget_full`), `chat_attachments_per_hour` (30).
+5. **Memnuniyet**: geri bildirim koşu özetindeki slug'a sayılır — asistan → slug'ı, koleksiyon sohbeti →
+   `dokuman-asistani`, genel → `genel-asistan`. Kurum raporu (`liked`, `disliked`) ve operatör fonksiyonu
+   (göç 0029) aynı eşlemeyi kullanır.
+
+**Sonuç ve sınırlar.** Taranmış PDF okunmaz (OCR sonraki iş). Büyük dosyada model dosyanın yalnızca başını
+görebilir; kırpma kullanıcıya söylenir. API ve gömülü pencerede ek yok.

@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
-from ingest_worker.domain.blocks import Block, Heading, Paragraph, ParsedDocument, ParseError, Table
-from ingest_worker.parsers.structure import TITLE_MAX_CHARS, Line, structure
+from hisar_core.documents.blocks import Block, Heading, Paragraph, ParsedDocument, ParseError, Table
+from hisar_core.documents.parsers.structure import TITLE_MAX_CHARS, Line, structure
 
 
 def decode(data: bytes) -> str:

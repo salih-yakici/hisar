@@ -41,6 +41,7 @@ class AgentResult:
     searched_collections: tuple[str, ...] = ()
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)
+    attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
 
 
 def conversation(messages: object) -> list[dict]:

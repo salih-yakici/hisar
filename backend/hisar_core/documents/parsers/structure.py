@@ -16,8 +16,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ingest_worker.domain.blocks import Block, Heading, Paragraph, Table
-from ingest_worker.parsers.headings import heading_level
+from hisar_core.documents.blocks import Block, Heading, Paragraph, Table
+from hisar_core.documents.parsers.headings import heading_level
 
 _ORDINAL_SECTION = re.compile(
     r"^(?:\w+\s+)?\w+(?:ıncı|inci|uncu|üncü|INCI|İNCİ|UNCU|ÜNCÜ)\s+(?:BÖLÜM|KISIM|Bölüm|Kısım|KİTAP|Kitap)$")

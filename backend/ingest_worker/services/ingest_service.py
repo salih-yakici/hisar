@@ -12,11 +12,11 @@ from enum import StrEnum
 from uuid import UUID
 
 from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
+from hisar_core.documents.blocks import ParseError
+from hisar_core.documents.parsers import parse
 from hisar_core.documents.types import detect
 from hisar_core.limits import Limit
-from ingest_worker.domain.blocks import ParseError
 from ingest_worker.domain.chunking import chunk, embedding_input
-from ingest_worker.parsers import parse
 from ingest_worker.ports import (
     ClaimedDocument,
     Embedder,

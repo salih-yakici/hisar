@@ -1,12 +1,12 @@
 """Uzun/karmaşık doküman ayrıştırma (docs/06 › Ayrıştırma): Türkçe cümle bölme, mevzuat yapısı, PDF düzeni."""
 import pytest
 
+from hisar_core.documents.blocks import Heading, Paragraph, Table
+from hisar_core.documents.parsers import parse
+from hisar_core.documents.parsers.structure import Line, structure
 from hisar_core.documents.types import DocType
-from ingest_worker.domain.blocks import Heading, Paragraph, Table
 from ingest_worker.domain.chunking import MAX_TOKENS, chunk, estimate_tokens
 from ingest_worker.domain.sentences import split_sentences
-from ingest_worker.parsers import parse
-from ingest_worker.parsers.structure import Line, structure
 
 from .pdf_builder import text_pdf
 

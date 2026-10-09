@@ -38,3 +38,28 @@ describe("ChatConversation (ADR-032 konuşma geçmişi)", () => {
     expect(screen.getByText("Bir soru sor")).toBeInTheDocument()
   })
 })
+
+describe("ChatConversation (ADR-038 dosya ekleme)", () => {
+  it("dosyayı yükler, hazır olunca gönderimde kimliğini geçirir; hata çipte söylenir", async () => {
+    const ref = { id: "a1", filename: "notlar.md", chars: 1200, truncated: true }
+    const upload = vi.fn((file: File) =>
+      file.name === "bozuk.pdf" ? Promise.reject(new Error("bozuk")) : Promise.resolve(ref)
+    )
+    const remove = vi.fn(() => Promise.resolve())
+    const send = vi.fn(() => Promise.resolve({ answer: "Özet hazır.", sources: [], steps: [] }))
+    const { container } = render(
+      <ChatConversation send={send} intro="giriş" attachments={{ upload, remove, max: 3 }} />
+    )
+    const input = container.querySelector("input[type=file]") as HTMLInputElement
+    await userEvent.upload(input, [new File(["# Not"], "notlar.md"), new File(["x"], "bozuk.pdf")])
+    expect(await screen.findByText(/karakter · sınırda kırpıldı/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "bozuk.pdf dosyasını kaldır" }))
+    expect(remove).not.toHaveBeenCalled() // hata alan dosya sunucuda yok
+
+    await userEvent.type(screen.getByRole("textbox"), "Özetle{Enter}")
+    expect(send).toHaveBeenCalledWith([{ role: "user", content: "Özetle" }], expect.any(Function), ["a1"])
+    expect(await screen.findByText("Özet hazır.")).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "Ekli dosyalar" })).toHaveTextContent("notlar.md")
+    expect(screen.queryByRole("list", { name: "Eklenen dosyalar" })).not.toBeInTheDocument()
+  })
+})

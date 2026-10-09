@@ -666,3 +666,28 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(), store=store).handle(embed, body(model="assistant:genel-asistan"))
     assert e.value.code == "assistant_not_found"
+
+
+async def test_attachments_ground_answer_fit_budget_and_only_from_portal():
+    """ADR-038: ekli dosya metni son sorudan önce ayrı ileti; bağlama sığacak kadar kırpılır; ek varken kaynak
+    koruması cevabı değiştirmez; yalnızca portal sohbet anahtarından kabul edilir."""
+    calc_only = StoredAssistant("hesap", "Hesap", Definition("medium", "Sen hesap asistanısın.", ("calculate",), 0.1),
+                                ())
+    portal = replace(CALLER, purpose="portal-chat")
+    attachments = [{"name": "sozlesme.pdf", "text": "Madde 1. Süre 12 aydır. " * 5000}]   # ~120 bin karakter
+    model = ScriptedModel(answer("Sözleşme süresi 12 aydır."))
+    out = await runner(model, store=Store(calc_only)).handle(
+        portal, body(model="assistant:hesap", metadata={"attachments": attachments}))
+    assert out.body["choices"][0]["message"]["content"] == "Sözleşme süresi 12 aydır."      # değiştirilmedi
+    assert out.body["metadata"]["attachments"] == {"truncated": True}
+    sent = model.calls[0][1]["messages"]
+    assert [m["role"] for m in sent] == ["system", "user", "user"]
+    assert "### sozlesme.pdf" in sent[1]["content"] and sent[2]["content"] == "Yıllık izin kaç gün?"
+    assert len(sent[1]["content"]) < 30_000                                               # 16k bağlama sığdı
+
+    # Ek yoksa aynı asistanın kaynaksız cevabı korumayla değişir; müşteri anahtarındaki ek yok sayılır
+    model = ScriptedModel(answer("Uydurma"))
+    out = await runner(model, store=Store(calc_only)).handle(
+        CALLER, body(model="assistant:hesap", metadata={"attachments": attachments}))
+    assert out.body["choices"][0]["message"]["content"] != "Uydurma"
+    assert [m["role"] for m in model.calls[0][1]["messages"]] == ["system", "user"]

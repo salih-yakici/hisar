@@ -115,5 +115,6 @@
   "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene.": "A record conflicted in the identity service. Check the organization in Keycloak and try again.",
   "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list.",
   "Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay.": "This question is already in the set. Change the question or dismiss the candidate.",
-  "Genel asistan kurumunda kapalı. Listeden bir asistan seç.": "The general assistant is turned off in your organization. Pick an assistant from the list."
+  "Genel asistan kurumunda kapalı. Listeden bir asistan seç.": "The general assistant is turned off in your organization. Pick an assistant from the list.",
+  "Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle.": "Files in this chat reached the limit. Attach the file in a new chat."
 }

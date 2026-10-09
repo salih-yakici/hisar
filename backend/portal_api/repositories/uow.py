@@ -9,6 +9,7 @@ from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from portal_api.repositories.assistant_runs import PgAssistantRunRepository
 from portal_api.repositories.assistants import PgAssistantRepository
+from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.audit import PgAuditLog
 from portal_api.repositories.billing import PgBillingRepository
 from portal_api.repositories.collections import PgCollectionRepository
@@ -48,6 +49,7 @@ class PgTenantUnitOfWork:
         self.sso = PgSsoRepository(session, tenant_id)
         self.feedback = PgFeedbackRepository(session, tenant_id)
         self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
+        self.attachments = PgAttachmentRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

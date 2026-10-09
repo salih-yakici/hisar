@@ -84,7 +84,7 @@ async def chat(collection_id: UUID, body: PortalChatIn, principal: Principal = D
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("collection", collection_id), body.conversation_id,
-                                                body.message))
+                                                body.message, body.attachment_ids))
     return chat_out(await svc.ask(principal, collection_id, [ChatMessage(m.role, m.content) for m in body.messages]))
 
 
@@ -96,6 +96,6 @@ async def chat_stream(collection_id: UUID, body: PortalChatIn, principal: Princi
     """Akışlı "Asistana sor" (SSE)."""
     if body.message is not None:
         return await sse_response(await conversations.stream(
-            principal, Target("collection", collection_id), body.conversation_id, body.message))
+            principal, Target("collection", collection_id), body.conversation_id, body.message, body.attachment_ids))
     return await sse_response(await svc.stream(principal, collection_id,
                                                [ChatMessage(m.role, m.content) for m in body.messages]))

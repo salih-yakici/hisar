@@ -41,3 +41,22 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
   await expectNoHorizontalScroll(page)
   await snap(page, info, "71-sohbet-gecmis")
 })
+
+test("sohbet: dosya ekle → sor → ek çipi geçmişte", async ({ page }, info) => {
+  test.setTimeout(150_000)
+  await page.goto("/sohbet")
+  await page.locator("input[type=file]").setInputFiles({
+    name: "notlar.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Toplantı kararı: proje 3 Mart'ta başlayacak; sorumlu Ayşe Hanım."),
+  })
+  await expect(page.getByRole("list", { name: "Eklenen dosyalar" })).toContainText(/notlar\.txt.*karakter/)
+  const input = page.getByRole("textbox", { name: "Mesajın" })
+  await input.fill("Ekteki nota göre proje hangi gün başlıyor?")
+  await input.press("Enter")
+  await expect(page).toHaveURL(/k=[0-9a-f-]{36}/, { timeout: 120_000 })
+  await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 120_000 })
+  await page.reload()
+  await expect(page.getByRole("list", { name: "Ekli dosyalar" })).toContainText("notlar.txt")
+  await snap(page, info, "72-sohbet-ek")
+})

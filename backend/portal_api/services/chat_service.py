@@ -67,17 +67,18 @@ class ChatService:
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
 
     # --- tek seferlik ---------------------------------------------------------------------------------
-    async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> ChatAnswer:
-        """Koleksiyonda yerleşik doküman asistanı (1.5)."""
-        return await self._send(await self._collection_call(actor, collection_id, messages))
+    async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
+                  attachments: list[dict] | None = None) -> ChatAnswer:
+        """Koleksiyonda yerleşik doküman asistanı (1.5). `attachments`: sohbete eklenen dosyaların metni (ADR-038)."""
+        return await self._send(_attach(await self._collection_call(actor, collection_id, messages), attachments))
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                            draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False
-                            ) -> ChatAnswer:
+                            draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False,
+                            attachments: list[dict] | None = None) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
         değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031)."""
-        call = await self._assistant_call(actor, assistant_id, messages, draft)
+        call = _attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments)
         if evaluation:
             call.metadata["hisar_channel"] = "eval"
         return await self._send(call)
@@ -87,10 +88,11 @@ class ChatService:
         """Henüz kaydedilmemiş asistan (adım adım formun "Dene" adımı): yalnızca owner/admin."""
         return await self._send(await self._preview_call(actor, definition, collection_ids, messages))
 
-    async def ask_general(self, actor: Principal, messages: list[ChatMessage]) -> ChatAnswer:
+    async def ask_general(self, actor: Principal, messages: list[ChatMessage],
+                          attachments: list[dict] | None = None) -> ChatAnswer:
         """Genel asistan (ADR-037): dokümansız yerleşik asistan; kurum kapattıysa 403. Gruplar boş — anahtar
         hiçbir koleksiyonu göremez."""
-        return await self._send(await self._general_call(actor, messages))
+        return await self._send(_attach(await self._general_call(actor, messages), attachments))
 
     async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
         """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
@@ -111,20 +113,22 @@ class ChatService:
         return (await self._send(call)).answer
 
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
-    async def stream(self, actor: Principal, collection_id: UUID,
-                     messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
-        return await self._open(await self._collection_call(actor, collection_id, messages))
+    async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
+                     attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(_attach(await self._collection_call(actor, collection_id, messages), attachments))
 
     async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                               draft: tuple[Definition, list[UUID]] | None = None) -> AsyncIterator[ChatEvent]:
-        return await self._open(await self._assistant_call(actor, assistant_id, messages, draft))
+                               draft: tuple[Definition, list[UUID]] | None = None,
+                               attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(_attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments))
 
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
         return await self._open(await self._preview_call(actor, definition, collection_ids, messages))
 
-    async def stream_general(self, actor: Principal, messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
-        return await self._open(await self._general_call(actor, messages))
+    async def stream_general(self, actor: Principal, messages: list[ChatMessage],
+                             attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(_attach(await self._general_call(actor, messages), attachments))
 
     async def stream_model(self, actor: Principal, settings: ModelSettings,
                            messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
@@ -265,6 +269,13 @@ def _timed(event: ChatEvent, started: float) -> ChatEvent:
     if isinstance(event, ChatAnswer):
         return replace(event, duration_ms=round((time.monotonic() - started) * 1000))
     return event
+
+
+def _attach(call: _Call, attachments: list[dict] | None) -> _Call:
+    """Ekli dosyaların metni (ADR-038) agent-service'e metadata ile; yalnızca portal sohbet anahtarıyla kabul edilir."""
+    if attachments:
+        call.metadata["attachments"] = attachments
+    return call
 
 
 async def _tenant_context(uow) -> tuple[str, str, int]:

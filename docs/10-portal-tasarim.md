@@ -183,7 +183,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   söyler) + kurumun asistanları. Geçmişten açılan koleksiyon sohbeti de seçenek olur.
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
 - Genel asistan ayarı **Asistanlar** sayfasının üstünde (yönetici): aç/kapat + kurum talimatı.
-- Bu sürümde sohbete dosya ekleme yok.
+- **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /
+  karakter sayısı ("sınırda kırpıldı") / hata (taranmış PDF, parolalı vb. ne yapılacağıyla). Gönderilen iletide
+  ek çipleri; geçmişten açılınca da görünür. Not: "dosyanın metni bu sohbetle saklanır; dosyanın kendisi
+  saklanmaz". Yalnızca Sohbet ekranında (asistan, genel asistan ve geçmişten açılan koleksiyon sohbeti).
 
 ### Playground (1.10.5)
 `/playground?mod=asistan|model&asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu).

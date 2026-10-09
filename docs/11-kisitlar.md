@@ -43,6 +43,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_history_tokens` | tenant | 12 000 | agent-service: sohbet geçmişi penceresi — son ileti her zaman, eskiler bütçe dolunca düşer (`metadata.context.history_dropped`) | **ADR-032 — uygulanıyor** |
 | `conversation_retention_days` | tenant | 90 | ingest-worker süpürücüsü: son iletisi bundan eski portal konuşmaları silinir | **ADR-032 — uygulanıyor** |
 | `conversation_messages_max` | tenant | 100 | portal-api: konuşma başına ileti (`conversation_full`, yeni sohbet başlatılır) | **ADR-032 — uygulanıyor** |
+| `chat_attachment_max_bytes` | tenant | 10 MB | portal-api: sohbete eklenen dosya (`document_too_large`) | **ADR-038 — uygulanıyor** |
+| `chat_attachments_per_message` | tenant | 3 | portal-api: ileti başına ek | **ADR-038 — uygulanıyor** |
+| `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |
+| `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 8 | agent-service | **1.5 — uygulanıyor** |
 | `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |

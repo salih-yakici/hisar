@@ -65,6 +65,7 @@ function ChatPage() {
         generalEnabled={generalEnabled}
         assistants={list}
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
+        attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}
       />
     </div>
   )

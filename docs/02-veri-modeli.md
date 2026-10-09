@@ -387,6 +387,18 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
 );  -- portal-api yazar (owner/admin), agent-service okur (temel talimatın ardına ekler)
 ```
 
+## Sohbet ekleri (ADR-038, göç 0030)
+
+```sql
+CREATE TABLE conversation_attachments (           -- RLS + FORCE; hisar_ro okuyamaz; içerik loglanmaz
+  tenant_id, id, user_id (FK users, CASCADE),
+  conversation_id + message_seq                   -- ikisi birlikte: gönderilince bağlanır (FK conversations, CASCADE)
+  filename, doc_type, chars, truncated bool,
+  content text (≤ 200 000)                        -- dosyadan ÇIKARILAN METİN; ham dosya hiçbir yerde saklanmaz
+  created_at
+);  -- bağlanmamış (gönderilmemiş) ek 24 saatte süpürücüyle silinir
+```
+
 ## Soru konuları (ADR-033, göç 0024)
 
 ```sql
@@ -557,6 +569,7 @@ kayıtlar var:
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
+| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |

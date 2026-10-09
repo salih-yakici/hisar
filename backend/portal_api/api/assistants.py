@@ -152,7 +152,7 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
-                                                body.message))
+                                                body.message, body.attachment_ids))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.messages], draft)
@@ -167,7 +167,7 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
     if body.message is not None:
         return await sse_response(await conversations.stream(
-            principal, Target("assistant", assistant_id), body.conversation_id, body.message))
+            principal, Target("assistant", assistant_id), body.conversation_id, body.message, body.attachment_ids))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))

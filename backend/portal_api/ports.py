@@ -12,6 +12,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit, LimitsService
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
+from portal_api.domain.attachment import Attachment
 from portal_api.domain.billing import Billing
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.collection import Collection, Document, DocumentSection
@@ -523,6 +524,21 @@ class AssistantRunRepository(Protocol):
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
 
 
+class AttachmentRepository(Protocol):
+    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
+
+    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool
+                     ) -> Attachment: ...
+
+    async def pending(self, user_id: UUID, ids: list[UUID]) -> list[Attachment]: ...
+
+    async def for_conversation(self, conversation_id: UUID) -> list[Attachment]: ...
+
+    async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
+
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> bool: ...
+
+
 class GeneralAssistantRepository(Protocol):
     """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
 
@@ -553,6 +569,7 @@ class TenantUnitOfWork(Protocol):
     sso: SsoRepository
     feedback: FeedbackRepository
     general_assistant: GeneralAssistantRepository
+    attachments: AttachmentRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
