@@ -10,27 +10,18 @@ from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
     AssistantChatIn,
     AssistantCreateIn,
-    AssistantHealthOut,
     AssistantInsightsOut,
     AssistantOut,
     AssistantPreviewChatIn,
     AssistantUpdateIn,
     ChatOut,
-    ConnectionHealthOut,
     DefinitionIO,
-    EvalScoreOut,
     EvaluationOut,
-    GuardBlocksOut,
-    QuestionTopicOut,
-    RecentErrorOut,
-    SatisfactionOut,
     SkillOut,
     TemplateOut,
-    UsageDayOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.api.usage import metrics_out
-from portal_api.config import get_portal_settings
+from portal_api.api.usage import insights_out
 from portal_api.dependencies import (
     get_assistant_insights_service,
     get_assistants_service,
@@ -179,18 +170,4 @@ async def insights(assistant_id: UUID, start: date | None = None, end: date | No
                    svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
     """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),
     memnuniyet sayıları (ADR-036)."""
-    r = await svc.insights(principal, assistant_id, start, end, date.today())
-    return AssistantInsightsOut(
-        assistant_id=r.assistant_id, slug=r.slug, name=r.name, start=r.start, end=r.end, totals=metrics_out(r.totals),
-        daily=[UsageDayOut(day=d.day, metrics=metrics_out(d.metrics), by_model={}) for d in r.days],
-        health=AssistantHealthOut(**r.health.__dict__) if r.health else None,
-        guard_blocks=[GuardBlocksOut(**g.__dict__) for g in r.guard_blocks],
-        connections=[ConnectionHealthOut(**c.__dict__) for c in r.connections],
-        recent_errors=[RecentErrorOut(**e.__dict__) for e in r.recent_errors],
-        evals=[EvalScoreOut(**e.__dict__, score=round(e.score, 4)) for e in r.evals],
-        retention_days=get_portal_settings().assistant_run_retention_days, topics_enabled=r.topics_enabled,
-        topics=[QuestionTopicOut(**t.__dict__) for t in r.topics],
-        topics_computed_at=r.topics_computed_at,
-        satisfaction=SatisfactionOut(up=r.satisfaction.up, down=r.satisfaction.down, reasons=r.satisfaction.reasons,
-                                     pending_candidates=r.satisfaction.pending_candidates),
-    )
+    return insights_out(await svc.insights(principal, assistant_id, start, end, date.today()))

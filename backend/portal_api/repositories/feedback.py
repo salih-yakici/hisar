@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import text
@@ -20,6 +20,8 @@ def _sources(raw) -> list[dict]:
 
 
 DOCUMENT_SLUG = PORTAL_ASSISTANT.removeprefix("assistant:")
+# Geri bildirimin koşu özetindeki slug'ı (ADR-038): asistan → slug, koleksiyon → doküman asistanı, yoksa genel
+_SLUG = "coalesce(a.slug, CASE WHEN f.collection_id IS NOT NULL THEN :doc ELSE :general END)"
 
 
 class PgFeedbackRepository:
@@ -75,6 +77,38 @@ class PgFeedbackRepository:
              GROUP BY 1"""),
             {"t": self._t, "s": start, "e": end, "doc": DOCUMENT_SLUG, "general": GENERAL_SLUG})
         return {r.slug: (int(r.liked), int(r.disliked)) for r in rows}
+
+    async def ratings_daily(self, slug: str, start: datetime, end: datetime) -> list[tuple[date, int, int]]:
+        """Bir asistanın (slug eşlemesiyle) günlük 👍 / 👎 sayıları."""
+        rows = await self._s.execute(text(f"""
+            SELECT (f.created_at AT TIME ZONE 'UTC')::date AS day, count(*) FILTER (WHERE f.rating = 1) AS up,
+                   count(*) FILTER (WHERE f.rating = -1) AS down
+              FROM message_feedback f
+              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
+             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_SLUG} = :slug
+             GROUP BY 1 ORDER BY 1"""), self._slug_params(slug, start, end))
+        return [(r.day, int(r.up), int(r.down)) for r in rows]
+
+    async def satisfaction_by_slug(self, slug: str, start: datetime, end: datetime) -> Satisfaction:
+        """Yerleşik asistanlar dahil (genel, doküman) memnuniyet; aday yalnızca kurum asistanında olur."""
+        rows = (await self._s.execute(text(f"""
+            SELECT f.rating, f.reason, count(*) AS n
+              FROM message_feedback f
+              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
+             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_SLUG} = :slug
+             GROUP BY 1, 2"""), self._slug_params(slug, start, end))).all()
+        reasons = {r.reason: r.n for r in rows if r.rating == -1 and r.reason}
+        return Satisfaction(sum(r.n for r in rows if r.rating == 1), sum(r.n for r in rows if r.rating == -1),
+                            reasons, 0)
+
+    async def pending_candidates(self) -> int:
+        """Kurumun bütün asistanlarında bekleyen değerlendirme adayı (Panel özeti)."""
+        return (await self._s.execute(text(
+            "SELECT count(*) FROM message_feedback WHERE tenant_id = :t AND candidate_status = 'pending'"),
+            {"t": self._t})).scalar_one()
+
+    def _slug_params(self, slug: str, start: datetime, end: datetime) -> dict:
+        return {"t": self._t, "s": start, "e": end, "slug": slug, "doc": DOCUMENT_SLUG, "general": GENERAL_SLUG}
 
     async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction:
         """Yalnızca sayılar (kim, ne sordu yok)."""

@@ -451,6 +451,14 @@
             "title": "Connections",
             "type": "array"
           },
+          "daily": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HealthDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
           "end": {
             "format": "date",
             "title": "End",
@@ -462,6 +470,11 @@
             },
             "title": "Guard Blocks",
             "type": "array"
+          },
+          "pending_candidates": {
+            "default": 0,
+            "title": "Pending Candidates",
+            "type": "integer"
           },
           "recent_errors": {
             "items": {
@@ -495,9 +508,21 @@
       "AssistantInsightsOut": {
         "properties": {
           "assistant_id": {
-            "format": "uuid",
-            "title": "Assistant Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Id"
+          },
+          "builtin": {
+            "default": false,
+            "title": "Builtin",
+            "type": "boolean"
           },
           "connections": {
             "items": {
@@ -542,6 +567,14 @@
               }
             ]
           },
+          "health_daily": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HealthDayOut"
+            },
+            "title": "Health Daily",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -559,6 +592,14 @@
           },
           "satisfaction": {
             "$ref": "#/components/schemas/SatisfactionOut"
+          },
+          "satisfaction_daily": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RatingDayOut"
+            },
+            "title": "Satisfaction Daily",
+            "type": "array"
           },
           "slug": {
             "title": "Slug",
@@ -2947,6 +2988,45 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthDayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "day",
+          "runs",
+          "errors",
+          "not_found",
+          "p95_ms"
+        ],
+        "title": "HealthDayOut",
+        "type": "object"
+      },
       "LogoutOut": {
         "properties": {
           "logout_url": {
@@ -3414,6 +3494,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
           }
         },
         "required": [
@@ -3614,6 +3705,30 @@
           "not_found"
         ],
         "title": "QuestionTopicOut",
+        "type": "object"
+      },
+      "RatingDayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "down": {
+            "title": "Down",
+            "type": "integer"
+          },
+          "up": {
+            "title": "Up",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "up",
+          "down"
+        ],
+        "title": "RatingDayOut",
         "type": "object"
       },
       "RecentErrorOut": {
@@ -4405,6 +4520,14 @@
       },
       "UsageDayOut": {
         "properties": {
+          "by_key": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "By Key",
+            "type": "object"
+          },
           "by_model": {
             "additionalProperties": {
               "type": "integer"
@@ -8085,6 +8208,80 @@
           }
         },
         "summary": "Assistant Health"
+      }
+    },
+    "/usage/assistants/{slug}": {
+      "get": {
+        "description": "Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;\ngünlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında).",
+        "operationId": "assistant_usage_usage_assistants__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantInsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Usage"
       }
     },
     "/users": {

@@ -33,6 +33,17 @@ class PgAssistantRunRepository:
              GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
+    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict]:
+        """Asistan × gün (Analitik ısı haritası, ADR-038 eki): çağrı, hata, bulamadım, p95."""
+        rows = await self._s.execute(text(f"""
+            SELECT assistant_slug, (started_at AT TIME ZONE 'UTC')::date AS day, count(*) AS runs,
+                   count(*) FILTER (WHERE outcome = 'error') AS errors,
+                   count(*) FILTER (WHERE outcome = 'not_found') AS not_found,
+                   round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms
+              FROM assistant_runs WHERE {_RANGE}
+             GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
+        return [dict(r._mapping) for r in rows]
+
     async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, error_category, count(*) AS n FROM assistant_runs

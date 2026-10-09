@@ -64,6 +64,8 @@ class HealthReport:
     connections: list[ConnectionHealth]
     recent_errors: list[RecentError]
     retention_days: int
+    daily: list[dict] = field(default_factory=list)      # asistan × gün (ısı haritası)
+    pending_candidates: int = 0                          # kurumda bekleyen değerlendirme adayı (Panel özeti)
 
 
 def name_of(slug: str, names: dict[str, str]) -> str:

@@ -611,6 +611,9 @@ class _FakeRuns:
         self.ranges.append((start, end))
         return [r for r in self._rows.get("per_assistant", []) if slug is None or r["assistant_slug"] == slug]
 
+    async def daily(self, start, end, slug=None):
+        return [r for r in self._rows.get("daily", []) if slug is None or r["assistant_slug"] == slug]
+
     async def errors_by_category(self, start, end, slug=None):
         return [r for r in self._rows.get("categories", []) if slug is None or r["assistant_slug"] == slug]
 
@@ -689,6 +692,33 @@ class _FakeFeedback:
         from portal_api.domain.feedback import Feedback
         return {k[2]: Feedback(k[2], v["rating"], v["reason"], v["note"], v["shared"], v["created_at"])
                 for k, v in self._alive().items() if k[1] == conversation_id and k[3] == user_id}
+
+    def _slug_of(self, target):
+        if target.kind == "assistant":
+            entry = self._w.assistants.get(target.id)
+            return entry[1].slug if entry else None
+        return "dokuman-asistani" if target.kind == "collection" else "genel-asistan"
+
+    async def ratings_daily(self, slug, start, end):
+        days: dict = {}
+        for v in self._alive().values():
+            if start <= v["created_at"] < end and self._slug_of(v["target"]) == slug:
+                up, down = days.get(v["created_at"].date(), (0, 0))
+                days[v["created_at"].date()] = (up + (v["rating"] == 1), down + (v["rating"] == -1))
+        return [(d, u, n) for d, (u, n) in sorted(days.items())]
+
+    async def satisfaction_by_slug(self, slug, start, end):
+        from portal_api.domain.feedback import Satisfaction
+        rows = [v for v in self._alive().values()
+                if start <= v["created_at"] < end and self._slug_of(v["target"]) == slug]
+        reasons: dict[str, int] = {}
+        for v in rows:
+            if v["rating"] == -1 and v["reason"]:
+                reasons[v["reason"]] = reasons.get(v["reason"], 0) + 1
+        return Satisfaction(sum(v["rating"] == 1 for v in rows), sum(v["rating"] == -1 for v in rows), reasons, 0)
+
+    async def pending_candidates(self):
+        return sum(1 for v in self._alive().values() if v["status"] == "pending")
 
     async def counts_by_slug(self, start, end):
         out: dict[str, tuple[int, int]] = {}

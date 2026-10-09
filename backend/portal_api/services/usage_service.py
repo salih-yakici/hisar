@@ -5,6 +5,7 @@ from datetime import date
 
 from hisar_core.identity import Principal, Role
 from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
+from portal_api.domain.assistant_health import BUILTIN_NAMES
 from portal_api.domain.usage import (
     NamedUsage,
     UsageReport,
@@ -12,6 +13,7 @@ from portal_api.domain.usage import (
     by_model,
     clean_range,
     fill_days,
+    key_days,
     previous_range,
     price_days,
     relabel_models,
@@ -54,11 +56,14 @@ class UsageService:
         names = {k.id: k.name for k in keys}
         portal = {k.id for k in keys if k.purpose == PORTAL_CHAT_PURPOSE}
         embed = frozenset(k.id for k in keys if k.purpose == EMBED_PURPOSE)
-        tags = {assistant_tag(actor.tenant_id, a.slug): a.name for a in assistants}
+        # Yerleşik asistanlar (genel, doküman — ADR-037) da kendi etiketleriyle sayılır
+        slugs = {**BUILTIN_NAMES, **{a.slug: a.name for a in assistants}}
+        tags = {assistant_tag(actor.tenant_id, slug): (slug, name) for slug, name in slugs.items()}
         tag_totals = await self._usage.tag_totals(list(tags), start, end)
-        per_assistant = sorted((NamedUsage(tags[t], m.priced(billing.price_factor)) for t, m in tag_totals.items()),
+        per_assistant = sorted((NamedUsage(tags[t][1], m.priced(billing.price_factor), ref=tags[t][0])
+                                for t, m in tag_totals.items() if m.requests),
                                key=lambda u: -u.metrics.requests)
         month = billing.to_customer(await self._keys.team_spend(team))
         return UsageReport(start, end, total(current), total(previous), current, by_model(current),
                            by_key(current, names, portal, embed), per_assistant,
-                           billing.monthly_budget, round(month, 6))
+                           billing.monthly_budget, round(month, 6), key_days(current, names, portal, embed))

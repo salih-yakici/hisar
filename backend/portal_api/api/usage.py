@@ -6,18 +6,30 @@ from hisar_core.identity import Principal
 from portal_api.api.schemas import (
     AssistantHealthOut,
     AssistantHealthReportOut,
+    AssistantInsightsOut,
     ConnectionHealthOut,
+    EvalScoreOut,
     GuardBlocksOut,
+    HealthDayOut,
     MetricsOut,
     NamedUsageOut,
+    QuestionTopicOut,
+    RatingDayOut,
     RecentErrorOut,
+    SatisfactionOut,
     UsageDayOut,
     UsageOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_assistant_health_service, get_usage_service
+from portal_api.config import get_portal_settings
+from portal_api.dependencies import (
+    get_assistant_health_service,
+    get_assistant_insights_service,
+    get_usage_service,
+)
 from portal_api.domain.usage import Metrics
 from portal_api.services.assistant_health_service import AssistantHealthService
+from portal_api.services.assistant_insights_service import AssistantInsightsService
 from portal_api.services.usage_service import UsageService
 
 router = APIRouter()
@@ -38,10 +50,12 @@ async def usage(start: date | None = None, end: date | None = None,
     return UsageOut(
         start=r.start, end=r.end, totals=_m(r.totals), previous=_m(r.previous),
         daily=[UsageDayOut(day=d.day, metrics=_m(d.metrics),
-                           by_model={k: v.requests for k, v in d.by_model.items()}) for d in r.daily],
+                           by_model={k: v.requests for k, v in d.by_model.items()},
+                           by_key=r.key_days.get(d.day, {})) for d in r.daily],
         by_model=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_model],
         by_key=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_key],
-        by_assistant=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics)) for u in r.by_assistant],
+        by_assistant=[NamedUsageOut(name=u.name, kind=u.kind, metrics=_m(u.metrics), ref=u.ref)
+                      for u in r.by_assistant],
         monthly_budget=r.monthly_budget, month_spend=round(r.month_spend, 4),
     )
 
@@ -62,4 +76,39 @@ def health_report_out(r) -> AssistantHealthReportOut:
         guard_blocks=[GuardBlocksOut(**g.__dict__) for g in r.guard_blocks],
         connections=[ConnectionHealthOut(**c.__dict__) for c in r.connections],
         recent_errors=[RecentErrorOut(**e.__dict__) for e in r.recent_errors],
+        daily=[HealthDayOut(slug=d["assistant_slug"], day=d["day"], runs=int(d["runs"]), errors=int(d["errors"]),
+                            not_found=int(d["not_found"]), p95_ms=int(d.get("p95_ms") or 0)) for d in r.daily],
+        pending_candidates=r.pending_candidates,
     )
+
+
+def insights_out(r) -> AssistantInsightsOut:
+    """Asistan detayı: `/assistants/{id}/insights` ve Analitik'in asistan görünümü (`/usage/assistants/{slug}`)."""
+    return AssistantInsightsOut(
+        assistant_id=r.assistant_id, slug=r.slug, name=r.name, start=r.start, end=r.end, totals=_m(r.totals),
+        daily=[UsageDayOut(day=d.day, metrics=_m(d.metrics), by_model={}) for d in r.days],
+        health=AssistantHealthOut(**r.health.__dict__) if r.health else None,
+        guard_blocks=[GuardBlocksOut(**g.__dict__) for g in r.guard_blocks],
+        connections=[ConnectionHealthOut(**c.__dict__) for c in r.connections],
+        recent_errors=[RecentErrorOut(**e.__dict__) for e in r.recent_errors],
+        evals=[EvalScoreOut(**e.__dict__, score=round(e.score, 4)) for e in r.evals],
+        retention_days=get_portal_settings().assistant_run_retention_days, topics_enabled=r.topics_enabled,
+        topics=[QuestionTopicOut(**t.__dict__) for t in r.topics],
+        topics_computed_at=r.topics_computed_at,
+        satisfaction=SatisfactionOut(up=r.satisfaction.up, down=r.satisfaction.down, reasons=r.satisfaction.reasons,
+                                     pending_candidates=r.satisfaction.pending_candidates),
+        builtin=r.builtin,
+        satisfaction_daily=[RatingDayOut(day=d, up=u, down=n) for d, u, n in r.ratings_daily],
+        health_daily=[HealthDayOut(slug=r.slug, day=d["day"], runs=int(d["runs"]), errors=int(d["errors"]),
+                                   not_found=int(d["not_found"]), p95_ms=int(d.get("p95_ms") or 0))
+                      for d in r.health_daily],
+    )
+
+
+@router.get("/usage/assistants/{slug}", response_model=AssistantInsightsOut)
+async def assistant_usage(slug: str, start: date | None = None, end: date | None = None,
+                          principal: Principal = Depends(current_principal),
+                          svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
+    """Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;
+    günlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında)."""
+    return insights_out(await svc.by_slug(principal, slug, start, end, date.today()))

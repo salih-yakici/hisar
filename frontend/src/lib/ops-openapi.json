@@ -93,6 +93,14 @@
             "title": "Connections",
             "type": "array"
           },
+          "daily": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HealthDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
           "end": {
             "format": "date",
             "title": "End",
@@ -104,6 +112,11 @@
             },
             "title": "Guard Blocks",
             "type": "array"
+          },
+          "pending_candidates": {
+            "default": 0,
+            "title": "Pending Candidates",
+            "type": "integer"
           },
           "recent_errors": {
             "items": {
@@ -196,6 +209,45 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthDayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "day",
+          "runs",
+          "errors",
+          "not_found",
+          "p95_ms"
+        ],
+        "title": "HealthDayOut",
+        "type": "object"
+      },
       "LogoutOut": {
         "properties": {
           "logout_url": {
@@ -259,6 +311,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
           }
         },
         "required": [
@@ -1366,6 +1429,14 @@
       },
       "UsageDayOut": {
         "properties": {
+          "by_key": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "By Key",
+            "type": "object"
+          },
           "by_model": {
             "additionalProperties": {
               "type": "integer"

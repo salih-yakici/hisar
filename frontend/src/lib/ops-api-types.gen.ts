@@ -578,12 +578,22 @@ export interface components {
             /** Connections */
             connections: components["schemas"]["ConnectionHealthOut"][];
             /**
+             * Daily
+             * @default []
+             */
+            daily: components["schemas"]["HealthDayOut"][];
+            /**
              * End
              * Format: date
              */
             end: string;
             /** Guard Blocks */
             guard_blocks: components["schemas"]["GuardBlocksOut"][];
+            /**
+             * Pending Candidates
+             * @default 0
+             */
+            pending_candidates: number;
             /** Recent Errors */
             recent_errors: components["schemas"]["RecentErrorOut"][];
             /** Retention Days */
@@ -619,6 +629,24 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HealthDayOut */
+        HealthDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** Not Found */
+            not_found: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Runs */
+            runs: number;
+            /** Slug */
+            slug: string;
+        };
         /** LogoutOut */
         LogoutOut: {
             /** Logout Url */
@@ -646,6 +674,8 @@ export interface components {
             metrics: components["schemas"]["MetricsOut"];
             /** Name */
             name: string;
+            /** Ref */
+            ref?: string | null;
         };
         /** OpsAssistantHealthListOut */
         OpsAssistantHealthListOut: {
@@ -1016,6 +1046,13 @@ export interface components {
         };
         /** UsageDayOut */
         UsageDayOut: {
+            /**
+             * By Key
+             * @default {}
+             */
+            by_key: {
+                [key: string]: number;
+            };
             /** By Model */
             by_model: {
                 [key: string]: number;

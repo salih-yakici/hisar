@@ -15,11 +15,13 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert r.status_code == 200, r.text
     body = r.json()
     assert usage.team_calls == ["team-acme"]
-    assert usage.tag_calls == [[f"t:{t.id}:assistant:ik-asistani"]]           # yalnızca kendi etiketi
+    assert usage.tag_calls == [[f"t:{t.id}:assistant:{s}" for s in ("dokuman-asistani", "genel-asistan",
+                                                                    "ik-asistani")]]   # yalnızca kendi etiketleri
     assert len(body["daily"]) == 4 and body["totals"]["requests"] == 4 and body["totals"]["tokens"] == 50
     from portal_api.dependencies import get_model_catalog
     assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel bp- adı
-    assert body["by_assistant"] == [{"name": "İK Asistanı", "kind": "", "metrics": body["by_assistant"][0]["metrics"]}]
+    assert sorted((a["name"], a["ref"]) for a in body["by_assistant"]) == [
+        ("Doküman asistanı", "dokuman-asistani"), ("Genel asistan", "genel-asistan"), ("İK Asistanı", "ik-asistani")]
 
 
 async def test_member_cannot_see_usage_and_range_validated(client, idp, world):

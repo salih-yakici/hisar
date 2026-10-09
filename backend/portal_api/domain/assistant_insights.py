@@ -41,7 +41,7 @@ class QuestionTopic:
 
 @dataclass(frozen=True)
 class AssistantInsights:
-    assistant_id: UUID
+    assistant_id: UUID | None        # yerleşik asistanda (genel, doküman) yok
     slug: str
     name: str
     start: date
@@ -57,3 +57,6 @@ class AssistantInsights:
     topics: list[QuestionTopic] = field(default_factory=list)
     topics_computed_at: datetime | None = None
     satisfaction: Satisfaction = field(default_factory=Satisfaction)   # 👍/👎 sayıları (ADR-036), içerik yok
+    builtin: bool = False
+    ratings_daily: list[tuple[date, int, int]] = field(default_factory=list)   # gün, 👍, 👎
+    health_daily: list[dict] = field(default_factory=list)                     # gün: çağrı, hata, bulamadım, p95

@@ -134,6 +134,8 @@ function InsightsPage() {
           guard_blocks: d.guard_blocks,
           connections: d.connections,
           recent_errors: d.recent_errors,
+          daily: d.health_daily,
+          pending_candidates: d.satisfaction.pending_candidates,
         }}
       />
     </div>

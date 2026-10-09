@@ -47,6 +47,7 @@ class NamedUsage:
     name: str
     metrics: Metrics
     kind: str = ""          # anahtarlar: customer | portal
+    ref: str | None = None  # asistanlarda slug (Analitik'te asistan görünümüne geçiş)
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class UsageReport:
     by_assistant: list[NamedUsage]
     monthly_budget: float | None = None     # kurum fiyatıyla; None = sınırsız (ADR-030)
     month_spend: float = 0.0                # bu takvim ayı, kurum fiyatıyla (bütçenin dönemi)
+    key_days: dict[date, dict[str, int]] = field(default_factory=dict)   # gün → anahtar adı → istek
 
 
 def price_days(days: list[DayUsage], factor: float) -> list[DayUsage]:
@@ -136,23 +138,38 @@ def by_model(days: list[DayUsage]) -> list[NamedUsage]:
     return sorted((NamedUsage(n, m) for n, m in acc.items()), key=lambda u: -u.metrics.requests)
 
 
+def key_identity(key_hash: str, alias: str, names: dict[str, str], portal_keys: set[str],
+                 embed_keys: frozenset[str] = frozenset()) -> tuple[str, str]:
+    """(gösterilen ad, tür). Portal sohbet ve gömme anahtarları birer satırda toplanır. Silinmiş anahtarın adı
+    listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
+    if key_hash in portal_keys or "/portal-sohbet-" in alias:
+        return PORTAL_CHAT_LABEL, "portal"
+    if key_hash in embed_keys or "/gomme-" in alias:
+        return EMBED_LABEL, "embed"
+    short = alias.split("/", 1)[1] if "/" in alias else alias
+    return names.get(key_hash) or short or "Silinmiş anahtar", "customer"
+
+
 def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str],
            embed_keys: frozenset[str] = frozenset()) -> list[NamedUsage]:
-    """Anahtar adları kurumun anahtar listesinden; portal sohbet ve gömme anahtarları birer satırda toplanır.
-    Silinmiş anahtarın adı listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
     acc: dict[tuple[str, str], Metrics] = {}
     for d in days:
         for key_hash, (alias, m) in d.by_key.items():
-            if key_hash in portal_keys or "/portal-sohbet-" in alias:
-                ident = (PORTAL_CHAT_LABEL, "portal")
-            elif key_hash in embed_keys or "/gomme-" in alias:
-                ident = (EMBED_LABEL, "embed")
-            else:
-                short = alias.split("/", 1)[1] if "/" in alias else alias
-                ident = (names.get(key_hash) or short or "Silinmiş anahtar",
-                         "customer")
+            ident = key_identity(key_hash, alias, names, portal_keys, embed_keys)
             acc[ident] = acc.get(ident, Metrics()) + m
     return sorted((NamedUsage(n, m, k) for (n, k), m in acc.items()), key=lambda u: -u.metrics.requests)
+
+
+def key_days(days: list[DayUsage], names: dict[str, str], portal_keys: set[str],
+             embed_keys: frozenset[str] = frozenset()) -> dict[date, dict[str, int]]:
+    """Gün → anahtar adı → istek (Analitik'te seçilen anahtarın günlük serisi)."""
+    out: dict[date, dict[str, int]] = {}
+    for d in days:
+        row = out.setdefault(d.day, {})
+        for key_hash, (alias, m) in d.by_key.items():
+            name = key_identity(key_hash, alias, names, portal_keys, embed_keys)[0]
+            row[name] = row.get(name, 0) + m.requests
+    return out
 
 
 def with_spend_rounded(m: Metrics) -> Metrics:

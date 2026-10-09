@@ -86,3 +86,31 @@ async def test_general_assistant_ratings_reach_health_report(client, idp, world,
                                                  "not_found": 0, "errors": 0, "avg_ms": 900, "p95_ms": 900}]}}
     (row,) = (await client.get("/usage/assistant-health")).json()["assistants"]
     assert (row["name"], row["liked"], row["disliked"]) == ("Genel asistan", 1, 0)
+
+
+async def test_analytics_view_for_builtin_assistant(client, idp, world, assistants):
+    """Analitik asistan görünümü (ADR-038 eki): yerleşik genel asistan slug'la; günlük 👍/👎 ve sağlık; değerlendirme
+    yok; bilinmeyen slug 404; üye 403; sağlık raporunda ısı haritası satırları ve bekleyen aday sayısı."""
+    from datetime import date
+
+    t = await _setup(client, idp, world)
+    cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
+    await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": -1, "reason": "wrong"},
+                     headers=CSRF)
+    today = date.today()
+    world.run_stats = {t.id: {
+        "per_assistant": [{"assistant_slug": "genel-asistan", "runs": 2, "answered": 1, "not_found": 0, "errors": 1,
+                           "avg_ms": 900, "p95_ms": 1200}],
+        "daily": [{"assistant_slug": "genel-asistan", "day": today, "runs": 2, "errors": 1, "not_found": 0,
+                   "p95_ms": 1200}]}}
+    body = (await client.get("/usage/assistants/genel-asistan")).json()
+    assert (body["name"], body["builtin"], body["assistant_id"], body["evals"]) == ("Genel asistan", True, None, [])
+    assert body["satisfaction"]["down"] == 1 and body["satisfaction_daily"] == [
+        {"day": today.isoformat(), "up": 0, "down": 1}]
+    assert body["health_daily"][0]["errors"] == 1
+    report = (await client.get("/usage/assistant-health")).json()
+    assert report["daily"][0]["slug"] == "genel-asistan" and report["pending_candidates"] == 0
+    assert (await client.get("/usage/assistants/yok")).status_code == 404
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/usage/assistants/genel-asistan")).status_code == 403

@@ -103,3 +103,34 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
         repo = PgConversationRepository(s, acme["tenant"])
         for conv in created:
             await repo.delete(acme["user"], conv.id)
+
+
+async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
+    """Analitik ısı haritası ve 👍/👎 grafiği: koşular gün × slug; geri bildirim slug eşlemesiyle günlük."""
+    from datetime import UTC, datetime, timedelta
+
+    from agent_service.adapters.run_log_db import DbRunLog
+    from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+
+    from .test_assistant_runs import _run
+
+    acme = tenants["acme"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    old = datetime.now(UTC) - timedelta(days=50)
+    await DbRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old))
+    await DbRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old, outcome="not_found"))
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        rows = await PgAssistantRunRepository(s, acme["tenant"]).daily(old.date(), old.date(), "isi-haritasi")
+        assert [(r["day"], r["runs"], r["not_found"], r["errors"]) for r in rows] == [(old.date(), 2, 1, 0)]
+        repo, feedback = PgConversationRepository(s, acme["tenant"]), PgFeedbackRepository(s, acme["tenant"])
+        conv = await repo.create(acme["user"], GENERAL, "x")
+        locked = await repo.get(acme["user"], conv.id, lock=True)
+        await repo.append(locked, [StoredMessage(0, "user", "s"), StoredMessage(0, "assistant", "c")])
+        await feedback.upsert(acme["user"], conv.id, 1, GENERAL, FeedbackInput(-1, "wrong", None, False),
+                              None, None, [])
+        window = (datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC) + timedelta(hours=1))
+        days = await feedback.ratings_daily("genel-asistan", *window)
+        assert days and days[-1][2] >= 1
+        sat = await feedback.satisfaction_by_slug("genel-asistan", *window)
+        assert sat.down >= 1 and sat.reasons.get("wrong", 0) >= 1 and sat.pending_candidates == 0
+        assert await repo.delete(acme["user"], conv.id)

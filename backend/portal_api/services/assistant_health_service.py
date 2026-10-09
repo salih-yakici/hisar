@@ -39,6 +39,8 @@ class AssistantHealthService:
             guards = await uow.runs.guard_blocks(start, end, slug)
             connections = await uow.runs.connections(start, end, slug)
             recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug)
+            daily = await uow.runs.daily(start, end, slug)
+            pending = await uow.feedback.pending_candidates()
             day = datetime.min.time()
             ratings = await uow.feedback.counts_by_slug(datetime.combine(start, day, UTC),
                                                         datetime.combine(end + timedelta(days=1), day, UTC))
@@ -58,5 +60,5 @@ class AssistantHealthService:
              for c in connections],
             [RecentError(e["started_at"], e["assistant_slug"], name_of(e["assistant_slug"], names), e["error_code"],
                          e["error_category"] or "internal", e["guard_rule"], e["request_id"]) for e in recent],
-            self._retention,
+            self._retention, daily, pending,
         )

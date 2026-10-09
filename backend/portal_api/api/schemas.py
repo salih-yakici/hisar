@@ -416,12 +416,14 @@ class UsageDayOut(BaseModel):
     day: date
     metrics: MetricsOut
     by_model: dict[str, int]          # model takma adı → istek sayısı
+    by_key: dict[str, int] = {}       # anahtar adı → istek sayısı (portal sohbet / gömme birer satır)
 
 
 class NamedUsageOut(BaseModel):
     name: str
     kind: str
     metrics: MetricsOut
+    ref: str | None = None            # asistanlarda slug (Analitik'te asistan görünümü)
 
 
 class UsageOut(BaseModel):
@@ -885,6 +887,15 @@ class RecentErrorOut(BaseModel):
     request_id: str | None            # destek referansı (kullanıcının gördüğü istek kimliği)
 
 
+class HealthDayOut(BaseModel):
+    slug: str
+    day: date
+    runs: int
+    errors: int
+    not_found: int
+    p95_ms: int
+
+
 class AssistantHealthReportOut(BaseModel):
     start: date
     end: date
@@ -893,10 +904,18 @@ class AssistantHealthReportOut(BaseModel):
     guard_blocks: list[GuardBlocksOut]
     connections: list[ConnectionHealthOut]
     recent_errors: list[RecentErrorOut]
+    daily: list[HealthDayOut] = []    # asistan × gün (Analitik ısı haritası)
+    pending_candidates: int = 0       # kurumda bekleyen değerlendirme adayı
+
+
+class RatingDayOut(BaseModel):
+    day: date
+    up: int
+    down: int
 
 
 class AssistantInsightsOut(BaseModel):
-    assistant_id: UUID
+    assistant_id: UUID | None                 # yerleşik asistanda yok
     slug: str
     name: str
     start: date
@@ -913,6 +932,9 @@ class AssistantInsightsOut(BaseModel):
     topics: list[QuestionTopicOut]
     topics_computed_at: datetime | None
     satisfaction: "SatisfactionOut"
+    builtin: bool = False                     # genel / doküman asistanı: değerlendirme ve soru konuları yok
+    satisfaction_daily: list[RatingDayOut] = []
+    health_daily: list["HealthDayOut"] = []
 
 
 # --- Kendini iyileştiren döngü (ADR-036) ----------------------------------------------------------------

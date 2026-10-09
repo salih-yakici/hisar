@@ -1279,6 +1279,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/assistants/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Usage
+         * @description Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;
+         *     günlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında).
+         */
+        get: operations["assistant_usage_usage_assistants__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1474,12 +1495,22 @@ export interface components {
             /** Connections */
             connections: components["schemas"]["ConnectionHealthOut"][];
             /**
+             * Daily
+             * @default []
+             */
+            daily: components["schemas"]["HealthDayOut"][];
+            /**
              * End
              * Format: date
              */
             end: string;
             /** Guard Blocks */
             guard_blocks: components["schemas"]["GuardBlocksOut"][];
+            /**
+             * Pending Candidates
+             * @default 0
+             */
+            pending_candidates: number;
             /** Recent Errors */
             recent_errors: components["schemas"]["RecentErrorOut"][];
             /** Retention Days */
@@ -1492,11 +1523,13 @@ export interface components {
         };
         /** AssistantInsightsOut */
         AssistantInsightsOut: {
+            /** Assistant Id */
+            assistant_id: string | null;
             /**
-             * Assistant Id
-             * Format: uuid
+             * Builtin
+             * @default false
              */
-            assistant_id: string;
+            builtin: boolean;
             /** Connections */
             connections: components["schemas"]["ConnectionHealthOut"][];
             /** Daily */
@@ -1511,6 +1544,11 @@ export interface components {
             /** Guard Blocks */
             guard_blocks: components["schemas"]["GuardBlocksOut"][];
             health: components["schemas"]["AssistantHealthOut"] | null;
+            /**
+             * Health Daily
+             * @default []
+             */
+            health_daily: components["schemas"]["HealthDayOut"][];
             /** Name */
             name: string;
             /** Recent Errors */
@@ -1518,6 +1556,11 @@ export interface components {
             /** Retention Days */
             retention_days: number;
             satisfaction: components["schemas"]["SatisfactionOut"];
+            /**
+             * Satisfaction Daily
+             * @default []
+             */
+            satisfaction_daily: components["schemas"]["RatingDayOut"][];
             /** Slug */
             slug: string;
             /**
@@ -2353,6 +2396,24 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HealthDayOut */
+        HealthDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** Not Found */
+            not_found: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Runs */
+            runs: number;
+            /** Slug */
+            slug: string;
+        };
         /** LogoutOut */
         LogoutOut: {
             /** Logout Url */
@@ -2526,6 +2587,8 @@ export interface components {
             metrics: components["schemas"]["MetricsOut"];
             /** Name */
             name: string;
+            /** Ref */
+            ref?: string | null;
         };
         /** PlaygroundChatIn */
         PlaygroundChatIn: {
@@ -2587,6 +2650,18 @@ export interface components {
             people: number;
             /** Questions */
             questions: number;
+        };
+        /** RatingDayOut */
+        RatingDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Down */
+            down: number;
+            /** Up */
+            up: number;
         };
         /** RecentErrorOut */
         RecentErrorOut: {
@@ -2867,6 +2942,13 @@ export interface components {
         TenantStatus: "pending_approval" | "provisioning" | "active" | "suspended" | "rejected";
         /** UsageDayOut */
         UsageDayOut: {
+            /**
+             * By Key
+             * @default {}
+             */
+            by_key: {
+                [key: string]: number;
+            };
             /** By Model */
             by_model: {
                 [key: string]: number;
@@ -5532,6 +5614,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantHealthReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_usage_usage_assistants__slug__get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantInsightsOut"];
                 };
             };
             /** @description Validation Error */
