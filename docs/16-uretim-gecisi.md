@@ -33,6 +33,8 @@ son sürümü çeker → `.env` yedeği + üretim ayarları → `env_secrets.py 
 `BACKUP_PASSPHRASE` yoksa üretilir: **parola yöneticisine kaydet** (yedekler onsuz açılmaz):
 `grep ^BACKUP_PASSPHRASE= ~/hisar/infra/.env`
 
+Betik bitince `.env`'in tamamını ve `BACKUP_PASSPHRASE`'i kasaya kopyala (docs/18 › 7.2, 7.3).
+
 **Geçti:** kontrollerde 301 → https, portal 200, HSTS satırı, API 401, giriş sayfası 200, yönetim 403,
 master 403, konsol 200; sertifika yayımcısı `(STAGING)` içerir; sağlıksız konteyner yok.
 
@@ -66,7 +68,7 @@ cd ~/hisar && git pull && cd infra && sed -i -e 's#^LOKI_PUSH_URL=.*#LOKI_PUSH_U
 cd ~/hisar/infra && make kc-operator email=<operatörün e-postası>
 ```
 
-Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.com` → parola + doğrulama uygulaması (TOTP) kurulumu.
+Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.com` → parola + doğrulama uygulaması (TOTP) kurulumu. İki operatör açılır (her birine ayrı komut); kayıp ve ayrılış akışı: docs/18 › 7.4, 7.6.
 
 ## Durum ve kurallar
 

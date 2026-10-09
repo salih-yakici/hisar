@@ -1,7 +1,8 @@
 # 18 — Hesaplar ve parolalar
 
 Bu doküman Hisar'daki **bütün kimlikleri** tek yerde toplar: kim, nerede oluşur, parolası nerede durur,
-kaybolunca ne yapılır. Önce **yerel ortam** anlatılır; **üretim** bölümü sonraki adımda doldurulacak (en altta).
+kaybolunca ne yapılır. Bölüm 1–6 **yerel ortamı**, bölüm 7 **üretimi** (kasa, ilk kurulum, dönüşüm takvimi,
+ayrılış, felaket) anlatır.
 
 Burada hiçbir gerçek değer yoktur; yalnızca değişken adları ve komutlar. Gerçek değerler `infra/.env`
 dosyasındadır ve o dosya **asla commit edilmez**.
@@ -240,13 +241,108 @@ Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
 
 ---
 
-## 7. Üretim (sonraki adım)
+## 7. Üretim
 
-Bu bölüm birlikte konuşulup doldurulacak. Açık sorular:
+### 7.1 Kararlar
 
-- Sistem sırları nerede tutulacak: yalnızca sunucudaki `.env` mi, yanında parola yöneticisi / kasa mı?
-- `.env` ve `BACKUP_PASSPHRASE`'in kopyası kimde, nerede (sunucu kaybolursa geri dönüş)?
-- Keycloak / Langfuse / Grafana yönetici parolaları kimde; ilk kurulumdan sonra değiştirilecek mi?
-- Operatör hesapları kimlerde; ayrılan kişinin hesabı nasıl kapatılır?
-- Dönüşüm takvimi: hangi sır ne sıklıkta, kim yapar?
-- İlk müşteri kurumu nasıl açılır (kayıt + onay mı, operatör eliyle mi)?
+| Konu | Karar |
+|---|---|
+| Kimde | **İki kişi.** Her birinin kendi operatör hesabı ve kendi TOTP'si; hesap paylaşılmaz. Yönetici parolaları (Keycloak, Langfuse, Grafana) ikisinin erişebildiği kasada |
+| Sır kasası | Kurumun parola yöneticisi var mı **belli değil** (BT'ye sorulacak). O zamana kadar: KeePassXC şifreli dosyası (7.2) |
+| Dönüşüm | Kritik sırlar **90 günde**, diğerleri **yılda** bir; kişi ayrılınca ve sızıntı şüphesinde **hemen** (7.5) |
+| Kurum açma | Bugünkü akış: **kayıt + operatör onayı** (7.4) |
+
+### 7.2 Sır kasası
+
+Sunucudaki `infra/.env` tek **çalışan** kopyadır. Kasada şunların **kopyası** durur:
+
+- `infra/.env` dosyasının tamamı
+- `BACKUP_PASSPHRASE` (ayrıca, ayrı kayıt olarak — yedekler onsuz açılmaz)
+- Keycloak yöneticisi, Langfuse yöneticisi, Grafana yöneticisi parolaları
+
+Kurallar:
+
+- Sır e-posta, sohbet, bilet, ekran görüntüsü ya da log'a yazılmaz.
+- `.env` her değiştiğinde (dönüşüm, `make ingest-key`, yeni değişken) kasadaki kopya **aynı gün** güncellenir.
+- Kasaya iki kişi erişir; üçüncü kişi eklenmez.
+
+Kasa seçimi:
+
+- Kurumun parola yöneticisi varsa: içinde "Hisar üretim" kasası açılır, yalnızca iki kişi.
+- **Geçici çözüm (şimdi):** KeePassXC şifreli dosyası. Bulut yok, veri yurt dışına çıkmaz. İki kopya:
+  biri birinci kişinin bilgisayarında, öteki çevrimdışı (şifreli USB, fiziksel kasa). Ana parolayı iki kişi bilir.
+
+### 7.3 İlk kurulum (bir kez, sırasıyla)
+
+1. **`.env`:** sunucuda `.env` yoksa `cd infra && make init`. Ardından üretim geçiş betiği
+   (docs/16 › Adım 1) üretim ayarlarını yazar, SMTP parolasını sorar, `BACKUP_PASSPHRASE` yoksa üretir ve
+   `check-env` ile üretim kurallarını denetler (ADR-035).
+2. **Kasaya kopyala:** `.env` ve `BACKUP_PASSPHRASE` kasaya.
+3. **Keycloak yöneticisi** (`KC_BOOTSTRAP_ADMIN_*`): betikler (`make kc-*`) bu hesabı kullanır, silinmez.
+   Parolası yalnızca `.env`'de ve kasada.
+4. **Operatörler:** iki kişi için ayrı ayrı `make kc-operator email=…` (docs/16 › Adım 5). Geçici parola yüz yüze
+   ya da kasa üzerinden verilir; ilk girişte yeni parola (14+) ve TOTP kurulur.
+5. **Langfuse yöneticisi:** ilk girişten sonra arayüzden değiştirilir; yeni değer `.env`'e ve kasaya yazılır
+   (`.env`'deki değer yalnızca ilk açılışta okunur, sonra eşleşmez).
+6. **Grafana yöneticisi:** yalnızca acil durum. Parola kasada; günlük giriş operatör hesabıyla.
+7. **Sistem indeksleme anahtarı:** `make ingest-key` → `.env` `SYSTEM_INGEST_KEY` → kasadaki kopya güncellenir.
+8. **İlk yedek:** `make backup` ve `make backup-verify`; yedek dosyalarının şifreli olduğu görülür.
+
+### 7.4 Günlük akışlar
+
+**Kurum açma**
+
+1. Müşteri portaldan kaydolur; gerçek e-postasına gelen bağlantıyla doğrular.
+2. Başvuru operatör konsolunda **Başvurular**'a düşer; operatör inceler ve onaylar (ya da reddeder).
+3. Onayla Keycloak organizasyonu ve LiteLLM takımı kurulur, sahibine e-posta gider.
+4. Kurum sahibi kendi kullanıcılarını davet eder; her kişi kendi parolasını koyar.
+5. Kurum SSO isterse sihirbazı doldurur, operatör onaylar (ADR-034); o kurumun kullanıcıları kendi
+   sistemleriyle girer.
+
+**Kayıp durumları**
+
+| Ne kayboldu | Ne yapılır |
+|---|---|
+| Müşterinin parolası | Giriş ekranında "Parolamı unuttum". Operatör müşteri parolası görmez, sıfırlamaz |
+| Müşterinin API anahtarı | Geri getirilmez. Kurum yöneticisi eskisini iptal eder, yenisini oluşturur |
+| Operatörün parolası ya da telefonu (TOTP) | **Öteki operatör** Keycloak yönetiminden geçici parola verir ve OTP'yi siler (bölüm 3 › Parola kaybı). İki kişi olmasının nedeni budur |
+| Yönetici parolaları (Keycloak, Langfuse, Grafana) | Kasadan okunur |
+
+### 7.5 Dönüşüm takvimi
+
+| Sıklık | Sırlar |
+|---|---|
+| **90 günde bir** | `hisar-admin` istemci sırrı (`KC_ADMIN_CLIENT_SECRET`), `LITELLM_MASTER_KEY`, Keycloak yönetici parolası, Grafana ve Langfuse yönetici parolaları |
+| **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, `RAG_SERVICE_TOKEN`, `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
+| Kurumun kuralına göre | `SMTP_PASSWORD` (kurumun e-posta hesabı) |
+| **Değiştirilmez** | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` — değişirse kayıtlı veri ve anahtarlar okunamaz |
+| Dikkatle | `BACKUP_PASSPHRASE` — değişirse eski yedekler **eski** parolayla açılır; eski parola, o yedeklerin saklama süresi bitene kadar kasada kalır |
+
+- **Kim:** iki operatörden biri; ortak takvime hatırlatıcı konur.
+- **Nasıl:** bölüm 5. Komutu olmayanlar şimdilik elle (7.8).
+- **Her dönüşümden sonra:** kasadaki `.env` kopyası güncellenir; ne zaman, kim, hangi sır not edilir (değer yazılmaz).
+
+### 7.6 Kişi ayrılınca ya da sızıntı şüphesinde
+
+1. **Hesabı kapat:** Keycloak yönetimi › `hisar-ops` › kişi: devre dışı bırak, `platform-operator` rolünü kaldır,
+   oturumlarını sonlandır.
+2. **Sırları döndür:** kişi sunucuya ya da kasaya eriştiyse **hepsini** (7.5'teki bütün satırlar, "değiştirilmez"
+   olanlar hariç). Yalnızca konsolu kullandıysa sır dönüşümü gerekmez.
+3. **Kasayı kapat:** kişinin kasa erişimini kaldır; KeePassXC'de ana parolayı değiştir.
+4. **Yerine:** yeni ikinci kişi için `make kc-operator` (7.3 › 4).
+5. Sızıntıda ayrıca docs/08 › "Loga sır sızarsa".
+
+### 7.7 Felaket: sunucu kaybı
+
+Kasadan `.env` ve `BACKUP_PASSPHRASE` alınır → yeni sunucu kurulur → yedekten geri dönülür (docs/08 › Yedekleme).
+**Kasa yoksa yedek açılamaz** — kasanın ve iki kişinin şart olmasının asıl nedeni budur.
+
+### 7.8 Sonraki işler (henüz yapılmadı)
+
+- [ ] BT'ye sor: kurumsal parola yöneticisi var mı? Varsa KeePassXC'den taşın.
+- [ ] Dönüşüm komutları: `hisar_app` / `hisar_owner` / `hisar_ro`, `LITELLM_MASTER_KEY`, nesne deposu kullanıcıları,
+  `RAG_SERVICE_TOKEN` (bugün elle).
+- [ ] `check-env`: `.env.example`'da olup `.env`'de olmayan değişkeni yakalasın (bölüm 6 › 2).
+- [ ] `realm-hisar.json`'dan `hisar-grafana` istemcisi ve `platform-operator` rolü kaldırılsın; temiz üretim
+  kurulumunda müşteri realm'inde operatör izi kalmasın (bölüm 6 › 3).
+- [ ] Keycloak `master` realm'indeki yöneticiye TOTP; önce `make kc-*` betikleriyle çakışmadığı denenir.
