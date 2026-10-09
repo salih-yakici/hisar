@@ -18,10 +18,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
+from hisar_core.documents.parsers import parse  # noqa: E402
 from hisar_core.documents.types import MIME, detect  # noqa: E402
 from hisar_core.embeddings import embed  # noqa: E402
 from ingest_worker.domain.chunking import chunk, embedding_input  # noqa: E402
-from hisar_core.documents.parsers import parse  # noqa: E402
 from rag_service.adapters.pg_index import _vector  # noqa: E402
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")

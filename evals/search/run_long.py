@@ -23,9 +23,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import harness  # noqa: E402
+from hisar_core.documents.parsers import parse  # noqa: E402
 from hisar_core.documents.types import detect  # noqa: E402
 from ingest_worker.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
-from hisar_core.documents.parsers import parse  # noqa: E402
 
 LONG = HERE / "long"
 TOP_K = 8
