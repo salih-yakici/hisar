@@ -56,18 +56,18 @@ kimse erişmemeli.
 ### 4.2 Giden
 
 **Ölçüm:** İki sunucu da 15 dakikalık boşta gözlemde dışarıya hiç TCP bağlantısı açmadı ve hiç DNS sorgusu
-yapmadı. Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında, sertifika yenilendiğinde, bakımda).
+yapmadı. Model geçidi (LiteLLM) yeniden başlatılırken de dışarıya ad sorgusu yapılmadı (açılışta dış bağlantı yok).
+Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında, sertifika yenilendiğinde, bakımda).
 
 | # | Kaynak | Hedef | Port / protokol | Amaç | Ne zaman | Kaynak bilgi |
 |---|---|---|---|---|---|---|
 | Ç1 | 172.16.225.10 | Kurum SMTP sunucusu | 587 (STARTTLS) ya da 465 (SSL)/TCP | Davet, onay, şifre sıfırlama, alarm e-postaları | Olay başına | Koddan |
 | Ç2 | 172.16.225.10 | Let's Encrypt (`acme-v02.api.letsencrypt.org`) | 443/TCP | Sertifika alma / yenileme | ~60 günde bir | Koddan |
 | Ç3 | 172.16.225.10 | Onaylı harici araç sunucuları (MCP) | 443/TCP | Kurumların bağladığı sistemler; yalnızca sunucu içindeki vekil (squid) üzerinden, onaylı adreslere | Kullanıldıkça | Koddan |
-| Ç4 | 172.16.225.10 | `raw.githubusercontent.com` | 443/TCP | Model geçidinin (LiteLLM) açılışta fiyat listesi indirmesi — **ölçülecek** (yeniden başlatma sırasında) | Açılışta | Şüphe |
-| Ç5 | İki sunucu | GitHub, Docker imaj depoları (docker.io, ghcr.io, quay.io, registry.access.redhat.com), PyPI, npm | 443/TCP | Güncelleme ve kurulum | Bakım sırasında | Ölçüldü (deneme bağlantısı) |
-| Ç6 | 172.16.225.20 | `huggingface.co` ve CDN'i | 443/TCP | Model indirme | Yalnızca model kurulumunda | Koddan; modeller çalışırken çevrimdışı (`HF_HUB_OFFLINE`) |
-| Ç7 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |
-| Ç8 | 172.16.225.10 | Yedek hedefi (karar bekliyor) | — | Şifreli yedeğin sunucu dışına kopyası | Günlük | Karar bekliyor |
+| Ç4 | İki sunucu | GitHub, Docker imaj depoları (docker.io, ghcr.io, quay.io, registry.access.redhat.com), PyPI, npm | 443/TCP | Güncelleme ve kurulum | Bakım sırasında | Ölçüldü (deneme bağlantısı) |
+| Ç5 | 172.16.225.20 | `huggingface.co` ve CDN'i | 443/TCP | Model indirme | Yalnızca model kurulumunda | Koddan; modeller çalışırken çevrimdışı (`HF_HUB_OFFLINE`) |
+| Ç6 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |
+| Ç7 | 172.16.225.10 | Yedek hedefi (karar bekliyor) | — | Şifreli yedeğin sunucu dışına kopyası | Günlük | Karar bekliyor |
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 
@@ -154,4 +154,4 @@ etkilemez.
 4. Yedeğin sunucu dışı kopyası nereye (NFS, nesne deposu, başka sunucu)?
 5. VLAN içinde GPU portlarını (8001, 8003–8005, 9100, 9400) yalnızca 172.16.225.10'a daraltan ACL mümkün mü?
 6. SSH ve yönetim tüneli hangi VPN / yönetim ağından olacak (22'nin kaynağı)?
-7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç7'nin izin listesine alınması.
+7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç6'nın izin listesine alınması.
