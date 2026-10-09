@@ -27,12 +27,15 @@ export interface TrendSeries {
  */
 export function TrendPanel({
   title,
+  description,
   rows,
   metrics,
   actions,
   format = (v) => numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(v),
 }: {
   title: string
+  /** Neyin sayıldığı (ör. kapsam farkı) */
+  description?: string
   rows: ({ day: string } & Record<string, number | string>)[]
   /** Ölçü sekmeleri: her biri kendi seri listesiyle */
   metrics: { value: string; label: string; series: TrendSeries[]; format?: (v: number) => string }[]
@@ -52,7 +55,10 @@ export function TrendPanel({
   return (
     <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description && <p className="max-w-2xl text-[13px] text-muted-foreground">{description}</p>}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {metrics.length > 1 && (
             <Tabs value={active.value} onValueChange={setMetric}>

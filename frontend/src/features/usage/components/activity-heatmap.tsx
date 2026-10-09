@@ -24,6 +24,7 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
   const grid = useMemo(() => weeks(days), [days])
   const s = useMemo(() => summary(days), [days])
   const [focused, setFocused] = useState<HeatCell | null>(null)
+  const roomy = grid.length <= 14 // ~3 aya kadar: geniş hücre ve gün numarası
   const { t } = useTranslation()
   const month = dateFormat({ month: "short" })
   const monthLabels = grid.map((w, i) => {
@@ -43,49 +44,48 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
           {t("Gün gün API istekleri · bu dönemde {{total}}", { total: formatCompact(s.total) })}
         </p>
       </div>
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-flex flex-col gap-1">
-          <div className="ml-8 flex gap-1 text-[11px] text-muted-foreground" aria-hidden>
-            {monthLabels.map((m, i) => (
-              <span key={i} className="w-3 overflow-visible whitespace-nowrap">
-                {m}
-              </span>
-            ))}
+      {/* Genişliği doldurur: sütun = hafta (eşit pay), satır = gün. Kısa dönemde hücreler geniş ve gün numaralı */}
+      <div
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `2rem repeat(${Math.max(grid.length, 1)}, minmax(0, 1fr))` }}
+        role="grid"
+        aria-label={t("Günlük istek yoğunluğu")}
+      >
+        <span aria-hidden />
+        {monthLabels.map((m, i) => (
+          <span key={i} className="truncate text-[11px] text-muted-foreground" aria-hidden>
+            {m}
+          </span>
+        ))}
+        {Array.from({ length: 7 }, (_, di) => (
+          <div key={di} role="row" className="contents">
+            <span className="self-center text-[11px] text-muted-foreground" aria-hidden>
+              {rowLabels()[di]}
+            </span>
+            {grid.map((week, wi) => {
+              const cell = week[di]
+              if (!cell) return <span key={wi} className={roomy ? "h-9" : "h-4"} aria-hidden />
+              return (
+                <button
+                  key={wi}
+                  type="button"
+                  role="gridcell"
+                  className={cn(
+                    "flex items-center justify-center rounded-[4px] text-[11px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    roomy ? "h-9" : "h-4",
+                    LEVEL_CLASS[cell.level],
+                    cell.level >= 3 ? "text-primary-foreground" : "text-muted-foreground"
+                  )}
+                  aria-label={t("{{date}}: {{count}} istek", { date: formatDate(cell.day), count: cell.value })}
+                  onMouseEnter={() => setFocused(cell)}
+                  onFocus={() => setFocused(cell)}
+                >
+                  {roomy && <span aria-hidden>{Number(cell.day.slice(8))}</span>}
+                </button>
+              )
+            })}
           </div>
-          <div className="flex gap-1">
-            <div className="flex w-7 flex-col gap-1 text-[11px] text-muted-foreground" aria-hidden>
-              {rowLabels().map((l, i) => (
-                <span key={i} className="h-3 leading-3">
-                  {l}
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-1" role="grid" aria-label={t("Günlük istek yoğunluğu")}>
-              {grid.map((week, wi) => (
-                <div key={wi} className="flex flex-col gap-1" role="row">
-                  {Array.from({ length: 7 }, (_, di) => {
-                    const cell = week[di]
-                    if (!cell) return <span key={di} className="size-3" aria-hidden />
-                    return (
-                      <button
-                        key={di}
-                        type="button"
-                        role="gridcell"
-                        className={cn(
-                          "size-3 rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          LEVEL_CLASS[cell.level]
-                        )}
-                        aria-label={t("{{date}}: {{count}} istek", { date: formatDate(cell.day), count: cell.value })}
-                        onMouseEnter={() => setFocused(cell)}
-                        onFocus={() => setFocused(cell)}
-                      />
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
         <span className="tabular-nums" aria-live="polite">

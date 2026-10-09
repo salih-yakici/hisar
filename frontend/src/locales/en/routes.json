@@ -52,5 +52,6 @@
   "Değerlendirmeyi çalıştır": "Run evaluation",
   "Sonuç": "Outcome",
   "Cevaplandı": "Answered",
-  "Günlük sağlık": "Daily health"
+  "Günlük sağlık": "Daily health",
+  "Kurumun bütün model çağrıları: API anahtarları, asistanlar, gömme. Asistan sağlığı yalnızca asistan çağrılarını sayar; doğrudan API'den gelen hatalar orada görünmez.": "All model calls in your organization: API keys, assistants, embeddings. Assistant health counts assistant calls only; errors from direct API calls don't appear there."
 }

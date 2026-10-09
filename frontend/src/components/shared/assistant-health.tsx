@@ -1,4 +1,6 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
+import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@/components/ui/badge"
@@ -49,9 +51,10 @@ export function AssistantHealthPanel({ report, overview }: { report: AssistantHe
           {t("Asistan sağlığı")}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {t("Son {{days}} gün tutulur. Soru ve cevaplar burada saklanmaz; değerlendirme koşuları sayılmaz.", {
-            days: report.retention_days,
-          })}
+          {t(
+            "Yalnızca asistan çağrıları (sohbet, API'den asistan, gömülü pencere); doğrudan model çağrıları sayılmaz. Son {{days}} gün tutulur; soru ve cevaplar saklanmaz, değerlendirme koşuları sayılmaz.",
+            { days: report.retention_days }
+          )}
         </p>
       </div>
       {overview}
@@ -159,26 +162,85 @@ function SatisfactionCell({ row }: { row: AssistantHealth }) {
   )
 }
 
+type SortKey = "name" | "runs" | "avg_ms" | "p95_ms" | "context" | "not_found" | "errors" | "satisfaction"
+
+/** Sıralama değeri: oranlar çağrıya göre; memnuniyeti olmayan (geri bildirim yok) en sona. */
+function sortValue(r: AssistantHealth, key: SortKey): number | string {
+  switch (key) {
+    case "name":
+      return r.name.toLocaleLowerCase()
+    case "context":
+      return r.avg_context_tokens
+    case "not_found":
+      return r.runs ? r.not_found / r.runs : 0
+    case "errors":
+      return r.runs ? r.errors / r.runs : 0
+    case "satisfaction":
+      return r.liked + r.disliked ? r.liked / (r.liked + r.disliked) : -1
+    default:
+      return r[key]
+  }
+}
+
+const COLUMNS: { key: SortKey; label: string; numeric: boolean }[] = [
+  { key: "name", label: k("Asistan"), numeric: false },
+  { key: "runs", label: k("Çağrı"), numeric: true },
+  { key: "avg_ms", label: k("Ortalama süre"), numeric: true },
+  { key: "p95_ms", label: k("En yavaş %5"), numeric: true },
+  { key: "context", label: k("Ort. bağlam"), numeric: true },
+  { key: "not_found", label: k("Bulamadım"), numeric: true },
+  { key: "errors", label: k("Hata"), numeric: true },
+  { key: "satisfaction", label: k("Memnuniyet"), numeric: true },
+]
+
+/** Asistan karşılaştırma tablosu: başlığa tıklayınca o sütuna göre sıralanır (tekrar tıkla: ters). */
 function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
   const { t } = useTranslation()
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "runs", desc: true })
+  const sorted = [...rows].sort((a, b) => {
+    const x = sortValue(a, sort.key)
+    const y = sortValue(b, sort.key)
+    const cmp = typeof x === "string" ? x.localeCompare(String(y)) : x - (y as number)
+    return sort.desc ? -cmp : cmp
+  })
   return (
     <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-xs md:block">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t("Asistan")}</TableHead>
-            <TableHead className="text-right">{t("Çağrı")}</TableHead>
-            <TableHead className="text-right">{t("Ortalama süre")}</TableHead>
-            <TableHead className="text-right">{t("En yavaş %5")}</TableHead>
-            <TableHead className="text-right">{t("Ort. bağlam")}</TableHead>
-            <TableHead className="text-right">{t("Bulamadım")}</TableHead>
-            <TableHead className="text-right">{t("Hata")}</TableHead>
-            <TableHead className="text-right">{t("Memnuniyet")}</TableHead>
+            {COLUMNS.map((c) => {
+              const active = sort.key === c.key
+              const Icon = !active ? ArrowUpDownIcon : sort.desc ? ArrowDownIcon : ArrowUpIcon
+              return (
+                <TableHead
+                  key={c.key}
+                  className={c.numeric ? "text-right" : undefined}
+                  aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSort((cur) =>
+                        cur.key === c.key ? { key: c.key, desc: !cur.desc } : { key: c.key, desc: c.numeric }
+                      )
+                    }
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      c.numeric && "flex-row-reverse",
+                      active && "text-foreground"
+                    )}
+                  >
+                    {t(c.label)}
+                    <Icon aria-hidden className={cn("size-3.5", !active && "opacity-40")} />
+                  </button>
+                </TableHead>
+              )
+            })}
             <TableHead>{t("Hata türleri")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((r) => (
+          {sorted.map((r) => (
             <TableRow key={r.slug}>
               <TableCell className="max-w-56 truncate font-medium">{r.name}</TableCell>
               <TableCell className="text-right tabular-nums">{formatCompact(r.runs)}</TableCell>

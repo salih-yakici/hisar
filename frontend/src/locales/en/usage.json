@@ -39,7 +39,6 @@
   "Arama servisi": "Search service",
   "Bizim tarafımızda hata": "Error on our side",
   "Asistan sağlığı": "Assistant health",
-  "Son {{days}} gün tutulur. Soru ve cevaplar burada saklanmaz; değerlendirme koşuları sayılmaz.": "The last {{days}} days are kept. Questions and answers aren't stored here; evaluation runs aren't counted.",
   "Koruma engelleri": "Guardrail blocks",
   "Bu dönemde koruma kuralına takılan istek yok.": "No requests hit a guardrail in this period.",
   "{{count}} kez_one": "{{count}} time",
@@ -76,5 +75,6 @@
   "Asistan sağlığı, günlere göre": "Assistant health by day",
   "{{day}}: {{runs}} çağrı, {{errors}} hata, {{nf}} bulamadım": "{{day}}: {{runs}} calls, {{errors}} errors, {{nf}} not found",
   "{{day}}: çağrı yok": "{{day}}: no calls",
-  "Lejant": "Legend"
+  "Lejant": "Legend",
+  "Yalnızca asistan çağrıları (sohbet, API'den asistan, gömülü pencere); doğrudan model çağrıları sayılmaz. Son {{days}} gün tutulur; soru ve cevaplar saklanmaz, değerlendirme koşuları sayılmaz.": "Assistant calls only (chat, assistants via API, embedded widget); direct model calls are not counted. Kept for {{days}} days; questions and answers are not stored, evaluation runs are not counted."
 }

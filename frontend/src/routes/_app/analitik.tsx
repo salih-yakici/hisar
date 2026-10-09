@@ -94,8 +94,19 @@ function AnalyticsPage() {
   const range = search.aralik ?? "30g"
   const assistants = useAssistants()
   const pickerId = useId()
+  // Sekme / görünüm değişince sayfa başa atlamaz (yalnızca adres güncellenir)
   const go = (next: Partial<z.infer<typeof searchSchema>>) =>
-    void navigate({ search: (cur) => ({ ...cur, ...next }), replace: true })
+    void navigate({ search: (cur) => ({ ...cur, ...next }), replace: true, resetScroll: false })
+  /** Kırılımdan / ısı haritasından asistan seçilince: görünüm başlığına yumuşakça gelinir (sayfa başına değil). */
+  const openAssistant = (asistan: string) => {
+    go({ asistan })
+    requestAnimationFrame(() =>
+      document.getElementById("analitik-gorunum")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      })
+    )
+  }
 
   if (!canManage) {
     return (
@@ -112,7 +123,7 @@ function AnalyticsPage() {
         description={t("Kurumunun yapay zekâ kullanımı, kalitesi ve memnuniyeti; tüm kurum ya da asistan asistan.")}
         actions={<RangeTabs value={range} onChange={(aralik) => go({ aralik })} />}
       />
-      <div className="flex flex-wrap items-end gap-3">
+      <div id="analitik-gorunum" className="flex scroll-mt-20 flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-80">
           <Label htmlFor={pickerId} className="text-[13px] text-muted-foreground">
             {t("Görünüm")}
@@ -160,7 +171,7 @@ function AnalyticsPage() {
           range={range}
           tab={search.sekme ?? "asistanlar"}
           onTab={(sekme) => go({ sekme })}
-          onAssistant={(asistan) => go({ asistan })}
+          onAssistant={openAssistant}
         />
       )}
     </div>
@@ -309,6 +320,9 @@ function TenantView({
       )}
       <TrendPanel
         title={t("Trend")}
+        description={t(
+          "Kurumun bütün model çağrıları: API anahtarları, asistanlar, gömme. Asistan sağlığı yalnızca asistan çağrılarını sayar; doğrudan API'den gelen hatalar orada görünmez."
+        )}
         rows={rows}
         actions={
           <Button
