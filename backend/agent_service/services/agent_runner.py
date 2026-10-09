@@ -311,6 +311,10 @@ class AgentRunner:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
         system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
+        if assistant.mcp and not mcp:
+            # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
+            system_prompt += ("\n\nBağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda "
+                              "cevap uydurma; sisteme şu an ulaşılamadığını söyle.")
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -531,7 +535,7 @@ class AgentRunner:
                 continue
             short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{tool}")[:64]
             out[short] = McpBinding(spec.name, server.name, tool, spec.description, spec.input_schema, server.slug,
-                                    write)
+                                    write, server.context)
         return out
 
     @staticmethod
@@ -585,6 +589,13 @@ def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
     names = ", ".join(dict.fromkeys(b.connection for b in mcp.values()))
     text = (f"\n\nBağlı sistemler (canlı veri): {names}. Bu sistemlerdeki bilgiyle ilgili sorularda ilgili aracı "
             "kullan ve cevabın hangi sistemden geldiğini belirt. Araç sonucunda olmayan bilgiyi uydurma.")
+    contexts = dict.fromkeys((b.connection, b.context) for b in mcp.values() if b.context)
+    if contexts:
+        # Kurumun bağlantı bilgisi (site adresi, varsayılan proje…): araçların istediği site / bulut kimliği
+        # (cloudId) gibi değerler buradan; kullanıcıya sorma
+        text += "".join(f"\n{name} bağlantı bilgisi: {context}" for name, context in contexts)
+        text += ("\nAraçların istediği site adresi, bulut kimliği (cloudId), proje anahtarı gibi değerleri bu "
+                 "bağlantı bilgisinden al; kullanıcı başka bir değer söylemedikçe ona sorma.")
     writes = [b.tool for b in mcp.values() if b.write]
     if writes:
         text += (f"\nYazma araçları ({', '.join(writes)}) yalnızca kullanıcı açıkça bir değişiklik isterse çağrılır. "

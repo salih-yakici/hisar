@@ -1036,7 +1036,8 @@ export interface paths {
         delete: operations["delete_mcp_connections__connection_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Set Context */
+        patch: operations["set_context_mcp_connections__connection_id__patch"];
         trace?: never;
     };
     "/mcp/connections/{connection_id}/tools": {
@@ -2603,6 +2604,15 @@ export interface components {
             category: string;
             /** Connectable */
             connectable: boolean;
+            /** Context Label */
+            context_label?: string | null;
+            /** Context Placeholder */
+            context_placeholder?: string | null;
+            /**
+             * Context Required
+             * @default false
+             */
+            context_required: boolean;
             /** Data Leaves */
             data_leaves: boolean;
             /** Description */
@@ -2631,6 +2641,8 @@ export interface components {
             auth: "none" | "bearer" | "api_key" | "basic";
             /** Catalog Slug */
             catalog_slug?: string | null;
+            /** Context */
+            context?: string | null;
             /** Name */
             name: string;
             /** Secret */
@@ -2642,6 +2654,8 @@ export interface components {
         McpConnectionOut: {
             /** Catalog Slug */
             catalog_slug: string | null;
+            /** Context */
+            context?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2676,6 +2690,11 @@ export interface components {
             url: string;
             /** Write Tools */
             write_tools?: string[];
+        };
+        /** McpContextIn */
+        McpContextIn: {
+            /** Context */
+            context?: string | null;
         };
         /** McpToolOut */
         McpToolOut: {
@@ -5382,6 +5401,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_context_mcp_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpContextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
             };
             /** @description Validation Error */
             422: {

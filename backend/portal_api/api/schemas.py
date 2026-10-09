@@ -619,6 +619,9 @@ class McpCatalogOut(BaseModel):
     auth: Literal["none", "bearer", "api_key", "basic", "oauth"]
     description: str
     url: str | None
+    context_label: str | None = None          # bağlantı bağlamı alanının etiketi (ör. Atlassian site adresi)
+    context_placeholder: str | None = None
+    context_required: bool = False
 
 
 class McpConnectIn(BaseModel):
@@ -627,6 +630,7 @@ class McpConnectIn(BaseModel):
     url: str | None = Field(default=None, max_length=300)
     auth: Literal["none", "bearer", "api_key", "basic"] = "bearer"
     secret: str | None = Field(default=None, max_length=4000)   # basic: "kullanıcı:anahtar"
+    context: str | None = Field(default=None, max_length=1000)  # asistanlara verilen bağlantı bilgisi
 
 
 class McpConnectionOut(BaseModel):
@@ -640,6 +644,7 @@ class McpConnectionOut(BaseModel):
     review_note: str | None
     enabled_tools: list[str]
     write_tools: list[str] = Field(default_factory=list)   # onaylı yazma (ADR-040)
+    context: str | None = None                             # asistanlara verilen bağlantı bilgisi
     created_at: datetime
     reviewed_at: datetime | None
 
@@ -658,6 +663,10 @@ class McpToolOut(BaseModel):
 class McpToolsOut(BaseModel):
     connection: McpConnectionOut
     tools: list[McpToolOut]
+
+
+class McpContextIn(BaseModel):
+    context: str | None = Field(default=None, max_length=1000)
 
 
 class McpToolsIn(BaseModel):

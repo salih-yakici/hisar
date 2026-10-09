@@ -60,5 +60,8 @@
   "{{description}} — silme gibi geri alınamaz işlem; açılamaz.": "{{description}} — irreversible action such as deletion; cannot be enabled.",
   "Yazma · onaylı": "Write · approved",
   "Seçili araçların tanımı her soruda modele gider: yaklaşık {{tokens}} token. Çok araç açmak modelin bağlamını doldurur; sığmayan araçlar o soruda kullanılmaz. Yalnızca gerekenleri aç.": "The definitions of the selected tools go to the model with every question: about {{tokens}} tokens. Enabling many tools fills the model's context; tools that don't fit are skipped for that question. Enable only what you need.",
-  "~{{tokens}} token": "~{{tokens}} tokens"
+  "~{{tokens}} token": "~{{tokens}} tokens",
+  "Bağlam (isteğe bağlı)": "Context (optional)",
+  "Bu bağlantıyı kullanan her asistana verilir (ör. site adresi, varsayılan proje). Asistan talimatına ayrıca yazman gerekmez.": "Given to every agent that uses this connection (e.g. site address, default project). No need to repeat it in the agent's instructions.",
+  "Bağlam: {{context}}": "Context: {{context}}"
 }

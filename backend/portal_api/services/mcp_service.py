@@ -16,6 +16,7 @@ from portal_api.domain.mcp import (
     auto_approvable,
     check_resolved,
     check_tools,
+    clean_context,
     clean_url,
     server_name,
     team_permissions,
@@ -51,7 +52,8 @@ class McpService:
             return await uow.mcp.list()
 
     async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
-                      auth: str, secret: str | None, user_id: UUID | None) -> McpConnection:
+                      auth: str, secret: str | None, user_id: UUID | None,
+                      context: str | None = None) -> McpConnection:
         actor.require_role(Role.OWNER, Role.ADMIN)
         card = None
         if catalog_slug is not None:
@@ -61,6 +63,9 @@ class McpService:
             if not card.connectable:
                 raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
             url, auth = card.url or url, card.auth
+        context = clean_context(context)
+        if card is not None and card.context_required and not context:
+            raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
         if auth not in ("none", "bearer", "api_key", "basic"):
             raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
         if auth != "none" and not (secret or "").strip():
@@ -87,7 +92,7 @@ class McpService:
             server_id = await self._gateway.create_server(sname, clean, auth, secret, f"{name} ({hosting})")
             try:
                 connection_id = await uow.mcp.create(slug, name, card.slug if card else None, clean, hosting,
-                                                     sname, server_id, user_id)
+                                                     sname, server_id, user_id, context)
                 # Adres denetim kaydında (operatör ve kurum görsün); belirteç asla
                 await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
                                        detail={"by": actor.subject, "catalog": card.slug if card else None,
@@ -139,6 +144,22 @@ class McpService:
             if writes != connection.write_tools:
                 await uow.audit.append("mcp.write_tools_changed", resource=str(connection_id), actor_type="user",
                                        detail={"by": actor.subject, "write_tools": list(writes)})
+            updated = await uow.mcp.get(connection_id)
+        assert updated is not None
+        return updated
+
+    async def set_context(self, actor: Principal, connection_id: UUID, context: str | None) -> McpConnection:
+        """Bağlantı bağlamı (site, varsayılan proje…): bu bağlantıyı kullanan asistanların talimatına eklenir."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        value = clean_context(context)
+        async with self._scope(actor.tenant_id) as uow:
+            connection = _found(await uow.mcp.get(connection_id))
+            card = self._catalog.get(connection.catalog_slug or "")
+            if card is not None and card.context_required and not value:
+                raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
+            await uow.mcp.set_context(connection_id, value)
+            await uow.audit.append("mcp.context_updated", resource=str(connection_id), actor_type="user",
+                                   detail={"by": actor.subject})
             updated = await uow.mcp.get(connection_id)
         assert updated is not None
         return updated

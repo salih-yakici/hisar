@@ -171,3 +171,20 @@ async def test_only_risky_connections_wait_for_operator(client, idp, world, mcp_
     mcp_gw.unreachable = True
     body = await _connect(client, {**card, "name": "Kurum API 2"})
     assert body["status"] == "pending"                                         # ulaşılamıyor: operatöre düşer
+
+
+async def test_connection_context_set_on_connect_and_editable(client, idp, world, mcp_gw, resolver):
+    """Bağlantı bilgisi (site, proje) bağlantıda durur; Atlassian kartında zorunlu; sonradan düzenlenir."""
+    await _setup(client, idp, world)
+    resolver.answers["mcp.atlassian.com"] = ["104.18.1.1"]
+    catalog = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}
+    assert catalog["atlassian-cloud"]["context_required"] and catalog["atlassian-cloud"]["auth"] == "basic"
+    body = {"name": "Atlassian", "catalog_slug": "atlassian-cloud", "auth": "basic", "secret": "a@b.com:tok"}
+    r = await client.post("/mcp/connections", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")         # site bilgisi şart
+    c = await _connect(client, body | {"context": "  Site: firma.atlassian.net\n  Proje:   SCRUM "})
+    assert c["context"] == "Site: firma.atlassian.net\nProje: SCRUM"
+    r = await client.patch(f"/mcp/connections/{c['id']}", json={"context": "Site: firma.atlassian.net"}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["context"] == "Site: firma.atlassian.net"
+    r = await client.patch(f"/mcp/connections/{c['id']}", json={"context": ""}, headers=CSRF)
+    assert r.status_code == 422                                                           # zorunlu kartta silinemez

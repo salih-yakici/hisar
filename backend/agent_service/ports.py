@@ -112,6 +112,7 @@ class McpServer:
     name: str
     server_name: str
     write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
+    context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
 
 
 @dataclass(frozen=True)

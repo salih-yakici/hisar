@@ -481,10 +481,11 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 ```
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url}]
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
-POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?}  → 201 (status: pending)
+POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?}  → 201
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
        write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
+PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
 DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra LiteLLM sunucusu)
 ```
 

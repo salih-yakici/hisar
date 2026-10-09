@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { formatDate, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -41,6 +42,7 @@ import {
   useMcpCatalog,
   useMcpConnections,
   useMcpTools,
+  useSaveContext,
   useSaveTools,
 } from "../hooks/use-mcp"
 import type { McpCard, McpConnection } from "../types"
@@ -228,6 +230,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
   )
   const [secret, setSecret] = useState("")
   const [user, setUser] = useState("") // basic: kullanıcı adı (Atlassian'da e-posta)
+  const [context, setContext] = useState("")
   const [accepted, setAccepted] = useState(false)
   const connect = useConnect()
   const { t } = useTranslation()
@@ -243,6 +246,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
         url: card?.url ? null : url,
         auth,
         secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret}` : secret,
+        context: context.trim() || null,
       })
     } catch {
       return
@@ -344,6 +348,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
           )}
         </FormField>
       )}
+      <ContextField card={card} value={context} onChange={setContext} />
       {needsAck && card && (
         <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-[13px]">
           <input
@@ -374,6 +379,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
           (!card?.url && !url.trim()) ||
           (auth !== "none" && !secret) ||
           (auth === "basic" && !/^[^:\s]+$/.test(user.trim())) ||
+          (!!card?.context_required && !context.trim()) ||
           (needsAck && !accepted)
         }
       >
@@ -411,6 +417,11 @@ function Connections({ onAdd }: { onAdd: () => void }) {
               <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                 {c.url}
               </span>
+              {c.context && (
+                <span className="text-xs break-words whitespace-pre-line text-muted-foreground">
+                  {t("Bağlam: {{context}}", { context: c.context })}
+                </span>
+              )}
               <span className="text-xs text-muted-foreground">
                 {c.status === "approved"
                   ? c.enabled_tools.length || c.write_tools?.length
@@ -457,9 +468,16 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
   const { t } = useTranslation()
   const [selected, setSelected] = useState<string[]>(connection.enabled_tools)
   const [writes, setWrites] = useState<string[]>(connection.write_tools ?? [])
+  const [context, setContext] = useState(connection.context ?? "")
+  const saveContext = useSaveContext()
+  const catalog = useMcpCatalog()
+  const card = catalog.data?.find((c) => c.slug === connection.catalog_slug) ?? null
 
   async function onSave() {
     try {
+      if ((context.trim() || null) !== (connection.context ?? null)) {
+        await saveContext.mutateAsync({ id: connection.id, context: context.trim() || null })
+      }
       await save.mutateAsync({ id: connection.id, tools: selected, write_tools: writes })
     } catch {
       return
@@ -483,6 +501,7 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
           )}
         </DialogDescription>
       </DialogHeader>
+      <ContextField card={card} value={context} onChange={setContext} />
       {tools.isPending ? (
         <LoadingSkeleton rows={3} />
       ) : tools.isError ? (
@@ -543,15 +562,55 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
           )}
         </p>
       )}
-      {save.isError && (
+      {(save.isError || saveContext.isError) && (
         <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
+          {errorMessage(saveContext.error ?? save.error)}
         </p>
       )}
-      <Button onClick={() => void onSave()} disabled={save.isPending || tools.isPending}>
+      <Button
+        onClick={() => void onSave()}
+        disabled={
+          save.isPending || saveContext.isPending || tools.isPending || (!!card?.context_required && !context.trim())
+        }
+      >
         {save.isPending ? t("Kaydediliyor…") : t("Araçları kaydet")}
       </Button>
     </div>
+  )
+}
+
+/** Bağlantı bilgisi (site adresi, varsayılan proje…): bu bağlantıyı kullanan asistanların talimatına eklenir. */
+function ContextField({
+  card,
+  value,
+  onChange,
+}: {
+  card: McpCard | null
+  value: string
+  onChange: (v: string) => void
+}) {
+  const { t } = useTranslation()
+  const label = card?.context_label ?? t("Bağlam (isteğe bağlı)")
+  return (
+    <FormField
+      id="mcp-baglam"
+      label={label}
+      help={t(
+        "Bu bağlantıyı kullanan her asistana verilir (ör. site adresi, varsayılan proje). Asistan talimatına ayrıca yazman gerekmez."
+      )}
+    >
+      {(aria) => (
+        <Textarea
+          id="mcp-baglam"
+          {...aria}
+          rows={2}
+          maxLength={1000}
+          value={value}
+          placeholder={card?.context_placeholder ?? undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </FormField>
   )
 }
 

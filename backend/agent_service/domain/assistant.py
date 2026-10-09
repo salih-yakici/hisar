@@ -8,6 +8,9 @@ from hisar_core.assistants import Definition, Skill, compose_system_prompt
 ASSISTANT_PREFIX = "assistant:"
 
 
+DOCUMENT_TOOLS = frozenset({"search_documents", "list_documents", "get_document"})
+
+
 @dataclass(frozen=True)
 class AssistantDefinition:
     slug: str
@@ -35,7 +38,10 @@ class AssistantDefinition:
         return cls(slug=slug, name=name, model=d.model, system_prompt=compose_system_prompt(d, skills or {}),
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
-                   prefetch_search="search_documents" in d.tools, require_sources=True, mcp=d.mcp,
+                   prefetch_search="search_documents" in d.tools,
+                   # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
+                   # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
+                   require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
                    stream=d.stream, mcp_write=d.mcp_write)
 
 

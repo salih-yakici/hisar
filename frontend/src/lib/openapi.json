@@ -3268,6 +3268,33 @@
             "title": "Connectable",
             "type": "boolean"
           },
+          "context_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Label"
+          },
+          "context_placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Placeholder"
+          },
+          "context_required": {
+            "default": false,
+            "title": "Context Required",
+            "type": "boolean"
+          },
           "data_leaves": {
             "title": "Data Leaves",
             "type": "boolean"
@@ -3348,6 +3375,18 @@
             ],
             "title": "Catalog Slug"
           },
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 2,
@@ -3397,6 +3436,17 @@
               }
             ],
             "title": "Catalog Slug"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
           },
           "created_at": {
             "format": "date-time",
@@ -3489,6 +3539,24 @@
           "reviewed_at"
         ],
         "title": "McpConnectionOut",
+        "type": "object"
+      },
+      "McpContextIn": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          }
+        },
+        "title": "McpContextIn",
         "type": "object"
       },
       "McpToolOut": {
@@ -7989,6 +8057,54 @@
           }
         },
         "summary": "Delete"
+      },
+      "patch": {
+        "operationId": "set_context_mcp_connections__connection_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContextIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Context"
       }
     },
     "/mcp/connections/{connection_id}/tools": {

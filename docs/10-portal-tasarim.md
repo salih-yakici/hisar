@@ -252,7 +252,9 @@ sunucusu ekle" kutusu, bulut kartlarında "veri dışarı çıkar" uyarısı, OA
 **Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
 araçları; Araçlar, Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
 `basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki
-grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli).
+grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli); her
+aracın yaklaşık token boyutu ve seçilenlerin toplamı. Bağla ve Araçlar pencerelerinde **Bağlam** alanı (kartın
+etiketiyle, örn. Atlassian'da "Site adresi ve varsayılan proje", zorunlu): bağlantıyı kullanan asistanlara verilir.
 Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; seçilenlerde yazma aracı
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".

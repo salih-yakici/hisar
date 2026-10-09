@@ -41,6 +41,10 @@ class CatalogServer:
     description: str
     url: str | None = None
     dev_only: bool = False
+    # Bağlantı bağlamı (ör. Atlassian site adresi): formdaki etiket, örnek ve zorunluluk
+    context_label: str | None = None
+    context_placeholder: str | None = None
+    context_required: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,7 @@ class McpConnection:
     created_at: datetime
     reviewed_at: datetime | None
     write_tools: tuple[str, ...] = ()      # onaylı yazma (ADR-040)
+    context: str | None = None             # asistanlara verilen bağlantı bilgisi (site, proje…)
 
 
 @dataclass(frozen=True)
@@ -108,6 +113,17 @@ def check_resolved(addresses: list[str]) -> None:
         raise AppError("mcp_url_unresolvable", 422, "Alan adı çözülemedi")
     if any(not ipaddress.ip_address(a).is_global for a in addresses):
         raise AppError("mcp_url_not_public", 422, "Alan adı iç bir adrese çözülüyor; genel adres gerekli")
+
+
+CONTEXT_MAX = 1000
+
+
+def clean_context(raw: str | None) -> str | None:
+    """Bağlantı bağlamı: boşluklar toparlanır, ≤ 1000 karakter; boşsa None."""
+    value = "\n".join(" ".join(line.split()) for line in (raw or "").strip().splitlines()).strip()
+    if len(value) > CONTEXT_MAX:
+        raise AppError("validation_error", 422, f"Bağlam en fazla {CONTEXT_MAX} karakter")
+    return value or None
 
 
 def server_name(tenant_id: UUID, slug: str) -> str:

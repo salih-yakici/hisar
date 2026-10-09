@@ -1462,3 +1462,14 @@ enjeksiyonuyla (doküman ya da araç çıktısındaki talimat) istenmeyen işlem
 3.3). Onay kartı konuşma geçmişinde argümanlarıyla saklanır (konuşma verisi, saklama süresi kurumun kısıtı).
 Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıcıya sorar; açık istek gerekir (14B,
 ölçüldü). Politika motoru (OPA) ve kural tabanlı otomatik onay ileride (3.3–3.4).
+
+**Ek (2026-10-09).**
+- **Bağlantı bağlamı** (`mcp_connections.context`, göç 0033): site adresi, varsayılan proje gibi bilgi asistan
+  talimatına değil bağlantıya yazılır; bağlantıyı kullanan her asistanın talimatına eklenir, araçların istediği
+  site / cloudId gibi değerler buradan alınır. Atlassian Cloud kartında zorunlu. `PATCH /mcp/connections/{id}`.
+- **Kaynak koruması yalnızca doküman aracı olan asistanda.** Dokümansız (yalnızca bağlı sistem) asistanda
+  "koleksiyon yok" sabit cevabı selamlaşmayı bile engelliyordu. Bağlı sisteme ulaşılamazsa talimata "uydurma,
+  ulaşılamadığını söyle" notu eklenir.
+- **Araç şemaları bağlam bütçesine sığdırılır:** bağlı sistem araç şemalarına girdi bütçesinin en çok yarısı;
+  sığmayan araç o koşuda verilmez (`metadata.context.mcp_tools_dropped`). Araçlar penceresi her aracın yaklaşık
+  token boyutunu ve seçilenlerin toplamını gösterir (Atlassian'ın 20 aracı ~20 bin token; yerel model 16K).

@@ -295,12 +295,12 @@ class _FakeMcp:
     async def get(self, connection_id):
         return self._mine().get(connection_id)
 
-    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by):
+    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None):
         from portal_api.domain.mcp import McpConnection
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
         c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
-                          (), _now(), None)
+                          (), _now(), None, (), context)
         self._w.mcp[c.id] = (self._t, c)
         return c.id
 
@@ -308,6 +308,11 @@ class _FakeMcp:
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
+
+    async def set_context(self, connection_id, context):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, context=context))
 
     async def set_tools(self, connection_id, tools, write_tools=()):
         from dataclasses import replace

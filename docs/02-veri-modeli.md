@@ -315,6 +315,7 @@ CREATE TABLE mcp_connections (
   review_note text, server_id text, server_name text NOT NULL UNIQUE,   -- LiteLLM sunucusu
   enabled_tools text[] NOT NULL DEFAULT '{}',                           -- yalnızca readOnlyHint: true
   write_tools text[] NOT NULL DEFAULT '{}',                             -- onaylı yazma (ADR-040, göç 0032)
+  context text (≤ 1000),                       -- asistanlara verilen bağlantı bilgisi: site, proje… (göç 0033)
   created_by uuid, created_at, updated_at, reviewed_at timestamptz,
   UNIQUE (tenant_id, slug)
 );  -- RLS. Kimlik bilgisi YOK (LiteLLM'de).

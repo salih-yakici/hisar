@@ -475,10 +475,12 @@ async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
 
 
 async def test_mcp_unreachable_or_unapproved_means_no_tools():
-    model = ScriptedModel(answer("uydurma"))
+    model = ScriptedModel(answer("İK sistemine şu an ulaşılamıyor."))
     out = await mcp_runner(model, client=McpClient(down=True)).handle(CALLER, body(model="assistant:ik"))
     assert not model.calls[0][1].get("tools")
-    assert out.body["choices"][0]["message"]["content"] == assistants.NO_COLLECTIONS_ANSWER   # dayanaksız → koruma
+    assert "Bağlı sistemlere şu an ulaşılamıyor" in model.calls[0][1]["messages"][0]["content"]
+    # Dokümansız asistanda kaynak koruması yok (selamlaşma vb. engellenmez); model ulaşılamadığını söyler
+    assert out.body["choices"][0]["message"]["content"] == "İK sistemine şu an ulaşılamıyor."
     client = McpClient()
     await mcp_runner(ScriptedModel(answer("x")), directory=McpDir(servers=()), client=client).handle(
         CALLER, body(model="assistant:ik"))
@@ -671,8 +673,8 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
 async def test_attachments_ground_answer_fit_budget_and_only_from_portal():
     """ADR-038: ekli dosya metni son sorudan önce ayrı ileti; bağlama sığacak kadar kırpılır; ek varken kaynak
     koruması cevabı değiştirmez; yalnızca portal sohbet anahtarından kabul edilir."""
-    calc_only = StoredAssistant("hesap", "Hesap", Definition("medium", "Sen hesap asistanısın.", ("calculate",), 0.1),
-                                ())
+    calc_only = StoredAssistant("hesap", "Hesap", Definition("medium", "Sen hesap asistanısın.",
+                                                             ("get_document", "calculate"), 0.1), ())
     portal = replace(CALLER, purpose="portal-chat")
     attachments = [{"name": "sozlesme.pdf", "text": "Madde 1. Süre 12 aydır. " * 5000}]   # ~120 bin karakter
     model = ScriptedModel(answer("Sözleşme süresi 12 aydır."))
@@ -705,3 +707,20 @@ async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
     offered = len(model.calls[0][1]["tools"])
     assert 0 < offered < 12
     assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered
+
+
+async def test_source_guard_only_for_assistants_with_document_tools():
+    """Dokümansız (yalnızca bağlı sistem) asistanın selamlaşması "koleksiyon yok" cevabına dönmez."""
+    model = ScriptedModel(answer("Merhaba, size nasıl yardımcı olabilirim?"))
+    out = await mcp_runner(model).handle(CALLER, body(model="assistant:ik"))
+    assert out.body["choices"][0]["message"]["content"] == "Merhaba, size nasıl yardımcı olabilirim?"
+
+
+async def test_connection_context_goes_to_system_prompt():
+    """Site adresi gibi bağlantı bilgisi asistan talimatına yazılmaz; bağlantıdan gelir."""
+    server = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi", (), "Site: firma.atlassian.net · Proje: SCRUM")
+    model = ScriptedModel(answer("x"))
+    await mcp_runner(model, directory=McpDir(servers=(server,))).handle(CALLER, body(model="assistant:ik"))
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert "İK sistemi bağlantı bilgisi: Site: firma.atlassian.net · Proje: SCRUM" in system
+    assert "cloudId" in system

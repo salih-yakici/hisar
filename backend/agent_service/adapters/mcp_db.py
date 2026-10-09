@@ -10,7 +10,7 @@ from agent_service.ports import McpServer
 from hisar_core.db import tenant_session
 
 _APPROVED = text("""
-    SELECT slug, name, server_name, write_tools FROM mcp_connections
+    SELECT slug, name, server_name, write_tools, context FROM mcp_connections
      WHERE tenant_id = :t AND status = 'approved' AND slug = ANY(:slugs)
      ORDER BY slug
 """)
@@ -25,4 +25,4 @@ class DbMcpDirectory:
             return []
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(_APPROVED, {"t": tenant_id, "slugs": list(slugs)})
-        return [McpServer(r.slug, r.name, r.server_name, tuple(r.write_tools)) for r in rows]
+        return [McpServer(r.slug, r.name, r.server_name, tuple(r.write_tools), r.context) for r in rows]

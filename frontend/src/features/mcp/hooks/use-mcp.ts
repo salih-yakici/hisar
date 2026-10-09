@@ -6,6 +6,7 @@ import {
   connectionsQueryOptions,
   deleteConnection,
   mcpKeys,
+  saveContext,
   saveTools,
   toolsQueryOptions,
 } from "../api"
@@ -24,4 +25,5 @@ function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
 
 export const useConnect = () => useInvalidating(connect)
 export const useSaveTools = () => useInvalidating(saveTools)
+export const useSaveContext = () => useInvalidating(saveContext)
 export const useDeleteConnection = () => useInvalidating(deleteConnection)

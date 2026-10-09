@@ -61,6 +61,7 @@ class McpBinding:
     schema: dict
     connection_slug: str = ""
     write: bool = False       # onaylı yazma aracı (ADR-040): yalnızca kullanıcı onayından sonra çalışır
+    context: str | None = None  # kurumun bağlantı bilgisi (site, varsayılan proje…)
 
     @property
     def step(self) -> str:
