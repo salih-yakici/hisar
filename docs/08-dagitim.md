@@ -300,7 +300,8 @@ kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOC
 5. Uygulama sunucusundan dışarı: SMTP (587 ya da 465) ve 443.
 6. SSH yalnızca VPN'den.
 
-Geçiş adımları: `docs/16-uretim-gecisi.md` (betik: `infra/host/uretim-gecis.sh`).
+Geçiş adımları: `docs/16-uretim-gecisi.md` (betik: `infra/host/uretim-gecis.sh`). Ağ ekibi için ölçülmüş
+port ve akış listesi: `docs/17-ag-mimarisi.md`.
 
 ## Sohbet arayüzü
 
