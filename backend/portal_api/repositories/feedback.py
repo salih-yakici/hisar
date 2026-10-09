@@ -9,12 +9,17 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from portal_api.domain.chat import PORTAL_ASSISTANT
 from portal_api.domain.conversation import Target
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
+from portal_api.domain.general_assistant import GENERAL_SLUG
 
 
 def _sources(raw) -> list[dict]:
     return raw if isinstance(raw, list) else json.loads(raw or "[]")
+
+
+DOCUMENT_SLUG = PORTAL_ASSISTANT.removeprefix("assistant:")
 
 
 class PgFeedbackRepository:
@@ -57,6 +62,19 @@ class PgFeedbackRepository:
              WHERE tenant_id = :t AND user_id = :u AND conversation_id = :c"""),
             {"t": self._t, "u": user_id, "c": conversation_id})
         return {r.seq: Feedback(r.seq, r.rating, r.reason, r.note, r.shared, r.created_at) for r in rows}
+
+    async def counts_by_slug(self, start: datetime, end: datetime) -> dict[str, tuple[int, int]]:
+        """Asistan slug'ı → (👍, 👎). Hedef eşlemesi (ADR-038): asistan → slug'ı, koleksiyon sohbeti → yerleşik
+        doküman asistanı, ikisi de yok → genel asistan. Koşu özetindeki slug'larla aynı."""
+        rows = await self._s.execute(text("""
+            SELECT coalesce(a.slug, CASE WHEN f.collection_id IS NOT NULL THEN :doc ELSE :general END) AS slug,
+                   count(*) FILTER (WHERE f.rating = 1) AS liked, count(*) FILTER (WHERE f.rating = -1) AS disliked
+              FROM message_feedback f
+              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
+             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e
+             GROUP BY 1"""),
+            {"t": self._t, "s": start, "e": end, "doc": DOCUMENT_SLUG, "general": GENERAL_SLUG})
+        return {r.slug: (int(r.liked), int(r.disliked)) for r in rows}
 
     async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction:
         """Yalnızca sayılar (kim, ne sordu yok)."""

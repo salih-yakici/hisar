@@ -1395,12 +1395,22 @@ export interface components {
             avg_context_tokens: number;
             /** Avg Ms */
             avg_ms: number;
+            /**
+             * Disliked
+             * @default 0
+             */
+            disliked: number;
             /** Errors */
             errors: number;
             /** Errors By Category */
             errors_by_category: {
                 [key: string]: number;
             };
+            /**
+             * Liked
+             * @default 0
+             */
+            liked: number;
             /** Name */
             name: string;
             /** Not Found */

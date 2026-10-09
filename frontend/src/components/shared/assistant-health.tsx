@@ -146,6 +146,17 @@ function Categories({ row }: { row: AssistantHealth }) {
   )
 }
 
+/** Memnuniyet (ADR-036/038): 👍 / (👍 + 👎) ve geri bildirim sayısı; geri bildirim yoksa "—". */
+function SatisfactionCell({ row }: { row: AssistantHealth }) {
+  const total = row.liked + row.disliked
+  if (total === 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <>
+      {percent(row.liked, total)} <span className="text-xs text-muted-foreground">({total})</span>
+    </>
+  )
+}
+
 function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
   const { t } = useTranslation()
   return (
@@ -160,6 +171,7 @@ function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
             <TableHead className="text-right">{t("Ort. bağlam")}</TableHead>
             <TableHead className="text-right">{t("Bulamadım")}</TableHead>
             <TableHead className="text-right">{t("Hata")}</TableHead>
+            <TableHead className="text-right">{t("Memnuniyet")}</TableHead>
             <TableHead>{t("Hata türleri")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -175,6 +187,12 @@ function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
               </TableCell>
               <TableCell className="text-right tabular-nums">{percent(r.not_found, r.runs)}</TableCell>
               <TableCell className="text-right tabular-nums">{percent(r.errors, r.runs)}</TableCell>
+              <TableCell
+                className="text-right tabular-nums"
+                title={t("{{up}} beğeni, {{down}} beğenmeme", { up: r.liked, down: r.disliked })}
+              >
+                <SatisfactionCell row={r} />
+              </TableCell>
               <TableCell>
                 <Categories row={r} />
               </TableCell>
@@ -217,7 +235,13 @@ function AssistantCards({ rows }: { rows: AssistantHealth[] }) {
               <dt className="text-xs text-muted-foreground">{t("Hata")}</dt>
               <dd className="tabular-nums">{percent(r.errors, r.runs)}</dd>
             </div>
-            <div className="col-span-2">
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("Memnuniyet")}</dt>
+              <dd className="tabular-nums">
+                <SatisfactionCell row={r} />
+              </dd>
+            </div>
+            <div>
               <dt className="text-xs text-muted-foreground">{t("Ort. bağlam")}</dt>
               <dd className="tabular-nums">
                 <ContextCell row={r} />

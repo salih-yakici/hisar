@@ -686,6 +686,22 @@ class _FakeFeedback:
         return {k[2]: Feedback(k[2], v["rating"], v["reason"], v["note"], v["shared"], v["created_at"])
                 for k, v in self._alive().items() if k[1] == conversation_id and k[3] == user_id}
 
+    async def counts_by_slug(self, start, end):
+        out: dict[str, tuple[int, int]] = {}
+        for v in self._alive().values():
+            if not start <= v["created_at"] < end:
+                continue
+            t = v["target"]
+            if t.kind == "assistant":
+                entry = self._w.assistants.get(t.id)
+                slug = entry[1].slug if entry else None
+            else:
+                slug = "dokuman-asistani" if t.kind == "collection" else "genel-asistan"
+            if slug:
+                up, down = out.get(slug, (0, 0))
+                out[slug] = (up + (v["rating"] == 1), down + (v["rating"] == -1))
+        return out
+
     async def satisfaction(self, assistant_id, start, end):
         from portal_api.domain.feedback import Satisfaction
         rows = [v for v in self._alive().values()

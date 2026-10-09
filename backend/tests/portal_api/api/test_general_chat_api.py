@@ -75,3 +75,14 @@ async def test_tenant_can_disable_and_instruct_general_assistant(client, idp, wo
     long = {"enabled": True, "instructions": "x" * 4001}
     await sign_in(client, idp, claims("u-acme", "acme"))
     assert (await client.put("/tenants/me/general-assistant", json=long, headers=CSRF)).status_code == 422
+
+
+async def test_general_assistant_ratings_reach_health_report(client, idp, world, assistants):
+    """ADR-038: genel asistanın 👍/👎'ı kurum raporunda genel-asistan satırına sayılır (yalnızca sayı)."""
+    t = await _setup(client, idp, world)
+    cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
+    await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": 1}, headers=CSRF)
+    world.run_stats = {t.id: {"per_assistant": [{"assistant_slug": "genel-asistan", "runs": 1, "answered": 1,
+                                                 "not_found": 0, "errors": 0, "avg_ms": 900, "p95_ms": 900}]}}
+    (row,) = (await client.get("/usage/assistant-health")).json()["assistants"]
+    assert (row["name"], row["liked"], row["disliked"]) == ("Genel asistan", 1, 0)

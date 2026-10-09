@@ -846,6 +846,8 @@ class AssistantHealthOut(BaseModel):
     avg_context_tokens: int           # ortalama tahmini bağlam (token) — KV cache baskısı (ADR-032)
     windowed: int                     # geçmişi bütçeye sığmayıp kırpılan koşu sayısı
     errors_by_category: dict[str, int]   # limit | guard | context | timeout | model | search | internal
+    liked: int = 0                    # 👍 / 👎 (ADR-036/038); içerik yok
+    disliked: int = 0
 
 
 class GuardBlocksOut(BaseModel):

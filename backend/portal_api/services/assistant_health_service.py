@@ -2,7 +2,7 @@
 bağlı sistem (MCP) başarısı ve son hatalar. Kullanım raporu gibi owner/admin; içerik yok."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from hisar_core.identity import Principal, Role
 from portal_api.domain.assistant_health import (
@@ -39,6 +39,9 @@ class AssistantHealthService:
             guards = await uow.runs.guard_blocks(start, end, slug)
             connections = await uow.runs.connections(start, end, slug)
             recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug)
+            day = datetime.min.time()
+            ratings = await uow.feedback.counts_by_slug(datetime.combine(start, day, UTC),
+                                                        datetime.combine(end + timedelta(days=1), day, UTC))
         by_cat: dict[str, dict[str, int]] = {}
         for c in categories:
             by_cat.setdefault(c["assistant_slug"], {})[c["error_category"] or "internal"] = int(c["n"])
@@ -47,7 +50,8 @@ class AssistantHealthService:
             [AssistantHealth(r["assistant_slug"], name_of(r["assistant_slug"], names), int(r["runs"]),
                              int(r["answered"]), int(r["not_found"]), int(r["errors"]), int(r["avg_ms"] or 0),
                              int(r["p95_ms"] or 0), int(r.get("avg_context_tokens") or 0), int(r.get("windowed") or 0),
-                             by_cat.get(r["assistant_slug"], {})) for r in rows],
+                             by_cat.get(r["assistant_slug"], {}), *ratings.get(r["assistant_slug"], (0, 0)))
+             for r in rows],
             [GuardBlocks(g["rule"], int(g["n"])) for g in guards],
             [ConnectionHealth(c["connection"], int(c["calls"]), int(c["failed"]),
                               {k: int(c[k]) for k in ("unreachable", "tool_error", "timeout") if c[k]})

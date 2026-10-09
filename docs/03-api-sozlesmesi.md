@@ -483,7 +483,8 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
 GET /usage?start=YYYY-MM-DD&end=YYYY-MM-DD   (owner/admin) → {start, end, totals, previous, daily[{day, metrics,
                                               by_model}], by_model[], by_key[], by_assistant[]}
 GET /usage/assistant-health?start&end         (owner/admin) → {start, end, retention_days, assistants[{slug, name,
-                                              runs, answered, not_found, errors, avg_ms, p95_ms, errors_by_category}],
+                                              runs, answered, not_found, errors, avg_ms, p95_ms, errors_by_category,
+                                              liked, disliked}],   (👍/👎: genel → genel-asistan, koleksiyon → dokuman-asistani)
                                               guard_blocks[{rule, count}], connections[{connection, calls, failed,
                                               failures_by_reason}], recent_errors[{started_at, assistant_slug,
                                               assistant_name, error_code, error_category, guard_rule, request_id}]}

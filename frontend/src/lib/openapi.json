@@ -364,6 +364,11 @@
             "title": "Avg Ms",
             "type": "integer"
           },
+          "disliked": {
+            "default": 0,
+            "title": "Disliked",
+            "type": "integer"
+          },
           "errors": {
             "title": "Errors",
             "type": "integer"
@@ -374,6 +379,11 @@
             },
             "title": "Errors By Category",
             "type": "object"
+          },
+          "liked": {
+            "default": 0,
+            "title": "Liked",
+            "type": "integer"
           },
           "name": {
             "title": "Name",
