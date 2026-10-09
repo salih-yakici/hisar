@@ -7,7 +7,7 @@ test.describe("Panel", () => {
     const run = loadRun()
     await page.goto("/")
     await expect(page.getByRole("heading", { name: `Hoş geldin, ${run.company}` })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Servis durumu" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Özet" })).toBeVisible()
     await expect(page.getByText("İstek (30 gün)")).toBeVisible() // LiteLLM kullanımı (yönetici)
     await expect(page.getByRole("heading", { name: "Hızlı erişim" })).toBeVisible()
     await expect(page.getByText(run.slug, { exact: true })).toBeVisible()
@@ -30,7 +30,7 @@ test.describe("Panel", () => {
     await expectNoHorizontalScroll(page)
     await snap(page, info, "12-analitik")
     await page.goto("/")
-    await expect(page.getByRole("heading", { name: "Servis durumu" })).toBeVisible() // sayfa yerleşsin
+    await expect(page.getByRole("heading", { name: "Özet" })).toBeVisible() // sayfa yerleşsin
 
     // İlk Tab "İçeriğe atla"; Enter odağı ana içeriğe taşır
     await page.keyboard.press("Tab")

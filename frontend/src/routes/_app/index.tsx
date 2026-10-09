@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { BotIcon, CoinsIcon, MessagesSquareIcon, SparklesIcon } from "lucide-react"
 
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useApiKeys } from "@/features/api-keys/hooks/use-api-keys"
@@ -11,16 +10,15 @@ import { useCollections } from "@/features/collections/hooks/use-collections"
 import { OnboardingCard } from "@/features/onboarding/components/onboarding-card"
 import { QuickActions } from "@/features/overview/components/quick-actions"
 import { RecentActivity } from "@/features/overview/components/recent-activity"
-import { ServiceStatusCard } from "@/features/overview/components/service-status"
+import { SummaryRail, type SummaryItem } from "@/features/overview/components/summary-rail"
 import { WelcomeBanner } from "@/features/overview/components/welcome-banner"
 import { TenantPanel } from "@/features/tenant/components/tenant-panel"
-import { StatCard } from "@/features/usage/components/stat-card"
-import { UsageBreakdown } from "@/features/usage/components/usage-breakdown"
-import { UsageTrendChart } from "@/features/usage/components/usage-trend-chart"
+import { flaggedAssistants, satisfactionRate } from "@/features/usage/health"
+import { useAssistantHealth } from "@/features/usage/hooks/use-assistant-health"
 import { useUsage } from "@/features/usage/hooks/use-usage"
-import { formatCompact, percentChange } from "@/features/usage/metrics"
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { ErrorState } from "@/components/shared/error-state"
+import { formatChange, formatCompact, percentChange } from "@/features/usage/metrics"
+import { ProgressMeter } from "@/components/shared/progress-meter"
+import { numberFormat } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
 
 export const Route = createFileRoute("/_app/")({
@@ -42,7 +40,62 @@ function OverviewPage() {
   const collections = useCollections()
   const assistants = useAssistants()
   const usage = useUsage("30g", canManage)
+  const health = useAssistantHealth("30g", canManage)
   const u = usage.data
+  const h = health.data
+  const flagged = h ? flaggedAssistants(h.assistants).length : 0
+  const rate = h ? satisfactionRate(h.assistants) : null
+  const change = u ? percentChange(u.totals.requests, u.previous.requests) : null
+  const summary: SummaryItem[] = [
+    {
+      label: t("Bu ay harcama"),
+      value: u ? formatSpend(u.month_spend) : "—",
+      hint: u?.monthly_budget ? t("Bütçe {{budget}}", { budget: formatSpend(u.monthly_budget) }) : undefined,
+      tone: u?.monthly_budget && u.month_spend > u.monthly_budget * 0.8 ? "warn" : "neutral",
+      to: "/analitik",
+      extra:
+        u?.monthly_budget != null ? (
+          <ProgressMeter
+            label={t("Bütçe kullanımı")}
+            value={Math.min(u.month_spend, u.monthly_budget)}
+            max={u.monthly_budget}
+            tone={
+              u.month_spend >= u.monthly_budget
+                ? "danger"
+                : u.month_spend > u.monthly_budget * 0.8
+                  ? "warning"
+                  : "primary"
+            }
+          />
+        ) : undefined,
+    },
+    {
+      label: t("İstek (30 gün)"),
+      value: u ? formatCompact(u.totals.requests) : "—",
+      hint: change != null ? t("Önceki 30 güne göre {{change}}", { change: formatChange(change) }) : undefined,
+      to: "/analitik",
+    },
+    {
+      label: t("Memnuniyet"),
+      value: rate == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(rate),
+      hint: rate == null ? t("Henüz geri bildirim yok") : undefined,
+      tone: rate == null ? "neutral" : rate >= 0.8 ? "good" : rate >= 0.6 ? "warn" : "bad",
+      to: "/analitik",
+    },
+    {
+      label: t("Dikkat isteyen asistan"),
+      value: String(flagged),
+      hint: flagged ? t("Hata ya da bulamadım eşiği aşıldı") : t("Eşik aşan yok"),
+      tone: flagged ? "warn" : "good",
+      to: "/analitik",
+    },
+    {
+      label: t("Bekleyen değerlendirme adayı"),
+      value: String(h?.pending_candidates ?? 0),
+      hint: t("Kullanıcıların paylaştığı geri bildirimler"),
+      to: "/asistanlar",
+    },
+  ]
   return (
     <div className="flex flex-col gap-6">
       <WelcomeBanner tenantName={me.tenant?.name ?? "Hisar"} canManage={canManage} />
@@ -59,63 +112,14 @@ function OverviewPage() {
         />
       )}
 
-      {canManage &&
-        (usage.isPending ? (
-          <LoadingSkeleton rows={2} />
-        ) : usage.isError ? (
-          <ErrorState error={usage.error} onRetry={() => usage.refetch()} />
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard
-              label={t("İstek (30 gün)")}
-              icon={MessagesSquareIcon}
-              value={formatCompact(u!.totals.requests)}
-              change={percentChange(u!.totals.requests, u!.previous.requests)}
-              spark={u!.daily.map((d) => d.metrics.requests)}
-            />
-            <StatCard
-              label={t("Token (30 gün)")}
-              icon={SparklesIcon}
-              value={formatCompact(u!.totals.tokens)}
-              change={percentChange(u!.totals.tokens, u!.previous.tokens)}
-              spark={u!.daily.map((d) => d.metrics.tokens)}
-            />
-            <StatCard
-              label={t("Harcama (30 gün)")}
-              icon={CoinsIcon}
-              value={formatSpend(u!.totals.spend)}
-              change={percentChange(u!.totals.spend, u!.previous.spend)}
-              hint={u!.totals.spend === 0 ? t("Yerel modeller ücretlendirilmiyor") : undefined}
-            />
-            <StatCard
-              label={t("Asistan")}
-              icon={BotIcon}
-              value={String(assistants.data?.length ?? "—")}
-              hint={`${t("{{count}} koleksiyon", { count: collections.data?.length ?? 0 })} · ${t("{{count}} anahtar", { count: keys.data?.length ?? 0 })}`}
-            />
-          </div>
-        ))}
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {canManage && u ? <UsageTrendChart daily={u.daily} /> : <QuickActions canManage={canManage} />}
+      <div className="grid gap-6 lg:grid-cols-4">
+        <div className="min-w-0 lg:col-span-3">
+          <QuickActions canManage={canManage} />
         </div>
-        <ServiceStatusCard />
+        <SummaryRail loading={usage.isPending || health.isPending} items={summary} />
       </div>
 
-      {canManage && <QuickActions canManage={canManage} />}
-
-      {canManage && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <UsageBreakdown
-            title={t("Asistanlara göre")}
-            items={u?.by_assistant ?? []}
-            empty={t("Bu dönemde asistan çağrısı yok. Bir asistanı portaldan dene ya da API ile çağır.")}
-          />
-          <RecentActivity />
-        </div>
-      )}
-
+      <RecentActivity />
       <TenantPanel />
     </div>
   )
