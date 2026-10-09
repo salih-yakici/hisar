@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { RefreshCwIcon } from "lucide-react"
+import { CoinsIcon, RefreshCwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ErrorState } from "@/components/shared/error-state"
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { dateFormat } from "@/lib/format"
-import { useEmbedPreview } from "../hooks/use-assistants"
+import { useEmbed, useEmbedPreview } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 
 type Theme = "light" | "dark"
@@ -17,9 +17,11 @@ type Theme = "light" | "dark"
  * Gerçek pencere (aynı sayfa, aynı sohbet) 10 dakikalık bir oturumla açılır; yalnızca portalda çerçevelenir ve
  * gömme kapalıyken de çalışır. Sorular kurumun harcamasına yazılır.
  */
-export function EmbedPreview({ assistant, origin }: { assistant: Assistant; origin?: string }) {
+export function EmbedPreview({ assistant }: { assistant: Assistant }) {
   const { t } = useTranslation()
   const preview = useEmbedPreview()
+  const settings = useEmbed(assistant.id)
+  const origin = settings.data?.allowed_origins[0]
   const [theme, setTheme] = useState<Theme>("light")
   const open = preview.mutate
   useEffect(() => {
@@ -64,6 +66,15 @@ export function EmbedPreview({ assistant, origin }: { assistant: Assistant; orig
           </Button>
         </div>
       </div>
+      <p
+        role="note"
+        className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[13px]"
+      >
+        <CoinsIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        {t(
+          "Önizleme gerçek asistanla çalışır: burada sorulan sorular model kullanır ve kurumunun harcamasına yazılır."
+        )}
+      </p>
       {/* Örnek müşteri sayfası: pencere sağ altta, gerçek yerleşimine benzer */}
       <div className="overflow-hidden rounded-xl border bg-muted/40 shadow-xs">
         <div className="flex items-center gap-2 border-b bg-card px-3 py-2" aria-hidden>

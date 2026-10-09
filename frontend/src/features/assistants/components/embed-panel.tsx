@@ -15,7 +15,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import type { EmbedSettings } from "../api"
 import { embedSnippets } from "../embed-snippets"
-import { EmbedPreview } from "./embed-preview"
 import { useEmbed, useSaveEmbed } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 
@@ -24,7 +23,7 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
   const q = useEmbed(assistant.id)
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="gomme-baslik" className="flex flex-col gap-4 border-t pt-5">
+    <section aria-labelledby="gomme-baslik" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="gomme-baslik" className="text-base font-semibold">
           {t("Uygulamana göm")}
@@ -45,10 +44,7 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
-        <>
-          <EmbedForm key={q.data.allowed_origins.join(",") + q.data.enabled} assistant={assistant} data={q.data} />
-          <EmbedPreview assistant={assistant} origin={q.data.allowed_origins[0]} />
-        </>
+        <EmbedForm key={q.data.allowed_origins.join(",") + q.data.enabled} assistant={assistant} data={q.data} />
       )}
     </section>
   )

@@ -77,15 +77,6 @@ export const chatWithAssistant = ({
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
 }
 
-/** Kaydedilmemiş asistanı dene (adım adım formun son adımı, oluşturmadan önce). */
-export const previewChat = ({
-  onProgress,
-  ...vars
-}: { messages: ChatMessageIn[]; draft: AssistantDraft } & Progress) =>
-  onProgress
-    ? streamChat("/assistants/preview/chat/stream", vars, onProgress)
-    : api.post<ChatReply>("/assistants/preview/chat", vars)
-
 export type PlaygroundModel = "strong" | "medium"
 
 /** Playground'da düz model: doküman ve araç yok (docs/03 › Playground). */

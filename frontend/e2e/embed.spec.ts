@@ -44,8 +44,9 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string; model_name: string }
 
-  // Portal: son adımda "Uygulamana göm"
+  // Portal: son adımda "Sitene göm" sekmesi
   await page.goto(`/asistanlar/${assistant.id}?adim=dene`)
+  await page.getByRole("tab", { name: "Sitene göm" }).click()
   const panel = page.getByRole("region", { name: "Uygulamana göm" })
   await expect(panel).toBeVisible()
   await panel.getByRole("switch", { name: "Gömmeye izin ver" }).click()

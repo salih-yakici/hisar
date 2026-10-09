@@ -15,11 +15,10 @@ import { Trans, useTranslation } from "react-i18next"
 import { AssistantArt } from "@/components/shared/assistant-art"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { AvatarPicker } from "./avatar-picker"
+import { EmbedPreview } from "./embed-preview"
 import { toast } from "sonner"
 import { cn } from "cn"
-import type { ChatProgress } from "@/lib/chat"
 
-import { ChatConversation } from "@/components/shared/chat-conversation"
 import { CodeBlock } from "@/components/shared/code-block"
 import { FormField } from "@/components/shared/form-field"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -34,7 +33,6 @@ import { useModelNames } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { applyServerError } from "@/lib/form-errors"
 import {
-  useAssistantChat,
   useCatalog,
   useCollectionChoices,
   useCreateAssistant,
@@ -42,7 +40,6 @@ import {
   useSetAssistantAvatar,
   useUploadAssistantAvatar,
   useMcpConnections,
-  usePreviewChat,
   useSkills,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
@@ -756,88 +753,86 @@ function StepTry({
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   openEvaluation?: boolean
 }) {
-  const preview = usePreviewChat()
   const { t } = useTranslation()
-  const chat = useAssistantChat()
   const draft: AssistantDraft = {
     definition: definitionOf(values, assistant?.definition),
     collection_ids: values.collection_ids,
   }
-  const send = (
-    messages: Parameters<typeof chat.mutateAsync>[0]["messages"],
-    onProgress?: (p: ChatProgress) => void
-  ) =>
-    assistant
-      ? chat.mutateAsync({ id: assistant.id, messages, draft: canManage && dirty ? draft : undefined, onProgress })
-      : preview.mutateAsync({ messages, draft, onProgress })
+  if (!assistant) {
+    return (
+      <>
+        <StepHead title={t("Dene ve yayınla")} body={t("Asistanı kaydet; sonra burada önizler ve yayınlarsın.")} />
+        <p className="rounded-lg border border-dashed bg-card p-5 text-sm text-muted-foreground">
+          {t(
+            "Kaydettikten sonra bu adımda pencere önizlemesi, değerlendirme, API ile kullanım ve sitene gömme seçenekleri açılır."
+          )}
+        </p>
+      </>
+    )
+  }
+  const manage = canManage && !!evaluation
   return (
     <>
       <StepHead
         title={t("Dene ve yayınla")}
         body={
-          assistant && !dirty
-            ? t("Kayıtlı ayarlarla deniyorsun.")
-            : t("Kaydedilmemiş ayarlarla deniyorsun; beğenince kaydet.")
+          dirty
+            ? t("Kaydedilmemiş değişiklik var: önizleme ve API kayıtlı ayarlarla çalışır; değerlendirme taslakla.")
+            : t("Önizle, ölç, uygulamana bağla.")
         }
       />
-      {assistant && canManage && evaluation ? (
-        <Tabs defaultValue={openEvaluation ? "degerlendir" : "dene"} className="gap-4">
-          <TabsList>
-            <TabsTrigger value="dene">{t("Sohbetle dene")}</TabsTrigger>
-            <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="dene">
-            <ChatConversation
-              key={assistant.id}
-              label={t("Asistanı dene")}
-              speaker={speakerOf(assistant, values.name)}
-              send={send}
-              intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
-            />
+      <Tabs defaultValue={openEvaluation && manage ? "degerlendir" : manage ? "onizleme" : "api"} className="gap-4">
+        <TabsList className="flex-wrap">
+          {manage && <TabsTrigger value="onizleme">{t("Önizleme")}</TabsTrigger>}
+          {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
+          <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
+          {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
+        </TabsList>
+        {manage && (
+          <TabsContent value="onizleme">
+            <EmbedPreview assistant={assistant} />
           </TabsContent>
-          <TabsContent value="degerlendir">{evaluation(dirty ? draft : null)}</TabsContent>
-        </Tabs>
-      ) : (
-        <ChatConversation
-          key={assistant?.id ?? "yeni"}
-          label={t("Asistanı dene")}
-          speaker={speakerOf(assistant, values.name)}
-          send={send}
-          intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
-        />
-      )}
-      {assistant && (
-        <div className="flex flex-col gap-3 border-t pt-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold">{t("Uygulamandan kullan")}</h3>
-            {canManage ? (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
-                  <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
-                </Link>
-              </Button>
-            ) : (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/sohbet" search={{ ile: assistant.id }}>
-                  <MessageSquareIcon aria-hidden /> {t("Sohbette aç")}
-                </Link>
-              </Button>
-            )}
-          </div>
-          <p className="text-[13px] text-muted-foreground">
-            {t("OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.")}
-          </p>
-          <CodeBlock code={assistant.model_name} label="model" />
-          <CodeBlock
-            label={t("Terminal")}
-            code={`curl ${PUBLIC_API_URL}/chat/completions \\
+        )}
+        {manage && <TabsContent value="degerlendir">{evaluation!(dirty ? draft : null)}</TabsContent>}
+        <TabsContent value="api">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-muted-foreground">
+                {t("OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.")}
+              </p>
+              {canManage ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
+                    <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/sohbet" search={{ ile: assistant.id }}>
+                    <MessageSquareIcon aria-hidden /> {t("Sohbette aç")}
+                  </Link>
+                </Button>
+              )}
+            </div>
+            <CodeBlock code={assistant.model_name} label="model" />
+            <CodeBlock
+              label={t("Terminal")}
+              code={`# Anahtarı bir kez değişkene ata ("$" işaretsiz, tırnak içinde)
+export HISAR_API_KEY="sk-..."
+
+curl ${PUBLIC_API_URL}/chat/completions \\
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "messages": [{"role": "user", "content": "Merhaba"}]}'`}
-          />
-        </div>
-      )}
-      {assistant && canManage && <EmbedPanel assistant={assistant} />}
+            />
+          </div>
+        </TabsContent>
+        {manage && (
+          <TabsContent value="gom">
+            <EmbedPanel assistant={assistant} />
+          </TabsContent>
+        )}
+      </Tabs>
     </>
   )
 }
@@ -979,21 +974,4 @@ function ToggleCard({
       </span>
     </label>
   )
-}
-
-/** Deneme sohbetinde cevap başlığı: kaydedilmiş asistanın avatarı; yenide addan türetilen (ADR-039). */
-function speakerOf(assistant: Assistant | undefined, draftName: string) {
-  const name = draftName.trim() || assistant?.name || "Asistan"
-  return {
-    name,
-    avatar: (
-      <AssistantAvatar
-        avatar={assistant?.avatar}
-        seed={assistant?.slug ?? name}
-        name={name}
-        assistantId={assistant?.id}
-        size="sm"
-      />
-    ),
-  }
 }

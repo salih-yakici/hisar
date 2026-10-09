@@ -191,19 +191,21 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 Adım adım form (1.10.4): oluşturma (`/asistanlar/yeni?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/asistanlar/$id`) aynı altı adımlı form — ① Temel (şablon, ad, açıklama) ② Bilgi tabanı ③ Yetenekler
 (yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
-⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla (sohbet + API parçası). Adım URL'de (`?adim=`);
+⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
-Oluşturmadan önce deneme kayıtsız önizlemeyle (`/assistants/preview/chat`); düzenlemede form kirliyse
-taslakla. Düzenlemede her adımda "Şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, sohbet açık.
-Son adımda dış `<form>` yok (sohbetin formu iç içe girmez). Hızlı yol "Kullan" diyaloğu korunur.
+⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
+(model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm**. Ayrı deneme
+sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "kaydettikten sonra açılır" der. Önizleme ve
+API kayıtlı ayarlarla, değerlendirme kirli formda taslakla çalışır. Düzenlemede her adımda "Şimdi kaydet". Üye
+doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
 
 **Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,
 izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,
 API anahtarı ortam değişkeninden) ② sayfana pencereyi koy (SDK ya da iframe). Gömülü pencere portaldan
 bağımsız, kendi başına bir sayfa (vtron renkleri, açık/koyu, kaynak numaralı cevap).
-**Önizleme:** aynı bölümde, örnek bir müşteri sayfasının (adres çubuğunda ilk izinli adres) sağında gerçek pencere —
+**Önizleme** (⑥'nın ilk sekmesi): örnek bir müşteri sayfasının (adres çubuğunda ilk izinli adres) sağında gerçek pencere —
 açık / koyu tema, yenile; içinden soru sorulabilir. 10 dakikalık oturum, yalnızca portalda çerçevelenir; gömme
-kapalıyken de görülür. Portal CSP'si yalnızca kendi API kökünü `frame-src` ile çerçeveler (derlemede yazılır).
+kapalıyken de görülür. Üstünde uyarı: sorular model kullanır, kurumun harcamasına yazılır. Portal CSP'si yalnızca kendi API kökünü `frame-src` ile çerçeveler (derlemede yazılır).
 
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
