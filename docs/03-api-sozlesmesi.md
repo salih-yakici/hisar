@@ -242,7 +242,7 @@ GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, 
                                               guard_blocks[], connections[], recent_errors[], evals[{run_id,
                                               finished_at, total, passed, partial, failed, score}], retention_days,
                                               topics_enabled, topics[{label, questions, people, not_found}],
-                                              topics_computed_at}
+                                              topics_computed_at, satisfaction}
 GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
 PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
 ```
@@ -250,6 +250,24 @@ PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatın
 - Üye `forbidden`. Kalite skoru = geçen / toplam, taslak denemesi sayılmaz, en yeni 5 koşu.
 - Konular kurum açınca gece hesaplanır; yalnızca en az `min_people` farklı kişinin sorduğu konular döner; kimin
   sorduğu hiçbir uçta yok. `GET /tenants/me` → `question_insights` (sohbet ekranında çalışana not).
+
+### Geri bildirim ve değerlendirme adayları (ADR-036)
+
+```
+PUT    /conversations/{id}/messages/{seq}/feedback   {rating 1|-1, reason?, note?, share}  → {rating, reason, note, shared}
+DELETE /conversations/{id}/messages/{seq}/feedback   → 204 (geri çek; paylaşılan içerik de silinir)
+GET    /assistants/{id}/eval/candidates              → [{id, rating, reason, note, question, answer, sources[], created_at}]
+POST   /assistants/{id}/eval/candidates/{cid}/accept {question, expected, must_include[], source?, refuse, tag?} → set
+POST   /assistants/{id}/eval/candidates/{cid}/dismiss → 204
+```
+
+- Geri bildirim yalnızca kendi konuşmandaki asistan cevabına (başkasınınki 404, yönetici dahil; kullanıcı
+  iletisine 422). `seq` sohbet cevabındaki `message_seq` ya da konuşma ayrıntısındaki `messages[].seq`.
+- `share`: soru + cevap kişisel veri desenleriyle maskelenip saklanır, aday olur. Yalnızca asistan sohbetinde;
+  koleksiyon sohbetinde yok sayılır. Paylaşılmazsa yöneticiye yalnızca sayı (`insights.satisfaction`).
+- Adaylar owner/admin; üye `forbidden`. Kabul seti doğrular (kota, tekrarlanan soru); bitmiş aday 409
+  `eval_candidate_closed`.
+- `GET /assistants/{id}/insights` → `satisfaction {up, down, reasons{}, pending_candidates}`.
 
 ### Kurum SSO'su (ADR-034, owner/admin)
 
@@ -588,6 +606,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
+| `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |

@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  acceptCandidate,
   cancelRun,
+  candidatesQueryOptions,
+  dismissCandidate,
   casesQueryOptions,
   evalKeys,
   importCases,
@@ -41,3 +44,29 @@ function useRunsMutation<TVars, TData>(assistantId: string, fn: (vars: TVars) =>
 
 export const useStartEvalRun = (assistantId: string) => useRunsMutation(assistantId, startRun)
 export const useCancelEvalRun = (assistantId: string) => useRunsMutation(assistantId, cancelRun)
+
+export const useEvalCandidates = (assistantId: string) => useQuery(candidatesQueryOptions(assistantId))
+
+/** Aday kabulü seti değiştirir: set ve aday listesi birlikte tazelenir (asistan istatistiğindeki sayı da). */
+export function useAcceptCandidate(assistantId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: acceptCandidate,
+    onSuccess: (cases) => queryClient.setQueryData(evalKeys.cases(assistantId), cases),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
+      void queryClient.invalidateQueries({ queryKey: ["assistants", assistantId, "insights"] })
+    },
+  })
+}
+
+export function useDismissCandidate(assistantId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: dismissCandidate,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
+      void queryClient.invalidateQueries({ queryKey: ["assistants", assistantId, "insights"] })
+    },
+  })
+}

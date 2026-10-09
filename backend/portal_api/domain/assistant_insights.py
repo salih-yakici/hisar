@@ -1,7 +1,8 @@
 """Asistan detayı (kurum sahibi/yöneticisi): kullanım, sağlık, kalite skoru, bağlantılar, soru konuları.
 
 İçerik yok: kullanım LiteLLM'in asistan etiketinden, sağlık koşu özetinden (ADR-031), kalite değerlendirme
-koşularından (ADR-024), soru konuları k-anonim toplulaştırmadan (ADR-033).
+koşularından (ADR-024), soru konuları k-anonim toplulaştırmadan (ADR-033), memnuniyet geri bildirim sayılarından
+(ADR-036).
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
+from portal_api.domain.feedback import Satisfaction
 from portal_api.domain.usage import DayUsage, Metrics
 
 EVAL_HISTORY = 5
@@ -54,3 +56,4 @@ class AssistantInsights:
     topics_enabled: bool = False
     topics: list[QuestionTopic] = field(default_factory=list)
     topics_computed_at: datetime | None = None
+    satisfaction: Satisfaction = field(default_factory=Satisfaction)   # 👍/👎 sayıları (ADR-036), içerik yok

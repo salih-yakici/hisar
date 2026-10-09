@@ -25,11 +25,12 @@ def person_key(salt: str, subject: str) -> str:
     return hashlib.sha256(f"{salt}:{subject}".encode()).hexdigest()
 
 
-def mask_for_storage(settings: GuardrailSettings, pack: Pack, text: str) -> str:
-    """Kurumun ayarından bağımsız: paketteki bütün desenler ve kurumun kendi kuralları MASKE kipinde."""
+def mask_for_storage(settings: GuardrailSettings, pack: Pack, text: str, limit: int = QUESTION_MAX) -> str:
+    """Kurumun ayarından bağımsız: paketteki bütün desenler ve kurumun kendi kuralları MASKE kipinde.
+    `limit`: saklanacak en çok karakter (soru konuları 1000; paylaşılan geri bildirim, ADR-036, daha uzun)."""
     strict = replace(
         settings.with_pack(pack), enabled=True,
         entities={e.slug: EntityRule(True, "MASK") for e in pack.entities},
         custom=tuple(replace(c, action="MASK") for c in settings.custom),
     )
-    return preview(strict, pack, text[:QUESTION_MAX]).text[:QUESTION_MAX]
+    return preview(strict, pack, text[:limit]).text[:limit]

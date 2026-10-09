@@ -18,6 +18,7 @@ from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
+from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
@@ -454,6 +455,25 @@ class SsoRepository(Protocol):
     async def delete(self) -> None: ...
 
 
+class FeedbackRepository(Protocol):
+    """Sohbet geri bildirimi (ADR-036): sahibinin kaydı; yöneticiye yalnızca sayı ve paylaşılmış (maskeli) aday."""
+
+    async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
+                     question: str | None, answer: str | None, sources: list[dict]) -> None: ...
+
+    async def delete(self, user_id: UUID, conversation_id: UUID, seq: int) -> bool: ...
+
+    async def for_conversation(self, user_id: UUID, conversation_id: UUID) -> dict[int, Feedback]: ...
+
+    async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction: ...
+
+    async def candidates(self, assistant_id: UUID, limit: int) -> list[Candidate]: ...
+
+    async def candidate(self, candidate_id: UUID, *, lock: bool = False) -> tuple[UUID | None, Candidate] | None: ...
+
+    async def set_candidate_status(self, candidate_id: UUID, status: str) -> None: ...
+
+
 class TxtResolver(Protocol):
     async def txt(self, name: str) -> list[str]:
         """TXT değerleri; çözülemezse boş liste."""
@@ -518,6 +538,7 @@ class TenantUnitOfWork(Protocol):
     limits: LimitsService
     questions: QuestionInsightRepository
     sso: SsoRepository
+    feedback: FeedbackRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

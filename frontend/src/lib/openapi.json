@@ -538,6 +538,9 @@
             "title": "Retention Days",
             "type": "integer"
           },
+          "satisfaction": {
+            "$ref": "#/components/schemas/SatisfactionOut"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -590,7 +593,8 @@
           "retention_days",
           "topics_enabled",
           "topics",
-          "topics_computed_at"
+          "topics_computed_at",
+          "satisfaction"
         ],
         "title": "AssistantInsightsOut",
         "type": "object"
@@ -837,6 +841,17 @@
             "default": 0,
             "title": "Duration Ms",
             "type": "integer"
+          },
+          "message_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Seq"
           },
           "not_found": {
             "anyOf": [
@@ -1199,9 +1214,23 @@
             ],
             "title": "Created At"
           },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
           },
           "sources": {
             "items": {
@@ -1212,6 +1241,7 @@
           }
         },
         "required": [
+          "seq",
           "role",
           "content",
           "sources",
@@ -1764,6 +1794,80 @@
         "title": "EmbedSourceOut",
         "type": "object"
       },
+      "EvalCandidateOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "rating",
+          "reason",
+          "note",
+          "question",
+          "answer",
+          "sources",
+          "created_at"
+        ],
+        "title": "EvalCandidateOut",
+        "type": "object"
+      },
       "EvalCaseIO": {
         "properties": {
           "expected": {
@@ -2232,6 +2336,100 @@
           }
         },
         "title": "FeaturesOut",
+        "type": "object"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "enum": [
+              1,
+              -1
+            ],
+            "title": "Rating",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wrong",
+                  "incomplete",
+                  "bad_source",
+                  "irrelevant",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "share": {
+            "default": false,
+            "title": "Share",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "FeedbackIn",
+        "type": "object"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rating",
+          "reason",
+          "note",
+          "shared"
+        ],
+        "title": "FeedbackOut",
         "type": "object"
       },
       "GuardBlocksOut": {
@@ -3302,6 +3500,37 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "SatisfactionOut": {
+        "properties": {
+          "down": {
+            "title": "Down",
+            "type": "integer"
+          },
+          "pending_candidates": {
+            "title": "Pending Candidates",
+            "type": "integer"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Reasons",
+            "type": "object"
+          },
+          "up": {
+            "title": "Up",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "up",
+          "down",
+          "reasons",
+          "pending_candidates"
+        ],
+        "title": "SatisfactionOut",
+        "type": "object"
       },
       "SearchChunkOut": {
         "properties": {
@@ -4797,6 +5026,159 @@
         "summary": "Save Settings"
       }
     },
+    "/assistants/{assistant_id}/eval/candidates": {
+      "get": {
+        "description": "Owner/admin: kullanıcıların açıkça paylaştığı, maskeli soru + cevaplar; önce beğenilmeyenler.",
+        "operationId": "candidates_assistants__assistant_id__eval_candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvalCandidateOut"
+                  },
+                  "title": "Response Candidates Assistants  Assistant Id  Eval Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Candidates"
+      }
+    },
+    "/assistants/{assistant_id}/eval/candidates/{candidate_id}/accept": {
+      "post": {
+        "description": "Adayı yöneticinin düzelttiği soru / beklenen cevapla sete ekler; güncel seti döner.",
+        "operationId": "accept_candidate_assistants__assistant_id__eval_candidates__candidate_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalCaseIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvalCaseIO"
+                  },
+                  "title": "Response Accept Candidate Assistants  Assistant Id  Eval Candidates  Candidate Id  Accept Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Candidate"
+      }
+    },
+    "/assistants/{assistant_id}/eval/candidates/{candidate_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_candidate_assistants__assistant_id__eval_candidates__candidate_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Candidate"
+      }
+    },
     "/assistants/{assistant_id}/eval/cases": {
       "get": {
         "operationId": "cases_assistants__assistant_id__eval_cases_get",
@@ -5206,7 +5588,7 @@
     },
     "/assistants/{assistant_id}/insights": {
       "get": {
-        "description": "Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033).",
+        "description": "Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),\nmemnuniyet sayıları (ADR-036).",
         "operationId": "insights_assistants__assistant_id__insights_get",
         "parameters": [
           {
@@ -6096,6 +6478,107 @@
           }
         },
         "summary": "Get Conversation"
+      }
+    },
+    "/conversations/{conversation_id}/messages/{seq}/feedback": {
+      "delete": {
+        "description": "Geri bildirimi (ve paylaşılan içeriği) geri çek.",
+        "operationId": "withdraw_feedback_conversations__conversation_id__messages__seq__feedback_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "title": "Seq",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Feedback"
+      },
+      "put": {
+        "description": "Kendi konuşmandaki asistan cevabına 👍/👎 (ADR-036). `share`: soru + cevap maskeli olarak kurum\nyöneticisiyle paylaşılır ve değerlendirme adayı olur; paylaşılmazsa yöneticiye yalnızca sayı gider.",
+        "operationId": "give_feedback_conversations__conversation_id__messages__seq__feedback_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "title": "Seq",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Feedback"
       }
     },
     "/documents/{document_id}": {

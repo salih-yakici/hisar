@@ -1,7 +1,7 @@
-"""Asistan detayı (kurum sahibi/yöneticisi): kullanım, sağlık, kalite skoru, bağlantılar, soru konuları."""
+"""Asistan detayı (kurum sahibi/yöneticisi): kullanım, sağlık, kalite skoru, bağlantılar, soru konuları, memnuniyet."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -31,6 +31,9 @@ class AssistantInsightsService:
                     if r.status == RunStatus.DONE and r.draft is None][:EVAL_HISTORY]
             enabled = await uow.questions.enabled()
             topics = await uow.questions.topics(assistant.slug) if enabled else ([], None)
+            satisfaction = await uow.feedback.satisfaction(
+                assistant.id, datetime.combine(start, time.min, UTC),
+                datetime.combine(end + timedelta(days=1), time.min, UTC))
         days = price_days(await self._usage.tag_days(assistant_tag(actor.tenant_id, assistant.slug), start, end),
                           billing.price_factor)
         filled = fill_days(days, start, end)
@@ -41,4 +44,4 @@ class AssistantInsightsService:
             report.recent_errors,
             [EvalScore(r.id, r.finished_at, r.total, r.passed, r.partial, r.failed) for r in runs],
             enabled, [QuestionTopic(t["label"], t["questions"], t["people"], t["not_found"]) for t in topics[0]],
-            topics[1])
+            topics[1], satisfaction)

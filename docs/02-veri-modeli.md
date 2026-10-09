@@ -365,6 +365,19 @@ CREATE TABLE conversation_messages (
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
 
+## Sohbet geri bildirimi (ADR-036, göç 0026)
+
+```sql
+CREATE TABLE message_feedback (                 -- RLS + FORCE; hisar_ro okuyamaz; içerik loglanmaz
+  tenant_id, id, conversation_id + seq (FK → conversation_messages, CASCADE), user_id (FK users, CASCADE),
+  assistant_id | collection_id (biri; FK CASCADE), rating (+1 / -1), reason (yalnızca -1:
+  wrong | incomplete | bad_source | irrelevant | other), note (≤ 500, maskeli),
+  shared bool, shared_question (≤ 2000) / shared_answer (≤ 4000) / shared_sources   -- YALNIZCA shared ise, maskeli
+  candidate_status none | pending | accepted | dismissed, created_at, updated_at,
+  UNIQUE (tenant_id, conversation_id, seq, user_id)
+);  -- CHECK: paylaşılmayan satırda içerik yok; ileti / konuşma silinince geri bildirim de silinir
+```
+
 ## Soru konuları (ADR-033, göç 0024)
 
 ```sql
@@ -534,6 +547,7 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar. Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |

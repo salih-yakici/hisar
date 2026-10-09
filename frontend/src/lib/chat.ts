@@ -34,6 +34,8 @@ export interface ChatReply {
   not_found?: ChatNotFound | null
   /** Portal konuşma geçmişine yazıldıysa (ADR-032) */
   conversation_id?: string | null
+  /** Kaydedilen cevabın konuşmadaki sırası: geri bildirim bununla verilir (ADR-036) */
+  message_seq?: number | null
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

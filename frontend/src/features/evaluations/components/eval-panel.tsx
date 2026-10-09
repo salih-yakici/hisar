@@ -12,9 +12,17 @@ import { errorMessage, messageForCode } from "@/lib/errors"
 import { formatDateTime, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { isActive } from "../api"
-import { useCancelEvalRun, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
+import {
+  useCancelEvalRun,
+  useEvalCandidates,
+  useEvalCases,
+  useEvalRun,
+  useEvalRuns,
+  useStartEvalRun,
+} from "../hooks/use-evaluations"
 import { changes, previousDone, score } from "../report"
 import type { EvalDraft, EvalRun } from "../types"
+import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
 import { RunResults } from "./run-results"
 
@@ -30,12 +38,22 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
  * Asistan değerlendirmesi (ADR-024): kurumun kendi soru seti (altın cevaplar), arka planda koşu, rapor ve
  * önceki koşuyla karşılaştırma. `draft` verilirse kaydedilmemiş form ayarlarıyla koşar. Sonuç kaydı engellemez.
  */
-export function EvalPanel({ assistantId, draft }: { assistantId: string; draft: EvalDraft | null }) {
+export function EvalPanel({
+  assistantId,
+  draft,
+  initialTab,
+}: {
+  assistantId: string
+  draft: EvalDraft | null
+  /** Açılışta seçili sekme (ör. "adaylar" — istatistikten gelince) */
+  initialTab?: string
+}) {
   const { t } = useTranslation()
   const cases = useEvalCases(assistantId)
   const runs = useEvalRuns(assistantId)
+  const candidates = useEvalCandidates(assistantId)
   const [selected, setSelected] = useState<string | null>(null)
-  const [tab, setTab] = useState<string | null>(null)
+  const [tab, setTab] = useState<string | null>(initialTab ?? null)
   if (cases.isPending || runs.isPending) return <LoadingSkeleton rows={3} />
   if (cases.isError) return <ErrorState error={cases.error} onRetry={() => cases.refetch()} />
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
@@ -73,12 +91,18 @@ export function EvalPanel({ assistantId, draft }: { assistantId: string; draft: 
           <TabsTrigger value="gecmis" disabled={!runs.data.length}>
             {t("Geçmiş")}
           </TabsTrigger>
+          <TabsTrigger value="adaylar">
+            {candidates.data?.length ? t("Adaylar ({{count}})", { count: candidates.data.length }) : t("Adaylar")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="sonuclar">
           {current && <RunReport assistantId={assistantId} run={current} runs={runs.data} />}
         </TabsContent>
         <TabsContent value="set">
           <CaseEditor key={cases.dataUpdatedAt} assistantId={assistantId} cases={cases.data} />
+        </TabsContent>
+        <TabsContent value="adaylar">
+          <CandidateList assistantId={assistantId} />
         </TabsContent>
         <TabsContent value="gecmis">
           <RunHistory

@@ -58,6 +58,7 @@ class ChatAnswer:
     duration_ms: int = 0              # portal-api'nin ölçtüğü uçtan uca süre (playground)
     not_found: NotFound | None = None
     conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
+    message_seq: int | None = None        # kayıtlı cevabın konuşmadaki sırası: geri bildirim bununla (ADR-036)
 
 
 @dataclass(frozen=True)

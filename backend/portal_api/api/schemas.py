@@ -222,6 +222,7 @@ class ChatOut(BaseModel):
     duration_ms: int = 0
     not_found: ChatNotFoundOut | None = None
     conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
+    message_seq: int | None = None        # kayıtlı cevabın sırası; geri bildirim ucu bununla (ADR-036)
 
 
 class DocumentOut(BaseModel):
@@ -352,10 +353,12 @@ class ConversationOut(BaseModel):
 
 
 class ConversationMessageOut(BaseModel):
+    seq: int
     role: str
     content: str
     sources: list[ChatSourceOut]
     created_at: datetime | None
+    feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
 
 
 class ConversationDetailOut(BaseModel):
@@ -872,6 +875,44 @@ class AssistantInsightsOut(BaseModel):
     topics_enabled: bool
     topics: list[QuestionTopicOut]
     topics_computed_at: datetime | None
+    satisfaction: "SatisfactionOut"
+
+
+# --- Kendini iyileştiren döngü (ADR-036) ----------------------------------------------------------------
+
+FeedbackReason = Literal["wrong", "incomplete", "bad_source", "irrelevant", "other"]
+
+
+class FeedbackIn(BaseModel):
+    rating: Literal[1, -1]
+    reason: FeedbackReason | None = None
+    note: str | None = Field(default=None, max_length=500)
+    share: bool = False               # soru + cevap maskeli olarak yöneticiyle paylaşılsın (değerlendirme adayı)
+
+
+class FeedbackOut(BaseModel):
+    rating: int
+    reason: str | None
+    note: str | None
+    shared: bool
+
+
+class SatisfactionOut(BaseModel):
+    up: int
+    down: int
+    reasons: dict[str, int]           # yalnızca olumsuz geri bildirim nedenleri, sayı
+    pending_candidates: int           # paylaşılmış, yöneticinin bakmadığı geri bildirim
+
+
+class EvalCandidateOut(BaseModel):
+    id: UUID
+    rating: int
+    reason: str | None
+    note: str | None
+    question: str                     # kişisel veri desenleriyle maskeli
+    answer: str                       # asistanın verdiği cevap, maskeli
+    sources: list[ChatSourceOut]
+    created_at: datetime | None
 
 
 # --- Kurum SSO'su (ADR-034) ------------------------------------------------------------------------------
@@ -951,3 +992,7 @@ class OpsSsoDetailOut(BaseModel):
 
 class OpsSsoNoteIn(BaseModel):
     note: str | None = Field(default=None, max_length=300)
+
+
+AssistantInsightsOut.model_rebuild()
+ConversationMessageOut.model_rebuild()

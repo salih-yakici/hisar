@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { QualityScores } from "@/features/assistants/components/quality-scores"
 import { QuestionTopics } from "@/features/assistants/components/question-topics"
+import { MissingKnowledge, Satisfaction } from "@/features/assistants/components/satisfaction"
 import { useAssistantInsights } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { QuestionInsightsToggle } from "@/features/tenant/components/question-insights-toggle"
@@ -26,7 +27,8 @@ import { formatCompact, numberFormat } from "@/lib/format"
 export const Route = createFileRoute("/_app/asistanlar/$assistantId_/istatistik")({ component: InsightsPage })
 
 /**
- * Asistan istatistiği (kurum sahibi / yöneticisi): kullanım, kalite skoru, sağlık ve en çok sorulan konular.
+ * Asistan istatistiği (kurum sahibi / yöneticisi): kullanım, kalite skoru, memnuniyet, eksik bilgi, sağlık ve en çok
+ * sorulan konular.
  * Üye görmez; çalışanların tek tek soruları hiçbir yerde gösterilmez (ADR-033).
  */
 function InsightsPage() {
@@ -94,6 +96,26 @@ function InsightsPage() {
               <Link to="/asistanlar/$assistantId" params={{ assistantId }} search={{ adim: "dene" }}>
                 {t("Değerlendir")}
               </Link>
+            </Button>
+          }
+        />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Satisfaction
+          insights={d}
+          candidates={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/asistanlar/$assistantId" params={{ assistantId }} search={{ adim: "dene", sekme: "adaylar" }}>
+                {t("Adaylara bak")}
+              </Link>
+            </Button>
+          }
+        />
+        <MissingKnowledge
+          insights={d}
+          upload={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/koleksiyonlar">{t("Doküman yükle")}</Link>
             </Button>
           }
         />

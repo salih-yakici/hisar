@@ -73,6 +73,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
+  eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
   // kurum SSO'su (ADR-034)
   sso_public_domain: k("Herkese açık e-posta alanı (gmail.com vb.) kullanılamaz. Kurumunun kendi alan adını gir."),
   sso_url_not_public: k(

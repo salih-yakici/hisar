@@ -194,6 +194,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/eval/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidates
+         * @description Owner/admin: kullanıcıların açıkça paylaştığı, maskeli soru + cevaplar; önce beğenilmeyenler.
+         */
+        get: operations["candidates_assistants__assistant_id__eval_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/candidates/{candidate_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Candidate
+         * @description Adayı yöneticinin düzelttiği soru / beklenen cevapla sete ekler; güncel seti döner.
+         */
+        post: operations["accept_candidate_assistants__assistant_id__eval_candidates__candidate_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/candidates/{candidate_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Candidate */
+        post: operations["dismiss_candidate_assistants__assistant_id__eval_candidates__candidate_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/eval/cases": {
         parameters: {
             query?: never;
@@ -313,7 +370,8 @@ export interface paths {
         };
         /**
          * Insights
-         * @description Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033).
+         * @description Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),
+         *     memnuniyet sayıları (ADR-036).
          */
         get: operations["insights_assistants__assistant_id__insights_get"];
         put?: never;
@@ -591,6 +649,31 @@ export interface paths {
         post?: never;
         /** Delete Conversation */
         delete: operations["delete_conversation_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversation_id}/messages/{seq}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Feedback
+         * @description Kendi konuşmandaki asistan cevabına 👍/👎 (ADR-036). `share`: soru + cevap maskeli olarak kurum
+         *     yöneticisiyle paylaşılır ve değerlendirme adayı olur; paylaşılmazsa yöneticiye yalnızca sayı gider.
+         */
+        put: operations["give_feedback_conversations__conversation_id__messages__seq__feedback_put"];
+        post?: never;
+        /**
+         * Withdraw Feedback
+         * @description Geri bildirimi (ve paylaşılan içeriği) geri çek.
+         */
+        delete: operations["withdraw_feedback_conversations__conversation_id__messages__seq__feedback_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1319,6 +1402,7 @@ export interface components {
             recent_errors: components["schemas"]["RecentErrorOut"][];
             /** Retention Days */
             retention_days: number;
+            satisfaction: components["schemas"]["SatisfactionOut"];
             /** Slug */
             slug: string;
             /**
@@ -1418,6 +1502,8 @@ export interface components {
              * @default 0
              */
             duration_ms: number;
+            /** Message Seq */
+            message_seq?: number | null;
             not_found?: components["schemas"]["ChatNotFoundOut"] | null;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
@@ -1536,8 +1622,11 @@ export interface components {
             content: string;
             /** Created At */
             created_at: string | null;
+            feedback?: components["schemas"]["FeedbackOut"] | null;
             /** Role */
             role: string;
+            /** Seq */
+            seq: number;
             /** Sources */
             sources: components["schemas"]["ChatSourceOut"][];
         };
@@ -1759,6 +1848,28 @@ export interface components {
             /** Page From */
             page_from: number | null;
         };
+        /** EvalCandidateOut */
+        EvalCandidateOut: {
+            /** Answer */
+            answer: string;
+            /** Created At */
+            created_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Question */
+            question: string;
+            /** Rating */
+            rating: number;
+            /** Reason */
+            reason: string | null;
+            /** Sources */
+            sources: components["schemas"]["ChatSourceOut"][];
+        };
         /** EvalCaseIO */
         EvalCaseIO: {
             /**
@@ -1913,6 +2024,34 @@ export interface components {
              * @default true
              */
             chat_streaming: boolean;
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Rating
+             * @enum {integer}
+             */
+            rating: 1 | -1;
+            /** Reason */
+            reason?: ("wrong" | "incomplete" | "bad_source" | "irrelevant" | "other") | null;
+            /**
+             * Share
+             * @default false
+             */
+            share: boolean;
+        };
+        /** FeedbackOut */
+        FeedbackOut: {
+            /** Note */
+            note: string | null;
+            /** Rating */
+            rating: number;
+            /** Reason */
+            reason: string | null;
+            /** Shared */
+            shared: boolean;
         };
         /** GuardBlocksOut */
         GuardBlocksOut: {
@@ -2306,6 +2445,19 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "admin" | "member";
+        /** SatisfactionOut */
+        SatisfactionOut: {
+            /** Down */
+            down: number;
+            /** Pending Candidates */
+            pending_candidates: number;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Up */
+            up: number;
+        };
         /** SearchChunkOut */
         SearchChunkOut: {
             /** Content */
@@ -3075,6 +3227,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EmbedSettingsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidates_assistants__assistant_id__eval_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_candidate_assistants__assistant_id__eval_candidates__candidate_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalCaseIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_candidate_assistants__assistant_id__eval_candidates__candidate_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3948,6 +4197,72 @@ export interface operations {
             header?: never;
             path: {
                 conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_feedback_conversations__conversation_id__messages__seq__feedback_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_feedback_conversations__conversation_id__messages__seq__feedback_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                seq: number;
             };
             cookie?: never;
         };

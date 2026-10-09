@@ -112,5 +112,6 @@
   "Sağlayıcının meta veri adresi okunamadı. Adresi ve sağlayıcının dışarıdan erişime açık olduğunu kontrol et.": "The provider's metadata URL couldn't be read. Check the URL and that the provider is reachable from outside.",
   "Onay bekleyen SSO isteği yok. Listeyi yenile.": "No SSO request is awaiting approval. Refresh the list.",
   "Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele.": "The organization changed the request during review. Refresh the list and review again.",
-  "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene.": "A record conflicted in the identity service. Check the organization in Keycloak and try again."
+  "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene.": "A record conflicted in the identity service. Check the organization in Keycloak and try again.",
+  "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list."
 }

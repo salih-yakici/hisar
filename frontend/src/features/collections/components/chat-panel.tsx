@@ -64,6 +64,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           initialTurns={chat.initialTurns}
           onNewChat={chat.startNew}
           notice={notice}
+          feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
           send={(messages, onProgress) => chat.send(messages[messages.length - 1].content, onProgress)}
           intro={t(
             "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."

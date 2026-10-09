@@ -1,6 +1,8 @@
 import type { components } from "@/lib/api-types.gen"
 
 export type EvalCase = components["schemas"]["EvalCaseIO"]
+/** Kullanıcının paylaştığı geri bildirim (ADR-036): maskeli soru + asistanın cevabı */
+export type EvalCandidate = components["schemas"]["EvalCandidateOut"]
 export type EvalRun = components["schemas"]["EvalRunOut"]
 export type EvalRunDetail = components["schemas"]["EvalRunDetailOut"]
 export type EvalResult = components["schemas"]["EvalResultOut"]

@@ -150,6 +150,11 @@ puanlama (evals/assistants/README.md). Katalog yükleyici `verified: true`'yu �
 (`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.
 
+**Kendini iyileştiren döngü (ADR-036).** Kullanıcı sohbette cevaba 👍/👎 verir; açıkça paylaşırsa soru + cevap
+maskelenip yöneticinin "Adaylar" listesine düşer. Yönetici doğru cevabı yazıp sete ekler; sonraki değerlendirme
+düzelmeyi ölçer. "Bulamadım" oranı, "eksik" nedenli 👎 ve bulunamayan konular asistan istatistiğinde "Eksik bilgi"
+olarak kuruma doküman eksiğini gösterir.
+
 **Müşterinin kendi seti (ADR-024).** Kurum, asistanına kendi soru ve beklenen cevaplarını (altın set) ekler
 (portalda satır satır ya da Excel/CSV), asistan formunun son adımında "Değerlendir" ile koşar. Puan: yargıç
 modeli (`judge` takma adı) beklenen cevapla karşılaştırır + kesin kontroller (olmazsa olmaz ifadeler, beklenen

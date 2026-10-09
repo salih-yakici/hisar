@@ -312,6 +312,11 @@ function AssistantPlayground({
           initialTurns={trying ? [] : conversation.initialTurns}
           onNewChat={conversation.startNew}
           notice={trying ? undefined : chatNotice}
+          feedback={
+            trying
+              ? undefined
+              : { canShare: true, give: conversation.giveFeedback, withdraw: conversation.withdrawFeedback }
+          }
           label={t("Asistanı dene")}
           send={send}
           showMeta

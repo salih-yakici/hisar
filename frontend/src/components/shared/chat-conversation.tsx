@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type Keyb
 import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { AnswerFeedback } from "@/components/shared/answer-feedback"
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -15,13 +16,20 @@ import {
   type ChatSourceRef,
   type ChatStepRef,
 } from "@/lib/chat"
-import type { ChatTurn } from "@/lib/conversations"
+import type { ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/conversations"
 import { translate } from "@/lib/i18n"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 
 type Turn = ChatTurn
+
+/** Kayıtlı konuşmada cevaba geri bildirim (ADR-036); taslak denemede verilmez. */
+export interface ChatFeedback {
+  canShare: boolean
+  give: (seq: number, input: FeedbackInput) => Promise<MessageFeedback>
+  withdraw: (seq: number) => Promise<void>
+}
 
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
@@ -38,6 +46,7 @@ export function ChatConversation({
   initialTurns = [],
   onNewChat,
   notice,
+  feedback,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner */
   send: (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) => Promise<ChatReply>
@@ -53,6 +62,8 @@ export function ChatConversation({
   onNewChat?: () => void
   /** Sohbet altındaki bilgi notu (ör. kurum soru konularını açtıysa çalışana aydınlatma, ADR-033) */
   notice?: string
+  /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
+  feedback?: ChatFeedback
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -141,8 +152,16 @@ export function ChatConversation({
                 <p className="text-sm break-words whitespace-pre-line">{turn.content}</p>
               </li>
             ) : (
-              <li key={i}>
+              <li key={i} className="flex flex-col gap-1.5">
                 <AssistantAnswer result={turn.result} showMeta={showMeta} />
+                {feedback && turn.result.message_seq != null && (
+                  <AnswerFeedback
+                    initial={turn.feedback}
+                    canShare={feedback.canShare}
+                    onGive={(input) => feedback.give(turn.result.message_seq as number, input)}
+                    onWithdraw={() => feedback.withdraw(turn.result.message_seq as number)}
+                  />
+                )}
               </li>
             )
           )}

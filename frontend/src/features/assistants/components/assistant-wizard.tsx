@@ -103,6 +103,8 @@ type WizardProps = {
   guard?: ReactNode
   /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
+  /** Son adım değerlendirme sekmesiyle açılsın (istatistikten "Adaylara bak") */
+  openEvaluation?: boolean
 }
 
 export function AssistantWizard(props: WizardProps) {
@@ -120,6 +122,7 @@ function WizardBody({
   canManage,
   guard,
   evaluation,
+  openEvaluation,
   templates,
 }: WizardProps & { templates: Template[] }) {
   const editing = !!assistant
@@ -274,6 +277,7 @@ function WizardBody({
               dirty={isDirty}
               canManage={canManage}
               evaluation={evaluation}
+              openEvaluation={openEvaluation}
             />
           )}
           {form.formState.errors.root && (
@@ -668,12 +672,14 @@ function StepTry({
   dirty,
   canManage,
   evaluation,
+  openEvaluation,
 }: {
   assistant?: Assistant
   values: WizardValues
   dirty: boolean
   canManage: boolean
   evaluation?: (draft: AssistantDraft | null) => ReactNode
+  openEvaluation?: boolean
 }) {
   const preview = usePreviewChat()
   const { t } = useTranslation()
@@ -700,7 +706,7 @@ function StepTry({
         }
       />
       {assistant && canManage && evaluation ? (
-        <Tabs defaultValue="dene" className="gap-4">
+        <Tabs defaultValue={openEvaluation ? "degerlendir" : "dene"} className="gap-4">
           <TabsList>
             <TabsTrigger value="dene">{t("Sohbetle dene")}</TabsTrigger>
             <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>

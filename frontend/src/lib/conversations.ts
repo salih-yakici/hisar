@@ -12,10 +12,15 @@ import { streamChat } from "@/lib/chat-stream"
 
 export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
+export type MessageFeedback = components["schemas"]["FeedbackOut"]
+export type FeedbackInput = components["schemas"]["FeedbackIn"]
 export type ConversationTarget = { kind: "assistant" | "collection"; id: string }
 
-/** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). */
-export type ChatTurn = { role: "user"; content: string } | { role: "assistant"; content: string; result: ChatReply }
+/** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). Kayıtlı cevapta sıra ve kullanıcının kendi
+ * geri bildirimi de gelir (ADR-036). */
+export type ChatTurn =
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string; result: ChatReply; feedback?: MessageFeedback | null }
 
 const targetQuery = (t: ConversationTarget) =>
   t.kind === "assistant" ? `assistant_id=${encodeURIComponent(t.id)}` : `collection_id=${encodeURIComponent(t.id)}`
@@ -66,7 +71,8 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
       : {
           role: "assistant",
           content: m.content,
-          result: { answer: m.content, sources: m.sources as ChatSourceRef[], steps: [] },
+          result: { answer: m.content, sources: m.sources as ChatSourceRef[], steps: [], message_seq: m.seq },
+          feedback: m.feedback ?? null,
         }
   )
 }
@@ -110,6 +116,20 @@ export function useConversationChat(target: ConversationTarget) {
   const forget = (id: string | null) => {
     if (id === null || activeRef.current === id) startNew()
   }
+  /** Açık konuşmadaki bir cevaba geri bildirim (ADR-036); konuşma yoksa (henüz gönderilmemiş) hata. */
+  const feedbackPath = (seq: number) => {
+    if (!activeRef.current) throw new Error("conversation not saved")
+    return `/conversations/${encodeURIComponent(activeRef.current)}/messages/${seq}/feedback`
+  }
+  const giveFeedback = async (seq: number, input: FeedbackInput) => {
+    const saved = await api.put<MessageFeedback>(feedbackPath(seq), input)
+    if (activeRef.current) void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(activeRef.current) })
+    return saved
+  }
+  const withdrawFeedback = async (seq: number) => {
+    await api.delete<void>(feedbackPath(seq))
+    if (activeRef.current) void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(activeRef.current) })
+  }
 
   return {
     list,
@@ -122,6 +142,8 @@ export function useConversationChat(target: ConversationTarget) {
     startNew,
     send,
     forget,
+    giveFeedback,
+    withdrawFeedback,
   }
 }
 

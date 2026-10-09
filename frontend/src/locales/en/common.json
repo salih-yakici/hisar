@@ -81,5 +81,19 @@
   "Tüm sohbet geçmişimi sil": "Delete all my chat history",
   "Tüm sohbet geçmişin silinsin mi?": "Delete all your chat history?",
   "Bütün asistan ve koleksiyon sohbetlerin kalıcı olarak silinir. Geri alınamaz.": "All your assistant and collection chats are permanently deleted. This can't be undone.",
-  "Hepsini sil": "Delete all"
+  "Hepsini sil": "Delete all",
+  "Teşekkürler; yöneticiyle paylaşıldı.": "Thanks; shared with your admin.",
+  "Teşekkürler.": "Thanks.",
+  "Bu cevap işine yaradı mı?": "Was this answer helpful?",
+  "Beğendim": "Helpful",
+  "Beğenmedim": "Not helpful",
+  "Neyi beğenmedin?": "What was wrong?",
+  "Yanlış bilgi": "Incorrect information",
+  "Eksik; dokümanlarda olmalıydı": "Incomplete; it should be in the documents",
+  "Kaynak yanlış ya da ilgisiz": "Wrong or irrelevant source",
+  "Soruma cevap değil": "Doesn't answer my question",
+  "Not (isteğe bağlı)": "Note (optional)",
+  "ör. doğru cevap 20 gün olmalıydı": "e.g. the correct answer should be 20 days",
+  "Soruyu ve cevabı kurum yöneticisiyle paylaş": "Share the question and answer with your organization admin",
+  "Asistanı iyileştirmek için kullanılır; kişisel veriler gizlenir. Paylaşmazsan yöneticiye yalnızca sayı gider.": "Used to improve the assistant; personal data is hidden. If you don't share, your admin only sees counts."
 }

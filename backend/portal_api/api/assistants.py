@@ -23,6 +23,7 @@ from portal_api.api.schemas import (
     GuardBlocksOut,
     QuestionTopicOut,
     RecentErrorOut,
+    SatisfactionOut,
     SkillOut,
     TemplateOut,
     UsageDayOut,
@@ -176,7 +177,8 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
 async def insights(assistant_id: UUID, start: date | None = None, end: date | None = None,
                    principal: Principal = Depends(current_principal),
                    svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
-    """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033)."""
+    """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),
+    memnuniyet sayıları (ADR-036)."""
     r = await svc.insights(principal, assistant_id, start, end, date.today())
     return AssistantInsightsOut(
         assistant_id=r.assistant_id, slug=r.slug, name=r.name, start=r.start, end=r.end, totals=metrics_out(r.totals),
@@ -189,4 +191,6 @@ async def insights(assistant_id: UUID, start: date | None = None, end: date | No
         retention_days=get_portal_settings().assistant_run_retention_days, topics_enabled=r.topics_enabled,
         topics=[QuestionTopicOut(**t.__dict__) for t in r.topics],
         topics_computed_at=r.topics_computed_at,
+        satisfaction=SatisfactionOut(up=r.satisfaction.up, down=r.satisfaction.down, reasons=r.satisfaction.reasons,
+                                     pending_candidates=r.satisfaction.pending_candidates),
     )

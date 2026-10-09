@@ -71,7 +71,8 @@ class ConversationService:
             answer = await self._chat.ask_assistant(actor, target.id, messages)
         else:
             answer = await self._chat.ask(actor, target.id, messages)
-        return replace(answer, conversation_id=await self._save(actor, target, conversation_id, question, answer))
+        saved, seq = await self._save(actor, target, conversation_id, question, answer)
+        return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
                      message: str) -> AsyncIterator[ChatEvent]:
@@ -85,8 +86,8 @@ class ConversationService:
         async def relay() -> AsyncIterator[ChatEvent]:
             async for event in events:
                 if isinstance(event, ChatAnswer):
-                    saved = await self._save(actor, target, conversation_id, question, event)
-                    event = replace(event, conversation_id=saved)
+                    saved, seq = await self._save(actor, target, conversation_id, question, event)
+                    event = replace(event, conversation_id=saved, message_seq=seq)
                 yield event
         return relay()
 
@@ -105,7 +106,8 @@ class ConversationService:
             return question, await uow.conversations.messages(conversation.id, last=limit)
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
-                    answer: ChatAnswer) -> UUID:
+                    answer: ChatAnswer) -> tuple[UUID, int]:
+        """(konuşma, kaydedilen cevabın sırası)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
         turn = [StoredMessage(0, "user", question), StoredMessage(0, "assistant", answer.answer or "—", sources)]
@@ -119,7 +121,7 @@ class ConversationService:
                     conversation = await uow.conversations.create(user_id, target, title_of(question))
             await uow.conversations.append(conversation, turn)
             await self._capture_question(uow, actor, target, question, answer)
-            return conversation.id
+            return conversation.id, conversation.message_count + 1
 
     async def _capture_question(self, uow, actor: Principal, target: Target, question: str,
                                 answer: ChatAnswer) -> None:

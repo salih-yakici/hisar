@@ -12,11 +12,15 @@ from portal_api.api.schemas import (
     ConversationMessageOut,
     ConversationOut,
     ConversationsDeletedOut,
+    FeedbackIn,
+    FeedbackOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_conversation_service
+from portal_api.dependencies import get_conversation_service, get_feedback_service
 from portal_api.domain.conversation import Conversation, Target
+from portal_api.domain.feedback import Feedback
 from portal_api.services.conversation_service import ConversationService
+from portal_api.services.feedback_service import FeedbackService
 
 router = APIRouter(prefix="/conversations")
 
@@ -37,13 +41,39 @@ async def list_conversations(assistant_id: UUID | None = None, collection_id: UU
     return [_out(c) for c in await svc.list(principal, target)]
 
 
+def _feedback_out(f: Feedback | None) -> FeedbackOut | None:
+    return FeedbackOut(rating=f.rating, reason=f.reason, note=f.note, shared=f.shared) if f else None
+
+
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
 async def get_conversation(conversation_id: UUID, principal: Principal = Depends(current_principal),
-                           svc: ConversationService = Depends(get_conversation_service)):
+                           svc: ConversationService = Depends(get_conversation_service),
+                           feedback: FeedbackService = Depends(get_feedback_service)):
     conversation, messages = await svc.get(principal, conversation_id)
+    given = await feedback.for_conversation(principal, conversation.id)
     return ConversationDetailOut(conversation=_out(conversation), messages=[
-        ConversationMessageOut(role=m.role, content=m.content, created_at=m.created_at,
-                               sources=[ChatSourceOut(**s) for s in m.sources]) for m in messages])
+        ConversationMessageOut(seq=m.seq, role=m.role, content=m.content, created_at=m.created_at,
+                               sources=[ChatSourceOut(**s) for s in m.sources],
+                               feedback=_feedback_out(given.get(m.seq)))
+        for m in messages])
+
+
+@router.put("/{conversation_id}/messages/{seq}/feedback", response_model=FeedbackOut)
+async def give_feedback(conversation_id: UUID, seq: int, body: FeedbackIn,
+                        principal: Principal = Depends(current_principal),
+                        svc: FeedbackService = Depends(get_feedback_service)):
+    """Kendi konuşmandaki asistan cevabına 👍/👎 (ADR-036). `share`: soru + cevap maskeli olarak kurum
+    yöneticisiyle paylaşılır ve değerlendirme adayı olur; paylaşılmazsa yöneticiye yalnızca sayı gider."""
+    return _feedback_out(await svc.give(principal, conversation_id, seq, body.rating, body.reason, body.note,
+                                        body.share))
+
+
+@router.delete("/{conversation_id}/messages/{seq}/feedback", status_code=204)
+async def withdraw_feedback(conversation_id: UUID, seq: int, principal: Principal = Depends(current_principal),
+                            svc: FeedbackService = Depends(get_feedback_service)):
+    """Geri bildirimi (ve paylaşılan içeriği) geri çek."""
+    await svc.withdraw(principal, conversation_id, seq)
+    return Response(status_code=204)
 
 
 @router.delete("/{conversation_id}", status_code=204)

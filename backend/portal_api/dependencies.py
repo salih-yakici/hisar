@@ -67,6 +67,7 @@ from portal_api.services.conversation_service import ConversationService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
+from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
@@ -367,6 +368,10 @@ def get_usage_service(
 def get_conversation_service(request: Request, scope: TenantScope = Depends(get_scope),
                              chat: ChatService = Depends(get_chat_service)) -> ConversationService:
     return ConversationService(scope, chat, request.app.state.guardrail_pack)
+
+
+def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scope)) -> FeedbackService:
+    return FeedbackService(scope, request.app.state.guardrail_pack)
 
 
 def get_question_insights_service(scope: TenantScope = Depends(get_scope)) -> QuestionInsightsService:

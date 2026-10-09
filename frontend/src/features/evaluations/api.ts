@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
-import type { EvalCase, EvalDraft, EvalRun, EvalRunDetail } from "./types"
+import type { EvalCandidate, EvalCase, EvalDraft, EvalRun, EvalRunDetail } from "./types"
 
 /** Çalışan koşu varken liste ve ayrıntı kendini yeniler (arka plan işi, ADR-024). */
 export const ACTIVE_POLL_MS = 3000
@@ -13,6 +13,7 @@ export const evalKeys = {
   cases: (assistantId: string) => ["evals", assistantId, "cases"] as const,
   runs: (assistantId: string) => ["evals", assistantId, "runs"] as const,
   run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
+  candidates: (assistantId: string) => ["evals", assistantId, "candidates"] as const,
 }
 
 export const casesQueryOptions = (assistantId: string) =>
@@ -53,3 +54,24 @@ export const startRun = ({ assistantId, draft }: { assistantId: string; draft: E
 
 export const cancelRun = ({ assistantId, runId }: { assistantId: string; runId: string }) =>
   api.post<EvalRun>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}/cancel`)
+
+/** Değerlendirme adayları (ADR-036): kullanıcıların açıkça paylaştığı, maskeli soru + cevaplar. */
+export const candidatesQueryOptions = (assistantId: string) =>
+  queryOptions({
+    queryKey: evalKeys.candidates(assistantId),
+    queryFn: ({ signal }) => api.get<EvalCandidate[]>(`${base(assistantId)}/candidates`, { signal }),
+  })
+
+/** Adayı yöneticinin düzelttiği soru / beklenen cevapla sete ekler; güncel seti döner. */
+export const acceptCandidate = ({
+  assistantId,
+  candidateId,
+  evalCase,
+}: {
+  assistantId: string
+  candidateId: string
+  evalCase: EvalCase
+}) => api.post<EvalCase[]>(`${base(assistantId)}/candidates/${encodeURIComponent(candidateId)}/accept`, evalCase)
+
+export const dismissCandidate = ({ assistantId, candidateId }: { assistantId: string; candidateId: string }) =>
+  api.post<void>(`${base(assistantId)}/candidates/${encodeURIComponent(candidateId)}/dismiss`)

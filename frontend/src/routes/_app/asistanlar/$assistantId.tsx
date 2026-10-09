@@ -16,7 +16,11 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
-const searchSchema = z.object({ adim: z.enum(STEP_IDS).optional().catch(undefined) })
+const searchSchema = z.object({
+  adim: z.enum(STEP_IDS).optional().catch(undefined),
+  /** Değerlendirme panelinde açılacak sekme (istatistikten "Adaylara bak", ADR-036) */
+  sekme: z.enum(["adaylar"]).optional().catch(undefined),
+})
 
 export const Route = createFileRoute("/_app/asistanlar/$assistantId")({
   validateSearch: searchSchema,
@@ -26,7 +30,7 @@ export const Route = createFileRoute("/_app/asistanlar/$assistantId")({
 function AssistantPage() {
   const { t } = useTranslation()
   const { assistantId } = Route.useParams()
-  const { adim } = Route.useSearch()
+  const { adim, sekme } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const assistant = useAssistant(assistantId)
@@ -54,7 +58,8 @@ function AssistantPage() {
   return (
     <AssistantWizard
       guard={<GuardrailSummary />}
-      evaluation={(draft) => <EvalPanel assistantId={assistant.data.id} draft={draft} />}
+      evaluation={(draft) => <EvalPanel assistantId={assistant.data.id} draft={draft} initialTab={sekme} />}
+      openEvaluation={sekme !== undefined}
       key={assistant.data.id}
       assistant={assistant.data}
       step={index >= 0 ? index : fallback}

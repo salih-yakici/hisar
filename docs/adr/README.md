@@ -1312,3 +1312,30 @@ sertifikası WAF ile sunucu arasında kalır ve HTTP-01 için WAF'ın `/.well-kn
 80'den Traefik'e geçirmesi gerekir. Bu ADR yazılırken Loki'deki `LoginFailureSpike` kuralının hiç tetiklenmediği
 bulundu (ham JSON satırındaki `\"` LogQL'de çift tırnakla kaçış sayılıyordu); kural ve Grafana paneli ham dizeyle
 düzeltildi.
+
+## ADR-036 — Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi
+
+**Sorun.** Asistan kalitesinin verisi toplanıyor (koşu özeti, "bulamadım", soru konuları, değerlendirme) ama döngü
+kapalı değil: kullanıcının cevabı beğenip beğenmediği bilinmiyor, kötü cevaplar ölçüme dönüşmüyor, bulunamayan
+konular kuruma "şunu yükleyin" diye dönmüyor. Öte yandan sohbetler yalnızca sahibine görünür (ADR-032): yönetici
+çalışanın sohbetini okuyamaz.
+
+**Karar.**
+1. **Geri bildirim** (`message_feedback`): kullanıcı kendi konuşmasındaki asistan cevabına 👍/👎 verir; 👎'de
+   neden (yanlış, eksik, kaynak, alakasız, diğer) ve isteğe bağlı not. Yöneticiye varsayılan olarak **yalnızca
+   sayı** gider (asistan istatistiği › Memnuniyet).
+2. **Açık paylaşım**: kullanıcı o geri bildirimde "yöneticiyle paylaş" derse soru + cevap, soru konularındaki gibi
+   koruma paketinin bütün desenleri + kurum kuralları MASKE kipinde uygulanarak saklanır (ADR-033 deseni). Maskeleme
+   paketi yoksa paylaşım kapanır. Yalnızca asistan sohbetinde (koleksiyon sohbetinin değerlendirme seti yok).
+3. **Değerlendirme adayı**: paylaşılan geri bildirim, asistanın değerlendirme panelinde "Adaylar" olur. Yönetici
+   doğru cevabı yazıp sete ekler (👍 için cevap ön doldurulur) ya da yoksayar; sonraki koşu düzelmeyi ölçer (ADR-024).
+4. **Eksik bilgi**: "bulamadım" oranı (ADR-031), "eksik" nedenli 👎 ve açıksa bulunamayan konular (ADR-033) tek
+   bölümde; kuruma doküman yükleme çağrısı. Yeni gece işi yok.
+5. **Saklama**: geri bildirim iletiye bağlı; konuşma silinince (kişi ya da saklama süresi) paylaşılan içerik de
+   silinir; kişi geri çekebilir. Sete eklenen metin yöneticinin düzelttiği hâliyle `eval_cases`'te kalır.
+6. Sohbet cevabı kaydedilen iletinin sırasını döner (`message_seq`); geri bildirim bununla verilir (başarısız
+   sorularda ekran ile sunucu sırası ayrışmasın).
+
+**Sonuç ve sınırlar.** Gömülü pencere ve API'de geri bildirim yok (oturumsuz / durumsuz). Maskeleme desen tabanlıdır;
+serbest metindeki ad gibi desene uymayan kişisel veri maskelenmez — bu yüzden paylaşım açık rızayla ve tek tek.
+
