@@ -2,7 +2,15 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FlaskConicalIcon, PlugIcon, SparklesIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  FlaskConicalIcon,
+  MessageSquareIcon,
+  PlugIcon,
+  SparklesIcon,
+} from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { cn } from "cn"
@@ -733,11 +741,19 @@ function StepTry({
         <div className="flex flex-col gap-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">{t("Uygulamandan kullan")}</h3>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
-                <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
-              </Link>
-            </Button>
+            {canManage ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
+                  <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/sohbet" search={{ ile: assistant.id }}>
+                  <MessageSquareIcon aria-hidden /> {t("Sohbette aç")}
+                </Link>
+              </Button>
+            )}
           </div>
           <p className="text-[13px] text-muted-foreground">
             {t("OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.")}

@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
-import type { QuestionInsights, Sso, SsoInput, TenantMe } from "./types"
+import type { GeneralAssistant, GeneralAssistantInput, QuestionInsights, Sso, SsoInput, TenantMe } from "./types"
 
 export const tenantQueryOptions = queryOptions({
   queryKey: ["tenant", "me"] as const,
@@ -16,6 +16,15 @@ export const questionInsightsQueryOptions = queryOptions({
 
 export const setQuestionInsights = (enabled: boolean) =>
   api.put<QuestionInsights>("/tenants/me/question-insights", { enabled })
+
+/** Genel asistan ayarı (ADR-037): herkes görür, owner/admin değiştirir. */
+export const generalAssistantQueryOptions = queryOptions({
+  queryKey: ["tenant", "general-assistant"] as const,
+  queryFn: ({ signal }) => api.get<GeneralAssistant>("/tenants/me/general-assistant", { signal }),
+})
+
+export const saveGeneralAssistant = (body: GeneralAssistantInput) =>
+  api.put<GeneralAssistant>("/tenants/me/general-assistant", body)
 
 /** Kurum SSO sihirbazı (ADR-034): owner/admin görür; sahibi kurar ve gönderir. Sır hiç dönmez. */
 export const ssoQueryOptions = queryOptions({

@@ -5,6 +5,7 @@ import {
   FileUpIcon,
   FlaskConicalIcon,
   KeyRoundIcon,
+  MessageSquareIcon,
   PlugIcon,
   SearchIcon,
   type LucideIcon,
@@ -18,11 +19,17 @@ interface Action {
   title: string
   body: string
   icon: LucideIcon
-  to?: "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/playground" | "/mcp"
+  to?: "/sohbet" | "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/playground" | "/mcp"
   soon?: boolean
 }
 
 const ACTIONS: Action[] = [
+  {
+    title: k("Sohbet"),
+    body: k("Genel asistanla ya da kurumun asistanlarıyla konuş."),
+    icon: MessageSquareIcon,
+    to: "/sohbet",
+  },
   {
     title: k("Asistan oluştur"),
     body: k("Katalogdan şablon seç, dokümanlarına bağla."),
@@ -64,7 +71,7 @@ const ACTIONS: Action[] = [
 /** Hızlı erişim kutuları (panel): platformun servislerine kısa yollar. */
 export function QuickActions({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation()
-  const items = canManage ? ACTIONS : ACTIONS.filter((a) => a.to === "/koleksiyonlar" || a.to === "/playground")
+  const items = canManage ? ACTIONS : ACTIONS.filter((a) => a.to === "/sohbet" || a.to === "/koleksiyonlar")
   return (
     <section aria-labelledby="hizli-baslik" className="flex flex-col gap-3">
       <h2 id="hizli-baslik" className="text-base font-semibold">

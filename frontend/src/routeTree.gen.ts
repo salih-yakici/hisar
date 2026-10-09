@@ -21,6 +21,7 @@ import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppKurumsalGirisRouteImport } from './routes/_app/kurumsal-giris'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
+import { Route as AppSohbetRouteImport } from './routes/_app/sohbet'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
 import { Route as YonetimAraclarRouteImport } from './routes/yonetim/araclar'
 import { Route as YonetimAsistanSagligiRouteImport } from './routes/yonetim/asistan-sagligi'
@@ -96,6 +97,11 @@ const AppMcpRoute = AppMcpRouteImport.update({
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
   id: '/playground',
   path: '/playground',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSohbetRoute = AppSohbetRouteImport.update({
+  id: '/sohbet',
+  path: '/sohbet',
   getParentRoute: () => AppRoute,
 } as any)
 const YonetimIndexRoute = YonetimIndexRouteImport.update({
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
   '/playground': typeof AppPlaygroundRoute
+  '/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/_app/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/_app/mcp': typeof AppMcpRoute
   '/_app/playground': typeof AppPlaygroundRoute
+  '/_app/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
   '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
   '/yonetim/basvurular': typeof YonetimBasvurularRoute
@@ -292,6 +301,7 @@ export interface FileRouteTypes {
     | '/kurumsal-giris'
     | '/mcp'
     | '/playground'
+    | '/sohbet'
     | '/yonetim/araclar'
     | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
@@ -320,6 +330,7 @@ export interface FileRouteTypes {
     | '/kurumsal-giris'
     | '/mcp'
     | '/playground'
+    | '/sohbet'
     | '/yonetim/araclar'
     | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
@@ -351,6 +362,7 @@ export interface FileRouteTypes {
     | '/_app/kurumsal-giris'
     | '/_app/mcp'
     | '/_app/playground'
+    | '/_app/sohbet'
     | '/yonetim/araclar'
     | '/yonetim/asistan-sagligi'
     | '/yonetim/basvurular'
@@ -463,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/playground'
       fullPath: '/playground'
       preLoaderRoute: typeof AppPlaygroundRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sohbet': {
+      id: '/_app/sohbet'
+      path: '/sohbet'
+      fullPath: '/sohbet'
+      preLoaderRoute: typeof AppSohbetRouteImport
       parentRoute: typeof AppRoute
     }
     '/yonetim/': {
@@ -595,6 +614,7 @@ interface AppRouteChildren {
   AppKurumsalGirisRoute: typeof AppKurumsalGirisRoute
   AppMcpRoute: typeof AppMcpRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
+  AppSohbetRoute: typeof AppSohbetRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
   AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
@@ -613,6 +633,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppKurumsalGirisRoute: AppKurumsalGirisRoute,
   AppMcpRoute: AppMcpRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
+  AppSohbetRoute: AppSohbetRoute,
   AppIndexRoute: AppIndexRoute,
   AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
   AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,

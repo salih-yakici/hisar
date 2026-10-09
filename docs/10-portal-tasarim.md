@@ -174,8 +174,20 @@ bağımsız, kendi başına bir sayfa (vtron renkleri, açık/koyu, kaynak numar
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
+### Sohbet (ADR-037)
+`/sohbet?ile=genel|<asistanId>|koleksiyon:<id>&k=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
+(Panel ve Playground yalnızca yönetici).
+- Solda kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
+  Mobilde "Geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
+- Üstte "Kiminle konuşuyorsun?": **Genel asistan** (kurum açıksa; dokümansız, kurum bilgisini bilmediğini
+  söyler) + kurumun asistanları. Geçmişten açılan koleksiyon sohbeti de seçenek olur.
+- Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
+- Genel asistan ayarı **Asistanlar** sayfasının üstünde (yönetici): aç/kapat + kurum talimatı.
+- Bu sürümde sohbete dosya ekleme yok.
+
 ### Playground (1.10.5)
-`/playground?mod=asistan|model&asistan=<id>` — LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
+`/playground?mod=asistan|model&asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu).
+LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
 - **Asistan:** asistan seç; yönetici model, yaratıcılık ve "Aramayı daralt" (bağlı koleksiyonlardan)
   ayarlarını kaydetmeden dener ("Kaydedilmemiş ayar" rozeti, "Kayıtlı ayarlara dön", "Asistanı düzenle").
   Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → düz model.

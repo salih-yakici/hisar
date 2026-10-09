@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { AssistantsList } from "@/features/assistants/components/assistants-list"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 export const Route = createFileRoute("/_app/asistanlar/")({
@@ -36,6 +37,7 @@ function AssistantsPage() {
           ) : undefined
         }
       />
+      {canManage && <GeneralAssistantSettings />}
       <AssistantsList canManage={canManage} />
     </div>
   )

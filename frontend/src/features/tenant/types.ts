@@ -2,5 +2,7 @@ import type { components } from "@/lib/api-types.gen"
 
 export type TenantMe = components["schemas"]["TenantMeOut"]
 export type QuestionInsights = components["schemas"]["QuestionInsightsOut"]
+export type GeneralAssistant = components["schemas"]["GeneralAssistantOut"]
+export type GeneralAssistantInput = components["schemas"]["GeneralAssistantIn"]
 export type Sso = components["schemas"]["SsoOut"]
 export type SsoInput = components["schemas"]["SsoIn"]

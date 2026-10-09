@@ -37,7 +37,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
   const { t } = useTranslation()
   const target = { kind: "collection", id: collectionId } as const
   const chat = useConversationChat(target)
-  const remove = useDeleteConversation(target)
+  const remove = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   return (
     <div className="flex flex-col gap-3">

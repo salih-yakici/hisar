@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  generalAssistantQueryOptions,
   questionInsightsQueryOptions,
+  saveGeneralAssistant,
   saveSso,
   setQuestionInsights,
   setSsoEnabled,
@@ -31,6 +33,20 @@ export function useSetQuestionInsights() {
       void queryClient.invalidateQueries({ queryKey: ["tenant"] })
       void queryClient.invalidateQueries({ queryKey: ["assistants"] })
     },
+  })
+}
+
+export function useGeneralAssistant() {
+  return useQuery(generalAssistantQueryOptions)
+}
+
+/** Kaydedince kurum bilgisi (Sohbet ekranındaki seçenek) de tazelenir. */
+export function useSaveGeneralAssistant() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveGeneralAssistant,
+    onSuccess: (data) => queryClient.setQueryData(generalAssistantQueryOptions.queryKey, data),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["tenant", "me"] }),
   })
 }
 

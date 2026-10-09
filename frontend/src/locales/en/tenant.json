@@ -117,5 +117,14 @@
   "Microsoft Entra ID": "Microsoft Entra ID",
   "AD FS": "AD FS",
   "Google Workspace": "Google Workspace",
-  "Okta": "Okta"
+  "Okta": "Okta",
+  "Genel asistan": "General assistant",
+  "Genel asistan ayarı kaydedildi.": "General assistant settings saved.",
+  "Genel asistan kapatıldı.": "General assistant turned off.",
+  "yerleşik": "built-in",
+  "Sohbet ekranında çalışanlarına yazma, özetleme ve genel sorularda yardım eder. Dokümanlarına erişmez; kuruma özgü sorularda bilmediğini söyler.": "Helps your employees with writing, summarizing and general questions in Chat. It has no access to your documents and says so on organization-specific questions.",
+  "Son değişiklik: {{date}}": "Last changed: {{date}}",
+  "Kurum talimatı (isteğe bağlı)": "Organization instructions (optional)",
+  "ör. Resmi bir dil kullan; müşteri adı ve fiyat bilgisi isteme.": "e.g. Use a formal tone; do not ask for customer names or prices.",
+  "Platformun temel kurallarına eklenir, onların yerine geçmez.": "Added to the platform's base rules; it does not replace them."
 }

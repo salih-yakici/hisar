@@ -1,8 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
+import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
+import { Button } from "@/components/ui/button"
 import { Playground } from "@/features/assistants/components/playground"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
@@ -25,6 +27,24 @@ function PlaygroundPage() {
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   const tenant = useTenant()
+  if (!canManage) {
+    // Playground yöneticinin test aracı (ADR-037); çalışanın sohbeti Sohbet ekranında
+    return (
+      <>
+        <PageHeader title={t("Playground")} />
+        <EmptyState
+          description={t(
+            "Playground kurum yöneticilerinin test aracıdır. Asistanlarla ve genel asistanla Sohbet'te konuşabilirsin."
+          )}
+          action={
+            <Button asChild>
+              <Link to="/sohbet">{t("Sohbete git")}</Link>
+            </Button>
+          }
+        />
+      </>
+    )
+  }
   return (
     <>
       <PageHeader

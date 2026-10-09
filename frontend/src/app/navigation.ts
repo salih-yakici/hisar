@@ -10,6 +10,7 @@ import {
   LogInIcon,
   LayoutDashboardIcon,
   LibraryIcon,
+  MessageSquareIcon,
   PlugIcon,
   TagIcon,
   ShieldCheckIcon,
@@ -25,6 +26,7 @@ import { k } from "@/lib/i18n"
 export interface NavItem {
   to:
     | "/"
+    | "/sohbet"
     | "/analitik"
     | "/koleksiyonlar"
     | "/asistanlar"
@@ -59,7 +61,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: k("Genel"),
     items: [
-      { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true },
+      { to: "/sohbet", label: k("Sohbet"), icon: MessageSquareIcon },
+      { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true, managerOnly: true },
       { to: "/analitik", label: k("Analitik"), icon: BarChart3Icon, managerOnly: true },
     ],
   },
@@ -69,7 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/asistanlar", label: k("Asistanlar"), icon: BotIcon },
       { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
-      { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon },
+      { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
     ],
   },
   {

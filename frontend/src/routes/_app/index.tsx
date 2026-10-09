@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { BotIcon, CoinsIcon, MessagesSquareIcon, SparklesIcon } from "lucide-react"
 
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useApiKeys } from "@/features/api-keys/hooks/use-api-keys"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
+import { meQueryOptions } from "@/features/auth/api"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useCollections } from "@/features/collections/hooks/use-collections"
 import { OnboardingCard } from "@/features/onboarding/components/onboarding-card"
@@ -23,6 +24,11 @@ import { ErrorState } from "@/components/shared/error-state"
 import { useFormatSpend } from "@/lib/currency"
 
 export const Route = createFileRoute("/_app/")({
+  // Üyeler girişte Sohbet'e düşer (ADR-037); Panel yöneticinin özeti
+  beforeLoad: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(meQueryOptions)
+    if (me.role !== "owner" && me.role !== "admin") throw redirect({ to: "/sohbet", replace: true })
+  },
   component: OverviewPage,
 })
 

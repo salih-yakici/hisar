@@ -1,5 +1,6 @@
 /**
- * Portal konuşma geçmişi (ADR-032): asistan ve koleksiyon sohbetleri sunucuda saklanır, yalnızca sahibi görür.
+ * Portal konuşma geçmişi (ADR-032): asistan, koleksiyon ve genel asistan (ADR-037) sohbetleri sunucuda saklanır,
+ * yalnızca sahibi görür.
  * Özellikler arası ortak (asistanlar + koleksiyonlar) olduğu için lib'te; bileşenler veriyi bu hook'larla alır.
  */
 import { useRef, useState } from "react"
@@ -14,7 +15,7 @@ export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
 export type MessageFeedback = components["schemas"]["FeedbackOut"]
 export type FeedbackInput = components["schemas"]["FeedbackIn"]
-export type ConversationTarget = { kind: "assistant" | "collection"; id: string }
+export type ConversationTarget = { kind: "assistant" | "collection"; id: string } | { kind: "general" }
 
 /** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). Kayıtlı cevapta sıra ve kullanıcının kendi
  * geri bildirimi de gelir (ADR-036). */
@@ -23,15 +24,39 @@ export type ChatTurn =
   | { role: "assistant"; content: string; result: ChatReply; feedback?: MessageFeedback | null }
 
 const targetQuery = (t: ConversationTarget) =>
-  t.kind === "assistant" ? `assistant_id=${encodeURIComponent(t.id)}` : `collection_id=${encodeURIComponent(t.id)}`
+  t.kind === "general"
+    ? "kind=general"
+    : t.kind === "assistant"
+      ? `assistant_id=${encodeURIComponent(t.id)}`
+      : `collection_id=${encodeURIComponent(t.id)}`
 const chatPath = (t: ConversationTarget) =>
-  t.kind === "assistant"
-    ? `/assistants/${encodeURIComponent(t.id)}/chat`
-    : `/collections/${encodeURIComponent(t.id)}/chat`
+  t.kind === "general"
+    ? "/chat"
+    : t.kind === "assistant"
+      ? `/assistants/${encodeURIComponent(t.id)}/chat`
+      : `/collections/${encodeURIComponent(t.id)}/chat`
 
 export const conversationKeys = {
-  list: (t: ConversationTarget) => ["conversations", t.kind, t.id] as const,
+  list: (t: ConversationTarget) => ["conversations", t.kind, t.kind === "general" ? "" : t.id] as const,
+  all: ["conversations", "all"] as const,
   detail: (id: string) => ["conversation", id] as const,
+}
+
+/** Sohbet ekranının geçmişi (ADR-037): bütün hedeflerdeki kendi konuşmaların, hedef adıyla. */
+export const myConversationsQueryOptions = queryOptions({
+  queryKey: conversationKeys.all,
+  queryFn: ({ signal }) => api.get<Conversation[]>("/conversations", { signal }),
+})
+
+export function useMyConversations() {
+  return useQuery(myConversationsQueryOptions)
+}
+
+/** Kayıtlı konuşmanın hedefi (geçmişten açarken). */
+export function targetOf(c: Conversation): ConversationTarget {
+  return c.target_kind === "general" || !c.target_id
+    ? { kind: "general" }
+    : { kind: c.target_kind as "assistant" | "collection", id: c.target_id }
 }
 
 export const conversationsQueryOptions = (t: ConversationTarget) =>
@@ -82,16 +107,17 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
  * `chatKey` yalnızca kullanıcı başka konuşma açınca ya da yeni sohbet başlatınca değişir (sohbet bileşeni
  * yeniden kurulur); gönderimle açılan konuşmada değişmez — ekrandaki turlar korunur.
  */
-export function useConversationChat(target: ConversationTarget) {
+export function useConversationChat(target: ConversationTarget, initialId: string | null = null) {
   const queryClient = useQueryClient()
   const list = useQuery(conversationsQueryOptions(target))
-  const [selected, setSelected] = useState<string | null>(null)
-  const [chatKey, setChatKey] = useState("yeni-0")
-  const activeRef = useRef<string | null>(null)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(initialId)
+  const [chatKey, setChatKey] = useState(initialId ? `c-${initialId}` : "yeni-0")
+  const activeRef = useRef<string | null>(initialId)
+  const [activeId, setActiveId] = useState<string | null>(initialId)
   const detail = useQuery({ ...conversationQueryOptions(selected ?? ""), enabled: selected !== null })
 
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: conversationKeys.list(target) })
+  // Hedefin listesi ve Sohbet ekranının bütün konuşmalar listesi birlikte tazelenir
+  const refreshList = () => queryClient.invalidateQueries({ queryKey: ["conversations"] })
   const activate = (id: string | null) => {
     activeRef.current = id
     setActiveId(id)
@@ -147,11 +173,11 @@ export function useConversationChat(target: ConversationTarget) {
   }
 }
 
-export function useDeleteConversation(target: ConversationTarget) {
+export function useDeleteConversation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/conversations/${encodeURIComponent(id)}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: conversationKeys.list(target) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
   })
 }
 

@@ -173,7 +173,7 @@ function AssistantPlayground({
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
   const target = { kind: "assistant", id: assistant.id } as const
   const conversation = useConversationChat(target)
-  const removeConversation = useDeleteConversation(target)
+  const removeConversation = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>

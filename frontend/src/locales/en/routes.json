@@ -33,5 +33,8 @@
   "Kurumsal giriş": "Company sign-in",
   "Kurumsal giriş (SSO)": "Company sign-in (SSO)",
   "Çalışanların Entra ID, AD FS, Google Workspace ya da Okta hesabıyla girsin.": "Let your employees sign in with their Entra ID, AD FS, Google Workspace or Okta account.",
-  "Kurumsal giriş ayarlarını kurum yöneticileri görür.": "Company sign-in settings are visible to organization admins."
+  "Kurumsal giriş ayarlarını kurum yöneticileri görür.": "Company sign-in settings are visible to organization admins.",
+  "Playground kurum yöneticilerinin test aracıdır. Asistanlarla ve genel asistanla Sohbet'te konuşabilirsin.": "Playground is a testing tool for organization admins. You can talk to assistants and the general assistant in Chat.",
+  "Sohbete git": "Go to chat",
+  "Kurumunda şu an kullanılabilir bir asistan yok. Kurum yöneticin genel asistanı açabilir ya da bir asistan oluşturabilir.": "There is no assistant available in your organization right now. Your admin can turn on the general assistant or create an assistant."
 }

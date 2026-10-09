@@ -1,0 +1,18 @@
+{
+  "Bu metni daha resmi bir dille yeniden yaz": "Rewrite this text in a more formal tone",
+  "Toplantı notlarımı maddeler hâlinde özetle": "Summarize my meeting notes as bullet points",
+  "Bir müşteriye gecikme için özür e-postası taslağı yaz": "Draft an apology email to a customer for a delay",
+  "Koleksiyon: {{name}}": "Collection: {{name}}",
+  "Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.": "Only you can see your chats; your organization's admins cannot.",
+  "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç.": "The general assistant helps with writing, summarizing, translating and general questions. It has no access to your organization's documents; pick an assistant for organization-specific questions.",
+  "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.": "The document assistant searches this collection and answers with source numbers.",
+  "{{name}}, kurumunun dokümanlarına dayanarak cevap verir.": "{{name}} answers based on your organization's documents.",
+  "Mesajın": "Your message",
+  "Genel asistan yazıyor…": "General assistant is writing…",
+  "Henüz sohbetin yok. Sorduğun sorular ve cevaplar burada saklanır; yalnızca sen görürsün.": "No chats yet. Your questions and answers are kept here; only you can see them.",
+  "Kiminle konuşuyorsun?": "Who are you talking to?",
+  "Bugün": "Today",
+  "Dün": "Yesterday",
+  "Daha eski": "Older",
+  "Doküman asistanı": "Document assistant"
+}
