@@ -221,12 +221,17 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
-GET  /conversations?assistant_id=|collection_id=   → [{id, target_kind, target_id, title, message_count,
-                                                       created_at, updated_at}]   (kendi, en yeni önce, 50)
+POST /chat[/stream]                       {message, conversation_id?}  → ChatOut + conversation_id  (genel asistan)
+GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
+                                                       title, message_count, created_at, updated_at}]
+                                                       (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
+- Genel asistan (ADR-037): dokümansız yerleşik asistan, her zaman konuşma geçmişiyle; `target_kind=general`,
+  `target_id` yok. Kurum kapattıysa 403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
+- Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
   yalnızca cevap başarılıysa yazılır; akışta son olayda. `messages` biçimi (durumsuz) taslak deneme ve eski
@@ -245,6 +250,8 @@ GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, 
                                               topics_computed_at, satisfaction}
 GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
 PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
+GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at}   (herkes)
+PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000}  (owner/admin; ADR-037)
 ```
 
 - Üye `forbidden`. Kalite skoru = geçen / toplam, taslak denemesi sayılmaz, en yeni 5 koşu.
@@ -608,6 +615,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
+| `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |

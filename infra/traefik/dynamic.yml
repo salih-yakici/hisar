@@ -48,6 +48,7 @@ http:
         || Path(`/api/auth/logout`) || Path(`/api/auth/me`)
         || Path(`/api/signup`)
         || Path(`/api/tenants/me`) || Path(`/api/tenants/me/question-insights`)
+        || Path(`/api/tenants/me/general-assistant`) || Path(`/api/chat`) || Path(`/api/chat/stream`)
         || Path(`/api/tenants/me/sso`) || PathPrefix(`/api/tenants/me/sso/`)
         || Path(`/api/users`) || PathPrefix(`/api/users/`)
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
@@ -69,7 +70,7 @@ http:
     # yok; gövde sınırı uygulamada (hisar_core.body_limit). Yalnızca .../chat/stream yolları; diğerleri yukarıda.
     portal-api-stream:
       rule: >-
-        Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/(assistants/[0-9a-f-]{36}|assistants/preview|playground|collections/[0-9a-f-]{36})/chat/stream$`)
+        Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/((assistants/[0-9a-f-]{36}|assistants/preview|playground|collections/[0-9a-f-]{36})/)?chat/stream$`)
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [strip-api]
       service: portal-api

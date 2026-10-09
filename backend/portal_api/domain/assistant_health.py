@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 RECENT_ERRORS = 20
-BUILTIN_NAMES = {"dokuman-asistani": "Doküman asistanı"}
+BUILTIN_NAMES = {"dokuman-asistani": "Doküman asistanı", "genel-asistan": "Genel asistan"}
 
 
 @dataclass(frozen=True)

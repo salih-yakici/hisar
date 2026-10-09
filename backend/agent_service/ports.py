@@ -139,6 +139,10 @@ class AssistantStore(Protocol):
 
     async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None: ...
 
+    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
+        """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
+        ...
+
 
 class RunLog(Protocol):
     """Asistan koşu özeti (ADR-031): içeriksiz; yazılamazsa cevap etkilenmez."""

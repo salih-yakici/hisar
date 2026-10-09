@@ -30,6 +30,16 @@ yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir ko
 nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
 
 İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
+
+**Yerleşik asistanlar** (kodda, `agent_service/domain/assistant.py`; slug'ları kuruma ayrılmış):
+
+| Slug | Nerede | Araç | Kaynak koruması |
+|---|---|---|---|
+| `dokuman-asistani` | koleksiyon sohbeti | arama, liste, oku, hesap | açık |
+| `genel-asistan` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+
+Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
+talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede yok.
 Asistan tablosu, katalog ve çatallama 1.6.
 
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin

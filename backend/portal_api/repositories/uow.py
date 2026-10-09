@@ -17,6 +17,7 @@ from portal_api.repositories.documents import PgDocumentRepository
 from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.evals import PgEvalRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
+from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.limits import PgLimitHistory
@@ -46,6 +47,7 @@ class PgTenantUnitOfWork:
         self.questions = PgQuestionInsightRepository(session, tenant_id)
         self.sso = PgSsoRepository(session, tenant_id)
         self.feedback = PgFeedbackRepository(session, tenant_id)
+        self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

@@ -1,9 +1,20 @@
 from fastapi import APIRouter, Depends
 
 from hisar_core.identity import Principal
-from portal_api.api.schemas import QuestionInsightsIn, QuestionInsightsOut, TenantMeOut
+from portal_api.api.schemas import (
+    GeneralAssistantIn,
+    GeneralAssistantOut,
+    QuestionInsightsIn,
+    QuestionInsightsOut,
+    TenantMeOut,
+)
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_question_insights_service, get_tenant_service
+from portal_api.dependencies import (
+    get_general_assistant_service,
+    get_question_insights_service,
+    get_tenant_service,
+)
+from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.tenant_service import TenantService
 
@@ -14,7 +25,7 @@ router = APIRouter(prefix="/tenants")
 async def me(principal: Principal = Depends(current_principal), svc: TenantService = Depends(get_tenant_service)):
     view = await svc.me(principal)
     return TenantMeOut(**view.tenant.__dict__, limits={k.value: v for k, v in view.limits.items()},
-                       question_insights=view.question_insights)
+                       question_insights=view.question_insights, general_assistant=view.general_assistant)
 
 
 @router.get("/me/question-insights", response_model=QuestionInsightsOut)
@@ -29,3 +40,17 @@ async def set_question_insights(body: QuestionInsightsIn, principal: Principal =
                                 svc: QuestionInsightsService = Depends(get_question_insights_service)):
     """Yalnızca kurum sahibi açar/kapatır; kapatınca saklanan sorular ve konular hemen silinir."""
     return QuestionInsightsOut(**(await svc.set(principal, body.enabled)).__dict__)
+
+
+@router.get("/me/general-assistant", response_model=GeneralAssistantOut)
+async def general_assistant(principal: Principal = Depends(current_principal),
+                            svc: GeneralAssistantService = Depends(get_general_assistant_service)):
+    """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı."""
+    return GeneralAssistantOut(**(await svc.get(principal)).__dict__)
+
+
+@router.put("/me/general-assistant", response_model=GeneralAssistantOut)
+async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
+                                 svc: GeneralAssistantService = Depends(get_general_assistant_service)):
+    """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
+    return GeneralAssistantOut(**(await svc.save(principal, body.enabled, body.instructions)).__dict__)

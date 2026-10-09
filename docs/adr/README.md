@@ -1346,3 +1346,26 @@ konular kuruma "şunu yükleyin" diye dönmüyor. Öte yandan sohbetler yalnızc
 **Sonuç ve sınırlar.** Gömülü pencere ve API'de geri bildirim yok (oturumsuz / durumsuz). Maskeleme desen tabanlıdır;
 serbest metindeki ad gibi desene uymayan kişisel veri maskelenmez — bu yüzden paylaşım açık rızayla ve tek tek.
 
+
+## ADR-037 — Sohbet ekranı ve yerleşik genel asistan
+
+**Sorun.** Çalışanın günlük sohbeti (yazı, özet, genel soru) Playground'un "model" modunda kalmıştı: saklanmıyor,
+geçmişi ve geri bildirimi yok; çağrı LiteLLM'e doğrudan gidiyor, asistan ölçülerine (koşu özeti, kullanım etiketi)
+girmiyor. Playground aslında yöneticinin test aracı; iki farklı kişinin iki farklı işi tek ekranda karışmıştı.
+
+**Karar.**
+1. **Sohbet ekranı** (herkes): solda kişinin bütün konuşmaları, üstte "kiminle" seçimi (genel asistan + kurumun
+   asistanları). Üyeler girişte doğrudan Sohbet'e düşer; Panel ve Playground yalnızca yöneticiye.
+2. **Genel asistan kodda yerleşik** (`genel-asistan`), `assistants` tablosunda satır değil: asistan kotasını
+   yemez, yönetici silemez, slug ayrılmış. Dokümansız; araç yalnızca `calculate`; **kaynak koruması kapalı**
+   (doküman iddiası yok; kuruma özgü bilgiyi bilmediğini söyler). Gömülü pencerede yok.
+3. **Kurum ayarı** `tenant_general_assistant` (satır yoksa açık, talimatsız): owner/admin kapatır ve talimat
+   ekler. Talimat temel talimatın **ardına** eklenir, yerine geçmez. agent-service ayarı kendisi okur (RLS);
+   portaldan meta veriyle taşınmaz. Kapalıysa portal ve agent-service 403 `general_assistant_disabled`.
+4. Konuşma hedefi `general` (göç 0028): geçmiş, sahiplik (ADR-032), silme aynı. Geri bildirim var, **paylaşım
+   yok** (değerlendirme seti yok). Koşu özeti `genel-asistan` slug'ıyla: kurum Analitik'te ve operatör sağlıkta
+   görür. Soru konuları (ADR-033) bu sürümde toplanmaz.
+5. Sohbette anlık dosya ekleme bu sürümde yok (sonraki iş).
+
+**Sonuç.** Playground'un model modu yöneticinin "modeli dene + kodu al" aracı olarak kalır. Genel asistanın
+cevabı kurum dokümanına dayanmaz; yanlış bilgi riski ekranda ve talimatta açıkça söylenir.

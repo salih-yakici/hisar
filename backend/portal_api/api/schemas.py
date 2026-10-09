@@ -43,6 +43,7 @@ class MeOut(BaseModel):
 class TenantMeOut(TenantOut):
     limits: dict[str, int]
     question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
+    general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
 
 
 class QuestionInsightsOut(BaseModel):
@@ -55,6 +56,24 @@ class QuestionInsightsOut(BaseModel):
 
 class QuestionInsightsIn(BaseModel):
     enabled: bool
+
+
+class GeneralAssistantIn(BaseModel):
+    enabled: bool
+    instructions: str = Field(default="", max_length=4000)
+
+
+class GeneralAssistantOut(BaseModel):
+    enabled: bool
+    instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
+    changed_by: str | None
+    changed_at: datetime | None
+
+
+class GeneralChatIn(BaseModel):
+    """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
+    message: str = Field(min_length=1, max_length=4000)
+    conversation_id: UUID | None = None
 
 
 class EvalScoreOut(BaseModel):
@@ -344,8 +363,9 @@ class AssistantChatIn(PortalChatIn):
 
 class ConversationOut(BaseModel):
     id: UUID
-    target_kind: str                  # assistant | collection
-    target_id: UUID
+    target_kind: str                  # assistant | collection | general
+    target_id: UUID | None            # general'de yok
+    target_name: str | None = None    # yalnızca listede: asistan / koleksiyon adı, "Genel asistan"
     title: str
     message_count: int
     created_at: datetime

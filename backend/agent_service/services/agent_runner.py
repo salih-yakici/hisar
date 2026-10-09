@@ -23,10 +23,12 @@ from agent_service.domain.agent import AgentResult, Step, conversation, requeste
 from agent_service.domain.assistant import (
     ASSISTANT_PREFIX,
     BUILTIN_ASSISTANTS,
+    GENERAL_ASSISTANT,
     GROUNDED_WITHOUT_SOURCES,
     NO_COLLECTIONS_ANSWER,
     NOT_FOUND_ANSWER,
     AssistantDefinition,
+    general_assistant,
 )
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
@@ -134,11 +136,20 @@ class AgentRunner:
     async def _resolve(self, caller: CallerKey, slug: str, body: dict
                        ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
+        - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
         - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
         - taslak: yalnızca portal sohbet anahtarı; portal kullanıcısının gruplarıyla
         - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
           API anahtarında bağlama yetkidir — bağlı koleksiyonların grupları çağırana verilir."""
         tenant, requested = caller.tenant_id, requested_collections(body)
+        if slug == GENERAL_ASSISTANT.slug:
+            # Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere asistana bağlıdır, burada yok.
+            if caller.is_embed:
+                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+            enabled, instructions = await self._store.general(tenant)
+            if not enabled:
+                raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+            return general_assistant(instructions), caller, ()
         builtin = BUILTIN_ASSISTANTS.get(slug)
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)

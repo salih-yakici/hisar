@@ -129,6 +129,9 @@ class _NoAssistants:
     async def get(self, tenant_id, slug):
         return None
 
+    async def general(self, tenant_id):
+        return True, ""
+
 
 @pytest.fixture
 async def client(litellm):

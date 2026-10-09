@@ -21,6 +21,9 @@ _GET = text("""
 """)
 
 
+_GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
+
+
 class DbAssistantStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -32,3 +35,8 @@ class DbAssistantStore:
             return None
         definition = row.definition if isinstance(row.definition, dict) else json.loads(row.definition)
         return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids))
+
+    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(_GENERAL, {"t": tenant_id})).first()
+        return (bool(row.enabled), row.instructions or "") if row else (True, "")

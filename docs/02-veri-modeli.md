@@ -350,11 +350,11 @@ CREATE TABLE eval_results (                     -- soru başına; soru/beklenen 
 ## Konuşma geçmişi (ADR-032, göç 0022)
 
 ```sql
-CREATE TABLE conversations (                    -- portal kullanıcısının asistan / koleksiyon sohbeti
+CREATE TABLE conversations (                    -- portal kullanıcısının asistan / koleksiyon / genel asistan sohbeti
   tenant_id, id, PRIMARY KEY (tenant_id, id),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
-  target_kind text CHECK (target_kind IN ('assistant', 'collection')),
-  assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu
+  target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
+  assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
   title text (1–120, ilk sorudan), message_count int, created_at, updated_at
 );
 CREATE TABLE conversation_messages (
@@ -370,12 +370,21 @@ CREATE TABLE conversation_messages (
 ```sql
 CREATE TABLE message_feedback (                 -- RLS + FORCE; hisar_ro okuyamaz; içerik loglanmaz
   tenant_id, id, conversation_id + seq (FK → conversation_messages, CASCADE), user_id (FK users, CASCADE),
-  assistant_id | collection_id (biri; FK CASCADE), rating (+1 / -1), reason (yalnızca -1:
+  assistant_id | collection_id (en çok biri; genel asistanda ikisi de boş — göç 0028; FK CASCADE), rating (+1 / -1), reason (yalnızca -1:
   wrong | incomplete | bad_source | irrelevant | other), note (≤ 500, maskeli),
   shared bool, shared_question (≤ 2000) / shared_answer (≤ 4000) / shared_sources   -- YALNIZCA shared ise, maskeli
   candidate_status none | pending | accepted | dismissed, created_at, updated_at,
   UNIQUE (tenant_id, conversation_id, seq, user_id)
 );  -- CHECK: paylaşılmayan satırda içerik yok; ileti / konuşma silinince geri bildirim de silinir
+```
+
+## Genel asistan ayarı (ADR-037, göç 0028)
+
+```sql
+CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
+  tenant_id PK → tenants (CASCADE), enabled bool DEFAULT true, instructions text (≤ 4000, kurum talimatı),
+  changed_by, changed_at
+);  -- portal-api yazar (owner/admin), agent-service okur (temel talimatın ardına ekler)
 ```
 
 ## Soru konuları (ADR-033, göç 0024)

@@ -10,24 +10,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from portal_api.domain.conversation import Conversation, StoredMessage, Target
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
+_TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
 
 
 def _conversation(r) -> Conversation:
-    target = Target(r.target_kind, r.assistant_id if r.target_kind == "assistant" else r.collection_id)
-    return Conversation(r.id, target, r.title, r.message_count, r.created_at, r.updated_at)
+    target_id = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
+    return Conversation(r.id, Target(r.target_kind, target_id), r.title, r.message_count, r.created_at,
+                        r.updated_at, getattr(r, "target_name", None))
 
 
 class PgConversationRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]:
-        column = "assistant_id" if target.kind == "assistant" else "collection_id"
+    async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]:
+        """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037); hedef adıyla."""
+        where, params = "", {"t": self._t, "u": user_id, "n": limit}
+        if target is not None:
+            where = " AND c.target_kind = :k"
+            params["k"] = target.kind
+            if target.kind in _TARGET_IDS:
+                where += f" AND c.{_TARGET_IDS[target.kind]} = :id"
+                params["id"] = target.id
+        columns = ", ".join(f"c.{c.strip()}" for c in _COLUMNS.split(","))
         rows = await self._s.execute(text(f"""
-            SELECT {_COLUMNS} FROM conversations
-             WHERE tenant_id = :t AND user_id = :u AND target_kind = :k AND {column} = :id
-             ORDER BY updated_at DESC LIMIT :n"""),
-            {"t": self._t, "u": user_id, "k": target.kind, "id": target.id, "n": limit})
+            SELECT {columns}, coalesce(a.name, col.name) AS target_name
+              FROM conversations c
+              LEFT JOIN assistants a ON a.tenant_id = c.tenant_id AND a.id = c.assistant_id
+              LEFT JOIN collections col ON col.tenant_id = c.tenant_id AND col.id = c.collection_id
+             WHERE c.tenant_id = :t AND c.user_id = :u{where}
+             ORDER BY c.updated_at DESC LIMIT :n"""), params)
         return [_conversation(r) for r in rows]
 
     async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None:

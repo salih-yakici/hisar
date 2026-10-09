@@ -1,4 +1,5 @@
-"""Portal konuşma geçmişi (ADR-032): kullanıcının asistan / koleksiyon sohbetleri, yalnızca kendisi görür.
+"""Portal konuşma geçmişi (ADR-032): kullanıcının asistan / koleksiyon / genel asistan (ADR-037) sohbetleri,
+yalnızca kendisi görür.
 
 Modele giden geçmiş en çok son HISTORY_SENT ileti; ince ayarı agent-service'in token bütçesi yapar (ADR-032).
 """
@@ -14,13 +15,16 @@ from portal_api.domain.chat import MAX_CONTENT, MAX_MESSAGES, ChatMessage
 HISTORY_SENT = MAX_MESSAGES - 1      # + yeni soru = portal sohbet sınırı
 TITLE_MAX = 80
 LIST_LIMIT = 50
-TARGETS = ("assistant", "collection")
+TARGETS = ("assistant", "collection", "general")
 
 
 @dataclass(frozen=True)
 class Target:
-    kind: str                         # assistant | collection
-    id: UUID
+    kind: str                         # assistant | collection | general
+    id: UUID | None                   # general'de yok
+
+
+GENERAL = Target("general", None)
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,7 @@ class Conversation:
     message_count: int
     created_at: datetime
     updated_at: datetime
+    target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
 
 
 @dataclass(frozen=True)

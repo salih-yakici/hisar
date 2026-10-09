@@ -23,7 +23,7 @@ DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 8
 MAX_SKILLS = 6
 # Kiracı asistanına verilemez: yerleşik asistan ve kaydedilmemiş taslak (docs/03)
-RESERVED_SLUGS = frozenset({"dokuman-asistani", "taslak"})
+RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})
 DRAFT_SLUG = "taslak"
 
 

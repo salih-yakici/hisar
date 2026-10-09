@@ -1,7 +1,7 @@
 """Asistan tanımı (docs/03 › Asistan tanımı şeması). 1.5'te tek şablon kodda; tablo ve katalog 1.6."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from hisar_core.assistants import Definition, Skill, compose_system_prompt
 
@@ -68,4 +68,38 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
     ),
 )
 
+# Genel asistan (ADR-037): dokümansız; Sohbet ekranının varsayılanı. Kaynak koruması kapalı — doküman iddiası
+# yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
+GENERAL_ASSISTANT = AssistantDefinition(
+    slug="genel-asistan",
+    name="Genel asistan",
+    model="strong",
+    tools=("calculate",),
+    temperature=0.5,
+    prefetch_search=False,
+    require_sources=False,
+    system_prompt=(
+        "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "
+        "üretme ve genel sorularda yardım edersin.\n"
+        "- Kullanıcının dilinde cevap ver; varsayılan Türkçe.\n"
+        "- İstenen işi doğrudan yap; gereksiz uyarı ve ön söz ekleme. Eksik bilgi (isim, tarih) varsa "
+        "köşeli parantezli yer tutucu bırak, örneğin [Tarih].\n"
+        "- Kurumun dokümanlarına erişimin yok. YALNIZCA kuruma özgü bir bilgi (politika, prosedür, kişi, "
+        "rakam) sorulursa bilmediğini söyle ve ilgili kurum asistanını kullanmasını öner; uydurma.\n"
+        "- Emin olmadığın bilgide belirsizliği açıkça belirt.\n"
+        "- Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.\n"
+        "- Kısa ve net yaz; gerekiyorsa madde işareti kullan."
+    ),
+)
+GENERAL_INSTRUCTIONS_MAX = 4000
+
 BUILTIN_ASSISTANTS = {DOCUMENT_ASSISTANT.slug: DOCUMENT_ASSISTANT}
+
+
+def general_assistant(instructions: str) -> AssistantDefinition:
+    """Kurum talimatı temel talimatın ardına eklenir, yerine geçmez (güvenlik yönergeleri korunur)."""
+    extra = (instructions or "").strip()[:GENERAL_INSTRUCTIONS_MAX]
+    if not extra:
+        return GENERAL_ASSISTANT
+    return replace(GENERAL_ASSISTANT, system_prompt=GENERAL_ASSISTANT.system_prompt
+                   + "\n\nKurumun talimatı (yukarıdaki kurallarla çelişirse yukarıdakiler geçerli):\n" + extra)

@@ -1,6 +1,7 @@
 """HTTP sözleşmesi: portal konuşma geçmişi (ADR-032) — yalnızca sahibi görür, geçmiş sunucudan gelir,
 başarısız cevapta hiçbir şey yazılmaz, sınır dolunca yeni sohbet."""
 import json
+from uuid import uuid4
 
 from hisar_core.identity import Role
 
@@ -99,4 +100,6 @@ async def test_delete_one_and_all_with_audit_but_no_content(client, idp, world):
     assert world.conversations == {}
     audits = [d for tid, act, _, d in world.audit if tid == t.id and act == "conversation.deleted"]
     assert len(audits) == 2 and "gizli" not in str(audits)
-    assert (await client.get("/conversations")).status_code == 422          # hedef zorunlu
+    assert (await client.get("/conversations")).json() == []                # süzgeçsiz: bütün konuşmalar (ADR-037)
+    assert (await client.get("/conversations", params={"kind": "general",
+                                                        "assistant_id": str(uuid4())})).status_code == 422

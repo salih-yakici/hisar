@@ -1,0 +1,77 @@
+"""HTTP sözleşmesi: genel asistan ve Sohbet ekranı (ADR-037) — dokümansız yerleşik asistan, konuşma geçmişiyle;
+kurum kapatabilir / talimat ekler (owner/admin); geçmiş bütün hedefleri adlarıyla listeler; geri bildirim
+paylaşılmaz."""
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create
+from .test_chat_api import _setup
+from .test_documents_api import _collection
+
+
+async def test_general_chat_saves_conversation_without_collections(client, idp, world, assistants):
+    t = await _setup(client, idp, world)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post("/chat", json={"message": "Bir e-posta taslağı yaz"}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    cid = r.json()["conversation_id"]
+    assert r.json()["message_seq"] == 1
+    call = assistants.calls[-1]
+    assert call["assistant"] == "assistant:genel-asistan" and call["groups"] == ()     # koleksiyon göremez
+    r = await client.post("/chat", json={"message": "Daha kısa", "conversation_id": cid}, headers=CSRF)
+    assert r.json()["conversation_id"] == cid
+    listed = (await client.get("/conversations", params={"kind": "general"})).json()
+    assert [(c["id"], c["target_kind"], c["target_id"], c["target_name"]) for c in listed] == [
+        (cid, "general", None, "Genel asistan")]
+    # Genel konuşma asistan uçlarından sürdürülemez
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "x", "conversation_id": cid}, headers=CSRF)
+    assert r.status_code == 404
+    # Geri bildirim var, paylaşım yok
+    r = await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": -1, "reason": "wrong",
+                                                                           "share": True}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["shared"] is False
+    # Başkası göremez (kurum yöneticisi dahil)
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    assert (await client.get(f"/conversations/{cid}")).status_code == 404
+
+
+async def test_history_lists_all_targets_with_names(client, idp, world, assistants):
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK Yönetmelikleri", [])
+    a = await _create(client, [col["id"]], name="İzin asistanı")
+    await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)
+    await client.post(f"/assistants/{a['id']}/chat", json={"message": "İzin?"}, headers=CSRF)
+    await client.post(f"/collections/{col['id']}/chat", json={"message": "Mesai?"}, headers=CSRF)
+    listed = (await client.get("/conversations")).json()
+    assert sorted((c["target_kind"], c["target_name"]) for c in listed) == [
+        ("assistant", "İzin asistanı"), ("collection", "İK Yönetmelikleri"), ("general", "Genel asistan")]
+
+
+async def test_tenant_can_disable_and_instruct_general_assistant(client, idp, world, assistants):
+    t = await _setup(client, idp, world)
+    assert (await client.get("/tenants/me")).json()["general_assistant"] is True
+    assert (await client.get("/tenants/me/general-assistant")).json()["enabled"] is True     # varsayılan
+    r = await client.put("/tenants/me/general-assistant", json={"enabled": False, "instructions": "Resmi yaz."},
+                         headers=CSRF)
+    assert r.status_code == 200 and r.json()["enabled"] is False and r.json()["instructions"] == "Resmi yaz."
+    assert (await client.get("/tenants/me")).json()["general_assistant"] is False
+    n = len(assistants.calls)
+    r = await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "general_assistant_disabled")
+    assert len(assistants.calls) == n                                                      # agent'a gitmedi
+    assert any(e[1] == "general_assistant.changed" and "Resmi" not in str(e) for e in world.audit)
+
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/tenants/me/general-assistant")).status_code == 200            # üye görür
+    r = await client.put("/tenants/me/general-assistant", json={"enabled": True}, headers=CSRF)
+    assert r.status_code == 403                                                            # değiştiremez
+    long = {"enabled": True, "instructions": "x" * 4001}
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    assert (await client.put("/tenants/me/general-assistant", json=long, headers=CSRF)).status_code == 422

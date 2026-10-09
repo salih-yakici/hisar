@@ -1267,13 +1267,31 @@
             "type": "integer"
           },
           "target_id": {
-            "format": "uuid",
-            "title": "Target Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
           },
           "target_kind": {
             "title": "Target Kind",
             "type": "string"
+          },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Name"
           },
           "title": {
             "title": "Title",
@@ -2430,6 +2448,96 @@
           "shared"
         ],
         "title": "FeedbackOut",
+        "type": "object"
+      },
+      "GeneralAssistantIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "GeneralAssistantIn",
+        "type": "object"
+      },
+      "GeneralAssistantOut": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "instructions",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "GeneralAssistantOut",
+        "type": "object"
+      },
+      "GeneralChatIn": {
+        "description": "Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).",
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "message": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "GeneralChatIn",
         "type": "object"
       },
       "GuardBlocksOut": {
@@ -4138,6 +4246,11 @@
       },
       "TenantMeOut": {
         "properties": {
+          "general_assistant": {
+            "default": true,
+            "title": "General Assistant",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5917,6 +6030,79 @@
         "summary": "Skills"
       }
     },
+    "/chat": {
+      "post": {
+        "operationId": "chat_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat"
+      }
+    },
+    "/chat/stream": {
+      "post": {
+        "description": "Akışlı genel asistan (SSE).",
+        "operationId": "chat_stream_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
+      }
+    },
     "/collections": {
       "get": {
         "operationId": "list_collections_collections_get",
@@ -6342,7 +6528,7 @@
         "summary": "Delete All Conversations"
       },
       "get": {
-        "description": "Kendi konuşmaların, en yeni önce (en çok 50). `assistant_id` ya da `collection_id` (biri).",
+        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da\n`kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).",
         "operationId": "list_conversations_conversations_get",
         "parameters": [
           {
@@ -6377,6 +6563,23 @@
                 }
               ],
               "title": "Collection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "general",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           }
         ],
@@ -7313,6 +7516,62 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/tenants/me/general-assistant": {
+      "get": {
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı.",
+        "operationId": "general_assistant_tenants_me_general_assistant_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralAssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "General Assistant"
+      },
+      "put": {
+        "description": "owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir).",
+        "operationId": "save_general_assistant_tenants_me_general_assistant_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralAssistantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralAssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save General Assistant"
       }
     },
     "/tenants/me/question-insights": {

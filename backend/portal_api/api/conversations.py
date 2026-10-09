@@ -1,5 +1,6 @@
 """Portal konuşma geçmişi (ADR-032): kullanıcının kendi konuşmaları — listele, aç, sil. Sohbetin kendisi asistan
 ve koleksiyon sohbet uçlarında (`message` + `conversation_id`)."""
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -17,8 +18,9 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_conversation_service, get_feedback_service
-from portal_api.domain.conversation import Conversation, Target
+from portal_api.domain.conversation import GENERAL, Conversation, Target
 from portal_api.domain.feedback import Feedback
+from portal_api.domain.general_assistant import GENERAL_NAME
 from portal_api.services.conversation_service import ConversationService
 from portal_api.services.feedback_service import FeedbackService
 
@@ -26,18 +28,23 @@ router = APIRouter(prefix="/conversations")
 
 
 def _out(c: Conversation) -> ConversationOut:
-    return ConversationOut(id=c.id, target_kind=c.target.kind, target_id=c.target.id, title=c.title,
-                           message_count=c.message_count, created_at=c.created_at, updated_at=c.updated_at)
+    name = GENERAL_NAME if c.target.kind == "general" else c.target_name
+    return ConversationOut(id=c.id, target_kind=c.target.kind, target_id=c.target.id, target_name=name,
+                           title=c.title, message_count=c.message_count, created_at=c.created_at,
+                           updated_at=c.updated_at)
 
 
 @router.get("", response_model=list[ConversationOut])
 async def list_conversations(assistant_id: UUID | None = None, collection_id: UUID | None = None,
+                             kind: Literal["general"] | None = None,
                              principal: Principal = Depends(current_principal),
                              svc: ConversationService = Depends(get_conversation_service)):
-    """Kendi konuşmaların, en yeni önce (en çok 50). `assistant_id` ya da `collection_id` (biri)."""
-    if (assistant_id is None) == (collection_id is None):
-        raise AppError("validation_error", 422, "assistant_id ya da collection_id (biri) gerekli")
-    target = Target("assistant", assistant_id) if assistant_id else Target("collection", collection_id)
+    """Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da
+    `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
+    if sum(x is not None for x in (assistant_id, collection_id, kind)) > 1:
+        raise AppError("validation_error", 422, "assistant_id, collection_id ya da kind (en çok biri)")
+    target = (Target("assistant", assistant_id) if assistant_id else Target("collection", collection_id)
+              if collection_id else GENERAL if kind else None)
     return [_out(c) for c in await svc.list(principal, target)]
 
 

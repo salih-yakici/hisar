@@ -74,7 +74,7 @@ def test_stream_router_matches_only_chat_stream_paths():
     pattern = re.compile(re.search(r"PathRegexp\(`([^`]+)`\)", block).group(1))
     uid = "8f0e2c1a-1b2c-4d5e-8f90-123456789abc"
     for ok in (f"/api/assistants/{uid}/chat/stream", "/api/assistants/preview/chat/stream",
-               "/api/playground/chat/stream", f"/api/collections/{uid}/chat/stream"):
+               "/api/playground/chat/stream", f"/api/collections/{uid}/chat/stream", "/api/chat/stream"):
         assert pattern.match(ok), ok
     for bad in ("/api/metrics", f"/api/assistants/{uid}/chat", "/api/assistants/x/chat/stream",
                 "/api/documents/x/chat/stream", f"/api/assistants/{uid}/chat/stream/../../metrics", "/api/auth/me"):

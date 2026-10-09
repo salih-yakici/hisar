@@ -501,6 +501,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Akışlı genel asistan (SSE).
+         */
+        post: operations["chat_stream_chat_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections": {
         parameters: {
             query?: never;
@@ -621,7 +658,8 @@ export interface paths {
         };
         /**
          * List Conversations
-         * @description Kendi konuşmaların, en yeni önce (en çok 50). `assistant_id` ya da `collection_id` (biri).
+         * @description Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da
+         *     `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).
          */
         get: operations["list_conversations_conversations_get"];
         put?: never;
@@ -1000,6 +1038,30 @@ export interface paths {
         /** Me */
         get: operations["me_tenants_me_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/general-assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * General Assistant
+         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı.
+         */
+        get: operations["general_assistant_tenants_me_general_assistant_get"];
+        /**
+         * Save General Assistant
+         * @description owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir).
+         */
+        put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1644,13 +1706,12 @@ export interface components {
             id: string;
             /** Message Count */
             message_count: number;
-            /**
-             * Target Id
-             * Format: uuid
-             */
-            target_id: string;
+            /** Target Id */
+            target_id: string | null;
             /** Target Kind */
             target_kind: string;
+            /** Target Name */
+            target_name?: string | null;
             /** Title */
             title: string;
             /**
@@ -2052,6 +2113,37 @@ export interface components {
             reason: string | null;
             /** Shared */
             shared: boolean;
+        };
+        /** GeneralAssistantIn */
+        GeneralAssistantIn: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
+        /** GeneralAssistantOut */
+        GeneralAssistantOut: {
+            /** Changed At */
+            changed_at: string | null;
+            /** Changed By */
+            changed_by: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Instructions */
+            instructions: string;
+        };
+        /**
+         * GeneralChatIn
+         * @description Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır).
+         */
+        GeneralChatIn: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message: string;
         };
         /** GuardBlocksOut */
         GuardBlocksOut: {
@@ -2654,6 +2746,11 @@ export interface components {
         };
         /** TenantMeOut */
         TenantMeOut: {
+            /**
+             * General Assistant
+             * @default true
+             */
+            general_assistant: boolean;
             /**
              * Id
              * Format: uuid
@@ -3815,6 +3912,72 @@ export interface operations {
             };
         };
     };
+    chat_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_collections_collections_get: {
         parameters: {
             query?: never;
@@ -4113,6 +4276,7 @@ export interface operations {
             query?: {
                 assistant_id?: string | null;
                 collection_id?: string | null;
+                kind?: "general" | null;
             };
             header?: never;
             path?: never;
@@ -4898,6 +5062,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMeOut"];
+                };
+            };
+        };
+    };
+    general_assistant_tenants_me_general_assistant_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAssistantOut"];
+                };
+            };
+        };
+    };
+    save_general_assistant_tenants_me_general_assistant_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralAssistantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

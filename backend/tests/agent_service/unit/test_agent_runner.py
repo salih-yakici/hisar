@@ -117,11 +117,15 @@ class Library:
 
 
 class Store:
-    def __init__(self, *assistants):
+    def __init__(self, *assistants, general=(True, "")):
         self.items = {a.slug: a for a in assistants}
+        self.general_setting = general
 
     async def get(self, tenant_id, slug):
         return self.items.get(slug)
+
+    async def general(self, tenant_id):
+        return self.general_setting
 
 
 def runner(model, limits=None, search=None, library=None, gate=None, store=None):
@@ -638,3 +642,27 @@ async def test_run_metrics_have_no_tenant_labels(monkeypatch):
     names = {s.name for m in REGISTRY.collect() if m.name.startswith("hisar_assistant") for s in m.samples}
     keys = {k for m in REGISTRY.collect() if m.name.startswith("hisar_assistant") for s in m.samples for k in s.labels}
     assert names and not keys & {"tenant", "tenant_id", "assistant", "assistant_slug"}
+
+
+async def test_general_assistant_answers_without_sources_with_tenant_instructions():
+    """ADR-037: genel asistan dokümansız — model cevabı kaynak olmadan da değiştirilmez; kurum talimatı temel
+    talimatın ardına eklenir; arama yapılmaz; kurum kapattıysa 403; gömülü pencerede yok."""
+    model = ScriptedModel(answer("Merhaba, size nasıl yardımcı olabilirim?"))
+    store = Store(general=(True, "Resmi bir dil kullan."))
+    search = Search()
+    out = await runner(model, search=search, store=store).handle(CALLER, body(model="assistant:genel-asistan"))
+    assert out.body["choices"][0]["message"]["content"] == "Merhaba, size nasıl yardımcı olabilirim?"
+    assert out.body["metadata"]["sources"] == [] and search.calls == []
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert system.startswith(assistants.GENERAL_ASSISTANT.system_prompt) and system.endswith("Resmi bir dil kullan.")
+    assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate"}
+    assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:genel-asistan"]
+
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel(), store=Store(general=(False, ""))).handle(
+            CALLER, body(model="assistant:genel-asistan"))
+    assert (e.value.code, e.value.status) == ("general_assistant_disabled", 403)
+    embed = replace(CALLER, purpose="embed")
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel(), store=store).handle(embed, body(model="assistant:genel-asistan"))
+    assert e.value.code == "assistant_not_found"

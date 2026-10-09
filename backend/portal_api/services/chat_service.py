@@ -22,6 +22,7 @@ from portal_api.domain.chat import (
 )
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.domain.evaluation import JUDGE_MODEL
+from portal_api.domain.general_assistant import GENERAL_MODEL
 from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
 
 log = logging.getLogger("hisar.chat")
@@ -86,6 +87,11 @@ class ChatService:
         """Henüz kaydedilmemiş asistan (adım adım formun "Dene" adımı): yalnızca owner/admin."""
         return await self._send(await self._preview_call(actor, definition, collection_ids, messages))
 
+    async def ask_general(self, actor: Principal, messages: list[ChatMessage]) -> ChatAnswer:
+        """Genel asistan (ADR-037): dokümansız yerleşik asistan; kurum kapattıysa 403. Gruplar boş — anahtar
+        hiçbir koleksiyonu göremez."""
+        return await self._send(await self._general_call(actor, messages))
+
     async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
         """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
         göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
@@ -116,6 +122,9 @@ class ChatService:
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
         return await self._open(await self._preview_call(actor, definition, collection_ids, messages))
+
+    async def stream_general(self, actor: Principal, messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+        return await self._open(await self._general_call(actor, messages))
 
     async def stream_model(self, actor: Principal, settings: ModelSettings,
                            messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
@@ -169,6 +178,14 @@ class ChatService:
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
         return _Call(actor, team, slug, per_minute, _assistant_groups(actor, collections),
                      f"assistant:{DRAFT_SLUG}", messages, metadata, stream=definition.stream)
+
+    async def _general_call(self, actor: Principal, messages: list[ChatMessage]) -> _Call:
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            if not (await uow.general_assistant.get()).enabled:
+                raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+            team, slug, per_minute = await _tenant_context(uow)
+        return _Call(actor, team, slug, per_minute, (), GENERAL_MODEL, messages)
 
     async def _model_call(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> _Call:
         settings = settings.validated()

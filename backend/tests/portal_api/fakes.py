@@ -226,6 +226,7 @@ class _FakeUoW:
         self.questions = _FakeQuestions(world, tenant_id)
         self.sso = _FakeSso(world, tenant_id)
         self.feedback = _FakeFeedback(world, tenant_id)
+        self.general_assistant = _FakeGeneralAssistant(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -545,8 +546,16 @@ class _FakeConversations:
         return [e for e in self._w.conversations.values() if e["tenant"] == self._t and e["user"] == user_id]
 
     async def list(self, user_id, target, limit):
-        rows = [e["conv"] for e in self._mine(user_id) if e["conv"].target == target]
-        return sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]
+        from dataclasses import replace
+        rows = [e["conv"] for e in self._mine(user_id) if target is None or e["conv"].target == target]
+
+        def named(c):
+            if c.target.kind == "assistant" and c.target.id in self._w.assistants:
+                return replace(c, target_name=self._w.assistants[c.target.id][1].name)
+            if c.target.kind == "collection" and c.target.id in self._w.collections:
+                return replace(c, target_name=self._w.collections[c.target.id].name)
+            return c
+        return [named(c) for c in sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]]
 
     async def get(self, user_id, conversation_id, lock=False):
         e = self._w.conversations.get(conversation_id)
@@ -1390,3 +1399,20 @@ class FakeServiceProbe:
 
     async def check(self):
         return dict(self.state)
+
+
+class _FakeGeneralAssistant:
+    """Genel asistan ayarı (ADR-037): satır yoksa varsayılan."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+        if not hasattr(world, "general_assistant"):
+            world.general_assistant = {}
+
+    async def get(self):
+        from portal_api.domain.general_assistant import GeneralAssistantSettings
+        return self._w.general_assistant.get(self._t, GeneralAssistantSettings())
+
+    async def save(self, enabled, instructions, actor):
+        from portal_api.domain.general_assistant import GeneralAssistantSettings
+        self._w.general_assistant[self._t] = GeneralAssistantSettings(enabled, instructions, actor, _now())

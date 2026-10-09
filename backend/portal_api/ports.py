@@ -19,6 +19,7 @@ from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
+from portal_api.domain.general_assistant import GeneralAssistantSettings
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
@@ -518,6 +519,14 @@ class AssistantRunRepository(Protocol):
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
 
 
+class GeneralAssistantRepository(Protocol):
+    """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
+
+    async def get(self) -> GeneralAssistantSettings: ...
+
+    async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -539,6 +548,7 @@ class TenantUnitOfWork(Protocol):
     questions: QuestionInsightRepository
     sso: SsoRepository
     feedback: FeedbackRepository
+    general_assistant: GeneralAssistantRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

@@ -37,7 +37,8 @@ class ConversationService:
         self._scope, self._chat, self._pack = scope, chat, guardrail_pack
 
     # --- okuma / silme ----------------------------------------------------------------------------------
-    async def list(self, actor: Principal, target: Target) -> list[Conversation]:
+    async def list(self, actor: Principal, target: Target | None) -> list[Conversation]:
+        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
         async with self._scope(actor.tenant_id) as uow:
             return await uow.conversations.list(await _user_id(uow, actor), target, LIST_LIMIT)
 
@@ -67,7 +68,9 @@ class ConversationService:
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str) -> ChatAnswer:
         question, history = await self._prepare(actor, target, conversation_id, message)
         messages = history_for_model(history, question)
-        if target.kind == "assistant":
+        if target.kind == "general":
+            answer = await self._chat.ask_general(actor, messages)
+        elif target.kind == "assistant":
             answer = await self._chat.ask_assistant(actor, target.id, messages)
         else:
             answer = await self._chat.ask(actor, target.id, messages)
@@ -78,7 +81,9 @@ class ConversationService:
                      message: str) -> AsyncIterator[ChatEvent]:
         question, history = await self._prepare(actor, target, conversation_id, message)
         messages = history_for_model(history, question)
-        if target.kind == "assistant":
+        if target.kind == "general":
+            events = await self._chat.stream_general(actor, messages)
+        elif target.kind == "assistant":
             events = await self._chat.stream_assistant(actor, target.id, messages)
         else:
             events = await self._chat.stream(actor, target.id, messages)
@@ -126,6 +131,8 @@ class ConversationService:
     async def _capture_question(self, uow, actor: Principal, target: Target, question: str,
                                 answer: ChatAnswer) -> None:
         """Soru konuları (ADR-033): yalnızca kurum açtıysa; maskeli soru + kurum tuzlu kişi anahtarı."""
+        if target.kind == "general":       # genel asistanın soru konuları yok (ADR-037; asistan istatistiği yok)
+            return
         enabled, salt, _, _ = await uow.questions.setting()
         if not enabled or not salt or self._pack is None:
             return
