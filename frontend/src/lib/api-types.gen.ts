@@ -136,6 +136,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Avatar
+         * @description Hazır YZ avatarı seç (owner/admin).
+         */
+        put: operations["set_avatar_assistants__assistant_id__avatar_put"];
+        post?: never;
+        /**
+         * Reset Avatar
+         * @description Varsayılan (addan türetilen hazır) avatara dön; yüklenmiş görsel silinir.
+         */
+        delete: operations["reset_avatar_assistants__assistant_id__avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/avatar.webp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Avatar Image
+         * @description Yüklenmiş avatar (kurumun herkesi). ETag ile önbellek; görsel değişince adres sorgusu da değişir.
+         */
+        get: operations["avatar_image_assistants__assistant_id__avatar_webp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/avatar/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Avatar
+         * @description Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
+         *     kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir.
+         */
+        post: operations["upload_avatar_assistants__assistant_id__avatar_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/chat": {
         parameters: {
             query?: never;
@@ -1578,6 +1643,8 @@ export interface components {
         };
         /** AssistantOut */
         AssistantOut: {
+            /** Avatar */
+            avatar?: string | null;
             /** Collection Ids */
             collection_ids: string[];
             /**
@@ -1643,6 +1710,11 @@ export interface components {
             id: string;
             /** Truncated */
             truncated: boolean;
+        };
+        /** AvatarPresetIn */
+        AvatarPresetIn: {
+            /** Preset */
+            preset: string;
         };
         /** ChatIn */
         ChatIn: {
@@ -3346,6 +3418,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_avatar_assistants__assistant_id__avatar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvatarPresetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_avatar_assistants__assistant_id__avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    avatar_image_assistants__assistant_id__avatar_webp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_avatar_assistants__assistant_id__avatar_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
             };
             /** @description Validation Error */
             422: {

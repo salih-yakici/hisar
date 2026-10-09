@@ -14,9 +14,12 @@ import {
   mcpConnectionsQueryOptions,
   playgroundChat,
   previewChat,
+  resetAssistantAvatar,
   saveEmbed,
+  setAssistantAvatar,
   skillsQueryOptions,
   updateAssistant,
+  uploadAssistantAvatar,
 } from "../api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
@@ -37,6 +40,9 @@ function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TDat
 export const useCreateAssistant = () => useInvalidatingMutation(createAssistant)
 export const useUpdateAssistant = () => useInvalidatingMutation(updateAssistant)
 export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
+export const useSetAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
+export const useUploadAssistantAvatar = () => useInvalidatingMutation(uploadAssistantAvatar)
+export const useResetAssistantAvatar = () => useInvalidatingMutation(resetAssistantAvatar)
 
 /** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })

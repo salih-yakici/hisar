@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { ChatConversation } from "@/components/shared/chat-conversation"
 import { ConversationBar } from "@/components/shared/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -62,6 +63,10 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
         <ChatConversation
           key={chat.chatKey}
           initialTurns={chat.initialTurns}
+          speaker={{
+            name: t("Doküman asistanı"),
+            avatar: <AssistantAvatar seed="dokuman-asistani" name={t("Doküman asistanı")} size="sm" />,
+          }}
           onNewChat={chat.startNew}
           notice={notice}
           feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}

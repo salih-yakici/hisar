@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 
-import { api } from "@/lib/api-client"
+import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat"
 import { streamChat } from "@/lib/chat-stream"
@@ -56,6 +56,14 @@ export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdat
   api.put<Assistant>(`/assistants/${encodeURIComponent(id)}`, body)
 
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
+
+/** Avatar (ADR-039): hazır YZ avatarı, kendi görseli (sunucu 256×256 WebP'ye çevirir) ya da varsayılan. */
+export const setAssistantAvatar = ({ id, preset }: { id: string; preset: string }) =>
+  api.put<Assistant>(`/assistants/${encodeURIComponent(id)}/avatar`, { preset })
+export const uploadAssistantAvatar = ({ id, file }: { id: string; file: File }) =>
+  apiUpload<Assistant>(`/assistants/${encodeURIComponent(id)}/avatar/upload`, file)
+export const resetAssistantAvatar = (id: string) =>
+  api.delete<Assistant>(`/assistants/${encodeURIComponent(id)}/avatar`)
 
 type Progress = { onProgress?: (p: ChatProgress) => void }
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react"
 import { HistoryIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { ChatConversation } from "@/components/shared/chat-conversation"
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
+import { ChatConversation, type ChatSpeaker } from "@/components/shared/chat-conversation"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -32,8 +33,10 @@ const GENERAL_EXAMPLES = [
 
 export interface ChatAssistant {
   id: string
+  slug: string
   name: string
   description?: string | null
+  avatar?: string | null
 }
 
 /** URL değeri (`ile`) ↔ konuşma hedefi: genel | <asistan kimliği> | koleksiyon:<kimlik>. */
@@ -82,6 +85,28 @@ export function ChatHome({
     setHistoryOpen(false)
   }
   const startNew = () => onNavigate({ ile: value })
+  const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
+  const speakerName =
+    target.kind === "general"
+      ? t("Genel asistan")
+      : target.kind === "collection"
+        ? t("Doküman asistanı")
+        : (current?.name ?? t("Asistan"))
+  const speakerAvatar = (size: "sm" | "md") => (
+    <AssistantAvatar
+      avatar={current?.avatar}
+      seed={
+        target.kind === "general"
+          ? "genel-asistan"
+          : target.kind === "collection"
+            ? "dokuman-asistani"
+            : (current?.slug ?? value)
+      }
+      name={speakerName}
+      assistantId={current?.id}
+      size={size}
+    />
+  )
   const collectionName =
     target.kind === "collection"
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
@@ -111,17 +136,20 @@ export function ChatHome({
 
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <TargetPicker
-            value={value}
-            onChange={(next) => onNavigate({ ile: next })}
-            generalEnabled={generalEnabled}
-            assistants={assistants.map((a) => ({ value: a.id, label: a.name }))}
-            extra={
-              target.kind === "collection"
-                ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
-                : undefined
-            }
-          />
+          <div className="flex min-w-0 items-end gap-3">
+            {speakerAvatar("md")}
+            <TargetPicker
+              value={value}
+              onChange={(next) => onNavigate({ ile: next })}
+              generalEnabled={generalEnabled}
+              assistants={assistants.map((a) => ({ value: a.id, label: a.name }))}
+              extra={
+                target.kind === "collection"
+                  ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
+                  : undefined
+              }
+            />
+          </div>
           <div className="flex gap-2 md:hidden">
             <Button variant="outline" size="sm" onClick={startNew}>
               <PlusIcon aria-hidden /> {t("Yeni sohbet")}
@@ -155,6 +183,7 @@ export function ChatHome({
           examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : []}
           notice={target.kind === "general" ? undefined : notice}
           attachmentMax={attachmentMax}
+          speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
         />
       </section>
     </div>
@@ -192,6 +221,7 @@ function TargetChat({
   examples,
   notice,
   attachmentMax,
+  speaker,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -201,6 +231,7 @@ function TargetChat({
   examples: string[]
   notice?: string
   attachmentMax: number
+  speaker: ChatSpeaker
 }) {
   const { t } = useTranslation()
   const chat = useConversationChat(target, conversationId)
@@ -235,6 +266,7 @@ function TargetChat({
         .filter(Boolean)
         .join(" ")}
       attachments={{ upload: uploadAttachment, remove: deleteAttachment, max: attachmentMax }}
+      speaker={speaker}
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
       feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}

@@ -37,7 +37,13 @@ function ChatPage() {
   if (tenant.isError) return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => void assistants.refetch()} />
   const generalEnabled = tenant.data.general_assistant
-  const list = assistants.data.map((a) => ({ id: a.id, name: a.name, description: a.description }))
+  const list = assistants.data.map((a) => ({
+    id: a.id,
+    slug: a.slug,
+    name: a.name,
+    description: a.description,
+    avatar: a.avatar,
+  }))
   const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
   if (!fallback && !ile) {
     return (

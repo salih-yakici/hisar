@@ -1,0 +1,5 @@
+{
+  "icons": ["bot", "bot-mesaj", "kivilcim", "beyin", "islemci", "atom", "yorunge", "mesaj", "ag", "tarama"],
+  "tones": ["lacivert", "turkuaz", "mor", "grafit"],
+  "builtin": { "genel-asistan": "kivilcim-lacivert", "dokuman-asistani": "tarama-turkuaz" }
+}

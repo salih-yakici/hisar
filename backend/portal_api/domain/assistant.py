@@ -27,6 +27,7 @@ class Assistant:
     collection_ids: tuple[UUID, ...]
     created_at: datetime
     updated_at: datetime
+    avatar: str | None = None       # preset:<ikon>-<ton> | upload:<sha kısaltması> | None (ADR-039)
 
 
 def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:

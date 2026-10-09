@@ -106,5 +106,8 @@
   "Haftalık": "Weekly",
   "Aylık": "Monthly",
   "Ölçü": "Metric",
-  "Zaman aralığı": "Interval"
+  "Zaman aralığı": "Interval",
+  "{{name}} (yapay zekâ asistanı)": "{{name}} (AI assistant)",
+  "YZ": "AI",
+  "yazıyor…": "is writing…"
 }

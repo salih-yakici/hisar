@@ -76,7 +76,7 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   await chatInput.fill("Fazla mesai ücreti nasıl ödenir?")
   await chatInput.press("Enter")
   await expect(page.getByText("Asistan dokümanlarda arıyor…")).toBeVisible()
-  const reply = page.getByRole("region", { name: "Asistana sor" }).getByText("Asistan", { exact: true })
+  const reply = page.getByRole("region", { name: "Asistana sor" }).getByText("Doküman asistanı", { exact: true })
   await expect(reply).toBeVisible({ timeout: 240_000 })
   await expect(page.getByText(/adım attı/)).toBeVisible()
   await page.getByText(/adım attı/).click()

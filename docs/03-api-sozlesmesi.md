@@ -260,6 +260,10 @@ GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, 
                                               topics_computed_at, satisfaction}
 GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
 PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
+PUT    /assistants/{id}/avatar {preset}          → Assistant   (owner/admin; 40 hazır YZ avatarı, ADR-039)
+POST   /assistants/{id}/avatar/upload multipart → Assistant   (PNG/JPEG/WebP ≤ 1 MB, ≥ 256², kareye yakın)
+DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana dön)
+GET    /assistants/{id}/avatar.webp              → image/webp  (kurumun herkesi; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at}   (herkes)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000}  (owner/admin; ADR-037)
 ```
@@ -632,6 +636,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
+| `avatar_invalid` | 422 | Avatar: bilinmeyen hazır avatar ya da görsel kurala uymuyor (PNG / JPEG / WebP, ≥ 256×256, kareye yakın; ADR-039) |
+| `avatar_too_large` | 413 | Avatar görseli 1 MB'tan büyük (ADR-039) |
 | `attachment_budget_full` | 409 | Konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşıyor; yeni sohbette ekle (ADR-038) |
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |

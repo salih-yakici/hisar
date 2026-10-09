@@ -12,6 +12,9 @@ import {
   SparklesIcon,
 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
+import { AssistantArt } from "@/components/shared/assistant-art"
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
+import { AvatarPicker } from "./avatar-picker"
 import { toast } from "sonner"
 import { cn } from "cn"
 import type { ChatProgress } from "@/lib/chat"
@@ -36,6 +39,9 @@ import {
   useCatalog,
   useCollectionChoices,
   useCreateAssistant,
+  useResetAssistantAvatar,
+  useSetAssistantAvatar,
+  useUploadAssistantAvatar,
   useMcpConnections,
   usePreviewChat,
   useSkills,
@@ -138,6 +144,13 @@ function WizardBody({
   const { t } = useTranslation()
   const create = useCreateAssistant()
   const update = useUpdateAssistant()
+  const setAvatar = useSetAssistantAvatar()
+  const uploadAvatar = useUploadAssistantAvatar()
+  const resetAvatar = useResetAssistantAvatar()
+  // Yeni asistanda avatar seçimi bekler; oluşturulunca uygulanır (ADR-039)
+  const [pendingAvatar, setPendingAvatar] = useState<{ preset?: string; file?: File } | null>(null)
+  const avatarBusy = setAvatar.isPending || uploadAvatar.isPending || resetAvatar.isPending
+  const avatarError = setAvatar.error ?? uploadAvatar.error ?? resetAvatar.error
   const [reached, setReached] = useState(editing ? WIZARD_STEPS.length - 1 : step)
 
   const template = templates.find((x) => x.slug === initialTemplate)
@@ -201,6 +214,8 @@ function WizardBody({
             collection_ids: v.collection_ids,
             definition: definitionOf(v),
           })
+          if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
+          else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
           toast.success(t("“{{name}}” oluşturuldu.", { name: created.name }))
           await navigate({
             to: "/asistanlar/$assistantId",
@@ -273,7 +288,49 @@ function WizardBody({
           className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
         >
           <legend className="sr-only">{t(WIZARD_STEPS[step].label)}</legend>
-          {step === 0 && <StepBasics form={form} editing={editing} templates={templates} />}
+          {step === 0 && (
+            <StepBasics
+              form={form}
+              editing={editing}
+              templates={templates}
+              avatar={
+                canManage ? (
+                  <AvatarPicker
+                    value={
+                      assistant
+                        ? (assistant.avatar ?? null)
+                        : pendingAvatar?.preset
+                          ? `preset:${pendingAvatar.preset}`
+                          : null
+                    }
+                    seed={assistant?.slug ?? (values.name || "yeni")}
+                    name={values.name}
+                    assistantId={assistant?.id}
+                    pendingFile={assistant ? null : pendingAvatar?.file}
+                    busy={avatarBusy}
+                    error={avatarError}
+                    onPreset={(preset) =>
+                      assistant
+                        ? setAvatar.mutate(
+                            { id: assistant.id, preset },
+                            { onSuccess: () => toast.success(t("Avatar güncellendi.")) }
+                          )
+                        : setPendingAvatar({ preset })
+                    }
+                    onUpload={(file) =>
+                      assistant
+                        ? uploadAvatar.mutate(
+                            { id: assistant.id, file },
+                            { onSuccess: () => toast.success(t("Avatar güncellendi.")) }
+                          )
+                        : setPendingAvatar({ file })
+                    }
+                    onReset={() => (assistant ? resetAvatar.mutate(assistant.id) : setPendingAvatar(null))}
+                  />
+                ) : undefined
+              }
+            />
+          )}
           {step === 1 && <StepKnowledge form={form} />}
           {step === 2 && <StepCapabilities form={form} />}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
@@ -321,7 +378,7 @@ function WizardBody({
             </div>
           )}
         </fieldset>
-        {!last && <Summary values={values} templates={templates} />}
+        {!last && <Summary values={values} templates={templates} assistant={assistant} />}
       </Shell>
     </div>
   )
@@ -329,7 +386,17 @@ function WizardBody({
 
 type Form = UseFormReturn<WizardValues>
 
-function StepBasics({ form, editing, templates }: { form: Form; editing: boolean; templates: Template[] }) {
+function StepBasics({
+  form,
+  editing,
+  templates,
+  avatar,
+}: {
+  form: Form
+  editing: boolean
+  templates: Template[]
+  avatar?: ReactNode
+}) {
   const { errors } = form.formState
   const selected = useWatch({ control: form.control, name: "template_slug" })
   const { t } = useTranslation()
@@ -390,6 +457,7 @@ function StepBasics({ form, editing, templates }: { form: Form; editing: boolean
       >
         {(aria) => <Textarea id="wz-desc" rows={2} {...aria} {...form.register("description")} />}
       </FormField>
+      {avatar}
     </>
   )
 }
@@ -723,6 +791,7 @@ function StepTry({
             <ChatConversation
               key={assistant.id}
               label={t("Asistanı dene")}
+              speaker={speakerOf(assistant, values.name)}
               send={send}
               intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
             />
@@ -733,6 +802,7 @@ function StepTry({
         <ChatConversation
           key={assistant?.id ?? "yeni"}
           label={t("Asistanı dene")}
+          speaker={speakerOf(assistant, values.name)}
           send={send}
           intro={t("Bir soru sor; asistan seçtiğin koleksiyonlarda arayıp kaynak numaralarıyla cevap verir.")}
         />
@@ -773,7 +843,15 @@ function StepTry({
   )
 }
 
-function Summary({ values, templates }: { values: WizardValues; templates: Template[] }) {
+function Summary({
+  values,
+  templates,
+  assistant,
+}: {
+  values: WizardValues
+  templates: Template[]
+  assistant?: Assistant
+}) {
   const collections = useCollectionChoices()
   const skills = useSkills()
   const { t } = useTranslation()
@@ -785,10 +863,18 @@ function Summary({ values, templates }: { values: WizardValues; templates: Templ
       aria-label={t("Özet")}
       className="flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-20"
     >
-      <div className="h-20">
-        <GeneratedArt seed={values.name || "yeni-asistan"} />
+      <div className="relative h-20">
+        <AssistantArt seed={assistant?.id ?? (values.name || "yeni-asistan")} />
+        <AssistantAvatar
+          avatar={assistant?.avatar}
+          seed={assistant?.slug ?? (values.name || "yeni")}
+          name={values.name || t("Adsız asistan")}
+          assistantId={assistant?.id}
+          size="lg"
+          className="absolute -bottom-6 left-5 rounded-full ring-4 ring-card"
+        />
       </div>
-      <div className="flex flex-col gap-4 p-5 text-sm">
+      <div className="flex flex-col gap-4 p-5 pt-8 text-sm">
         <div>
           <p className="truncate text-base font-semibold">{values.name || t("Adsız asistan")}</p>
           <p className="text-[13px] text-muted-foreground">
@@ -894,4 +980,21 @@ function ToggleCard({
       </span>
     </label>
   )
+}
+
+/** Deneme sohbetinde cevap başlığı: kaydedilmiş asistanın avatarı; yenide addan türetilen (ADR-039). */
+function speakerOf(assistant: Assistant | undefined, draftName: string) {
+  const name = draftName.trim() || assistant?.name || "Asistan"
+  return {
+    name,
+    avatar: (
+      <AssistantAvatar
+        avatar={assistant?.avatar}
+        seed={assistant?.slug ?? name}
+        name={name}
+        assistantId={assistant?.id}
+        size="sm"
+      />
+    ),
+  }
 }

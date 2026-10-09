@@ -424,6 +424,21 @@ class _FakeAssistants:
 
     async def delete(self, assistant_id):
         self._w.assistants.pop(assistant_id, None)
+        getattr(self._w, "avatars", {}).pop(assistant_id, None)
+
+    async def set_avatar(self, assistant_id, avatar):
+        images = self._w.__dict__.setdefault("avatars", {})
+        if avatar != "upload":
+            images.pop(assistant_id, None)
+        value = f"upload:{images[assistant_id][1][:12]}" if avatar == "upload" else avatar
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, avatar=value))
+
+    async def save_avatar_image(self, assistant_id, image, sha256):
+        self._w.__dict__.setdefault("avatars", {})[assistant_id] = (image, sha256)
+
+    async def avatar_image(self, assistant_id):
+        return self._w.__dict__.get("avatars", {}).get(assistant_id) if assistant_id in self._mine() else None
 
 
 class _FakeUsers:

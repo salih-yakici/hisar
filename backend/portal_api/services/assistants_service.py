@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
 from uuid import UUID
 
 from hisar_core.assistants import Definition, Skill, Template
@@ -7,6 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
+from portal_api.domain.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
 from portal_api.ports import TenantScope
 
 
@@ -15,8 +18,11 @@ class AssistantsService:
     oluşturma, düzenleme, silme owner/admin. Şablon kopyalanır: şablon sonradan değişse de asistan değişmez."""
 
     def __init__(self, scope: TenantScope, catalog: dict[str, Template],
-                 skills: dict[str, Skill] | None = None) -> None:
+                 skills: dict[str, Skill] | None = None,
+                 normalize_avatar: Callable[[bytes], tuple[bytes, str]] | None = None) -> None:
+        """`normalize_avatar`: yüklenen görseli doğrulayıp 256×256 WebP'ye çeviren işlev (ADR-039, Pillow)."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
+        self._normalize = normalize_avatar
 
     def catalog(self) -> list[Template]:
         return list(self._catalog.values())
@@ -80,6 +86,51 @@ class AssistantsService:
                                            "tools": list(definition.tools), "collections": len(ids)})
             updated = await uow.assistants.get(assistant_id)
         return _found(updated)
+
+    # --- avatar (ADR-039) -------------------------------------------------------------------------------
+    async def set_avatar_preset(self, actor: Principal, assistant_id: UUID, preset: str) -> Assistant:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        value = clean_preset(preset)
+        async with self._scope(actor.tenant_id) as uow:
+            _found(await uow.assistants.get(assistant_id))
+            await uow.assistants.set_avatar(assistant_id, value)
+            await uow.audit.append("assistant.avatar_changed", resource=str(assistant_id), actor_type="user",
+                                   detail={"kind": "preset"})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def upload_avatar(self, actor: Principal, assistant_id: UUID, data: bytes) -> Assistant:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
+        async with self._scope(actor.tenant_id) as uow:
+            _found(await uow.assistants.get(assistant_id))
+        if self._normalize is None:
+            raise AppError("avatar_invalid", 422, "Görsel yükleme bu kurulumda kapalı")
+        image, sha = await asyncio.to_thread(self._normalize, data)
+        async with self._scope(actor.tenant_id) as uow:
+            _found(await uow.assistants.get(assistant_id))
+            await uow.assistants.save_avatar_image(assistant_id, image, sha)
+            await uow.assistants.set_avatar(assistant_id, UPLOAD)
+            await uow.audit.append("assistant.avatar_changed", resource=str(assistant_id), actor_type="user",
+                                   detail={"kind": "upload", "bytes": len(image)})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def reset_avatar(self, actor: Principal, assistant_id: UUID) -> Assistant:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            _found(await uow.assistants.get(assistant_id))
+            await uow.assistants.set_avatar(assistant_id, None)
+            await uow.audit.append("assistant.avatar_changed", resource=str(assistant_id), actor_type="user",
+                                   detail={"kind": "default"})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def avatar_image(self, actor: Principal, assistant_id: UUID) -> tuple[bytes, str]:
+        """Kurumun herkesi görür (asistanla sohbet eden herkes avatarı görür)."""
+        async with self._scope(actor.tenant_id) as uow:
+            found = await uow.assistants.avatar_image(assistant_id)
+        if found is None:
+            raise AppError("not_found", 404, "Avatar yok")
+        return found
 
     async def delete(self, actor: Principal, assistant_id: UUID) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)

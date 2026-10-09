@@ -18,8 +18,14 @@ export function VisualCard({
   actions,
   children,
   className,
+  art,
+  leading,
 }: {
   seed: string
+  /** Görsel (verilmezse addan üretilen manzara) — asistanlar kendi desenini verir */
+  art?: ReactNode
+  /** Başlığın solunda (ör. asistan avatarı) */
+  leading?: ReactNode
   badge?: ReactNode
   code?: string
   title: string
@@ -39,19 +45,24 @@ export function VisualCard({
       )}
     >
       <div className="relative h-36 shrink-0 overflow-hidden">
-        <GeneratedArt seed={seed} className="transition-[scale] duration-500 group-hover:scale-105" />
+        <div className="h-full w-full transition-[scale] duration-500 group-hover:scale-105">
+          {art ?? <GeneratedArt seed={seed} />}
+        </div>
         {badge && <div className="absolute top-3 left-3">{badge}</div>}
         {actions && <div className="absolute top-3 right-3 z-10">{actions}</div>}
-        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 text-white">
-          {code && (
-            <span className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest uppercase opacity-90">
-              <span className="h-3 w-1 rounded-full bg-white/90" aria-hidden />
-              <span className="truncate" translate="no">
-                {code}
+        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 text-white">
+          {leading}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {code && (
+              <span className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest uppercase opacity-90">
+                <span className="h-3 w-1 rounded-full bg-white/90" aria-hidden />
+                <span className="truncate" translate="no">
+                  {code}
+                </span>
               </span>
-            </span>
-          )}
-          <h2 className="truncate text-lg leading-tight font-semibold drop-shadow-sm">{title}</h2>
+            )}
+            <h2 className="truncate text-lg leading-tight font-semibold drop-shadow-sm">{title}</h2>
+          </div>
         </div>
       </div>
       {titleLink?.(<span className="sr-only">{title}</span>)}

@@ -7,6 +7,7 @@ from hisar_core.models import ModelCatalog, catalog
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
+from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
@@ -306,7 +307,7 @@ def get_features() -> dict[str, bool]:
 
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills)
+    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar)
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:

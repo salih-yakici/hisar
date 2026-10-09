@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { BotIcon, Code2Icon, CpuIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { cn } from "cn"
 
 import { ChatConversation } from "@/components/shared/chat-conversation"
@@ -10,7 +11,6 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { FormField } from "@/components/shared/form-field"
-import { GeneratedArt } from "@/components/shared/generated-art"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
@@ -267,9 +267,13 @@ function AssistantPlayground({
       }
       title={assistant.name}
       art={
-        <span className="size-10 shrink-0 overflow-hidden rounded-lg">
-          <GeneratedArt seed={assistant.id} className="size-full" />
-        </span>
+        <AssistantAvatar
+          avatar={assistant.avatar}
+          seed={assistant.slug}
+          name={assistant.name}
+          assistantId={assistant.id}
+          size="md"
+        />
       }
       badges={
         <>
@@ -309,6 +313,18 @@ function AssistantPlayground({
       ) : (
         <ChatConversation
           key={`${conversation.chatKey}-${trying ? "deneme" : "kayit"}`}
+          speaker={{
+            name: assistant.name,
+            avatar: (
+              <AssistantAvatar
+                avatar={assistant.avatar}
+                seed={assistant.slug}
+                name={assistant.name}
+                assistantId={assistant.id}
+                size="sm"
+              />
+            ),
+          }}
           initialTurns={trying ? [] : conversation.initialTurns}
           onNewChat={conversation.startNew}
           notice={trying ? undefined : chatNotice}

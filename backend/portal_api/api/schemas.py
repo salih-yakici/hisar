@@ -341,6 +341,11 @@ class AssistantOut(BaseModel):
     collection_ids: list[UUID]
     created_at: datetime
     updated_at: datetime
+    avatar: str | None = None       # preset:<ikon>-<ton> | upload:<kısa sha> (görsel: …/avatar.webp) | None
+
+
+class AvatarPresetIn(BaseModel):
+    preset: str = Field(min_length=1, max_length=48)   # <ikon>-<ton> (40 hazır YZ avatarı, ADR-039)
 
 
 class AssistantCreateIn(BaseModel):

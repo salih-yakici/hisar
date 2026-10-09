@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { AssistantArt } from "@/components/shared/assistant-art"
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visual-card"
 import { Button } from "@/components/ui/button"
 import { compareText, formatDate } from "@/lib/format"
@@ -81,6 +83,10 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                 <VisualCard
                   className="flex-1"
                   seed={a.id}
+                  art={<AssistantArt seed={a.id} />}
+                  leading={
+                    <AssistantAvatar avatar={a.avatar} seed={a.slug} name={a.name} assistantId={a.id} size="lg" />
+                  }
                   badge={
                     a.verified ? (
                       <GlassBadge tone="success">

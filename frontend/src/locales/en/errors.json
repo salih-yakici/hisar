@@ -116,5 +116,7 @@
   "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list.",
   "Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay.": "This question is already in the set. Change the question or dismiss the candidate.",
   "Genel asistan kurumunda kapalı. Listeden bir asistan seç.": "The general assistant is turned off in your organization. Pick an assistant from the list.",
-  "Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle.": "Files in this chat reached the limit. Attach the file in a new chat."
+  "Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle.": "Files in this chat reached the limit. Attach the file in a new chat.",
+  "Avatar geçersiz. PNG, JPEG ya da WebP; en az 256×256, kareye yakın bir görsel seç.": "Invalid avatar. Choose a roughly square PNG, JPEG or WebP image of at least 256×256.",
+  "Görsel çok büyük. En fazla 1 MB yükle.": "The image is too large. Upload at most 1 MB."
 }

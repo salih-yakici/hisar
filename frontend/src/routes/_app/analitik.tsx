@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { z } from "zod"
 
+import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { AssistantHealthPanel } from "@/components/shared/assistant-health"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -164,6 +165,7 @@ function AnalyticsPage() {
           slug={search.asistan}
           range={range}
           assistantId={assistants.data?.find((a) => a.slug === search.asistan)?.id}
+          avatar={assistants.data?.find((a) => a.slug === search.asistan)?.avatar ?? null}
           isOwner={me.role === "owner"}
         />
       ) : (
@@ -397,11 +399,13 @@ function AssistantView({
   slug,
   range,
   assistantId,
+  avatar,
   isOwner,
 }: {
   slug: string
   range: RangeKey
   assistantId?: string
+  avatar: string | null
   isOwner: boolean
 }) {
   const { t } = useTranslation()
@@ -433,6 +437,7 @@ function AssistantView({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
+          <AssistantAvatar avatar={avatar} seed={slug} name={d.name} assistantId={assistantId} size="lg" />
           <h2 className="truncate text-xl font-semibold">{d.name}</h2>
           <StatusBadge tone="neutral">{d.builtin ? t("Yerleşik") : t("Kurum asistanı")}</StatusBadge>
         </div>

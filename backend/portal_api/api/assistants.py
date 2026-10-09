@@ -1,10 +1,12 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
+from starlette.datastructures import UploadFile
 
 from hisar_core.assistants import Definition, Template
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
@@ -14,6 +16,7 @@ from portal_api.api.schemas import (
     AssistantOut,
     AssistantPreviewChatIn,
     AssistantUpdateIn,
+    AvatarPresetIn,
     ChatOut,
     DefinitionIO,
     EvaluationOut,
@@ -29,6 +32,7 @@ from portal_api.dependencies import (
     get_conversation_service,
 )
 from portal_api.domain.assistant import Assistant, is_verified
+from portal_api.domain.avatar import MAX_UPLOAD_BYTES
 from portal_api.domain.chat import ChatMessage
 from portal_api.domain.conversation import Target
 from portal_api.services.assistant_insights_service import AssistantInsightsService
@@ -67,7 +71,7 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         description=a.description, template_slug=a.template_slug,
                         template_name=template.name if template else None, verified=is_verified(a, catalog),
                         definition=_definition_out(a.definition), collection_ids=list(a.collection_ids),
-                        created_at=a.created_at, updated_at=a.updated_at)
+                        created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar)
 
 
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
@@ -134,6 +138,64 @@ async def delete(assistant_id: UUID, principal: Principal = Depends(current_prin
                  svc: AssistantsService = Depends(get_assistants_service)):
     await svc.delete(principal, assistant_id)
     return Response(status_code=204)
+
+
+# --- avatar (ADR-039) -----------------------------------------------------------------------------------
+AVATAR_MULTIPART_OVERHEAD = 64 * 1024
+
+
+@router.put("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
+async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Principal = Depends(current_principal),
+                     svc: AssistantsService = Depends(get_assistants_service)):
+    """Hazır YZ avatarı seç (owner/admin)."""
+    return _assistant_out(await svc.set_avatar_preset(principal, assistant_id, body.preset), svc.templates)
+
+
+@router.post(
+    "/assistants/{assistant_id}/avatar/upload",
+    response_model=AssistantOut,
+    openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+        "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
+    }}}}},
+)
+async def upload_avatar(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
+                        svc: AssistantsService = Depends(get_assistants_service)):
+    """Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
+    kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir."""
+    length = request.headers.get("content-length")
+    if length is None or not length.isdigit():
+        raise AppError("validation_error", 422, "Content-Length gerekli")
+    if int(length) > MAX_UPLOAD_BYTES + AVATAR_MULTIPART_OVERHEAD:
+        raise AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
+    form = await request.form(max_files=1, max_fields=1)
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await form.close()
+    return _assistant_out(await svc.upload_avatar(principal, assistant_id, data), svc.templates)
+
+
+@router.delete("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
+async def reset_avatar(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                       svc: AssistantsService = Depends(get_assistants_service)):
+    """Varsayılan (addan türetilen hazır) avatara dön; yüklenmiş görsel silinir."""
+    return _assistant_out(await svc.reset_avatar(principal, assistant_id), svc.templates)
+
+
+@router.get("/assistants/{assistant_id}/avatar.webp", response_class=Response,
+            responses={200: {"content": {"image/webp": {}}}})
+async def avatar_image(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
+                       svc: AssistantsService = Depends(get_assistants_service)):
+    """Yüklenmiş avatar (kurumun herkesi). ETag ile önbellek; görsel değişince adres sorgusu da değişir."""
+    image, sha = await svc.avatar_image(principal, assistant_id)
+    etag = f'"{sha}"'
+    headers = {"ETag": etag, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(image, media_type="image/webp", headers=headers)
 
 
 @router.post("/assistants/{assistant_id}/chat", response_model=ChatOut)

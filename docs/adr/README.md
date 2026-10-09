@@ -1395,3 +1395,27 @@ asistanın ve koleksiyon sohbetinin 👍/👎'ı hiçbir sayımda görünmüyord
 
 **Sonuç ve sınırlar.** Taranmış PDF okunmaz (OCR sonraki iş). Büyük dosyada model dosyanın yalnızca başını
 görebilir; kırpma kullanıcıya söylenir. API ve gömülü pencerede ek yok.
+
+## ADR-039 — Asistan avatarı ve asistanlara özgü kart görseli
+
+**Sorun.** Asistan kartları koleksiyon kartlarıyla aynı manzara görselini taşıyordu; ikisi ayırt edilmiyordu.
+Sohbette cevabın hangi asistandan geldiği yalnızca yazıyla belliydi. Kurumlar asistanlarına kendi kimliğini
+vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilmeli.
+
+**Karar.**
+1. **40 hazır YZ avatarı** kodda üretilir (10 YZ ikonu × 4 kurumsal ton; biçim tona bağlı). Dışarıdan görsel
+   yok, telif yok. Liste ön yüzde `src/lib/avatar-presets.json`, backend'de `domain/avatar.py`; test ikisini
+   karşılaştırır. Avatar seçilmemişse addan türetilen sabit hazır avatar; yerleşikler sabit.
+2. **Yüklenen avatar:**
+   - Kabul: PNG / JPEG / WebP, ≤ 1 MB, ≥ 256×256, en / boy ≤ 1,25. SVG ve GIF reddedilir (betik, animasyon).
+   - Sunucu Pillow ile açar (piksel sınırı), ortadan kare kırpar, **256×256 WebP'ye yeniden kodlar**. Meta veri
+     yazılmaz.
+   - `assistant_avatars`'ta saklanır (≤ 64 KB, RLS, asistanla CASCADE). Kurumun herkesi görür, owner/admin
+     değiştirir.
+   - Görsel `GET /assistants/{id}/avatar.webp` ile ETag'li sunulur.
+3. **"YZ" işareti zorunlu:** arayüz her avatarın köşesine, yüklenen görsel dahil, "YZ" rozetini koyar;
+   erişilebilir ad "<ad> (yapay zekâ asistanı)". Kaldırılamaz.
+4. Asistan kartı görseli düğüm / ağ deseni (`AssistantArt`); koleksiyonlar manzarada kalır.
+5. Avatar şuralarda görünür: sohbet cevap başlığı, Sohbet seçicisi, Playground, asistan formu, Analitik.
+
+**Sınır.** Gömülü pencerede avatar bu sürümde yok (statik pencere hazır avatar çizicisini taşımıyor); sonraki iş.

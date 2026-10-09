@@ -75,6 +75,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
   eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
   attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
+  avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; en az 256×256, kareye yakın bir görsel seç."),
+  avatar_too_large: k("Görsel çok büyük. En fazla 1 MB yükle."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   // kurum SSO'su (ADR-034)

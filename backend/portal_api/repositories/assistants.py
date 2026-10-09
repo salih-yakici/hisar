@@ -14,19 +14,22 @@ from portal_api.domain.assistant import Assistant
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
            a.created_at, a.updated_at,
+           CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
                     FILTER (WHERE ac.collection_id IS NOT NULL), '{{}}') AS collection_ids
       FROM assistants a
       LEFT JOIN assistant_collections ac ON ac.tenant_id = a.tenant_id AND ac.assistant_id = a.id
+      LEFT JOIN assistant_avatars av ON av.tenant_id = a.tenant_id AND av.assistant_id = a.id
      WHERE a.tenant_id = :t {where}
-     GROUP BY a.id
+     GROUP BY a.id, av.sha256
 """
 
 
 def _assistant(r) -> Assistant:
     definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
-                     Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at)
+                     Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
+                     r.avatar)
 
 
 class PgAssistantRepository:
@@ -88,3 +91,26 @@ class PgAssistantRepository:
     async def delete(self, assistant_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM assistants WHERE tenant_id = :t AND id = :id"),
                               {"t": self._t, "id": assistant_id})
+
+    async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None:
+        """`preset:…` | `upload` | None (varsayılan). Hazır avatara ya da varsayılana dönünce görsel silinir."""
+        await self._s.execute(text(
+            "UPDATE assistants SET avatar = :v, updated_at = now() WHERE tenant_id = :t AND id = :id"),
+            {"t": self._t, "id": assistant_id, "v": avatar})
+        if avatar != "upload":
+            await self._s.execute(text(
+                "DELETE FROM assistant_avatars WHERE tenant_id = :t AND assistant_id = :id"),
+                {"t": self._t, "id": assistant_id})
+
+    async def save_avatar_image(self, assistant_id: UUID, image: bytes, sha256: str) -> None:
+        await self._s.execute(text("""
+            INSERT INTO assistant_avatars (tenant_id, assistant_id, image, sha256) VALUES (:t, :id, :img, :sha)
+            ON CONFLICT (tenant_id, assistant_id)
+              DO UPDATE SET image = EXCLUDED.image, sha256 = EXCLUDED.sha256, updated_at = now()"""),
+            {"t": self._t, "id": assistant_id, "img": image, "sha": sha256})
+
+    async def avatar_image(self, assistant_id: UUID) -> tuple[bytes, str] | None:
+        row = (await self._s.execute(text(
+            "SELECT image, sha256 FROM assistant_avatars WHERE tenant_id = :t AND assistant_id = :id"),
+            {"t": self._t, "id": assistant_id})).first()
+        return (bytes(row.image), row.sha256) if row else None

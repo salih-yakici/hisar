@@ -8,6 +8,7 @@ import {
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -47,6 +48,12 @@ export interface ChatFeedback {
   withdraw: (seq: number) => Promise<void>
 }
 
+/** Cevabı veren asistan (ADR-039): avatar + ad; verilmezse "Asistan" yazar. */
+export interface ChatSpeaker {
+  name: string
+  avatar: ReactNode
+}
+
 /** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. */
 export interface ChatAttachments {
   upload: (file: File) => Promise<AttachmentRef>
@@ -71,6 +78,7 @@ export function ChatConversation({
   notice,
   feedback,
   attachments,
+  speaker,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette) */
@@ -95,6 +103,8 @@ export function ChatConversation({
   feedback?: ChatFeedback
   /** Dosya ekleme (ADR-038; Sohbet ekranı) */
   attachments?: ChatAttachments
+  /** Cevap başlığında asistanın avatarı ve adı (ADR-039) */
+  speaker?: ChatSpeaker
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -230,7 +240,7 @@ export function ChatConversation({
               </li>
             ) : (
               <li key={i} className="flex flex-col gap-1.5">
-                <AssistantAnswer result={turn.result} showMeta={showMeta} />
+                <AssistantAnswer result={turn.result} showMeta={showMeta} speaker={speaker} />
                 {feedback && turn.result.message_seq != null && (
                   <AnswerFeedback
                     initial={turn.feedback}
@@ -245,7 +255,7 @@ export function ChatConversation({
           {pending && (
             <li className="flex flex-col gap-2">
               {live.text ? (
-                <StreamingAnswer text={live.text} />
+                <StreamingAnswer text={live.text} speaker={speaker} />
               ) : (
                 <div role="status" aria-live="polite" className="flex flex-col gap-2">
                   <span className="text-[13px] text-muted-foreground">
@@ -346,11 +356,22 @@ export function ChatConversation({
 }
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
-function StreamingAnswer({ text }: { text: string }) {
+function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {
+  if (!speaker) return <span className="text-[13px] text-muted-foreground">{fallback}</span>
+  return (
+    <span className="flex items-center gap-2 text-[13px] font-medium">
+      {speaker.avatar}
+      <span className="truncate">{speaker.name}</span>
+      {fallback !== speaker.name && <span className="font-normal text-muted-foreground">{fallback}</span>}
+    </span>
+  )
+}
+
+function StreamingAnswer({ text, speaker }: { text: string; speaker?: ChatSpeaker }) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4" aria-busy="true">
-      <span className="text-[13px] text-muted-foreground">{t("Asistan yazıyor…")}</span>
+      <SpeakerLabel speaker={speaker} fallback={speaker ? t("yazıyor…") : t("Asistan yazıyor…")} />
       <p className="text-sm leading-relaxed break-words whitespace-pre-line">
         {text}
         <span
@@ -362,7 +383,15 @@ function StreamingAnswer({ text }: { text: string }) {
   )
 }
 
-function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: boolean }) {
+function AssistantAnswer({
+  result,
+  showMeta,
+  speaker,
+}: {
+  result: ChatReply
+  showMeta: boolean
+  speaker?: ChatSpeaker
+}) {
   const meta = showMeta ? replyMeta(result) : ""
   const cited = citedNumbers(result.answer)
   const sources = result.sources.filter((s) => cited.has(s.n))
@@ -372,7 +401,7 @@ function AssistantAnswer({ result, showMeta }: { result: ChatReply; showMeta: bo
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-      <span className="text-[13px] text-muted-foreground">{t("Asistan")}</span>
+      <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
         {parseAnswer(result.answer).map((block, i) =>
           block.kind === "list" ? (

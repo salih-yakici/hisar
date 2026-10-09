@@ -378,6 +378,15 @@ CREATE TABLE message_feedback (                 -- RLS + FORCE; hisar_ro okuyama
 );  -- CHECK: paylaşılmayan satırda içerik yok; ileti / konuşma silinince geri bildirim de silinir
 ```
 
+## Asistan avatarı (ADR-039, göç 0031)
+
+```sql
+ALTER TABLE assistants ADD COLUMN avatar text;   -- preset:<ikon>-<ton> | upload | NULL (addan türetilen hazır)
+CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 WebP, meta veri yok; RLS + FORCE
+  tenant_id, assistant_id PK (FK assistants, CASCADE), image bytea (≤ 64 KB), sha256, updated_at
+);
+```
+
 ## Genel asistan ayarı (ADR-037, göç 0028)
 
 ```sql
