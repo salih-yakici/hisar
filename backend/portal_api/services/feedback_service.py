@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.evaluation import EvalCase, clean_cases
+from portal_api.domain.evaluation import EvalCase, clean_cases, norm
 from portal_api.domain.feedback import (
     CANDIDATE_TAG,
     CANDIDATES_LIMIT,
@@ -95,6 +95,8 @@ class FeedbackService:
         async with self._scope(actor.tenant_id) as uow:
             await self._open_candidate(uow, assistant_id, candidate_id)
             existing = await uow.evals.cases(assistant_id)
+            if any(norm(c.question) == norm(case.question) for c in existing):
+                raise AppError("eval_case_duplicate", 409, "Bu soru değerlendirme setinde zaten var")
             new = replace(case, id=None, tag=case.tag or CANDIDATE_TAG)
             cases = clean_cases([*existing, new], (await uow.effective_limits())[Limit.EVAL_CASES_PER_ASSISTANT])
             await uow.evals.replace_cases(assistant_id, cases)

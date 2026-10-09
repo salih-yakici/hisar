@@ -302,6 +302,10 @@
             "title": "Avg Ms",
             "type": "integer"
           },
+          "disliked": {
+            "title": "Disliked",
+            "type": "integer"
+          },
           "errors": {
             "title": "Errors",
             "type": "integer"
@@ -312,6 +316,10 @@
             },
             "title": "Flags",
             "type": "array"
+          },
+          "liked": {
+            "title": "Liked",
+            "type": "integer"
           },
           "not_found": {
             "title": "Not Found",
@@ -350,7 +358,9 @@
           "avg_ms",
           "p95_ms",
           "avg_context_tokens",
-          "flags"
+          "flags",
+          "liked",
+          "disliked"
         ],
         "title": "OpsAssistantHealthOut",
         "type": "object"

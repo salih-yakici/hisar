@@ -54,6 +54,21 @@ export function EvalPanel({
   const candidates = useEvalCandidates(assistantId)
   const [selected, setSelected] = useState<string | null>(null)
   const [tab, setTab] = useState<string | null>(initialTab ?? null)
+  // Adaylardan sete eklenen soru sayısı (bu oturumda): "Şimdi değerlendir" kısayolu için (ADR-036)
+  const [accepted, setAccepted] = useState(0)
+  const start = useStartEvalRun(assistantId)
+
+  async function startRun() {
+    try {
+      const run = await start.mutateAsync({ assistantId, draft })
+      setSelected(run.id)
+      setTab("sonuclar")
+      setAccepted(0)
+    } catch {
+      // hata RunBar'da
+    }
+  }
+
   if (cases.isPending || runs.isPending) return <LoadingSkeleton rows={3} />
   if (cases.isError) return <ErrorState error={cases.error} onRetry={() => cases.refetch()} />
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
@@ -77,10 +92,8 @@ export function EvalPanel({
         draft={draft}
         caseCount={cases.data.length}
         latest={runs.data[0]}
-        onStarted={(id) => {
-          setSelected(id)
-          setTab("sonuclar")
-        }}
+        start={start}
+        onStart={() => void startRun()}
       />
       <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
         <TabsList>
@@ -101,8 +114,27 @@ export function EvalPanel({
         <TabsContent value="set">
           <CaseEditor key={cases.dataUpdatedAt} assistantId={assistantId} cases={cases.data} />
         </TabsContent>
-        <TabsContent value="adaylar">
-          <CandidateList assistantId={assistantId} />
+        <TabsContent value="adaylar" className="flex flex-col gap-3">
+          {accepted > 0 && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-[13px]"
+            >
+              <span>
+                {t("{{count}} soru sete eklendi. Düzelmeyi görmek için değerlendirmeyi yeniden çalıştır.", {
+                  count: accepted,
+                })}
+              </span>
+              <Button
+                size="sm"
+                onClick={() => void startRun()}
+                disabled={start.isPending || (runs.data[0] != null && isActive(runs.data[0]))}
+              >
+                <PlayIcon aria-hidden /> {start.isPending ? t("Başlatılıyor…") : t("Şimdi değerlendir")}
+              </Button>
+            </div>
+          )}
+          <CandidateList assistantId={assistantId} onAccepted={() => setAccepted((n) => n + 1)} />
         </TabsContent>
         <TabsContent value="gecmis">
           <RunHistory
@@ -124,27 +156,19 @@ function RunBar({
   draft,
   caseCount,
   latest,
-  onStarted,
+  start,
+  onStart,
 }: {
   assistantId: string
   draft: EvalDraft | null
   caseCount: number
   latest?: EvalRun
-  onStarted: (id: string) => void
+  start: ReturnType<typeof useStartEvalRun>
+  onStart: () => void
 }) {
   const { t } = useTranslation()
-  const start = useStartEvalRun(assistantId)
   const cancel = useCancelEvalRun(assistantId)
   const active = latest && isActive(latest)
-
-  async function onStart() {
-    try {
-      const run = await start.mutateAsync({ assistantId, draft })
-      onStarted(run.id)
-    } catch {
-      // hata aşağıda
-    }
-  }
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-secondary/40 p-4">
@@ -176,7 +200,7 @@ function RunBar({
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={() => void onStart()} disabled={start.isPending || caseCount === 0}>
+          <Button type="button" onClick={onStart} disabled={start.isPending || caseCount === 0}>
             <PlayIcon aria-hidden /> {start.isPending ? t("Başlatılıyor…") : t("Değerlendirmeyi başlat")}
           </Button>
           <span className="text-xs text-muted-foreground">

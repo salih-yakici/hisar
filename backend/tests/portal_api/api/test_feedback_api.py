@@ -72,6 +72,11 @@ async def test_candidate_becomes_eval_case_once(client, idp, world):
                               headers=CSRF)
     assert (again.status_code, again.json()["error"]["code"]) == (409, "eval_candidate_closed")
     assert (await client.get(f"/assistants/{a['id']}/eval/candidates")).json() == []
+    cid2 = await _conversation(client, a["id"])                                       # aynı soru sette var
+    await _feedback(client, cid2, 1, rating=-1, reason="wrong", share=True)
+    dup = (await client.get(f"/assistants/{a['id']}/eval/candidates")).json()[0]
+    r = await client.post(f"/assistants/{a['id']}/eval/candidates/{dup['id']}/accept", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "eval_case_duplicate")
     other = await _create(client, [col["id"]], name="Başka")                         # aday başka asistana ait değil
     r = await client.post(f"/assistants/{other['id']}/eval/candidates/{candidate['id']}/dismiss", headers=CSRF)
     assert r.status_code == 404

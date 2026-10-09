@@ -43,7 +43,8 @@ class OpsHealthService:
                 name_of(r["assistant_slug"], {r["assistant_slug"]: r["assistant_name"]} if r["assistant_name"] else {}),
                 runs, int(r["not_found"]), int(r["errors"]), int(r["our_errors"]), int(r["avg_ms"] or 0),
                 int(r["p95_ms"] or 0), int(r["avg_context_tokens"] or 0),
-                flags_of(runs, int(r["our_errors"]), int(r["not_found"]), int(r["p95_ms"] or 0), self._t)))
+                flags_of(runs, int(r["our_errors"]), int(r["not_found"]), int(r["p95_ms"] or 0), self._t),
+                int(r.get("liked") or 0), int(r.get("disliked") or 0)))
         return sorted(rows, key=ops_sort_key)
 
     async def tenant_report(self, slug: str, days: int, today: date) -> HealthReport:

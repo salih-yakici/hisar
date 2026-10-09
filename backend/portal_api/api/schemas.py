@@ -726,6 +726,8 @@ class OpsAssistantHealthOut(BaseModel):
     p95_ms: int
     avg_context_tokens: int
     flags: list[str]                  # errors | slow | not_found
+    liked: int                        # 👍 sayısı (ADR-036); içerik yok
+    disliked: int
 
 
 class OpsHealthThresholdsOut(BaseModel):

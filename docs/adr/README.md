@@ -1333,8 +1333,15 @@ konular kuruma "şunu yükleyin" diye dönmüyor. Öte yandan sohbetler yalnızc
    bölümde; kuruma doküman yükleme çağrısı. Yeni gece işi yok.
 5. **Saklama**: geri bildirim iletiye bağlı; konuşma silinince (kişi ya da saklama süresi) paylaşılan içerik de
    silinir; kişi geri çekebilir. Sete eklenen metin yöneticinin düzelttiği hâliyle `eval_cases`'te kalır.
+   **Ayrı bir süre sınırı şimdilik yok (bilinçli karar, 2026-10-09):** paylaşılan içerik konuşma durdukça saklanır.
+   Gerekirse `FEEDBACK_RETENTION_DAYS` (ör. 180) ile ingest-worker süpürücüsüne eklenir (ADR-031 deseni);
+   KVKK saklama politikası netleşince yeniden ele alınacak (docs/09 açık işler).
 6. Sohbet cevabı kaydedilen iletinin sırasını döner (`message_seq`); geri bildirim bununla verilir (başarısız
    sorularda ekran ile sunucu sırası ayrışmasın).
+
+7. **Operatör**: kurumlar arası asistan sağlığında 👍 / 👎 sayısı ve memnuniyet oranı (`assistant_ops_health`,
+   göç 0027); neden, not ve içerik dönmez.
+8. **Yeniden ölçüm**: aday sete eklenince Adaylar sekmesinde "Şimdi değerlendir" kısayolu çıkar.
 
 **Sonuç ve sınırlar.** Gömülü pencere ve API'de geri bildirim yok (oturumsuz / durumsuz). Maskeleme desen tabanlıdır;
 serbest metindeki ad gibi desene uymayan kişisel veri maskelenmez — bu yüzden paylaşım açık rızayla ve tek tek.

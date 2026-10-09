@@ -265,8 +265,8 @@ POST   /assistants/{id}/eval/candidates/{cid}/dismiss → 204
   iletisine 422). `seq` sohbet cevabındaki `message_seq` ya da konuşma ayrıntısındaki `messages[].seq`.
 - `share`: soru + cevap kişisel veri desenleriyle maskelenip saklanır, aday olur. Yalnızca asistan sohbetinde;
   koleksiyon sohbetinde yok sayılır. Paylaşılmazsa yöneticiye yalnızca sayı (`insights.satisfaction`).
-- Adaylar owner/admin; üye `forbidden`. Kabul seti doğrular (kota, tekrarlanan soru); bitmiş aday 409
-  `eval_candidate_closed`.
+- Adaylar owner/admin; üye `forbidden`. Kabul seti doğrular (kota); soru sette zaten varsa 409
+  `eval_case_duplicate` (soruyu düzenle ya da adayı yoksay); bitmiş aday 409 `eval_candidate_closed`.
 - `GET /assistants/{id}/insights` → `satisfaction {up, down, reasons{}, pending_candidates}`.
 
 ### Kurum SSO'su (ADR-034, owner/admin)
@@ -607,6 +607,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
+| `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |

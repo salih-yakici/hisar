@@ -96,7 +96,6 @@
   "Sete ekle": "Add to set",
   "Aday yoksayıldı.": "Candidate dismissed.",
   "Yoksay": "Dismiss",
-  "Sete eklendi. Değerlendirmeyi yeniden çalıştırıp sonucu gör.": "Added to the set. Run the evaluation again to see the result.",
   "Değerlendirme setine ekle": "Add to evaluation set",
   "Asistanın vermesi gereken doğru cevabı yaz; değerlendirme bu cevapla karşılaştırır.": "Write the correct answer the assistant should give; the evaluation compares against it.",
   "Beğenilen cevap beklenen cevap olarak dolduruldu; bu davranışın korunduğu ölçülür.": "The liked answer is prefilled as the expected answer; the evaluation checks that this behavior is kept.",
@@ -107,5 +106,9 @@
   "Ekleniyor…": "Adding…",
   "Adaylar ({{count}})_one": "Candidates ({{count}})",
   "Adaylar ({{count}})_other": "Candidates ({{count}})",
-  "Adaylar": "Candidates"
+  "Adaylar": "Candidates",
+  "Sete eklendi.": "Added to the set.",
+  "Şimdi değerlendir": "Evaluate now",
+  "{{count}} soru sete eklendi. Düzelmeyi görmek için değerlendirmeyi yeniden çalıştır._one": "{{count}} question added to the set. Run the evaluation again to see the improvement.",
+  "{{count}} soru sete eklendi. Düzelmeyi görmek için değerlendirmeyi yeniden çalıştır._other": "{{count}} questions added to the set. Run the evaluation again to see the improvement."
 }

@@ -41,7 +41,7 @@ const REASONS: Record<string, string> = {
  * 👎 düzeltilmesi gereken davranış (yönetici doğru cevabı yazar), 👍 korunması gereken davranış. Sete eklenen soru
  * sonraki değerlendirmede ölçülür.
  */
-export function CandidateList({ assistantId }: { assistantId: string }) {
+export function CandidateList({ assistantId, onAccepted }: { assistantId: string; onAccepted?: () => void }) {
   const { t } = useTranslation()
   const candidates = useEvalCandidates(assistantId)
   const [editing, setEditing] = useState<EvalCandidate | null>(null)
@@ -65,7 +65,14 @@ export function CandidateList({ assistantId }: { assistantId: string }) {
           <CandidateRow key={c.id} assistantId={assistantId} candidate={c} onAccept={() => setEditing(c)} />
         ))}
       </ul>
-      {editing && <AcceptDialog assistantId={assistantId} candidate={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <AcceptDialog
+          assistantId={assistantId}
+          candidate={editing}
+          onClose={() => setEditing(null)}
+          onAccepted={onAccepted}
+        />
+      )}
     </div>
   )
 }
@@ -145,10 +152,12 @@ function AcceptDialog({
   assistantId,
   candidate: c,
   onClose,
+  onAccepted,
 }: {
   assistantId: string
   candidate: EvalCandidate
   onClose: () => void
+  onAccepted?: () => void
 }) {
   const { t } = useTranslation()
   const accept = useAcceptCandidate(assistantId)
@@ -180,7 +189,8 @@ function AcceptDialog({
       },
       {
         onSuccess: () => {
-          toast.success(t("Sete eklendi. Değerlendirmeyi yeniden çalıştırıp sonucu gör."))
+          toast.success(t("Sete eklendi."))
+          onAccepted?.()
           onClose()
         },
       }

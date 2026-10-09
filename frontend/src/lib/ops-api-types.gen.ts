@@ -655,10 +655,14 @@ export interface components {
             avg_context_tokens: number;
             /** Avg Ms */
             avg_ms: number;
+            /** Disliked */
+            disliked: number;
             /** Errors */
             errors: number;
             /** Flags */
             flags: string[];
+            /** Liked */
+            liked: number;
             /** Not Found */
             not_found: number;
             /** Our Errors */

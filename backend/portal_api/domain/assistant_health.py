@@ -92,6 +92,8 @@ class OpsAssistantHealth:
     p95_ms: int
     avg_context_tokens: int
     flags: tuple[str, ...]            # errors | slow | not_found
+    liked: int = 0                    # 👍 / 👎 sayısı (ADR-036); içerik yok
+    disliked: int = 0
 
 
 def flags_of(runs: int, our_errors: int, not_found: int, p95_ms: int, t: HealthThresholds) -> tuple[str, ...]:

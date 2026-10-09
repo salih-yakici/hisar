@@ -84,6 +84,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 | 3. tur Ö6 | ~~Keycloak `LOGIN_ERROR user_not_found` olayı kullanıcının yazdığını (bazen parola) `username` olarak kaydeder~~ **✅ 2026-10-06** — 26.4.7 artık yazmıyor (işaretli denemeyle log, Loki ve `event_entity`'de doğrulandı; HMAC gereksiz); sürüm geri getirirse Alloy maskeler (test); silme talebi tablosu docs/02, `make log-forget`. **Kalan:** aydınlatma metni/VERBİS'e log işleme (hukuk) | 1.9 (KVKK) |
 | 3. tur Ö9 | ~~Konteyner sertleştirme: `cap_drop: [ALL]`, `no-new-privileges`, `read_only` + tmpfs (app profili); sunucuda `GF_SECURITY_COOKIE_SECURE=true`~~ **✅ 2026-10-06** (6 servis; 31 E2E + canlı testler sertleştirilmiş konteynerlerde geçti; sunucuda güvensiz çerez `make up`'ı durdurur) | 1.9 |
 | 3. tur Ö10 | ~~LiteLLM istemcileri traefik IP'si olarak görüyor; Alertmanager SMTP TLS'siz~~ **✅ 2026-10-06** — LiteLLM `use_x_forwarded_for`, Alertmanager TLS + kimlik doğrulama (parola dosyadan), sunucuda zorunlu. Yerelde alarm e-postası Y4'ten beri gitmiyordu (Mailpit ağı) — düzeltildi. `OLLAMA_DEBUG` yalnızca yerel ana makine (sunucuda Ollama yok); Open WebUI kurulmadı | 1.9 |
+| ADR-036 saklama | Paylaşılan geri bildirim içeriği (maskeli soru + cevap) için ayrı süre sınırı yok; konuşma durdukça saklanır (bilinçli karar, 2026-10-09). Gerekirse `FEEDBACK_RETENTION_DAYS` + ingest-worker süpürücüsü | KVKK saklama politikası netleşince |
 
 ## Aşama 2 — Kısıt gevşetme
 

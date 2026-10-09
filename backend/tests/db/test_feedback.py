@@ -56,3 +56,28 @@ async def test_debug_role_cannot_read_feedback(ro_engine):
     with pytest.raises(DBAPIError, match="permission denied"):
         async with ro_engine.connect() as conn:
             await conn.execute(text("SELECT shared_question FROM message_feedback"))
+
+
+async def test_ops_health_carries_only_satisfaction_counts(app_engine, ops_engine, tenants):
+    """Operatör (göç 0027): kurumlar arası 👍 / 👎 sayısı; neden, not, içerik dönmez."""
+    from datetime import UTC, datetime, timedelta
+
+    from agent_service.adapters.run_log_db import DbRunLog
+
+    from .test_assistant_runs import _run
+
+    acme = tenants["acme"]
+    conv = await _new(app_engine, acme)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    old = datetime.now(UTC) - timedelta(days=30)        # diğer testlerin günlük penceresine girmesin
+    await DbRunLog(sessions).record(acme["tenant"], _run(slug="dokuman", started=old))
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgFeedbackRepository(s, acme["tenant"]).upsert(
+            acme["user"], conv.id, 1, Target("assistant", acme["assistant"]),
+            FeedbackInput(-1, "wrong", "gizli not", True), "soru", "cevap", [])
+    since = old - timedelta(days=1)
+    async with ops_engine.connect() as conn:
+        rows = (await conn.execute(text("SELECT * FROM assistant_ops_health(:s)"), {"s": since})).mappings().all()
+    (row,) = [r for r in rows if r["tenant_id"] == acme["tenant"] and r["assistant_slug"] == "dokuman"]
+    assert (row["liked"], row["disliked"]) == (0, 1)
+    assert not {"reason", "note", "shared_question", "shared_answer"} & set(row.keys())

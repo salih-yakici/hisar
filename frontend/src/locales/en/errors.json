@@ -113,5 +113,6 @@
   "Onay bekleyen SSO isteği yok. Listeyi yenile.": "No SSO request is awaiting approval. Refresh the list.",
   "Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele.": "The organization changed the request during review. Refresh the list and review again.",
   "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene.": "A record conflicted in the identity service. Check the organization in Keycloak and try again.",
-  "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list."
+  "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list.",
+  "Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay.": "This question is already in the set. Change the question or dismiss the candidate."
 }

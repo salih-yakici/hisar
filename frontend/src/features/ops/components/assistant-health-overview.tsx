@@ -25,11 +25,14 @@ const FLAGS: Record<string, { label: string; tone: "danger" | "warning" | "neutr
 
 const pct = (part: number, whole: number) =>
   whole ? numberFormat({ style: "percent", maximumFractionDigits: 1 }).format(part / whole) : "—"
+/** Memnuniyet (ADR-036): 👍 / (👍 + 👎); geri bildirim yoksa "—". Yalnızca sayı. */
+const satisfaction = (r: OpsAssistantHealth) => pct(r.liked, r.liked + r.disliked)
 const sec = (ms: number) => translate("{{n}} sn", { n: numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000) })
 
 /**
  * Kurumlar arası asistan sağlığı (ADR-032): eşik aşanlar önce. "Bizim hatamız" = model, zaman aşımı, iç hata,
- * arama — kurumun kendi bütçesi ya da koruma kuralı sayılmaz. Yalnızca sayılar; ayrıntı kurum sayfasında.
+ * arama — kurumun kendi bütçesi ya da koruma kuralı sayılmaz. Memnuniyet: kullanıcıların 👍 / 👎 oranı (ADR-036).
+ * Yalnızca sayılar; ayrıntı kurum sayfasında.
  */
 export function AssistantHealthOverview({ days }: { days: number }) {
   const { t } = useTranslation()
@@ -70,6 +73,12 @@ export function AssistantHealthOverview({ days }: { days: number }) {
                 nf: pct(r.not_found, r.runs),
               })}
             </span>
+            <span className="text-[13px] text-muted-foreground tabular-nums">
+              {t("memnuniyet {{rate}} · {{count}} geri bildirim", {
+                rate: satisfaction(r),
+                count: r.liked + r.disliked,
+              })}
+            </span>
             <Flags row={r} />
           </li>
         ))}
@@ -85,6 +94,7 @@ export function AssistantHealthOverview({ days }: { days: number }) {
               <TableHead className="text-right">{t("En yavaş %5")}</TableHead>
               <TableHead className="text-right">{t("Bulamadım")}</TableHead>
               <TableHead className="text-right">{t("Ort. bağlam")}</TableHead>
+              <TableHead className="text-right">{t("Memnuniyet")}</TableHead>
               <TableHead>{t("Durum")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -101,6 +111,15 @@ export function AssistantHealthOverview({ days }: { days: number }) {
                 <TableCell className="text-right tabular-nums">{pct(r.not_found, r.runs)}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {r.avg_context_tokens ? formatCompact(r.avg_context_tokens) : "—"}
+                </TableCell>
+                <TableCell
+                  className="text-right tabular-nums"
+                  title={t("{{up}} beğeni, {{down}} beğenmeme", { up: r.liked, down: r.disliked })}
+                >
+                  {satisfaction(r)}
+                  {r.liked + r.disliked > 0 && (
+                    <span className="ml-1 text-xs text-muted-foreground">({r.liked + r.disliked})</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Flags row={r} />

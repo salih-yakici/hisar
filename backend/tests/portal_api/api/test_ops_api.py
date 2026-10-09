@@ -322,7 +322,7 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     def row(t, slug, runs, our, nf, p95):
         return {"tenant_id": t.id, "assistant_slug": slug, "assistant_name": slug.upper(), "runs": runs,
                 "answered": runs - our - nf, "not_found": nf, "errors": our, "our_errors": our, "avg_ms": 2000,
-                "p95_ms": p95, "avg_context_tokens": 3000}
+                "p95_ms": p95, "avg_context_tokens": 3000, "liked": 4, "disliked": 1}
     world.ops_health_rows = [row(acme, "sakin", 200, 1, 10, 5000), row(beta, "yavas", 50, 0, 0, 45_000),
                              row(acme, "bozuk", 100, 20, 0, 9000), row(beta, "az", 3, 3, 0, 90_000)]
     assert (await client.get("/ops/assistant-health")).status_code == 401
@@ -331,6 +331,7 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     order = [(r["tenant_slug"], r["assistant_slug"], r["flags"]) for r in body["rows"]]
     assert order[0] == ("acme", "bozuk", ["errors"]) and order[1] == ("beta", "yavas", ["slow"])
     assert ("beta", "az", []) in order and body["thresholds"]["min_runs"] == 20          # 3 koşu: işaret yok
+    assert (body["rows"][0]["liked"], body["rows"][0]["disliked"]) == (4, 1)          # memnuniyet: yalnızca sayı
     assert (await client.get("/ops/assistant-health", params={"days": 3})).status_code == 422
 
     world.run_stats = {acme.id: {"per_assistant": [

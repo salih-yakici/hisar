@@ -652,7 +652,7 @@ class OpsDirectory(Protocol):
         ...
 
     async def assistant_health(self, since: datetime) -> list[dict]:
-        """assistant_ops_health() (göç 0023): kurum + asistan başına yalnızca sayılar (ADR-032)."""
+        """assistant_ops_health() (göç 0023, 0027): kurum + asistan başına yalnızca sayılar (ADR-032, ADR-036)."""
         ...
 
     async def sso_queue(self) -> list[dict]:
