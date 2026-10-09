@@ -221,6 +221,8 @@ deposu → ilgili servis yeniden başlatılır. Takvim: `hisar-admin` 90 günde 
 
 ### Sırlar — servis başına (security Z4)
 
+Bütün hesap ve sırların envanteri, nasıl oluştukları ve dönüşümü: `docs/18-hesaplar-ve-parolalar.md`.
+
 Ortak `env_file` kullanılmaz; her servise yalnızca kendi değişkenleri
 `environment:` ile verilir. Kodda da her servisin ayar sınıfı yalnızca kendi
 alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` denetler.

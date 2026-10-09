@@ -91,6 +91,7 @@ kod sunucuya taşındığında değişmez, yalnızca `MODEL_BACKEND` değişir. 
 **Roller, sorumluluk sınırları ve onay matrisi: `docs/13-roller.md`**
 **Geliştirme süreci, rol devirleri ve bitti tanımı: `docs/12-gelistirme-sureci.md`**
 **Kod mimarisi, katmanlar, SOLID ve kalıp kataloğu: `docs/14-kod-mimarisi.md`**
+**Hesaplar, parolalar, sistem kullanıcıları ve sırlar: `docs/18-hesaplar-ve-parolalar.md`**
 
 Rol bazlı talimatlar: `.claude/agents/` · Skill'ler: `.claude/skills/`
 Dizin: `.claude/README.md`

@@ -1,0 +1,252 @@
+# 18 — Hesaplar ve parolalar
+
+Bu doküman Hisar'daki **bütün kimlikleri** tek yerde toplar: kim, nerede oluşur, parolası nerede durur,
+kaybolunca ne yapılır. Önce **yerel ortam** anlatılır; **üretim** bölümü sonraki adımda doldurulacak (en altta).
+
+Burada hiçbir gerçek değer yoktur; yalnızca değişken adları ve komutlar. Gerçek değerler `infra/.env`
+dosyasındadır ve o dosya **asla commit edilmez**.
+
+---
+
+## 1. Üç tür kimlik
+
+| Tür | Örnek | Parola / sır nerede | Kim bilir |
+|---|---|---|---|
+| **İnsan hesabı** | kurum sahibi, üye, operatör | Keycloak (yalnızca özeti; geri okunamaz) | yalnızca kişinin kendisi |
+| **Sistem kullanıcısı** | `hisar_app` (Postgres), `portal` (Redis), `ingest` (nesne deposu) | `infra/.env` | servis konteyneri |
+| **Anahtar / jeton** | LiteLLM `sk-…` anahtarları, Keycloak istemci sırları, `RAG_SERVICE_TOKEN` | `infra/.env` ya da LiteLLM veritabanı | servis veya müşterinin uygulaması |
+
+İlke: **insan parolası hiçbir zaman bizde düz metin durmaz** (Keycloak saklar, ADR-013). Sistem sırları ise
+tek dosyada (`infra/.env`) durur; her servise yalnızca kendi değişkenleri verilir (docs/08 › Sırlar — servis başına).
+
+---
+
+## 2. Tek kaynak: `infra/.env`
+
+### Nasıl oluşur
+
+```bash
+cd infra && make init
+```
+
+`make init` → `infra/env_secrets.py init`:
+
+1. `.env.example` → `.env` kopyalanır.
+2. Her `degistir` yer tutucusu 64 karakterlik rastgele değerle doldurulur (önekler korunur: `sk-`, `pk-lf-`, `sk-lf-`).
+3. Bağlantı dizelerindeki (`DATABASE_URL`, `REDIS_URL` …) parola, ilgili parola değişkeninden yerleştirilir.
+4. Dosya izni `600` (yalnızca sahibi okur).
+
+**Dikkat:** `.env` zaten varsa `make init` ona dokunmaz — yeniden üretmez, eksik değişken eklemez.
+`cp .env.example .env` ile elle kopyalamayın: yer tutucular kalır ve `make up` durur.
+
+### Her açılışta denetim
+
+`make up*` önce `make check-env` çalıştırır: `degistir` kalmışsa durur, izni 600'e çeker. `HISAR_ENV`
+`local`/`test` değilse üretim kurallarını da denetler (HTTPS, güvenli çerez, yedek parolası, SMTP TLS … ADR-035).
+
+### Bir değeri görmek
+
+```bash
+cd infra
+grep -E '^(KC_BOOTSTRAP_ADMIN_USERNAME|KC_BOOTSTRAP_ADMIN_PASSWORD|LANGFUSE_ADMIN_EMAIL|LANGFUSE_ADMIN_PASSWORD|GRAFANA_ADMIN_PASSWORD)=' .env
+```
+
+Değeri sohbet, bilet ya da log'a yapıştırmayın.
+
+---
+
+## 3. İnsan hesapları — yerel akış
+
+### Özet
+
+| Hesap | Nerede | Nasıl oluşur | Parola kuralı | Unutulursa |
+|---|---|---|---|---|
+| Keycloak yöneticisi | Keycloak `master` realm'i | ilk açılışta `.env` `KC_BOOTSTRAP_ADMIN_*` | — | `.env`'den okunur |
+| Operatör | Keycloak `hisar-ops` realm'i | `make kc-operator email=…` | 14+ karakter, TOTP zorunlu | yönetim ekranından geçici parola (aşağıda) |
+| Kurum sahibi | Keycloak `hisar` realm'i | portalda kayıt + operatör onayı | 12+ karakter, yaygın parola kara listesi | giriş ekranında "parolamı unuttum" |
+| Davet edilen yönetici / üye | `hisar` realm'i | portalda davet → e-posta | aynı | aynı |
+| SSO kullanıcısı (ADR-034) | kurumun kendi IdP'si | ilk girişte otomatik, rolü `member` | kurumun kuralı | kurumun IdP'sinde |
+| Langfuse yöneticisi | Langfuse | ilk açılışta `.env` `LANGFUSE_ADMIN_*` | — | `.env`'den okunur |
+| Grafana yöneticisi | Grafana | `.env` `GRAFANA_ADMIN_PASSWORD` | — | yalnızca acil durum; normal giriş operatör hesabıyla |
+
+> "İlk açılışta" yazanlar (Keycloak, Langfuse yöneticisi) yalnızca ilk kurulumda `.env`'den okunur. Sonradan
+> arayüzden değiştirilirse `.env`'deki değer artık geçmez; `.env`'i de güncelleyin.
+
+### Adres listesi (yerel)
+
+| Ekran | Adres | Giriş |
+|---|---|---|
+| Portal | http://portal.localhost:8088 | kurum kullanıcısı |
+| Operatör konsolu | http://ops.localhost:8088/yonetim | operatör (parola + TOTP) |
+| Keycloak yönetimi | http://localhost:8180/admin | Keycloak yöneticisi |
+| Grafana | http://localhost:3001 | operatör (Keycloak ile) |
+| Langfuse | http://localhost:3000 | Langfuse yöneticisi |
+| Mailpit (sahte e-posta) | http://localhost:8025 | yok — doğrulama ve davet e-postaları buraya düşer |
+
+### Operatör hesabı açma
+
+```bash
+cd infra && make kc-operator email=ad.soyad@firma.com
+```
+
+1. Geçici parola **bir kez** ekrana basılır.
+2. Operatör konsoluna girer; yeni parola (14+) ister, ardından doğrulayıcı uygulamayla TOTP kurdurur.
+3. Aynı hesap Grafana'yı da açar (`platform-operator` rolü).
+
+Komut var olan hesapta parolayı sıfırlamaz ("operatör zaten var" der).
+
+### Kurum (müşteri) açma
+
+1. Portalda **Kayıt ol** → Keycloak kayıt formu (e-posta = kullanıcı adı).
+2. Doğrulama e-postası Mailpit'e düşer → bağlantıya tıklanır.
+3. Portal kurum bilgilerini ister → başvuru `pending_approval` olur.
+4. Operatör onaylar: konsolda **Başvurular** ya da
+   ```bash
+   cd infra && make tenant-approve s=<kurum-kisa-adi>
+   ```
+   Onay; Keycloak organizasyonunu, LiteLLM takımını kurar ve sahibine e-posta gönderir.
+5. Kurum sahibi (`owner`) portala girer; **Kullanıcılar** ekranından yönetici / üye davet eder.
+
+### Davet
+
+Davet edilen kişiye Keycloak e-postası gider (Mailpit). Kişi bağlantıyla e-postasını doğrular ve **kendi
+parolasını kendisi koyar**; kimse onun parolasını görmez.
+
+### Parola kaybı
+
+- **Kurum kullanıcısı:** giriş ekranında "Parolamı unuttum" → e-posta (Mailpit).
+- **Operatör:** kendi kendine sıfırlama kapalı (güvenlik). Keycloak yönetiminden geçici parola verilir:
+  ```bash
+  cd infra && set -a && . ./.env && set +a && P=$(openssl rand -base64 18) && echo "geçici parola: $P"
+  docker compose exec -T keycloak bash -c 'K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm.config"; $K config credentials $C --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null && $K set-password $C -r hisar-ops --username "$1" --new-password "$2" --temporary && echo tamam' _ ad.soyad@firma.com "$P"
+  ```
+  Doğrulayıcı (telefon) da kaybolduysa: Keycloak yönetimi › `hisar-ops` › Users › kişi › Credentials › OTP
+  satırını sil → sonraki girişte yeniden kurulur.
+- **Keycloak / Langfuse / Grafana yöneticisi:** `.env`'den okunur (bölüm 2).
+
+---
+
+## 4. Sistem kullanıcıları
+
+Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make init` ile üretilir ve `.env`'dedir.
+
+### Postgres
+
+| Rol | Parola değişkeni | Kim kullanır | Ne yapabilir |
+|---|---|---|---|
+| `hisar` | `POSTGRES_PASSWORD` | yalnızca kurulum, yedek, bakım | süper kullanıcı; hiçbir servis bununla bağlanmaz |
+| `hisar_owner` | `HISAR_OWNER_PASSWORD` | `make migrate` | tablo sahibi; şema değiştirir |
+| `hisar_app` | `HISAR_APP_PASSWORD` | portal-api, ops-api, agent-service, rag-service, ingest-worker | veri okur/yazar; **RLS'e tabidir** (ADR-010) |
+| `hisar_ops` | `HISAR_OPS_PASSWORD` | ops-api, operatör komutları | yalnızca kurum dizini ve içeriksiz sayılar |
+| `hisar_ro` | `HISAR_RO_PASSWORD` | yalnızca kişisel hata ayıklama | salt okuma (bazı tablolar kapalı) |
+| `hisar_monitor` | `MONITOR_DB_PASSWORD` | postgres-exporter | yalnızca ölçüm |
+| `kc_user` | `KC_DB_PASSWORD` | Keycloak | yalnızca `keycloak` veritabanı |
+| `litellm_user` | `LITELLM_DB_PASSWORD` | LiteLLM | yalnızca `litellm` veritabanı |
+| `langfuse_user` | `LANGFUSE_DB_PASSWORD` | Langfuse | yalnızca `langfuse` veritabanı |
+
+### Redis
+
+| Kullanıcı | Parola değişkeni | Kim | Erişim |
+|---|---|---|---|
+| `portal` | `REDIS_PORTAL_PASSWORD` | portal-api | oturum, giriş, hız sınırı, kuyruk anahtarları |
+| `ingest` | `REDIS_INGEST_PASSWORD` | ingest-worker | yalnızca iş kuyruğu (`arq:*`) |
+| `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
+| `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
+| `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
+| `health` | parolasız | sağlık kontrolü | yalnızca `PING` |
+| `default` | — | — | kapalı |
+
+Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
+
+### Nesne deposu (RustFS, ADR-028)
+
+| Kullanıcı | Sır değişkeni | Kim | Erişim |
+|---|---|---|---|
+| root (`MINIO_ROOT_USER`) | `MINIO_ROOT_PASSWORD` | kurulum (`objectstore-init`), yedek | hepsi |
+| `portal-docs` | `MINIO_PORTAL_DOCS_SECRET` | portal-api | `documents` kovasına yükle / sil |
+| `ingest` | `MINIO_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
+| `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
+
+(Değişken adlarındaki `MINIO_` geçmişten kalma; depo RustFS'tir.)
+
+### Keycloak istemcileri (servislerin Keycloak'a kendini tanıtması)
+
+| İstemci | Realm | Sır değişkeni | Kim | Ne için |
+|---|---|---|---|---|
+| `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
+| `hisar-users` | hisar | `KC_USERS_CLIENT_SECRET` | portal-api | davet (kullanıcı oluşturma) |
+| `hisar-admin` | hisar | `KC_ADMIN_CLIENT_SECRET` | yalnızca ops-api ve operatör komutları | organizasyon, SSO kurulumu (geniş yetki, ADR-015) |
+| `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
+| `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |
+
+### LiteLLM anahtarları
+
+| Anahtar | Nerede | Kim | Not |
+|---|---|---|---|
+| Ana anahtar `LITELLM_MASTER_KEY` | `.env` | yalnızca portal-api, ops-api, operatör komutları | her şeyi yapar; agent/rag/ingest servislerinde **yok** (test denetler) |
+| Kurum takımı | LiteLLM DB | — | kurum başına bütçe, kota; askıya almada bütün anahtarlar kapanır |
+| Müşteri API anahtarı (`sk-…`) | LiteLLM DB | müşterinin uygulaması | portalda **bir kez** gösterilir |
+| Sohbet / gömülü pencere anahtarları | LiteLLM DB | portal | kısa ömürlü, otomatik |
+| Sistem indeksleme anahtarı `SYSTEM_INGEST_KEY` | `.env` | ingest-worker, rag-service | yalnızca gömme modeli; `make ingest-key` bir kez basar, `.env`'e yazılır |
+
+agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya geçirir (ADR-009).
+
+### Diğer
+
+| Sır | Kim | Not |
+|---|---|---|
+| `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
+| `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
+| `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
+| `CLICKHOUSE_PASSWORD` | Langfuse | |
+| `SMTP_USER` / `SMTP_PASSWORD` | Keycloak, portal-api, ops-api, Alertmanager | yerelde boş (Mailpit) |
+| `BACKUP_PASSPHRASE` | `make backup` | yerelde boş → yedek şifresiz |
+
+Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, Redis'te onun özeti durur.
+
+---
+
+## 5. Değiştirme (sır dönüşümü)
+
+| Ne | Bugün nasıl |
+|---|---|
+| `kc_user`, `litellm_user`, `langfuse_user`, `hisar_ops`, `hisar_monitor` | `.env`'de değiştir → `make db-service-roles` → ilgili servisi yeniden başlat |
+| Redis kullanıcıları | `.env`'de değiştir → redis ve onu kullanan servisler yeniden başlatılır (ACL açılışta kurulur) |
+| Keycloak istemci sırları | Keycloak'ta yeni sır üret → `.env` → servisi yeniden başlat (docs/08; `hisar-admin` 90 günde bir) |
+| `SYSTEM_INGEST_KEY` | `make ingest-key` → `.env` → ingest-worker ve rag-service yeniden başlatılır |
+| `hisar_app`, `hisar_owner`, `hisar_ro`, `hisar` | **komut yok, elle:** `ALTER ROLE … PASSWORD` → `.env` → uygulama servisleri yeniden başlatılır |
+| `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → litellm, portal-api, ops-api yeniden başlatılır |
+| Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
+| `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
+
+Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
+
+---
+
+## 6. Bilinen eksikler
+
+Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
+
+1. **`make seed` çalışmıyor:** `backend/scripts/seed.py` yok. Yerelde test kullanıcısı tohumla gelmez; kurum
+   kayıt akışıyla (bölüm 3) açılır.
+2. **Yerel `.env` eskimiş olabilir:** `make init` var olan `.env`'e yeni değişken eklemez, `check-env` de eksik
+   adı yakalamaz. `.env.example` ile karşılaştırmak gerekir.
+3. **`realm-hisar.json` hâlâ `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor.** Temiz kurulumda
+   `make kc-ops-cleanup` ile kaldırılmalı (operatör yalnızca `hisar-ops`'ta olmalı, ADR-029).
+4. **Yerel yedekler şifresiz** (`BACKUP_PASSPHRASE` boş); içlerinde rol parola özetleri var.
+5. **`owui_user` / `owui_demo`** eski demo artığı; yalnızca yerel veritabanında.
+6. **Dönüşüm komutu olmayan sırlar** (bölüm 5'te "elle" yazanlar).
+7. `compose.yml` içinde anılan `make objectstore-migrate` hedefi yok.
+
+---
+
+## 7. Üretim (sonraki adım)
+
+Bu bölüm birlikte konuşulup doldurulacak. Açık sorular:
+
+- Sistem sırları nerede tutulacak: yalnızca sunucudaki `.env` mi, yanında parola yöneticisi / kasa mı?
+- `.env` ve `BACKUP_PASSPHRASE`'in kopyası kimde, nerede (sunucu kaybolursa geri dönüş)?
+- Keycloak / Langfuse / Grafana yönetici parolaları kimde; ilk kurulumdan sonra değiştirilecek mi?
+- Operatör hesapları kimlerde; ayrılan kişinin hesabı nasıl kapatılır?
+- Dönüşüm takvimi: hangi sır ne sıklıkta, kim yapar?
+- İlk müşteri kurumu nasıl açılır (kayıt + onay mı, operatör eliyle mi)?
