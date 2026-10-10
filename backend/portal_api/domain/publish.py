@@ -5,12 +5,14 @@ dal ekler, çağıranları değiştirmez. Sonraki türler (dört göz, onaylı y
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
 from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
+from hisar_core.skills import Skill, from_snapshot
 
 NOTE_MAX = 500
 
@@ -24,6 +26,39 @@ class AssistantVersion:
     note: str
     published_by: str | None
     published_at: datetime
+    skills_snapshot: dict | None = None     # yayın anındaki skill içerikleri (ADR-043/045); None = göçle gelen v1
+
+
+@dataclass(frozen=True)
+class SkillUpdate:
+    """Taslakta seçili skill'in yayındaki asistan sürümüne göre değişmesi (ör. kurum skill'i v2 → v3)."""
+
+    slug: str
+    name: str
+    published_version: int | None       # yayındaki asistan sürümündeki skill sürümü; None = yeni eklendi
+    current_version: int
+
+
+def skill_updates(selected: tuple[str, ...], available: Mapping[str, Skill],
+                  published: Mapping[str, object] | None) -> list[SkillUpdate]:
+    """Asistan tanımı aynı kalsa da seçili skill'in içeriği yayındakinden farklıysa yeni yayın gerekir."""
+    out: list[SkillUpdate] = []
+    for slug in selected:
+        skill = available.get(slug)
+        if skill is None:
+            continue
+        entry = from_snapshot(slug, published[slug]) if published and slug in published else None
+        if entry is None:
+            if published is not None:               # göçle gelen v1 (None) canlı katalogla çalışır: fark yok
+                out.append(SkillUpdate(slug, skill.name, None, skill.version))
+        else:
+            # H3 anlık görüntüsü yalnızca yönerge metniydi: onu karşılaştır; yenisinde içeriğin tamamı
+            assert published is not None
+            changed = entry.instruction != skill.instruction if isinstance(published[slug], str) else \
+                entry.content_hash() != skill.content_hash()
+            if changed:
+                out.append(SkillUpdate(slug, skill.name, entry.version, skill.version))
+    return out
 
 
 @dataclass(frozen=True)

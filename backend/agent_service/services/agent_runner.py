@@ -76,6 +76,7 @@ from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.log import request_id_var
+from hisar_core.skills import Skill
 
 log = logging.getLogger("hisar.agent")
 _CONTEXT_TOO_LONG = ("context_too_long", 400,
@@ -195,12 +196,14 @@ class AgentRunner:
             if not isinstance(draft, dict) or not isinstance(draft.get("definition"), dict):
                 raise AppError("validation_error", 422, "Taslak tanımı eksik")
             try:
-                definition = Definition.from_dict(draft["definition"]).validated(
-                    await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT), frozenset(self._skills))
+                raw = Definition.from_dict(draft["definition"])
+                available = await self._available_skills(tenant, raw.skills)
+                definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
+                                           frozenset(available))
             except (TypeError, ValueError):
                 raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
-            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, self._skills)
+            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
         # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
@@ -208,13 +211,21 @@ class AgentRunner:
         stored = await self._store.get(tenant, slug, "draft" if channel in ("preview", "eval") else pinned)
         if stored is None:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, self._skills,
+        # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
+        available = self._skills if stored.skills_snapshot is not None else \
+            await self._available_skills(tenant, stored.definition.skills)
+        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, available,
                                                         stored.skills_snapshot)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
+    async def _available_skills(self, tenant: uuid.UUID, selected: tuple[str, ...]) -> dict[str, Skill]:
+        """Platform skill'leri + seçilenler arasındaki kurum skill'lerinin yayınlanmış sürümü (ADR-045)."""
+        wanted = tuple(s for s in dict.fromkeys(selected) if s not in self._skills)
+        return {**self._skills, **(await self._store.tenant_skills(tenant, wanted) if wanted else {})}
 
     async def _record(self, caller: CallerKey, assistant: AssistantDefinition, channel: str, started: float,
                       result: AgentResult | None, exc: BaseException | None) -> None:
@@ -325,7 +336,8 @@ class AgentRunner:
                                                          int(budget * MCP_SCHEMA_SHARE))
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
-        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
+        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools,
+                          assistant.skills)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,
@@ -339,7 +351,8 @@ class AgentRunner:
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
-                                assistant.system_prompt, env)
+                                assistant.system_prompt, env,
+                                tuple((k.slug, k.name, k.description) for k in assistant.skills))
         result.harness_version = self._harness.version if self._harness else None
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
         room = budget - fixed
@@ -394,7 +407,7 @@ class AgentRunner:
         async def run_tool(name: str, args: dict, call_id: str = "") -> str:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
             kaydı (kural 4: içerik loglanmaz)."""
-            step = toolbox.step_name(name)
+            step = toolbox.step_name(name, args)
             error: str | None = None
             message: str | None = None
             binding = toolbox.binding(name)
@@ -436,7 +449,8 @@ class AgentRunner:
                             **({"error": error} if error else {}), **({"message": message} if message else {}),
                             **({"count": outcome.count} if outcome.count is not None else {}),
                             **({"empty": True} if outcome.status == "empty" else {})})
-            log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok,
+            kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
+            log.info("agent.tool", extra={"tool": kind, "ok": ok,
                                           "outcome": outcome.status, **({"decision": "approved"} if writing else {})})
             return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
 
@@ -652,7 +666,7 @@ def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
 
 def _public_args(args: dict) -> dict:
     """Yanıttaki adım özeti: kısa, yalnızca bilinen alanlar."""
-    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k")
+    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "dosya")
     return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
 
 

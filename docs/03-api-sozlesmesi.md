@@ -383,6 +383,32 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
 
+### Skill deposu (H4, ADR-045)
+
+```
+GET    /catalog/skills                                   (herkes) → [{slug, name, category, description, kind,
+                                                          source: platform|kurum, version, allowed_tools, files,
+                                                          suggested_for}]  — asistana seçilebilenler
+GET    /catalog/skills/platform                          (herkes) → platform skill'leri + gövde (salt okunur)
+GET    /skills                                           (owner/admin) → kurum skill'leri (taslak)
+POST   /skills {slug, title, description, kind, category, body, files}   (owner/admin) → 201
+GET    /skills/{slug}  ·  PUT /skills/{slug} {…}  ·  DELETE /skills/{slug}   (owner/admin)
+POST   /skills/{slug}/publish {note}                     (owner/admin)
+GET    /skills/{slug}/versions  ·  GET /skills/{slug}/versions/{v}  ·  POST /skills/{slug}/versions/{v}/restore
+GET    /skills/{slug}/scan                               (owner/admin) → [{rule, where, excerpt}] istem enjeksiyonu uyarıları
+GET    /skills/{slug}/usage                              (owner/admin) → [{assistant_id, name, in_draft, published_skill_version}]
+```
+
+- Kurum skill'i yalnızca portalda yazılır (içe aktarma yok). Kısa ad kiracıda tekil ve platform kısa adlarıyla
+  çakışamaz (`skill_slug_taken`); sonradan değişmez. Yayınlanmış skill'in türü değişmez.
+- `kind = bicim`: gövde ≤ 1500, ek dosya yok. `gorev`: gövde ≤ `skill_body_max_chars`; ek metin dosyası ≤
+  `skill_files_max`, toplam ≤ `skill_total_max_bytes` (`skill_too_large`); yol düz, `..` yok, en çok iki klasör,
+  yalnızca metin uzantıları. Kurum skill'i sayısı `skills_per_tenant` (`skill_limit_reached`).
+- Asistan tanımında yalnızca **yayınlanmış** kurum skill'i seçilebilir. Asistan yayınlanınca seçili skill'lerin
+  içeriği sürüme kopyalanır; skill'in yeni sürümü asistan yeniden yayınlanınca geçer (`publish-check.skill_updates`).
+  Skill silinse de yayındaki asistan kendi kopyasıyla çalışır.
+- Tarama uyarıdır, yayını engellemez; uyarı sayısı sürümde ve denetimde tutulur (içerik yazılmaz).
+
 ### Asistan yaşam döngüsü: taslak, yayın, sürümler (H3, ADR-043)
 
 ```
@@ -697,6 +723,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `assistant_not_published` | 409 | Hiç yayınlanmamış asistanla sohbet ya da gömmeyi açma (ADR-043) |
 | `nothing_to_publish` | 409 | Taslak yayındaki sürümle aynı |
 | `publish_rule_failed` | 409 | Taslak kurumun yayın kuralını geçmedi (`details[].field` = kural) |
+| `skill_slug_taken` | 409 | Kurumda ya da platformda aynı kısa adlı skill var |
+| `skill_limit_reached` | 409 | `skills_per_tenant` dolu |
+| `skill_too_large` | 413 | Skill ek dosyaları sayı ya da toplam boyut sınırını aşıyor |
+| `skill_not_found` | 404 | Kurum skill'i yok (ya da başka kiracının) |
 | `eval_case_limit_reached` | 422 | Değerlendirme setinde `eval_cases_per_assistant`'tan fazla soru |
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |

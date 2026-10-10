@@ -163,8 +163,8 @@ class ChatService:
             definition = None
             if draft is not None:
                 actor.require_role(Role.OWNER, Role.ADMIN)
-                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
-                                                await _approved_mcp(uow))
+                definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
+                                                await self._known_skills(uow), await _approved_mcp(uow))
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -176,13 +176,19 @@ class ChatService:
         return _Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,
                      stream=definition.stream)
 
+    async def _known_skills(self, uow) -> frozenset[str] | None:
+        """Taslakta seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri (ADR-045)."""
+        if self._skills is None:
+            return None
+        return self._skills | frozenset(await uow.skills.published())
+
     async def _preview_call(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                             messages: list[ChatMessage]) -> _Call:
         actor.require_role(Role.OWNER, Role.ADMIN)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
-            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT], self._skills,
-                                              await _approved_mcp(uow))
+            definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
+                                              await self._known_skills(uow), await _approved_mcp(uow))
             ids = clean_collection_ids(collection_ids)
             collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
             team, slug, per_minute = await _tenant_context(uow)

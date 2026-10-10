@@ -29,6 +29,7 @@ from portal_api.domain.pricing import PriceChange
 from portal_api.domain.publish import AssistantVersion, LastEval, PublishRules
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
+from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
 from portal_api.domain.sso import SsoConfig, SsoDraft
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 from portal_api.domain.usage import DayUsage, Metrics
@@ -244,7 +245,7 @@ class AssistantRepository(Protocol):
     async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
 
     async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict[str, str], fingerprint: str, note: str, actor: str) -> int:
+                          skills_snapshot: dict, fingerprint: str, note: str, actor: str) -> int:
         """Yeni yayın sürümü (değişmez) ve etkin yayın (ADR-043); döner: sürüm numarası."""
         ...
 
@@ -581,6 +582,22 @@ class PublishRulesRepository(Protocol):
     async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None: ...
 
 
+class SkillRepository(Protocol):
+    """Kurum skill'leri (ADR-045): taslak + değişmez sürümler."""
+
+    async def list(self) -> list[TenantSkill]: ...
+    async def get(self, slug: str) -> TenantSkill | None: ...
+    async def count(self) -> int: ...
+    async def create(self, slug: str, content: SkillContent, actor: str) -> None: ...
+    async def update(self, slug: str, content: SkillContent, actor: str) -> None: ...
+    async def delete(self, slug: str) -> None: ...
+    async def add_version(self, slug: str, content: SkillContent, note: str, warnings: int, actor: str) -> int: ...
+    async def versions(self, slug: str) -> list[SkillVersion]: ...
+    async def version(self, slug: str, version: int) -> SkillVersion | None: ...
+    async def published(self) -> dict[str, tuple[int, SkillContent]]: ...
+    async def usage(self, slug: str) -> list[SkillUsage]: ...
+
+
 class AgentSettingsRepository(Protocol):
     """Kurum talimatı (göç 0034)."""
 
@@ -621,6 +638,7 @@ class TenantUnitOfWork(Protocol):
     general_assistant: GeneralAssistantRepository
     agent_settings: AgentSettingsRepository
     publish_rules: PublishRulesRepository
+    skills: SkillRepository
     attachments: AttachmentRepository
     limit_history: LimitHistory
 

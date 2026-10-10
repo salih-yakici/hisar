@@ -34,6 +34,10 @@ class Limit(StrEnum):
     ASSISTANTS_PER_TENANT = "assistants_per_tenant"
     GUARDRAIL_RULES_PER_TENANT = "guardrail_rules_per_tenant"
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
+    SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
+    SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
+    SKILL_FILES_MAX = "skill_files_max"                   # skill başına ek dosya
+    SKILL_TOTAL_MAX_BYTES = "skill_total_max_bytes"       # skill başına ek dosyaların toplamı
     MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     UPLOAD_PER_HOUR = "upload_per_hour"

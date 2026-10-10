@@ -537,8 +537,30 @@ function StepCapabilities({ form }: { form: Form }) {
   const { t } = useTranslation()
   const tools = useWatch({ control: form.control, name: "tools" })
   const chosenSkills = useWatch({ control: form.control, name: "skills" })
-  const byCategory = new Map<string, NonNullable<typeof skills.data>>()
-  for (const s of skills.data ?? []) byCategory.set(s.category, [...(byCategory.get(s.category) ?? []), s])
+  const chosenMcp = useWatch({ control: form.control, name: "mcp" })
+  const connections = useMcpConnections()
+  // Bağlantı kartının önerdiği skill'ler (ADR-045): seçili bağlantılar → katalog kartı → önerilen
+  const cards = new Set(
+    (connections.data ?? []).filter((c) => chosenMcp.includes(c.slug)).map((c) => c.catalog_slug ?? "")
+  )
+  const suggested = (s: { suggested_for: string[] }) => s.suggested_for.some((c) => cards.has(c))
+  const all = [...(skills.data ?? [])].sort((a, b) => Number(suggested(b)) - Number(suggested(a)))
+  const groups = [
+    {
+      kind: "gorev",
+      title: t("Görev"),
+      help: t("Bir işin nasıl yapılacağı; asistan gerektiğinde yükler."),
+      list: all.filter((s) => s.kind === "gorev"),
+    },
+    {
+      kind: "bicim",
+      title: t("Biçim"),
+      help: t("Üslup yönergesi; talimata her zaman eklenir."),
+      list: all.filter((s) => s.kind === "bicim"),
+    },
+  ]
+  const known = new Set(all.map((s) => s.slug))
+  const missing = skills.isSuccess ? chosenSkills.filter((s) => !known.has(s)) : []
   return (
     <>
       <StepHead
@@ -589,26 +611,57 @@ function StepCapabilities({ form }: { form: Form }) {
             name="skills"
             render={({ field }) => (
               <div className="flex flex-col gap-4">
-                {[...byCategory].map(([category, list]) => (
-                  <div key={category} className="flex flex-col gap-2">
-                    <span className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
-                      {category}
-                    </span>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {list.map((s) => (
-                        <ToggleCard
-                          key={s.slug}
-                          checked={field.value.includes(s.slug)}
-                          onChange={(on) =>
-                            field.onChange(on ? [...field.value, s.slug] : field.value.filter((v) => v !== s.slug))
-                          }
-                          title={s.name}
-                          body={s.description}
-                        />
-                      ))}
+                {missing.length > 0 && (
+                  <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px] text-destructive">
+                    {t("Artık bulunmayan skill seçili: {{names}}.", { names: missing.join(", ") })}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => field.onChange(field.value.filter((v) => known.has(v)))}
+                    >
+                      {t("Seçimden çıkar")}
+                    </Button>
+                  </p>
+                )}
+                {groups
+                  .filter((g) => g.list.length > 0)
+                  .map((g) => (
+                    <div key={g.kind} className="flex flex-col gap-2">
+                      <span className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+                          {g.title}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{g.help}</span>
+                      </span>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {g.list.map((s) => (
+                          <ToggleCard
+                            key={s.slug}
+                            checked={field.value.includes(s.slug)}
+                            onChange={(on) =>
+                              field.onChange(on ? [...field.value, s.slug] : field.value.filter((v) => v !== s.slug))
+                            }
+                            title={s.name}
+                            body={s.description}
+                            badges={
+                              <>
+                                {suggested(s) && <StatusBadge tone="success">{t("Önerilen")}</StatusBadge>}
+                                {s.source === "kurum" && (
+                                  <StatusBadge tone="neutral">
+                                    {t("Kurum · v{{version}}", { version: s.version })}
+                                  </StatusBadge>
+                                )}
+                              </>
+                            }
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                <p className="text-xs text-muted-foreground">
+                  {t("Kurumuna özel skill'leri Skill'ler sayfasında yazıp yayınlarsın.")}
+                </p>
               </div>
             )}
           />
@@ -1134,11 +1187,13 @@ function ToggleCard({
   onChange,
   title,
   body,
+  badges,
 }: {
   checked: boolean
   onChange: (on: boolean) => void
   title: string
   body: string
+  badges?: ReactNode
 }) {
   return (
     <label
@@ -1154,7 +1209,10 @@ function ToggleCard({
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium">{title}</span>
+        <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+          {title}
+          {badges}
+        </span>
         <span className="text-xs text-muted-foreground">{body}</span>
       </span>
     </label>

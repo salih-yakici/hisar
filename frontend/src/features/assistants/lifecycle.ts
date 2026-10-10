@@ -1,4 +1,8 @@
+import { lineDiff, type PromptLine } from "@/lib/line-diff"
+
 import type { Definition } from "./types"
+
+export { lineDiff, type PromptLine }
 
 /** Yaşam döngüsü (ADR-043): iki tanım arasındaki fark — yayın penceresi ve sürüm karşılaştırması gösterir. */
 export type ListChange = { added: string[]; removed: string[] }
@@ -7,7 +11,6 @@ export type SettingChange = {
   from: string
   to: string
 }
-export type PromptLine = { kind: "same" | "added" | "removed"; text: string }
 
 export type DefinitionDiff = {
   prompt: PromptLine[] | null // null: talimat aynı
@@ -32,32 +35,6 @@ const SETTINGS: SettingChange["field"][] = [
   "mcp_write",
   "max_tool_calls",
 ]
-
-/** Satır farkı (LCS): talimatlar kısa (birkaç KB), karesel tablo yeterli. */
-export function lineDiff(before: string, after: string): PromptLine[] {
-  const a = before.split("\n")
-  const b = after.split("\n")
-  const n = a.length
-  const m = b.length
-  const lcs = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
-  const out: PromptLine[] = []
-  let i = 0
-  let j = 0
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      out.push({ kind: "same", text: a[i] })
-      i++
-      j++
-    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: "removed", text: a[i++] })
-    else out.push({ kind: "added", text: b[j++] })
-  }
-  while (i < n) out.push({ kind: "removed", text: a[i++] })
-  while (j < m) out.push({ kind: "added", text: b[j++] })
-  return out
-}
 
 export function diffDefinitions(
   before: { definition: Definition; collection_ids: readonly string[] },

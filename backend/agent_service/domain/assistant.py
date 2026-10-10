@@ -1,9 +1,11 @@
 """Asistan tanımı (docs/03 › Asistan tanımı şeması). 1.5'te tek şablon kodda; tablo ve katalog 1.6."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from hisar_core.assistants import Definition, Skill, compose_system_prompt
+from hisar_core.skills import select
 
 ASSISTANT_PREFIX = "assistant:"
 
@@ -29,11 +31,12 @@ class AssistantDefinition:
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
     mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
+    skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `skill_oku` ile
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
-                        skills: dict[str, Skill] | None = None,
-                        skills_snapshot: dict[str, str] | None = None) -> AssistantDefinition:
+                        skills: Mapping[str, Skill] | None = None,
+                        skills_snapshot: Mapping[str, object] | None = None) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""
         return cls(slug=slug, name=name, model=d.model,
@@ -44,7 +47,8 @@ class AssistantDefinition:
                    # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
-                   stream=d.stream, mcp_write=d.mcp_write)
+                   stream=d.stream, mcp_write=d.mcp_write,
+                   skills=select(d.skills, skills or {}, skills_snapshot).tasks)
 
 
 NO_COLLECTIONS_ANSWER = (

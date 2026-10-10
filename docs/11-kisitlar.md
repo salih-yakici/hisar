@@ -57,6 +57,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `mcp_tools_per_assistant` | tenant | 15 | agent-service: modele verilen MCP aracı (fazlası verilmez) | **1.10.8 — uygulanıyor** |
 | `mcp_action_ttl_s` | tenant | 900 | agent-service: onay bekleyen yazma işleminin ömrü; sonra `mcp_action_expired` (ADR-040) | **uygulanıyor** |
 | `mcp_connections_per_tenant` | tenant | 10 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`) | **1.10.8 — uygulanıyor** |
+| `skills_per_tenant` | tenant | 30 | portal-api `POST /skills` (`skill_limit_reached`, ADR-045) | **H4 — uygulanıyor** |
+| `skill_body_max_chars` | tenant | 20 000 | portal-api skill gövdesi (görev; biçim en çok 1 500) | **H4 — uygulanıyor** |
+| `skill_files_max` | tenant | 10 | portal-api skill ek dosyası (`skill_too_large`) | **H4 — uygulanıyor** |
+| `skill_total_max_bytes` | tenant | 262 144 | portal-api skill ek dosyalarının toplamı (`skill_too_large`) | **H4 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

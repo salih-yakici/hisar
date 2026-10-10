@@ -44,3 +44,46 @@ async def test_version_cannot_be_written_for_other_tenant(app_sessions, tenants)
                                  "collection_ids, fingerprint, note, published_by) "
                                  "VALUES (:t, :a, 9, '{}'::jsonb, '{}', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'n', 'u')"),
                             {"t": globex["tenant"], "a": globex["assistant"]})
+
+
+async def test_skill_versions_are_immutable_and_closed_to_ro(app_sessions, tenants, urls):
+    """Kurum skill'i (göç 0037, ADR-045): sürüm değişmez; içerik kurumundur — hisar_ro okuyamaz."""
+    from hisar_core.db import make_engine
+
+    t = tenants["acme"]["tenant"]
+    with pytest.raises(DBAPIError, match="değiştirilemez"):
+        async with tenant_session(app_sessions, t) as s:
+            await s.execute(text("UPDATE tenant_skill_versions SET body = 'x' WHERE tenant_id = :t"), {"t": t})
+    with pytest.raises(DBAPIError, match="değiştirilemez"):
+        async with tenant_session(app_sessions, t) as s:
+            await s.execute(text("DELETE FROM tenant_skill_versions WHERE tenant_id = :t"), {"t": t})
+    ro = make_engine(urls["ro"])
+    try:
+        with pytest.raises(DBAPIError):
+            async with ro.connect() as conn:
+                await conn.execute(text("SELECT body FROM tenant_skill_versions"))
+    finally:
+        await ro.dispose()
+
+
+async def test_skill_repository_round_trip_on_real_postgres(app_sessions, tenants):
+    """Kurum skill deposu gerçek Postgres'te: oluştur, yayınla, yayınlananlar, kullanım (jsonb sorguları)."""
+    from portal_api.domain.skill import SkillContent
+    from portal_api.repositories.skills import PgSkillRepository
+
+    t = tenants["globex"]["tenant"]
+    content = SkillContent("Deneme", "d", "gorev", "Jira", "GÖVDE", (("references/a.md", "A"),))
+    async with tenant_session(app_sessions, t) as s:
+        repo = PgSkillRepository(s, t)
+        await repo.create("deneme-skill", content, "u")
+        assert (await repo.get("deneme-skill")).has_unpublished_changes
+        assert await repo.add_version("deneme-skill", content, "İlk", 0, "u") == 1
+    async with tenant_session(app_sessions, t) as s:
+        repo = PgSkillRepository(s, t)
+        skill = await repo.get("deneme-skill")
+        assert skill.published_version == 1 and not skill.has_unpublished_changes
+        published = await repo.published()
+        assert published == {"deneme-skill": (1, content)}                     # tohumdaki taslak yayında değil
+        assert await repo.usage("deneme-skill") == []
+        await repo.delete("deneme-skill")                                     # sürümler zincirleme gider
+        assert await repo.get("deneme-skill") is None

@@ -9,6 +9,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
 from hisar_core.limits import Limit
+from hisar_core.skills import Skill
 
 
 class KeyVerifier(Protocol):
@@ -103,7 +104,7 @@ class StoredAssistant:
     name: str
     definition: Definition
     collection_ids: tuple[UUID, ...]
-    skills_snapshot: dict[str, str] | None = None   # yayın anındaki skill metinleri (ADR-043); None = canlı katalog
+    skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
 
 
 @dataclass(frozen=True)
@@ -183,6 +184,10 @@ class AssistantStore(Protocol):
 
     async def tenant_instructions(self, tenant_id: UUID) -> str:
         """Kurum talimatı (göç 0034): kurumun bütün asistanlarına; yoksa boş."""
+        ...
+
+    async def tenant_skills(self, tenant_id: UUID, slugs: tuple[str, ...]) -> dict[str, Skill]:
+        """Kurumun yayınlanmış skill'leri (göç 0037, ADR-045), yalnızca istenen kısa adlar; etkin sürüm."""
         ...
 
 

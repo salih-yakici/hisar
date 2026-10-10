@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import StoredAssistant
 from hisar_core.assistants import Definition
 from hisar_core.db import tenant_session
+from hisar_core.skills import Skill
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition,
@@ -30,6 +31,12 @@ _PUBLISHED = text("""
 
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
+_TENANT_SKILLS = text("""
+    SELECT s.slug, v.version, v.title, v.description, v.kind, v.category, v.body, v.files
+      FROM tenant_skills s
+      JOIN tenant_skill_versions v ON v.tenant_id = s.tenant_id AND v.slug = s.slug AND v.version = s.published_version
+     WHERE s.tenant_id = :t AND s.slug = ANY(:slugs)
+""")
 
 
 class DbAssistantStore:
@@ -62,3 +69,15 @@ class DbAssistantStore:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_TENANT_INSTRUCTIONS, {"t": tenant_id})).first()
         return (row.instructions or "") if row else ""
+
+    async def tenant_skills(self, tenant_id: UUID, slugs: tuple[str, ...]) -> dict[str, Skill]:
+        if not slugs:
+            return {}
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(_TENANT_SKILLS, {"t": tenant_id, "slugs": list(slugs)})).all()
+        out: dict[str, Skill] = {}
+        for r in rows:
+            files = r.files if isinstance(r.files, dict) else json.loads(r.files or "{}")
+            out[r.slug] = Skill(r.slug, r.title, r.category, r.description, r.body, kind=r.kind, version=r.version,
+                                files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="kurum")
+        return out

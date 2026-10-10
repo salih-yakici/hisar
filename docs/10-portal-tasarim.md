@@ -269,6 +269,16 @@ Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı aç
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
+**Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
+**Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
+ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad
+önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
+verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
+enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
+Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında; kurum skill'inde "Kurum · vN",
+seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
+penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
+
 **Kurum talimatı (H1):** Asistanlar sayfasında, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
 kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimat alanı
 "Genel asistana talimat" adını alır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,

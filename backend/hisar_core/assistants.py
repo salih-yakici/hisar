@@ -8,7 +8,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from uuid import UUID
@@ -16,6 +16,7 @@ from uuid import UUID
 import yaml
 
 from hisar_core.errors import AppError
+from hisar_core.skills import Skill, load_skills, select  # noqa: F401 — yeniden ihraç (çağıranlar değişmez)
 
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate")
 MODELS = ("strong", "medium")                    # takma ad (kural 3)
@@ -43,7 +44,7 @@ class Definition:
     temperature: float = 0.2
     output_format: str = "markdown"
     max_tool_calls: int = MAX_TOOL_CALLS
-    skills: tuple[str, ...] = ()          # catalog/skills/*.yaml — talimata eklenen hazır yönerge paketleri
+    skills: tuple[str, ...] = ()          # skill deposu (ADR-045): platform ya da kurumun yayınlanmış skill'leri
     mcp: tuple[str, ...] = ()             # kiracının onaylı MCP bağlantılarının kısa adları (ADR-021)
     stream: bool = True                   # cevap yazıldıkça akar (platform CHAT_STREAMING kapalıysa etkisiz)
     # Onaylı yazma (ADR-040): bağlantıların yazma araçları portal sohbetinde, kullanıcı onayıyla çalışır
@@ -95,31 +96,6 @@ class Definition:
                           self.max_tool_calls, skills, mcp, bool(self.stream), bool(self.mcp_write) and bool(mcp))
 
 
-@dataclass(frozen=True)
-class Skill:
-    """Hazır yönerge paketi (1.10.4): asistanın talimatına eklenir; araç değildir, kod çalıştırmaz."""
-
-    slug: str
-    name: str
-    category: str
-    description: str
-    instruction: str
-
-
-def load_skills(directory: Path) -> dict[str, Skill]:
-    skills: dict[str, Skill] = {}
-    for path in sorted(directory.glob("*.yaml")) if directory.is_dir() else []:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        slug = str(raw.get("slug", ""))
-        if not SLUG_PATTERN.match(slug) or path.stem != slug:
-            raise RuntimeError(f"skills/{path.name}: slug dosya adıyla aynı ve biçime uygun olmalı")
-        fields = {k: str(raw.get(k, "")).strip() for k in ("name", "category", "description", "instruction")}
-        if not all(fields.values()) or len(fields["instruction"]) > 1500:
-            raise RuntimeError(f"skills/{path.name}: name, category, description, instruction zorunlu (≤ 1500)")
-        skills[slug] = Skill(slug, **fields)
-    return skills
-
-
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:
     """Asistanın çalışan içeriğinin parmak izi (ADR-043): tanım + koleksiyonlar. Taslak yayınla aynı mı, son
     değerlendirme bu taslakla mı koştu — ikisi bununla karşılaştırılır."""
@@ -127,14 +103,12 @@ def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) ->
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def compose_system_prompt(definition: Definition, skills: dict[str, Skill],
-                          snapshot: dict[str, str] | None = None) -> str:
-    """Asistan talimatı + seçili skill yönergeleri. Yayın sürümü skill metnini kendi anlık görüntüsünden alır
-    (`snapshot`, ADR-043: katalog sonra değişse de yayın değişmez); yoksa canlı katalog. Bilinmeyen skill atlanır."""
-    if snapshot is not None:
-        extra = [snapshot[s] for s in definition.skills if s in snapshot]
-    else:
-        extra = [skills[s].instruction for s in definition.skills if s in skills]
+def compose_system_prompt(definition: Definition, skills: Mapping[str, Skill],
+                          snapshot: Mapping[str, object] | None = None) -> str:
+    """Asistan talimatı + seçili **biçim** skill'lerinin yönergeleri. Görev skill'leri talimata girmez (yalnızca
+    dizin, `skill_oku` ile yüklenir; ADR-045). Yayın sürümü skill'i kendi anlık görüntüsünden alır (`snapshot`,
+    ADR-043); yoksa canlı depo. Bilinmeyen skill atlanır."""
+    extra = [s.instruction for s in select(definition.skills, skills, snapshot).formats]
     if not extra:
         return definition.system_prompt
     return definition.system_prompt + "\n\nEk yönergeler:\n" + "\n".join(f"- {e.strip()}" for e in extra)

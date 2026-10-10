@@ -45,6 +45,7 @@ class CatalogServer:
     context_label: str | None = None
     context_placeholder: str | None = None
     context_required: bool = False
+    skills: tuple[str, ...] = ()          # önerilen platform skill'leri (ADR-045)
 
 
 @dataclass(frozen=True)

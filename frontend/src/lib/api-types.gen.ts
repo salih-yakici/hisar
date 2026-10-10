@@ -671,8 +671,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Skills */
-        get: operations["skills_catalog_skills_get"];
+        /**
+         * Available
+         * @description Asistana seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri.
+         */
+        get: operations["available_catalog_skills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/skills/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform
+         * @description Platform deposu (salt okunur): gövdesiyle — Skill'ler ekranında okunur.
+         */
+        get: operations["platform_catalog_skills_platform_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1241,6 +1264,155 @@ export interface paths {
         put?: never;
         /** Submit */
         post: operations["submit_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Skills */
+        get: operations["list_skills_skills_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_skills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_skills__slug__get"];
+        /**
+         * Update
+         * @description Taslağı kaydeder; asistanlar yayınlanana kadar eski sürümü kullanır.
+         */
+        put: operations["update_skills__slug__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_skills__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Taslağı yeni sürüm olarak yayınla; asistanlar bu sürümü seçer. Yayındaki asistanlar yeniden yayınlanana
+         *     kadar kendi kopyalarıyla çalışır.
+         */
+        post: operations["publish_skills__slug__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan
+         * @description İstem enjeksiyonu işaretleri (uyarı, engel değil).
+         */
+        get: operations["scan_skills__slug__scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_skills__slug__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions */
+        get: operations["versions_skills__slug__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version */
+        get: operations["version_skills__slug__versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{slug}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore */
+        post: operations["restore_skills__slug__versions__version__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1922,6 +2094,11 @@ export interface components {
             published_at: string;
             /** Published By */
             published_by: string | null;
+            /**
+             * Skills
+             * @default []
+             */
+            skills: components["schemas"]["VersionSkillOut"][];
             /** Version */
             version: number;
         };
@@ -3057,6 +3234,56 @@ export interface components {
             /** Ref */
             ref?: string | null;
         };
+        /** PlatformSkillOut */
+        PlatformSkillOut: {
+            /**
+             * Allowed Tools
+             * @default []
+             */
+            allowed_tools: string[];
+            /** Body */
+            body: string;
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /**
+             * Kind
+             * @default bicim
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
+            /** Name */
+            name: string;
+            /**
+             * Scripts
+             * @default []
+             */
+            scripts: string[];
+            /** Slug */
+            slug: string;
+            /**
+             * Source
+             * @default platform
+             * @enum {string}
+             */
+            source: "platform" | "kurum";
+            /**
+             * Suggested For
+             * @default []
+             */
+            suggested_for: string[];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /** PlaygroundChatIn */
         PlaygroundChatIn: {
             /** Messages */
@@ -3099,6 +3326,11 @@ export interface components {
             last_eval: components["schemas"]["LastEvalOut"] | null;
             /** Rules */
             rules: components["schemas"]["RuleResultOut"][];
+            /**
+             * Skill Updates
+             * @default []
+             */
+            skill_updates: components["schemas"]["SkillUpdateOut"][];
         };
         /** PublishIn */
         PublishIn: {
@@ -3225,6 +3457,18 @@ export interface components {
             /** Up */
             up: number;
         };
+        /** ScanWarningOut */
+        ScanWarningOut: {
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "override" | "role" | "hidden" | "url" | "tools" | "secret";
+            /** Where */
+            where: string;
+        };
         /** SearchChunkOut */
         SearchChunkOut: {
             /** Content */
@@ -3287,16 +3531,180 @@ export interface components {
              */
             tenant_id: string;
         };
-        /** SkillOut */
+        /** SkillCreateIn */
+        SkillCreateIn: {
+            /** Body */
+            body: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /** Description */
+            description: string;
+            /**
+             * Files
+             * @default {}
+             */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /** SkillIn */
+        SkillIn: {
+            /** Body */
+            body: string;
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /** Description */
+            description: string;
+            /**
+             * Files
+             * @default {}
+             */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
+            /** Title */
+            title: string;
+        };
+        /**
+         * SkillOut
+         * @description Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045).
+         */
         SkillOut: {
+            /**
+             * Allowed Tools
+             * @default []
+             */
+            allowed_tools: string[];
             /** Category */
             category: string;
             /** Description */
             description: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /**
+             * Kind
+             * @default bicim
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
             /** Name */
             name: string;
             /** Slug */
             slug: string;
+            /**
+             * Source
+             * @default platform
+             * @enum {string}
+             */
+            source: "platform" | "kurum";
+            /**
+             * Suggested For
+             * @default []
+             */
+            suggested_for: string[];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
+        /** SkillUpdateOut */
+        SkillUpdateOut: {
+            /** Current Version */
+            current_version: number;
+            /** Name */
+            name: string;
+            /** Published Version */
+            published_version: number | null;
+            /** Slug */
+            slug: string;
+        };
+        /** SkillUsageOut */
+        SkillUsageOut: {
+            /** Assistant Id */
+            assistant_id: string;
+            /** In Draft */
+            in_draft: boolean;
+            /** Name */
+            name: string;
+            /** Published Skill Version */
+            published_skill_version: number | null;
+        };
+        /** SkillVersionDetailOut */
+        SkillVersionDetailOut: {
+            /** Active */
+            active: boolean;
+            /** Body */
+            body: string;
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Files */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
+            /** Note */
+            note: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string | null;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: number;
+        };
+        /** SkillVersionOut */
+        SkillVersionOut: {
+            /** Active */
+            active: boolean;
+            /** Note */
+            note: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string | null;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: number;
         };
         /** SsoConfigOut */
         SsoConfigOut: {
@@ -3459,6 +3867,46 @@ export interface components {
             slug: string;
             status: components["schemas"]["TenantStatus"];
         };
+        /** TenantSkillOut */
+        TenantSkillOut: {
+            /** Body */
+            body: string;
+            /** Category */
+            category: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Description */
+            description: string;
+            /** Files */
+            files: {
+                [key: string]: string;
+            };
+            /** Has Unpublished Changes */
+            has_unpublished_changes: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bicim" | "gorev";
+            /** Published Version */
+            published_version: number | null;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+        };
         /**
          * TenantStatus
          * @enum {string}
@@ -3554,6 +4002,20 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionSkillOut */
+        VersionSkillOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "platform" | "kurum";
+            /** Version */
+            version: number;
         };
     };
     responses: never;
@@ -4905,7 +5367,7 @@ export interface operations {
             };
         };
     };
-    skills_catalog_skills_get: {
+    available_catalog_skills_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4921,6 +5383,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillOut"][];
+                };
+            };
+        };
+    };
+    platform_catalog_skills_platform_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSkillOut"][];
                 };
             };
         };
@@ -6152,6 +6634,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_skills_skills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"][];
+                };
+            };
+        };
+    };
+    create_skills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_skills__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_skills__slug__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_skills__slug__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_skills__slug__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_skills__slug__scan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanWarningOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_skills__slug__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillUsageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_skills__slug__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    version_skills__slug__versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillVersionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_skills__slug__versions__version__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSkillOut"];
                 };
             };
             /** @description Validation Error */

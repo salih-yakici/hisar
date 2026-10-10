@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from hisar_core.assistants import Definition, Skill, Template
@@ -16,11 +16,14 @@ from portal_api.domain.publish import (
     LastEval,
     PublishRules,
     RuleResult,
+    SkillUpdate,
     clean_note,
     clean_rules,
+    skill_updates,
 )
 from portal_api.domain.publish import check as check_rules
 from portal_api.ports import TenantScope
+from portal_api.services.skills_service import available_skills
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class PublishCheck:
     last_eval: LastEval | None
     eval_matches_draft: bool
     rules: list[RuleResult]
+    skill_updates: list[SkillUpdate] = field(default_factory=list)   # tanım aynı, seçili skill'in içeriği yeni
 
     @property
     def can_publish(self) -> bool:
@@ -48,9 +52,6 @@ class AssistantsService:
 
     def catalog(self) -> list[Template]:
         return list(self._catalog.values())
-
-    def skills(self) -> list[Skill]:
-        return list(self._skills.values())
 
     @property
     def templates(self) -> dict[str, Template]:
@@ -89,7 +90,8 @@ class AssistantsService:
                 assert template is not None                   # yukarıda denetlendi
                 definition = template.definition
             definition = definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
-                                                                      frozenset(self._skills), await _approved_mcp(uow))
+                                              frozenset(await available_skills(uow, self._skills)),
+                                              await _approved_mcp(uow))
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             assistant_id = await uow.assistants.create(
                 slug, name, description or (template.description if template else None),
@@ -109,7 +111,8 @@ class AssistantsService:
         async with self._scope(actor.tenant_id) as uow:
             current = _found(await uow.assistants.get(assistant_id))
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
-                                              frozenset(self._skills), await _approved_mcp(uow))
+                                              frozenset(await available_skills(uow, self._skills)),
+                                              await _approved_mcp(uow))
             await _require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
             await uow.assistants.set_collections(assistant_id, ids)
@@ -128,9 +131,10 @@ class AssistantsService:
             assistant = _found(await uow.assistants.get(assistant_id))
             last = await uow.evals.latest_done(assistant_id)
             rules = await uow.publish_rules.get()
+            updates = await self._skill_updates(uow, assistant)
         results = check_rules(rules, assistant.draft_fingerprint, last)
-        return PublishCheck(assistant.has_unpublished_changes, last,
-                            last is not None and last.fingerprint == assistant.draft_fingerprint, results)
+        return PublishCheck(assistant.has_unpublished_changes or bool(updates), last,
+                            last is not None and last.fingerprint == assistant.draft_fingerprint, results, updates)
 
     async def publish(self, actor: Principal, assistant_id: UUID, note: str | None) -> Assistant:
         """Taslağı yeni sürüm olarak yayınlar; kanallar artık bunu çalıştırır. Skill metinleri sürüme sabitlenir."""
@@ -138,7 +142,7 @@ class AssistantsService:
         note = clean_note(note)
         async with self._scope(actor.tenant_id) as uow:
             assistant = _found(await uow.assistants.get(assistant_id))
-            if not assistant.has_unpublished_changes:
+            if not assistant.has_unpublished_changes and not await self._skill_updates(uow, assistant):
                 raise AppError("nothing_to_publish", 409, "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
             failed = [r for r in check_rules(await uow.publish_rules.get(), assistant.draft_fingerprint,
                                              await uow.evals.latest_done(assistant_id)) if not r.ok]
@@ -146,8 +150,8 @@ class AssistantsService:
                 raise AppError("publish_rule_failed", 409, " ".join(r.detail for r in failed),
                                [{"field": r.rule, "issue": "failed"} for r in failed])
             version = await uow.assistants.add_version(
-                assistant_id, assistant.definition, assistant.collection_ids, self._skill_snapshot(assistant),
-                assistant.draft_fingerprint, note, actor.subject)
+                assistant_id, assistant.definition, assistant.collection_ids,
+                await self._skill_snapshot(uow, assistant.definition), assistant.draft_fingerprint, note, actor.subject)
             await uow.audit.append("assistant.published", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "version": version})
             return _found(await uow.assistants.get(assistant_id))
@@ -179,9 +183,11 @@ class AssistantsService:
             await _require_collections(uow, old.collection_ids)
             await uow.assistants.update(assistant_id, assistant.name, assistant.description, old.definition)
             await uow.assistants.set_collections(assistant_id, old.collection_ids)
-            restored = _found(await uow.assistants.get(assistant_id))
+            # Eski sürüm skill'leriyle birlikte döner (o sürümün anlık görüntüsü); göçle gelen v1'de canlı depo
+            snapshot = old.skills_snapshot if old.skills_snapshot is not None else \
+                await self._skill_snapshot(uow, old.definition)
             new = await uow.assistants.add_version(
-                assistant_id, old.definition, old.collection_ids, self._skill_snapshot(restored), old.fingerprint,
+                assistant_id, old.definition, old.collection_ids, snapshot, old.fingerprint,
                 clean_note(note or f"v{version} sürümüne geri dönüldü"), actor.subject)
             await uow.audit.append("assistant.restored", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "from": version, "version": new})
@@ -202,8 +208,17 @@ class AssistantsService:
                                    detail={"by": actor.subject, "min_eval_score": score, "require_eval": required})
             return await uow.publish_rules.get()
 
-    def _skill_snapshot(self, assistant: Assistant) -> dict[str, str]:
-        return {s: self._skills[s].instruction for s in assistant.definition.skills if s in self._skills}
+    async def _skill_snapshot(self, uow, definition: Definition) -> dict[str, dict]:
+        """Yayına kopyalanan skill içerikleri (ADR-043/045): skill sonra değişse de yayın değişmez."""
+        available = await available_skills(uow, self._skills)
+        return {s: available[s].snapshot() for s in definition.skills if s in available}
+
+    async def _skill_updates(self, uow, assistant: Assistant) -> list[SkillUpdate]:
+        if assistant.published_version is None:
+            return []
+        published = await uow.assistants.version(assistant.id, assistant.published_version)
+        return skill_updates(assistant.definition.skills, await available_skills(uow, self._skills),
+                             published.skills_snapshot if published else None)
 
     # --- avatar (ADR-039) -------------------------------------------------------------------------------
     async def set_avatar_preset(self, actor: Principal, assistant_id: UUID, preset: str) -> Assistant:

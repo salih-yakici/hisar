@@ -19,8 +19,9 @@ Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanı
 **Katmanlı talimat (H1, docs/19 §3.1).** `domain/prompt.py` sabit sıralı bölümler derler; çelişkide üstteki geçerli:
 `# Platform kuralları` (`catalog/harness/system.md`, sürümlü, modelden bağımsız; sürüm `metadata.context.harness`)
 → `# Kurum talimatı` (`tenant_agent_settings`, kurumun bütün asistanlarına) → `# Asistanın görevi` (asistan
-talimatı + skill yönergeleri) → `# Ortam` (tarih, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
-araçları, kanal kısıtı, ulaşılamayan sistem). Kodda dağınık platform metni yok.
+talimatı + biçim skill'leri) → `# Ortam` (tarih, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
+araçları, kanal kısıtı, ulaşılamayan sistem) → `# Skill'ler` (görev skill'lerinin dizini, ADR-045). Kodda dağınık
+platform metni yok.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
@@ -145,12 +146,23 @@ Arayüzde ayrım görünür olsun:
 Bu ayrım hem dürüst hem koruyucu. Özel asistan hata verdiğinde sözleşme
 tartışmasında fark yaratır.
 
-## Skill'ler (1.10.4)
+## Skill'ler (1.10.4, H4 / ADR-045)
 
-Skill, `catalog/skills/<slug>.yaml`'da duran hazır bir yönerge paketidir (ör. resmi yazışma dili,
-madde madde, tablo çıktısı, kısa cevap, adım adım, yönlendirme). Araç değildir, model çağrısı
-eklemez: agent-service tanımdaki `skills` listesini sırasıyla sistem promptunun sonuna ekler
-(`hisar_core.assistants.compose_system_prompt`). Bilinmeyen slug tanımı geçersiz kılar (portal 422).
+Skill Agent Skills biçiminde bir klasördür: `SKILL.md` (ön bilgi `name`, `description`, `metadata.{title, kind,
+category, version}`, isteğe bağlı `allowed-tools`) + ek metin dosyaları. Ayrıştırma ve doğrulama tek yerde:
+`hisar_core/skills.py`. İki tür:
+- **Biçim** (`bicim`): kısa üslup yönergesi (≤ 1500 karakter); tanımdaki sırayla talimatın sonuna "Ek yönergeler"
+  olarak eklenir (`compose_system_prompt`). Model çağrısı eklemez.
+- **Görev** (`gorev`): bir işin nasıl yapılacağı (JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti).
+  Talimatta yalnızca dizin (`# Skill'ler` bölümü: kısa ad, ad, açıklama); gövde ve ek dosyalar `skill_oku(ad,
+  dosya?)` aracıyla gerektiğinde yüklenir (aşamalı açıklama). Adım "Skill yüklendi: …" olarak görünür; içerik
+  adımda yok. `allowed-tools` bilgi amaçlıdır: skill araç vermez.
+
+Kaynak: platform (`catalog/skills/<slug>/`, repo) ya da kurum (portalda yazılır, owner/admin yayınlar; yalnızca
+yayınlanmış sürüm seçilebilir ve çalışır). Yayındaki asistan sürümü skill'in o anki içeriğini kopyalar
+(`skills_snapshot`): skill sonra değişse de yayın değişmez; taslak (önizleme, değerlendirme) skill'in son
+yayınlanmış sürümüyle çalışır. Betikli skill'ler sandbox (H5) gelene kadar çalıştırılmaz.
+Bilinmeyen slug tanımı geçersiz kılar (portal 422).
 Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
 kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ MCP araç setleri, 1.10.8).
 

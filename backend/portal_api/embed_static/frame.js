@@ -13,6 +13,7 @@
   var EN = document.documentElement.lang === "en"
   var T = EN ? {
     sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
+    skill: "Reading instructions…",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
@@ -26,6 +27,7 @@
     },
   } : {
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
+    skill: "Yönerge okuyor…",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
@@ -179,7 +181,7 @@
     var live = null
     stream("/embed/v1/chat/stream", { messages: turns.slice(-20) }, function (event) {
       if (event.type === "step") {
-        typing.textContent = STEPS[event.tool] || T.tool
+        typing.textContent = STEPS[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
       } else if (event.type === "delta") {
         if (!live) {
           typing.remove()

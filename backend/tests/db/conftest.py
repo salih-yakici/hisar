@@ -21,7 +21,8 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
                  "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
-                 "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules"]
+                 "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
+                 "tenant_skills", "tenant_skill_versions"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -169,6 +170,12 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                         {"t": ids["tenant"], "a": ids["assistant"]})
         await s.execute(text("INSERT INTO tenant_publish_rules (tenant_id, min_eval_score, require_eval) "
                              "VALUES (:t, 80, false)"), {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO tenant_skills (tenant_id, slug, title, description, kind, body) "
+                             "VALUES (:t, 'kurum-jql', 'Kurum JQL', 'd', 'gorev', :b)"),
+                        {"t": ids["tenant"], "b": f"{slug} gizli skill"})
+        await s.execute(text("INSERT INTO tenant_skill_versions (tenant_id, slug, version, title, description, kind, "
+                             "body, content_hash, note) VALUES (:t, 'kurum-jql', 1, 'Kurum JQL', 'd', 'gorev', :b, "
+                             ":h, 'İlk')"), {"t": ids["tenant"], "b": f"{slug} gizli skill", "h": "b" * 64})
         await s.execute(text("INSERT INTO tenant_agent_settings (tenant_id, instructions) VALUES (:t, :i)"),
                         {"t": ids["tenant"], "i": f"{slug} talimatı"})
         await s.execute(

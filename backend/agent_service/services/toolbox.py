@@ -11,9 +11,12 @@ from uuid import UUID
 from agent_service.domain.agent import Source
 from agent_service.domain.calculator import HELP, CalculationError, calculate
 from agent_service.domain.caller import CallerKey
+from agent_service.domain.prompt import SKILL_TOOL
 from agent_service.ports import DocumentLibrary, DocumentSearch, McpTools
+from hisar_core.skills import Skill
 
 DOCUMENT_CHAR_BUDGET = 8000
+SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
 SEARCH_TOP_K_MAX = 8
 
 SCHEMAS: dict[str, dict] = {
@@ -47,6 +50,19 @@ SCHEMAS: dict[str, dict] = {
 }
 
 
+def skill_schema(skills: tuple[Skill, ...]) -> dict:
+    """`skill_oku` (ADR-045): seçili görev skill'inin yönergesi ya da ek dosyası. Yalnızca okuma."""
+    files = sorted({p for k in skills for p, _ in k.files})
+    props: dict = {"ad": {"type": "string", "enum": [k.slug for k in skills],
+                          "description": "Yüklenecek skill'in kısa adı (talimattaki Skill'ler listesinden)"}}
+    if files:
+        props["dosya"] = {"type": "string", "description": "İsteğe bağlı: skill'in ek dosyası (yönergede adı geçer)"}
+    return {"type": "function", "function": {
+        "name": SKILL_TOOL,
+        "description": "Bir görev skill'inin yönergesini yükler. İlgili işe başlamadan önce çağır.",
+        "parameters": {"type": "object", "properties": props, "required": ["ad"]}}}
+
+
 class ToolError(Exception):
     """Modele "araç başarısız" olarak döner; döngü sürer."""
 
@@ -72,8 +88,10 @@ class McpBinding:
 class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
                  search: DocumentSearch, library: DocumentLibrary,
-                 mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None) -> None:
+                 mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
+                 skills: tuple[Skill, ...] = ()) -> None:
         self._caller, self._names, self._collections = caller, tools, collection_ids
+        self._skills = {k.slug: k for k in skills}
         self._search, self._library = search, library
         self._mcp, self._mcp_client = mcp or {}, mcp_client
         self.sources: list[Source] = []
@@ -81,11 +99,16 @@ class Toolbox:
 
     def schemas(self) -> list[dict]:
         builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
+        if self._skills:
+            builtin.append(skill_schema(tuple(self._skills.values())))
         return builtin + [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
 
-    def step_name(self, name: str) -> str:
+    def step_name(self, name: str, args: dict | None = None) -> str:
+        if name == SKILL_TOOL:
+            skill = self._skills.get(str((args or {}).get("ad", "")))
+            return f"skill:{skill.name}" if skill else SKILL_TOOL
         return self._mcp[name].step if name in self._mcp else name
 
     def binding(self, name: str) -> McpBinding | None:
@@ -99,6 +122,8 @@ class Toolbox:
             if failed:
                 raise ToolError(text[:300] or "bağlı sistem hata döndü")
             return text or "Sonuç boş."
+        if name == SKILL_TOOL and self._skills:
+            return self._read_skill(args)
         if name not in self._names or name not in SCHEMAS:
             raise ToolError(f"Bilinmeyen araç: {name}")
         match name:
@@ -114,6 +139,23 @@ class Toolbox:
                 except CalculationError as exc:
                     raise ToolError(str(exc)) from None
         raise ToolError(name)  # pragma: no cover
+
+    def _read_skill(self, args: dict) -> str:
+        skill = self._skills.get(str(args.get("ad", "")).strip())
+        if skill is None:
+            raise ToolError(f"Bu asistanda böyle bir skill yok. Seçenekler: {', '.join(self._skills)}")
+        path = str(args.get("dosya") or "").strip()
+        if path:
+            text = skill.file(path)
+            if text is None:
+                raise ToolError(f"{skill.slug} içinde '{path[:80]}' yok. Dosyalar: "
+                                + (", ".join(p for p, _ in skill.files) or "yok"))
+            if path.endswith(SCRIPT_SUFFIXES):
+                return f"{path} (betik; bu ortamda çalıştırılamaz, yalnızca okunur)\n\n{text}"
+            return f"{path}\n\n{text}"
+        listing = "".join(f"\n- {p}" for p, _ in skill.files)
+        return f"# {skill.name}\n\n{skill.instruction}" + (f"\n\nEk dosyalar (`dosya` ile oku):{listing}"
+                                                             if listing else "")
 
     def _cite(self, document_id: UUID, filename: str, heading_path: tuple[str, ...], page: int | None) -> int:
         key = (document_id, heading_path, page)

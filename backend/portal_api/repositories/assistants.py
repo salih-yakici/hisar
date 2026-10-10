@@ -122,7 +122,7 @@ class PgAssistantRepository:
 
     # --- sürümler (göç 0036, ADR-043): değişmez; yalnızca eklenir ---------------------------------------
     async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict[str, str], fingerprint: str, note: str, actor: str) -> int:
+                          skills_snapshot: dict, fingerprint: str, note: str, actor: str) -> int:
         """Yeni sürüm (en büyük + 1) ve etkin yayın; asistan satırı kilitli: aynı anda iki yayın aynı numarayı
         almaz."""
         await self._s.execute(text("SELECT 1 FROM assistants WHERE tenant_id = :t AND id = :a FOR UPDATE"),
@@ -156,10 +156,12 @@ class PgAssistantRepository:
         return _version(row) if row else None
 
 
-_VERSION_COLS = "version, definition, collection_ids, fingerprint, note, published_by, published_at"
+_VERSION_COLS = "version, definition, collection_ids, fingerprint, note, published_by, published_at, skills_snapshot"
 
 
 def _version(r) -> AssistantVersion:
     definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
+    snapshot = r.skills_snapshot if r.skills_snapshot is None or isinstance(r.skills_snapshot, dict) else \
+        json.loads(r.skills_snapshot)
     return AssistantVersion(r.version, Definition.from_dict(definition), tuple(r.collection_ids), r.fingerprint,
-                            r.note, r.published_by, r.published_at)
+                            r.note, r.published_by, r.published_at, snapshot)

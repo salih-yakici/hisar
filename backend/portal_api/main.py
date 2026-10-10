@@ -33,6 +33,7 @@ from portal_api.api import (
     overview,
     playground,
     signup,
+    skills,
     sso,
     tenants,
     usage,
@@ -58,6 +59,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.guardrail_pack = load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
         app.state.mcp_catalog = load_mcp_catalog(settings.catalog_dir / "mcp" / "catalog.yaml")
+        unknown = {k for c in app.state.mcp_catalog.values() for k in c.skills} - set(app.state.skills)
+        if unknown:                                   # kart olmayan skill önermesin (ADR-045)
+            raise RuntimeError(f"mcp kataloğu: bilinmeyen skill {sorted(unknown)}")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
@@ -95,6 +99,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(api_keys.router)
     app.include_router(collections.router)
     app.include_router(documents.router)
+    app.include_router(skills.router)
     app.include_router(assistants.router)
     app.include_router(conversations.router)
     app.include_router(general_chat.router)

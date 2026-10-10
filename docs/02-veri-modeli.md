@@ -545,6 +545,7 @@ Yazılan olaylar (security Z12):
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
+| `skill.created` / `updated` / `published` / `restored` / `deleted` | Kurum skill'i (kısa ad, sürüm, tarama uyarı sayısı; içerik yazılmaz, ADR-045) | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 | `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.groups_changed` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan, kural sayısı — sır yok) | — |
 | `sso.approved` / `sso.rejected` / `sso.removed` | Operatör kararı (`detail.by` operatör, gerekçe) | — |
@@ -647,3 +648,22 @@ CREATE TABLE tenant_publish_rules (                       -- RLS + FORCE; satır
 
 Göç her mevcut asistana `v1` yazdı ("İlk sürüm (göç)", tanım + koleksiyonlar + o anki skill metni) ve
 `published_version = 1` yaptı: davranış değişmedi. Ad, açıklama ve avatar sürümlenmez.
+
+## Kurum skill'leri (göç 0037, ADR-045)
+
+```sql
+CREATE TABLE tenant_skills (                -- RLS + FORCE, hisar_ro kapalı (içerik kurumun); taslak
+  tenant_id, slug (Agent Skills adı, kiracıda tekil), title (1–80), description (1–1024), kind bicim|gorev,
+  category (≤ 40), body, files jsonb {yol: metin}, published_version int NULL,
+  created_by/at, changed_by/at,  PRIMARY KEY (tenant_id, slug)
+);
+CREATE TABLE tenant_skill_versions (        -- RLS + FORCE, hisar_ro kapalı; DEĞİŞMEZ (tetikleyici)
+  tenant_id, slug (FK tenant_skills ON DELETE CASCADE), version, title, description, kind, category, body, files,
+  content_hash (sha256), note (1–500), warnings int, published_by, published_at,
+  PRIMARY KEY (tenant_id, slug, version)
+);
+```
+
+`assistant_versions.skills_snapshot` (göç 0036) H4'ten itibaren skill başına tam içerik taşır:
+`{slug: {source, version, kind, name, category, description, body, files, allowed_tools}}`. H3 biçimi
+(`{slug: yönerge metni}`) okunurken biçim skill'i sayılır; göç gerekmez.

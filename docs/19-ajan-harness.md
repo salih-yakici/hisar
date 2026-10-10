@@ -179,7 +179,7 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 | H1 | Talimat + araç sözleşmesi **(yapıldı 2026-10-10)** | Katmanlı talimat (`catalog/harness/system.md` v1 + kurum talimatı + ortam), sonuç sözleşmesi + kart ipuçları, adım şeffaflığı (girdi, kayıt sayısı, boş sonuç) |
 | H2 | İzin katmanı + checkpointer **(yapıldı 2026-10-10, ADR-044)** | `domain/policy.py`, kendi `PgCheckpointSaver`'ımız (RLS), interrupt / aynı thread'den devam, önizleme ve değerlendirmede kuru çalıştırma |
 | H3 | Yaşam döngüsü **(yapıldı 2026-10-10, ADR-043)** | Taslak / değişmez sürüm / yayın / geri dönüş (yeni sürüm olarak), kanallar yalnızca yayın, `@vN` sabitleme, skill metni sürüme sabit, kurumun isteğe bağlı yayın kuralları (asgari skor, değerlendirme zorunlu); sonraya: dört göz, onaylı yazmada ek onay (yayın isteği akışı), bağımlılık değişince uyarı |
-| H4 | Skill deposu | `SKILL.md`, platform skill'leri, kurum skill'leri (yaz / içe aktar / onay / sürüm) |
+| H4 | Skill deposu **(yapıldı 2026-10-11, ADR-045)** | `SKILL.md` (biçim / görev), platform deposu (+ JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti), kurum skill'i portalda yazılır ve yöneticice yayınlanır (sürüm, geri dönüş, tarama uyarısı), görev skill'i `skill_oku` ile gerektiğinde yüklenir, asistan sürümüne kopyalanır, bağlantı kartı skill önerir; sonraya: zip / git içe aktarma, dört göz, betik (H5) |
 | H5 | Sandbox | sandbox-service, gVisor, dosyalar, imaj, skill betikleri |
 | H6 | Çalıştırma API'si + gömülü pencerede yazma | `/v1/runs`, `requires_action`, pencerede onay kartı |
 | H7 | Ajan değerlendirmesi + alt ajan + ortamlar | Senaryolar, test/üretim kanalları |

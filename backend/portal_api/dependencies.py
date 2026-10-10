@@ -79,6 +79,7 @@ from portal_api.services.me_service import MeService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
+from portal_api.services.skills_service import SkillsService
 from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
 from portal_api.services.usage_service import UsageService
@@ -306,6 +307,10 @@ def build_eval_recovery(state) -> EvalRecovery:
 def get_features() -> dict[str, bool]:
     """Arayüzün bilmesi gereken platform anahtarları (/auth/me)."""
     return {"chat_streaming": get_portal_settings().chat_streaming}
+
+
+def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)) -> SkillsService:
+    return SkillsService(scope, request.app.state.skills)
 
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:

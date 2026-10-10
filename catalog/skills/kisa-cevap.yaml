@@ -1,7 +1,0 @@
-slug: kisa-cevap
-name: Kısa ve doğrudan
-category: Üslup
-description: Soruyu en fazla üç cümlede, doğrudan cevaplar; gereksiz giriş yapmaz.
-instruction: |
-  Soruyu doğrudan cevapla; en fazla üç cümle kullan. "Elbette", "Harika soru" gibi girişler yapma.
-  Ayrıntı istenirse ayrıca ver.

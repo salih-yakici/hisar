@@ -36,6 +36,9 @@ import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanl
 import { Route as AppAsistanlarYeniRouteImport } from './routes/_app/asistanlar/yeni'
 import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
+import { Route as AppSkillerIndexRouteImport } from './routes/_app/skiller/index'
+import { Route as AppSkillerSlugRouteImport } from './routes/_app/skiller/$slug'
+import { Route as AppSkillerYeniRouteImport } from './routes/_app/skiller/yeni'
 import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
 import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
 import { Route as AppAsistanlarAssistantIdIstatistikRouteImport } from './routes/_app/asistanlar/$assistantId_.istatistik'
@@ -176,6 +179,21 @@ const AppKoleksiyonlarCollectionIdRoute =
     path: '/koleksiyonlar/$collectionId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSkillerIndexRoute = AppSkillerIndexRouteImport.update({
+  id: '/skiller/',
+  path: '/skiller/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSkillerSlugRoute = AppSkillerSlugRouteImport.update({
+  id: '/skiller/$slug',
+  path: '/skiller/$slug',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSkillerYeniRoute = AppSkillerYeniRouteImport.update({
+  id: '/skiller/yeni',
+  path: '/skiller/yeni',
+  getParentRoute: () => AppRoute,
+} as any)
 const YonetimKurumlarIndexRoute = YonetimKurumlarIndexRouteImport.update({
   id: '/kurumlar/',
   path: '/kurumlar/',
@@ -218,9 +236,12 @@ export interface FileRoutesByFullPath {
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/skiller/$slug': typeof AppSkillerSlugRoute
+  '/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
+  '/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
@@ -248,9 +269,12 @@ export interface FileRoutesByTo {
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/skiller/$slug': typeof AppSkillerSlugRoute
+  '/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
+  '/skiller': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
@@ -281,9 +305,12 @@ export interface FileRoutesById {
   '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/_app/asistanlar/yeni': typeof AppAsistanlarYeniRoute
   '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
+  '/_app/skiller/$slug': typeof AppSkillerSlugRoute
+  '/_app/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
   '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
+  '/_app/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
   '/_app/asistanlar/$assistantId_/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
 }
@@ -314,9 +341,12 @@ export interface FileRouteTypes {
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
+    | '/skiller/$slug'
+    | '/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
     | '/asistanlar/'
     | '/koleksiyonlar/'
+    | '/skiller/'
     | '/yonetim/kurumlar/'
     | '/asistanlar/$assistantId/istatistik'
   fileRoutesByTo: FileRoutesByTo
@@ -344,9 +374,12 @@ export interface FileRouteTypes {
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
     | '/koleksiyonlar/$collectionId'
+    | '/skiller/$slug'
+    | '/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
     | '/asistanlar'
     | '/koleksiyonlar'
+    | '/skiller'
     | '/yonetim/kurumlar'
     | '/asistanlar/$assistantId/istatistik'
   id:
@@ -376,9 +409,12 @@ export interface FileRouteTypes {
     | '/_app/asistanlar/katalog'
     | '/_app/asistanlar/yeni'
     | '/_app/koleksiyonlar/$collectionId'
+    | '/_app/skiller/$slug'
+    | '/_app/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
     | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
+    | '/_app/skiller/'
     | '/yonetim/kurumlar/'
     | '/_app/asistanlar/$assistantId_/istatistik'
   fileRoutesById: FileRoutesById
@@ -582,6 +618,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKoleksiyonlarCollectionIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/skiller/': {
+      id: '/_app/skiller/'
+      path: '/skiller'
+      fullPath: '/skiller/'
+      preLoaderRoute: typeof AppSkillerIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/skiller/$slug': {
+      id: '/_app/skiller/$slug'
+      path: '/skiller/$slug'
+      fullPath: '/skiller/$slug'
+      preLoaderRoute: typeof AppSkillerSlugRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/skiller/yeni': {
+      id: '/_app/skiller/yeni'
+      path: '/skiller/yeni'
+      fullPath: '/skiller/yeni'
+      preLoaderRoute: typeof AppSkillerYeniRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/yonetim/kurumlar/': {
       id: '/yonetim/kurumlar/'
       path: '/kurumlar'
@@ -620,8 +677,11 @@ interface AppRouteChildren {
   AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
   AppAsistanlarYeniRoute: typeof AppAsistanlarYeniRoute
   AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
+  AppSkillerSlugRoute: typeof AppSkillerSlugRoute
+  AppSkillerYeniRoute: typeof AppSkillerYeniRoute
   AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
   AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
+  AppSkillerIndexRoute: typeof AppSkillerIndexRoute
   AppAsistanlarAssistantIdIstatistikRoute: typeof AppAsistanlarAssistantIdIstatistikRoute
 }
 
@@ -639,8 +699,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,
   AppAsistanlarYeniRoute: AppAsistanlarYeniRoute,
   AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
+  AppSkillerSlugRoute: AppSkillerSlugRoute,
+  AppSkillerYeniRoute: AppSkillerYeniRoute,
   AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
   AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
+  AppSkillerIndexRoute: AppSkillerIndexRoute,
   AppAsistanlarAssistantIdIstatistikRoute:
     AppAsistanlarAssistantIdIstatistikRoute,
 }

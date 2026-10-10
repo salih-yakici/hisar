@@ -14,6 +14,7 @@ import {
   PlugIcon,
   TagIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UsersIcon,
   WrenchIcon,
   type LucideIcon,
@@ -31,6 +32,7 @@ export interface NavItem {
     | "/koleksiyonlar"
     | "/asistanlar"
     | "/asistanlar/katalog"
+    | "/skiller"
     | "/playground"
     | "/anahtarlar"
     | "/mcp"
@@ -72,6 +74,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/asistanlar", label: k("Asistanlar"), icon: BotIcon },
       { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
+      { to: "/skiller", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
       { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
     ],
   },

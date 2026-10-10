@@ -9,3 +9,27 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
 - Model takma adı (`strong` / `medium`), araçlar yerleşik havuzdan (docs/07), en fazla
   `tools_per_assistant`.
 - portal-api açılışta okur ve doğrular; hatalı şablon servisi başlatmaz.
+
+## Skill'ler (`skills/<slug>/`, ADR-045)
+
+Her skill bir klasör: `SKILL.md` + isteğe bağlı ek metin dosyaları (`references/`, `templates/`, `examples/`).
+Klasör adı = `name`.
+
+```markdown
+---
+name: jql-yazimi
+description: Ne işe yaradığı ve modelin onu hangi isteklerde yüklemesi gerektiği (≤ 1024).
+metadata:
+  title: JQL yazımı          # arayüzdeki ad
+  kind: gorev                # gorev: gerektiğinde skill_oku ile yüklenir · bicim: talimata her zaman eklenir
+  category: Jira
+  version: '1'               # içerik değişince artır
+---
+
+# Yönerge (markdown)
+```
+
+- `bicim`: gövde ≤ 1500 karakter, ek dosya yok. `gorev`: gövde ≤ 20 000; ek dosyalar yalnızca metin.
+- Betik dosyaları sandbox (H5) gelene kadar çalıştırılmaz, yalnızca okunur. Skill araç vermez.
+- Bağlantı kartı skill önerebilir: `mcp/catalog.yaml` › `skills: [...]` (bilinmeyen skill servisi başlatmaz).
+- portal-api ve agent-service açılışta okur ve doğrular; hatalı skill servisi başlatmaz.

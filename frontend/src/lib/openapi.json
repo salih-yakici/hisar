@@ -974,6 +974,14 @@
             ],
             "title": "Published By"
           },
+          "skills": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionSkillOut"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -4122,6 +4130,94 @@
         "title": "NamedUsageOut",
         "type": "object"
       },
+      "PlatformSkillOut": {
+        "properties": {
+          "allowed_tools": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "kind": {
+            "default": "bicim",
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scripts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scripts",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "default": "platform",
+            "enum": [
+              "platform",
+              "kurum"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "suggested_for": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested For",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "description",
+          "body"
+        ],
+        "title": "PlatformSkillOut",
+        "type": "object"
+      },
       "PlaygroundChatIn": {
         "properties": {
           "messages": {
@@ -4260,6 +4356,14 @@
               "$ref": "#/components/schemas/RuleResultOut"
             },
             "title": "Rules",
+            "type": "array"
+          },
+          "skill_updates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkillUpdateOut"
+            },
+            "title": "Skill Updates",
             "type": "array"
           }
         },
@@ -4618,6 +4722,37 @@
         "title": "SatisfactionOut",
         "type": "object"
       },
+      "ScanWarningOut": {
+        "properties": {
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "override",
+              "role",
+              "hidden",
+              "url",
+              "tools",
+              "secret"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "where",
+          "excerpt"
+        ],
+        "title": "ScanWarningOut",
+        "type": "object"
+      },
       "SearchChunkOut": {
         "properties": {
           "content": {
@@ -4797,14 +4932,151 @@
         "title": "SignupOut",
         "type": "object"
       },
-      "SkillOut": {
+      "SkillCreateIn": {
         "properties": {
+          "body": {
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Files",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "kind",
+          "body",
+          "slug"
+        ],
+        "title": "SkillCreateIn",
+        "type": "object"
+      },
+      "SkillIn": {
+        "properties": {
+          "body": {
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Files",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "kind",
+          "body"
+        ],
+        "title": "SkillIn",
+        "type": "object"
+      },
+      "SkillOut": {
+        "description": "Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045).",
+        "properties": {
+          "allowed_tools": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
           "category": {
             "title": "Category",
             "type": "string"
           },
           "description": {
             "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "kind": {
+            "default": "bicim",
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "name": {
@@ -4814,6 +5086,28 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "source": {
+            "default": "platform",
+            "enum": [
+              "platform",
+              "kurum"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "suggested_for": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested For",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -4823,6 +5117,205 @@
           "description"
         ],
         "title": "SkillOut",
+        "type": "object"
+      },
+      "SkillUpdateOut": {
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "published_version",
+          "current_version"
+        ],
+        "title": "SkillUpdateOut",
+        "type": "object"
+      },
+      "SkillUsageOut": {
+        "properties": {
+          "assistant_id": {
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "in_draft": {
+            "title": "In Draft",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_skill_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Skill Version"
+          }
+        },
+        "required": [
+          "assistant_id",
+          "name",
+          "in_draft",
+          "published_skill_version"
+        ],
+        "title": "SkillUsageOut",
+        "type": "object"
+      },
+      "SkillVersionDetailOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "warnings",
+          "published_by",
+          "published_at",
+          "active",
+          "title",
+          "description",
+          "kind",
+          "category",
+          "body",
+          "files"
+        ],
+        "title": "SkillVersionDetailOut",
+        "type": "object"
+      },
+      "SkillVersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "warnings",
+          "published_by",
+          "published_at",
+          "active"
+        ],
+        "title": "SkillVersionOut",
         "type": "object"
       },
       "SsoConfigOut": {
@@ -5296,6 +5789,109 @@
         "title": "TenantOut",
         "type": "object"
       },
+      "TenantSkillOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "has_unpublished_changes": {
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "bicim",
+              "gorev"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "description",
+          "kind",
+          "category",
+          "body",
+          "files",
+          "published_version",
+          "has_unpublished_changes",
+          "created_by",
+          "created_at",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "TenantSkillOut",
+        "type": "object"
+      },
       "TenantStatus": {
         "enum": [
           "pending_approval",
@@ -5545,6 +6141,38 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionSkillOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "platform",
+              "kurum"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "version",
+          "source"
+        ],
+        "title": "VersionSkillOut",
         "type": "object"
       }
     }
@@ -7469,7 +8097,8 @@
     },
     "/catalog/skills": {
       "get": {
-        "operationId": "skills_catalog_skills_get",
+        "description": "Asistana seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri.",
+        "operationId": "available_catalog_skills_get",
         "responses": {
           "200": {
             "content": {
@@ -7478,7 +8107,7 @@
                   "items": {
                     "$ref": "#/components/schemas/SkillOut"
                   },
-                  "title": "Response Skills Catalog Skills Get",
+                  "title": "Response Available Catalog Skills Get",
                   "type": "array"
                 }
               }
@@ -7486,7 +8115,36 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Skills"
+        "summary": "Available",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/catalog/skills/platform": {
+      "get": {
+        "description": "Platform deposu (salt okunur): gövdesiyle — Skill'ler ekranında okunur.",
+        "operationId": "platform_catalog_skills_platform_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformSkillOut"
+                  },
+                  "title": "Response Platform Catalog Skills Platform Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform",
+        "tags": [
+          "skills"
+        ]
       }
     },
     "/chat": {
@@ -9104,6 +9762,500 @@
           }
         },
         "summary": "Submit"
+      }
+    },
+    "/skills": {
+      "get": {
+        "operationId": "list_skills_skills_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TenantSkillOut"
+                  },
+                  "title": "Response List Skills Skills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Skills",
+        "tags": [
+          "skills"
+        ]
+      },
+      "post": {
+        "operationId": "create_skills_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}": {
+      "delete": {
+        "operationId": "delete_skills__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "skills"
+        ]
+      },
+      "get": {
+        "operationId": "get_skills__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get",
+        "tags": [
+          "skills"
+        ]
+      },
+      "put": {
+        "description": "Taslağı kaydeder; asistanlar yayınlanana kadar eski sürümü kullanır.",
+        "operationId": "update_skills__slug__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/publish": {
+      "post": {
+        "description": "Taslağı yeni sürüm olarak yayınla; asistanlar bu sürümü seçer. Yayındaki asistanlar yeniden yayınlanana\nkadar kendi kopyalarıyla çalışır.",
+        "operationId": "publish_skills__slug__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/scan": {
+      "get": {
+        "description": "İstem enjeksiyonu işaretleri (uyarı, engel değil).",
+        "operationId": "scan_skills__slug__scan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanWarningOut"
+                  },
+                  "title": "Response Scan Skills  Slug  Scan Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/usage": {
+      "get": {
+        "operationId": "usage_skills__slug__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillUsageOut"
+                  },
+                  "title": "Response Usage Skills  Slug  Usage Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/versions": {
+      "get": {
+        "operationId": "versions_skills__slug__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillVersionOut"
+                  },
+                  "title": "Response Versions Skills  Slug  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/versions/{version}": {
+      "get": {
+        "operationId": "version_skills__slug__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Version",
+        "tags": [
+          "skills"
+        ]
+      }
+    },
+    "/skills/{slug}/versions/{version}/restore": {
+      "post": {
+        "operationId": "restore_skills__slug__versions__version__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore",
+        "tags": [
+          "skills"
+        ]
       }
     },
     "/status": {

@@ -136,6 +136,10 @@ class _NoAssistants:
     async def tenant_instructions(self, tenant_id):
         return getattr(self, "instructions", "")
 
+    async def tenant_skills(self, tenant_id, slugs):
+        self.skill_asks = getattr(self, "skill_asks", []) + [tuple(slugs)]
+        return {k: v for k, v in getattr(self, "tenant_skill_map", {}).items() if k in slugs}
+
 
 @pytest.fixture
 async def client(litellm):

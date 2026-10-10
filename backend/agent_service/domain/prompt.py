@@ -4,6 +4,7 @@
 2. Kurum talimatı — kurumun bütün asistanlarına (varsa)
 3. Asistanın görevi — asistan talimatı + seçili skill yönergeleri
 4. Ortam — tarih, kanal, bağlı sistemler ve bilgileri, kanal kısıtları
+5. Skill'ler — seçili görev skill'lerinin dizini (ad + açıklama); gövde `skill_oku` ile yüklenir (ADR-045)
 
 Öncelik yukarıdan aşağı: çelişkide üstteki bölüm geçerlidir. Bölümler saf metin; IO yok.
 """
@@ -17,6 +18,8 @@ PLATFORM = "Platform kuralları"
 TENANT = "Kurum talimatı"
 ASSISTANT = "Asistanın görevi"
 ENVIRONMENT = "Ortam"
+SKILLS = "Skill'ler"
+SKILL_TOOL = "skill_oku"
 
 CHANNEL_NAMES = {"portal": "kurum portalı sohbeti", "api": "API (kurumun uygulaması)",
                  "embed": "gömülü pencere (kurumun sitesindeki ziyaretçi)", "eval": "değerlendirme koşusu"}
@@ -83,8 +86,16 @@ def environment_text(env: Environment) -> str:
     return "\n".join(lines)
 
 
+def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
+    """(kısa ad, görünen ad, açıklama) → dizin. Gövde talimata girmez: model gerektiğinde yükler."""
+    lines = [f"Aşağıdaki işlerde önce ilgili skill'i `{SKILL_TOOL}` aracıyla yükle ve yönergesine uy; yüklemeden "
+             "içeriğini bildiğini varsayma. İşle ilgisi olmayan skill'i yükleme."]
+    lines.extend(f"- {slug} ({name}): {' '.join(description.split())}" for slug, name, description in skills)
+    return "\n".join(lines)
+
+
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
-            env: Environment) -> str:
+            env: Environment, skills: tuple[tuple[str, str, str], ...] = ()) -> str:
     sections: list[tuple[str, str]] = []
     if harness is not None:
         sections.append((PLATFORM, harness.text))
@@ -92,4 +103,6 @@ def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_p
         sections.append((TENANT, tenant_instructions.strip()))
     sections.append((ASSISTANT, assistant_prompt.strip()))
     sections.append((ENVIRONMENT, environment_text(env)))
+    if skills:
+        sections.append((SKILLS, skills_text(skills)))
     return "\n\n".join(f"# {title}\n{body}" for title, body in sections)

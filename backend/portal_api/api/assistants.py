@@ -8,6 +8,7 @@ from starlette.datastructures import UploadFile
 from hisar_core.assistants import Definition, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.skills import from_snapshot
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
     AssistantChatIn,
@@ -27,8 +28,9 @@ from portal_api.api.schemas import (
     PublishIn,
     RestoreIn,
     RuleResultOut,
-    SkillOut,
+    SkillUpdateOut,
     TemplateOut,
+    VersionSkillOut,
 )
 from portal_api.api.security import current_principal
 from portal_api.api.usage import insights_out
@@ -88,11 +90,6 @@ async def catalog(principal: Principal = Depends(current_principal),
                   svc: AssistantsService = Depends(get_assistants_service)):
     return [_template_out(t) for t in svc.catalog()]
 
-
-@router.get("/catalog/skills", response_model=list[SkillOut])
-async def skills(principal: Principal = Depends(current_principal),
-                 svc: AssistantsService = Depends(get_assistants_service)):
-    return [SkillOut(slug=k.slug, name=k.name, category=k.category, description=k.description) for k in svc.skills()]
 
 
 @router.post("/assistants/preview/chat", response_model=ChatOut)
@@ -256,7 +253,9 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
         has_changes=c.has_changes, can_publish=c.can_publish,
         last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
                               matches_draft=c.eval_matches_draft) if c.last_eval else None,
-        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules])  # type: ignore[arg-type]
+        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
+        skill_updates=[SkillUpdateOut(slug=u.slug, name=u.name, published_version=u.published_version,
+                                      current_version=u.current_version) for u in c.skill_updates])
 
 
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
@@ -277,7 +276,10 @@ async def versions(assistant_id: UUID, principal: Principal = Depends(current_pr
 async def version(assistant_id: UUID, version: int, principal: Principal = Depends(current_principal),
                   svc: AssistantsService = Depends(get_assistants_service)):
     v = await svc.version(principal, assistant_id, version)
-    return AssistantVersionDetailOut(**_version_out(v, None).model_dump(),
+    skills = [VersionSkillOut(slug=k.slug, name=k.name, version=k.version, source=k.source)  # type: ignore[arg-type]
+              for k in (from_snapshot(slug, e) for slug, e in (v.skills_snapshot or {}).items()
+                        if not isinstance(e, str)) if k is not None]
+    return AssistantVersionDetailOut(**_version_out(v, None).model_dump(), skills=skills,
                                      definition=_definition_out(v.definition), collection_ids=list(v.collection_ids))
 
 

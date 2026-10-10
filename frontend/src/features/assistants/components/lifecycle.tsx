@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 
 import { ErrorState } from "@/components/shared/error-state"
+import { LineDiffView } from "@/components/shared/line-diff-view"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
@@ -53,6 +54,9 @@ export function LifecycleStrip({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const published = assistant.published_version != null
+  // Tanım aynı olsa da seçili skill'in yeni sürümü yayına çıkabilir (ADR-045): karar yayın kontrolünden
+  const check = usePublishCheck(assistant.id, canManage && published)
+  const changed = assistant.has_unpublished_changes || !!check.data?.has_changes
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-xs">
       <RocketIcon aria-hidden className="size-4 text-muted-foreground" />
@@ -69,8 +73,10 @@ export function LifecycleStrip({
       {!published ? (
         <StatusBadge tone="warning">{t("Sohbet, API ve gömülü pencerede kapalı")}</StatusBadge>
       ) : (
-        assistant.has_unpublished_changes && (
-          <StatusBadge tone="warning">{t("Yayınlanmamış değişiklik var")}</StatusBadge>
+        changed && (
+          <StatusBadge tone="warning">
+            {assistant.has_unpublished_changes ? t("Yayınlanmamış değişiklik var") : t("Skill'lerin yeni sürümü var")}
+          </StatusBadge>
         )
       )}
       {canManage && (
@@ -78,12 +84,7 @@ export function LifecycleStrip({
           {formDirty && (
             <span className="text-[13px] text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
           )}
-          <Button
-            type="button"
-            size="sm"
-            disabled={formDirty || !assistant.has_unpublished_changes}
-            onClick={() => setOpen(true)}
-          >
+          <Button type="button" size="sm" disabled={formDirty || !changed} onClick={() => setOpen(true)}>
             <RocketIcon aria-hidden /> {t("Yayınla")}
           </Button>
         </div>
@@ -168,7 +169,7 @@ function PublishDialog({
             ) : published.isError ? (
               <ErrorState error={published.error} onRetry={() => void published.refetch()} />
             ) : (
-              diff && <DiffView diff={diff} />
+              diff && !(diff.empty && check.data?.skill_updates.length) && <DiffView diff={diff} />
             )}
           </section>
         )}
@@ -227,6 +228,21 @@ function PublishChecks({ check }: { check: PublishCheck }) {
               })
           : t("Bu asistan için tamamlanmış değerlendirme yok.")}
       </p>
+      {check.skill_updates.length > 0 && (
+        <ul className="flex flex-col gap-1" aria-label={t("Skill güncellemeleri")}>
+          {check.skill_updates.map((u) => (
+            <li key={u.slug}>
+              {u.published_version == null
+                ? t("Skill eklendi: {{name}} v{{version}}", { name: u.name, version: u.current_version })
+                : t("Skill güncellendi: {{name}} v{{from}} → v{{to}}", {
+                    name: u.name,
+                    from: u.published_version,
+                    to: u.current_version,
+                  })}
+            </li>
+          ))}
+        </ul>
+      )}
       {check.rules.length === 0 ? (
         <p className="text-muted-foreground">{t("Kurumun yayın kuralı yok; taslak doğrudan yayınlanabilir.")}</p>
       ) : (
@@ -315,31 +331,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
           <span className="font-medium">{settingValue(s.field, s.to)}</span>
         </p>
       ))}
-      {diff.prompt && (
-        <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground">{t("Talimat")}</span>
-          <pre className="max-h-64 overflow-auto rounded-lg border bg-muted/30 p-2 font-mono text-xs leading-relaxed whitespace-pre-wrap">
-            {diff.prompt.map((line, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "block px-1",
-                  line.kind === "added" && "bg-success/10 text-success",
-                  line.kind === "removed" && "bg-destructive/10 text-destructive line-through"
-                )}
-              >
-                <span aria-hidden className="mr-2 select-none">
-                  {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : " "}
-                </span>
-                <span className="sr-only">
-                  {line.kind === "added" ? t("eklendi") : line.kind === "removed" ? t("çıkarıldı") : ""}
-                </span>
-                {line.text || " "}
-              </span>
-            ))}
-          </pre>
-        </div>
-      )}
+      {diff.prompt && <LineDiffView label={t("Talimat")} lines={diff.prompt} />}
     </div>
   )
 }

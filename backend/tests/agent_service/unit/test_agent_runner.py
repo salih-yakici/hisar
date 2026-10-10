@@ -131,6 +131,10 @@ class Store:
     async def tenant_instructions(self, tenant_id):
         return getattr(self, "instructions", "")
 
+    async def tenant_skills(self, tenant_id, slugs):
+        self.skill_asks = getattr(self, "skill_asks", []) + [tuple(slugs)]
+        return {k: v for k, v in getattr(self, "tenant_skill_map", {}).items() if k in slugs}
+
 
 def runner(model, limits=None, search=None, library=None, gate=None, store=None):
     return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate(),
@@ -802,3 +806,77 @@ async def test_published_version_uses_its_skill_snapshot_not_live_catalog():
 def assistants_skill(instruction):
     from hisar_core.assistants import Skill
     return Skill("kisa", "Kısa", "Biçim", "kısa", instruction)
+
+
+# --- skill deposu (ADR-045): görev skill'i talimatta dizin, gövde skill_oku ile ---------------------------------
+def task_skill(slug="jql-yazimi", body="JQL KURALLARI", files=()):
+    from hisar_core.skills import Skill
+    return Skill(slug, "JQL yazımı", "Jira", "Jira araması için JQL kuralları.", body, kind="gorev", files=files)
+
+
+async def test_task_skill_is_indexed_and_loaded_on_demand():
+    skill = task_skill(files=(("references/ornekler.md", "ÖRNEKLER"),))
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("jql-yazimi",)), ())
+    model = ScriptedModel(tool_call("skill_oku", {"ad": "jql-yazimi"}),
+                          tool_call("skill_oku", {"ad": "jql-yazimi", "dosya": "references/ornekler.md"}, "c2"),
+                          answer("Tamam."))
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-yazimi": skill})
+    out = await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    first = model.calls[0][1]
+    system = first["messages"][0]["content"]
+    assert "JQL KURALLARI" not in system                                   # gövde talimata girmez
+    assert "# Skill'ler" in system and "- jql-yazimi (JQL yazımı): Jira araması için JQL kuralları." in system
+    tool = next(t for t in first["tools"] if t["function"]["name"] == "skill_oku")
+    assert tool["function"]["parameters"]["properties"]["ad"]["enum"] == ["jql-yazimi"]
+    results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
+    assert "JQL KURALLARI" in results[0] and "references/ornekler.md" in results[0]
+    assert "ÖRNEKLER" in results[1]
+    steps = out.body["metadata"]["steps"]
+    assert [s["tool"] for s in steps] == ["skill:JQL yazımı", "skill:JQL yazımı"] and all(s["ok"] for s in steps)
+
+
+async def test_unknown_skill_or_file_returns_error_with_hint():
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", (), skills=("jql-yazimi",)), ())
+    model = ScriptedModel(tool_call("skill_oku", {"ad": "baska"}),
+                          tool_call("skill_oku", {"ad": "jql-yazimi", "dosya": "yok.md"}, "c2"), answer("x"))
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
+                    {"jql-yazimi": task_skill()})
+    await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
+    assert results[0].startswith("[hata]") and "jql-yazimi" in results[0]
+    assert results[1].startswith("[hata]") and "yok.md" in results[1]
+
+
+async def test_no_skill_tool_without_task_skills():
+    from hisar_core.skills import Skill
+    fmt = Skill("kisa", "Kısa", "Biçim", "kısa", "Kısa yaz.")
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("kisa",)), ())
+    model = ScriptedModel(answer("x"))
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"kisa": fmt}).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    sent = model.calls[0][1]
+    assert "skill_oku" not in json.dumps(sent.get("tools", [])) and "# Skill'ler" not in sent["messages"][0]["content"]
+
+
+async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot():
+    from hisar_core.skills import Skill
+    live = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "CANLI v3", kind="gorev", version=3,
+                 source="kurum")
+    definition = Definition("medium", "Temel.", (), skills=("kurum-jql",))
+    store = Store(StoredAssistant("ik", "İK", definition, ()))
+    store.tenant_skill_map = {"kurum-jql": live}
+    model = ScriptedModel(tool_call("skill_oku", {"ad": "kurum-jql"}), answer("x"))
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    assert store.skill_asks == [("kurum-jql",)]                            # göçle gelen (anlık görüntüsüz): canlı
+    assert "CANLI v3" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
+
+    published = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "YAYIN v1", kind="gorev",
+                      source="kurum").snapshot()
+    store = Store(StoredAssistant("ik", "İK", definition, (), {"kurum-jql": published}))
+    store.tenant_skill_map = {"kurum-jql": live}
+    model = ScriptedModel(tool_call("skill_oku", {"ad": "kurum-jql"}), answer("x"))
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    assert not getattr(store, "skill_asks", [])                            # yayın: depoya gidilmez
+    assert "YAYIN v1" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]

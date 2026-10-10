@@ -632,6 +632,10 @@ function stepLabel(s: ChatStepRef): string {
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     default:
+      if (s.tool.startsWith("skill:"))
+        return a.dosya
+          ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.dosya) })
+          : translate("Skill yüklendi: {{name}}", { name: s.tool.slice(6) })
       return s.tool.startsWith("mcp:")
         ? s.dry_run
           ? translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name: s.tool.slice(4) })

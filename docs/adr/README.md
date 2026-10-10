@@ -1572,3 +1572,37 @@ kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazma
 **Sonuç.** ADR-040'ın "yeni tur" kararı bu ADR ile değişir; portal sözleşmesi (`action: {id, decision}`) aynı.
 Canlı ölçüm (yerel 14B, demo İK): öneri → onay → aynı çalıştırmada araç çalıştı, model sonucu anlattı; aynı karar
 tekrar 409.
+
+## ADR-045 — Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i
+
+**Sorun.** Skill'ler kısa biçim yönergeleriydi (YAML, ≤ 1500 karakter) ve hepsi her turda talimata ekleniyordu.
+Doküman dışı işler (Jira, sözleşme, yazışma) için gereken görev bilgisi taşınamıyor, kurum kendi bilgisini
+ekleyemiyordu; skill çoğaldıkça talimat şişiyordu.
+
+**Karar.**
+1. **Biçim**: Agent Skills standardı — klasör + `SKILL.md` (ön bilgi `name`, `description`, `metadata.{title,
+   kind, category, version}`, isteğe bağlı `allowed-tools`) + ek metin dosyaları. Ayrıştırma ve doğrulama tek yerde
+   (`hisar_core/skills.py`); platform deposu `catalog/skills/<slug>/`.
+2. **İki tür**: `bicim` (kısa üslup; talimata her zaman eklenir — mevcut 6 skill bayt bayt aynı metinle taşındı)
+   ve `gorev` (talimatta yalnızca ad + açıklama dizini; gövde ve dosyalar `skill_oku(ad, dosya?)` aracıyla
+   gerektiğinde yüklenir — aşamalı açıklama).
+3. **Deep Agents `SkillsMiddleware` kullanılmaz**: gövdeyi dosya sistemi araçlarıyla (`read_file`) okutur; biz
+   çerçevenin araçlarını izin listesiyle kapalı tutuyoruz (ADR-041). Kendi `skill_oku` aracımız aynı deseni
+   kiracı süzgeçli kaynaklarla, araç sonucu sözleşmesine uygun kurar.
+4. **Kurum skill'i** yalnızca portalda yazılır (zip / git içe aktarma yok: dış ağa çıkış ve SSRF denetimi
+   gerektirir). Owner/admin sürüm notuyla yayınlar (asistan yayınıyla aynı model); istem enjeksiyonu taraması
+   yayın penceresinde **uyarı** gösterir, engellemez. Tablolar RLS + FORCE, hisar_ro kapalı; denetimde içerik yok.
+5. **Asistan sürümüyle ilişki** (ADR-043): asistan yayınlanınca seçili skill'lerin tam içeriği sürüme kopyalanır;
+   skill'in yeni sürümü asistan yeniden yayınlanınca geçer (yayın penceresinde "v1 → v2"). Taslak, skill'in son
+   yayınlanmış sürümüyle çalışır; skill taslağı hiçbir asistanda çalışmaz.
+6. **Güvenlik**: skill araç vermez (`allowed-tools` bilgi amaçlı); betik dosyası kabul edilir ama sandbox (H5)
+   gelene kadar çalıştırılmaz, yalnızca okunur.
+7. Bağlantı kartı skill önerir (`catalog/mcp/catalog.yaml` › `skills`; ör. Atlassian → JQL yazımı).
+
+**Reddedilenler.** Skill'i her turda talimata eklemek (bağlamı şişirir, küçük modelde odağı dağıtır); skill'i
+dosya sistemi + `read_file` ile sunmak (çerçeve araçlarını açmak, ADR-041 ile çelişir); içe aktarmayla başlamak
+(dış ağ, SSRF, enjeksiyon yüzeyi — önce portalda yazım).
+
+**Sonuç.** Göç 0037 (`tenant_skills`, `tenant_skill_versions`); yeni kısıtlar `skills_per_tenant`,
+`skill_body_max_chars`, `skill_files_max`, `skill_total_max_bytes`. Sonraki: zip / git içe aktarma, dört göz,
+betik çalıştırma (H5).

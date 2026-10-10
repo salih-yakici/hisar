@@ -26,6 +26,7 @@ from portal_api.repositories.limits import PgLimitHistory
 from portal_api.repositories.mcp import PgMcpRepository
 from portal_api.repositories.publish_rules import PgPublishRulesRepository
 from portal_api.repositories.questions import PgQuestionInsightRepository
+from portal_api.repositories.skills import PgSkillRepository
 from portal_api.repositories.sso import PgSsoRepository
 from portal_api.repositories.tenants import PgTenantRepository
 from portal_api.repositories.users import PgUserRepository
@@ -53,6 +54,7 @@ class PgTenantUnitOfWork:
         self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
         self.agent_settings = PgAgentSettingsRepository(session, tenant_id)
         self.publish_rules = PgPublishRulesRepository(session, tenant_id)
+        self.skills = PgSkillRepository(session, tenant_id)
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)

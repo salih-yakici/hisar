@@ -229,6 +229,7 @@ class _FakeUoW:
         self.general_assistant = _FakeGeneralAssistant(world, tenant_id)
         self.agent_settings = _FakeAgentSettings(world, tenant_id)
         self.publish_rules = _FakePublishRules(world, tenant_id)
+        self.skills = _FakeSkills(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
 
     async def effective_limits(self):
@@ -241,6 +242,8 @@ class _FakeUoW:
                 Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6,
                 Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant,
                 Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant,
+                Limit.SKILLS_PER_TENANT: self._w.__dict__.get("skills_per_tenant", 30),
+                Limit.SKILL_BODY_MAX_CHARS: 20000, Limit.SKILL_FILES_MAX: 10, Limit.SKILL_TOTAL_MAX_BYTES: 262144,
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
@@ -464,7 +467,8 @@ class _FakeAssistants:
     async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor):
         from portal_api.domain.publish import AssistantVersion
         versions = self._versions(assistant_id)
-        v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, _now())
+        v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, _now(),
+                             dict(skills_snapshot))
         versions.append(v)
         self._w.__dict__.setdefault("skill_snapshots", {})[(assistant_id, v.version)] = dict(skills_snapshot)
         t, a = self._w.assistants[assistant_id]
@@ -1551,6 +1555,83 @@ class _FakePublishRules:
         from portal_api.domain.publish import PublishRules
         self._w.__dict__.setdefault("publish_rules", {})[self._t] = PublishRules(min_eval_score, require_eval, actor,
                                                                                 _now())
+
+
+class _FakeSkills:
+    """Kurum skill'leri (ADR-045): kiracıya süzülü; sürümler değişmez, yalnızca eklenir."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+        self._rows = world.__dict__.setdefault("tenant_skills", {})          # (tenant, slug) → dict
+        self._vers = world.__dict__.setdefault("tenant_skill_versions", {})  # (tenant, slug) → [SkillVersion]
+
+    def _skill(self, slug):
+        from portal_api.domain.skill import TenantSkill
+        row = self._rows.get((self._t, slug))
+        if row is None:
+            return None
+        published = next((v for v in self._vers.get((self._t, slug), []) if v.version == row["published"]), None)
+        return TenantSkill(slug, row["content"], row["published"], published.content_hash if published else None,
+                           row["by"], row["at"], row["changed_by"], row["changed_at"])
+
+    async def list(self):
+        return sorted((self._skill(slug) for t, slug in self._rows if t == self._t), key=lambda s: s.content.title)
+
+    async def get(self, slug):
+        return self._skill(slug)
+
+    async def count(self):
+        return sum(1 for t, _ in self._rows if t == self._t)
+
+    async def create(self, slug, content, actor):
+        from hisar_core.errors import AppError
+        if (self._t, slug) in self._rows:
+            raise AppError("skill_slug_taken", 409, "Bu kısa adla bir skill zaten var")
+        self._rows[(self._t, slug)] = {"content": content, "published": None, "by": actor, "at": _now(),
+                                       "changed_by": actor, "changed_at": _now()}
+
+    async def update(self, slug, content, actor):
+        row = self._rows[(self._t, slug)]
+        row.update(content=content, changed_by=actor, changed_at=_now())
+
+    async def delete(self, slug):
+        self._rows.pop((self._t, slug), None)
+        self._vers.pop((self._t, slug), None)
+
+    async def add_version(self, slug, content, note, warnings, actor):
+        from portal_api.domain.skill import SkillVersion
+        versions = self._vers.setdefault((self._t, slug), [])
+        v = SkillVersion(len(versions) + 1, content, content.content_hash(), note, warnings, actor, _now())
+        versions.append(v)
+        self._rows[(self._t, slug)]["published"] = v.version
+        return v.version
+
+    async def versions(self, slug):
+        return list(reversed(self._vers.get((self._t, slug), [])))
+
+    async def version(self, slug, version):
+        return next((v for v in self._vers.get((self._t, slug), []) if v.version == version), None)
+
+    async def published(self):
+        out = {}
+        for (t, slug), row in self._rows.items():
+            if t == self._t and row["published"] is not None:
+                v = next(v for v in self._vers[(t, slug)] if v.version == row["published"])
+                out[slug] = (v.version, v.content)
+        return out
+
+    async def usage(self, slug):
+        from portal_api.domain.skill import SkillUsage
+        out = []
+        for aid, (t, a) in self._w.assistants.items():
+            if t != self._t:
+                continue
+            snap = self._w.__dict__.get("skill_snapshots", {}).get((aid, a.published_version)) or {}
+            entry = snap.get(slug)
+            if slug in a.definition.skills or entry is not None:
+                out.append(SkillUsage(str(aid), a.name, slug in a.definition.skills,
+                                      entry.get("version") if isinstance(entry, dict) else None))
+        return out
 
 
 class _FakeAgentSettings:

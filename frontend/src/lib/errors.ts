@@ -58,6 +58,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   assistant_not_published: k("Bu asistan henüz yayınlanmadı. Dene ve yayınla adımından yayınla."),
   nothing_to_publish: k("Taslak yayındaki sürümle aynı. Önce bir değişiklik yap ve kaydet."),
   publish_rule_failed: k("Taslak kurumun yayın kuralını geçmedi. Değerlendirmeyi bu taslakla koşup tekrar dene."),
+  // skill deposu (ADR-045)
+  skill_slug_taken: k("Bu kısa ad kullanılıyor (kurumda ya da platformda). Başka bir kısa ad seç."),
+  skill_limit_reached: k("Skill sınırına ulaştın. Kullanmadığın bir skill'i silip tekrar dene."),
+  skill_too_large: k("Ek dosyalar çok fazla ya da çok büyük. Dosya sayısını veya boyutunu azalt."),
+  skill_not_found: k("Skill bulunamadı. Silinmiş olabilir; listeyi yenile."),
   eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),

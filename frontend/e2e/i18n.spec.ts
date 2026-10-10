@@ -9,7 +9,7 @@ test("dil: panel İngilizceye geçer, gezinme ve sayfalar çevrilir, Türkçeye 
   await page.getByRole("button", { name: "Dil" }).click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(page.getByRole("heading", { name: `Welcome, ${run.company}` })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Service status" })).toBeVisible()
+  await expect(page.getByText("Service status:")).toBeVisible()
   await expect(page).toHaveTitle("Overview · Hisar")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "90-panel-en")
