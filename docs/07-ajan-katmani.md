@@ -16,6 +16,22 @@ Deep Agents'ın (`create_deep_agent` → LangChain `create_agent` → LangGraph)
 
 Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanıt. `max_tool_calls` ile sınırlı.
 
+**Katmanlı talimat (H1, docs/19 §3.1).** `domain/prompt.py` sabit sıralı bölümler derler; çelişkide üstteki geçerli:
+`# Platform kuralları` (`catalog/harness/system.md`, sürümlü, modelden bağımsız; sürüm `metadata.context.harness`)
+→ `# Kurum talimatı` (`tenant_agent_settings`, kurumun bütün asistanlarına) → `# Asistanın görevi` (asistan
+talimatı + skill yönergeleri) → `# Ortam` (tarih, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
+araçları, kanal kısıtı, ulaşılamayan sistem). Kodda dağınık platform metni yok.
+
+**Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
+`[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
+results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Boş / hata sonucunda `İpucu:` satırı: bağlı sistemde katalog
+kartının `hints` alanından (Atlassian: statusCategory), yerleşik araçta sabit. Harness talimatı boş sonuçta
+varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
+
+**Adım şeffaflığı (H1).** Bağlı sistem adımında girdinin tamamı (değer ≤ 200 karakter, en çok 10 alan) ve sonuç
+özeti (`count`, `empty`) kullanıcının kendi adımında — portal ve API; gömülü pencerede girdi yok. Loglanmaz, koşu
+özetine yazılmaz (kural 4).
+
 **1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile

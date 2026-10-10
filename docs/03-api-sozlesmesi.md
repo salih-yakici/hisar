@@ -501,6 +501,14 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
   `mcp_write: bool` (onaylı yazma, varsayılan false; `mcp` boşsa false).
 - `basic` kimlikte `secret` = `kullanıcı:anahtar` (Atlassian Cloud: e-posta + API anahtarı); LiteLLM base64'ler.
 
+### Kurum talimatı ve adım alanları (H1, docs/19)
+
+- `GET /tenants/me/agent-settings` → `{instructions, changed_by, changed_at}` (herkes);
+  `PUT /tenants/me/agent-settings {instructions}` (owner/admin, ≤ 4000) — kurumun bütün asistanlarına.
+- Sohbet adımı (`steps[]`, SSE `step`): `count` (araç sonucunda tanınan kayıt sayısı), `empty` (boş sonuç);
+  bağlı sistem adımında `arguments` girdinin tamamı (portal ve API; gömülü pencerede boş).
+- agent-service yanıtında `metadata.context.harness`: çalışan platform kuralları sürümü.
+
 ### Onaylı yazma (ADR-040)
 
 - Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt

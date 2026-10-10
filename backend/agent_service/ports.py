@@ -113,6 +113,7 @@ class McpServer:
     server_name: str
     write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
     context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
+    catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,10 @@ class AssistantStore(Protocol):
 
     async def general(self, tenant_id: UUID) -> tuple[bool, str]:
         """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
+        ...
+
+    async def tenant_instructions(self, tenant_id: UUID) -> str:
+        """Kurum talimatı (göç 0034): kurumun bütün asistanlarına; yoksa boş."""
         ...
 
 

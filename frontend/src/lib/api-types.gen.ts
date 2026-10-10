@@ -1190,6 +1190,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/agent-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agent Settings
+         * @description Kurum talimatı: kurumun bütün asistanlarına uygulanır (docs/19 §3.1).
+         */
+        get: operations["agent_settings_tenants_me_agent_settings_get"];
+        /**
+         * Save Agent Settings
+         * @description owner/admin: kurum talimatını değiştir (dil, hitap, üslup; platform kurallarıyla çelişirse onlar geçerli).
+         */
+        put: operations["save_agent_settings_tenants_me_agent_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/general-assistant": {
         parameters: {
             query?: never;
@@ -1473,6 +1497,23 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** AgentSettingsIn */
+        AgentSettingsIn: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
+        /** AgentSettingsOut */
+        AgentSettingsOut: {
+            /** Changed At */
+            changed_at: string | null;
+            /** Changed By */
+            changed_by: string | null;
+            /** Instructions */
+            instructions: string;
         };
         /** ApiKeyCreateIn */
         ApiKeyCreateIn: {
@@ -1872,6 +1913,13 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            /** Count */
+            count?: number | null;
+            /**
+             * Empty
+             * @default false
+             */
+            empty: boolean;
             /** Error */
             error?: string | null;
             /** Message */
@@ -5750,6 +5798,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMeOut"];
+                };
+            };
+        };
+    };
+    agent_settings_tenants_me_agent_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettingsOut"];
+                };
+            };
+        };
+    };
+    save_agent_settings_tenants_me_agent_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

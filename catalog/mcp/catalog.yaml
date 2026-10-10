@@ -82,6 +82,13 @@ servers:
     context_label: Site adresi ve varsayılan proje
     context_placeholder: "Site: firma.atlassian.net · Varsayılan proje: SCRUM"
     context_required: true
+    hints:
+      empty: >-
+        Jira'da durum adları sitenin diline göre değişir (ör. "Yapılacak", "Devam Ediyor"); durum adı yerine
+        statusCategory kullan (açık kayıtlar: statusCategory != Done). Proje anahtarını bağlantı bilgisinden al.
+      error: >-
+        cloudId olarak bağlantı bilgisindeki site adresini kullan; yetki hatasında anahtarın siteye erişimi
+        olmayabilir, bunu kullanıcıya söyle.
     description: >-
       Jira ve Confluence Cloud (Atlassian'ın barındırdığı Rovo MCP sunucusu). E-posta + "Atlassian MCP 2"
       kapsamlı API anahtarıyla; kurum yöneticisinin Atlassian'da API anahtarı erişimini açması gerekir. Kayıt arama

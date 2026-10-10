@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends
 
 from hisar_core.identity import Principal
 from portal_api.api.schemas import (
+    AgentSettingsIn,
+    AgentSettingsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
     QuestionInsightsIn,
@@ -10,10 +12,12 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import (
+    get_agent_settings_service,
     get_general_assistant_service,
     get_question_insights_service,
     get_tenant_service,
 )
+from portal_api.services.agent_settings_service import AgentSettingsService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.tenant_service import TenantService
@@ -54,3 +58,17 @@ async def save_general_assistant(body: GeneralAssistantIn, principal: Principal 
                                  svc: GeneralAssistantService = Depends(get_general_assistant_service)):
     """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
     return GeneralAssistantOut(**(await svc.save(principal, body.enabled, body.instructions)).__dict__)
+
+
+@router.get("/me/agent-settings", response_model=AgentSettingsOut)
+async def agent_settings(principal: Principal = Depends(current_principal),
+                         svc: AgentSettingsService = Depends(get_agent_settings_service)):
+    """Kurum talimatı: kurumun bütün asistanlarına uygulanır (docs/19 §3.1)."""
+    return AgentSettingsOut(**(await svc.get(principal)).__dict__)
+
+
+@router.put("/me/agent-settings", response_model=AgentSettingsOut)
+async def save_agent_settings(body: AgentSettingsIn, principal: Principal = Depends(current_principal),
+                              svc: AgentSettingsService = Depends(get_agent_settings_service)):
+    """owner/admin: kurum talimatını değiştir (dil, hitap, üslup; platform kurallarıyla çelişirse onlar geçerli)."""
+    return AgentSettingsOut(**(await svc.save(principal, body.instructions)).__dict__)

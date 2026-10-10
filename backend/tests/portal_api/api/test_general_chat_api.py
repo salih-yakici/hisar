@@ -114,3 +114,19 @@ async def test_analytics_view_for_builtin_assistant(client, idp, world, assistan
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
     assert (await client.get("/usage/assistants/genel-asistan")).status_code == 403
+
+
+async def test_tenant_agent_instructions_apply_to_all_assistants(client, idp, world, assistants):
+    """Kurum talimatı (docs/19 §3.1): herkes okur, owner/admin değiştirir; denetim kaydı içeriksiz."""
+    t = await _setup(client, idp, world)
+    assert (await client.get("/tenants/me/agent-settings")).json()["instructions"] == ""         # varsayılan boş
+    r = await client.put("/tenants/me/agent-settings", json={"instructions": "  Resmi dil, siz hitabı. "},
+                         headers=CSRF)
+    assert r.status_code == 200 and r.json()["instructions"] == "Resmi dil, siz hitabı."
+    assert any(e[1] == "tenant.agent_instructions_changed" and "Resmi" not in str(e) for e in world.audit)
+    assert (await client.put("/tenants/me/agent-settings", json={"instructions": "x" * 4001},
+                             headers=CSRF)).status_code == 422
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/tenants/me/agent-settings")).status_code == 200
+    assert (await client.put("/tenants/me/agent-settings", json={"instructions": "y"}, headers=CSRF)).status_code == 403

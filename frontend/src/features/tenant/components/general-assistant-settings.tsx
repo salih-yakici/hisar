@@ -76,7 +76,7 @@ function GeneralAssistantForm({ data }: { data: GeneralAssistant }) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={textId}>{t("Kurum talimatı (isteğe bağlı)")}</Label>
+        <Label htmlFor={textId}>{t("Genel asistana talimat (isteğe bağlı)")}</Label>
         <Textarea
           id={textId}
           rows={3}

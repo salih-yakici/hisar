@@ -15,10 +15,12 @@ import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 
+from agent_service.domain import tool_result
 from agent_service.domain.agent import (
     ActionDecision,
     AgentResult,
@@ -50,6 +52,7 @@ from agent_service.domain.context import (
     message_tokens,
     total_tokens,
 )
+from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
     AssistantStore,
@@ -74,6 +77,7 @@ from hisar_core.log import request_id_var
 log = logging.getLogger("hisar.agent")
 _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
+ISTANBUL = ZoneInfo("Europe/Istanbul")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 
@@ -101,7 +105,9 @@ class AgentRunner:
                  mcp_tools: McpTools | None = None, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] = lambda role: 16384,
-                 pending: PendingActions | None = None) -> None:
+                 pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
+                 mcp_hints: dict[str, dict[str, str]] | None = None,
+                 today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date()) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -112,6 +118,9 @@ class AgentRunner:
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
+        self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
+        self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
+        self._today = today
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -142,7 +151,8 @@ class AgentRunner:
                                               channel, started, attachments, allow_write, action))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"),
-                                    attachments=attachments, allow_write=allow_write, action=action)
+                                    attachments=attachments, allow_write=allow_write, action=action,
+                                    channel=channel)
         except Exception as exc:
             await self._record(caller, assistant, channel, started, None, exc)
             raise
@@ -241,7 +251,8 @@ class AgentRunner:
         async def work() -> None:
             try:
                 result = await self.run(caller, assistant, messages, collections, max_tokens, sink=queue.put,
-                                        attachments=attachments, allow_write=allow_write, action=action)
+                                        attachments=attachments, allow_write=allow_write, action=action,
+                                        channel=channel)
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
                 await self._record(caller, assistant, channel, begun, None, exc)
                 await queue.put(("error", exc))
@@ -288,7 +299,7 @@ class AgentRunner:
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
                   attachments: list[Attachment] | None = None, allow_write: bool = False,
-                  action: tuple[uuid.UUID, bool] | None = None) -> AgentResult:
+                  action: tuple[uuid.UUID, bool] | None = None, channel: str = "api") -> AgentResult:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -305,17 +316,18 @@ class AgentRunner:
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
-        system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
-        if assistant.mcp_write and mcp and not allow_write:
-            # Onaylı yazma açık ama bu kanalda (API, gömülü pencere, değerlendirme) yazma aracı yok: model "yetkili
-            # birine başvurun" gibi uydurmasın, nerede yapılabildiğini söylesin (ADR-040)
-            system_prompt += ("\n\nBu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) "
-                              "yapılamaz. Kullanıcı değişiklik isterse bunun yalnızca kurum portalının Sohbet "
-                              "ekranında, kullanıcı onayıyla yapılabildiğini kısaca söyle.")
-        if assistant.mcp and not mcp:
+        # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
+        env = Environment(
+            today=self._today(), channel=channel,
+            connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
+            write_tools=tuple(b.tool for b in mcp.values() if b.write),
+            # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
+            write_blocked=assistant.mcp_write and bool(mcp) and not allow_write,
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
-            system_prompt += ("\n\nBağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda "
-                              "cevap uydurma; sisteme şu an ulaşılamadığını söyle.")
+            unreachable=bool(assistant.mcp) and not mcp)
+        system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
+                                assistant.system_prompt, env)
+        result.harness_version = self._harness.version if self._harness else None
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -381,12 +393,19 @@ class AgentRunner:
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
                 message = _short(exc.message) if caller.is_portal_chat else None
-            result.steps.append(Step(step, _public_args(args), ok, error, message=message))
+            # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
+            outcome = tool_result.classify(output, failed=not ok)
+            shown = _step_args(step, args, caller)
+            result.steps.append(Step(step, shown, ok, error, message=message, count=outcome.count,
+                                     empty=outcome.status == "empty"))
             if sink is not None:
-                await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args),
-                            **({"error": error} if error else {}), **({"message": message} if message else {})})
-            log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
-            return output
+                await sink({"type": "step", "tool": step, "ok": ok, "arguments": shown,
+                            **({"error": error} if error else {}), **({"message": message} if message else {}),
+                            **({"count": outcome.count} if outcome.count is not None else {}),
+                            **({"empty": True} if outcome.status == "empty" else {})})
+            log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok,
+                                          "outcome": outcome.status})
+            return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
 
         async def propose(binding: McpBinding, args: dict) -> str:
             """Yazma aracı çalışmaz: onay bekleyen işlem yazılır, kullanıcıya kart gider (ADR-040)."""
@@ -493,6 +512,8 @@ class AgentRunner:
             if not ok:
                 await self._pending.failed(caller.tenant_id, action_id)
         result.decision = ActionDecision(action_id, status)
+        if status in ("approved", "failed"):         # karar dışı (ret) metin olduğu gibi: model ret olduğunu bilir
+            output = tool_result.render(tool_result.classify(output, failed=not ok), output)
         result.steps.append(Step(step, {}, ok, error, message=message))
         if sink is not None:
             await sink({"type": "step", "tool": step, "ok": ok, "arguments": {}, **({"error": error} if error else {}),
@@ -531,8 +552,16 @@ class AgentRunner:
                 continue
             short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{tool}")[:64]
             out[short] = McpBinding(spec.name, server.name, tool, spec.description, spec.input_schema, server.slug,
-                                    write, server.context)
+                                    write, server.context, server.catalog_slug)
         return out
+
+    def _hint(self, binding: McpBinding | None, name: str, status: str) -> str | None:
+        """Boş sonuç / hata ipucu: bağlı sistemde katalog kartından, yerleşik araçta sabit."""
+        if status not in ("empty", "error"):
+            return None
+        if binding is not None:
+            return self._mcp_hints.get(binding.catalog_slug or "", {}).get(status)
+        return BUILTIN_HINTS.get(name, {}).get(status)
 
     @staticmethod
     async def _prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int) -> list[dict]:
@@ -544,7 +573,9 @@ class AgentRunner:
         except (ToolError, AppError, TimeoutError) as exc:
             output, ok = f"Araç başarısız: {getattr(exc, 'message', None) or exc or 'zaman aşımı'}", False
             error = "timeout" if isinstance(exc, TimeoutError) else "failed"
-        result.steps.append(Step("search_documents", _public_args(args), ok, error))
+        outcome = tool_result.classify(output, failed=not ok)
+        output = tool_result.render(outcome, output, BUILTIN_HINTS["search_documents"].get(outcome.status))
+        result.steps.append(Step("search_documents", _public_args(args), ok, error, empty=outcome.status == "empty"))
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = "prefetch-search"
         return [*messages,
@@ -565,30 +596,21 @@ def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[
     return kept, len(mcp) - len(kept)
 
 
-def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
-    if not mcp:
-        return ""
-    names = ", ".join(dict.fromkeys(b.connection for b in mcp.values()))
-    text = (f"\n\nBağlı sistemler (canlı veri): {names}. Bu sistemlerdeki bilgiyle ilgili sorularda ilgili aracı "
-            "HEMEN çağır; ne yapacağını, hangi sorguyu çalıştıracağını anlatma ya da kullanıcıya sorgu önerme — "
-            "aracı çalıştır ve sonucunu ver. Cevabın hangi sistemden geldiğini belirt. Araç sonucunda olmayan "
-            "bilgiyi uydurma.")
-    contexts = dict.fromkeys((b.connection, b.context) for b in mcp.values() if b.context)
-    if contexts:
-        # Kurumun bağlantı bilgisi (site adresi, varsayılan proje…): araçların istediği site / bulut kimliği
-        # (cloudId) gibi değerler buradan; kullanıcıya sorma
-        text += "".join(f"\n{name} bağlantı bilgisi: {context}" for name, context in contexts)
-        text += ("\nAraçların istediği site adresi, bulut kimliği (cloudId), proje anahtarı gibi değerleri bu "
-                 "bağlantı bilgisinden al; kullanıcı başka bir değer söylemedikçe ona sorma.")
-    text += ("\nBir araç hata dönerse tahmin yürütme ya da genel bilgi verme: işlemin yapılamadığını ve sistemin "
-             "döndürdüğü hatayı kısaca kullanıcıya söyle.")
-    writes = [b.tool for b in mcp.values() if b.write]
-    if writes:
-        text += (f"\nYazma araçları ({', '.join(writes)}) yalnızca kullanıcı açıkça bir değişiklik isterse çağrılır. "
-                 "Çağırdığında işlem hemen yapılmaz: kullanıcıya onay kartı gösterilir. Kullanıcı onaylamadan "
-                 "işlemin yapıldığını söyleme. Gerekli alanları (ör. proje, başlık) bilmiyorsan önce okuma "
-                 "araçlarıyla bul ya da kullanıcıya sor.")
-    return text
+BUILTIN_HINTS: dict[str, dict[str, str]] = {
+    "search_documents": {"empty": "Farklı anahtar kelimelerle ya da daha genel bir ifadeyle bir kez daha ara."},
+    "list_documents": {"empty": "Asistanın erişebildiği hazır doküman yok; bunu kullanıcıya söyle."},
+}
+MCP_ARGS_MAX = 10
+
+
+def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
+    """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
+    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (kural 4)."""
+    if step.startswith("mcp:") and not caller.is_embed:
+        return {str(k)[:60]: (v[:200] if isinstance(v, str) else v if isinstance(v, int | float | bool) else
+                              json.dumps(v, ensure_ascii=False)[:200])
+                for k, v in list(args.items())[:MCP_ARGS_MAX]}
+    return _public_args(args)
 
 
 def _public_args(args: dict) -> dict:
@@ -610,11 +632,13 @@ def _completion(model: str, result: AgentResult) -> dict:
             "sources": [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                          "heading_path": list(s.heading_path), "page_from": s.page_from} for s in result.sources],
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
-                       **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {})}
+                       **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
+                       **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {})}
                       for s in result.steps],
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
             "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,
+                        **({"harness": result.harness_version} if result.harness_version else {}),
                         **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {})},
             **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
             **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,

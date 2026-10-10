@@ -125,5 +125,8 @@
   "Onayını istedi: {{name}}": "Asked for approval: {{name}}",
   "Onayla": "Approve",
   "Tamamını göster": "Show all",
-  "Sistemin hatası: {{message}}": "System error: {{message}}"
+  "Sistemin hatası: {{message}}": "System error: {{message}}",
+  "sonuç boş": "empty result",
+  "{{count}} kayıt": "{{count}} records",
+  "Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.": "A connected system returned an empty result: {{names}}. Open the steps to see the query."
 }

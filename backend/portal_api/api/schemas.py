@@ -63,6 +63,16 @@ class GeneralAssistantIn(BaseModel):
     instructions: str = Field(default="", max_length=4000)
 
 
+class AgentSettingsIn(BaseModel):
+    instructions: str = Field(default="", max_length=4000)
+
+
+class AgentSettingsOut(BaseModel):
+    instructions: str                 # kurumun bütün asistanlarına (katmanlı talimat, docs/19 §3.1)
+    changed_by: str | None
+    changed_at: datetime | None
+
+
 class GeneralAssistantOut(BaseModel):
     enabled: bool
     instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
@@ -243,6 +253,8 @@ class ChatStepOut(BaseModel):
     error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
     pending: bool = False             # yazma önerildi, kullanıcı onayı bekliyor (ADR-040)
     message: str | None = None        # bağlı sistemin hata metni (kısa)
+    count: int | None = None          # araç sonucunda tanınan kayıt sayısı
+    empty: bool = False               # araç boş sonuç döndü
 
 
 class ChatPendingActionOut(BaseModel):

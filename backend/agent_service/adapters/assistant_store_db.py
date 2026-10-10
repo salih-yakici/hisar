@@ -22,6 +22,7 @@ _GET = text("""
 
 
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
+_TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
 
 
 class DbAssistantStore:
@@ -40,3 +41,8 @@ class DbAssistantStore:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_GENERAL, {"t": tenant_id})).first()
         return (bool(row.enabled), row.instructions or "") if row else (True, "")
+
+    async def tenant_instructions(self, tenant_id: UUID) -> str:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(_TENANT_INSTRUCTIONS, {"t": tenant_id})).first()
+        return (row.instructions or "") if row else ""

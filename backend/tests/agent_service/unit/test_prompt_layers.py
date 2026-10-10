@@ -1,0 +1,66 @@
+"""H1 (docs/19 §3.1, §3.3): katmanlı talimat, harness dosyası, araç sonucu sözleşmesi, adım şeffaflığı."""
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from agent_service.adapters.catalog_files import load_harness, load_mcp_hints
+from agent_service.domain import tool_result
+from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose, parse_harness
+
+CATALOG = Path(__file__).resolve().parents[4] / "catalog"
+
+
+def test_sections_in_fixed_order_with_precedence():
+    env = Environment(date(2026, 10, 10), "portal", (Connection("Atlassian Cloud", "Site: x.atlassian.net"),),
+                      write_tools=("createJiraIssue",))
+    text = compose(HarnessPrompt(1, "KURALLAR"), "Resmi dil.", "Sen Jira asistanısın.", env)
+    order = [text.index(h) for h in ("# Platform kuralları", "# Kurum talimatı", "# Asistanın görevi", "# Ortam")]
+    assert order == sorted(order)
+    assert "- Bugün: 10 Ekim 2026 (2026-10-10)." in text and "- Kanal: kurum portalı sohbeti." in text
+    assert "- Atlassian Cloud bağlantı bilgisi: Site: x.atlassian.net" in text
+    assert "- Onaylı yazma araçları: createJiraIssue" in text
+    bare = compose(None, "  ", "Görev.", Environment(date(2026, 1, 1), "api"))
+    assert bare.startswith("# Asistanın görevi\nGörev.") and "# Kurum talimatı" not in bare   # boş katman yok
+
+
+def test_channel_limits_and_unreachable_are_environment_facts():
+    text = compose(None, "", "x", Environment(date(2026, 1, 1), "embed", write_blocked=True, unreachable=True))
+    assert "Kanal: gömülü pencere" in text
+    assert "yalnızca kurum portalının Sohbet ekranında" in text and "şu an ulaşılamıyor" in text
+
+
+def test_harness_file_is_versioned_and_loaded():
+    harness = load_harness(CATALOG / "harness" / "system.md")
+    assert harness.version >= 1 and "[sonuç: boş]" in harness.text and "Asistanın görevi" in harness.text
+    with pytest.raises(ValueError):
+        parse_harness("sürümsüz metin")
+
+
+@pytest.mark.parametrize("text,status,count", [
+    (json.dumps({"data": {"isLast": True, "issues": []}}), "empty", 0),
+    (json.dumps({"data": {"issues": [{"key": "SCRUM-1"}, {"key": "SCRUM-2"}]}}), "ok", 2),
+    (json.dumps({"data": {"resources": []}}), "empty", 0),
+    (json.dumps([1, 2, 3]), "ok", 3),
+    (json.dumps({"name": "x"}), "ok", None),          # tanınmayan yapı: "boş" denmez
+    ("Sonuç yok.", "empty", 0),
+    ("   ", "empty", 0),
+    ("{bozuk", "ok", None),
+    ("düz metin cevap", "ok", None),
+])
+def test_empty_detection_is_conservative(text, status, count):
+    outcome = tool_result.classify(text)
+    assert (outcome.status, outcome.count) == (status, count)
+
+
+def test_render_labels_and_hint_only_when_useful():
+    assert tool_result.render(tool_result.ToolOutcome("empty", 0), "{}", "statusCategory kullan").splitlines() == [
+        "[sonuç: boş]", "{}", "İpucu: statusCategory kullan"]
+    assert tool_result.render(tool_result.ToolOutcome("ok", 4), "x", "ipucu").splitlines() == ["[sonuç: 4 kayıt]", "x"]
+    assert tool_result.render(tool_result.classify("", failed=True), "Araç başarısız: 401").startswith("[hata]")
+
+
+def test_catalog_card_hints_loaded():
+    hints = load_mcp_hints(CATALOG / "mcp" / "catalog.yaml")
+    assert "statusCategory" in hints["atlassian-cloud"]["empty"]

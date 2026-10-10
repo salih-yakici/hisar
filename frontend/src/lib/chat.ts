@@ -20,6 +20,10 @@ export interface ChatStepRef {
   pending?: boolean
   /** Bağlı sistemin hata metni (yalnızca portal sohbetinde) */
   message?: string | null
+  /** Araç sonucunda tanınan kayıt sayısı */
+  count?: number | null
+  /** Araç boş sonuç döndü */
+  empty?: boolean
 }
 
 /** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */

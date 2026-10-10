@@ -259,6 +259,11 @@ Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı aç
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
+**Kurum talimatı (H1):** Asistanlar sayfasında, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
+kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimat alanı
+"Genel asistana talimat" adını alır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
+sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.
+
 **Onay kartı (ADR-040):** asistan yazma aracını çağırınca cevabın altında kart: "Onayın gerekiyor · <sistem> ›
 <araç>", alanlar tanım listesi (uzun değer katlanır), geri sayım, **Onayla** / **Vazgeç**. Karar kullanıcının
 iletisi olarak gider ("Onaylıyorum." / "Vazgeçtim, yapma."); kart kilitlenir (Onaylandı ve çalıştırıldı /

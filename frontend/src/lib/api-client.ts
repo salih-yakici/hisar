@@ -120,6 +120,8 @@ export type StreamEvent =
       error?: string | null
       pending?: boolean
       message?: string | null
+      count?: number | null
+      empty?: boolean
     }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

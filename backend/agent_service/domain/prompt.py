@@ -1,0 +1,95 @@
+"""Katmanlı sistem talimatı (docs/19 §3.1, ADR-041): sabit sıralı, başlıklı bölümler.
+
+1. Platform kuralları — harness talimatı (`catalog/harness/system.md`, sürümlü, modelden bağımsız)
+2. Kurum talimatı — kurumun bütün asistanlarına (varsa)
+3. Asistanın görevi — asistan talimatı + seçili skill yönergeleri
+4. Ortam — tarih, kanal, bağlı sistemler ve bilgileri, kanal kısıtları
+
+Öncelik yukarıdan aşağı: çelişkide üstteki bölüm geçerlidir. Bölümler saf metin; IO yok.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+PLATFORM = "Platform kuralları"
+TENANT = "Kurum talimatı"
+ASSISTANT = "Asistanın görevi"
+ENVIRONMENT = "Ortam"
+
+CHANNEL_NAMES = {"portal": "kurum portalı sohbeti", "api": "API (kurumun uygulaması)",
+                 "embed": "gömülü pencere (kurumun sitesindeki ziyaretçi)", "eval": "değerlendirme koşusu"}
+_MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
+           "Aralık")
+_FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class HarnessPrompt:
+    version: int
+    text: str
+
+
+def parse_harness(raw: str) -> HarnessPrompt:
+    """`---\\nversion: N\\n---` ön bilgili dosya. Sürüm koşu bilgisine yazılır (hangi kurallarla çalıştı)."""
+    match = _FRONT.match(raw)
+    if not match:
+        raise ValueError("harness talimatı: '---' ön bilgisi (version) gerekli")
+    version = re.search(r"^version:\s*(\d+)\s*$", match.group(1), re.MULTILINE)
+    if not version:
+        raise ValueError("harness talimatı: ön bilgide version gerekli")
+    text = raw[match.end():].strip()
+    if not text:
+        raise ValueError("harness talimatı boş")
+    return HarnessPrompt(int(version.group(1)), text)
+
+
+@dataclass(frozen=True)
+class Connection:
+    name: str
+    context: str | None = None
+
+
+@dataclass(frozen=True)
+class Environment:
+    today: date
+    channel: str                                   # portal | api | embed | eval
+    connections: tuple[Connection, ...] = ()
+    write_tools: tuple[str, ...] = ()              # bu çalıştırmada modele verilen onaylı yazma araçları
+    write_blocked: bool = False                    # asistanda onaylı yazma açık ama bu kanalda kapalı
+    unreachable: bool = False                      # asistanın bağlı sistemleri var ama hiçbirine ulaşılamadı
+    extra: tuple[str, ...] = field(default_factory=tuple)
+
+
+def environment_text(env: Environment) -> str:
+    lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year} ({env.today.isoformat()}).",
+             f"- Kanal: {CHANNEL_NAMES.get(env.channel, env.channel)}."]
+    if env.connections:
+        lines.append("- Bağlı sistemler (canlı veri): " + ", ".join(dict.fromkeys(c.name for c in env.connections))
+                     + ".")
+        for c in env.connections:
+            if c.context:
+                lines.append(f"- {c.name} bağlantı bilgisi: {c.context}")
+    if env.write_tools:
+        lines.append(f"- Onaylı yazma araçları: {', '.join(env.write_tools)} (her çağrı kullanıcı onayı ister).")
+    if env.write_blocked:
+        lines.append("- Bu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) yapılamaz; "
+                     "değişiklik yalnızca kurum portalının Sohbet ekranında, kullanıcı onayıyla yapılabilir.")
+    if env.unreachable:
+        lines.append("- Bağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda cevap "
+                     "uydurma; sisteme şu an ulaşılamadığını söyle.")
+    lines.extend(f"- {x}" for x in env.extra)
+    return "\n".join(lines)
+
+
+def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
+            env: Environment) -> str:
+    sections: list[tuple[str, str]] = []
+    if harness is not None:
+        sections.append((PLATFORM, harness.text))
+    if tenant_instructions.strip():
+        sections.append((TENANT, tenant_instructions.strip()))
+    sections.append((ASSISTANT, assistant_prompt.strip()))
+    sections.append((ENVIRONMENT, environment_text(env)))
+    return "\n\n".join(f"# {title}\n{body}" for title, body in sections)

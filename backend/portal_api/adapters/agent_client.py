@@ -201,7 +201,9 @@ def _step(d: dict, tool: str) -> ChatStep:
     return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")),
                     error if error in ("unreachable", "tool_error", "timeout", "failed", "rejected") else None,
                     d.get("pending") is True,
-                    " ".join(d["message"].split())[:300] if isinstance(d.get("message"), str) else None)
+                    " ".join(d["message"].split())[:300] if isinstance(d.get("message"), str) else None,
+                    d["count"] if isinstance(d.get("count"), int) and not isinstance(d.get("count"), bool) else None,
+                    d.get("empty") is True)
 
 
 def _pending(meta: dict) -> PendingActionInfo | None:

@@ -600,3 +600,13 @@ yedekler `BACKUP_KEEP`). Metnin kendisi hukuk ekibinin; buradaki tablo teknik ka
 
 Doküman güncellendiğinde eski parçalar `is_active = false` yapılır, yeni sürüm
 indekslenir, sonra eski parçalar temizlenir. Arama daima `is_active` filtreler.
+
+## Kurum talimatı (göç 0034, docs/19 §3.1)
+
+```sql
+CREATE TABLE tenant_agent_settings (   -- RLS + FORCE
+  tenant_id uuid PRIMARY KEY REFERENCES tenants ON DELETE CASCADE,
+  instructions text (≤ 4000),           -- kurumun bütün asistanlarına; katmanlı talimatın 2. bölümü
+  changed_by text, changed_at timestamptz
+);
+```

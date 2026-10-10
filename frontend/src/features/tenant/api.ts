@@ -1,7 +1,15 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
-import type { GeneralAssistant, GeneralAssistantInput, QuestionInsights, Sso, SsoInput, TenantMe } from "./types"
+import type {
+  AgentSettings,
+  GeneralAssistant,
+  GeneralAssistantInput,
+  QuestionInsights,
+  Sso,
+  SsoInput,
+  TenantMe,
+} from "./types"
 
 export const tenantQueryOptions = queryOptions({
   queryKey: ["tenant", "me"] as const,
@@ -25,6 +33,15 @@ export const generalAssistantQueryOptions = queryOptions({
 
 export const saveGeneralAssistant = (body: GeneralAssistantInput) =>
   api.put<GeneralAssistant>("/tenants/me/general-assistant", body)
+
+/** Kurum talimatı (docs/19 §3.1): kurumun bütün asistanlarına; herkes görür, owner/admin değiştirir. */
+export const agentSettingsQueryOptions = queryOptions({
+  queryKey: ["tenant", "agent-settings"] as const,
+  queryFn: ({ signal }) => api.get<AgentSettings>("/tenants/me/agent-settings", { signal }),
+})
+
+export const saveAgentSettings = (instructions: string) =>
+  api.put<AgentSettings>("/tenants/me/agent-settings", { instructions })
 
 /** Kurum SSO sihirbazı (ADR-034): owner/admin görür; sahibi kurar ve gönderir. Sır hiç dönmez. */
 export const ssoQueryOptions = queryOptions({

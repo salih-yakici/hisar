@@ -11,6 +11,7 @@ import httpx  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
+from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
 from agent_service.api import chat, health  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
@@ -33,6 +34,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.limit_defaults = load_defaults(settings.limits_file)
         app.state.agent_gate = ConcurrencyGate()
         app.state.skills = load_skills(settings.catalog_dir / "skills")
+        app.state.harness = load_harness(settings.catalog_dir / "harness" / "system.md")       # ADR-041
+        app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         try:

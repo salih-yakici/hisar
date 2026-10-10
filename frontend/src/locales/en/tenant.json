@@ -124,7 +124,13 @@
   "yerleşik": "built-in",
   "Sohbet ekranında çalışanlarına yazma, özetleme ve genel sorularda yardım eder. Dokümanlarına erişmez; kuruma özgü sorularda bilmediğini söyler.": "Helps your employees with writing, summarizing and general questions in Chat. It has no access to your documents and says so on organization-specific questions.",
   "Son değişiklik: {{date}}": "Last changed: {{date}}",
-  "Kurum talimatı (isteğe bağlı)": "Organization instructions (optional)",
   "ör. Resmi bir dil kullan; müşteri adı ve fiyat bilgisi isteme.": "e.g. Use a formal tone; do not ask for customer names or prices.",
-  "Platformun temel kurallarına eklenir, onların yerine geçmez.": "Added to the platform's base rules; it does not replace them."
+  "Platformun temel kurallarına eklenir, onların yerine geçmez.": "Added to the platform's base rules; it does not replace them.",
+  "Kurum talimatı kaydedildi; bütün asistanlarına uygulanır.": "Organization instructions saved; they apply to all your agents.",
+  "Kurum talimatı": "Organization instructions",
+  "Kurumunun bütün asistanlarına uygulanır: dil, hitap, üslup gibi ortak kurallar. Her asistanın kendi talimatından önce gelir.": "Applies to all your organization's agents: shared rules such as language, form of address and tone. Comes before each agent's own instructions.",
+  "Talimat": "Instructions",
+  "ör. Resmi bir dil kullan, “siz” diye hitap et; kişisel veri isteme.": "e.g. Use formal language and the polite form of address; don't ask for personal data.",
+  "Platformun temel kurallarıyla çelişirse temel kurallar geçerlidir.": "If it conflicts with the platform's core rules, the core rules apply.",
+  "Genel asistana talimat (isteğe bağlı)": "Instructions for the general agent (optional)"
 }

@@ -37,6 +37,8 @@ class ChatStep:
     error: str | None = None          # başarısız adımın nedeni: unreachable | tool_error | timeout | failed | rejected
     pending: bool = False             # yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040)
     message: str | None = None        # bağlı sistemin hata metni (kısa; yalnızca kullanıcının kendi cevabında)
+    count: int | None = None          # araç sonucunda tanınan kayıt sayısı
+    empty: bool = False               # araç boş sonuç döndü
 
 
 @dataclass(frozen=True)

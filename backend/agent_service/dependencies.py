@@ -72,6 +72,7 @@ def get_agent_runner(
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        run_log=DbRunLog(request.app.state.sessions),
                        pending=DbPendingActions(request.app.state.sessions),
+                       harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context)
 
 

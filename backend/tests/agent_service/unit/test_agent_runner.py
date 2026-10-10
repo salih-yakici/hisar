@@ -127,10 +127,18 @@ class Store:
     async def general(self, tenant_id):
         return self.general_setting
 
+    async def tenant_instructions(self, tenant_id):
+        return getattr(self, "instructions", "")
+
 
 def runner(model, limits=None, search=None, library=None, gate=None, store=None):
     return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate(),
                        store or Store())
+
+
+def task(system: str) -> str:
+    """Katmanlı talimatın "Asistanın görevi" bölümü (docs/19 §3.1)."""
+    return system.split("# Asistanın görevi\n", 1)[1].split("\n\n# ", 1)[0]
 
 
 def body(**kw):
@@ -178,7 +186,7 @@ async def test_tool_failure_and_timeout_go_back_to_model():
     out = await runner(model, Limits(tool_call_timeout_s=1), search=Search(delay=1.05)).handle(CALLER, body())
     assert [s["ok"] for s in out.body["metadata"]["steps"]] == [False, False]
     contents = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
-    assert contents[0].startswith("Araç başarısız: document_id") and "yanıt vermedi" in contents[1]
+    assert contents[0].startswith("[hata]\nAraç başarısız: document_id") and "yanıt vermedi" in contents[1]
 
 
 async def test_unknown_tool_name_is_reported_not_raised():
@@ -348,7 +356,7 @@ async def test_api_key_gets_bound_collections_and_their_groups():
     assert library.grants_args == (TENANT, STORED.collection_ids) and library.visible_args is None
     assert search.calls[0][1] == (COL,)                                       # var olan bağlı koleksiyon
     sent = model.calls[0][1]
-    assert sent["model"] == "medium" and sent["messages"][0]["content"] == "Sen İK asistanısın."
+    assert sent["model"] == "medium" and task(sent["messages"][0]["content"]) == "Sen İK asistanısın."
     assert out.body["model"] == "assistant:ik"
 
 
@@ -383,7 +391,7 @@ async def test_draft_only_from_portal_chat_key_and_validated():
     portal = replace(CALLER, purpose="portal-chat")
     model = ScriptedModel(answer("ok [1]"))
     await runner(model).handle(portal, body(model="assistant:taslak", metadata=draft))
-    assert model.calls[0][1]["messages"][0]["content"] == "Taslak"
+    assert task(model.calls[0][1]["messages"][0]["content"]) == "Taslak"
     bad = {"draft": {"definition": DEF.to_dict() | {"tools": ["rm_rf"]}}}
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel()).handle(portal, body(model="assistant:taslak", metadata=bad))
@@ -413,7 +421,7 @@ async def test_skills_are_appended_to_system_prompt():
     portal = replace(CALLER, purpose="portal-chat")
     await r.handle(portal, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
-    assert system.startswith("Temel.") and "En fazla üç cümle kullan." in system
+    assert task(system).startswith("Temel.") and "En fazla üç cümle kullan." in task(system)
 
 
 # --- MCP araçları (ADR-021) -----------------------------------------------------------------------------
@@ -662,7 +670,8 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     assert out.body["choices"][0]["message"]["content"] == "Merhaba, size nasıl yardımcı olabilirim?"
     assert out.body["metadata"]["sources"] == [] and search.calls == []
     system = model.calls[0][1]["messages"][0]["content"]
-    assert system.startswith(assistants.GENERAL_ASSISTANT.system_prompt) and system.endswith("Resmi bir dil kullan.")
+    assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
+    assert task(system).endswith("Resmi bir dil kullan.")
     assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate"}
     assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:genel-asistan"]
 
@@ -729,4 +738,36 @@ async def test_connection_context_goes_to_system_prompt():
     await mcp_runner(model, directory=McpDir(servers=(server,))).handle(CALLER, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
     assert "İK sistemi bağlantı bilgisi: Site: firma.atlassian.net · Proje: SCRUM" in system
-    assert "cloudId" in system
+    assert system.index("# Ortam") < system.index("İK sistemi bağlantı bilgisi")
+
+
+async def test_mcp_step_shows_inputs_and_count_except_in_embed():
+    """Adım şeffaflığı (H1): bağlı sistem çağrısının girdisi ve sonuç sayısı kullanıcının kendi adımında; gömülü
+    pencerede girdi gösterilmez. Boş sonuç modele etiket + karttan ipucuyla gider."""
+    jql = {"cloudId": "x.atlassian.net", "jql": "project = SCRUM AND status = Open"}
+
+    class Empty(McpClient):
+        async def call(self, caller, name, arguments):
+            return json.dumps({"data": {"issues": []}}), False
+
+    server = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi", (), None, "atlassian-cloud")
+    for caller, shown in ((replace(CALLER, purpose="portal-chat"), jql), (CALLER, jql),
+                          (replace(CALLER, purpose="embed", embed_assistant="ik"), {})):
+        model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", jql), answer("Kayıt yok."))
+        r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
+                        McpDir(servers=(server,)), Empty(), mcp_hints={"atlassian-cloud": {"empty": "statusCategory"}})
+        out = await r.handle(caller, body(model="assistant:ik"))
+        step = out.body["metadata"]["steps"][0]
+        assert step["arguments"] == shown and step["empty"] is True
+        reply = model.calls[1][1]["messages"][-1]["content"]
+        assert reply.startswith("[sonuç: boş]") and reply.endswith("İpucu: statusCategory")
+
+
+async def test_tenant_instructions_layer_is_between_platform_and_assistant():
+    store = Store(MCP_STORED)
+    store.instructions = "Resmi dil, siz hitabı."
+    model = ScriptedModel(answer("x"))
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+        CALLER, body(model="assistant:ik"))
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert system.index("# Kurum talimatı\nResmi dil, siz hitabı.") < system.index("# Asistanın görevi")

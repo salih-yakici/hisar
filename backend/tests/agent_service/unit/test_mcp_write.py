@@ -91,7 +91,7 @@ async def test_write_call_is_proposed_not_executed():
     client, pending = Client(), Pending()
     out = await runner(model, client=client, pending=pending).handle(PORTAL, ask())
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue"]
-    assert "onay kartı" in model.calls[0][1]["messages"][0]["content"]
+    assert "Onaylı yazma araçları: createJiraIssue" in model.calls[0][1]["messages"][0]["content"]
     assert client.calls == []                                                   # hiçbir şey yazılmadı
     meta = out.body["metadata"]
     proposed = meta["pending_action"]
@@ -126,7 +126,7 @@ async def test_approve_runs_tool_with_callers_key_and_model_reports():
     sent = model.calls[0][1]["messages"]
     assert sent[-2]["tool_calls"][0]["function"]["name"] == "jira__createJiraIssue"
     assert sent[-1] == {"role": "tool", "tool_call_id": sent[-2]["tool_calls"][0]["id"],
-                        "content": "SCRUM-12 oluşturuldu"}
+                        "content": "[sonuç]\nSCRUM-12 oluşturuldu"}
     meta = done.body["metadata"]
     assert meta["action"] == {"id": action_id, "status": "approved"}
     assert meta["steps"][0]["ok"] and "pending_action" not in meta

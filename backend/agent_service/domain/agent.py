@@ -30,6 +30,8 @@ class Step:
     # Bağlı sistemin döndürdüğü hata metni (kısa): yalnızca portal sohbetinde (kurumun kendi kullanıcısı);
     # gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya gitmez, ADR-031). Loglanmaz, koşu özetine yazılmaz
     message: str | None = None
+    count: int | None = None      # araç sonucunda tanınan kayıt sayısı (ör. Jira kayıtları)
+    empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,7 @@ class AgentResult:
     searched_collections: tuple[str, ...] = ()
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)
+    harness_version: int | None = None       # hangi platform kurallarıyla çalıştı (catalog/harness/system.md)
     mcp_tools_dropped: int = 0               # bağlama sığmadığı için bu koşuda verilmeyen MCP aracı
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir

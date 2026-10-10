@@ -227,6 +227,7 @@ class _FakeUoW:
         self.sso = _FakeSso(world, tenant_id)
         self.feedback = _FakeFeedback(world, tenant_id)
         self.general_assistant = _FakeGeneralAssistant(world, tenant_id)
+        self.agent_settings = _FakeAgentSettings(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
 
     async def effective_limits(self):
@@ -1498,6 +1499,23 @@ class _FakeGeneralAssistant:
     async def save(self, enabled, instructions, actor):
         from portal_api.domain.general_assistant import GeneralAssistantSettings
         self._w.general_assistant[self._t] = GeneralAssistantSettings(enabled, instructions, actor, _now())
+
+
+class _FakeAgentSettings:
+    """Kurum talimatı (göç 0034): satır yoksa boş."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+        if not hasattr(world, "agent_settings"):
+            world.agent_settings = {}
+
+    async def get(self):
+        from portal_api.domain.agent_settings import AgentSettings
+        return self._w.agent_settings.get(self._t, AgentSettings())
+
+    async def save(self, instructions, actor):
+        from portal_api.domain.agent_settings import AgentSettings
+        self._w.agent_settings[self._t] = AgentSettings(instructions, actor, _now())
 
 
 class _FakeAttachments:

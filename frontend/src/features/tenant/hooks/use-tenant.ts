@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  agentSettingsQueryOptions,
   generalAssistantQueryOptions,
   questionInsightsQueryOptions,
+  saveAgentSettings,
   saveGeneralAssistant,
   saveSso,
   setQuestionInsights,
@@ -47,6 +49,18 @@ export function useSaveGeneralAssistant() {
     mutationFn: saveGeneralAssistant,
     onSuccess: (data) => queryClient.setQueryData(generalAssistantQueryOptions.queryKey, data),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["tenant", "me"] }),
+  })
+}
+
+export function useAgentSettings() {
+  return useQuery(agentSettingsQueryOptions)
+}
+
+export function useSaveAgentSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveAgentSettings,
+    onSuccess: (data) => queryClient.setQueryData(agentSettingsQueryOptions.queryKey, data),
   })
 }
 

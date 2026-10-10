@@ -10,6 +10,7 @@ from uuid import UUID
 from hisar_core.assistants import Definition
 from hisar_core.identity import Role
 from hisar_core.limits import Limit, LimitsService
+from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.attachment import Attachment
@@ -558,6 +559,14 @@ class AttachmentRepository(Protocol):
     async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> bool: ...
 
 
+class AgentSettingsRepository(Protocol):
+    """Kurum talimatı (göç 0034)."""
+
+    async def get(self) -> AgentSettings: ...
+
+    async def save(self, instructions: str, actor: str) -> None: ...
+
+
 class GeneralAssistantRepository(Protocol):
     """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
 
@@ -588,6 +597,7 @@ class TenantUnitOfWork(Protocol):
     sso: SsoRepository
     feedback: FeedbackRepository
     general_assistant: GeneralAssistantRepository
+    agent_settings: AgentSettingsRepository
     attachments: AttachmentRepository
     limit_history: LimitHistory
 

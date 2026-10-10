@@ -132,6 +132,9 @@ class _NoAssistants:
     async def general(self, tenant_id):
         return True, ""
 
+    async def tenant_instructions(self, tenant_id):
+        return getattr(self, "instructions", "")
+
 
 @pytest.fixture
 async def client(litellm):

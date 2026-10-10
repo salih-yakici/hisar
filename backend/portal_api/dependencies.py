@@ -58,6 +58,7 @@ from portal_api.ports import (
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
+from portal_api.services.agent_settings_service import AgentSettingsService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
@@ -381,6 +382,10 @@ def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scop
 def get_attachment_service(scope: TenantScope = Depends(get_scope),
                            limiter: RateLimiter = Depends(get_rate_limiter)) -> AttachmentService:
     return AttachmentService(scope, limiter)
+
+
+def get_agent_settings_service(scope: TenantScope = Depends(get_scope)) -> AgentSettingsService:
+    return AgentSettingsService(scope)
 
 
 def get_general_assistant_service(scope: TenantScope = Depends(get_scope)) -> GeneralAssistantService:

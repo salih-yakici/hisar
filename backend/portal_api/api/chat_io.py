@@ -54,7 +54,7 @@ def pending_out(p) -> ChatPendingActionOut | None:
 
 def step_out(s: ChatStep) -> ChatStepOut:
     return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error, pending=s.pending,
-                       message=s.message)
+                       message=s.message, count=s.count, empty=s.empty)
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

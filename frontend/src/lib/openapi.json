@@ -20,6 +20,56 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AgentSettingsIn": {
+        "properties": {
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "title": "AgentSettingsIn",
+        "type": "object"
+      },
+      "AgentSettingsOut": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instructions",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "AgentSettingsOut",
+        "type": "object"
+      },
       "ApiKeyCreateIn": {
         "properties": {
           "max_budget": {
@@ -1182,6 +1232,22 @@
             "additionalProperties": true,
             "title": "Arguments",
             "type": "object"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "empty": {
+            "default": false,
+            "title": "Empty",
+            "type": "boolean"
           },
           "error": {
             "anyOf": [
@@ -8481,6 +8547,62 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/tenants/me/agent-settings": {
+      "get": {
+        "description": "Kurum talimatı: kurumun bütün asistanlarına uygulanır (docs/19 §3.1).",
+        "operationId": "agent_settings_tenants_me_agent_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Agent Settings"
+      },
+      "put": {
+        "description": "owner/admin: kurum talimatını değiştir (dil, hitap, üslup; platform kurallarıyla çelişirse onlar geçerli).",
+        "operationId": "save_agent_settings_tenants_me_agent_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Agent Settings"
       }
     },
     "/tenants/me/general-assistant": {

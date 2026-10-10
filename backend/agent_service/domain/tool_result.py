@@ -1,0 +1,67 @@
+"""Araç sonucu sözleşmesi (docs/19 §3.3): her sonuç modele tek biçimde gider.
+
+`[sonuç: N kayıt]`, `[sonuç: boş]` ya da `[hata]` etiketi + çıktı + varsa `İpucu:` satırı. Boş sonuç ayrı
+işaretlenir: model "yok" demeden önce varsayımını gözden geçirip yeniden dener (harness talimatı). Boş tespiti
+temkinli: tanınmayan çıktı "ok" sayılır (yanlış "boş" demektense).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+# Yerleşik araçların boş sonuç metinleri (toolbox.py)
+BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",
+                           "Doküman boş."})
+_LIST_KEYS = ("issues", "results", "items", "values", "records", "rows", "nodes", "pages", "documents", "entries",
+              "data", "resources")
+
+
+@dataclass(frozen=True)
+class ToolOutcome:
+    status: str                 # ok | empty | error
+    count: int | None = None    # tanınan liste uzunluğu (ör. Jira kayıt sayısı)
+
+
+def classify(text: str, failed: bool = False) -> ToolOutcome:
+    if failed:
+        return ToolOutcome("error")
+    stripped = (text or "").strip()
+    if not stripped or stripped in BUILTIN_EMPTY:
+        return ToolOutcome("empty", 0)
+    try:
+        value = json.loads(stripped)
+    except (json.JSONDecodeError, ValueError):
+        return ToolOutcome("ok")
+    count = _list_length(value, depth=0)
+    if count is None:
+        return ToolOutcome("ok")
+    return ToolOutcome("empty", 0) if count == 0 else ToolOutcome("ok", count)
+
+
+def render(outcome: ToolOutcome, text: str, hint: str | None = None) -> str:
+    if outcome.status == "error":
+        label = "[hata]"
+    elif outcome.status == "empty":
+        label = "[sonuç: boş]"
+    elif outcome.count is not None:
+        label = f"[sonuç: {outcome.count} kayıt]"
+    else:
+        label = "[sonuç]"
+    out = f"{label}\n{text}" if text else label
+    if hint and outcome.status in ("empty", "error"):
+        out += f"\nİpucu: {hint}"
+    return out
+
+
+def _list_length(value: object, depth: int) -> int | None:
+    """Bilinen liste alanı (issues, results…) ya da üst düzey liste → uzunluk; tanınmazsa None."""
+    if isinstance(value, list):
+        return len(value)
+    if not isinstance(value, dict) or depth > 3:
+        return None
+    for key in _LIST_KEYS:
+        if key in value:
+            found = _list_length(value[key], depth + 1)
+            if found is not None:
+                return found
+    return None

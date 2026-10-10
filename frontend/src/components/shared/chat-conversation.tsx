@@ -473,6 +473,7 @@ function AssistantAnswer({
       )}
       {result.not_found && <NotFoundNote notFound={result.not_found} />}
       <FailedSystems steps={result.steps} />
+      <EmptySystems steps={result.steps} />
       {result.steps.length > 0 && <Steps steps={result.steps} />}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
@@ -517,6 +518,18 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
             {stepLabel(s)}
             {!s.ok && ` — ${failureLabel(s.error)}`}
             {!s.ok && s.message && `: “${s.message}”`}
+            {s.ok && s.empty && ` — ${t("sonuç boş")}`}
+            {s.ok && !s.empty && s.count != null && ` — ${t("{{count}} kayıt", { count: s.count })}`}
+            {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
+              <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
+                {Object.entries(s.arguments).map(([k, v]) => (
+                  <Fragment key={k}>
+                    <dt className="text-muted-foreground">{k}:</dt>
+                    <dd className="break-all text-foreground">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            )}
           </li>
         ))}
       </ol>
@@ -565,6 +578,20 @@ function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Bağlı sistem boş sonuç döndüyse adımlar kapalıyken de görünsün: kullanıcı sorgunun boş döndüğünü bilir. */
+function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  const names = [
+    ...new Set(steps.filter((s) => s.tool.startsWith("mcp:") && s.ok && s.empty).map((s) => s.tool.slice(4))),
+  ]
+  if (names.length === 0) return null
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      {t("Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.", { names: names.join(", ") })}
+    </p>
   )
 }
 

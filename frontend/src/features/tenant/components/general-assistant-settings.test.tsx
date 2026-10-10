@@ -28,9 +28,9 @@ describe("Genel asistan ayarı", () => {
         <GeneralAssistantSettings />
       </QueryClientProvider>
     )
-    await userEvent.type(await screen.findByLabelText("Kurum talimatı (isteğe bağlı)"), "Resmi yaz.")
+    await userEvent.type(await screen.findByLabelText("Genel asistana talimat (isteğe bağlı)"), "Resmi yaz.")
     await userEvent.click(screen.getByRole("switch", { name: "Genel asistan" }))
-    expect(screen.getByLabelText("Kurum talimatı (isteğe bağlı)")).toBeDisabled()
+    expect(screen.getByLabelText("Genel asistana talimat (isteğe bağlı)")).toBeDisabled()
     await userEvent.click(screen.getByRole("button", { name: "Kaydet" }))
     const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT")!
     expect(put[0]).toContain("/tenants/me/general-assistant")

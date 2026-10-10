@@ -1498,6 +1498,11 @@ Yeni bağımlılıklar: `deepagents`, `langchain` (sabit sürüm); `langchain-op
 sarmalayıcısı kullanılmaz" kararı kalkar; model çağrısı LiteLLM'e (OpenAI uyumlu) müşterinin anahtarıyla.
 
 **Sonuç.** Geçiş aşamalı (docs/19 §9, H0–H7); H0 bugünkü davranışı Deep Agents üzerinde birebir korur.
+
+**Ek (H1, 2026-10-10).** Talimat katmanlı ve sürümlü (`catalog/harness/system.md`); araç sonuçları
+`[sonuç: N kayıt] / [sonuç: boş] / [hata]` etiketli, boş ve hatada katalog kartının ipucu; bağlı sistem adımının
+girdisi ve kayıt sayısı kullanıcının kendi adımında (gömülü pencerede girdi yok); kurum talimatı
+(`tenant_agent_settings`).
 `/v1/chat/completions` hiçbir aşamada bozulmaz. Risk: çerçeve sürüm değişiklikleri — sürüm sabit, yükseltme
 testlerle.
 

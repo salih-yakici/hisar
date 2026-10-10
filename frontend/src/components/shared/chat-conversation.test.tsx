@@ -143,3 +143,33 @@ describe("ChatConversation (bağlı sistem hatası)", () => {
     expect(screen.getByText("Sistemin hatası: Cloud id isn't explicitly granted by the user.")).toBeInTheDocument()
   })
 })
+
+describe("ChatConversation (adım şeffaflığı, H1)", () => {
+  it("bağlı sistem adımında girdi ve boş sonuç görünür", async () => {
+    const turns: ChatTurn[] = [
+      { role: "user", content: "SCRUM açık kayıtlar?" },
+      {
+        role: "assistant",
+        content: "Kayıt bulunamadı.",
+        result: {
+          answer: "Kayıt bulunamadı.",
+          sources: [],
+          steps: [
+            {
+              tool: "mcp:Atlassian Cloud/searchJiraIssuesUsingJql",
+              arguments: { jql: "project = SCRUM AND status = Open" },
+              ok: true,
+              empty: true,
+              count: 0,
+            },
+          ],
+        },
+      },
+    ]
+    render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
+    expect(screen.getByText(/Bağlı sistem boş sonuç döndü: Atlassian Cloud/)).toBeInTheDocument()
+    await userEvent.click(screen.getByText("1 adım attı"))
+    expect(screen.getByText("project = SCRUM AND status = Open")).toBeInTheDocument()
+    expect(screen.getByText(/sonuç boş/)).toBeInTheDocument()
+  })
+})
