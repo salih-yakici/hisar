@@ -16,10 +16,17 @@ from portal_api.api.schemas import (
     AssistantOut,
     AssistantPreviewChatIn,
     AssistantUpdateIn,
+    AssistantVersionDetailOut,
+    AssistantVersionOut,
     AvatarPresetIn,
     ChatOut,
     DefinitionIO,
     EvaluationOut,
+    LastEvalOut,
+    PublishCheckOut,
+    PublishIn,
+    RestoreIn,
+    RuleResultOut,
     SkillOut,
     TemplateOut,
 )
@@ -71,7 +78,9 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         description=a.description, template_slug=a.template_slug,
                         template_name=template.name if template else None, verified=is_verified(a, catalog),
                         definition=_definition_out(a.definition), collection_ids=list(a.collection_ids),
-                        created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar)
+                        created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar,
+                        published_version=a.published_version, published_at=a.published_at,
+                        has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at)
 
 
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
@@ -235,3 +244,50 @@ async def insights(assistant_id: UUID, start: date | None = None, end: date | No
     """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),
     memnuniyet sayıları (ADR-036)."""
     return insights_out(await svc.insights(principal, assistant_id, start, end, date.today()))
+
+
+# --- yaşam döngüsü (ADR-043) -------------------------------------------------------------------------------
+@router.get("/assistants/{assistant_id}/publish-check", response_model=PublishCheckOut)
+async def publish_check(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                        svc: AssistantsService = Depends(get_assistants_service)):
+    """Yayın penceresi: değişiklik, son değerlendirme (bu taslakla mı), kurumun kuralları."""
+    c = await svc.publish_check(principal, assistant_id)
+    return PublishCheckOut(
+        has_changes=c.has_changes, can_publish=c.can_publish,
+        last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
+                              matches_draft=c.eval_matches_draft) if c.last_eval else None,
+        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules])  # type: ignore[arg-type]
+
+
+@router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
+async def publish(assistant_id: UUID, body: PublishIn, principal: Principal = Depends(current_principal),
+                  svc: AssistantsService = Depends(get_assistants_service)):
+    """Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır."""
+    return _assistant_out(await svc.publish(principal, assistant_id, body.note), svc.templates)
+
+
+@router.get("/assistants/{assistant_id}/versions", response_model=list[AssistantVersionOut])
+async def versions(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                   svc: AssistantsService = Depends(get_assistants_service)):
+    assistant, found = await svc.versions(principal, assistant_id)
+    return [_version_out(v, assistant.published_version) for v in found]
+
+
+@router.get("/assistants/{assistant_id}/versions/{version}", response_model=AssistantVersionDetailOut)
+async def version(assistant_id: UUID, version: int, principal: Principal = Depends(current_principal),
+                  svc: AssistantsService = Depends(get_assistants_service)):
+    v = await svc.version(principal, assistant_id, version)
+    return AssistantVersionDetailOut(**_version_out(v, None).model_dump(),
+                                     definition=_definition_out(v.definition), collection_ids=list(v.collection_ids))
+
+
+@router.post("/assistants/{assistant_id}/versions/{version}/restore", response_model=AssistantOut)
+async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: Principal = Depends(current_principal),
+                  svc: AssistantsService = Depends(get_assistants_service)):
+    """Eski sürüme dön: içeriği yeni sürüm olarak yayınlanır, taslak da ona eşitlenir."""
+    return _assistant_out(await svc.restore(principal, assistant_id, version, body.note), svc.templates)
+
+
+def _version_out(v, active: int | None) -> AssistantVersionOut:
+    return AssistantVersionOut(version=v.version, note=v.note, published_by=v.published_by,
+                               published_at=v.published_at, fingerprint=v.fingerprint, active=v.version == active)

@@ -135,11 +135,11 @@ class AgentRunner:
         if not messages or messages[-1]["role"] != "user":
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
 
-        assistant, caller, collections = await self._resolve(caller, slug, body)
+        started, channel = _now(), _channel(caller, body)
+        assistant, caller, collections = await self._resolve(caller, slug, body, channel)
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []
         tenant = caller.tenant_id
-        started, channel = _now(), _channel(caller, body)
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
         write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
@@ -168,7 +168,7 @@ class AgentRunner:
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
 
-    async def _resolve(self, caller: CallerKey, slug: str, body: dict
+    async def _resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api"
                        ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
         - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
@@ -202,10 +202,14 @@ class AgentRunner:
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
             assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, self._skills)
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
-        stored = await self._store.get(tenant, slug)
+        # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
+        # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
+        slug, pinned = _split_version(slug)
+        stored = await self._store.get(tenant, slug, "draft" if channel in ("preview", "eval") else pinned)
         if stored is None:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, self._skills)
+        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, self._skills,
+                                                        stored.skills_snapshot)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
@@ -701,6 +705,16 @@ def _now() -> float:
 def _wall(started: float) -> datetime:
     """Monoton başlangıç → duvar saati (koşu kaydı için)."""
     return datetime.now(UTC) - timedelta(seconds=time.monotonic() - started)
+
+
+def _split_version(slug: str) -> tuple[str, int | None]:
+    """`ad@v3` → ("ad", 3); sürümsüz → (ad, None). Bozuk sürüm eki: bulunamadı (yanlış sürüme sessizce düşmez)."""
+    if "@" not in slug:
+        return slug, None
+    name, _, tag = slug.partition("@")
+    if not re.fullmatch(r"v[1-9][0-9]{0,5}", tag):
+        raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+    return name, int(tag[1:])
 
 
 def _action(body: dict) -> tuple[uuid.UUID, bool] | None:

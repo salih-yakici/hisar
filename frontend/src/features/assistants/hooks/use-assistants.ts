@@ -14,12 +14,17 @@ import {
   embedQueryOptions,
   mcpConnectionsQueryOptions,
   playgroundChat,
+  publishAssistant,
+  publishCheckQueryOptions,
   resetAssistantAvatar,
+  restoreVersion,
   saveEmbed,
   setAssistantAvatar,
   skillsQueryOptions,
   updateAssistant,
   uploadAssistantAvatar,
+  versionQueryOptions,
+  versionsQueryOptions,
 } from "../api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
@@ -65,3 +70,11 @@ export const useAssistantUsage = (slug: string | undefined, start: string, end: 
 
 /** Pencere önizlemesi: her açılışta yeni kısa ömürlü oturum (önbelleğe girmez). */
 export const useEmbedPreview = () => useMutation({ mutationFn: createEmbedPreview })
+
+/** Yaşam döngüsü (ADR-043): yayın penceresi, sürüm listesi ve sürüm içeriği; yayın / geri dönüş hepsini tazeler. */
+export const usePublishCheck = (id: string, enabled = true) => useQuery({ ...publishCheckQueryOptions(id), enabled })
+export const useVersions = (id: string, enabled = true) => useQuery({ ...versionsQueryOptions(id), enabled })
+export const useVersion = (id: string, version: number | null) =>
+  useQuery({ ...versionQueryOptions(id, version ?? 0), enabled: version !== null })
+export const usePublishAssistant = () => useInvalidatingMutation(publishAssistant)
+export const useRestoreVersion = () => useInvalidatingMutation(restoreVersion)

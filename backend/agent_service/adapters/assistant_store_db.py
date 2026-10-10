@@ -21,6 +21,13 @@ _GET = text("""
 """)
 
 
+_PUBLISHED = text("""
+    SELECT a.slug, a.name, v.definition, v.collection_ids, v.skills_snapshot
+      FROM assistants a
+      JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+     WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = coalesce(CAST(:v AS int), a.published_version)
+""")
+
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
 
@@ -29,13 +36,22 @@ class DbAssistantStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None:
+    async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
+        """Taslak (assistants) ya da yayın sürümü (assistant_versions, ADR-043)."""
         async with tenant_session(self._sessions, tenant_id) as s:
-            row = (await s.execute(_GET, {"t": tenant_id, "slug": slug})).first()
+            if version == "draft":
+                row = (await s.execute(_GET, {"t": tenant_id, "slug": slug})).first()
+            else:
+                row = (await s.execute(_PUBLISHED, {"t": tenant_id, "slug": slug,
+                                                    "v": version if isinstance(version, int) else None})).first()
         if row is None:
             return None
         definition = row.definition if isinstance(row.definition, dict) else json.loads(row.definition)
-        return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids))
+        snapshot = getattr(row, "skills_snapshot", None)
+        if isinstance(snapshot, str):
+            snapshot = json.loads(snapshot)
+        return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids),
+                               snapshot)
 
     async def general(self, tenant_id: UUID) -> tuple[bool, str]:
         async with tenant_session(self._sessions, tenant_id) as s:

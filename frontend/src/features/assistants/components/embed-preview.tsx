@@ -72,7 +72,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
       >
         <CoinsIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
         {t(
-          "Önizleme gerçek asistanla çalışır: burada sorulan sorular model kullanır ve kurumunun harcamasına yazılır."
+          "Önizleme kaydedilmiş taslağı gerçek modelle çalıştırır (yayındaki sürümü değil): sorular kurumunun harcamasına yazılır."
         )}
       </p>
       {assistant.definition.mcp_write && (

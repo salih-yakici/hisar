@@ -54,6 +54,7 @@ import type { Assistant, AssistantDraft, Definition, Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
 import { DeleteAssistantButton } from "./delete-assistant-dialog"
 import { EmbedPanel } from "./embed-panel"
+import { LifecycleStrip, VersionsPanel } from "./lifecycle"
 
 const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
 
@@ -222,7 +223,7 @@ function WizardBody({
               collection_ids: v.collection_ids,
             },
           })
-          toast.success(t("“{{name}}” kaydedildi.", { name: saved.name }))
+          toast.success(t("“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.", { name: saved.name }))
           form.reset(fromAssistant(saved))
         } else {
           const created = await create.mutateAsync({
@@ -234,7 +235,7 @@ function WizardBody({
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
-          toast.success(t("“{{name}}” oluşturuldu.", { name: created.name }))
+          toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
           await navigate({
             to: "/asistanlar/$assistantId",
             params: { assistantId: created.id },
@@ -279,6 +280,7 @@ function WizardBody({
             <DeleteAssistantButton assistant={assistant} onDeleted={() => navigate({ to: "/asistanlar" })} />
           )}
         </div>
+        {editing && <LifecycleStrip assistant={assistant} canManage={canManage} formDirty={isDirty} />}
       </div>
 
       <Stepper
@@ -382,16 +384,16 @@ function WizardBody({
               ) : (
                 <Button type="button" onClick={() => void save()} disabled={pending || (editing && !isDirty)}>
                   <CheckIcon aria-hidden />
-                  {pending ? t("Kaydediliyor…") : editing ? t("Kaydet") : t("Asistanı oluştur")}
+                  {pending ? t("Kaydediliyor…") : editing ? t("Taslağı kaydet") : t("Taslak olarak oluştur")}
                 </Button>
               )}
               {editing && !last && isDirty && (
                 <Button type="button" variant="ghost" onClick={() => void save()}>
-                  {t("Şimdi kaydet")}
+                  {t("Taslağı şimdi kaydet")}
                 </Button>
               )}
               <span className="text-[13px] text-muted-foreground" aria-live="polite">
-                {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Tüm değişiklikler kayıtlı.")) : ""}
+                {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Taslak kayıtlı.")) : ""}
               </span>
             </div>
           )}
@@ -922,10 +924,13 @@ function StepTry({
   if (!assistant) {
     return (
       <>
-        <StepHead title={t("Dene ve yayınla")} body={t("Asistanı kaydet; sonra burada önizler ve yayınlarsın.")} />
+        <StepHead
+          title={t("Dene ve yayınla")}
+          body={t("Asistanı taslak olarak oluştur; sonra burada önizler ve yayınlarsın.")}
+        />
         <p className="rounded-lg border border-dashed bg-card p-5 text-sm text-muted-foreground">
           {t(
-            "Kaydettikten sonra bu adımda pencere önizlemesi, değerlendirme, API ile kullanım ve sitene gömme seçenekleri açılır."
+            "Oluşturduktan sonra bu adımda pencere önizlemesi, değerlendirme, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez."
           )}
         </p>
       </>
@@ -938,8 +943,10 @@ function StepTry({
         title={t("Dene ve yayınla")}
         body={
           dirty
-            ? t("Kaydedilmemiş değişiklik var: önizleme ve API kayıtlı ayarlarla çalışır; değerlendirme taslakla.")
-            : t("Önizle, ölç, uygulamana bağla.")
+            ? t(
+                "Kaydedilmemiş değişiklik var: önizleme kayıtlı taslakla, API yayındaki sürümle çalışır; değerlendirme formdaki ayarlarla."
+              )
+            : t("Taslağı önizle ve ölç, yayınla; API ve gömülü pencere yayındaki sürümü kullanır.")
         }
       />
       <Tabs defaultValue={openEvaluation && manage ? "degerlendir" : manage ? "onizleme" : "api"} className="gap-4">
@@ -948,6 +955,7 @@ function StepTry({
           {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
           <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
           {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
+          {manage && <TabsTrigger value="surumler">{t("Sürümler")}</TabsTrigger>}
         </TabsList>
         {manage && (
           <TabsContent value="onizleme">
@@ -976,6 +984,16 @@ function StepTry({
               )}
             </div>
             <CodeBlock code={assistant.model_name} label="model" />
+            <p className="text-[13px] text-muted-foreground">
+              {assistant.published_version != null
+                ? t(
+                    "Bu ad yayındaki sürümü (v{{version}}) çalıştırır. Belirli bir sürüme sabitlemek için sonuna @v{{version}} ekle.",
+                    {
+                      version: assistant.published_version,
+                    }
+                  )
+                : t("Asistan yayınlanana kadar bu ad API'de çalışmaz.")}
+            </p>
             <CodeBlock
               label={t("Terminal")}
               code={`# Anahtarı bir kez değişkene ata ("$" işaretsiz, tırnak içinde)
@@ -991,6 +1009,11 @@ curl ${PUBLIC_API_URL}/chat/completions \\
         {manage && (
           <TabsContent value="gom">
             <EmbedPanel assistant={assistant} />
+          </TabsContent>
+        )}
+        {manage && (
+          <TabsContent value="surumler">
+            <VersionsPanel assistant={assistant} />
           </TabsContent>
         )}
       </Tabs>

@@ -21,7 +21,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 # tenant_id taşıyan tablolar + politikası id üzerinde olan tenants
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
                  "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
-                 "mcp_pending_actions", "tenant_agent_settings"]
+                 "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -161,6 +161,14 @@ async def _seed_tenant(sessions, slug: str) -> dict:
             text("INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name) "
                  "VALUES (:t, 'ik-sistemi', 'İK sistemi', :u, 'kurum-ici', :sn)"),
             {"t": ids["tenant"], "u": f"https://mcp.{slug}.example.com/", "sn": f"h{slug}_ik-sistemi"})
+        await s.execute(
+            text("INSERT INTO assistant_versions (tenant_id, assistant_id, version, definition, collection_ids, "
+                 "fingerprint, note, published_by) VALUES (:t, :a, 1, '{}'::jsonb, :c, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'İlk sürüm', 'u')"),
+            {"t": ids["tenant"], "a": ids["assistant"], "c": [ids["collection"]]})
+        await s.execute(text("UPDATE assistants SET published_version = 1 WHERE tenant_id = :t AND id = :a"),
+                        {"t": ids["tenant"], "a": ids["assistant"]})
+        await s.execute(text("INSERT INTO tenant_publish_rules (tenant_id, min_eval_score, require_eval) "
+                             "VALUES (:t, 80, false)"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO tenant_agent_settings (tenant_id, instructions) VALUES (:t, :i)"),
                         {"t": ids["tenant"], "i": f"{slug} talimatı"})
         await s.execute(

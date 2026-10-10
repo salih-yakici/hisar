@@ -382,6 +382,62 @@ class AssistantOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     avatar: str | None = None       # preset:<ikon>-<ton> | upload:<kısa sha> (görsel: …/avatar.webp) | None
+    # Yaşam döngüsü (ADR-043): `definition` / `collection_ids` TASLAKTIR; kanallar `published_version`'ı çalıştırır
+    published_version: int | None = None     # None: hiç yayınlanmadı (kanallarda görünmez)
+    published_at: datetime | None = None
+    has_unpublished_changes: bool = False
+    draft_changed_at: datetime | None = None
+
+
+class PublishIn(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+
+class RestoreIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AssistantVersionOut(BaseModel):
+    version: int
+    note: str
+    published_by: str | None
+    published_at: datetime
+    fingerprint: str
+    active: bool
+
+
+class AssistantVersionDetailOut(AssistantVersionOut):
+    definition: "DefinitionIO"
+    collection_ids: list[UUID]
+
+
+class LastEvalOut(BaseModel):
+    score: int                      # 0–100
+    finished_at: datetime | None
+    matches_draft: bool             # bu taslakla mı koştu
+
+
+class RuleResultOut(BaseModel):
+    rule: Literal["min_eval_score", "require_eval"]
+    ok: bool
+    detail: str
+
+
+class PublishCheckOut(BaseModel):
+    has_changes: bool
+    last_eval: LastEvalOut | None
+    rules: list[RuleResultOut]
+    can_publish: bool
+
+
+class PublishRulesIn(BaseModel):
+    min_eval_score: int | None = Field(default=None, ge=0, le=100)
+    require_eval: bool = False
+
+
+class PublishRulesOut(PublishRulesIn):
+    changed_by: str | None
+    changed_at: datetime | None
 
 
 class AvatarPresetIn(BaseModel):

@@ -543,6 +543,8 @@ Yazılan olaylar (security Z12):
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi | — (`detail.by`) |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
+| `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
+| `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 | `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.groups_changed` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan, kural sayısı — sır yok) | — |
 | `sso.approved` / `sso.rejected` / `sso.removed` | Operatör kararı (`detail.by` operatör, gerekçe) | — |
@@ -623,3 +625,25 @@ CREATE TABLE agent_checkpoint_writes (tenant_id, thread_id, checkpoint_ns, check
 ALTER TABLE mcp_pending_actions ADD thread_id text, ADD tool_call_id text;   -- (tenant, thread, çağrı) tekil
 -- assistant_runs.channel: 'preview' eklendi (sağlık ölçülerine girmez)
 ```
+
+## Asistan sürümleri ve yayın kuralları (göç 0036, ADR-043)
+
+```sql
+ALTER TABLE assistants ADD published_version int,        -- NULL: hiç yayınlanmadı; tablo = taslak
+                       ADD draft_changed_at timestamptz;
+CREATE TABLE assistant_versions (                         -- RLS + FORCE; değişmez
+  tenant_id, assistant_id (FK assistants ON DELETE CASCADE), version int,
+  definition jsonb, collection_ids uuid[], skills_snapshot jsonb,   -- skill yönergeleri yayın anındaki metin
+  fingerprint text (sha256: tanım + sıralı koleksiyonlar), note text (1–500),
+  published_by text, published_at timestamptz,
+  PRIMARY KEY (tenant_id, assistant_id, version)
+);
+-- tetikleyici: UPDATE ve doğrudan DELETE hata verir; asistanla birlikte (CASCADE) silinir
+ALTER TABLE eval_runs ADD fingerprint text;              -- değerlendirmenin koştuğu taslak
+CREATE TABLE tenant_publish_rules (                       -- RLS + FORCE; satır yok = kural yok
+  tenant_id PK, min_eval_score int (0–100) NULL, require_eval bool, changed_by, changed_at
+);
+```
+
+Göç her mevcut asistana `v1` yazdı ("İlk sürüm (göç)", tanım + koleksiyonlar + o anki skill metni) ve
+`published_version = 1` yaptı: davranış değişmedi. Ad, açıklama ve avatar sürümlenmez.

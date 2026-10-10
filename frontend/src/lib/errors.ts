@@ -54,6 +54,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   search_unavailable: k("Arama şu an çalışmıyor. Birkaç dakika sonra tekrar dene."),
   assistant_unavailable: k("Asistan şu an yanıt vermiyor. Birkaç dakika sonra tekrar dene."),
   assistant_limit_reached: k("Asistan sınırına ulaştın. Kullanmadığın bir asistanı silip tekrar dene."),
+  // yaşam döngüsü (ADR-043)
+  assistant_not_published: k("Bu asistan henüz yayınlanmadı. Dene ve yayınla adımından yayınla."),
+  nothing_to_publish: k("Taslak yayındaki sürümle aynı. Önce bir değişiklik yap ve kaydet."),
+  publish_rule_failed: k("Taslak kurumun yayın kuralını geçmedi. Değerlendirmeyi bu taslakla koşup tekrar dene."),
   eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),

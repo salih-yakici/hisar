@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from hisar_core.assistants import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Definition, Template
+from hisar_core.assistants import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Definition, Template, fingerprint
 from hisar_core.errors import AppError
 
 MAX_COLLECTIONS = 20
@@ -28,6 +28,19 @@ class Assistant:
     created_at: datetime
     updated_at: datetime
     avatar: str | None = None       # preset:<ikon>-<ton> | upload:<sha kısaltması> | None (ADR-039)
+    # Yaşam döngüsü (ADR-043): bu kayıt TASLAK; kanallar etkin yayın sürümünü çalıştırır
+    published_version: int | None = None
+    published_fingerprint: str | None = None
+    published_at: datetime | None = None
+    draft_changed_at: datetime | None = None
+
+    @property
+    def draft_fingerprint(self) -> str:
+        return fingerprint(self.definition, self.collection_ids)
+
+    @property
+    def has_unpublished_changes(self) -> bool:
+        return self.published_fingerprint != self.draft_fingerprint
 
 
 def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:

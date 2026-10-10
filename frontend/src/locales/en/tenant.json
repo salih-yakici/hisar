@@ -132,5 +132,11 @@
   "Talimat": "Instructions",
   "ör. Resmi bir dil kullan, “siz” diye hitap et; kişisel veri isteme.": "e.g. Use formal language and the polite form of address; don't ask for personal data.",
   "Platformun temel kurallarıyla çelişirse temel kurallar geçerlidir.": "If it conflicts with the platform's core rules, the core rules apply.",
-  "Genel asistana talimat (isteğe bağlı)": "Instructions for the general agent (optional)"
+  "Genel asistana talimat (isteğe bağlı)": "Instructions for the general agent (optional)",
+  "Bu taslakla koşan son değerlendirme eşiğin altındaysa yayın durur.": "Publishing stops if the latest evaluation on this draft is below the threshold.",
+  "Eşik (%)": "Threshold (%)",
+  "Eşik 0–100 arası tam sayı olmalı.": "The threshold must be a whole number from 0 to 100.",
+  "Son değişiklikten sonra en az bir değerlendirme koşulmuş olmalı.": "At least one evaluation must have run after the last change.",
+  "Yayın kuralları kaydedildi.": "Publish rules saved.",
+  "İsteğe bağlı. Kural koymazsan yöneticiler taslağı istediği an yayınlar; koyarsan kuralı geçmeyen taslak yayınlanmaz.": "Optional. Without rules, admins publish drafts whenever they like; with rules, a draft that fails them cannot be published."
 }

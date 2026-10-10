@@ -765,6 +765,23 @@
             ],
             "title": "Description"
           },
+          "draft_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Changed At"
+          },
+          "has_unpublished_changes": {
+            "default": false,
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -777,6 +794,29 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
           },
           "slug": {
             "title": "Slug",
@@ -891,6 +931,111 @@
           "definition"
         ],
         "title": "AssistantUpdateIn",
+        "type": "object"
+      },
+      "AssistantVersionDetailOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "collection_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Collection Ids",
+            "type": "array"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/DefinitionIO"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "published_by",
+          "published_at",
+          "fingerprint",
+          "active",
+          "definition",
+          "collection_ids"
+        ],
+        "title": "AssistantVersionDetailOut",
+        "type": "object"
+      },
+      "AssistantVersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "published_by",
+          "published_at",
+          "fingerprint",
+          "active"
+        ],
+        "title": "AssistantVersionOut",
         "type": "object"
       },
       "AttachmentOut": {
@@ -3316,6 +3461,37 @@
         "title": "HealthDayOut",
         "type": "object"
       },
+      "LastEvalOut": {
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "matches_draft": {
+            "title": "Matches Draft",
+            "type": "boolean"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "finished_at",
+          "matches_draft"
+        ],
+        "title": "LastEvalOut",
+        "type": "object"
+      },
       "LogoutOut": {
         "properties": {
           "logout_url": {
@@ -4059,6 +4235,133 @@
         "title": "PortalChatIn",
         "type": "object"
       },
+      "PublishCheckOut": {
+        "properties": {
+          "can_publish": {
+            "title": "Can Publish",
+            "type": "boolean"
+          },
+          "has_changes": {
+            "title": "Has Changes",
+            "type": "boolean"
+          },
+          "last_eval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastEvalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResultOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "has_changes",
+          "last_eval",
+          "rules",
+          "can_publish"
+        ],
+        "title": "PublishCheckOut",
+        "type": "object"
+      },
+      "PublishIn": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "PublishIn",
+        "type": "object"
+      },
+      "PublishRulesIn": {
+        "properties": {
+          "min_eval_score": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Eval Score"
+          },
+          "require_eval": {
+            "default": false,
+            "title": "Require Eval",
+            "type": "boolean"
+          }
+        },
+        "title": "PublishRulesIn",
+        "type": "object"
+      },
+      "PublishRulesOut": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "min_eval_score": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Eval Score"
+          },
+          "require_eval": {
+            "default": false,
+            "title": "Require Eval",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "PublishRulesOut",
+        "type": "object"
+      },
       "QuestionInsightsIn": {
         "properties": {
           "enabled": {
@@ -4230,6 +4533,24 @@
         "title": "RecentErrorOut",
         "type": "object"
       },
+      "RestoreIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "RestoreIn",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "owner",
@@ -4238,6 +4559,33 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RuleResultOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "rule": {
+            "enum": [
+              "min_eval_score",
+              "require_eval"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "ok",
+          "detail"
+        ],
+        "title": "RuleResultOut",
+        "type": "object"
       },
       "SatisfactionOut": {
         "properties": {
@@ -6640,6 +6988,251 @@
         "summary": "Insights"
       }
     },
+    "/assistants/{assistant_id}/publish": {
+      "post": {
+        "description": "Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır.",
+        "operationId": "publish_assistants__assistant_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish"
+      }
+    },
+    "/assistants/{assistant_id}/publish-check": {
+      "get": {
+        "description": "Yayın penceresi: değişiklik, son değerlendirme (bu taslakla mı), kurumun kuralları.",
+        "operationId": "publish_check_assistants__assistant_id__publish_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Check"
+      }
+    },
+    "/assistants/{assistant_id}/versions": {
+      "get": {
+        "operationId": "versions_assistants__assistant_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantVersionOut"
+                  },
+                  "title": "Response Versions Assistants  Assistant Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions"
+      }
+    },
+    "/assistants/{assistant_id}/versions/{version}": {
+      "get": {
+        "operationId": "version_assistants__assistant_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantVersionDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Version"
+      }
+    },
+    "/assistants/{assistant_id}/versions/{version}/restore": {
+      "post": {
+        "description": "Eski sürüme dön: içeriği yeni sürüm olarak yayınlanır, taslak da ona eşitlenir.",
+        "operationId": "restore_assistants__assistant_id__versions__version__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore"
+      }
+    },
     "/auth/callback": {
       "get": {
         "operationId": "callback_auth_callback_get",
@@ -8664,6 +9257,62 @@
           }
         },
         "summary": "Save General Assistant"
+      }
+    },
+    "/tenants/me/publish-rules": {
+      "get": {
+        "description": "Kurumun yayın kuralları (ADR-043): isteğe bağlı; varsayılan kural yok.",
+        "operationId": "publish_rules_tenants_me_publish_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Publish Rules"
+      },
+      "put": {
+        "description": "owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu.",
+        "operationId": "save_publish_rules_tenants_me_publish_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishRulesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Publish Rules"
       }
     },
     "/tenants/me/question-insights": {

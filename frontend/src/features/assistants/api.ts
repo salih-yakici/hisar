@@ -128,3 +128,34 @@ export const assistantUsageQueryOptions = (slug: string, start: string, end: str
       ),
     staleTime: 60_000,
   })
+
+// --- Yaşam döngüsü (ADR-043): taslak → yayın → sürümler → geri dönüş ---
+export type PublishCheck = components["schemas"]["PublishCheckOut"]
+export type AssistantVersion = components["schemas"]["AssistantVersionOut"]
+export type AssistantVersionDetail = components["schemas"]["AssistantVersionDetailOut"]
+
+export const publishCheckQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "publish-check"] as const,
+    queryFn: ({ signal }) => api.get<PublishCheck>(`/assistants/${encodeURIComponent(id)}/publish-check`, { signal }),
+  })
+
+export const versionsQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "versions"] as const,
+    queryFn: ({ signal }) => api.get<AssistantVersion[]>(`/assistants/${encodeURIComponent(id)}/versions`, { signal }),
+  })
+
+export const versionQueryOptions = (id: string, version: number) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "versions", version] as const,
+    queryFn: ({ signal }) =>
+      api.get<AssistantVersionDetail>(`/assistants/${encodeURIComponent(id)}/versions/${version}`, { signal }),
+    staleTime: Infinity, // sürüm değişmez
+  })
+
+export const publishAssistant = ({ id, note }: { id: string; note: string }) =>
+  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/publish`, { note })
+
+export const restoreVersion = ({ id, version, note }: { id: string; version: number; note?: string }) =>
+  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/versions/${version}/restore`, note ? { note } : {})

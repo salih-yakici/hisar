@@ -6,6 +6,8 @@ from portal_api.api.schemas import (
     AgentSettingsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
+    PublishRulesIn,
+    PublishRulesOut,
     QuestionInsightsIn,
     QuestionInsightsOut,
     TenantMeOut,
@@ -13,11 +15,13 @@ from portal_api.api.schemas import (
 from portal_api.api.security import current_principal
 from portal_api.dependencies import (
     get_agent_settings_service,
+    get_assistants_service,
     get_general_assistant_service,
     get_question_insights_service,
     get_tenant_service,
 )
 from portal_api.services.agent_settings_service import AgentSettingsService
+from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.tenant_service import TenantService
@@ -72,3 +76,17 @@ async def save_agent_settings(body: AgentSettingsIn, principal: Principal = Depe
                               svc: AgentSettingsService = Depends(get_agent_settings_service)):
     """owner/admin: kurum talimatını değiştir (dil, hitap, üslup; platform kurallarıyla çelişirse onlar geçerli)."""
     return AgentSettingsOut(**(await svc.save(principal, body.instructions)).__dict__)
+
+
+@router.get("/me/publish-rules", response_model=PublishRulesOut)
+async def publish_rules(principal: Principal = Depends(current_principal),
+                        svc: AssistantsService = Depends(get_assistants_service)):
+    """Kurumun yayın kuralları (ADR-043): isteğe bağlı; varsayılan kural yok."""
+    return PublishRulesOut(**(await svc.publish_rules(principal)).__dict__)
+
+
+@router.put("/me/publish-rules", response_model=PublishRulesOut)
+async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depends(current_principal),
+                             svc: AssistantsService = Depends(get_assistants_service)):
+    """owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu."""
+    return PublishRulesOut(**(await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval)).__dict__)

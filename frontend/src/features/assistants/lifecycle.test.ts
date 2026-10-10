@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest"
+
+import { diffDefinitions, lineDiff } from "./lifecycle"
+import type { Definition } from "./types"
+
+const base: Definition = {
+  model: "strong",
+  temperature: 0.2,
+  output_format: "markdown",
+  stream: true,
+  mcp_write: false,
+  max_tool_calls: 4,
+  system_prompt: "Kısa cevap ver.\nKaynak göster.",
+  tools: ["search_documents"],
+  skills: [],
+  mcp: [],
+}
+
+describe("diffDefinitions", () => {
+  it("aynı tanım boş fark verir", () => {
+    expect(
+      diffDefinitions({ definition: base, collection_ids: ["a"] }, { definition: base, collection_ids: ["a"] }).empty
+    ).toBe(true)
+  })
+
+  it("talimat, liste ve ayar değişikliklerini ayırır", () => {
+    const next = {
+      ...base,
+      system_prompt: "Kısa cevap ver.\nTürkçe yaz.",
+      tools: ["calculate"],
+      model: "medium" as const,
+      mcp: ["jira"],
+    }
+    const d = diffDefinitions({ definition: base, collection_ids: ["a"] }, { definition: next, collection_ids: ["b"] })
+    expect(d.empty).toBe(false)
+    expect(d.tools).toEqual({ added: ["calculate"], removed: ["search_documents"] })
+    expect(d.mcp.added).toEqual(["jira"])
+    expect(d.collections).toEqual({ added: ["b"], removed: ["a"] })
+    expect(d.settings).toEqual([{ field: "model", from: "strong", to: "medium" }])
+    expect(d.prompt).toEqual([
+      { kind: "same", text: "Kısa cevap ver." },
+      { kind: "removed", text: "Kaynak göster." },
+      { kind: "added", text: "Türkçe yaz." },
+    ])
+  })
+})
+
+describe("lineDiff", () => {
+  it("baştan ve sondan eklemeyi bulur", () => {
+    expect(lineDiff("b", "a\nb\nc").map((l) => l.kind)).toEqual(["added", "same", "added"])
+  })
+})

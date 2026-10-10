@@ -1536,6 +1536,16 @@ kural = tür + parametre.
 
 **Sonuç.** Göç: mevcut asistanlar ilk yayın sürümü (`v1`) olarak taşınır, davranış değişmez.
 
+**Uygulama (H3, göç 0036).** `assistants` tablosu taslaktır; `assistant_versions` değişmez (tetikleyici UPDATE ve
+doğrudan DELETE'i reddeder, asistanla CASCADE gider). Sürüm, tanım + koleksiyonlar + seçili skill'lerin **o anki
+yönerge metni** (`skills_snapshot`; H4'te skill sürüm kimliğine döner) ve parmak izini (sha256: tanım + sıralı
+koleksiyonlar) taşır. Ad, açıklama ve avatar görünüm bilgisidir, sürümlenmez. Geri dönüş eski içeriği **yeni sürüm**
+olarak yayınlar ve taslağı ona eşitler (geçmiş doğrusal); yayın kuralları geri dönüşe uygulanmaz (acil geri alma).
+Kanal seçimi agent-service'te: `preview` / `eval` → taslak; diğerleri → etkin yayın; `@vN` → o sürüm. Hiç
+yayınlanmamış asistan: API'de `assistant_not_found`, portal sohbetinde `assistant_not_published`, gömme açılamaz,
+üyenin listesinde yok. H3'teki kural türleri: `min_eval_score`, `require_eval` (değerlendirme koşusu `eval_runs.fingerprint`
+ile taslağa bağlanır). Dört göz ve onaylı yazmada ek onay "yayın isteği" akışı ister; sonraki adım.
+
 ## ADR-044 — İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam)
 
 **Sorun.** Onaylı yazma (ADR-040) "öneri + yeni tur" ile çalışıyordu: onaydan sonra yeni bir çalıştırma açılıp araç

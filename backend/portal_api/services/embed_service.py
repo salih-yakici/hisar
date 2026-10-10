@@ -64,7 +64,9 @@ class EmbedService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         settings = clean_settings(enabled, origins)
         async with self._scope(actor.tenant_id) as uow:
-            await _assistant(uow, assistant_id)
+            assistant = await _assistant(uow, assistant_id)
+            if settings.enabled and assistant.published_version is None:
+                raise AppError("assistant_not_published", 409, "Gömmek için önce asistanı yayınla")
             await uow.embeds.save(assistant_id, settings)
             await uow.audit.append("assistant.embed_updated", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "enabled": settings.enabled,

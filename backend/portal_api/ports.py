@@ -26,6 +26,7 @@ from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.pricing import PriceChange
+from portal_api.domain.publish import AssistantVersion, LastEval, PublishRules
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
 from portal_api.domain.sso import SsoConfig, SsoDraft
@@ -242,6 +243,15 @@ class AssistantRepository(Protocol):
 
     async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
 
+    async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
+                          skills_snapshot: dict[str, str], fingerprint: str, note: str, actor: str) -> int:
+        """Yeni yayın sürümü (değişmez) ve etkin yayın (ADR-043); döner: sürüm numarası."""
+        ...
+
+    async def versions(self, assistant_id: UUID) -> list[AssistantVersion]: ...
+
+    async def version(self, assistant_id: UUID, version: int) -> AssistantVersion | None: ...
+
     async def delete(self, assistant_id: UUID) -> None: ...
 
     async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None: ...
@@ -319,7 +329,11 @@ class EvalRepository(Protocol):
     async def replace_cases(self, assistant_id: UUID, cases: list[EvalCase]) -> None: ...
 
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None) -> UUID: ...
+                         draft: dict | None, fingerprint: str | None = None) -> UUID: ...
+
+    async def latest_done(self, assistant_id: UUID) -> LastEval | None:
+        """Son biten değerlendirmenin skoru ve hangi taslakla koştuğu (ADR-043)."""
+        ...
 
     async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None: ...
 
@@ -559,6 +573,14 @@ class AttachmentRepository(Protocol):
     async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> bool: ...
 
 
+class PublishRulesRepository(Protocol):
+    """Kurumun yayın kuralları (göç 0036, ADR-043)."""
+
+    async def get(self) -> PublishRules: ...
+
+    async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None: ...
+
+
 class AgentSettingsRepository(Protocol):
     """Kurum talimatı (göç 0034)."""
 
@@ -598,6 +620,7 @@ class TenantUnitOfWork(Protocol):
     feedback: FeedbackRepository
     general_assistant: GeneralAssistantRepository
     agent_settings: AgentSettingsRepository
+    publish_rules: PublishRulesRepository
     attachments: AttachmentRepository
     limit_history: LimitHistory
 

@@ -468,6 +468,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır.
+         */
+        post: operations["publish_assistants__assistant_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/publish-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Publish Check
+         * @description Yayın penceresi: değişiklik, son değerlendirme (bu taslakla mı), kurumun kuralları.
+         */
+        get: operations["publish_check_assistants__assistant_id__publish_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions */
+        get: operations["versions_assistants__assistant_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version */
+        get: operations["version_assistants__assistant_id__versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Eski sürüme dön: içeriği yeni sürüm olarak yayınlanır, taslak da ona eşitlenir.
+         */
+        post: operations["restore_assistants__assistant_id__versions__version__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/callback": {
         parameters: {
             query?: never;
@@ -1238,6 +1332,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/publish-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Publish Rules
+         * @description Kurumun yayın kuralları (ADR-043): isteğe bağlı; varsayılan kural yok.
+         */
+        get: operations["publish_rules_tenants_me_publish_rules_get"];
+        /**
+         * Save Publish Rules
+         * @description owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu.
+         */
+        put: operations["save_publish_rules_tenants_me_publish_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/question-insights": {
         parameters: {
             query?: never;
@@ -1736,6 +1854,13 @@ export interface components {
             definition: components["schemas"]["DefinitionIO"];
             /** Description */
             description: string | null;
+            /** Draft Changed At */
+            draft_changed_at?: string | null;
+            /**
+             * Has Unpublished Changes
+             * @default false
+             */
+            has_unpublished_changes: boolean;
             /**
              * Id
              * Format: uuid
@@ -1745,6 +1870,10 @@ export interface components {
             model_name: string;
             /** Name */
             name: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Published Version */
+            published_version?: number | null;
             /** Slug */
             slug: string;
             /** Template Name */
@@ -1774,6 +1903,45 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+        };
+        /** AssistantVersionDetailOut */
+        AssistantVersionDetailOut: {
+            /** Active */
+            active: boolean;
+            /** Collection Ids */
+            collection_ids: string[];
+            definition: components["schemas"]["DefinitionIO"];
+            /** Fingerprint */
+            fingerprint: string;
+            /** Note */
+            note: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string | null;
+            /** Version */
+            version: number;
+        };
+        /** AssistantVersionOut */
+        AssistantVersionOut: {
+            /** Active */
+            active: boolean;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Note */
+            note: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * AttachmentOut
@@ -2660,6 +2828,15 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** LastEvalOut */
+        LastEvalOut: {
+            /** Finished At */
+            finished_at: string | null;
+            /** Matches Draft */
+            matches_draft: boolean;
+            /** Score */
+            score: number;
+        };
         /** LogoutOut */
         LogoutOut: {
             /** Logout Url */
@@ -2913,6 +3090,45 @@ export interface components {
             /** Messages */
             messages?: components["schemas"]["ChatMessageIn"][] | null;
         };
+        /** PublishCheckOut */
+        PublishCheckOut: {
+            /** Can Publish */
+            can_publish: boolean;
+            /** Has Changes */
+            has_changes: boolean;
+            last_eval: components["schemas"]["LastEvalOut"] | null;
+            /** Rules */
+            rules: components["schemas"]["RuleResultOut"][];
+        };
+        /** PublishIn */
+        PublishIn: {
+            /** Note */
+            note: string;
+        };
+        /** PublishRulesIn */
+        PublishRulesIn: {
+            /** Min Eval Score */
+            min_eval_score?: number | null;
+            /**
+             * Require Eval
+             * @default false
+             */
+            require_eval: boolean;
+        };
+        /** PublishRulesOut */
+        PublishRulesOut: {
+            /** Changed At */
+            changed_at: string | null;
+            /** Changed By */
+            changed_by: string | null;
+            /** Min Eval Score */
+            min_eval_score?: number | null;
+            /**
+             * Require Eval
+             * @default false
+             */
+            require_eval: boolean;
+        };
         /** QuestionInsightsIn */
         QuestionInsightsIn: {
             /** Enabled */
@@ -2974,11 +3190,28 @@ export interface components {
              */
             started_at: string;
         };
+        /** RestoreIn */
+        RestoreIn: {
+            /** Note */
+            note?: string | null;
+        };
         /**
          * Role
          * @enum {string}
          */
         Role: "owner" | "admin" | "member";
+        /** RuleResultOut */
+        RuleResultOut: {
+            /** Detail */
+            detail: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "min_eval_score" | "require_eval";
+        };
         /** SatisfactionOut */
         SatisfactionOut: {
             /** Down */
@@ -4338,6 +4571,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_assistants__assistant_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_check_assistants__assistant_id__publish_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_assistants__assistant_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    version_assistants__assistant_id__versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantVersionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_assistants__assistant_id__versions__version__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
                 };
             };
             /** @description Validation Error */
@@ -5900,6 +6298,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneralAssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_rules_tenants_me_publish_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishRulesOut"];
+                };
+            };
+        };
+    };
+    save_publish_rules_tenants_me_publish_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishRulesOut"];
                 };
             };
             /** @description Validation Error */

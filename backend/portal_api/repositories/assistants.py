@@ -10,18 +10,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from portal_api.domain.assistant import Assistant
+from portal_api.domain.publish import AssistantVersion
 
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
-           a.created_at, a.updated_at,
+           a.created_at, a.updated_at, a.published_version, a.draft_changed_at,
+           pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
                     FILTER (WHERE ac.collection_id IS NOT NULL), '{{}}') AS collection_ids
       FROM assistants a
       LEFT JOIN assistant_collections ac ON ac.tenant_id = a.tenant_id AND ac.assistant_id = a.id
       LEFT JOIN assistant_avatars av ON av.tenant_id = a.tenant_id AND av.assistant_id = a.id
+      LEFT JOIN assistant_versions pv ON pv.tenant_id = a.tenant_id AND pv.assistant_id = a.id
+                                     AND pv.version = a.published_version
      WHERE a.tenant_id = :t {where}
-     GROUP BY a.id, av.sha256
+     GROUP BY a.id, av.sha256, pv.fingerprint, pv.published_at
 """
 
 
@@ -29,7 +33,7 @@ def _assistant(r) -> Assistant:
     definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
-                     r.avatar)
+                     r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at)
 
 
 class PgAssistantRepository:
@@ -73,13 +77,14 @@ class PgAssistantRepository:
 
     async def update(self, assistant_id: UUID, name: str, description: str | None, definition: Definition) -> None:
         await self._s.execute(text("""
-            UPDATE assistants SET name = :n, description = :d, definition = CAST(:def AS jsonb), updated_at = now()
+            UPDATE assistants SET name = :n, description = :d, definition = CAST(:def AS jsonb), updated_at = now(),
+                   draft_changed_at = now()
              WHERE tenant_id = :t AND id = :id"""),
             {"t": self._t, "id": assistant_id, "n": name, "d": description,
              "def": json.dumps(definition.to_dict(), ensure_ascii=False)})
 
     async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None:
-        """Bilgi tabanı yeniden bağlama tek işlemde (docs/10): eskiler silinir, yeniler eklenir."""
+        """Bilgi tabanı yeniden bağlama tek işlemde (docs/10): eskiler silinir, yeniler eklenir (taslak değişir)."""
         await self._s.execute(text("DELETE FROM assistant_collections WHERE tenant_id = :t AND assistant_id = :a"),
                               {"t": self._t, "a": assistant_id})
         if collection_ids:
@@ -114,3 +119,47 @@ class PgAssistantRepository:
             "SELECT image, sha256 FROM assistant_avatars WHERE tenant_id = :t AND assistant_id = :id"),
             {"t": self._t, "id": assistant_id})).first()
         return (bytes(row.image), row.sha256) if row else None
+
+    # --- sürümler (göç 0036, ADR-043): değişmez; yalnızca eklenir ---------------------------------------
+    async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
+                          skills_snapshot: dict[str, str], fingerprint: str, note: str, actor: str) -> int:
+        """Yeni sürüm (en büyük + 1) ve etkin yayın; asistan satırı kilitli: aynı anda iki yayın aynı numarayı
+        almaz."""
+        await self._s.execute(text("SELECT 1 FROM assistants WHERE tenant_id = :t AND id = :a FOR UPDATE"),
+                              {"t": self._t, "a": assistant_id})
+        version = (await self._s.execute(text(
+            "SELECT coalesce(max(version), 0) + 1 FROM assistant_versions"
+            " WHERE tenant_id = :t AND assistant_id = :a"),
+            {"t": self._t, "a": assistant_id})).scalar_one()
+        await self._s.execute(text("""
+            INSERT INTO assistant_versions (tenant_id, assistant_id, version, definition, collection_ids,
+                                            skills_snapshot, fingerprint, note, published_by)
+            VALUES (:t, :a, :v, CAST(:d AS jsonb), CAST(:c AS uuid[]), CAST(:s AS jsonb), :f, :n, :by)"""),
+            {"t": self._t, "a": assistant_id, "v": version, "d": json.dumps(definition.to_dict(), ensure_ascii=False),
+             "c": list(collection_ids), "s": json.dumps(skills_snapshot, ensure_ascii=False), "f": fingerprint,
+             "n": note, "by": actor})
+        await self._s.execute(text("UPDATE assistants SET published_version = :v WHERE tenant_id = :t AND id = :a"),
+                              {"t": self._t, "a": assistant_id, "v": version})
+        return version
+
+    async def versions(self, assistant_id: UUID) -> list[AssistantVersion]:
+        rows = await self._s.execute(text(f"""
+            SELECT {_VERSION_COLS} FROM assistant_versions WHERE tenant_id = :t AND assistant_id = :a
+             ORDER BY version DESC"""), {"t": self._t, "a": assistant_id})
+        return [_version(r) for r in rows]
+
+    async def version(self, assistant_id: UUID, version: int) -> AssistantVersion | None:
+        row = (await self._s.execute(text(f"""
+            SELECT {_VERSION_COLS} FROM assistant_versions
+             WHERE tenant_id = :t AND assistant_id = :a AND version = :v"""),
+            {"t": self._t, "a": assistant_id, "v": version})).first()
+        return _version(row) if row else None
+
+
+_VERSION_COLS = "version, definition, collection_ids, fingerprint, note, published_by, published_at"
+
+
+def _version(r) -> AssistantVersion:
+    definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
+    return AssistantVersion(r.version, Definition.from_dict(definition), tuple(r.collection_ids), r.fingerprint,
+                            r.note, r.published_by, r.published_at)

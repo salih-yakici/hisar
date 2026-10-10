@@ -121,7 +121,8 @@ class Store:
         self.items = {a.slug: a for a in assistants}
         self.general_setting = general
 
-    async def get(self, tenant_id, slug):
+    async def get(self, tenant_id, slug, version=None):
+        self.asked = getattr(self, "asked", []) + [(slug, version)]
         return self.items.get(slug)
 
     async def general(self, tenant_id):
@@ -771,3 +772,33 @@ async def test_tenant_instructions_layer_is_between_platform_and_assistant():
         CALLER, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
     assert system.index("# Kurum talimatı\nResmi dil, siz hitabı.") < system.index("# Asistanın görevi")
+
+
+async def test_channel_picks_draft_published_or_pinned_version():
+    """Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını; `@vN` sabitler."""
+    store = Store(MCP_STORED)
+    r = AgentRunner(ScriptedModel(), Limits(), Search(), Library(), ConcurrencyGate(), store)
+    await r.handle(CALLER, body(model="assistant:ik"))
+    await r.handle(CALLER, body(model="assistant:ik@v2"))
+    await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik", metadata={"hisar_channel": "eval"}))
+    await r.handle(replace(CALLER, purpose="embed", embed_assistant="ik"),
+                   body(model="assistant:ik", metadata={"hisar_channel": "preview"}))
+    assert store.asked == [("ik", None), ("ik", 2), ("ik", "draft"), ("ik", "draft")]
+    with pytest.raises(AppError) as e:
+        await r.handle(CALLER, body(model="assistant:ik@son"))
+    assert e.value.code == "assistant_not_found"
+
+
+async def test_published_version_uses_its_skill_snapshot_not_live_catalog():
+    stored = replace(MCP_STORED, definition=replace(MCP_DEF, skills=("kisa",)), skills_snapshot={"kisa": "YAYIN METNİ"})
+    skills = {"kisa": assistants_skill("CANLI METİN")}
+    model = ScriptedModel(answer("x"))
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills).handle(
+        CALLER, body(model="assistant:ik"))
+    system = model.calls[0][1]["messages"][0]["content"]
+    assert "YAYIN METNİ" in system and "CANLI METİN" not in system
+
+
+def assistants_skill(instruction):
+    from hisar_core.assistants import Skill
+    return Skill("kisa", "Kısa", "Biçim", "kısa", instruction)

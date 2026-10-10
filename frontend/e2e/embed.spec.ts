@@ -43,6 +43,12 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   })
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string; model_name: string }
+  // Gömme ve API yalnızca yayındaki sürümle (ADR-043)
+  const published = await page.request.post(`/api/assistants/${assistant.id}/publish`, {
+    data: { note: "İlk sürüm" },
+    headers: CSRF,
+  })
+  expect(published.status()).toBe(200)
 
   // Portal: son adımda "Sitene göm" sekmesi
   await page.goto(`/asistanlar/${assistant.id}?adim=dene`)

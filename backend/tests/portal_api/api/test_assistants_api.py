@@ -12,11 +12,15 @@ async def _setup(client, idp, world, slug="acme", groups=()):
     return t
 
 
-async def _create(client, col_ids, name="İK Asistanı", template="ik-politika"):
+async def _create(client, col_ids, name="İK Asistanı", template="ik-politika", publish=True):
     r = await client.post("/assistants", json={"template_slug": template, "name": name, "collection_ids": col_ids},
                           headers=CSRF)
     assert r.status_code == 201, r.text
-    return r.json()
+    if not publish:
+        return r.json()
+    p = await client.post(f"/assistants/{r.json()['id']}/publish", json={"note": "İlk sürüm"}, headers=CSRF)
+    assert p.status_code == 200, p.text
+    return (await client.get(f"/assistants/{r.json()['id']}")).json()
 
 
 async def test_catalog_lists_yaml_templates(client, idp, world):

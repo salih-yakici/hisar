@@ -104,7 +104,7 @@ function AssistantMode({
   const { t } = useTranslation()
   if (assistants.isPending) return <LoadingSkeleton rows={4} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => assistants.refetch()} />
-  const list = assistants.data
+  const list = assistants.data.filter((a) => a.published_version != null) // yalnızca yayındakiler (ADR-043)
   const assistant = list.find((a) => a.id === assistantId) ?? list[0]
   if (!assistant) {
     return (

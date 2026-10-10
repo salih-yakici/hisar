@@ -228,6 +228,7 @@ class _FakeUoW:
         self.feedback = _FakeFeedback(world, tenant_id)
         self.general_assistant = _FakeGeneralAssistant(world, tenant_id)
         self.agent_settings = _FakeAgentSettings(world, tenant_id)
+        self.publish_rules = _FakePublishRules(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
 
     async def effective_limits(self):
@@ -455,6 +456,29 @@ class _FakeAssistants:
 
     async def avatar_image(self, assistant_id):
         return self._w.__dict__.get("avatars", {}).get(assistant_id) if assistant_id in self._mine() else None
+
+    # --- sürümler (ADR-043): değişmez, yalnızca eklenir ---
+    def _versions(self, assistant_id):
+        return self._w.__dict__.setdefault("assistant_versions", {}).setdefault(assistant_id, [])
+
+    async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor):
+        from portal_api.domain.publish import AssistantVersion
+        versions = self._versions(assistant_id)
+        v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, _now())
+        versions.append(v)
+        self._w.__dict__.setdefault("skill_snapshots", {})[(assistant_id, v.version)] = dict(skills_snapshot)
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, published_version=v.version, published_fingerprint=fingerprint,
+                                                       published_at=v.published_at))
+        return v.version
+
+    async def versions(self, assistant_id):
+        return list(reversed(self._versions(assistant_id))) if assistant_id in self._mine() else []
+
+    async def version(self, assistant_id, version):
+        if assistant_id not in self._mine():
+            return None
+        return next((v for v in self._versions(assistant_id) if v.version == version), None)
 
 
 class _FakeUsers:
@@ -1269,12 +1293,24 @@ class _FakeEvals:
         self._w.eval_cases[(self._t, assistant_id)] = [replace(c, id=c.id if c.id in existing else uuid4())
                                                         for c in cases]
 
-    async def create_run(self, assistant_id, actor, cases, draft):
+    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None):
         from portal_api.domain.evaluation import EvalRun, RunStatus
         run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
                       created_at=datetime.now(UTC))
         self._w.eval_runs[run.id] = (self._t, run, list(cases))
+        self._w.__dict__.setdefault("eval_fingerprints", {})[run.id] = fingerprint
         return run.id
+
+    async def latest_done(self, assistant_id):
+        from portal_api.domain.evaluation import RunStatus
+        from portal_api.domain.publish import LastEval
+        done = [r for t, r, _ in self._w.eval_runs.values()
+                if t == self._t and r.assistant_id == assistant_id and r.status == RunStatus.DONE]
+        if not done:
+            return None
+        last = max(done, key=lambda r: r.finished_at or r.created_at)
+        return LastEval(round(100 * last.passed / last.total) if last.total else 0,
+                        self._w.__dict__.get("eval_fingerprints", {}).get(last.id), last.finished_at)
 
     def _get(self, run_id):
         entry = self._w.eval_runs.get(run_id)
@@ -1499,6 +1535,22 @@ class _FakeGeneralAssistant:
     async def save(self, enabled, instructions, actor):
         from portal_api.domain.general_assistant import GeneralAssistantSettings
         self._w.general_assistant[self._t] = GeneralAssistantSettings(enabled, instructions, actor, _now())
+
+
+class _FakePublishRules:
+    """Kurumun yayın kuralları (ADR-043): satır yoksa kural yok."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def get(self):
+        from portal_api.domain.publish import PublishRules
+        return self._w.__dict__.setdefault("publish_rules", {}).get(self._t, PublishRules())
+
+    async def save(self, min_eval_score, require_eval, actor):
+        from portal_api.domain.publish import PublishRules
+        self._w.__dict__.setdefault("publish_rules", {})[self._t] = PublishRules(min_eval_score, require_eval, actor,
+                                                                                _now())
 
 
 class _FakeAgentSettings:

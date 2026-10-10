@@ -78,7 +78,8 @@ class ChatService:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
         değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031)."""
-        call = _act(_attach(await self._assistant_call(actor, assistant_id, messages, draft), attachments), action)
+        call = _act(_attach(await self._assistant_call(actor, assistant_id, messages, draft,
+                                                       published_only=not evaluation), attachments), action)
         if evaluation:
             call.metadata["hisar_channel"] = "eval"
         return await self._send(call)
@@ -148,12 +149,16 @@ class ChatService:
                      {"collection_ids": [str(collection.id)]})
 
     async def _assistant_call(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                              draft: tuple[Definition, list[UUID]] | None) -> _Call:
+                              draft: tuple[Definition, list[UUID]] | None, published_only: bool = True) -> _Call:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
                 raise AppError("not_found", 404, "Asistan bulunamadı")
+            # Yaşam döngüsü (ADR-043): kanallar yayın sürümünü çalıştırır; hiç yayınlanmamış asistanla sohbet yok
+            # (değerlendirme ve formdaki deneme taslakla çalışır)
+            if draft is None and published_only and assistant.published_version is None:
+                raise AppError("assistant_not_published", 409, "Asistan henüz yayınlanmadı; önce yayınla")
             collection_ids = assistant.collection_ids
             definition = None
             if draft is not None:

@@ -383,6 +383,33 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
 
+### Asistan yaşam döngüsü: taslak, yayın, sürümler (H3, ADR-043)
+
+```
+GET  /assistants/{id}/publish-check                      (owner/admin) → {has_changes, can_publish, last_eval, rules[]}
+POST /assistants/{id}/publish {note}                     (owner/admin) → AssistantOut
+GET  /assistants/{id}/versions                           (owner/admin) → [{version, note, published_by, published_at, fingerprint, active}]
+GET  /assistants/{id}/versions/{v}                       (owner/admin) → {…, definition, collection_ids}
+POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
+GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, changed_by, changed_at}
+PUT  /tenants/me/publish-rules {min_eval_score?, require_eval} (owner/admin)
+```
+
+- `PUT /assistants/{id}` ve oluşturma **taslağı** yazar. Sohbet, asistan sohbeti, API (`assistant:<slug>`) ve gömülü
+  pencere **yayındaki sürümü** çalıştırır; asistan önizlemesi ve değerlendirme taslağı. Ad, açıklama ve avatar
+  sürümlenmez (anında uygulanır).
+- `AssistantOut`: `published_version` (null = hiç yayınlanmadı), `published_at`, `has_unpublished_changes`
+  (taslak parmak izi ≠ yayındaki), `draft_changed_at`.
+- Yayın yeni, değişmez sürüm yazar (`vN+1`); seçili skill'lerin metni sürüme sabitlenir (katalog sonra değişse de
+  yayın değişmez). Taslak yayındakiyle aynıysa `nothing_to_publish`. Not 1–500 karakter.
+- Geri dönüş eski sürümün içeriğini **yeni sürüm** olarak yayınlar ve taslağı ona eşitler (geçmiş doğrusal); yayın
+  kuralları uygulanmaz (acil geri alma).
+- Yayın kuralları kurumun isteğine bağlı (varsayılan yok): `require_eval` son değişiklikten sonra (bu taslakla) en az
+  bir değerlendirme; `min_eval_score` (0–100) bu taslakla koşan son değerlendirmenin skoru ≥ eşik. Geçmeyen yayın
+  `publish_rule_failed` (ayrıntıda kural adları).
+- Hiç yayınlanmamış asistan: üyenin listesinde yok, asistan sohbeti `assistant_not_published`, gömme açılamaz
+  (`assistant_not_published`), API `assistant_not_found`.
+
 ### Asistan değerlendirmesi (ADR-024)
 
 Yalnızca owner/admin. Hepsi `/assistants/{id}/eval` altında (ters vekilde yeni yol yok).
@@ -667,6 +694,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
 | `tool_limit_reached` | 409 | Asistanda `tools_per_assistant`'tan fazla araç |
+| `assistant_not_published` | 409 | Hiç yayınlanmamış asistanla sohbet ya da gömmeyi açma (ADR-043) |
+| `nothing_to_publish` | 409 | Taslak yayındaki sürümle aynı |
+| `publish_rule_failed` | 409 | Taslak kurumun yayın kuralını geçmedi (`details[].field` = kural) |
 | `eval_case_limit_reached` | 422 | Değerlendirme setinde `eval_cases_per_assistant`'tan fazla soru |
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
@@ -782,6 +812,9 @@ Uygulama kuralları:
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
   Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
   (`metadata.collection_ids` yalnızca daraltır).
+- Kiracı asistanı **yayındaki sürümle** çalışır (ADR-043); hiç yayınlanmamışsa `assistant_not_found`.
+  `assistant:<slug>@v<N>` o yayın sürümüne sabitler (yoksa `assistant_not_found`). Önizleme (`preview`) ve
+  değerlendirme (`eval`) kanalı taslağı çalıştırır.
 
 **Asistan isteği (1.5).** İsteğe bağlı `metadata.collection_ids` (≤ 20) aramayı o
 koleksiyonlarla sınırlar; yoksa kiracının çağırana açık tüm koleksiyonları. Her durumda kiracı

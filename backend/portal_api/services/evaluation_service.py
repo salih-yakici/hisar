@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
-from hisar_core.assistants import Definition
+from hisar_core.assistants import Definition, fingerprint
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
@@ -116,7 +116,7 @@ class EvaluationService:
         """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
-            await _assistant(uow, assistant_id)
+            assistant = await _assistant(uow, assistant_id)
             cases = await uow.evals.cases(assistant_id)
             if not cases:
                 raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
@@ -127,7 +127,9 @@ class EvaluationService:
             snapshot = None if draft is None else {"definition": draft[0].to_dict(),
                                                    "collection_ids": [str(c) for c in draft[1]]}
             run_actor = RunActor(actor.subject, actor.role.value if actor.role else "", actor.groups)
-            run_id = await uow.evals.create_run(assistant_id, run_actor, cases, snapshot)
+            # Hangi taslakla koştu (yayın kuralları, ADR-043): formdaki taslak ya da kayıtlı taslak
+            print_ = fingerprint(draft[0], draft[1]) if draft is not None else assistant.draft_fingerprint
+            run_id = await uow.evals.create_run(assistant_id, run_actor, cases, snapshot, print_)
             await uow.audit.append("assistant.eval_started", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
                                            "draft": draft is not None})
@@ -168,9 +170,11 @@ class EvaluationService:
         return updated
 
 
-async def _assistant(uow, assistant_id: UUID) -> None:
-    if await uow.assistants.get(assistant_id) is None:
+async def _assistant(uow, assistant_id: UUID):
+    assistant = await uow.assistants.get(assistant_id)
+    if assistant is None:
         raise AppError("not_found", 404, "Asistan bulunamadı")
+    return assistant
 
 
 class EvalRunner:

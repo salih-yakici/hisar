@@ -61,8 +61,8 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
   await writeSwitch.click()
   await expect(page.getByRole("complementary", { name: "Özet" })).toContainText("Onaylı yazma")
   await expectNoHorizontalScroll(page)
-  await page.getByRole("button", { name: "Şimdi kaydet" }).click()
-  await expect(page.getByText("Tüm değişiklikler kayıtlı.")).toBeVisible()
+  await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()
+  await expect(page.getByText("Taslak kayıtlı.")).toBeVisible()
 
   // Temizlik: bağlantı silinir (LiteLLM sunucusu ve takım izni de kalkar)
   await page.goto("/mcp?sekme=baglantilar")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from uuid import UUID
 
 from hisar_core.assistants import Definition, Skill, Template
@@ -10,7 +11,28 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
 from portal_api.domain.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
+from portal_api.domain.publish import (
+    AssistantVersion,
+    LastEval,
+    PublishRules,
+    RuleResult,
+    clean_note,
+    clean_rules,
+)
+from portal_api.domain.publish import check as check_rules
 from portal_api.ports import TenantScope
+
+
+@dataclass(frozen=True)
+class PublishCheck:
+    has_changes: bool
+    last_eval: LastEval | None
+    eval_matches_draft: bool
+    rules: list[RuleResult]
+
+    @property
+    def can_publish(self) -> bool:
+        return self.has_changes and all(r.ok for r in self.rules)
 
 
 class AssistantsService:
@@ -36,7 +58,10 @@ class AssistantsService:
 
     async def list(self, actor: Principal) -> list[Assistant]:
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.assistants.list()
+            found = await uow.assistants.list()
+        if actor.role in (Role.OWNER, Role.ADMIN):
+            return found
+        return [a for a in found if a.published_version is not None]    # üye yalnızca yayındakini görür (ADR-043)
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant:
         async with self._scope(actor.tenant_id) as uow:
@@ -94,6 +119,91 @@ class AssistantsService:
                                            "tools": list(definition.tools), "collections": len(ids)})
             updated = await uow.assistants.get(assistant_id)
         return _found(updated)
+
+    # --- yaşam döngüsü (ADR-043): taslak → sürüm → yayın; geri dönüş; kurumun yayın kuralları -----------------
+    async def publish_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
+        """Yayın penceresi: değişiklik var mı, son değerlendirme bu taslakla mı, kurallar geçiyor mu."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            last = await uow.evals.latest_done(assistant_id)
+            rules = await uow.publish_rules.get()
+        results = check_rules(rules, assistant.draft_fingerprint, last)
+        return PublishCheck(assistant.has_unpublished_changes, last,
+                            last is not None and last.fingerprint == assistant.draft_fingerprint, results)
+
+    async def publish(self, actor: Principal, assistant_id: UUID, note: str | None) -> Assistant:
+        """Taslağı yeni sürüm olarak yayınlar; kanallar artık bunu çalıştırır. Skill metinleri sürüme sabitlenir."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        note = clean_note(note)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            if not assistant.has_unpublished_changes:
+                raise AppError("nothing_to_publish", 409, "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
+            failed = [r for r in check_rules(await uow.publish_rules.get(), assistant.draft_fingerprint,
+                                             await uow.evals.latest_done(assistant_id)) if not r.ok]
+            if failed:
+                raise AppError("publish_rule_failed", 409, " ".join(r.detail for r in failed),
+                               [{"field": r.rule, "issue": "failed"} for r in failed])
+            version = await uow.assistants.add_version(
+                assistant_id, assistant.definition, assistant.collection_ids, self._skill_snapshot(assistant),
+                assistant.draft_fingerprint, note, actor.subject)
+            await uow.audit.append("assistant.published", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "version": version})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            return assistant, await uow.assistants.versions(assistant_id)
+
+    async def version(self, actor: Principal, assistant_id: UUID, version: int) -> AssistantVersion:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            _found(await uow.assistants.get(assistant_id))
+            found = await uow.assistants.version(assistant_id, version)
+        if found is None:
+            raise AppError("not_found", 404, "Sürüm bulunamadı")
+        return found
+
+    async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant:
+        """Eski sürüme dönüş: o sürümün içeriği YENİ sürüm olarak yayınlanır (geçmiş doğrusal) ve taslak da ona
+        eşitlenir. Acil geri dönüş olduğu için yayın kuralları uygulanmaz (içerik zaten bir kez yayınlanmıştı)."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            old = await uow.assistants.version(assistant_id, version)
+            if old is None:
+                raise AppError("not_found", 404, "Sürüm bulunamadı")
+            await _require_collections(uow, old.collection_ids)
+            await uow.assistants.update(assistant_id, assistant.name, assistant.description, old.definition)
+            await uow.assistants.set_collections(assistant_id, old.collection_ids)
+            restored = _found(await uow.assistants.get(assistant_id))
+            new = await uow.assistants.add_version(
+                assistant_id, old.definition, old.collection_ids, self._skill_snapshot(restored), old.fingerprint,
+                clean_note(note or f"v{version} sürümüne geri dönüldü"), actor.subject)
+            await uow.audit.append("assistant.restored", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "from": version, "version": new})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def publish_rules(self, actor: Principal) -> PublishRules:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.publish_rules.get()
+
+    async def save_publish_rules(self, actor: Principal, min_eval_score: int | None,
+                                 require_eval: bool) -> PublishRules:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        score, required = clean_rules(min_eval_score, require_eval)
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.publish_rules.save(score, required, actor.subject)
+            await uow.audit.append("tenant.publish_rules_changed", actor_type="user",
+                                   detail={"by": actor.subject, "min_eval_score": score, "require_eval": required})
+            return await uow.publish_rules.get()
+
+    def _skill_snapshot(self, assistant: Assistant) -> dict[str, str]:
+        return {s: self._skills[s].instruction for s in assistant.definition.skills if s in self._skills}
 
     # --- avatar (ADR-039) -------------------------------------------------------------------------------
     async def set_avatar_preset(self, actor: Principal, assistant_id: UUID, preset: str) -> Assistant:

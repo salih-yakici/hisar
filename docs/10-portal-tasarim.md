@@ -195,9 +195,19 @@ Adım adım form (1.10.4): oluşturma (`/asistanlar/yeni?sablon=`, katalogda "Ö
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
 (model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm**. Ayrı deneme
-sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "kaydettikten sonra açılır" der. Önizleme ve
-API kayıtlı ayarlarla, değerlendirme kirli formda taslakla çalışır. Düzenlemede her adımda "Şimdi kaydet". Üye
-doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
+sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "oluşturduktan sonra açılır" der. Önizleme
+kayıtlı taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
+"Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
+
+**Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder ("Taslağı kaydet", "Taslak olarak oluştur"). Başlığın
+altında şerit: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede kapalı"),
+"Yayınlanmamış değişiklik var" rozeti, **Yayınla** (form kirliyken kapalı: "önce taslağı kaydet"). Yayın penceresi:
+son değerlendirme (bu taslakla mı, skor), kurumun kuralları (geçti / geçmedi + neden), yayındakine göre fark
+(araç / skill / bağlantı / koleksiyon rozetleri, ayar değişiklikleri, talimat satır farkı), zorunlu sürüm notu. ⑥'da
+**Sürümler** sekmesi: solda sürüm listesi (not, kim, ne zaman, "Yayında" rozeti), sağda seçilen sürüm → şimdiki
+taslak farkı ve "Bu sürüme dön" (satır içi onay). Asistan kartlarında "v3" / "v3 · değişiklik var" / "Yayınlanmadı";
+Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Asistanlar sayfasında Kurum talimatı kartının
+yanında **Yayın kuralları** (değerlendirme zorunlu, asgari skor eşiği; ikisi de isteğe bağlı).
 
 **Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,
 izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,

@@ -103,6 +103,7 @@ class StoredAssistant:
     name: str
     definition: Definition
     collection_ids: tuple[UUID, ...]
+    skills_snapshot: dict[str, str] | None = None   # yayın anındaki skill metinleri (ADR-043); None = canlı katalog
 
 
 @dataclass(frozen=True)
@@ -172,7 +173,9 @@ class McpTools(Protocol):
 class AssistantStore(Protocol):
     """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
 
-    async def get(self, tenant_id: UUID, slug: str) -> StoredAssistant | None: ...
+    async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
+        """`None`: etkin yayın (yayınlanmamışsa None) · `"draft"`: taslak · `int`: o yayın sürümü (ADR-043)."""
+        ...
 
     async def general(self, tenant_id: UUID) -> tuple[bool, str]:
         """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""

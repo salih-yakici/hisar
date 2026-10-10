@@ -88,13 +88,24 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                     <AssistantAvatar avatar={a.avatar} seed={a.slug} name={a.name} assistantId={a.id} size="lg" />
                   }
                   badge={
-                    a.verified ? (
-                      <GlassBadge tone="success">
-                        <CheckIcon aria-hidden className="size-3" /> {t("Doğrulanmış şablon")}
-                      </GlassBadge>
-                    ) : (
-                      <GlassBadge>{t("Özel asistan")}</GlassBadge>
-                    )
+                    <span className="flex flex-wrap gap-1.5">
+                      {a.verified ? (
+                        <GlassBadge tone="success">
+                          <CheckIcon aria-hidden className="size-3" /> {t("Doğrulanmış şablon")}
+                        </GlassBadge>
+                      ) : (
+                        <GlassBadge>{t("Özel asistan")}</GlassBadge>
+                      )}
+                      {a.published_version == null ? (
+                        <GlassBadge tone="warning">{t("Yayınlanmadı")}</GlassBadge>
+                      ) : (
+                        <GlassBadge tone={a.has_unpublished_changes ? "warning" : "neutral"}>
+                          {a.has_unpublished_changes
+                            ? t("v{{version}} · değişiklik var", { version: a.published_version })
+                            : `v${a.published_version}`}
+                        </GlassBadge>
+                      )}
+                    </span>
                   }
                   code={a.model_name}
                   title={a.name}

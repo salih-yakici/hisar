@@ -126,7 +126,8 @@ def _app(litellm):
 
 
 class _NoAssistants:
-    async def get(self, tenant_id, slug):
+    async def get(self, tenant_id, slug, version=None):
+        self.asked = getattr(self, "asked", []) + [(slug, version)]
         return None
 
     async def general(self, tenant_id):

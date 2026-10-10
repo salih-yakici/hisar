@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   agentSettingsQueryOptions,
   generalAssistantQueryOptions,
+  publishRulesQueryOptions,
   questionInsightsQueryOptions,
   saveAgentSettings,
   saveGeneralAssistant,
+  savePublishRules,
   saveSso,
   setQuestionInsights,
   setSsoEnabled,
@@ -86,3 +88,15 @@ export const useSubmitSso = () => useSsoMutation(submitSso)
 export const useSetSsoGroups = () => useSsoMutation(setSsoGroups)
 export const useSetSsoEnabled = () => useSsoMutation(setSsoEnabled)
 export const useWithdrawSso = () => useSsoMutation(withdrawSso)
+
+export function usePublishRules() {
+  return useQuery(publishRulesQueryOptions)
+}
+
+export function useSavePublishRules() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: savePublishRules,
+    onSuccess: (data) => queryClient.setQueryData(publishRulesQueryOptions.queryKey, data),
+  })
+}

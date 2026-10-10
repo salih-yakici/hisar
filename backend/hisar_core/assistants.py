@@ -4,10 +4,14 @@ portal-api doğrular ve saklar; agent-service çalıştırır — şema tek yerd
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from uuid import UUID
 
 import yaml
 
@@ -116,9 +120,21 @@ def load_skills(directory: Path) -> dict[str, Skill]:
     return skills
 
 
-def compose_system_prompt(definition: Definition, skills: dict[str, Skill]) -> str:
-    """Asistan talimatı + seçili skill yönergeleri. Bilinmeyen skill (katalogdan kaldırılmış) atlanır."""
-    extra = [skills[s].instruction for s in definition.skills if s in skills]
+def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:
+    """Asistanın çalışan içeriğinin parmak izi (ADR-043): tanım + koleksiyonlar. Taslak yayınla aynı mı, son
+    değerlendirme bu taslakla mı koştu — ikisi bununla karşılaştırılır."""
+    payload = {"definition": definition.to_dict(), "collections": sorted(str(c) for c in collection_ids)}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def compose_system_prompt(definition: Definition, skills: dict[str, Skill],
+                          snapshot: dict[str, str] | None = None) -> str:
+    """Asistan talimatı + seçili skill yönergeleri. Yayın sürümü skill metnini kendi anlık görüntüsünden alır
+    (`snapshot`, ADR-043: katalog sonra değişse de yayın değişmez); yoksa canlı katalog. Bilinmeyen skill atlanır."""
+    if snapshot is not None:
+        extra = [snapshot[s] for s in definition.skills if s in snapshot]
+    else:
+        extra = [skills[s].instruction for s in definition.skills if s in skills]
     if not extra:
         return definition.system_prompt
     return definition.system_prompt + "\n\nEk yönergeler:\n" + "\n".join(f"- {e.strip()}" for e in extra)

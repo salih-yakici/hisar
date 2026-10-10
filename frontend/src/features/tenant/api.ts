@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type {
   AgentSettings,
+  PublishRules,
   GeneralAssistant,
   GeneralAssistantInput,
   QuestionInsights,
@@ -55,3 +56,12 @@ export const submitSso = () => api.post<Sso>("/tenants/me/sso/submit")
 export const setSsoGroups = (group_map: Record<string, string>) => api.put<Sso>("/tenants/me/sso/groups", { group_map })
 export const setSsoEnabled = (enabled: boolean) => api.put<Sso>("/tenants/me/sso/enabled", { enabled })
 export const withdrawSso = () => api.delete<void>("/tenants/me/sso")
+
+/** Kurumun yayın kuralları (ADR-043): platform kapı koymaz; kurum isterse asgari skor / değerlendirme şartı koyar. */
+export const publishRulesQueryOptions = queryOptions({
+  queryKey: ["tenant", "publish-rules"] as const,
+  queryFn: ({ signal }) => api.get<PublishRules>("/tenants/me/publish-rules", { signal }),
+})
+
+export const savePublishRules = (body: { min_eval_score: number | null; require_eval: boolean }) =>
+  api.put<PublishRules>("/tenants/me/publish-rules", body)

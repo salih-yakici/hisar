@@ -3,9 +3,18 @@ import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
-test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → listede → sil", async ({ page }, info) => {
+test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle → yeni sürüm → geri dön → listede → sil", async ({
+  page,
+}, info) => {
   const name = `E2E asistan ${info.project.name} ${Date.now().toString(36)}`
   const next = () => page.getByRole("button", { name: "İleri" }).click()
+  const publish = async (note: string) => {
+    await page.getByRole("button", { name: "Yayınla", exact: true }).click()
+    const dialog = page.getByRole("dialog", { name: "Taslağı yayınla" })
+    await dialog.getByLabel("Sürüm notu").fill(note)
+    await dialog.getByRole("button", { name: "Yayınla" }).click()
+    await expect(dialog).toBeHidden()
+  }
 
   // Katalog: üç şablon, önizleme rozetiyle
   await page.goto("/asistanlar/katalog")
@@ -40,11 +49,17 @@ test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → 
   await next()
   await next()
   await expect(page).toHaveURL(/adim=dene/)
-  await page.getByRole("button", { name: "Asistanı oluştur" }).click()
+  await page.getByRole("button", { name: "Taslak olarak oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
-  await expect(page.getByText(`“${name}” oluşturuldu.`)).toBeVisible()
+  await expect(page.getByText(`“${name}” taslak olarak oluşturuldu; dene ve yayınla.`)).toBeVisible()
+  // Yaşam döngüsü (ADR-043): taslak kanallara kapalı, yayınla → v1
+  await expect(page.getByText("Yayınlanmadı", { exact: true })).toBeVisible()
   await page.getByRole("tab", { name: "API ile kullan" }).click()
   await expect(page.getByLabel("model", { exact: true })).toContainText("assistant:e2e-asistan-")
+  await expect(page.getByText("Asistan yayınlanana kadar bu ad API'de çalışmaz.")).toBeVisible()
+  await publish("İlk sürüm")
+  await expect(page.getByText("Yayında: v1")).toBeVisible()
+  await expect(page.getByText(/Bu ad yayındaki sürümü \(v1\) çalıştırır/)).toBeVisible()
 
   // Düzenle: kaydedilmemiş değişiklik dene adımında taslakla çalışır
   await page.getByRole("button", { name: "Davranış" }).click()
@@ -57,14 +72,38 @@ test("asistan: adım adım oluştur (skill + model) → düzenle → kaydet → 
   await expect(page.getByText(/kurumunun harcamasına yazılır/)).toBeVisible()
   await expectNoHorizontalScroll(page)
   await snap(page, info, "52-asistan-dene")
-  await page.getByRole("button", { name: "Kaydet", exact: true }).click()
-  await expect(page.getByText(`“${name}” kaydedildi.`)).toBeVisible()
-  await expect(page.getByText("Tüm değişiklikler kayıtlı.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Yayınla", exact: true })).toBeDisabled() // önce taslağı kaydet
+  await page.getByRole("button", { name: "Taslağı kaydet" }).click()
+  await expect(page.getByText(`“${name}” taslağı kaydedildi; yayınlayınca kanallara geçer.`)).toBeVisible()
+  await expect(page.getByText("Taslak kayıtlı.")).toBeVisible()
+  await expect(page.getByText("Yayınlanmamış değişiklik var")).toBeVisible()
+
+  // Yeni sürüm: pencere farkı gösterir (çıktı biçimi), not zorunlu
+  await page.getByRole("button", { name: "Yayınla", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Taslağı yayınla" })
+  await expect(dialog).toContainText("Çıktı biçimi")
+  await expect(dialog.getByRole("button", { name: "Yayınla" })).toBeDisabled()
+  await snap(page, info, "52b-asistan-yayin")
+  await dialog.getByLabel("Sürüm notu").fill("Düz metin")
+  await dialog.getByRole("button", { name: "Yayınla" }).click()
+  await expect(page.getByText("Yayında: v2")).toBeVisible()
+
+  // Sürümler: v1'e dön → v3 olarak yayında, taslak eşitlenir
+  await page.getByRole("tab", { name: "Sürümler" }).click()
+  await expect(page.getByRole("list", { name: "Sürümler" }).getByRole("button")).toHaveCount(2)
+  await expect(page.getByRole("heading", { name: "v1 → şimdiki taslak" })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "52c-asistan-surumler")
+  await page.getByRole("button", { name: "Bu sürüme dön" }).click()
+  await page.getByRole("button", { name: "Evet, geri yükle" }).click()
+  await expect(page.getByText("v1 geri yüklendi; v3 olarak yayında.")).toBeVisible()
+  await expect(page.getByText("Yayında: v3")).toBeVisible()
 
   // Liste
   await page.getByRole("link", { name: "Asistanlar" }).first().click()
   const card = page.locator("main ul > li").filter({ hasText: name }) // bildirimler (sonner) de li
   await expect(card).toContainText("Doküman asistanı")
+  await expect(card).toContainText("v3")
   await snap(page, info, "53-asistanlar")
 
   // Sil (kayıt kalıcı mı önce bak)

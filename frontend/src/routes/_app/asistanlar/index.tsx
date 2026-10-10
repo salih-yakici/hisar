@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { AssistantsList } from "@/features/assistants/components/assistants-list"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
+import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
@@ -41,6 +42,7 @@ function AssistantsPage() {
       {canManage && (
         <div className="grid gap-4 xl:grid-cols-2">
           <AgentInstructionsSettings />
+          <PublishRulesSettings />
           <GeneralAssistantSettings />
         </div>
       )}

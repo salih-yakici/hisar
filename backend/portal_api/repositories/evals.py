@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus, Verdict
+from portal_api.domain.publish import LastEval
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
                   created_at, started_at, finished_at"""
@@ -56,18 +57,19 @@ class PgEvalRepository:
 
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None) -> UUID:
+                         draft: dict | None, fingerprint: str | None = None) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
                       "user_id": str(actor.user_id) if actor.user_id else None}
         snapshot = [{"id": str(c.id) if c.id else None, "question": c.question, "expected": c.expected,
                      "must_include": list(c.must_include), "source": c.source, "refuse": c.refuse, "tag": c.tag}
                     for c in cases]
         row = await self._s.execute(text("""
-            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft)
-            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb)) RETURNING id"""),
+            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint)
+            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f)
+            RETURNING id"""),
             {"t": self._t, "a": assistant_id, "actor": json.dumps(actor_json), "n": len(cases),
              "cases": json.dumps(snapshot, ensure_ascii=False),
-             "draft": json.dumps(draft) if draft is not None else None})
+             "draft": json.dumps(draft) if draft is not None else None, "f": fingerprint})
         return row.scalar_one()
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
@@ -154,3 +156,13 @@ class PgEvalRepository:
                    partial = partial + CASE WHEN NOT :ok AND :v = 'partial' THEN 1 ELSE 0 END,
                    failed = failed + CASE WHEN NOT :ok AND :v <> 'partial' THEN 1 ELSE 0 END
              WHERE tenant_id = :t AND id = :r"""), {"t": self._t, "r": run_id, "ok": r.passed, "v": r.verdict.value})
+
+    async def latest_done(self, assistant_id: UUID) -> LastEval | None:
+        """Son biten değerlendirme: skor (geçen / toplam) ve hangi taslakla koştuğu (yayın kuralları, ADR-043)."""
+        row = (await self._s.execute(text("""
+            SELECT total, passed, fingerprint, finished_at FROM eval_runs
+             WHERE tenant_id = :t AND assistant_id = :a AND status = 'done'
+             ORDER BY finished_at DESC NULLS LAST LIMIT 1"""), {"t": self._t, "a": assistant_id})).first()
+        if row is None:
+            return None
+        return LastEval(round(100 * row.passed / row.total) if row.total else 0, row.fingerprint, row.finished_at)

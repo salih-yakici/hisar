@@ -123,5 +123,8 @@
   "Onay bekleyen işlem bulunamadı.": "No action awaiting approval was found.",
   "İşlemin onay süresi doldu; asistandan yeniden iste.": "The approval window for this action expired; ask the agent again.",
   "Bu işlem için zaten karar verildi.": "A decision has already been made for this action.",
-  "Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle.": "The connected system rejected the credentials. Update “Credentials” on the connection."
+  "Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle.": "The connected system rejected the credentials. Update “Credentials” on the connection.",
+  "Bu asistan henüz yayınlanmadı. Dene ve yayınla adımından yayınla.": "This agent is not published yet. Publish it from the Try and publish step.",
+  "Taslak kurumun yayın kuralını geçmedi. Değerlendirmeyi bu taslakla koşup tekrar dene.": "The draft did not pass your organization's publish rules. Run an evaluation on this draft and try again.",
+  "Taslak yayındaki sürümle aynı. Önce bir değişiklik yap ve kaydet.": "The draft matches the published version. Make a change and save it first."
 }

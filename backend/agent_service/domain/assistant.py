@@ -32,10 +32,12 @@ class AssistantDefinition:
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
-                        skills: dict[str, Skill] | None = None) -> AssistantDefinition:
+                        skills: dict[str, Skill] | None = None,
+                        skills_snapshot: dict[str, str] | None = None) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""
-        return cls(slug=slug, name=name, model=d.model, system_prompt=compose_system_prompt(d, skills or {}),
+        return cls(slug=slug, name=name, model=d.model,
+                   system_prompt=compose_system_prompt(d, skills or {}, skills_snapshot),
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
                    prefetch_search="search_documents" in d.tools,
