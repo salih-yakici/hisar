@@ -205,3 +205,19 @@ async def test_credentials_are_trimmed_and_can_be_replaced(client, idp, world, m
     assert mcp_gw.servers[sid] == mcp_gw.servers[sid] | {"auth": "basic", "secret": "a@b.com:yeni-anahtar"}
     r = await client.put(f"/mcp/connections/{c['id']}/credentials", json={"secret": "yalniz-anahtar"}, headers=CSRF)
     assert r.status_code == 422                                                  # basic: e-posta şart
+
+
+async def test_connect_reports_rejected_credentials_and_unreachable_server(client, idp, world, mcp_gw, resolver):
+    """Bağlanırken sunucu denenir: kimlik reddedilirse bağlantı oluşmaz ve hata döner; ulaşılamazsa neden yazılır."""
+    await _setup(client, idp, world)
+    resolver.answers["mcp.atlassian.com"] = ["104.18.1.1"]
+    body = {"name": "Atlassian", "catalog_slug": "atlassian-cloud", "auth": "basic", "secret": "a@b.com:yanlis",
+            "context": "Site: firma.atlassian.net"}
+    mcp_gw.auth_failed = True
+    r = await client.post("/mcp/connections", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (502, "mcp_auth_failed")
+    assert (await client.get("/mcp/connections")).json() == [] and mcp_gw.servers == {}       # artık kalmadı
+
+    mcp_gw.auth_failed, mcp_gw.unreachable = False, True
+    c = await _connect(client, body)
+    assert c["status"] == "pending" and "ulaşılamadı" in c["review_note"]

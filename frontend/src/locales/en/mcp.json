@@ -69,5 +69,6 @@
   "Kimlik bilgisi güncellendi.": "Credentials updated.",
   "{{name}} kimlik bilgisi": "{{name}} credentials",
   "Yeni anahtar yalnızca model geçidinde şifreli saklanır; bağlantı, araçlar ve asistan ayarları korunur.": "The new key is stored encrypted only in the model gateway; the connection, tools and agent settings are kept.",
-  "Kimlik bilgisini kaydet": "Save credentials"
+  "Kimlik bilgisini kaydet": "Save credentials",
+  "Başvuru: {{date}} · {{note}}": "Requested: {{date}} · {{note}}"
 }

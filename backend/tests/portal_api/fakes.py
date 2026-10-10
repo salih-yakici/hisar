@@ -309,6 +309,11 @@ class _FakeMcp:
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
 
+    async def set_note(self, connection_id, note):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, review_note=note))
+
     async def set_context(self, connection_id, context):
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
@@ -349,6 +354,8 @@ class FakeMcpGateway:
     async def list_tools(self, server_name):
         if self.unreachable:
             raise AppError("mcp_unreachable", 502, "x")
+        if getattr(self, "auth_failed", False):
+            raise AppError("mcp_auth_failed", 502, "x")
         return list(self.tools)
 
     async def set_team_permissions(self, team_id, permissions):

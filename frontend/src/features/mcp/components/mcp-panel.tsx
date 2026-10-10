@@ -437,7 +437,9 @@ function Connections({ onAdd }: { onAdd: () => void }) {
                     : t("Henüz araç açılmadı")
                   : c.status === "rejected"
                     ? t("Gerekçe: {{note}}", { note: c.review_note ?? "—" })
-                    : t("Başvuru: {{date}}", { date: formatDate(c.created_at) })}
+                    : c.review_note
+                      ? t("Başvuru: {{date}} · {{note}}", { date: formatDate(c.created_at), note: c.review_note })
+                      : t("Başvuru: {{date}}", { date: formatDate(c.created_at) })}
               </span>
             </div>
             <div className="flex items-center gap-2">

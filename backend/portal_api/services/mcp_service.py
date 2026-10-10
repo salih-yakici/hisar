@@ -103,15 +103,28 @@ class McpService:
                 await self._gateway.delete_server(server_id)      # DB yazılamadıysa LiteLLM'de artık kalmasın
                 raise
         assert created is not None
-        if auto_approvable(card):
-            created = await self._auto_approve(actor, created)
-        return created
+        return await self._probe(actor, created, auto_approvable(card))
 
-    async def _auto_approve(self, actor: Principal, connection: McpConnection) -> McpConnection:
-        """Katalog + kurum içi: ulaşılabilirse hemen onaylı; ulaşılamazsa operatöre düşer (bekliyor kalır)."""
+    async def _probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:
+        """Bağlanırken sunucu hemen denenir (yalnızca araç listesi; kurum verisi gitmez):
+        - kimlik reddedildi → bağlantı oluşturulmaz, hata kullanıcıya döner (yanlış anahtar sessizce kalmasın)
+        - ulaşılamadı → bekliyor kalır, nedeni not olarak bağlantıda görünür
+        - ulaşıldı → katalogdaki kurum içi kartsa hemen onaylı (ADR-021 eki), değilse operatör onayı."""
         try:
             await self._gateway.list_tools(connection.server_name)
-        except AppError:
+        except AppError as exc:
+            if exc.code == "mcp_auth_failed":
+                async with self._scope(actor.tenant_id) as uow:
+                    await uow.mcp.delete(connection.id)
+                if connection.server_id:
+                    await self._gateway.delete_server(connection.server_id)
+                raise
+            async with self._scope(actor.tenant_id) as uow:
+                await uow.mcp.set_note(connection.id, "Bağlantı denemesi: sunucuya ulaşılamadı ya da araçları "
+                                                      "okunamadı. Adresi ve sunucunun erişimini kontrol et.")
+                noted = await uow.mcp.get(connection.id)
+            return noted or connection
+        if not auto:
             return connection
         async with self._scope(actor.tenant_id) as uow:
             await uow.mcp.set_status(connection.id, "approved", "otomatik: katalog, kurum içi")

@@ -59,6 +59,11 @@ class PgMcpRepository:
              WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "tools": list(tools), "w": list(write_tools)})
 
+    async def set_note(self, connection_id: UUID, note: str | None) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET review_note = :n, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "n": note})
+
     async def set_context(self, connection_id: UUID, context: str | None) -> None:
         await self._s.execute(text("""
             UPDATE mcp_connections SET context = :ctx, updated_at = now() WHERE tenant_id = :t AND id = :i"""),

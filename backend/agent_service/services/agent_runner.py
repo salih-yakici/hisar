@@ -594,7 +594,9 @@ def _mcp_guidance(mcp: dict[str, McpBinding]) -> str:
         return ""
     names = ", ".join(dict.fromkeys(b.connection for b in mcp.values()))
     text = (f"\n\nBağlı sistemler (canlı veri): {names}. Bu sistemlerdeki bilgiyle ilgili sorularda ilgili aracı "
-            "kullan ve cevabın hangi sistemden geldiğini belirt. Araç sonucunda olmayan bilgiyi uydurma.")
+            "HEMEN çağır; ne yapacağını, hangi sorguyu çalıştıracağını anlatma ya da kullanıcıya sorgu önerme — "
+            "aracı çalıştır ve sonucunu ver. Cevabın hangi sistemden geldiğini belirt. Araç sonucunda olmayan "
+            "bilgiyi uydurma.")
     contexts = dict.fromkeys((b.connection, b.context) for b in mcp.values() if b.context)
     if contexts:
         # Kurumun bağlantı bilgisi (site adresi, varsayılan proje…): araçların istediği site / bulut kimliği
