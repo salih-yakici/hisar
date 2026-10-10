@@ -189,3 +189,13 @@ async def test_passthrough_rejects_mcp_tool_type():
         await service.run(API, {"model": "bp-qwen", "messages": [{"role": "user", "content": "x"}],
                                 "tools": [{"type": "mcp", "server_url": "litellm_proxy", "require_approval": "never"}]})
     assert exc.value.code == "validation_error"
+
+
+async def test_write_channel_limit_is_explained_to_model():
+    """Gömülü pencere / API: yazma aracı yok; model değişikliğin nerede yapılabildiğini söyler, uydurmaz."""
+    model = ScriptedModel(answer("x"))
+    await runner(model).handle(API, ask("Kaydın adını değiştir"))
+    assert "yalnızca kurum portalının Sohbet ekranında" in model.calls[0][1]["messages"][0]["content"]
+    model = ScriptedModel(answer("x"))
+    await runner(model).handle(PORTAL, ask("Kaydın adını değiştir"))
+    assert "yalnızca kurum portalının Sohbet ekranında" not in model.calls[0][1]["messages"][0]["content"]

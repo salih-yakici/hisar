@@ -311,6 +311,12 @@ class AgentRunner:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools)
         system_prompt = assistant.system_prompt + _mcp_guidance(mcp)
+        if assistant.mcp_write and mcp and not allow_write:
+            # Onaylı yazma açık ama bu kanalda (API, gömülü pencere, değerlendirme) yazma aracı yok: model "yetkili
+            # birine başvurun" gibi uydurmasın, nerede yapılabildiğini söylesin (ADR-040)
+            system_prompt += ("\n\nBu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) "
+                              "yapılamaz. Kullanıcı değişiklik isterse bunun yalnızca kurum portalının Sohbet "
+                              "ekranında, kullanıcı onayıyla yapılabildiğini kısaca söyle.")
         if assistant.mcp and not mcp:
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             system_prompt += ("\n\nBağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda "

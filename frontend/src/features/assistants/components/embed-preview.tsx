@@ -75,6 +75,13 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
           "Önizleme gerçek asistanla çalışır: burada sorulan sorular model kullanır ve kurumunun harcamasına yazılır."
         )}
       </p>
+      {assistant.definition.mcp_write && (
+        <p role="note" className="rounded-md border px-3 py-2 text-[13px] text-muted-foreground">
+          {t(
+            "Gömülü pencerede bağlı sistemlerde değişiklik (onaylı yazma) kapalı; önizlemede yalnızca okuma çalışır. Kayıt açma ve güncellemeyi Sohbet ekranında dene."
+          )}
+        </p>
+      )}
       {/* Örnek müşteri sayfası: pencere sağ altta, gerçek yerleşimine benzer */}
       <div className="overflow-hidden rounded-xl border bg-muted/40 shadow-xs">
         <div className="flex items-center gap-2 border-b bg-card px-3 py-2" aria-hidden>
