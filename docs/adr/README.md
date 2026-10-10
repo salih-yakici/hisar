@@ -1494,7 +1494,7 @@ arayüzü kutudan. Hisar'a özgü olan her şey middleware: kiracı / kimlik (m�
 politikası (kanal + asistan + kurum kuralı), doküman atıf denetimi (yalnızca doküman aracı kullanıldıysa), araç
 sonucu sözleşmesi (`ok | bos | hata` + ipucu), olay akışı, koruma (ADR-019), koşu özeti (ADR-031). Talimat
 katmanlı (harness / kurum / asistan / ortam / skill dizini). Onayda çalıştırma durur ve kaldığı yerden sürer.
-Yeni bağımlılıklar: `deepagents`, `langchain`, `langchain-openai` (sabit sürüm). docs/07'deki "LangChain model
+Yeni bağımlılıklar: `deepagents`, `langchain` (sabit sürüm); `langchain-openai` H0'da gereksiz çıktı (model çağrısı kendi `ModelGateway` portumuzu saran `GatewayChatModel` ile), eklenmedi. docs/07'deki "LangChain model
 sarmalayıcısı kullanılmaz" kararı kalkar; model çağrısı LiteLLM'e (OpenAI uyumlu) müşterinin anahtarıyla.
 
 **Sonuç.** Geçiş aşamalı (docs/19 §9, H0–H7); H0 bugünkü davranışı Deep Agents üzerinde birebir korur.

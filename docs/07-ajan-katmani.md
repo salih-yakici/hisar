@@ -2,16 +2,21 @@
 
 ## Çalışma zamanı
 
-LangGraph üzerine ince bir sarmalayıcı. LangGraph hazır ajan vermez — durum grafiğini,
-araç şemalarını ve hata akışını biz yazarız.
+**Harness: LangChain Deep Agents (ADR-041, docs/19; H0 2026-10-10).** Döngü, araç yürütme çerçevesi ve durum
+Deep Agents'ın (`create_deep_agent` → LangChain `create_agent` → LangGraph). Hisar'a özgü olan:
 
-Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanıt
+- `services/gateway_model.py` — `GatewayChatModel`: LangChain sohbet modeli, var olan `ModelGateway` portunu
+  sarar (LiteLLM, müşterinin anahtarı, ADR-009). Gövde biçimi öncekiyle aynı; `langchain-openai` kullanılmaz.
+- `services/harness.py` — `HisarMiddleware`: araç **izin listesi** (çerçevenin dosya sistemi / alt ajan / todo
+  araçları açılana kadar modele gitmez; yeni sürüm araç eklese de sızmaz), tur sınırı, bağlam bütçesi kancası,
+  kullanım, araç yürütme Hisar politikasıyla (onaylı yazma, süre, hata türü, adım). Harness profili (`hisar`)
+  Deep Agents'ın İngilizce varsayılan talimatını ve özetlemeyi kapatır.
+- `services/agent_runner.py` — asistanı çözer, talimatı ve bağlamı hazırlar, ön arama / onay kararını uygular,
+  harness'i çalıştırır (akışta `stream_mode=["messages","values"]`), kaynak korumasını ve atıfları tamamlar.
 
-`max_tool_calls` ile sınırla. Model döngüye girerse maliyeti sen ödersin.
+Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanıt. `max_tool_calls` ile sınırlı.
 
-**1.5 uygulaması.** LangGraph yalnızca durum grafiği olarak kullanılır (`model` ve `tools`
-düğümleri, koşullu kenar); model çağrısı LangChain sarmalayıcısıyla değil, var olan
-`ModelGateway` (LiteLLM, müşteri anahtarı) ile OpenAI `tools` biçiminde yapılır. Tur sınırı
+**1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
 sınırlı; hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan

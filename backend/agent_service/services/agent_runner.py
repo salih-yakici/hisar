@@ -1,7 +1,8 @@
-"""Ajan döngüsü (docs/07): LangGraph durum grafiği — model ⇄ araçlar, tur sınırlı.
+"""Ajan çalıştırıcı (docs/07, docs/19): asistanı çözer, bağlamı hazırlar, harness'i (Deep Agents, ADR-041)
+çalıştırır, sonucu kaynak koruması ve atıf onarımıyla tamamlar.
 
-Model çağrısı ModelGateway ile, müşterinin anahtarıyla (ADR-009). LangGraph yalnızca akışı
-tutar; LangChain model sarmalayıcısı kullanılmaz.
+Model çağrısı ModelGateway portundan (GatewayChatModel), müşterinin anahtarıyla (ADR-009). Döngü ve araç
+yürütme çerçevesi Deep Agents'ın; Hisar kuralları HisarMiddleware'de ve buradaki kancalarda.
 """
 from __future__ import annotations
 
@@ -15,9 +16,8 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import TypedDict
 
-from langgraph.graph import END, StateGraph
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 
 from agent_service.domain.agent import (
     ActionDecision,
@@ -51,7 +51,6 @@ from agent_service.domain.context import (
     total_tokens,
 )
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
-from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import (
     AssistantStore,
     DocumentLibrary,
@@ -63,6 +62,8 @@ from agent_service.ports import (
     RunLog,
     TenantLimits,
 )
+from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
+from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core import metrics
 from hisar_core.assistants import DRAFT_SLUG, Definition
@@ -91,12 +92,6 @@ class ConcurrencyGate:
 
     def leave(self, tenant_id: uuid.UUID) -> None:
         self._active[tenant_id] = max(0, self._active[tenant_id] - 1)
-
-
-class _State(TypedDict):
-    messages: list[dict]
-    turns: int
-    answer: str | None
 
 
 class AgentRunner:
@@ -338,37 +333,25 @@ class AgentRunner:
             messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]
             log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})
 
-        async def call_model(state: _State, with_tools: bool) -> dict:
-            convo, compacted = compact_tool_results(state["messages"], room)
+        def prepare(history: list[BaseMessage]) -> list[BaseMessage]:
+            """Bağlam bütçesi (ADR-032): eski araç çıktıları gerekirse yer tutucuya; yine sığmazsa hata."""
+            convo, compacted = compact_tool_results([to_openai(m) for m in history], room)
             used = total_tokens(convo)
             if used > room:
                 raise AppError(*_CONTEXT_TOO_LONG)
             result.context_tokens = max(result.context_tokens, used + fixed)
             if compacted:
                 log.info("agent.tool_results_compacted", extra={"count": compacted})
-            body: dict = {"model": self._model_name(assistant.model), "temperature": assistant.temperature,
-                          "messages": [{"role": "system", "content": system_prompt}, *convo]}
-            if max_tokens:
-                body["max_tokens"] = max_tokens
-            # Kullanım analitiği (ADR-018): kiracıya özgü etiket — portal yalnızca kendi etiketlerini sorgular
-            body["metadata"] = {"tags": [f"t:{tenant}:assistant:{assistant.slug}"]}
-            if with_tools:
-                body["tools"] = toolbox.schemas()
-            if sink is None:
-                response = await self._models.complete(caller, body)
-                usage, message = response.get("usage") or {}, response["choices"][0]["message"]
-            else:
-                acc = ChunkAccumulator()
-                async for chunk in await self._models.stream_chat(caller, body):
-                    text = acc.feed(chunk)
-                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
-                    if text and grounded():
-                        await sink({"type": "delta", "text": text})
-                usage, message = acc.usage, acc.message()
-            for k, v in usage.items():
-                if k in result.usage and isinstance(v, int):
-                    result.usage[k] += v
-            return message
+                return to_langchain(convo)
+            return history
+
+        def on_response(message: AIMessage) -> None:
+            usage = message.usage_metadata or {}
+            for key, value in (("prompt_tokens", usage.get("input_tokens")),
+                               ("completion_tokens", usage.get("output_tokens")),
+                               ("total_tokens", usage.get("total_tokens"))):
+                if isinstance(value, int):
+                    result.usage[key] += value
 
         def grounded() -> bool:
             # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
@@ -377,50 +360,33 @@ class AgentRunner:
                 step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
                 for step in result.steps)
 
-        async def model_node(state: _State) -> dict:
-            message = await call_model(state, with_tools=state["turns"] < max_turns)
-            if message.get("tool_calls") and state["turns"] < max_turns:
-                return {"messages": [*state["messages"], _assistant_message(message)]}
-            return {"answer": message.get("content") or ""}
-
-        async def tools_node(state: _State) -> dict:
-            calls = state["messages"][-1].get("tool_calls") or []
-            replies = []
-            for call in calls:
-                name = call.get("function", {}).get("name", "")
-                args = _arguments(call.get("function", {}).get("arguments"))
-                step = toolbox.step_name(name)
-                error: str | None = None
-                message: str | None = None
-                binding = toolbox.binding(name)
-                if binding is not None and binding.write:
-                    output = await propose(binding, args)
-                    replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
-                    continue
-                try:
-                    output = await asyncio.wait_for(toolbox.run(name, args), timeout=timeout_s)
-                    ok = True
-                except ToolError as exc:
-                    output, ok = f"Araç başarısız: {exc}", False
-                    error = "tool_error" if step.startswith("mcp:") else "failed"
-                    message = _short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
-                except TimeoutError:
-                    output, ok, error = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "timeout"
-                except AppError as exc:                    # alt servis (rag, MCP geçidi) hatası: döngü sürer
-                    output, ok = f"Araç başarısız: {exc.message}", False
-                    error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
-                    message = _short(exc.message) if caller.is_portal_chat else None
-                result.steps.append(Step(step, _public_args(args), ok, error, message=message))
-                if sink is not None:
-                    await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args),
-                                **({"error": error} if error else {}), **({"message": message} if message else {})})
-                # Araç adı ve sonucu loglanır, içerik ve girdi loglanmaz (kural 4)
-                log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
-                replies.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
-            return {"messages": [*state["messages"], *replies], "turns": state["turns"] + 1}
-
-        def route(state: _State) -> str:
-            return "end" if state.get("answer") is not None else "tools"
+        async def run_tool(name: str, args: dict) -> str:
+            """Hisar aracı: onaylı yazma önerisi, süre sınırı, hata türü, adım kaydı (kural 4: içerik loglanmaz)."""
+            step = toolbox.step_name(name)
+            error: str | None = None
+            message: str | None = None
+            binding = toolbox.binding(name)
+            if binding is not None and binding.write:
+                return await propose(binding, args)
+            try:
+                output = await asyncio.wait_for(toolbox.run(name, args), timeout=timeout_s)
+                ok = True
+            except ToolError as exc:
+                output, ok = f"Araç başarısız: {exc}", False
+                error = "tool_error" if step.startswith("mcp:") else "failed"
+                message = _short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
+            except TimeoutError:
+                output, ok, error = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "timeout"
+            except AppError as exc:                    # alt servis (rag, MCP geçidi) hatası: döngü sürer
+                output, ok = f"Araç başarısız: {exc.message}", False
+                error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
+                message = _short(exc.message) if caller.is_portal_chat else None
+            result.steps.append(Step(step, _public_args(args), ok, error, message=message))
+            if sink is not None:
+                await sink({"type": "step", "tool": step, "ok": ok, "arguments": _public_args(args),
+                            **({"error": error} if error else {}), **({"message": message} if message else {})})
+            log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok})
+            return output
 
         async def propose(binding: McpBinding, args: dict) -> str:
             """Yazma aracı çalışmaz: onay bekleyen işlem yazılır, kullanıcıya kart gider (ADR-040)."""
@@ -449,16 +415,34 @@ class AgentRunner:
                 last = result.steps[-1]
                 await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
 
-        graph = StateGraph(_State)
-        graph.add_node("model", model_node)
-        graph.add_node("tools", tools_node)
-        graph.set_entry_point("model")
-        graph.add_conditional_edges("model", route, {"tools": "tools", "end": END})
-        graph.add_edge("tools", "model")
-        final = await graph.compile().ainvoke({"messages": messages, "turns": 0, "answer": None},
-                                              config={"recursion_limit": 2 * max_turns + 4})
+        # Harness (ADR-041): Deep Agents döngüsü + Hisar middleware'i
+        history = to_langchain(messages)
+        model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
+                                 temperature=assistant.temperature, max_tokens=max_tokens,
+                                 tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"])   # ADR-018 etiketi
+        schemas = toolbox.schemas()
+        agent = build_agent(model, [hisar_tool(x) for x in schemas], system_prompt, HisarMiddleware(
+            allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns, base_len=len(history),
+            prepare=prepare, run_tool=run_tool, on_response=on_response))
+        config = {"recursion_limit": 10 * (max_turns + 2)}
+        if sink is None:
+            final = await agent.ainvoke({"messages": history}, config=config)
+        else:
+            final = {}
+            async for mode, payload in agent.astream({"messages": history}, config=config,
+                                                     stream_mode=["messages", "values"]):
+                if mode == "values":
+                    final = payload
+                    continue
+                chunk = payload[0]
+                # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
+                if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
+                        and grounded():
+                    await sink({"type": "delta", "text": chunk.content})
+        last = (final.get("messages") or [None])[-1]
+        answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
         result.sources = toolbox.sources
-        result.answer = repair_citations(final["answer"] or "", result.sources)
+        result.answer = repair_citations(answer, result.sources)
         if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
                 step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
                 for step in result.steps):
@@ -567,20 +551,6 @@ class AgentRunner:
                 {"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": {
                     "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
                 {"role": "tool", "tool_call_id": call_id, "content": output}]
-
-
-def _assistant_message(message: dict) -> dict:
-    return {"role": "assistant", "content": message.get("content") or "", "tool_calls": message["tool_calls"]}
-
-
-def _arguments(raw: object) -> dict:
-    if isinstance(raw, dict):
-        return raw
-    try:
-        value = json.loads(raw) if isinstance(raw, str) else {}
-    except json.JSONDecodeError:
-        return {}
-    return value if isinstance(value, dict) else {}
 
 
 def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:

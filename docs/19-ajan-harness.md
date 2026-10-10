@@ -175,7 +175,7 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 
 | # | Aşama | İçerik |
 |---|---|---|
-| H0 | Temel | Bağımlılıklar (onaylı), Deep Agents üzerinde bugünkü davranışla eşdeğer çekirdek (doküman + MCP), bütün testler geçer |
+| H0 | Temel **(yapıldı 2026-10-10)** | Deep Agents üzerinde eşdeğer çekirdek: `GatewayChatModel` (kendi portumuz; `langchain-openai` gereksiz çıktı, eklenmedi), `HisarMiddleware` (izin listesi, tur sınırı, bütçe, araç politikası); 120 ajan testi değişmeden + canlı ve e2e geçti |
 | H1 | Talimat + araç sözleşmesi | Katmanlı talimat, sonuç sözleşmesi, ipuçları, adım şeffaflığı |
 | H2 | İzin katmanı + checkpointer | Politika profili, interrupt / devam, kuru çalıştırma, kanallar |
 | H3 | Yaşam döngüsü | Taslak / sürüm / yayın / geri alma, kanallar yalnızca yayın, yayın kapısı |

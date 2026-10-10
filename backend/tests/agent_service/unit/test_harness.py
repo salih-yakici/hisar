@@ -1,0 +1,108 @@
+"""Harness (ADR-041): Deep Agents üzerinde GatewayChatModel + HisarMiddleware.
+
+Davranış eşdeğerliği test_agent_runner.py'de (değiştirilmeden geçer); burada çerçeveye özgü güvenceler:
+çerçevenin araçları modele sızmaz, gövde biçimi aynı, akış birleşimi, ileti dönüşümleri.
+"""
+import json
+import uuid
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+from agent_service.domain.caller import CallerKey
+from agent_service.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
+from agent_service.services.harness import _FRAMEWORK_TOOLS, HisarMiddleware, build_agent, hisar_tool
+
+CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
+SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "Hesap",
+                                           "parameters": {"type": "object",
+                                                          "properties": {"expression": {"type": "string"}},
+                                                          "required": ["expression"]}}}
+
+
+class Gateway:
+    def __init__(self, *messages):
+        self.script, self.bodies = list(messages), []
+
+    async def complete(self, caller, body):
+        self.bodies.append((caller.key, body))
+        return {"choices": [{"message": self.script.pop(0)}],
+                "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}}
+
+    async def stream_chat(self, caller, body):
+        self.bodies.append((caller.key, body))
+        message = self.script.pop(0)
+
+        async def chunks():
+            for word in (message.get("content") or "").split(" "):
+                if word:
+                    yield {"choices": [{"index": 0, "delta": {"content": word + " "}}]}
+            for i, call in enumerate(message.get("tool_calls") or []):
+                yield {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": i, **call}]}}]}
+            yield {"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}}
+        return chunks()
+
+
+def _call(args):
+    return {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]}
+
+
+def _agent(gateway, ran, max_turns=8):
+    model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="bp-x", tags_metadata=["t:x"])
+
+    async def run_tool(name, args):
+        ran.append((name, args))
+        return "2"
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, base_len=1, prepare=lambda m: m,
+                                 run_tool=run_tool, on_response=lambda m: None)
+    return build_agent(model, [hisar_tool(SCHEMA)], "SİSTEM", middleware)
+
+
+async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
+    gw, ran = Gateway(_call({"expression": "1+1"}), {"role": "assistant", "content": "2"}), []
+    out = await _agent(gw, ran).ainvoke({"messages": [HumanMessage("1+1?")]})
+    key, body = gw.bodies[0]
+    assert key == "sk-acme"                                                      # ADR-009
+    assert [t["function"]["name"] for t in body["tools"]] == ["calculate"]       # dosya sistemi / task / todo yok
+    assert not _FRAMEWORK_TOOLS & {t["function"]["name"] for t in body["tools"]}
+    assert body["tools"][0] == SCHEMA                                            # şema aynen
+    assert body["messages"][0] == {"role": "system", "content": "SİSTEM"}       # çerçevenin talimatı eklenmez
+    assert body["model"] == "bp-x" and body["metadata"] == {"tags": ["t:x"]}
+    assert ran == [("calculate", {"expression": "1+1"})]                         # yürütme Hisar'da
+    assert [m["role"] for m in gw.bodies[1][1]["messages"]] == ["system", "user", "assistant", "tool"]
+    assert out["messages"][-1].content == "2"
+
+
+async def test_turn_limit_forces_answer_without_tools():
+    endless = [_call({"expression": str(i)}) for i in range(5)]
+    gw, ran = Gateway(*endless), []
+    out = await _agent(gw, ran, max_turns=2).ainvoke({"messages": [HumanMessage("x")]})
+    assert len(ran) == 2 and "tools" not in gw.bodies[2][1]                     # 3. çağrı araçsız
+    assert not out["messages"][-1].tool_calls
+
+
+async def test_stream_assembles_text_tool_calls_and_usage():
+    gw = Gateway({"role": "assistant", "content": "Merhaba dünya",
+                  "tool_calls": [{"id": "c9", "type": "function",
+                                  "function": {"name": "calculate", "arguments": '{"expression": "2"}'}}]})
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="bp-x")
+    merged = None
+    async for chunk in model.astream([HumanMessage("x")]):
+        merged = chunk if merged is None else merged + chunk
+    assert merged.content == "Merhaba dünya "
+    assert merged.tool_calls == [{"name": "calculate", "args": {"expression": "2"}, "id": "c9", "type": "tool_call"}]
+    assert merged.usage_metadata["total_tokens"] == 7
+
+
+def test_message_conversions_round_trip():
+    convo = [{"role": "user", "content": "soru"},
+             {"role": "assistant", "content": "", "tool_calls": [
+                 {"id": "a", "type": "function", "function": {"name": "f", "arguments": '{"q": "ş"}'}}]},
+             {"role": "tool", "tool_call_id": "a", "content": "sonuç"}]
+    lc = to_langchain(convo)
+    assert [type(m) for m in lc] == [HumanMessage, AIMessage, ToolMessage]
+    assert [to_openai(m) for m in lc] == [convo[0], {**convo[1], "tool_calls": [
+        {"id": "a", "type": "function", "function": {"name": "f", "arguments": '{"q": "ş"}'}}]}, convo[2]]
+    assert to_openai(SystemMessage("s")) == {"role": "system", "content": "s"}
+    assert from_openai({"content": None, "tool_calls": [{"function": {"name": "f", "arguments": "bozuk{"}}]}
+                       ).tool_calls[0]["args"] == {}                             # bozuk argüman düşmez

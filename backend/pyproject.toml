@@ -25,6 +25,9 @@ dependencies = [
     "langgraph>=1.2.12",
     "simpleeval>=1.0.8",
     "pyyaml>=6.0.3",
+    "deepagents==0.7.23",          # ajan harness (ADR-041); sürüm sabit, yükseltme testlerle
+    "langchain==1.4.4",
+    # LiteLLM (OpenAI uyumlu), müşterinin anahtarıyla (ADR-009)
 ]
 
 [dependency-groups]
