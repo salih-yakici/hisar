@@ -340,6 +340,9 @@ class FakeMcpGateway:
         self.servers[sid] = {"name": server_name, "url": url, "auth": auth, "secret": secret}
         return sid
 
+    async def update_credentials(self, server_id, server_name, url, auth, secret, description):
+        self.servers[server_id] |= {"auth": auth, "secret": secret}
+
     async def delete_server(self, server_id):
         self.servers.pop(server_id, None)
 

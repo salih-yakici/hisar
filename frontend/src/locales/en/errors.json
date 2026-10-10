@@ -122,5 +122,6 @@
   "Silme gibi geri alınamaz işlem yapan araçlar açılamaz.": "Tools that perform irreversible actions such as deletion can't be enabled.",
   "Onay bekleyen işlem bulunamadı.": "No action awaiting approval was found.",
   "İşlemin onay süresi doldu; asistandan yeniden iste.": "The approval window for this action expired; ask the agent again.",
-  "Bu işlem için zaten karar verildi.": "A decision has already been made for this action."
+  "Bu işlem için zaten karar verildi.": "A decision has already been made for this action.",
+  "Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle.": "The connected system rejected the credentials. Update “Credentials” on the connection."
 }

@@ -8,6 +8,7 @@ from portal_api.api.schemas import (
     McpConnectIn,
     McpConnectionOut,
     McpContextIn,
+    McpCredentialsIn,
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
@@ -70,6 +71,13 @@ async def set_tools(connection_id: UUID, body: McpToolsIn, principal: Principal 
 async def set_context(connection_id: UUID, body: McpContextIn, principal: Principal = Depends(current_principal),
                       svc: McpService = Depends(get_mcp_service)):
     return _out(await svc.set_context(principal, connection_id, body.context))
+
+
+@router.put("/connections/{connection_id}/credentials", response_model=McpConnectionOut)
+async def update_credentials(connection_id: UUID, body: McpCredentialsIn,
+                             principal: Principal = Depends(current_principal),
+                             svc: McpService = Depends(get_mcp_service)):
+    return _out(await svc.update_credentials(principal, connection_id, body.auth, body.secret))
 
 
 @router.delete("/connections/{connection_id}", status_code=204)

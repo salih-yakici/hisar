@@ -188,3 +188,20 @@ async def test_connection_context_set_on_connect_and_editable(client, idp, world
     assert r.status_code == 200 and r.json()["context"] == "Site: firma.atlassian.net"
     r = await client.patch(f"/mcp/connections/{c['id']}", json={"context": ""}, headers=CSRF)
     assert r.status_code == 422                                                           # zorunlu kartta silinemez
+
+
+async def test_credentials_are_trimmed_and_can_be_replaced(client, idp, world, mcp_gw, resolver):
+    """Yapıştırılan anahtardaki boşluk kırpılır; kimlik bilgisi bağlantı silinmeden yenilenir (yanıtta dönmez)."""
+    await _setup(client, idp, world)
+    resolver.answers["mcp.atlassian.com"] = ["104.18.1.1"]
+    body = {"name": "Atlassian", "catalog_slug": "atlassian-cloud", "auth": "basic",
+            "secret": " a@b.com : eski-anahtar \n", "context": "Site: firma.atlassian.net"}
+    c = await _connect(client, body)
+    (sid,) = mcp_gw.servers
+    assert mcp_gw.servers[sid]["secret"] == "a@b.com:eski-anahtar"
+    r = await client.put(f"/mcp/connections/{c['id']}/credentials", json={"secret": "a@b.com:yeni-anahtar "},
+                         headers=CSRF)
+    assert r.status_code == 200 and "anahtar" not in r.text
+    assert mcp_gw.servers[sid] == mcp_gw.servers[sid] | {"auth": "basic", "secret": "a@b.com:yeni-anahtar"}
+    r = await client.put(f"/mcp/connections/{c['id']}/credentials", json={"secret": "yalniz-anahtar"}, headers=CSRF)
+    assert r.status_code == 422                                                  # basic: e-posta şart

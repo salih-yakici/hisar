@@ -63,5 +63,11 @@
   "~{{tokens}} token": "~{{tokens}} tokens",
   "Bağlam (isteğe bağlı)": "Context (optional)",
   "Bu bağlantıyı kullanan her asistana verilir (ör. site adresi, varsayılan proje). Asistan talimatına ayrıca yazman gerekmez.": "Given to every agent that uses this connection (e.g. site address, default project). No need to repeat it in the agent's instructions.",
-  "Bağlam: {{context}}": "Context: {{context}}"
+  "Bağlam: {{context}}": "Context: {{context}}",
+  "{{name}} kimlik bilgisini güncelle": "Update {{name}} credentials",
+  "Kimlik bilgisi": "Credentials",
+  "Kimlik bilgisi güncellendi.": "Credentials updated.",
+  "{{name}} kimlik bilgisi": "{{name}} credentials",
+  "Yeni anahtar yalnızca model geçidinde şifreli saklanır; bağlantı, araçlar ve asistan ayarları korunur.": "The new key is stored encrypted only in the model gateway; the connection, tools and agent settings are kept.",
+  "Kimlik bilgisini kaydet": "Save credentials"
 }

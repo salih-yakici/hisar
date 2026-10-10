@@ -16,6 +16,8 @@ from portal_api.domain.mcp import McpTool
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
 _UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
+_AUTH_FAILED = ("mcp_auth_failed", 502,
+                "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
 _AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
 
@@ -43,6 +45,18 @@ class LiteLLMMcp:
             raise AppError(*_UNAVAILABLE)
         return str(r.json()["server_id"])
 
+    async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
+                                 description: str) -> None:
+        """Kimlik bilgisini değiştir (bağlantı silinmeden). Sunucu yine hiçbir anahtara açık değil."""
+        body: dict = {"server_id": server_id, "server_name": server_name, "alias": server_name,
+                      "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
+                      "allow_all_keys": False, "timeout": 30}
+        if auth != "none":
+            body["credentials"] = {"auth_value": secret or ""}
+        r = await self._call("PUT", "/v1/mcp/server", json=body)
+        if r.status_code not in (200, 201, 202):                    # LiteLLM güncellemede 202 döner (ölçüldü)
+            raise AppError(*_UNAVAILABLE)
+
     async def delete_server(self, server_id: str) -> None:
         r = await self._call("DELETE", f"/v1/mcp/server/{server_id}")
         if r.status_code not in (200, 202, 204, 404):
@@ -64,8 +78,15 @@ class LiteLLMMcp:
         if r.status_code != 200:
             raise AppError(*_UNREACHABLE)
         prefix = f"{server_name}-"
+        result = rpc_result(r)
+        # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
+        outcome = ((result.get("_meta") or {}).get("litellm.ai/server_outcomes") or {}).get(server_name) or {}
+        if outcome.get("status") == "auth_required" or outcome.get("http_status") in (401, 403):
+            raise AppError(*_AUTH_FAILED)
+        if outcome.get("status") not in (None, "ok", "success") and not result.get("tools"):
+            raise AppError(*_UNREACHABLE)
         tools = []
-        for t in rpc_result(r).get("tools") or []:
+        for t in result.get("tools") or []:
             name = str(t.get("name") or "")
             annotations = t.get("annotations") or {}
             tools.append(McpTool(name=name.removeprefix(prefix), title=annotations.get("title") or t.get("title"),

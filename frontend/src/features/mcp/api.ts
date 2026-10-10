@@ -34,4 +34,14 @@ export const saveTools = ({ id, tools, write_tools }: { id: string; tools: strin
 export const saveContext = ({ id, context }: { id: string; context: string | null }) =>
   api.patch<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}`, { context })
 
+export const saveCredentials = ({
+  id,
+  auth,
+  secret,
+}: {
+  id: string
+  auth?: "none" | "bearer" | "api_key" | "basic"
+  secret: string | null
+}) => api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/credentials`, { auth, secret })
+
 export const deleteConnection = (id: string) => api.delete<void>(`/mcp/connections/${encodeURIComponent(id)}`)

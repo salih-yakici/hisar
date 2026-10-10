@@ -64,13 +64,14 @@ class McpService:
                 raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
             url, auth = card.url or url, card.auth
         context = clean_context(context)
+        secret = _clean_secret(auth, secret)
         if card is not None and card.context_required and not context:
             raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
         if auth not in ("none", "bearer", "api_key", "basic"):
             raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
         if auth != "none" and not (secret or "").strip():
             raise AppError("validation_error", 422, "Belirteç gerekli")
-        if auth == "basic" and not re.fullmatch(r"[^:\s]+:\S+", (secret or "").strip()):
+        if auth == "basic" and not re.fullmatch(r"[^:\s]+:\S+", secret or ""):
             raise AppError("validation_error", 422, "Kullanıcı adı (e-posta) ve API anahtarı gerekli")
         clean = clean_url(url or "", self._dev_hosts)
         host = urlsplit(clean).hostname or ""
@@ -164,6 +165,31 @@ class McpService:
         assert updated is not None
         return updated
 
+    async def update_credentials(self, actor: Principal, connection_id: UUID, auth: str | None,
+                                 secret: str | None) -> McpConnection:
+        """Kimlik bilgisini yenile (anahtar süresi doldu, yanlış girildi). Katalog kartında kimlik türü karttan;
+        özel bağlantıda istekten. Belirteç yalnızca LiteLLM'e gider; yanıtta ve denetim kaydında yok."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            connection = _found(await uow.mcp.get(connection_id))
+        card = self._catalog.get(connection.catalog_slug or "")
+        kind = card.auth if card is not None else (auth or "bearer")
+        if kind not in ("none", "bearer", "api_key", "basic"):
+            raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
+        secret = _clean_secret(kind, secret)
+        if kind != "none" and not secret:
+            raise AppError("validation_error", 422, "Belirteç gerekli")
+        if kind == "basic" and not re.fullmatch(r"[^:\s]+:\S+", secret or ""):
+            raise AppError("validation_error", 422, "Kullanıcı adı (e-posta) ve API anahtarı gerekli")
+        if not connection.server_id:
+            raise AppError("mcp_not_approved", 409, "Bağlantı reddedilmiş; yeniden bağla")
+        await self._gateway.update_credentials(connection.server_id, connection.server_name, connection.url, kind,
+                                               secret, f"{connection.name} ({connection.hosting})")
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.audit.append("mcp.credentials_updated", resource=str(connection_id), actor_type="user",
+                                   detail={"by": actor.subject})
+        return connection
+
     async def delete(self, actor: Principal, connection_id: UUID) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
@@ -204,3 +230,14 @@ def _found(connection: McpConnection | None) -> McpConnection:
     if connection is None:
         raise AppError("not_found", 404, "Bağlantı bulunamadı")
     return connection
+
+
+def _clean_secret(auth: str, secret: str | None) -> str | None:
+    """Yapıştırırken gelen boşluk ve satır sonu atılır (Atlassian anahtarında 401 sebebiydi); basic'te iki parça
+    ayrı ayrı kırpılır."""
+    if secret is None:
+        return None
+    if auth == "basic" and ":" in secret:
+        user, _, key = secret.partition(":")
+        return f"{user.strip()}:{key.strip()}"
+    return secret.strip()

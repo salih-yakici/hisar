@@ -485,6 +485,8 @@ POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|ba
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
        write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
+PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini yenile (auth yalnızca özel bağlantıda;
+       kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
 DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra LiteLLM sunucusu)
 ```
@@ -626,6 +628,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_connection_exists` | 409 | Kurumda aynı kısa adlı bağlantı var |
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
 | `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (kural 5) |
+| `mcp_auth_failed` | 502 | Bağlı sistem kimlik bilgisini reddetti (401/403); kimlik bilgisini güncelle |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
 | `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |

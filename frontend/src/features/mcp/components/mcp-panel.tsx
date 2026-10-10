@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import {
   CloudIcon,
+  KeyRoundIcon,
   LockIcon,
   PencilLineIcon,
   PlugIcon,
@@ -43,6 +44,7 @@ import {
   useMcpConnections,
   useMcpTools,
   useSaveContext,
+  useSaveCredentials,
   useSaveTools,
 } from "../hooks/use-mcp"
 import type { McpCard, McpConnection } from "../types"
@@ -245,7 +247,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
         auth,
-        secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret}` : secret,
+        secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
         context: context.trim() || null,
       })
     } catch {
@@ -392,6 +394,7 @@ function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () 
 function Connections({ onAdd }: { onAdd: () => void }) {
   const connections = useMcpConnections()
   const [toolsFor, setToolsFor] = useState<McpConnection | null>(null)
+  const [credentialsFor, setCredentialsFor] = useState<McpConnection | null>(null)
   const { t } = useTranslation()
   if (connections.isPending) return <LoadingSkeleton rows={3} />
   if (connections.isError) return <ErrorState error={connections.error} onRetry={() => connections.refetch()} />
@@ -448,11 +451,32 @@ function Connections({ onAdd }: { onAdd: () => void }) {
                   <WrenchIcon aria-hidden /> {t("Araçlar")}
                 </Button>
               )}
+              {c.status !== "rejected" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setCredentialsFor(c)}
+                  aria-label={t("{{name}} kimlik bilgisini güncelle", { name: c.name })}
+                >
+                  <KeyRoundIcon aria-hidden /> {t("Kimlik bilgisi")}
+                </Button>
+              )}
               <DeleteButton connection={c} />
             </div>
           </li>
         ))}
       </ul>
+      <Dialog open={credentialsFor !== null} onOpenChange={(open) => !open && setCredentialsFor(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto">
+          {credentialsFor && (
+            <CredentialsForm
+              key={credentialsFor.id}
+              connection={credentialsFor}
+              onDone={() => setCredentialsFor(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={toolsFor !== null} onOpenChange={(open) => !open && setToolsFor(null)}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
           {toolsFor && <ToolsForm key={toolsFor.id} connection={toolsFor} onDone={() => setToolsFor(null)} />}
@@ -576,6 +600,106 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
         {save.isPending ? t("Kaydediliyor…") : t("Araçları kaydet")}
       </Button>
     </div>
+  )
+}
+
+/** Kimlik bilgisini yenile (anahtar yanlış girildi ya da süresi doldu): bağlantı ve ayarları korunur. */
+function CredentialsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
+  const { t } = useTranslation()
+  const catalog = useMcpCatalog()
+  const card = catalog.data?.find((c) => c.slug === connection.catalog_slug) ?? null
+  const [auth, setAuth] = useState<"none" | "bearer" | "api_key" | "basic">("bearer")
+  const kind = card && card.auth !== "oauth" ? card.auth : auth
+  const [user, setUser] = useState("")
+  const [secret, setSecret] = useState("")
+  const save = useSaveCredentials()
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    try {
+      await save.mutateAsync({
+        id: connection.id,
+        auth: card ? undefined : auth,
+        secret: kind === "none" ? null : kind === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
+      })
+    } catch {
+      return
+    }
+    toast.success(t("Kimlik bilgisi güncellendi."))
+    onDone()
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{t("{{name}} kimlik bilgisi", { name: connection.name })}</DialogTitle>
+        <DialogDescription>
+          {t("Yeni anahtar yalnızca model geçidinde şifreli saklanır; bağlantı, araçlar ve asistan ayarları korunur.")}
+        </DialogDescription>
+      </DialogHeader>
+      {!card && (
+        <FormField id="mcp-k-tur" label={t("Kimlik doğrulama")}>
+          {(aria) => (
+            <NativeSelect
+              id="mcp-k-tur"
+              {...aria}
+              value={auth}
+              onChange={(e) => setAuth(e.target.value as typeof auth)}
+            >
+              <NativeSelectOption value="bearer">{t("Bearer belirteci")}</NativeSelectOption>
+              <NativeSelectOption value="api_key">{t("API anahtarı (X-API-Key)")}</NativeSelectOption>
+              <NativeSelectOption value="none">{t("Yok")}</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </FormField>
+      )}
+      {kind === "basic" && (
+        <FormField id="mcp-k-kullanici" label={t("E-posta (kullanıcı adı)")}>
+          {(aria) => (
+            <Input
+              id="mcp-k-kullanici"
+              {...aria}
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={user}
+              maxLength={200}
+              onChange={(e) => setUser(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
+      {kind !== "none" && (
+        <FormField
+          id="mcp-k-belirtec"
+          label={kind === "api_key" || kind === "basic" ? t("API anahtarı") : t("Belirteç")}
+        >
+          {(aria) => (
+            <Input
+              id="mcp-k-belirtec"
+              {...aria}
+              type="password"
+              autoComplete="off"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(save.error)}
+        </p>
+      )}
+      <Button
+        type="submit"
+        disabled={
+          save.isPending || (kind !== "none" && !secret.trim()) || (kind === "basic" && !/^[^:\s]+$/.test(user.trim()))
+        }
+      >
+        {save.isPending ? t("Kaydediliyor…") : t("Kimlik bilgisini kaydet")}
+      </Button>
+    </form>
   )
 }
 

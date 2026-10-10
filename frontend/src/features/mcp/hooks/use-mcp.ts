@@ -7,6 +7,7 @@ import {
   deleteConnection,
   mcpKeys,
   saveContext,
+  saveCredentials,
   saveTools,
   toolsQueryOptions,
 } from "../api"
@@ -26,4 +27,12 @@ function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
 export const useConnect = () => useInvalidating(connect)
 export const useSaveTools = () => useInvalidating(saveTools)
 export const useSaveContext = () => useInvalidating(saveContext)
+export function useSaveCredentials() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveCredentials,
+    // araç listesi yeni kimlikle yeniden okunur
+    onSettled: (_d, _e, vars) => queryClient.invalidateQueries({ queryKey: mcpKeys.tools(vars.id) }),
+  })
+}
 export const useDeleteConnection = () => useInvalidating(deleteConnection)

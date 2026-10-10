@@ -65,3 +65,32 @@ async def test_team_permissions_overwrite_full_list():
     await _gw(handler).set_team_permissions("team-1", {"srv-1": ["oku"]})
     assert seen["body"] == {"team_id": "team-1", "object_permission": {
         "mcp_servers": ["srv-1"], "mcp_tool_permissions": {"srv-1": ["oku"]}}}
+
+
+async def test_auth_rejected_by_server_is_explicit_not_empty_list():
+    """LiteLLM sunucunun 401'ini boş araç listesi + _meta ile bildirir (ölçüldü): "araç yok" değil, kimlik hatası."""
+    def handler(r):
+        body = json.loads(r.content)
+        if body.get("method") == "tools/list":
+            meta = {"litellm.ai/server_outcomes": {"hx_ik": {"status": "auth_required", "http_status": 401}}}
+            return httpx.Response(200, text="event: message\ndata: " + json.dumps(
+                {"jsonrpc": "2.0", "id": 2, "result": {"_meta": meta, "tools": []}}) + "\n\n")
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}})
+
+    with pytest.raises(AppError) as e:
+        await _gw(handler).list_tools("hx_ik")
+    assert e.value.code == "mcp_auth_failed"
+
+
+async def test_update_credentials_keeps_server_inert():
+    seen = {}
+
+    def handler(r):
+        seen.update(method=r.method, path=r.url.path, body=json.loads(r.content))
+        return httpx.Response(200, json={"server_id": "srv-9"})
+
+    await _gw(handler).update_credentials("srv-9", "hx_ik", "https://mcp.firma.com/", "basic", "a@b.com:k", "İK")
+    assert (seen["method"], seen["path"]) == ("PUT", "/v1/mcp/server")
+    assert seen["body"]["server_id"] == "srv-9" and seen["body"]["allow_all_keys"] is False
+    assert seen["body"]["auth_type"] == "basic" and seen["body"]["credentials"] == {"auth_value": "a@b.com:k"}
+    assert seen["body"]["transport"] == "http"

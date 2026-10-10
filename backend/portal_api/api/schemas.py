@@ -666,6 +666,11 @@ class McpToolsOut(BaseModel):
     tools: list[McpToolOut]
 
 
+class McpCredentialsIn(BaseModel):
+    auth: Literal["none", "bearer", "api_key", "basic"] | None = None   # yalnızca özel bağlantıda; kartta karttan
+    secret: str | None = Field(default=None, max_length=4000)          # basic: "kullanıcı:anahtar"
+
+
 class McpContextIn(BaseModel):
     context: str | None = Field(default=None, max_length=1000)
 

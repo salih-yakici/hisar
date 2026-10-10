@@ -1040,6 +1040,23 @@ export interface paths {
         patch: operations["set_context_mcp_connections__connection_id__patch"];
         trace?: never;
     };
+    "/mcp/connections/{connection_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Credentials */
+        put: operations["update_credentials_mcp_connections__connection_id__credentials_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/connections/{connection_id}/tools": {
         parameters: {
             query?: never;
@@ -2697,6 +2714,13 @@ export interface components {
         McpContextIn: {
             /** Context */
             context?: string | null;
+        };
+        /** McpCredentialsIn */
+        McpCredentialsIn: {
+            /** Auth */
+            auth?: ("none" | "bearer" | "api_key" | "basic") | null;
+            /** Secret */
+            secret?: string | null;
         };
         /** McpToolOut */
         McpToolOut: {
@@ -5427,6 +5451,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["McpContextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_credentials_mcp_connections__connection_id__credentials_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpCredentialsIn"];
             };
         };
         responses: {

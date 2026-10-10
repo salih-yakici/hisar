@@ -111,6 +111,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mcp_connection_exists: k("Bu adla bir bağlantı zaten var. Başka bir ad seç."),
   mcp_connection_limit_reached: k("MCP bağlantı sınırına ulaştın. Kullanmadığın bir bağlantıyı sil."),
   mcp_write_tool_blocked: k("Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç."),
+  mcp_auth_failed: k("Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle."),
   mcp_destructive_tool_blocked: k("Silme gibi geri alınamaz işlem yapan araçlar açılamaz."),
   mcp_action_not_found: k("Onay bekleyen işlem bulunamadı."),
   mcp_action_expired: k("İşlemin onay süresi doldu; asistandan yeniden iste."),

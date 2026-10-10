@@ -1477,3 +1477,7 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
   (`message`, ≤ 300) ve sohbette "Sistemin hatası: …". Gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya
   gitmez, ADR-031); loglanmaz, koşu özetine yazılmaz. Model hata alınca tahmin yürütmez, hatayı söyler. Gömülü
   pencere bilmediği hata kodunda genel metin yerine sunucunun açıklamasını gösterir.
+- **Kimlik hatası görünür, kimlik yenilenir.** LiteLLM sunucunun 401'ini boş araç listesi + `_meta.server_outcomes`
+  ile bildiriyor (ölçüldü): arayüz "araç yok" diyordu. Artık `mcp_auth_failed`; onay ve araç listesi bu hatayla
+  durur. Kimlik bilgisi bağlantı silinmeden yenilenir (`PUT …/credentials` → LiteLLM `PUT /v1/mcp/server`, 202).
+  Yapıştırılan anahtar ve e-posta kırpılır.

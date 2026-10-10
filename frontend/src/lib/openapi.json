@@ -3570,6 +3570,41 @@
         "title": "McpContextIn",
         "type": "object"
       },
+      "McpCredentialsIn": {
+        "properties": {
+          "auth": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "bearer",
+                  "api_key",
+                  "basic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth"
+          },
+          "secret": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          }
+        },
+        "title": "McpCredentialsIn",
+        "type": "object"
+      },
       "McpToolOut": {
         "properties": {
           "description": {
@@ -8116,6 +8151,56 @@
           }
         },
         "summary": "Set Context"
+      }
+    },
+    "/mcp/connections/{connection_id}/credentials": {
+      "put": {
+        "operationId": "update_credentials_mcp_connections__connection_id__credentials_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpCredentialsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Credentials"
       }
     },
     "/mcp/connections/{connection_id}/tools": {
