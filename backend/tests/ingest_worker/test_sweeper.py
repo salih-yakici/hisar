@@ -28,6 +28,9 @@ class Jobs:
     async def purge_pending_attachments(self, older_than):
         return 0
 
+    async def purge_agent_checkpoints(self, older_than):
+        return 0
+
     async def fail(self, doc, code):
         self.failed.append((doc.id, code))
 

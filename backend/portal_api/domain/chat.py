@@ -39,6 +39,7 @@ class ChatStep:
     message: str | None = None        # bağlı sistemin hata metni (kısa; yalnızca kullanıcının kendi cevabında)
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
+    dry_run: bool = False             # kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme)
 
 
 @dataclass(frozen=True)

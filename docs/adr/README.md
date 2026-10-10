@@ -1535,3 +1535,30 @@ tanımlar (asgari değerlendirme skoru, zorunlu değerlendirme, dört göz, onay
 kural = tür + parametre.
 
 **Sonuç.** Göç: mevcut asistanlar ilk yayın sürümü (`v1`) olarak taşınır, davranış değişmez.
+
+## ADR-044 — İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam)
+
+**Sorun.** Onaylı yazma (ADR-040) "öneri + yeni tur" ile çalışıyordu: onaydan sonra yeni bir çalıştırma açılıp araç
+çağrısı ve sonucu konuşmaya yapay olarak ekleniyordu; model planına kaldığı yerden devam edemiyordu. Karar kuralları
+kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazmalı asistan üretimden önce denenemiyordu.
+
+**Karar.**
+1. **İzin katmanı** (`agent_service/domain/policy.py`): her araç çağrısına tek yerde karar — `allow` · `approve` ·
+   `dry_run` · `deny`. Okuma her kanalda allow; yazma: portal → approve (kimlikli kullanıcı + onay deposu şart),
+   önizleme ve değerlendirme → dry_run, API ve gömülü pencere → deny (H6'da asistan / kurum ayarıyla açılır),
+   asistanda onaylı yazma kapalıysa deny. Kurum kuralları için kanca noktası (`PolicyHook`, yalnızca daraltır).
+2. **Kesintili çalıştırma**: onay gereken araçta LangGraph `interrupt`; durum **kendi checkpointer'ımızda**
+   (`PgCheckpointSaver`, göç 0035 — `langgraph-checkpoint-postgres` psycopg ister ve RLS'siz tablo açar, kural 8).
+   Tablolar RLS + FORCE, hisar_ro kapalı (konuşma ve araç çıktısı). Karar gelince **aynı thread**
+   `Command(resume=…)` ile sürer; araç bir kez çalışır, model devam eder. Bekleyen işlem (thread, çağrı) ile tekil
+   (devamda düğüm baştan çalışır). Checkpointer yalnızca onaylı yazma aracı verilen çalıştırmada; kesintisiz biten
+   çalıştırmanın durumu hemen, bekleyeninki 24 saatte (ingest-worker süpürücüsü) silinir. Durum yoksa karar
+   `mcp_action_expired`.
+3. **Kuru çalıştırma**: önizleme (portal-api önizleme oturumunun gövdesine `hisar_channel=preview`; yalnızca gömme
+   anahtarında kabul, yetkiyi yalnızca daraltır) ve değerlendirmede yazma aracı modele verilir ama dış sisteme
+   gitmez; modele `[kuru çalıştırma]`, adımda `dry_run`, sohbette KURU rozeti, gömülü pencerede not. Önizleme
+   koşuları `channel = 'preview'` ile kaydedilir, sağlık ölçülerine girmez.
+
+**Sonuç.** ADR-040'ın "yeni tur" kararı bu ADR ile değişir; portal sözleşmesi (`action: {id, decision}`) aynı.
+Canlı ölçüm (yerel 14B, demo İK): öneri → onay → aynı çalıştırmada araç çalıştı, model sonucu anlattı; aynı karar
+tekrar 409.

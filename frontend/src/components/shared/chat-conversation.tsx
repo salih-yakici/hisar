@@ -515,6 +515,11 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
       <ol className="mt-1 flex flex-col gap-0.5 pl-4">
         {steps.map((s, i) => (
           <li key={i} className="list-decimal break-words">
+            {s.dry_run && (
+              <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
+                {t("KURU")}
+              </span>
+            )}
             {stepLabel(s)}
             {!s.ok && ` — ${failureLabel(s.error)}`}
             {!s.ok && s.message && `: “${s.message}”`}
@@ -628,9 +633,11 @@ function stepLabel(s: ChatStepRef): string {
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     default:
       return s.tool.startsWith("mcp:")
-        ? s.pending
-          ? translate("Onayını istedi: {{name}}", { name: s.tool.slice(4) })
-          : translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
+        ? s.dry_run
+          ? translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name: s.tool.slice(4) })
+          : s.pending
+            ? translate("Onayını istedi: {{name}}", { name: s.tool.slice(4) })
+            : translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
         : s.tool
   }
 }

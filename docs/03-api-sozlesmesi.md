@@ -508,6 +508,10 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
 - Sohbet adımı (`steps[]`, SSE `step`): `count` (araç sonucunda tanınan kayıt sayısı), `empty` (boş sonuç);
   bağlı sistem adımında `arguments` girdinin tamamı (portal ve API; gömülü pencerede boş).
 - agent-service yanıtında `metadata.context.harness`: çalışan platform kuralları sürümü.
+- Adımda `dry_run` (kuru çalıştırma: yazma dış sisteme gitmedi — önizleme, değerlendirme). Gömülü pencere `done`
+  olayında yalnızca önizlemede `dry_run: [araç]`. Önizleme oturumu agent-service'e `metadata.hisar_channel =
+  "preview"` gönderir (ADR-044).
+- Onay kararı (ADR-044): karar aynı çalıştırmayı sürdürür; durum yoksa `mcp_action_expired` 410.
 
 ### Onaylı yazma (ADR-040)
 

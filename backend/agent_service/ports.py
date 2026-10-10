@@ -124,13 +124,19 @@ class PendingAction:
     tool: str
     arguments: dict
     expires_at: datetime
+    thread_id: str | None = None          # sürdürülecek çalıştırma (ADR-044)
 
 
 class PendingActions(Protocol):
     """Onaylı yazma (ADR-040): öneri ve karar. Karar atomik — bir işlem en çok bir kez çalışır."""
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
-                      arguments: dict, ttl_s: int) -> PendingAction: ...
+                      arguments: dict, ttl_s: int, *, thread_id: str | None = None,
+                      tool_call_id: str | None = None) -> PendingAction: ...
+
+    async def find(self, tenant_id: UUID, thread_id: str, tool_call_id: str) -> PendingAction | None:
+        """Aynı çalıştırmanın aynı araç çağrısı için yazılmış işlem (devamda öneri ikinci kez yazılmaz)."""
+        ...
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
                      approve: bool) -> PendingAction:

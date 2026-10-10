@@ -50,10 +50,10 @@ def _call(args):
 def _agent(gateway, ran, max_turns=8):
     model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="bp-x", tags_metadata=["t:x"])
 
-    async def run_tool(name, args):
+    async def run_tool(name, args, call_id=""):
         ran.append((name, args))
         return "2"
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, base_len=1, prepare=lambda m: m,
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, prepare=lambda m: m,
                                  run_tool=run_tool, on_response=lambda m: None)
     return build_agent(model, [hisar_tool(SCHEMA)], "SİSTEM", middleware)
 

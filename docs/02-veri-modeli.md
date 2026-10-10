@@ -610,3 +610,16 @@ CREATE TABLE tenant_agent_settings (   -- RLS + FORCE
   changed_by text, changed_at timestamptz
 );
 ```
+
+## Kesintili çalıştırma (göç 0035, ADR-044)
+
+```sql
+CREATE TABLE agent_checkpoints (tenant_id, thread_id, checkpoint_ns, checkpoint_id, parent_id, type,
+  checkpoint bytea, metadata_type, metadata bytea, created_at);          -- PK (tenant, thread, ns, id)
+CREATE TABLE agent_checkpoint_blobs (tenant_id, thread_id, checkpoint_ns, channel, version, type, blob bytea);
+CREATE TABLE agent_checkpoint_writes (tenant_id, thread_id, checkpoint_ns, checkpoint_id, task_id, idx, channel,
+  type, value bytea, task_path);
+-- üçü de RLS + FORCE, hisar_ro kapalı (konuşma ve araç çıktısı); süpürücü 24 saatte siler
+ALTER TABLE mcp_pending_actions ADD thread_id text, ADD tool_call_id text;   -- (tenant, thread, çağrı) tekil
+-- assistant_runs.channel: 'preview' eklendi (sağlık ölçülerine girmez)
+```

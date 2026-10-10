@@ -20,7 +20,7 @@ _CATEGORIES = {
     "gateway_unavailable": "model", "gateway_rejected": "model",
     "search_unavailable": "search",
 }
-CHANNELS = ("portal", "api", "embed", "eval")
+CHANNELS = ("portal", "api", "embed", "eval", "preview")
 
 
 @dataclass(frozen=True)

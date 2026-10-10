@@ -177,7 +177,7 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 |---|---|---|
 | H0 | Temel **(yapıldı 2026-10-10)** | Deep Agents üzerinde eşdeğer çekirdek: `GatewayChatModel` (kendi portumuz; `langchain-openai` gereksiz çıktı, eklenmedi), `HisarMiddleware` (izin listesi, tur sınırı, bütçe, araç politikası); 120 ajan testi değişmeden + canlı ve e2e geçti |
 | H1 | Talimat + araç sözleşmesi **(yapıldı 2026-10-10)** | Katmanlı talimat (`catalog/harness/system.md` v1 + kurum talimatı + ortam), sonuç sözleşmesi + kart ipuçları, adım şeffaflığı (girdi, kayıt sayısı, boş sonuç) |
-| H2 | İzin katmanı + checkpointer | Politika profili, interrupt / devam, kuru çalıştırma, kanallar |
+| H2 | İzin katmanı + checkpointer **(yapıldı 2026-10-10, ADR-044)** | `domain/policy.py`, kendi `PgCheckpointSaver`'ımız (RLS), interrupt / aynı thread'den devam, önizleme ve değerlendirmede kuru çalıştırma |
 | H3 | Yaşam döngüsü | Taslak / sürüm / yayın / geri alma, kanallar yalnızca yayın, yayın kapısı |
 | H4 | Skill deposu | `SKILL.md`, platform skill'leri, kurum skill'leri (yaz / içe aktar / onay / sürüm) |
 | H5 | Sandbox | sandbox-service, gVisor, dosyalar, imaj, skill betikleri |

@@ -32,6 +32,7 @@ class Step:
     message: str | None = None
     count: int | None = None      # araç sonucunda tanınan kayıt sayısı (ör. Jira kayıtları)
     empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
+    dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
 
 
 @dataclass(frozen=True)

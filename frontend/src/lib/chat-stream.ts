@@ -18,6 +18,7 @@ export function streamChat(path: string, body: unknown, onProgress: (p: ChatProg
           message: e.message ?? null,
           count: e.count ?? null,
           empty: e.empty ?? false,
+          dry_run: e.dry_run ?? false,
         },
       })
   })

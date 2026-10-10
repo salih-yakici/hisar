@@ -91,10 +91,6 @@ class Toolbox:
     def binding(self, name: str) -> McpBinding | None:
         return self._mcp.get(name)
 
-    def write_binding(self, connection_slug: str, tool: str) -> tuple[str, McpBinding] | None:
-        return next(((n, b) for n, b in self._mcp.items()
-                     if b.write and b.connection_slug == connection_slug and b.tool == tool), None)
-
     async def run(self, name: str, args: dict, confirmed: bool = False) -> str:
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir

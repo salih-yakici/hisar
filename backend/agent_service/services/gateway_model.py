@@ -32,6 +32,7 @@ from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import ModelGateway
 
 PROVIDER = "hisar"          # harness profili bu sağlayıcı adıyla kayıtlı (services/harness.py)
+INJECTED_PREFIX = "hisar-injected-"
 
 
 class GatewayChatModel(BaseChatModel):
@@ -143,7 +144,10 @@ def to_langchain(messages: list[dict]) -> list[BaseMessage]:
         if role == "user":
             out.append(HumanMessage(content=m.get("content") or ""))
         elif role == "assistant":
-            out.append(from_openai(m))
+            message = from_openai(m)
+            if m.get("hisar_injected"):           # ajanın kendi yaptığı adım (ön arama): tur sayılmaz
+                message.id = f"{INJECTED_PREFIX}{len(out)}"
+            out.append(message)
         elif role == "tool":
             out.append(ToolMessage(content=m.get("content") or "", tool_call_id=m.get("tool_call_id") or ""))
         elif role == "system":

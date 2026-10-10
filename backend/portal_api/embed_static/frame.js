@@ -14,6 +14,7 @@
   var T = EN ? {
     sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
+    dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
       list_documents: "Looking at the document list…", calculate: "Calculating…" },
     messages: {
@@ -26,6 +27,7 @@
   } : {
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
+    dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
       list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…" },
     messages: {
@@ -192,6 +194,12 @@
       if (live) live.removeAttribute("aria-busy")
       turns.push({ role: "assistant", content: data.answer })
       answer(data, live)
+      if (data.dry_run && data.dry_run.length) {
+        var dry = document.createElement("p")
+        dry.className = "dry"
+        dry.textContent = T.dry.replace("{tools}", data.dry_run.join(", "))
+        log.appendChild(dry)
+      }
     }).catch(function (e) {
       typing.remove()
       if (live) live.remove()

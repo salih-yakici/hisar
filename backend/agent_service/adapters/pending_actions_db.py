@@ -18,11 +18,11 @@ from hisar_core.errors import AppError
 
 _INSERT = text("""
     INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, arguments,
-                                     expires_at)
-    VALUES (:t, :u, :a, :c, :tool, CAST(:args AS jsonb), :exp) RETURNING id
+                                     expires_at, thread_id, tool_call_id)
+    VALUES (:t, :u, :a, :c, :tool, CAST(:args AS jsonb), :exp, :th, :call) RETURNING id
 """)
 _LOCK = text("""
-    SELECT id, user_subject, assistant_slug, connection_slug, tool, arguments, status, expires_at
+    SELECT id, user_subject, assistant_slug, connection_slug, tool, arguments, status, expires_at, thread_id
       FROM mcp_pending_actions WHERE tenant_id = :t AND id = :i FOR UPDATE
 """)
 _DECIDE = text("""
@@ -40,15 +40,28 @@ class DbPendingActions:
         self._sessions = sessions
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
-                      arguments: dict, ttl_s: int) -> PendingAction:
+                      arguments: dict, ttl_s: int, *, thread_id: str | None = None,
+                      tool_call_id: str | None = None) -> PendingAction:
         expires = datetime.now(UTC) + timedelta(seconds=ttl_s)
         async with tenant_session(self._sessions, tenant_id) as s:
             action_id = (await s.execute(_INSERT, {
                 "t": tenant_id, "u": user, "a": assistant_slug, "c": connection_slug, "tool": tool,
-                "args": json.dumps(arguments, ensure_ascii=False), "exp": expires})).scalar_one()
+                "args": json.dumps(arguments, ensure_ascii=False), "exp": expires, "th": thread_id,
+                "call": tool_call_id})).scalar_one()
             await s.execute(_AUDIT, {"t": tenant_id, "act": "mcp.action_proposed", "r": str(action_id),
                                      "d": _detail(user, assistant_slug, connection_slug, tool)})
-        return PendingAction(action_id, connection_slug, tool, arguments, expires)
+        return PendingAction(action_id, connection_slug, tool, arguments, expires, thread_id)
+
+    async def find(self, tenant_id: UUID, thread_id: str, tool_call_id: str) -> PendingAction | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                SELECT id, connection_slug, tool, arguments, expires_at, thread_id FROM mcp_pending_actions
+                 WHERE tenant_id = :t AND thread_id = :th AND tool_call_id = :call"""),
+                {"t": tenant_id, "th": thread_id, "call": tool_call_id})).first()
+        if row is None:
+            return None
+        return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
+                             row.thread_id)
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
                      approve: bool) -> PendingAction:
@@ -64,7 +77,8 @@ class DbPendingActions:
             await s.execute(_AUDIT, {"t": tenant_id, "r": str(action_id),
                                      "act": "mcp.action_approved" if approve else "mcp.action_rejected",
                                      "d": _detail(user, assistant_slug, row.connection_slug, row.tool)})
-        return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at)
+        return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
+                             row.thread_id)
 
     async def failed(self, tenant_id: UUID, action_id: UUID) -> None:
         async with tenant_session(self._sessions, tenant_id) as s:

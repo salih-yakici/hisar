@@ -24,6 +24,8 @@ STUCK_AFTER = timedelta(minutes=30)
 PENDING_AFTER = timedelta(minutes=2)
 IDEMPOTENCY_TTL = timedelta(hours=24)
 PENDING_ATTACHMENT_TTL = timedelta(hours=24)
+# Onay bekleyen çalıştırmanın durumu (ADR-044): onay süresi (mcp_action_ttl_s, varsayılan 15 dk) çoktan geçmiş olur
+AGENT_CHECKPOINT_TTL = timedelta(hours=24)
 
 
 @dataclass
@@ -35,6 +37,7 @@ class SweepReport:
     runs_purged: int = 0
     conversations_purged: int = 0
     attachments_purged: int = 0
+    checkpoints_purged: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -58,7 +61,8 @@ class Sweeper:
                                         "idempotency_purged": report.idempotency_purged,
                                         "runs_purged": report.runs_purged,
                                         "conversations_purged": report.conversations_purged,
-                                        "attachments_purged": report.attachments_purged})
+                                        "attachments_purged": report.attachments_purged,
+                                        "checkpoints_purged": report.checkpoints_purged})
         return report
 
     async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
@@ -72,6 +76,7 @@ class Sweeper:
             report.idempotency_purged += await jobs.purge_idempotency(IDEMPOTENCY_TTL)
             report.runs_purged += await jobs.purge_assistant_runs(self._run_retention)
             report.attachments_purged += await jobs.purge_pending_attachments(PENDING_ATTACHMENT_TTL)
+            report.checkpoints_purged += await jobs.purge_agent_checkpoints(AGENT_CHECKPOINT_TTL)
         for c in candidates:
             if c.status == "processing" and c.attempts >= self._max_attempts:
                 async with self._scope(tenant_id) as jobs:

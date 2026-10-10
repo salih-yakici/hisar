@@ -269,3 +269,15 @@ async def test_portal_preview_frames_only_in_portal_even_when_disabled(client, i
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
     assert (await client.post(f"/assistants/{a['id']}/embed/preview", headers=CSRF)).status_code == 403
+
+
+async def test_preview_session_marks_channel_for_dry_run(client, idp, world, gateway, assistants):
+    """Asistan önizlemesi (ADR-044): gövdeye önizleme işareti gider (agent yazmayı kuru çalıştırır); normal oturumda yok."""
+    await _setup(client, idp, world)
+    a = await _create(client, [])
+    preview = (await client.post(f"/assistants/{a['id']}/embed/preview", headers=CSRF)).json()
+    token = preview["frame_url"].split("t=")[1].split("&")[0]
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]},
+                          headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200
+    assert assistants.calls[-1]["metadata"] == {"hisar_channel": "preview"}

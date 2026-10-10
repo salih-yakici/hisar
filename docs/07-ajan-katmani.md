@@ -28,6 +28,10 @@ results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Boş / hata sonuc
 kartının `hints` alanından (Atlassian: statusCategory), yerleşik araçta sabit. Harness talimatı boş sonuçta
 varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 
+**İzin katmanı ve kesintili çalıştırma (H2, ADR-044).** `domain/policy.py` her araç çağrısına karar verir
+(allow / approve / dry_run / deny). Onay gereken yazmada çalıştırma `interrupt` ile durur, durum kendi
+`PgCheckpointSaver`'ımızda (RLS); karar gelince aynı thread sürer. Önizleme ve değerlendirmede yazma kuru çalışır.
+
 **Adım şeffaflığı (H1).** Bağlı sistem adımında girdinin tamamı (değer ≤ 200 karakter, en çok 10 alan) ve sonuç
 özeti (`count`, `empty`) kullanıcının kendi adımında — portal ve API; gömülü pencerede girdi yok. Loglanmaz, koşu
 özetine yazılmaz (kural 4).

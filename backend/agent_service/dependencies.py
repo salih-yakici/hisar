@@ -3,6 +3,7 @@ import httpx
 from fastapi import Depends, Request
 
 from agent_service.adapters.assistant_store_db import DbAssistantStore
+from agent_service.adapters.checkpoint_db import PgCheckpointSaver
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -72,6 +73,7 @@ def get_agent_runner(
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        run_log=DbRunLog(request.app.state.sessions),
                        pending=DbPendingActions(request.app.state.sessions),
+                       checkpoints=lambda tenant: PgCheckpointSaver(request.app.state.sessions, tenant),
                        harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context)
 

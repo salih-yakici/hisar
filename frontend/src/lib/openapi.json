@@ -1244,6 +1244,11 @@
             ],
             "title": "Count"
           },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
           "empty": {
             "default": false,
             "title": "Empty",

@@ -160,18 +160,18 @@ class EmbedService:
     async def chat_prepared(self, session: EmbedSession, team: str, slug: str, model: str,
                             messages: list[ChatMessage]) -> ChatAnswer:
         try:
-            return await self._assistants.ask(await self._key(session, team, slug), model, messages, {})
+            return await self._assistants.ask(await self._key(session, team, slug), model, messages, _meta(session))
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
         await self._store.drop(session.tenant_id, _subject(session), session.groups)
-        return await self._assistants.ask(await self._key(session, team, slug), model, messages, {})
+        return await self._assistants.ask(await self._key(session, team, slug), model, messages, _meta(session))
 
     async def _relay(self, session: EmbedSession, team: str, slug: str, model: str, messages: list[ChatMessage],
                      key: str) -> AsyncIterator[ChatEvent]:
         emitted = False
         try:
-            async for event in self._assistants.stream(key, model, messages, {}):
+            async for event in self._assistants.stream(key, model, messages, _meta(session)):
                 emitted = True
                 yield event
             return
@@ -179,7 +179,8 @@ class EmbedService:
             if exc.code != "invalid_api_key" or emitted:
                 raise
         await self._store.drop(session.tenant_id, _subject(session), session.groups)
-        async for event in self._assistants.stream(await self._key(session, team, slug), model, messages, {}):
+        key = await self._key(session, team, slug)
+        async for event in self._assistants.stream(key, model, messages, _meta(session)):
             yield event
 
     async def _prepare(self, token: str, messages: list[ChatMessage]
@@ -216,6 +217,12 @@ class EmbedService:
             except AppError:
                 log.warning("embed_key.cleanup_deferred")
         return secret
+
+
+def _meta(session: EmbedSession) -> dict:
+    """Önizleme oturumu (asistan formu): agent-service yazma araçlarını kuru çalıştırır, sağlık ölçüsüne yazmaz
+    (ADR-044). Gövdeyi portal-api kurar; işaret yalnızca yetkiyi daraltır."""
+    return {"hisar_channel": "preview"} if session.preview else {}
 
 
 def _require_active(tenant) -> None:

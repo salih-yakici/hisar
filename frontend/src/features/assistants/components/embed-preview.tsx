@@ -78,7 +78,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
       {assistant.definition.mcp_write && (
         <p role="note" className="rounded-md border px-3 py-2 text-[13px] text-muted-foreground">
           {t(
-            "Gömülü pencerede bağlı sistemlerde değişiklik (onaylı yazma) kapalı; önizlemede yalnızca okuma çalışır. Kayıt açma ve güncellemeyi Sohbet ekranında dene."
+            "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır."
           )}
         </p>
       )}

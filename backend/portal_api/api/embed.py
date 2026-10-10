@@ -149,6 +149,10 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             payload = {"type": "done", "answer": event.answer, "sources": [
                 {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}
                 for s in event.sources]}
+            # Kuru çalıştırma (yalnızca asistan önizlemesi, ADR-044): hangi yazma aracı gerçek sisteme gitmedi
+            dry = [s.tool.rsplit("/", 1)[-1] for s in event.steps if s.dry_run]
+            if dry:
+                payload["dry_run"] = dry
         return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
     async def stream():

@@ -253,5 +253,5 @@
   "Boş asistan": "Blank agent",
   "Şablonsuz başla: araçları, bağlı sistemleri ve talimatı sen seç.": "Start without a template: you choose the tools, connected systems and instructions.",
   "Başlangıç seçimi": "Starting point choice",
-  "Gömülü pencerede bağlı sistemlerde değişiklik (onaylı yazma) kapalı; önizlemede yalnızca okuma çalışır. Kayıt açma ve güncellemeyi Sohbet ekranında dene.": "Changes in connected systems (approved writes) are off in the embedded window; the preview only reads. Try creating and updating records in Chat."
+  "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır.": "Dry run: in the preview, write actions (creating, updating records) are not sent to the real system; the agent shows what it would do. Real actions happen in Chat, with user approval."
 }

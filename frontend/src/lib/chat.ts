@@ -24,6 +24,8 @@ export interface ChatStepRef {
   count?: number | null
   /** Araç boş sonuç döndü */
   empty?: boolean
+  /** Kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme) */
+  dry_run?: boolean
 }
 
 /** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */

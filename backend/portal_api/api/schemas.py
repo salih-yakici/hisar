@@ -255,6 +255,7 @@ class ChatStepOut(BaseModel):
     message: str | None = None        # bağlı sistemin hata metni (kısa)
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
+    dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
 
 
 class ChatPendingActionOut(BaseModel):

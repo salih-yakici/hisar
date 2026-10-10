@@ -128,5 +128,7 @@
   "Sistemin hatası: {{message}}": "System error: {{message}}",
   "sonuç boş": "empty result",
   "{{count}} kayıt": "{{count}} records",
-  "Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.": "A connected system returned an empty result: {{names}}. Open the steps to see the query."
+  "Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.": "A connected system returned an empty result: {{names}}. Open the steps to see the query.",
+  "KURU": "DRY RUN",
+  "Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}": "Dry run (not sent to the real system): {{name}}"
 }

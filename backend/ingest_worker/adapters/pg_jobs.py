@@ -129,6 +129,18 @@ class PgDocumentJobs:
             {"t": self._t, "ttl": older_than})
         return result.rowcount or 0
 
+    async def purge_agent_checkpoints(self, older_than: timedelta) -> int:
+        """Kesintili çalıştırma durumu (ADR-044): en yeni checkpoint'i eski thread'ler tümüyle silinir; bekleyen
+        işlem kaydı (durum + zaman) denetim için kalır, argümanlar zaten karar anında siliniyor."""
+        stale = [r.thread_id for r in await self._s.execute(text("""
+            SELECT thread_id FROM agent_checkpoints WHERE tenant_id = :t
+             GROUP BY thread_id HAVING max(created_at) < now() - CAST(:ttl AS interval)"""),
+            {"t": self._t, "ttl": older_than})]
+        for table in ("agent_checkpoint_writes", "agent_checkpoint_blobs", "agent_checkpoints"):
+            await self._s.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t AND thread_id = ANY(:th)"),
+                                  {"t": self._t, "th": stale})
+        return len(stale)
+
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
         await self._s.execute(text("""
             INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)

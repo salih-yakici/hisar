@@ -1,10 +1,12 @@
-"""Onaylı yazma (ADR-040): yazma aracı çağrısı çalışmaz, öneri olur; karar turunda onaysa çalışır, retse çalışmaz.
-Yazma araçları yalnızca portal sohbetinde, kimliği bilinen kullanıcıya ve asistan izin verdiyse modele verilir."""
+"""Onaylı yazma (ADR-040, ADR-044): yazma aracı çağrısında çalıştırma durur; karar gelince AYNI çalıştırma sürer —
+onaysa araç bir kez çalışır, retse çalışmaz. Önizleme ve değerlendirmede kuru çalışır; API / gömmede verilmez."""
+import json
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 
 from agent_service.domain.caller import CallerKey
 from agent_service.ports import McpServer, McpToolSpec, PendingAction, StoredAssistant
@@ -51,19 +53,29 @@ class Client:
 
 
 class Pending:
-    def __init__(self):
-        self.rows, self.decided, self.failed_ids = {}, [], []
+    """Onay deposu: (thread, çağrı) ile tekil öneri; karar bekleyen işlemi kilitler (gerçeği DB testinde)."""
 
-    async def propose(self, tenant_id, user, assistant_slug, connection_slug, tool, arguments, ttl_s):
+    def __init__(self):
+        self.rows, self.decided, self.failed_ids, self.proposed = {}, [], [], 0
+
+    async def propose(self, tenant_id, user, assistant_slug, connection_slug, tool, arguments, ttl_s, *,
+                      thread_id=None, tool_call_id=None):
+        self.proposed += 1
         action = PendingAction(uuid.uuid4(), connection_slug, tool, arguments,
-                               datetime.now(UTC) + timedelta(seconds=ttl_s))
-        self.rows[action.id] = (user, assistant_slug, action)
+                               datetime.now(UTC) + timedelta(seconds=ttl_s), thread_id)
+        self.rows[action.id] = (user, assistant_slug, action, tool_call_id, "pending")
         return action
 
+    async def find(self, tenant_id, thread_id, tool_call_id):
+        return next((r[2] for r in self.rows.values() if r[2].thread_id == thread_id and r[3] == tool_call_id), None)
+
     async def decide(self, tenant_id, action_id, user, assistant_slug, approve):
-        row = self.rows.pop(action_id, None)
+        row = self.rows.get(action_id)
         if row is None or row[0] != user or row[1] != assistant_slug:
             raise AppError("mcp_action_not_found", 404, "x")
+        if row[4] != "pending":
+            raise AppError("mcp_action_decided", 409, "x")
+        self.rows[action_id] = (*row[:4], "approved" if approve else "rejected")
         self.decided.append((action_id, approve))
         return row[2]
 
@@ -71,10 +83,13 @@ class Pending:
         self.failed_ids.append(action_id)
 
 
-def runner(model, definition=WRITE_DEF, client=None, pending=None):
+SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'ı tests/db'de)
+
+
+def runner(model, definition=WRITE_DEF, client=None, pending=None, saver=None):
     return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), client or Client(),
-                       pending=pending or Pending())
+                       pending=pending or Pending(), checkpoints=lambda tenant: saver or SAVER)
 
 
 def ask(text="SCRUM'a kayıt aç", **meta):
@@ -86,58 +101,58 @@ def tool_names(model, i=0):
     return [t["function"]["name"] for t in model.calls[i][1].get("tools") or []]
 
 
-async def test_write_call_is_proposed_not_executed():
-    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Kaydı açmak için onayını bekliyorum."))
+async def test_write_call_stops_for_approval_without_executing():
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS))
     client, pending = Client(), Pending()
     out = await runner(model, client=client, pending=pending).handle(PORTAL, ask())
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue"]
     assert "Onaylı yazma araçları: createJiraIssue" in model.calls[0][1]["messages"][0]["content"]
-    assert client.calls == []                                                   # hiçbir şey yazılmadı
+    assert client.calls == [] and len(model.calls) == 1                       # araçta durdu, model beklemede
     meta = out.body["metadata"]
-    proposed = meta["pending_action"]
-    assert proposed["tool"] == "createJiraIssue" and proposed["connection"] == "Atlassian Cloud"
-    assert proposed["arguments"] == ARGS
-    assert meta["steps"] == [{"tool": "mcp:Atlassian Cloud/createJiraIssue", "arguments": {}, "ok": True,
+    assert meta["pending_action"]["tool"] == "createJiraIssue" and meta["pending_action"]["arguments"] == ARGS
+    assert meta["steps"] == [{"tool": "mcp:Atlassian Cloud/createJiraIssue", "arguments": ARGS, "ok": True,
                               "pending": True}]
-    tool_reply = model.calls[1][1]["messages"][-1]
-    assert tool_reply["role"] == "tool" and tool_reply["content"].startswith("İŞLEM YAPILMADI")
-    assert out.body["choices"][0]["message"]["content"] == "Kaydı açmak için onayını bekliyorum."
-    assert len(pending.rows) == 1
+    assert out.body["choices"][0]["message"]["content"].startswith("Bu işlem için onayın gerekiyor")
+    (row,) = pending.rows.values()
+    assert row[2].thread_id                                                   # durum hangi çalıştırmada
 
 
-async def test_second_write_in_same_run_is_not_proposed():
-    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS),
-                          tool_call("jira__createJiraIssue", ARGS | {"summary": "ikinci"}, cid="c2"), answer("x"))
+async def test_parallel_write_calls_make_one_proposal():
+    two = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "jira__createJiraIssue", "arguments": json.dumps(ARGS)}},
+        {"id": "c2", "type": "function", "function": {"name": "jira__createJiraIssue",
+                                                      "arguments": json.dumps(ARGS | {"summary": "ikinci"})}}]}
     pending = Pending()
-    await runner(model, pending=pending).handle(PORTAL, ask())
-    assert len(pending.rows) == 1
-    assert "zaten onay bekleyen" in model.calls[2][1]["messages"][-1]["content"]
+    await runner(ScriptedModel(two), pending=pending).handle(PORTAL, ask())
+    assert pending.proposed == 1
 
 
-async def test_approve_runs_tool_with_callers_key_and_model_reports():
+async def _proposed(pending, client):
+    out = await runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS)), client=client,
+                       pending=pending).handle(PORTAL, ask())
+    return out.body["metadata"]["pending_action"]["id"]
+
+
+async def test_approve_resumes_same_run_tool_runs_once_and_model_continues():
     pending, client = Pending(), Client()
-    first = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Onayını bekliyorum."))
-    out = await runner(first, client=client, pending=pending).handle(PORTAL, ask())
-    action_id = out.body["metadata"]["pending_action"]["id"]
-    model = ScriptedModel(answer("SCRUM-12 oluşturuldu."))
+    action_id = await _proposed(pending, client)
+    model = ScriptedModel(tool_call("jira__searchJiraIssuesUsingJql", {"jql": "key = SCRUM-12"}, cid="c3"),
+                          answer("SCRUM-12 oluşturuldu ve doğrulandı."))
     done = await runner(model, client=client, pending=pending).handle(
         PORTAL, ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
-    assert client.calls == [("sk-chat", "hx_jira-createJiraIssue", ARGS)]         # ADR-009: müşterinin anahtarı
-    sent = model.calls[0][1]["messages"]
-    assert sent[-2]["tool_calls"][0]["function"]["name"] == "jira__createJiraIssue"
-    assert sent[-1] == {"role": "tool", "tool_call_id": sent[-2]["tool_calls"][0]["id"],
-                        "content": "[sonuç]\nSCRUM-12 oluşturuldu"}
+    assert client.calls[0] == ("sk-chat", "hx_jira-createJiraIssue", ARGS)          # ADR-009, tam bir kez
+    assert [c[1] for c in client.calls] == ["hx_jira-createJiraIssue", "hx_jira-searchJiraIssuesUsingJql"]
+    first = model.calls[0][1]["messages"]
+    assert first[-1]["role"] == "tool" and first[-1]["content"] == "[sonuç]\nSCRUM-12 oluşturuldu"
+    assert first[1]["content"] == "SCRUM'a kayıt aç"           # aynı çalıştırma: "Onaylıyorum" modele gitmedi
     meta = done.body["metadata"]
-    assert meta["action"] == {"id": action_id, "status": "approved"}
-    assert meta["steps"][0]["ok"] and "pending_action" not in meta
-    assert done.body["choices"][0]["message"]["content"] == "SCRUM-12 oluşturuldu."   # dayanaklı (koruma yok)
+    assert meta["action"] == {"id": action_id, "status": "approved"} and "pending_action" not in meta
+    assert done.body["choices"][0]["message"]["content"] == "SCRUM-12 oluşturuldu ve doğrulandı."
 
 
-async def test_reject_does_not_run_tool():
+async def test_reject_resumes_without_running_tool():
     pending, client = Pending(), Client()
-    out = await runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Onay?")),
-                       client=client, pending=pending).handle(PORTAL, ask())
-    action_id = out.body["metadata"]["pending_action"]["id"]
+    action_id = await _proposed(pending, client)
     model = ScriptedModel(answer("Tamam, kayıt açılmadı."))
     done = await runner(model, client=client, pending=pending).handle(
         PORTAL, ask("Vazgeçtim", hisar_action={"id": action_id, "decision": "reject"}))
@@ -145,28 +160,43 @@ async def test_reject_does_not_run_tool():
     assert "onaylamadı" in model.calls[0][1]["messages"][-1]["content"]
     meta = done.body["metadata"]
     assert meta["action"]["status"] == "rejected" and meta["steps"][0]["error"] == "rejected"
-    assert done.body["choices"][0]["message"]["content"] == "Tamam, kayıt açılmadı."
 
 
-async def test_other_user_cannot_decide():
+async def test_other_user_or_lost_state_cannot_resume():
     pending = Pending()
-    out = await runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("x")),
-                       pending=pending).handle(PORTAL, ask())
-    action_id = out.body["metadata"]["pending_action"]["id"]
+    action_id = await _proposed(pending, Client())
     with pytest.raises(AppError) as exc:
-        await runner(ScriptedModel(answer("x")), pending=pending).handle(
+        await runner(ScriptedModel(), pending=pending).handle(
             replace(PORTAL, user="u-mehmet"), ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
     assert exc.value.code == "mcp_action_not_found"
+    with pytest.raises(AppError) as exc:                       # durum yok (süpürüldü): süresi doldu, başarısız
+        await runner(ScriptedModel(), pending=pending, saver=InMemorySaver()).handle(
+            PORTAL, ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
+    assert exc.value.code == "mcp_action_expired" and pending.failed_ids
+
+
+async def test_preview_and_eval_dry_run_write_tools():
+    """Kuru çalıştırma (ADR-044): yazma aracı modele verilir, dış sisteme gitmez, adım ve modele işaretli."""
+    preview = replace(PORTAL, purpose="embed", user=None, embed_assistant="jira-asistani")
+    for caller, meta in ((preview, {"hisar_channel": "preview"}), (PORTAL, {"hisar_channel": "eval"})):
+        model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Kuru çalıştırma: kayıt açılırdı."))
+        client = Client()
+        out = await runner(model, client=client).handle(caller, ask(**meta))
+        assert client.calls == []
+        assert model.calls[1][1]["messages"][-1]["content"].startswith("[kuru çalıştırma]")
+        assert "Bu çalıştırma kuru" in model.calls[0][1]["messages"][0]["content"]
+        step = out.body["metadata"]["steps"][0]
+        assert step["dry_run"] is True and "pending_action" not in out.body["metadata"]
 
 
 @pytest.mark.parametrize("caller,meta,definition", [
     (API, {}, WRITE_DEF),                                                    # müşteri uygulaması
     (replace(PORTAL, purpose="embed", user=None, embed_assistant="jira-asistani"), {}, WRITE_DEF),   # gömme
-    (PORTAL, {"hisar_channel": "eval"}, WRITE_DEF),                          # değerlendirme koşusu
     (replace(PORTAL, user=None), {}, WRITE_DEF),                             # kimliksiz eski anahtar
     (PORTAL, {}, replace(WRITE_DEF, mcp_write=False)),                       # asistan izin vermedi
+    (API, {"hisar_channel": "preview"}, WRITE_DEF),                          # önizleme işareti yalnızca gömmede
 ])
-async def test_write_tools_hidden_outside_portal_chat(caller, meta, definition):
+async def test_write_tools_hidden_where_policy_denies(caller, meta, definition):
     model = ScriptedModel(answer("x"))
     await runner(model, definition=definition).handle(caller, ask(**meta))
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql"]

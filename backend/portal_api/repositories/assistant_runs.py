@@ -1,5 +1,5 @@
 """Asistan koşu özetleri (göç 0020, ADR-031): yalnızca okuma; RLS + açık tenant_id (kural 1).
-Değerlendirme koşuları (channel = 'eval') sağlık ölçülerine girmez."""
+Değerlendirme ve önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_RANGE = ("tenant_id = :t AND channel <> 'eval' AND started_at >= :s AND started_at < :e"
+_RANGE = ("tenant_id = :t AND channel NOT IN ('eval', 'preview') AND started_at >= :s AND started_at < :e"
           " AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)")
 
 

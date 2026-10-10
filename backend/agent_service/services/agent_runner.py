@@ -16,9 +16,11 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langgraph.types import Command, interrupt
 
 from agent_service.domain import tool_result
 from agent_service.domain.agent import (
@@ -52,6 +54,7 @@ from agent_service.domain.context import (
     message_tokens,
     total_tokens,
 )
+from agent_service.domain.policy import Decision, write_mode
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
@@ -78,6 +81,7 @@ log = logging.getLogger("hisar.agent")
 _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 ISTANBUL = ZoneInfo("Europe/Istanbul")
+AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 
@@ -106,6 +110,7 @@ class AgentRunner:
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] = lambda role: 16384,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
+                 checkpoints: Callable[[uuid.UUID], Any] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date()) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
@@ -119,6 +124,7 @@ class AgentRunner:
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
         self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
+        self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044)
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._today = today
 
@@ -134,12 +140,12 @@ class AgentRunner:
         attachments = read_attachments(body) if caller.is_portal_chat else []
         tenant = caller.tenant_id
         started, channel = _now(), _channel(caller, body)
-        # Onaylı yazma (ADR-040) yalnızca portal sohbetinde, kayıtlı asistanda, kimliği bilinen kullanıcıyla:
-        # API / gömme / değerlendirme / taslakta onay verecek doğrulanmış kişi yok → yazma aracı hiç verilmez
-        allow_write = (channel == "portal" and caller.user is not None and assistant.mcp_write
-                       and assistant.slug != DRAFT_SLUG and self._pending is not None)
+        # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
+        # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
+        write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
+                           self._pending is not None and self._checkpoints is not None)
         action = _action(body) if caller.is_portal_chat else None
-        if action is not None and not allow_write:
+        if action is not None and write != "approve":
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
@@ -148,10 +154,10 @@ class AgentRunner:
         if body.get("stream") and self._streaming and assistant.stream:
             # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally)
             return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens"),
-                                              channel, started, attachments, allow_write, action))
+                                              channel, started, attachments, write, action))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"),
-                                    attachments=attachments, allow_write=allow_write, action=action,
+                                    attachments=attachments, write=write, action=action,
                                     channel=channel)
         except Exception as exc:
             await self._record(caller, assistant, channel, started, None, exc)
@@ -237,7 +243,7 @@ class AgentRunner:
     async def _stream_events(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              channel: str = "api", started: float | None = None,
-                             attachments: list[Attachment] | None = None, allow_write: bool = False,
+                             attachments: list[Attachment] | None = None, write: Decision = "deny",
                              action: tuple[uuid.UUID, bool] | None = None) -> AsyncIterator[bytes]:
         """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
         `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
@@ -251,7 +257,7 @@ class AgentRunner:
         async def work() -> None:
             try:
                 result = await self.run(caller, assistant, messages, collections, max_tokens, sink=queue.put,
-                                        attachments=attachments, allow_write=allow_write, action=action,
+                                        attachments=attachments, write=write, action=action,
                                         channel=channel)
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
                 await self._record(caller, assistant, channel, begun, None, exc)
@@ -298,7 +304,7 @@ class AgentRunner:
 
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
-                  attachments: list[Attachment] | None = None, allow_write: bool = False,
+                  attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: tuple[uuid.UUID, bool] | None = None, channel: str = "api") -> AgentResult:
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
@@ -311,7 +317,7 @@ class AgentRunner:
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
-        mcp, result.mcp_tools_dropped = fit_tool_schemas(await self._mcp_bindings(caller, assistant, allow_write),
+        mcp, result.mcp_tools_dropped = fit_tool_schemas(await self._mcp_bindings(caller, assistant, write != "deny"),
                                                          int(budget * MCP_SCHEMA_SHARE))
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
@@ -320,9 +326,12 @@ class AgentRunner:
         env = Environment(
             today=self._today(), channel=channel,
             connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
-            write_tools=tuple(b.tool for b in mcp.values() if b.write),
+            write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
-            write_blocked=assistant.mcp_write and bool(mcp) and not allow_write,
+            write_blocked=assistant.mcp_write and bool(mcp) and write == "deny",
+            extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
+                    "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
+                   if write == "dry_run" and any(b.write for b in mcp.values()) else ()),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -372,16 +381,31 @@ class AgentRunner:
                 step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
                 for step in result.steps)
 
-        async def run_tool(name: str, args: dict) -> str:
-            """Hisar aracı: onaylı yazma önerisi, süre sınırı, hata türü, adım kaydı (kural 4: içerik loglanmaz)."""
+        # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
+        saver = self._checkpoints(tenant) if (
+            write == "approve" and self._checkpoints is not None and any(b.write for b in mcp.values())) else None
+        thread: str | None = str(uuid.uuid4()) if saver is not None else None
+        claimed: list[str] = []          # bu çalıştırmada öneri hakkını alan çağrı (paralel çağrılarda tek öneri)
+
+        async def run_tool(name: str, args: dict, call_id: str = "") -> str:
+            """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
+            kaydı (kural 4: içerik loglanmaz)."""
             step = toolbox.step_name(name)
             error: str | None = None
             message: str | None = None
             binding = toolbox.binding(name)
-            if binding is not None and binding.write:
-                return await propose(binding, args)
+            writing = binding is not None and binding.write
+            action_id: uuid.UUID | None = None
+            if writing:
+                assert binding is not None
+                if write == "dry_run":
+                    return await dry_run(binding, args)
+                approval = await await_approval(binding, args, call_id)
+                if isinstance(approval, str):
+                    return approval
+                action_id = approval
             try:
-                output = await asyncio.wait_for(toolbox.run(name, args), timeout=timeout_s)
+                output = await asyncio.wait_for(toolbox.run(name, args, confirmed=writing), timeout=timeout_s)
                 ok = True
             except ToolError as exc:
                 output, ok = f"Araç başarısız: {exc}", False
@@ -393,6 +417,11 @@ class AgentRunner:
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
                 message = _short(exc.message) if caller.is_portal_chat else None
+            if action_id is not None:
+                result.decision = ActionDecision(action_id, "approved" if ok else "failed")
+                if not ok:
+                    assert self._pending is not None
+                    await self._pending.failed(tenant, action_id)
             # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
             outcome = tool_result.classify(output, failed=not ok)
             shown = _step_args(step, args, caller)
@@ -404,30 +433,58 @@ class AgentRunner:
                             **({"count": outcome.count} if outcome.count is not None else {}),
                             **({"empty": True} if outcome.status == "empty" else {})})
             log.info("agent.tool", extra={"tool": step if not step.startswith("mcp:") else "mcp", "ok": ok,
-                                          "outcome": outcome.status})
+                                          "outcome": outcome.status, **({"decision": "approved"} if writing else {})})
             return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
 
-        async def propose(binding: McpBinding, args: dict) -> str:
-            """Yazma aracı çalışmaz: onay bekleyen işlem yazılır, kullanıcıya kart gider (ADR-040)."""
-            if result.pending_action is not None:
-                return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce "
-                        "onu onaylasın ya da vazgeçsin.")
-            assert self._pending is not None and caller.user is not None
-            ttl = await self._limits.get(tenant, Limit.MCP_ACTION_TTL_S)
-            saved = await self._pending.propose(tenant, caller.user, assistant.slug, binding.connection_slug,
-                                                binding.tool, args, ttl)
-            result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
-                                                   saved.expires_at.isoformat())
-            result.steps.append(Step(binding.step, {}, True, None, pending=True))
+        async def dry_run(binding: McpBinding, args: dict) -> str:
+            """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
+            shown = _step_args(binding.step, args, caller)
+            result.steps.append(Step(binding.step, shown, True, None, dry_run=True))
             if sink is not None:
-                await sink({"type": "step", "tool": binding.step, "ok": True, "arguments": {}, "pending": True})
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
-            return ("İŞLEM YAPILMADI: bu bir yazma işlemi ve kullanıcının onayını bekliyor. Kullanıcıya ne "
-                    "yapılacağını bir iki cümleyle özetle ve cevabın altındaki karttan onaylamasını iste. İşlemin "
-                    "yapıldığını, kayıt numarası oluştuğunu ya da sonucunu söyleme.")
+                await sink({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "dry_run": True})
+            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
+            return ("[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı onayıyla şu çağrı "
+                    f"yapılırdı: {binding.tool}({json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin "
+                    "yapıldığını söyleme.")
 
+        async def await_approval(binding: McpBinding, args: dict, call_id: str) -> uuid.UUID | str:
+            """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
+            çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
+            assert self._pending is not None and caller.user is not None and thread is not None
+            existing = await self._pending.find(tenant, thread, call_id) if call_id else None
+            if existing is None:
+                if claimed and claimed[0] != call_id:          # await'ten önce: paralel çağrıda yarış yok
+                    return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce "
+                            "onu onaylasın ya da vazgeçsin.")
+                claimed.append(call_id)
+                ttl = await self._limits.get(tenant, Limit.MCP_ACTION_TTL_S)
+                saved = await self._pending.propose(tenant, caller.user, assistant.slug, binding.connection_slug,
+                                                    binding.tool, args, ttl, thread_id=thread, tool_call_id=call_id)
+                result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
+                                                       saved.expires_at.isoformat())
+                result.steps.append(Step(binding.step, _step_args(binding.step, args, caller), True, None,
+                                         pending=True))
+                if sink is not None:
+                    await sink({"type": "step", "tool": binding.step, "ok": True,
+                                "arguments": _step_args(binding.step, args, caller), "pending": True})
+                log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
+                action_id = saved.id
+            else:
+                action_id = existing.id
+            decision = interrupt({"action_id": str(action_id)})      # ilk geçişte burada durur
+            if decision == "approve":
+                return action_id
+            result.decision = ActionDecision(action_id, "rejected")
+            result.steps.append(Step(binding.step, {}, False, "rejected"))
+            if sink is not None:
+                await sink({"type": "step", "tool": binding.step, "ok": False, "arguments": {}, "error": "rejected"})
+            log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "rejected"})
+            return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
+
+        resume: Command | None = None
         if action is not None:
-            messages = await self._decide(caller, assistant, toolbox, result, messages, action, timeout_s, sink)
+            thread = await self._resume_thread(caller, assistant, action, saver)
+            resume = Command(resume="approve" if action[1] else "reject")
         elif assistant.prefetch_search and "search_documents" in assistant.tools:
             messages = await self._prefetch(toolbox, result, messages, timeout_s)
             if sink is not None:
@@ -441,14 +498,17 @@ class AgentRunner:
                                  tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"])   # ADR-018 etiketi
         schemas = toolbox.schemas()
         agent = build_agent(model, [hisar_tool(x) for x in schemas], system_prompt, HisarMiddleware(
-            allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns, base_len=len(history),
-            prepare=prepare, run_tool=run_tool, on_response=on_response))
-        config = {"recursion_limit": 10 * (max_turns + 2)}
+            allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
+            prepare=prepare, run_tool=run_tool, on_response=on_response), checkpointer=saver)
+        config: dict = {"recursion_limit": 10 * (max_turns + 2)}
+        if thread is not None:
+            config["configurable"] = {"thread_id": thread}
+        graph_input: Any = resume if resume is not None else {"messages": history}
         if sink is None:
-            final = await agent.ainvoke({"messages": history}, config=config)
+            final = await agent.ainvoke(graph_input, config=config)
         else:
             final = {}
-            async for mode, payload in agent.astream({"messages": history}, config=config,
+            async for mode, payload in agent.astream(graph_input, config=config,
                                                      stream_mode=["messages", "values"]):
                 if mode == "values":
                     final = payload
@@ -460,6 +520,12 @@ class AgentRunner:
                     await sink({"type": "delta", "text": chunk.content})
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+        if saver is not None and thread is not None:
+            if result.pending_action is not None:
+                # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)
+                answer = answer.strip() or AWAITING_APPROVAL
+            else:
+                await saver.adelete_thread(thread)           # kesintisiz bitti: durum tutulmaz
         result.sources = toolbox.sources
         result.answer = repair_citations(answer, result.sources)
         if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
@@ -477,53 +543,19 @@ class AgentRunner:
         return result
 
 
-    async def _decide(self, caller: CallerKey, assistant: AssistantDefinition, toolbox: Toolbox,
-                      result: AgentResult, messages: list[dict], action: tuple[uuid.UUID, bool], timeout_s: int,
-                      sink) -> list[dict]:
-        """Kullanıcının kararı (ADR-040): işlem kilitlenip karar yazılır; onaysa araç müşterinin anahtarıyla
-        çalışır (ADR-009). Sonuç modele araç çağrısı + sonucu olarak verilir, model kullanıcıya anlatır."""
+    async def _resume_thread(self, caller: CallerKey, assistant: AssistantDefinition,
+                             action: tuple[uuid.UUID, bool], saver: Any) -> str:
+        """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
+        Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
         action_id, approve = action
         assert self._pending is not None and caller.user is not None
         pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug, approve)
-        found = toolbox.write_binding(pending.connection_slug, pending.tool)
-        name = found[0] if found else re.sub(r"[^A-Za-z0-9_-]", "_", f"{pending.connection_slug}__{pending.tool}")[:64]
-        step = found[1].step if found else f"mcp:{pending.connection_slug}/{pending.tool}"
-        error: str | None = None
-        message: str | None = None
-        if not approve:
-            output, ok, status, error = ("Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt.",
-                                         False, "rejected", "rejected")
-        elif found is None:
-            output, ok, status, error = ("İşlem yapılamadı: bu araç artık açık değil ya da bağlantı kaldırıldı.",
-                                         False, "failed", "failed")
-        else:
-            try:
-                output = await asyncio.wait_for(toolbox.run(name, pending.arguments, confirmed=True), timeout=timeout_s)
-                ok, status = True, "approved"
-            except ToolError as exc:
-                output, ok, status, error = f"Araç başarısız: {exc}", False, "failed", "tool_error"
-                message = _short(str(exc))
-            except TimeoutError:
-                output, ok, status, error = (f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "failed",
-                                             "timeout")
-            except AppError as exc:
-                output, ok, status = f"Araç başarısız: {exc.message}", False, "failed"
-                error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
-            if not ok:
-                await self._pending.failed(caller.tenant_id, action_id)
-        result.decision = ActionDecision(action_id, status)
-        if status in ("approved", "failed"):         # karar dışı (ret) metin olduğu gibi: model ret olduğunu bilir
-            output = tool_result.render(tool_result.classify(output, failed=not ok), output)
-        result.steps.append(Step(step, {}, ok, error, message=message))
-        if sink is not None:
-            await sink({"type": "step", "tool": step, "ok": ok, "arguments": {}, **({"error": error} if error else {}),
-                        **({"message": message} if message else {})})
-        log.info("agent.tool", extra={"tool": "mcp", "ok": ok, "decision": status})
-        call_id = f"action-{action_id.hex[:12]}"
-        return [*messages,
-                {"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": {
-                    "name": name, "arguments": json.dumps(pending.arguments, ensure_ascii=False)}}]},
-                {"role": "tool", "tool_call_id": call_id, "content": output}]
+        state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
+            if saver is not None and pending.thread_id else None
+        if state is None:
+            await self._pending.failed(caller.tenant_id, action_id)
+            raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
+        return str(pending.thread_id)
 
     async def _mcp_bindings(self, caller: CallerKey, assistant: AssistantDefinition,
                             allow_write: bool = False) -> dict[str, McpBinding]:
@@ -579,8 +611,9 @@ class AgentRunner:
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = "prefetch-search"
         return [*messages,
-                {"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": {
-                    "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
+                {"role": "assistant", "content": "", "hisar_injected": True,
+                 "tool_calls": [{"id": call_id, "type": "function", "function": {
+                     "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
                 {"role": "tool", "tool_call_id": call_id, "content": output}]
 
 
@@ -633,7 +666,8 @@ def _completion(model: str, result: AgentResult) -> dict:
                          "heading_path": list(s.heading_path), "page_from": s.page_from} for s in result.sources],
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
                        **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
-                       **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {})}
+                       **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
+                       **({"dry_run": True} if s.dry_run else {})}
                       for s in result.steps],
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
@@ -689,6 +723,10 @@ def _channel(caller: CallerKey, body: dict) -> str:
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     if caller.is_portal_chat and meta.get("hisar_channel") == "eval":
         channel = "eval"
+    elif caller.is_embed and meta.get("hisar_channel") == "preview":
+        # Asistan önizlemesi (gövdeyi portal-api kurar, son kullanıcı değiştiremez); işaret yalnızca daraltır:
+        # yazma kuru çalışır, sağlık ölçülerine girmez
+        channel = "preview"
     else:
         channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else "api"
     return channel if channel in CHANNELS else "api"

@@ -68,6 +68,10 @@ class DocumentJobs(Protocol):
 
     async def purge_pending_attachments(self, older_than: timedelta) -> int: ...
 
+    async def purge_agent_checkpoints(self, older_than: timedelta) -> int:
+        """Onay bekleyip karar verilmemiş çalıştırmaların durumu (ADR-044); döner: silinen thread sayısı."""
+        ...
+
 
 class TenantJobScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[DocumentJobs]: ...
