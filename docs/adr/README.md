@@ -1481,3 +1481,52 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
   ile bildiriyor (ölçüldü): arayüz "araç yok" diyordu. Artık `mcp_auth_failed`; onay ve araç listesi bu hatayla
   durur. Kimlik bilgisi bağlantı silinmeden yenilenir (`PUT …/credentials` → LiteLLM `PUT /v1/mcp/server`, 202).
   Yapıştırılan anahtar ve e-posta kırpılır.
+
+## ADR-041 — Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de
+
+**Sorun.** Ajan katmanı doküman asistanı için yazıldı; MCP ve onaylı yazma üstüne eklendi. Kaynak koruması, biçim
+skill'leri, düzeltmesiz döngü, bağlamı dolduran araç şemaları ve yalnızca portalda onay, Jira gibi işlem
+asistanlarında yanlış davranış üretti (docs/19 §1).
+
+**Karar.** Hazır harness: **LangChain Deep Agents** (MIT; `create_agent` + middleware + LangGraph) — planlama,
+`SKILL.md` skill'leri (aşamalı yükleme), alt ajan, interrupt + checkpointer, özetleme, araç seçimi, sandbox
+arayüzü kutudan. Hisar'a özgü olan her şey middleware: kiracı / kimlik (müşterinin anahtarı, ADR-009), izin
+politikası (kanal + asistan + kurum kuralı), doküman atıf denetimi (yalnızca doküman aracı kullanıldıysa), araç
+sonucu sözleşmesi (`ok | bos | hata` + ipucu), olay akışı, koruma (ADR-019), koşu özeti (ADR-031). Talimat
+katmanlı (harness / kurum / asistan / ortam / skill dizini). Onayda çalıştırma durur ve kaldığı yerden sürer.
+Yeni bağımlılıklar: `deepagents`, `langchain`, `langchain-openai` (sabit sürüm). docs/07'deki "LangChain model
+sarmalayıcısı kullanılmaz" kararı kalkar; model çağrısı LiteLLM'e (OpenAI uyumlu) müşterinin anahtarıyla.
+
+**Sonuç.** Geçiş aşamalı (docs/19 §9, H0–H7); H0 bugünkü davranışı Deep Agents üzerinde birebir korur.
+`/v1/chat/completions` hiçbir aşamada bozulmaz. Risk: çerçeve sürüm değişiklikleri — sürüm sabit, yükseltme
+testlerle.
+
+## ADR-042 — Yalıtılmış çalışma ortamı (sandbox): gVisor, aynı sunucuda süzgeçli Docker API
+
+**Sorun.** Skill betikleri, veri dönüştürme ve dosya üretme kod çalıştırmayı gerektirir. Bulut sandbox'ları veri
+dışarı çıkardığı için kullanılamaz; ayrı sunucu yok.
+
+**Karar.** `sandbox-service` (Compose'ta ayrı konteyner) her çalıştırma için kısa ömürlü **gVisor (runsc)**
+konteyneri açar: root değil, salt okunur kök, `tmpfs` çalışma alanı, `CapDrop=ALL`, seccomp, ağ yok, CPU / bellek
+/ süre / disk / süreç sınırı (`limits.toml`), sabit sürümlü imaj, içeride hiçbir anahtar. Docker'a yalnızca
+**süzgeçli vekil** (`sandbox-docker-api`, izlemedeki `docker-api` deseni) üzerinden erişir; vekil yalnızca
+`hisar-sandbox` etiketli ve kısıtları taşıyan oluşturma isteklerini geçirir. Dosyalar çağrının yetkisiyle girer,
+çıktılar kurumun nesne deposuna. Ağ gerekirse yalnızca çıkış vekilinden izinli adrese. Yerel macOS'ta gVisor yok:
+yalnızca `SANDBOX_DEV_RUNC=1` ile runc + aynı kısıtlar ve "yalıtım zayıf" uyarısı; sunucuda yasak.
+
+**Sonuç.** Tek sunucuda Docker soketi hiçbir uygulama servisine verilmez; vekil ana saldırı yüzeyi, testle
+denetlenir. Ayrı makine gelince yalnızca adres değişir.
+
+## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
+
+**Sorun.** Asistan kaydedildiği an her kanalda değişiyor; denenmemiş değişiklik üretime çıkıyor, geri dönülemiyor.
+
+**Karar.** Asistan değişiklikleri **taslakta** birikir; taslak yalnızca önizlemede (yazma kuru çalıştırma,
+açıkça işaretli) ve değerlendirmede çalışır. **Yayınla** değişmez sürüm üretir (talimat, model rolü, araçlar,
+bağlantılar ve izinler, sürümü sabit skill'ler, politika, koleksiyonlar; sürüm notu). Sohbet, API ve gömülü
+pencere yalnızca etkin yayın sürümünü çalıştırır; hiç yayınlanmamış asistan görünmez. Geri alma tek adım; API
+sürüm sabitleyebilir (`assistant:<ad>@vN`). Platform yayın kapısı koymaz; kurum isterse **yönetişim kuralı**
+tanımlar (asgari değerlendirme skoru, zorunlu değerlendirme, dört göz, onaylı yazmada ek onay), varsayılan kapalı,
+kural = tür + parametre.
+
+**Sonuç.** Göç: mevcut asistanlar ilk yayın sürümü (`v1`) olarak taşınır, davranış değişmez.

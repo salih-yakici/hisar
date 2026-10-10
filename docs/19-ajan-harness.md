@@ -1,0 +1,197 @@
+# Ajan harness mimarisi
+
+> Durum: **onaylandı (2026-10-10)**, uygulama aşamalı (§9). Kararlar: ADR-041 (harness), ADR-042 (yalıtılmış
+> çalışma ortamı), ADR-043 (asistan yaşam döngüsü). `docs/07-ajan-katmani.md`'nin yerini H0 ile alır.
+> Kararlar (2026-10-10, kullanıcı): hazır harness kullanılır; sandbox baştan tam tasarlanır; API'de yazma asistan
+> ayarıyla açılır; gömülü pencerede kurum açabilir (önce denenir); asistanların sürüm + yayın yaşam döngüsü olur;
+> platform skill deposu + kurumun kendi skill'leri; model sorunu ayrı (büyük model geliyor), kurgu sağlam olsun.
+
+## 1. Neden
+
+Bugünkü ajan katmanı doküman asistanı için yazıldı; MCP ve onaylı yazma sonradan eklendi. Jira denemesindeki
+sorunların (kaynak koruması, doküman biçimi skill'leri, düzeltmesiz döngü, bağlamı dolduran araç şemaları, görünmeyen
+araç girdileri, yalnızca portalda onay) ortak kökü bu. Hedef: **Hisar bir ajan platformu**; doküman araması
+yeteneklerden biri. Her asistan aynı harness'te, sürümlü, test edilip yayınlanarak, portaldan ve API'den çalışır.
+
+## 2. Temel: hazır harness, bizim politikamız
+
+**Seçim: LangChain Deep Agents** (MIT; LangChain `create_agent` + middleware + LangGraph üzerinde). Claude Code /
+Claude Agent SDK'nın kalıplarını izler; ihtiyacımızın çoğu kutudan çıkar:
+
+| İhtiyaç | Deep Agents / LangChain'de | Bizim eklediğimiz |
+|---|---|---|
+| Döngü (model ⇄ araç) | `create_agent` / `create_deep_agent` | — |
+| Planlama | yapılacaklar aracı (todo) | — |
+| Skill'ler (`SKILL.md`, aşamalı yükleme) | skill middleware / ayrıştırıcı | depo (platform + kurum), sürüm, onay |
+| İnsan onayı | `interrupt_on` + checkpointer + `Command(resume=…)` | kanal politikası, onay kartı, API `requires_action` |
+| Bağlam özetleme | Summarization middleware | bütçe kısıtları (`limits.toml`) |
+| Araç seçimi (çok araç) | araç seçme middleware'i | MCP araç dizini |
+| Dosya sistemi / betik | backend arayüzü (sandbox) | **kendi sandbox backend'imiz** (§5) |
+| Alt ajan | `task` aracı | izin profili alt ajana da geçer |
+| Model | LangChain sohbet modeli | LiteLLM'e (OpenAI uyumlu) müşterinin anahtarıyla (ADR-009) |
+
+Bizim yazdığımız **middleware**'ler (harness'i değiştirmeden takılır):
+- **Kiracı ve kimlik**: her çağrı kiracı süzgeçli; model ve MCP çağrıları müşterinin anahtarıyla.
+- **İzin politikası**: her araç çağrısından önce izinli / onay gerekli / yasak (§4).
+- **Doküman dayanağı**: doküman araçları kullanıldıysa atıf denetimi (bugünkü kaynak koruması, yalnızca orada).
+- **Araç sonucu biçimi**: boş sonuç ve hata modele açık metin + ipucu (bağlantı kartından / skill'den).
+- **Olaylar**: delta, araç başladı/bitti (girdi özeti dahil), onay gerekli, bitti — portal ve API aynı olaylar.
+- **Koruma (ADR-019)** ve **koşu özeti (ADR-031)**: bugünkü gibi, içeriksiz.
+
+Bağımlılık değişikliği (onay gerekli): `deepagents`, `langchain`, `langchain-openai` eklenir; docs/07'deki
+"LangChain model sarmalayıcısı kullanılmaz" kararı kalkar. Ayrıntılar (Python API'sinde skill ve sandbox
+parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
+
+## 3. Talimat, skill ve araçlar
+
+### 3.1 Sistem talimatı katmanları
+1. **Harness talimatı** (platformun, sürümlü): araç kullanımı, belirsizlikte sor, boş sonuç / hatada yeniden dene
+   ya da açıkça söyle, yazmada öner-onay, uydurmama.
+2. **Kurum talimatı** (tüm asistanlara: dil, hitap).
+3. **Asistan talimatı** (görev).
+4. **Ortam**: tarih, kanal, kullanıcı (portalda), bağlantılar ve bağlantı bilgileri (site, proje).
+5. **Skill dizini**: yalnızca ad + açıklama (gövde gerekince yüklenir).
+
+### 3.2 Skill deposu
+- **Biçim**: Agent Skills standardı — klasör, `SKILL.md` (ön bilgi: `name`, `description`, `version`,
+  isteğe bağlı `allowed-tools`) + gövde + ek dosyalar (şablon, örnek, referans, **betik**). Betikler yalnızca
+  sandbox'ta çalışır (§5).
+- **Platform deposu** (`catalog/skills/`, sürümlü, bizim; başlangıç: `jql-yazimi`, `jira-kayit-yonetimi`,
+  `sozlesme-inceleme`, `excel-raporu`, `resmi-yazisma`, `belge-ozeti`; bugünkü 6 biçim skill'i burada "biçim"
+  türü olarak kalır).
+- **Kurum deposu**: kurum yöneticisi yazar ya da içe aktarır (zip / git adresi). Kurum skill'i taslak → kurum
+  yöneticisi onayı → yayınlanmış sürüm. İçerik ve betik kurumundur; denetim kaydı içeriksiz.
+- **Güvenlik**: skill araç izni vermez (yalnızca `allowed-tools` ile daraltır); betik her zaman sandbox'ta;
+  içe aktarılan skill'de istem enjeksiyonu riski kullanıcıya gösterilir.
+- **Bağlantı kartları skill önerir**: Atlassian bağlanınca `jql-yazimi` önerilir.
+
+### 3.3 Araçlar
+- **Kaynaklar**: yerleşik (doküman ara/oku, hesap, dosya oluştur…), MCP (bağlantılar, LiteLLM üzerinden),
+  sandbox (dosya sistemi, betik çalıştırma), harness (todo, alt ajan, kullanıcıya sor).
+- **Çok araç**: araç dizini + araç seçimi middleware'i; şemalar ihtiyaç anında. Kırpma kalkar.
+- **Sonuç sözleşmesi**: `{durum: ok|bos|hata, ozet, veri, ipucu?}`; büyük çıktı sandbox dosyasına yazılır, modele
+  özet + yol gider.
+- **Şeffaflık**: kullanıcı kendi sohbetinde her adımın aracını, **girdisini** (ör. JQL) ve sonuç özetini görür.
+
+## 4. İzin katmanı ve kanallar
+
+Her araç çağrısı: **izinli · onay gerekli · yasak**. Girdiler: aracın türü (okuma / yazma / yıkıcı / betik),
+kurum izni, asistan izni, **kanal politikası**, kurum kuralları (kanca: "SCRUM dışına yazma yok" gibi).
+
+| Kanal | Okuma | Yazma | Onaylayan |
+|---|---|---|---|
+| Portal sohbeti | izinli | onay gerekli | sohbetteki kullanıcı |
+| API | izinli | **asistan ayarı**: kapalı (varsayılan) / onay gerekli / izinli listede otomatik | çağıran uygulama: `requires_action` → `POST /v1/runs/{id}/actions/{aid}` |
+| Gömülü pencere | izinli | **kurum açabilir**: kapalı (varsayılan) / onay gerekli | penceredeki son kullanıcı (pencerede onay kartı) |
+| Taslak önizleme | izinli | **kuru çalıştırma** (varsayılan) | deneyen yönetici |
+| Değerlendirme | izinli (kayıtlı yanıtlar) | yasak, "onay istendi" olarak puanlanır | — |
+
+- Onayda çalıştırma **durur** (LangGraph interrupt), durum Postgres checkpointer'da (RLS); karar gelince
+  **kaldığı yerden** sürer (bugünkü "yeni tur" yaklaşımı kalkar).
+- **Kuru çalıştırma (dry-run)**: yazma aracı çağrılmış gibi gösterilir, gerçek sisteme gitmez; taslak
+  önizlemede ve değerlendirmede varsayılan. Görünür olmak zorunda: önizlemenin üstünde kalıcı not ("Kuru
+  çalıştırma: yazma işlemleri gerçek sisteme gitmez"), onay kartında ve adımda **KURU** rozeti, modele giden
+  sonuçta "kuru çalıştırma, işlem yapılmadı" ibaresi (model "oluşturuldu" demesin). Böylece gömülü penceredeki
+  yazma üretime açılmadan denenir.
+- Otonomi kademeleri (docs/07) bu katmanda: salt okunur → taslak → onaylı → izinli listede otomatik.
+
+## 5. Yalıtılmış çalışma ortamı (sandbox) — baştan
+
+Skill betikleri, veri dönüştürme, dosya üretme (Excel, PDF), kod yorumlama burada çalışır. **Veri binadan
+çıkmaz**: bulut sandbox'ları (Modal, Daytona, E2B bulut) kullanılmaz.
+
+- **Servis**: `sandbox-service` (Compose'ta ayrı konteyner, aynı sunucu — başka sunucu yok). agent-service ona
+  Deep Agents'ın sandbox backend arayüzüyle bağlanır: `execute(komut)`, dosya oku/yaz/listele. Ayrı makine / VM
+  olursa yalnızca adres değişir.
+- **Yalıtım**: her çalıştırma (ya da konuşma) için kısa ömürlü **gVisor (runsc)** konteyneri; ileride daha sıkı
+  gerekirse Firecracker / Kata. Konteyner: root değil, salt okunur kök, `tmpfs` çalışma alanı, seccomp, CPU /
+  bellek / süre / disk / süreç sayısı sınırı (`limits.toml`), ağ **kapalı**.
+- **Ağ**: varsayılan yok. Skill ağ isterse yalnızca çıkış vekilinden (ADR-021'deki gibi) ve izinli adreslere.
+  İç ağ (Postgres, Redis, LiteLLM, Keycloak) hiçbir koşulda erişilemez.
+- **Dosyalar**: girdi dosyaları (sohbet ekleri, koleksiyon belgeleri) yalnızca çağrının yetkisiyle kopyalanır;
+  çıktılar kurumun nesne deposuna (RustFS, kiracı öneki) ve sohbete "indir" olarak. Çalışma alanı çalıştırma
+  bitince silinir.
+- **İmaj**: sürümlü, sabitlenmiş temel imaj (Python + yaygın kütüphaneler: pandas, openpyxl, reportlab…);
+  kurum paket kuramaz (ilk sürüm), ek paket ihtiyacı imaj sürümüyle gelir.
+- **Kimlik**: sandbox içine hiçbir anahtar girmez; MCP ve model çağrıları sandbox'tan değil harness'ten.
+- **Gözlem**: süre, çıkış kodu, kaynak kullanımı (içeriksiz); stdout / stderr yalnızca kullanıcının adımında.
+- **Docker erişimi (tek sunucu)**: Docker soketi host'ta root demek; hiçbir uygulama servisine verilmez.
+  sandbox-service konteynerleri **süzgeçli Docker API vekili** (`sandbox-docker-api`; izlemedeki `docker-api`
+  deseni: nginx + njs süzgeci) üzerinden açar. Vekil yalnızca şunlara izin verir: konteyner oluştur / başlat /
+  bekle / günlük / sil, yalnızca `hisar-sandbox` etiketli konteynerlerde; oluşturma gövdesi denetlenir:
+  `Runtime=runsc`, `NetworkMode=none`, `Privileged=false`, `CapDrop=ALL`, `ReadonlyRootfs`, yalnızca izinli
+  imaj, bağlama yok (yalnızca adlandırılmış çalışma alanı birimi), kaynak sınırları zorunlu. Uymayan istek 403.
+  Vekil ve sandbox-service ayrı, `internal` bir ağda; agent-service yalnızca sandbox-service'e erişir.
+- **gVisor kurulumu**: `runsc` host'a kurulur ve Docker'a çalışma zamanı olarak kaydedilir (`make sandbox-init`,
+  belgeli). **Yerel geliştirme (macOS)**: Docker Desktop'ta gVisor yok; sandbox-service `runsc` yoksa çalışmayı
+  reddeder. Yalnızca `SANDBOX_DEV_RUNC=1` ile `runc` + aynı kısıtlar (ağsız, ayrıcalıksız) kullanılır ve her
+  çıktıda "geliştirme: yalıtım zayıf" uyarısı; sunucuda bu değişken boş (`make check-env` denetler).
+
+## 6. Asistan yaşam döngüsü: sürüm, test, yayın
+
+Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar yalnızca **yayınlanmış sürümü** görür.
+
+- **Taslak**: formda yapılan her değişiklik taslağa yazılır. Taslak yalnızca asistan formunun önizlemesinde ve
+  değerlendirmede çalışır.
+- **Sürüm**: "Yayınla" → değişmez sürüm (`v3`): talimat, model rolü, araçlar, bağlantılar + izinler, skill'ler
+  (**sürümleriyle sabitlenmiş**), politika, koleksiyon bağları. Sürüm notu zorunlu.
+- **Yayın**: platform kapı koymaz; kurum yöneticisi "Yayınla" der, sürüm notu yazar, yayınlanır. Yayın
+  ekranında son değerlendirme sonucu ve taslakla yayın arasındaki fark bilgi olarak görünür.
+- **Yönetişim kuralları (kurumun, isteğe bağlı, varsayılan kapalı)**: kurum isterse yayın kuralı koyar; kural
+  sağlanmazsa "Yayınla" kapalıdır ve nedeni yazar. İlk kural türleri:
+  - asgari değerlendirme skoru (son koşu, taslak sürümle) — ör. %80;
+  - değerlendirme koşusu zorunlu (son değişiklikten sonra);
+  - ikinci onay (dört göz): yayını başka bir yönetici onaylar;
+  - onaylı yazma açık sürümde ek onay.
+  Kurallar kurumun ayarı (kod sabiti değil), değişiklikleri denetim kaydında; yeni kural türü eklemek kural
+  motorunu değiştirmez (kural = tür + parametre).
+- **Kanallar**: Sohbet, API (`assistant:<ad>`), gömülü pencere yalnızca **etkin yayın sürümünü** çalıştırır.
+  Hiç yayınlanmamış asistan bu kanallarda görünmez.
+- **Geri alma**: önceki sürüme tek tıkla dön; API isterse sürüm sabitler (`assistant:<ad>@v2`).
+- **Ortamlar** (sonraki adım): kurumun "test" ve "üretim" kanalları ayrı sürüme bağlanabilir (gömülü pencere
+  önce test sitesinde denenir).
+- **Bağımlılık değişince**: bağlantının araç izni kapanırsa ya da skill sürümü geri çekilirse etkilenen
+  yayınlar uyarı verir; sessizce değişmez.
+- **Değişiklik kaydı**: sürümler arası fark (talimat diff'i, eklenen/çıkan araç) portalda görünür.
+
+## 7. Gözlem ve değerlendirme
+
+- **Kullanıcıya**: adım adım ne yapıldı (araç, girdi, sonuç özeti, hata metni).
+- **Kuruma**: Langfuse izi (self-hosted) — tam iz yalnızca kurumun, saklama kısıtlı.
+- **Platforma**: içeriksiz koşu özeti + harness olayları.
+- **Ajan değerlendirmesi**: senaryo = soru + beklenen araç / argüman örüntüsü + beklenen davranış (boşta yeniden
+  dene, yazmada onay iste, kapsam dışında reddet). Bağlı sistemler kayıtlı yanıtlarla (taklit) çalışır.
+  Yayın kapısının parçası.
+
+## 8. API
+
+- `POST /v1/chat/completions` korunur (OpenAI uyumlu); onay gerekirse `hisar.required_action` ile döner.
+- Yeni **çalıştırma API'si** (OpenAI Responses kavramlarıyla hizalı): `POST /v1/runs` (asenkron, akışlı),
+  `GET /v1/runs/{id}`, `POST /v1/runs/{id}/actions/{aid}` (onay / ret), çalıştırma olayları ve çıktı
+  dosyaları. Asistan API'den **tam yetenekle** (skill, sandbox, onaylı yazma) çağrılır.
+- Kimlik: müşterinin API anahtarı; API'den verilen onay denetim kaydında anahtar adıyla.
+
+## 9. Geçiş planı
+
+| # | Aşama | İçerik |
+|---|---|---|
+| H0 | Temel | Bağımlılıklar (onaylı), Deep Agents üzerinde bugünkü davranışla eşdeğer çekirdek (doküman + MCP), bütün testler geçer |
+| H1 | Talimat + araç sözleşmesi | Katmanlı talimat, sonuç sözleşmesi, ipuçları, adım şeffaflığı |
+| H2 | İzin katmanı + checkpointer | Politika profili, interrupt / devam, kuru çalıştırma, kanallar |
+| H3 | Yaşam döngüsü | Taslak / sürüm / yayın / geri alma, kanallar yalnızca yayın, yayın kapısı |
+| H4 | Skill deposu | `SKILL.md`, platform skill'leri, kurum skill'leri (yaz / içe aktar / onay / sürüm) |
+| H5 | Sandbox | sandbox-service, gVisor, dosyalar, imaj, skill betikleri |
+| H6 | Çalıştırma API'si + gömülü pencerede yazma | `/v1/runs`, `requires_action`, pencerede onay kartı |
+| H7 | Ajan değerlendirmesi + alt ajan + ortamlar | Senaryolar, test/üretim kanalları |
+
+H0 dışındaki her aşama ayrı ADR / test / doküman; `/v1/chat/completions` hiçbir aşamada bozulmaz.
+
+## 10. Kararlar (2026-10-10)
+
+1. **Bağımlılıklar**: `deepagents`, `langchain`, `langchain-openai` eklenir, sürümler sabitlenir (`uv.lock`).
+2. **Sandbox**: gVisor (`runsc`); aynı sunucuda ayrı konteyner (`sandbox-service`) + süzgeçli Docker API vekili.
+   Ayrı makine gelirse yalnızca adres değişir.
+3. **Taslak önizlemede yazma**: kuru çalıştırma, önizlemede / kartta / adımda açıkça işaretli.
+4. **Yayın**: platform kapısı yok; kurum isterse yönetişim kuralı koyar (asgari skor, zorunlu değerlendirme,
+   dört göz…), varsayılan kapalı.
+5. **Model**: kurgu modelden bağımsız; büyük model sunucuda gelince aynı senaryolarla ölçülür.
