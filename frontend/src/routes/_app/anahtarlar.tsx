@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { ApiKeysPanel } from "@/features/api-keys/components/api-keys-panel"
 import { Quickstart } from "@/features/api-keys/components/quickstart"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { WebhooksPanel } from "@/features/webhooks/components/webhooks-panel"
 
 /** ?olustur=1 → oluşturma diyaloğu açık gelir (onboarding 1. adım). */
 const searchSchema = z.object({ olustur: z.boolean().optional().catch(undefined) })
@@ -32,6 +33,7 @@ function ApiKeysPage() {
         onCreateOpened={() => navigate({ search: {}, replace: true })}
       />
       <Quickstart />
+      {canManage && <WebhooksPanel />}
     </div>
   )
 }

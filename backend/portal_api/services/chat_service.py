@@ -174,7 +174,8 @@ class ChatService:
             if draft is not None:
                 actor.require_role(Role.OWNER, Role.ADMIN)
                 definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
-                                                await self._known_skills(uow), await _approved_mcp(uow))
+                                                await self._known_skills(uow), await _approved_mcp(uow),
+                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -198,7 +199,8 @@ class ChatService:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
-                                              await self._known_skills(uow), await _approved_mcp(uow))
+                                              await self._known_skills(uow), await _approved_mcp(uow),
+                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
             ids = clean_collection_ids(collection_ids)
             collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
             team, slug, per_minute = await _tenant_context(uow)

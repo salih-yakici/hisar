@@ -22,9 +22,6 @@ async function hostServer(page: () => string): Promise<{ origin: string; server:
 
 test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay kartı → onay", async ({ page }, info) => {
   test.setTimeout(300_000)
-  // Aynı kiracıda önceki testler MCP bağlantısı silince LiteLLM'in araç listesi bir süre alınamıyor (ayrı iş);
-  // pencere iki projede aynı olduğundan (mobil yerleşimi embed.spec'te) yalnızca masaüstünde koşar.
-  test.skip(info.project.name !== "desktop", "kiracının MCP bağlantıları projeler arasında paylaşılıyor")
   const tag = `${info.project.name} ${Date.now().toString(36)}`
   let token = ""
   const host = await hostServer(
@@ -72,7 +69,8 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
         name,
         definition: {
           model: "strong",
-          system_prompt: "Sen İK asistanısın. İzin talebini izin_talebi_olustur aracıyla oluştur. Kısa cevap ver.",
+          system_prompt:
+            "Sen İK asistanısın. Kullanıcı izin talebi isterse soru sormadan HEMEN izin_talebi_olustur aracını çağır; araç onay ister, sen yalnızca çağır. Kısa cevap ver.",
           tools: [],
           temperature: 0,
           output_format: "markdown",
@@ -122,12 +120,15 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
     const frame = page.frameLocator('iframe[title="Asistan"]')
     // Yerel küçük model ara sıra boş cevap verip aracı çağırmaz: kart gelmezse soru yeniden sorulur (en çok 3 kez)
     const card = frame.locator(".approval")
-    for (let attempt = 0; attempt < 3 && (await card.count()) === 0; attempt++) {
+    for (let attempt = 0; attempt < 4 && (await card.count()) === 0; attempt++) {
       const input = frame.getByLabel("Sorunu yaz")
+      const replies = async () => (await frame.locator(".msg.bot").count()) + (await card.count())
+      const before = await replies()
       await expect(input).toBeEnabled({ timeout: 200_000 })
       await input.fill("1002 numaralı personel için 3 günlük izin talebi oluştur.")
       await input.press("Enter")
-      await expect(input).toBeEnabled({ timeout: 200_000 })
+      // Cevap ya da onay kartı gelene kadar bekle (giriş kutusunun durumu yarışa açık)
+      await expect.poll(replies, { timeout: 200_000 }).toBeGreaterThan(before)
     }
     await expect(card).toContainText("Onayın gerekiyor")
     await expect(card).toContainText("izin_talebi_olustur")

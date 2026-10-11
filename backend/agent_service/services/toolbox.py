@@ -119,6 +119,10 @@ class Toolbox:
     def binding(self, name: str) -> McpBinding | None:
         return self._mcp.get(name)
 
+    def add_mcp(self, bindings: dict[str, McpBinding]) -> None:
+        """`arac_ara` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
+        self._mcp.update(bindings)
+
     async def run(self, name: str, args: dict, confirmed: bool = False) -> str:
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir

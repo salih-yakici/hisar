@@ -32,7 +32,7 @@ RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})
 DRAFT_SLUG = "taslak"
 
 
-MAX_MCP = 5
+MAX_MCP = 100                                     # üst sınır; kurumun sınırı `mcp_per_assistant` (ADR-048)
 API_WRITE_MODES = ("off", "approve", "auto")     # API'de yazma (ADR-046): kapalı / uygulama onaylar / listede otomatik
 MAX_AUTO_TOOLS = 20
 TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
@@ -87,7 +87,7 @@ class Definition:
                                    for x in d.get("delegates") or () if isinstance(x, dict)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
-                  known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
+                  known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached)."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
         if not prompt or len(prompt) > PROMPT_MAX:
@@ -112,8 +112,9 @@ class Definition:
         if known_skills is not None and (unknown_skills := [k for k in skills if k not in known_skills]):
             raise AppError("validation_error", 422, f"Bilinmeyen skill: {', '.join(unknown_skills)}")
         mcp = tuple(dict.fromkeys(self.mcp))
-        if len(mcp) > MAX_MCP or not all(MCP_SLUG.fullmatch(m) for m in mcp):
-            raise AppError("validation_error", 422, f"En fazla {MAX_MCP} MCP bağlantısı")
+        cap = min(max_mcp, MAX_MCP)
+        if len(mcp) > cap or not all(MCP_SLUG.fullmatch(m) for m in mcp):
+            raise AppError("validation_error", 422, f"En fazla {cap} bağlı sistem")
         if known_mcp is not None and (unknown_mcp := [m for m in mcp if m not in known_mcp]):
             raise AppError("validation_error", 422, f"Onaylı olmayan MCP bağlantısı: {', '.join(unknown_mcp)}")
         if self.api_write not in API_WRITE_MODES:

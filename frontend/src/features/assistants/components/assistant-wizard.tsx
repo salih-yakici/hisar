@@ -701,6 +701,17 @@ function McpPicker({ form }: { form: Form }) {
   )
   const chosen = useWatch({ control: form.control, name: "mcp" })
   const writeTools = usable.filter((c) => chosen.includes(c.slug)).flatMap((c) => c.write_tools ?? [])
+  // Çok bağlantılı kurum (ADR-048): arama + seçilenler üstte
+  const [query, setQuery] = useState("")
+  const q = query.trim().toLocaleLowerCase("tr")
+  const shown = [...usable]
+    .filter(
+      (c) =>
+        !q ||
+        chosen.includes(c.slug) ||
+        [c.name, ...c.enabled_tools, ...(c.write_tools ?? [])].some((x) => x.toLocaleLowerCase("tr").includes(q))
+    )
+    .sort((a, b) => Number(chosen.includes(b.slug)) - Number(chosen.includes(a.slug)))
   return (
     <CapabilitySection
       id="yetenek-mcp"
@@ -724,31 +735,47 @@ function McpPicker({ form }: { form: Form }) {
           control={form.control}
           name="mcp"
           render={({ field }) => (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {usable.map((c) => (
-                <ToggleCard
-                  key={c.slug}
-                  checked={field.value.includes(c.slug)}
-                  onChange={(on) =>
-                    field.onChange(on ? [...field.value, c.slug] : field.value.filter((v) => v !== c.slug))
-                  }
-                  title={c.name}
-                  body={[
-                    c.enabled_tools.length &&
-                      t("{{count}} okuma aracı: {{tools}}", {
-                        count: c.enabled_tools.length,
-                        tools: c.enabled_tools.join(", "),
-                      }),
-                    c.write_tools?.length &&
-                      t("{{count}} onaylı yazma aracı: {{tools}}", {
-                        count: c.write_tools.length,
-                        tools: c.write_tools.join(", "),
-                      }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+            <div className="flex flex-col gap-3">
+              {usable.length > 6 && (
+                <Input
+                  type="search"
+                  aria-label={t("Bağlı sistemlerde ara")}
+                  placeholder={t("Sistem ya da araç adıyla ara")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
-              ))}
+              )}
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "Birden çok sistem seçebilirsin: asistan her soruda yalnızca soruyla ilgili araçları görür, gerekirse diğerlerini kendisi arar."
+                )}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {shown.map((c) => (
+                  <ToggleCard
+                    key={c.slug}
+                    checked={field.value.includes(c.slug)}
+                    onChange={(on) =>
+                      field.onChange(on ? [...field.value, c.slug] : field.value.filter((v) => v !== c.slug))
+                    }
+                    title={c.name}
+                    body={[
+                      c.enabled_tools.length &&
+                        t("{{count}} okuma aracı: {{tools}}", {
+                          count: c.enabled_tools.length,
+                          tools: c.enabled_tools.join(", "),
+                        }),
+                      c.write_tools?.length &&
+                        t("{{count}} onaylı yazma aracı: {{tools}}", {
+                          count: c.write_tools.length,
+                          tools: c.write_tools.join(", "),
+                        }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  />
+                ))}
+              </div>
             </div>
           )}
         />
@@ -765,7 +792,7 @@ function McpPicker({ form }: { form: Form }) {
                 </label>
                 <p id="wz-mcp-yazma-aciklama" className="text-[13px] break-words text-muted-foreground">
                   {t(
-                    "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.",
+                    "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. API'de aşağıdaki seçimle, gömülü pencerede Sitene göm ayarıyla açılır.",
                     { tools: writeTools.join(", ") }
                   )}
                 </p>

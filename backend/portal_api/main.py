@@ -39,10 +39,11 @@ from portal_api.api import (
     tenants,
     usage,
     users,
+    webhooks,
 )
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
-from portal_api.dependencies import build_eval_recovery, build_eval_runner
+from portal_api.dependencies import build_catalog_refresher, build_eval_recovery, build_eval_runner
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -76,7 +77,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                 with metrics.serve(settings.metrics_port):
                     if settings.eval_worker_enabled:
                         async with eval_worker.running(build_eval_runner(app.state), build_eval_recovery(app.state),
-                                                       settings.redis_url, settings.eval_worker_jobs):
+                                                       settings.redis_url, settings.eval_worker_jobs,
+                                                       build_catalog_refresher(app.state)):
                             yield
                     else:
                         yield
@@ -112,6 +114,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(guardrails.router)
     app.include_router(embed.router)
     app.include_router(mcp.router)
+    app.include_router(webhooks.router)
     return app
 
 

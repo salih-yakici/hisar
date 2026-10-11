@@ -22,6 +22,7 @@ from ingest_worker.config import IngestSettings
 from ingest_worker.services.ingest_service import IngestService, Throttle
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
 from ingest_worker.services.sweeper import Sweeper
+from ingest_worker.services.tool_catalog import ToolCatalogJob
 
 
 @dataclass
@@ -31,6 +32,7 @@ class Wired:
     ingest: IngestService
     sweeper: Sweeper
     question_topics: QuestionTopicsJob
+    tool_catalog: ToolCatalogJob
 
 
 def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
@@ -59,7 +61,8 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     topics = QuestionTopicsJob(PgTenantDirectory(sessions), PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity))
-    return Wired(engine, http, ingest, sweeper, topics)
+    tools = ToolCatalogJob(PgTenantDirectory(sessions), scope, embedder)
+    return Wired(engine, http, ingest, sweeper, topics, tools)
 
 
 def max_jobs(settings: IngestSettings) -> int:

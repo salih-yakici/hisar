@@ -154,7 +154,6 @@
   "Toplam parça": "Total chunks",
   "Asistan başına araç": "Tools per agent",
   "MCP bağlantısı": "MCP connections",
-  "Asistan başına MCP aracı": "MCP tools per agent",
   "Asistan başına değerlendirme sorusu": "Evaluation questions per agent",
   "Günde davet": "Invites per day",
   "Günde anahtar oluşturma": "Key creations per day",
@@ -207,5 +206,7 @@
   "Memnuniyet": "Satisfaction",
   "memnuniyet {{rate}} · {{count}} geri bildirim_one": "satisfaction {{rate}} · {{count}} rating",
   "memnuniyet {{rate}} · {{count}} geri bildirim_other": "satisfaction {{rate}} · {{count}} ratings",
-  "{{up}} beğeni, {{down}} beğenmeme": "{{up}} helpful, {{down}} not helpful"
+  "{{up}} beğeni, {{down}} beğenmeme": "{{up}} helpful, {{down}} not helpful",
+  "Asistan başına bağlı sistem": "Connected systems per agent",
+  "Çalıştırmada modele verilen araç": "Tools given to the model per run"
 }

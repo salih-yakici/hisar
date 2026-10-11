@@ -90,6 +90,14 @@ class LiteLLMGateway:
         stream = await self.open_stream(caller, {**body, "stream": True, "stream_options": {"include_usage": True}})
         return _chunks(stream)
 
+    async def embed(self, caller: CallerKey, model: str, text: str) -> list[float]:
+        """Araç seçimi (ADR-048): sorgu gömmesi müşterinin anahtarıyla (harcama kiracıya, kural 7)."""
+        request = self._client.build_request("POST", "/v1/embeddings", json={"model": model, "input": [text[:2000]]},
+                                             headers=_auth(caller.key))
+        r = await _send(self._client, request)
+        _raise_for_status(r)
+        return list(r.json()["data"][0]["embedding"])
+
     def _chat_request(self, caller: CallerKey, body: dict) -> httpx.Request:
         return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
 

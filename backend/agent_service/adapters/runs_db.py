@@ -57,6 +57,20 @@ class DbRunStore:
                  "e": error_code})).one()
         return _run(row)
 
+    async def claim(self, tenant_id: UUID, run_id: UUID) -> Run | None:
+        """Kuyruktaki çalıştırmayı tek bir işçiye ver (ADR-048): queued → running atomik; başkası aldıysa None."""
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text(f"""
+                UPDATE api_runs SET status = 'running', updated_at = now()
+                 WHERE tenant_id = :t AND id = :id AND status = 'queued' RETURNING {_COLS}"""),
+                {"t": tenant_id, "id": run_id})).first()
+        return _run(row) if row else None
+
+    async def status(self, tenant_id: UUID, run_id: UUID) -> str | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return (await s.execute(text("SELECT status FROM api_runs WHERE tenant_id = :t AND id = :id"),
+                                    {"t": tenant_id, "id": run_id})).scalar_one_or_none()
+
     async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text("""

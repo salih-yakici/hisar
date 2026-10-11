@@ -22,15 +22,7 @@ READ_DEF = Definition("medium", "Sen Jira asistanısın.", (), 0.1, mcp=("jira",
 
 
 class LiveCounter(Client):
-    """Canlı bağlı sistem: değerlendirmede hiç çağrılmamalı (liste dahil sayılır)."""
-
-    def __init__(self):
-        super().__init__()
-        self.listed = 0
-
-    async def list_tools(self, caller):
-        self.listed += 1
-        return await super().list_tools(caller)
+    """Canlı bağlı sistem: değerlendirmede hiç çağrılmamalı."""
 
 
 class VersionedStore(Store):
@@ -70,8 +62,8 @@ async def test_eval_uses_recorded_responses_and_never_calls_live_system():
     out = await runner(model, store, client).handle(PORTAL, ask("SCRUM'da kaç kayıt var?", **EVAL, hisar_eval={
         "tools": TOOLS, "mocks": [{"tool": "searchJiraIssuesUsingJql", "args": {"jql": "SCRUM"},
                                    "response": "SCRUM-1, SCRUM-2"}]}))
-    assert client.calls == [] and client.listed == 0                       # canlıya hiç gidilmedi
-    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql"]          # şema kayıttan
+    assert client.calls == []                                              # canlıya hiç gidilmedi
+    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue"]   # katalog + kayıt
     steps = out.body["metadata"]["steps"]
     assert steps[0]["ok"] is True and steps[0]["arguments"] == {"jql": "project = SCRUM"}
     assert steps[1]["ok"] is False and steps[1]["message"].startswith("Kayıtlı yanıt yok")
@@ -79,12 +71,12 @@ async def test_eval_uses_recorded_responses_and_never_calls_live_system():
     assert "SCRUM-1, SCRUM-2" in tool_msgs[-1]["content"]
 
 
-async def test_eval_without_snapshot_lists_live_schema_but_calls_stay_recorded():
+async def test_eval_without_snapshot_uses_catalog_schema_and_calls_stay_recorded():
     client = LiveCounter()
     store = VersionedStore({("jira-asistani", "draft"): StoredAssistant("jira-asistani", "Jira", READ_DEF, ())})
     model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Önerildi."))
     out = await runner(model, store, client).handle(PORTAL, ask("Kayıt aç", **EVAL, hisar_eval={"mocks": []}))
-    assert client.listed == 1 and client.calls == []                       # yalnızca şema listesi
+    assert client.calls == []                                              # şema katalogdan
     assert out.body["metadata"]["steps"][0]["dry_run"] is True              # yazma kuru
 
 

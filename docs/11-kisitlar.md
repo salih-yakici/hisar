@@ -54,9 +54,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
 | `assistants_per_tenant` | tenant | 20 | portal-api `POST /assistants` (`assistant_limit_reached`) | **1.6 — uygulanıyor** |
-| `mcp_tools_per_assistant` | tenant | 15 | agent-service: modele verilen MCP aracı (fazlası verilmez) | **1.10.8 — uygulanıyor** |
 | `mcp_action_ttl_s` | tenant | 900 | agent-service: onay bekleyen yazma işleminin ömrü; sonra `mcp_action_expired` (ADR-040) | **uygulanıyor** |
-| `mcp_connections_per_tenant` | tenant | 10 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`) | **1.10.8 — uygulanıyor** |
+| `mcp_connections_per_tenant` | tenant | 100 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`); H8'de 10 → 100 (ADR-048) | **1.10.8 — uygulanıyor** |
 | `skills_per_tenant` | tenant | 30 | portal-api `POST /skills` (`skill_limit_reached`, ADR-045) | **H4 — uygulanıyor** |
 | `skill_body_max_chars` | tenant | 20 000 | portal-api skill gövdesi (görev; biçim en çok 1 500) | **H4 — uygulanıyor** |
 | `skill_files_max` | tenant | 10 | portal-api skill ek dosyası (`skill_too_large`) | **H4 — uygulanıyor** |
@@ -80,6 +79,13 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `eval_pattern_max_chars` | tenant | 200 | Beklenen araç argümanı örüntüsü (`validation_error`) | **H7 — uygulanıyor** |
 | `delegates_per_assistant` | tenant | 3 | Asistan başına alt asistan (`validation_error`); derinlik 1 | **H7 — uygulanıyor** |
 | `delegate_timeout_s` | tenant | 180 | Alt asistan çağrısının toplam süresi; aşınca araç zaman aşımı | **H7 — uygulanıyor** |
+| `mcp_per_assistant` | tenant | 25 | Asistan başına bağlı sistem (`validation_error`); eski sabit 5'in yerine (ADR-048) | **H8 — uygulanıyor** |
+| `tools_selected_per_run` | tenant | 8 | Anlamsal seçimle modele verilen bağlı sistem aracı; `arac_ara` ile çalıştırmada artabilir | **H8 — uygulanıyor** |
+| `tool_select_min_score` | tenant | 30 | Seçim eşiği (kosinüs benzerliği, yüzde) | **H8 — uygulanıyor** |
+| `mcp_catalog_refresh_h` | tenant | 24 | Araç kataloğunun bağlı sistemden yenilenme aralığı (portal-api işçisi) | **H8 — uygulanıyor** |
+| `webhooks_per_tenant` | tenant | 3 | Kurumun webhook adresi (`webhook_limit_reached`) | **H8 — uygulanıyor** |
+| `webhook_retries` | tenant | 6 | Başarısız teslimde üstel geri çekilmeli deneme; sonra adres askıya alınır | **H8 — uygulanıyor** |
+| `webhook_retention_days` | tenant | 30 | Teslim kaydı saklama (süpürücü) | **H8 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

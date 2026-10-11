@@ -616,6 +616,27 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
   "preview"` gönderir (ADR-044).
 - Onay kararı (ADR-044): karar aynı çalıştırmayı sürdürür; durum yoksa `mcp_action_expired` 410.
 
+### Araç kataloğu ve webhook ayarı (H8, ADR-048)
+
+- Araç kataloğu: bağlantı onayı, `PUT /mcp/connections/{id}/tools` ve `GET …/tools` (araç penceresi) kataloğu
+  sunucudan yeniler; ayrıca saatte bir süresi dolanlar (`mcp_catalog_refresh_h`). Bağlantı başına en çok 200 araç;
+  asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
+- Sohbet adımında `arac_ara` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
+
+```
+GET    /tenants/me/webhooks                      (owner/admin) → [{id, url, events, status, failures, last_status, last_error, last_at, created_at}]
+POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza sırrı yalnızca burada
+DELETE /tenants/me/webhooks/{id}                 → 204
+POST   /tenants/me/webhooks/{id}/rotate          → {secret}
+POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
+POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `run.completed`, `data.test: true`)
+GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
+```
+
+- Adres https ve genel ad (iç / özel IP, `.local` vb. reddedilir; asıl koruma çıkış vekilinde). Geliştirme ana
+  makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
+  deneme `webhook_suspended`.
+
 ### Onaylı yazma (ADR-040)
 
 - Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt
@@ -761,6 +782,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_not_live` | 409 | Etkin olmayan bağlantı açılıp kapatılmak istendi |
 | `sso_live` | 409 | Etkin bağlantı kurumdan silinemez (kapat ya da operatörden kaldırma iste) |
 | `payload_too_large` | 413 | Akışlı uçta istek gövdesi sınırı (`stream_max_body_bytes`) aşıldı |
+| `webhook_limit_reached` | 409 | Kurumun webhook adresi sınırı doldu (ADR-048) |
+| `webhook_suspended` | 409 | Askıdaki adrese deneme gönderilemez; önce etkinleştir |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
@@ -957,12 +980,29 @@ Run = {id, object: "run", model, status: queued|running|requires_action|complete
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `girdi/` klasörüne konur.
-- Arka plan görevi süreç içidir: servis yeniden başlarsa yarım kalan çalıştırma `failed` (`error.code:
-  interrupted`) olur. Onay süresi dolduysa karar `mcp_action_expired`.
+- Arka plan çalıştırması (ADR-048) Redis + Arq kuyruğunda, `runs-worker` yürütür (kopya sayısı ölçeklenir, iş tek
+  kopyaya düşer); işçinin süre sınırını aşan çalıştırma `failed` (`error.code: interrupted`). Kuyruk yapılandırılmamış
+  kurulumda süreç içi (tek kopya). Onay süresi dolduysa karar `mcp_action_expired`.
+- **Webhook** (ADR-048): kurumun adreslerine `run.requires_action`, `run.completed`, `run.failed` olaylarında POST.
+  Gövde içeriksiz: `{id: "evt_…", type, created, data: {run_id, status, model, tool?, error?}}`; ayrıntı
+  `GET /v1/runs/{id}`. Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:
+  t=<unix>,v1=<hex>` — `v1 = HMAC-SHA256(sır, t + "." + ham gövde)`; doğrularken zamanı 5 dakika içinde tut ve sabit
+  zamanlı karşılaştır. 2xx dışı yanıt yeniden denenir (30 sn, 2, 8, 32 dk, ~2, ~8,5 sa; `webhook_retries`).
+
+```python
+import hashlib, hmac, time
+def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
+    parca = dict(p.split("=", 1) for p in baslik.split(","))
+    if abs(time.time() - int(parca["t"])) > 300:
+        return False
+    beklenen = hmac.new(sir.encode(), parca["t"].encode() + b"." + govde, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(beklenen, parca["v1"])
+```
 
 | Hata kodu | HTTP | Ne zaman |
 |---|---|---|
 | `run_not_found` | 404 | Çalıştırma yok ya da başka anahtarın |
+| `queue_unavailable` | 502 | Arka plan kuyruğuna (Redis) yazılamadı (ADR-048) |
 | `run_not_waiting` | 409 | Çalıştırma bu işlem için onay beklemiyor (ör. karar zaten verildi) |
 | `file_not_found` | 404 | Dosya bu çalıştırmanın değil ya da indirme süresi doldu |
 | `payload_too_large` | 413 | Ek dosya `api_run_file_max_bytes`'ı aşıyor |

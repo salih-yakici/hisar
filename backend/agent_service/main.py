@@ -14,8 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
 from agent_service.api import chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
-from agent_service.dependencies import build_file_store, build_sandbox  # noqa: E402
-from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
+from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
 from agent_service.services.run_service import booted_now  # noqa: E402
 from hisar_core import errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
@@ -34,7 +33,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
-        app.state.agent_gate = ConcurrencyGate()
+        build_scaling(app.state, settings)            # tek kopya: süreç içi kapı; Redis varsa ortak (ADR-048)
         app.state.run_tasks = {}                       # arka plan çalıştırmaları (ADR-046), süreç içi
         app.state.booted_at = booted_now()
         app.state.skills = load_skills(settings.catalog_dir / "skills")
@@ -57,6 +56,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                         yield
         finally:
             await engine.dispose()
+            if getattr(app.state, "redis", None) is not None:
+                await app.state.redis.aclose()
 
     app = FastAPI(title="Hisar agent-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
     errors.install(app, "agent-service", settings.metrics_port, adopt_request_id=True)

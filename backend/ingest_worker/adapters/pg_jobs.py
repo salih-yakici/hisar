@@ -17,6 +17,13 @@ from ingest_worker.domain.chunking import Chunk
 from ingest_worker.ports import ClaimedDocument, SweepCandidate
 
 
+def tool_text(connection: str, title: str, description: str, context: str | None = None) -> str:
+    """Aracın gömülen metni: bağlantı adı (+ kurumun bağlantı bilgisi: site, proje anahtarları) + başlık + açıklama.
+    Bağlantı bilgisi soruyla sistemi eşler (ör. "SCRUM'daki hatalar" → Jira); ölçüm evals/tools."""
+    where = f"{connection} ({' '.join(context.split())[:300]})" if context else connection
+    return f"{where} · {title}: {description}"[:2000]
+
+
 def _vector(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.7g}" for v in values) + "]"
 
@@ -140,6 +147,23 @@ class PgDocumentJobs:
             await self._s.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t AND thread_id = ANY(:th)"),
                                   {"t": self._t, "th": stale})
         return len(stale)
+
+    async def unembedded_tools(self, limit: int) -> list[tuple[UUID, str, str]]:
+        """Araç kataloğu (ADR-048): gömmesi olmayan araçlar → (bağlantı, ad, gömülecek metin)."""
+        rows = await self._s.execute(text("""
+            SELECT t.connection_id, t.name, c.name AS connection, c.context, t.title, t.description FROM mcp_tools t
+              JOIN mcp_connections c ON c.tenant_id = t.tenant_id AND c.id = t.connection_id
+             WHERE t.tenant_id = :t AND t.embedding IS NULL ORDER BY t.listed_at LIMIT :n"""),
+            {"t": self._t, "n": limit})
+        return [(r.connection_id, r.name, tool_text(r.connection, r.title or r.name, r.description, r.context))
+                for r in rows]
+
+    async def set_tool_embeddings(self, items: list[tuple[UUID, str, list[float]]]) -> None:
+        for connection_id, name, vector in items:
+            await self._s.execute(text("""
+                UPDATE mcp_tools SET embedding = CAST(:e AS vector)
+                 WHERE tenant_id = :t AND connection_id = :c AND name = :n"""),
+                {"t": self._t, "c": connection_id, "n": name, "e": _vector(vector)})
 
     async def purge_api_runs(self, older_than: timedelta) -> int:
         result = await self._s.execute(text(

@@ -72,6 +72,12 @@ class DocumentJobs(Protocol):
         """Onay bekleyip karar verilmemiş çalıştırmaların durumu (ADR-044); döner: silinen thread sayısı."""
         ...
 
+    async def unembedded_tools(self, limit: int) -> list[tuple[UUID, str, str]]:
+        """Araç kataloğu (ADR-048): gömmesi olmayan araçlar (bağlantı, ad, metin)."""
+        ...
+
+    async def set_tool_embeddings(self, items: list[tuple[UUID, str, list[float]]]) -> None: ...
+
     async def purge_api_runs(self, older_than: timedelta) -> int:
         """Çalıştırma API'si kayıtları (ADR-046): saklama süresi dolanlar."""
         ...
@@ -147,6 +153,10 @@ class QuestionStore(Protocol):
 
 class QuestionScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[QuestionStore]: ...
+
+
+class ToolEmbedder(Protocol):
+    async def embed_tools(self, texts: list[str], tenant_id: UUID) -> list[list[float]]: ...
 
 
 class QuestionEmbedder(Protocol):

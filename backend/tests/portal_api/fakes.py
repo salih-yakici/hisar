@@ -232,6 +232,7 @@ class _FakeUoW:
         self.skills = _FakeSkills(world, tenant_id)
         self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
+        self.webhooks = _FakeWebhooks(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -255,6 +256,9 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
+                Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3,
+                Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
+                Limit.MCP_CATALOG_REFRESH_H: 24,
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
@@ -336,6 +340,20 @@ class _FakeMcp:
     async def delete(self, connection_id):
         if connection_id in self._mine():
             del self._w.mcp[connection_id]
+            self._w.__dict__.setdefault("mcp_catalog", {}).pop(connection_id, None)
+
+    async def save_catalog(self, connection_id, tools):
+        self._w.__dict__.setdefault("mcp_catalog", {})[connection_id] = list(tools)
+        return len(tools)
+
+    async def reset_embeddings(self, connection_id):
+        self._w.__dict__.setdefault("mcp_reembed", []).append(connection_id)
+
+    async def catalog_age_h(self, connection_id):
+        return 0.0 if connection_id in self._w.__dict__.get("mcp_catalog", {}) else None
+
+    async def catalog(self, connection_id):
+        return list(self._w.__dict__.get("mcp_catalog", {}).get(connection_id, []))
 
 
 class FakeMcpGateway:
@@ -1390,6 +1408,59 @@ class _FakeEvals:
         store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
         for t in tools:
             store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
+
+
+class _FakeWebhooks:
+    """WebhookRepository: kiracıya süzülü (RLS gibi)."""
+
+    def __init__(self, world, tenant_id):
+        self._w, self._t = world, tenant_id
+        self._w.__dict__.setdefault("webhooks", {})
+        self._w.__dict__.setdefault("webhook_deliveries", {})
+
+    def _mine(self):
+        return {i: w for i, (t, w) in self._w.webhooks.items() if t == self._t}
+
+    async def list(self):
+        return sorted(self._mine().values(), key=lambda w: w.created_at)
+
+    async def get(self, webhook_id):
+        return self._mine().get(webhook_id)
+
+    async def create(self, url, events, secret, actor):
+        from portal_api.domain.webhook import Webhook
+        w = Webhook(uuid4(), url, tuple(events), "active", 0, None, None, None, _now())
+        self._w.webhooks[w.id] = (self._t, w)
+        self._w.__dict__.setdefault("webhook_secrets", {})[w.id] = secret
+        return w.id
+
+    async def delete(self, webhook_id):
+        if webhook_id in self._mine():
+            del self._w.webhooks[webhook_id]
+
+    async def set_secret(self, webhook_id, secret):
+        self._w.webhook_secrets[webhook_id] = secret
+
+    async def activate(self, webhook_id):
+        t, w = self._w.webhooks[webhook_id]
+        self._w.webhooks[webhook_id] = (t, replace(w, status="active", failures=0))
+
+    async def add_delivery(self, webhook_id, event, payload):
+        from portal_api.domain.webhook import Delivery
+        d = Delivery(uuid4(), event, "pending", 0, None, _now(), None)
+        self._w.webhook_deliveries[d.id] = (self._t, webhook_id, d, payload)
+        return d.id
+
+    async def deliveries(self, webhook_id, limit):
+        return [d for t, w, d, _ in self._w.webhook_deliveries.values() if t == self._t and w == webhook_id][:limit]
+
+
+class FakeWebhookQueue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[UUID, UUID]] = []
+
+    async def enqueue(self, tenant_id, delivery_id):
+        self.jobs.append((tenant_id, delivery_id))
 
 
 class FakeEvalQueue:

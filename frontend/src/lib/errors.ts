@@ -71,6 +71,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   delegate_invalid: k("Alt asistan kurumunda yayınlanmış başka bir asistan olmalı."),
   delegate_cycle: k("Seçtiğin asistan zaten bu asistana soruyor; iki yönlü bağ kurulamaz."),
   environment_empty: k("Bu ortamda sürüm yok; önce teste yayınla."),
+  webhook_limit_reached: k("Webhook adresi sınırına ulaştın; birini sil."),
+  webhook_suspended: k("Adres askıda; önce etkinleştir."),
   eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),

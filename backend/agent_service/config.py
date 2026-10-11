@@ -29,6 +29,13 @@ class AgentSettings(CoreSettings):
     sandbox_files_user: str = "agent-files"
     sandbox_files_secret: str | None = None
     sandbox_bucket: str = "sandbox"
+    # Çok kopya (ADR-048): Redis verilmişse eşzamanlılık kapısı ortak, arka plan çalıştırması kuyrukta (runs-worker).
+    # Kuyruğa giren müşteri anahtarı RUNS_KEY_SECRET ile şifrelenir; ikisi birlikte verilmezse süreç içi kip
+    agent_redis_url: str | None = None           # REDIS_URL değil: portal'ın Redis kimliği yüklenmesin (Z4)
+    runs_key_secret: str | None = None
+    # Webhook (ADR-048): teslim yalnızca çıkış vekilinden (webhook-egress); runs-worker kullanır
+    webhook_proxy: str | None = None
+    webhook_timeout_s: float = 10.0
 
 
 @lru_cache

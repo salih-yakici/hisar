@@ -52,6 +52,11 @@ class ScriptedModel:
     async def open_stream(self, caller, body):  # pragma: no cover
         raise AssertionError
 
+    async def embed(self, caller, model, text):
+        """Araç seçimi (ADR-048): sorgu gömmesi; sahte dizin skorları kendisi verir."""
+        self.embedded = getattr(self, "embedded", []) + [(caller.key, model, text)]
+        return [1.0]
+
     async def stream_chat(self, caller, body):
         """Aynı betik, akış olarak: metin kelime kelime, araç çağrıları tek parça, sonda kullanım."""
         self.calls.append((caller.key, body))
@@ -73,7 +78,8 @@ class Limits:
         self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
                        Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
                        Limit.CHAT_HISTORY_TOKENS: 12000,
-                       Limit.TOOLS_PER_ASSISTANT: 6, Limit.MCP_TOOLS_PER_ASSISTANT: 15} | {
+                       Limit.TOOLS_PER_ASSISTANT: 6, Limit.TOOLS_SELECTED_PER_RUN: 8,
+                       Limit.TOOL_SELECT_MIN_SCORE: 30} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -213,13 +219,13 @@ async def test_groups_and_requested_collections_reach_library():
 
 async def test_concurrency_gate_rejects_when_full():
     gate = ConcurrencyGate()
-    assert gate.try_enter(TENANT, 1)
+    assert await gate.try_enter(TENANT, 1)
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1), gate=gate).handle(CALLER, body())
     assert e.value.code == "agent_busy"
-    gate.leave(TENANT)
+    await gate.leave(TENANT)
     await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1), gate=gate).handle(CALLER, body())
-    assert gate.try_enter(TENANT, 1)                                        # çalıştırma sonrası yer boşaldı
+    assert await gate.try_enter(TENANT, 1)                                        # çalıştırma sonrası yer boşaldı
 
 
 @pytest.mark.parametrize("bad", [{"model": "assistant:yok"}, {"messages": [{"role": "assistant", "content": "x"}]}])
@@ -238,7 +244,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Yıllık izin on dört gündür [1]."))
     r = AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), gate, Store())
     out = await r.handle(CALLER, body(stream=True))
-    assert isinstance(out, Stream) and not gate.try_enter(TENANT, 1)          # akış sürerken kapı tutulur
+    assert isinstance(out, Stream) and not await gate.try_enter(TENANT, 1)          # akış sürerken kapı tutulur
     raw = b"".join([c async for c in out.chunks])
     events = _events(raw)
     assert events[0]["choices"][0]["delta"] == {"role": "assistant"}
@@ -250,7 +256,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     final = events[-1]
     assert final["choices"][0]["finish_reason"] == "stop" and final["metadata"]["answer"].startswith("Yıllık izin")
     assert final["metadata"]["sources"][0]["filename"] == "izin.md" and final["usage"]["total_tokens"] == 30
-    assert raw.endswith(b"data: [DONE]\n\n") and gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
+    assert raw.endswith(b"data: [DONE]\n\n") and await gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
 
 
 async def test_ungrounded_text_is_not_streamed(monkeypatch):
@@ -293,7 +299,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
         CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
     assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı", "request_id": ""}}
-    assert gate.try_enter(TENANT, 1)
+    assert await gate.try_enter(TENANT, 1)
 
 
 def test_calculator_dates_and_safety():
@@ -430,38 +436,45 @@ async def test_skills_are_appended_to_system_prompt():
 
 
 # --- MCP araçları (ADR-021) -----------------------------------------------------------------------------
-from agent_service.ports import McpServer, McpToolSpec  # noqa: E402
+from agent_service.ports import CatalogTool, McpServer  # noqa: E402
 
 MCP_DEF = Definition("medium", "Sen İK asistanısın.", (), 0.1, mcp=("ik-sistemi",))
 MCP_STORED = StoredAssistant("ik", "İK", MCP_DEF, ())
 SERVER = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi")
+IZIN = CatalogTool("ik-sistemi", "izin_bakiyesi", "Kalan izin",
+                   {"type": "object", "properties": {"personel_no": {"type": "string"}}})
 
 
 class McpDir:
-    def __init__(self, servers=(SERVER,)):
+    """Araç kataloğu (ADR-048): onaylı bağlantılar ve kurumca açılmış araçları; `scores` sahte benzerlik."""
+
+    def __init__(self, servers=(SERVER,), tools=(IZIN, CatalogTool("baska-crm", "musteri", "başka bağlantı", {})),
+                 scores=None):
         self.servers, self.asked = list(servers), []
+        self.catalog, self.scores = list(tools), scores or {}
 
     async def approved(self, tenant_id, slugs):
         self.asked.append((tenant_id, slugs))
         return [s for s in self.servers if s.slug in slugs]
 
+    async def tools(self, tenant_id, slugs):
+        return [t for t in self.catalog if t.connection in slugs]
+
+    async def rank(self, tenant_id, slugs, vector, limit):
+        ranked = sorted(((t.connection, t.name, self.scores.get(t.name, 0.0)) for t in self.catalog
+                         if t.connection in slugs and t.embedded), key=lambda x: -x[2])
+        return ranked[:limit]
+
 
 class McpClient:
-    """LiteLLM'in müşteri anahtarıyla gösterdiği araçlar: başka bağlantının aracı listede olsa da asistan
-    yalnızca kendi bağlantısının önekini alır."""
+    """LiteLLM MCP geçidi (müşterinin anahtarı, sunucu başına uç)."""
 
-    def __init__(self, down=False, specs=None):
+    def __init__(self, down=False):
         self.down, self.calls = down, []
-        self.specs = specs or [McpToolSpec("hx_ik_sistemi-izin_bakiyesi", "Kalan izin",
-                                           {"type": "object", "properties": {"personel_no": {"type": "string"}}}),
-                               McpToolSpec("hbaska_crm-musteri", "başka bağlantı", {"type": "object"})]
-
-    async def list_tools(self, caller):
-        if self.down:
-            raise AppError("mcp_unreachable", 502, "x")
-        return list(self.specs)
 
     async def call(self, caller, name, arguments):
+        if self.down:
+            raise AppError("mcp_unreachable", 502, "x")
         self.calls.append((caller.key, name, arguments))
         return "1002 numaralı personelin kalan izni: 20 gün", False
 
@@ -487,9 +500,9 @@ async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
     assert out.body["choices"][0]["message"]["content"] == "Kalan izniniz 20 gün."   # kaynaksız ama dayanaklı
 
 
-async def test_mcp_unreachable_or_unapproved_means_no_tools():
+async def test_mcp_no_open_tools_or_unapproved_means_no_tools():
     model = ScriptedModel(answer("İK sistemine şu an ulaşılamıyor."))
-    out = await mcp_runner(model, client=McpClient(down=True)).handle(CALLER, body(model="assistant:ik"))
+    out = await mcp_runner(model, directory=McpDir(tools=())).handle(CALLER, body(model="assistant:ik"))
     assert not model.calls[0][1].get("tools")
     assert "Bağlı sistemlere şu an ulaşılamıyor" in model.calls[0][1]["messages"][0]["content"]
     # Dokümansız asistanda kaynak koruması yok (selamlaşma vb. engellenmez); model ulaşılamadığını söyler
@@ -500,13 +513,37 @@ async def test_mcp_unreachable_or_unapproved_means_no_tools():
     assert client.calls == []
 
 
-async def test_mcp_tool_cap_from_limits():
-    specs = [McpToolSpec(f"hx_ik_sistemi-arac_{i}", "", {"type": "object"}) for i in range(5)]
-    model = ScriptedModel(answer("x"))
-    await mcp_runner(model, client=McpClient(specs=specs), limits=Limits(mcp_tools_per_assistant=2)).handle(
-        CALLER, body(model="assistant:ik"))
-    assert len(model.calls[0][1]["tools"]) == 2
+async def test_unreachable_server_fails_only_its_step():
+    model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1002"}), answer("Ulaşılamadı."))
+    out = await mcp_runner(model, client=McpClient(down=True)).handle(CALLER, body(model="assistant:ik"))
+    step = out.body["metadata"]["steps"][0]
+    assert step["ok"] is False and step["error"] == "unreachable"
 
+
+async def test_semantic_selection_and_arac_ara_opens_reserve_tool():
+    """ADR-048: araç sayısı sınırı aşınca soruya en yakın araçlar verilir; `arac_ara` yedekteki aracı açar."""
+    tools = [CatalogTool("ik-sistemi", f"arac_{i}", f"açıklama {i}", {"type": "object"}) for i in range(5)]
+    tools.append(CatalogTool("ik-sistemi", "izin_talebi", "Personel için izin talebi oluşturur", {"type": "object"}))
+    directory = McpDir(tools=tools, scores={"arac_3": 0.9, "arac_1": 0.8, "arac_0": 0.1, "izin_talebi": 0.05})
+    model = ScriptedModel(tool_call("arac_ara", {"sorgu": "izin talebi"}),
+                          tool_call("ik-sistemi__izin_talebi", {"personel_no": "1"}, cid="c2"), answer("Tamam."))
+    client = McpClient()
+    out = await mcp_runner(model, directory=directory, client=client,
+                           limits=Limits(tools_selected_per_run=2)).handle(CALLER, body(model="assistant:ik"))
+    first = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "arac_ara"]   # eşik altı (0.1) verilmedi
+    second = [t["function"]["name"] for t in model.calls[1][1]["tools"]]
+    assert "ik-sistemi__izin_talebi" in second                                # arac_ara açtı
+    assert client.calls[-1][1] == "hx_ik_sistemi-izin_talebi"
+    steps = out.body["metadata"]["steps"]
+    assert steps[0]["tool"] == "arac_ara" and steps[0]["count"] >= 1
+    assert model.embedded[0][0] == "sk-acme"                                  # sorgu gömmesi müşterinin anahtarıyla
+
+
+async def test_small_catalog_skips_selection():
+    model = ScriptedModel(answer("x"))
+    await mcp_runner(model).handle(CALLER, body(model="assistant:ik"))
+    assert not getattr(model, "embedded", None)
 
 
 # --- koşu özeti ve hata nedeni (ADR-031) --------------------------------------------------------------------
@@ -719,12 +756,14 @@ async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
     """Atlassian gibi büyük şemalı sunucu: araçların hepsi bağlama sığmıyorsa sığanlar verilir, istek düşmez."""
     big = {"type": "object", "properties": {f"alan_{i}": {"type": "string", "description": "x" * 300}
                                             for i in range(20)}}
-    specs = [McpToolSpec(f"hx_ik_sistemi-arac_{i}", "uzun", big) for i in range(12)]
+    tools = [CatalogTool("ik-sistemi", f"arac_{i}", "uzun", big) for i in range(12)]
     model = ScriptedModel(answer("x"))
-    runner = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
-                         McpDir(), McpClient(specs=specs), model_context=lambda role: 16384)
+    runner = AgentRunner(model, Limits(tools_selected_per_run=20), Search(), Library(), ConcurrencyGate(),
+                         Store(MCP_STORED), {}, McpDir(tools=tools), McpClient(), model_context=lambda role: 16384)
     out = await runner.handle(CALLER, body(model="assistant:ik"))
-    offered = len(model.calls[0][1]["tools"])
+    names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    assert "arac_ara" in names                                  # sığmayanlar yedekte, aranarak açılır
+    offered = len(names) - 1
     assert 0 < offered < 12
     assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered
 

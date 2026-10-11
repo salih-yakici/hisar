@@ -93,7 +93,9 @@ class LiteLLMMcp:
                                  description=str(t.get("description") or "")[:500],
                                  read_only=annotations.get("readOnlyHint") is True,
                                  destructive=annotations.get("destructiveHint") is True,
-                                 schema_tokens=_tokens(t)))
+                                 schema_tokens=_tokens(t),
+                                 input_schema=t.get("inputSchema") if isinstance(t.get("inputSchema"), dict)
+                                 else {"type": "object"}))
         return tools
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:

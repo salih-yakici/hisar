@@ -38,6 +38,15 @@ def _report_crash(task: asyncio.Task) -> None:
         log.error("eval_worker.crashed", extra={"error": type(task.exception()).__name__})
 
 
+async def refresh_tool_catalogs(ctx: dict) -> None:
+    """Araç kataloğu (ADR-048): saatte bir, süresi dolan bağlantılar bağlı sistemden yeniden listelenir."""
+    refresher = ctx.get("catalog")
+    if refresher is not None:
+        refreshed, failed = await refresher()
+        if refreshed or failed:
+            log.info("mcp.catalog_refreshed", extra={"connections": refreshed, "failed": failed})
+
+
 async def recover_runs(ctx: dict) -> None:
     requeued = await ctx["recovery"].run()
     if requeued:
@@ -45,13 +54,18 @@ async def recover_runs(ctx: dict) -> None:
 
 
 @contextlib.asynccontextmanager
-async def running(runner: EvalRunner, recovery: EvalRecovery, redis_url: str, max_jobs: int) -> AsyncIterator[None]:
+async def running(runner: EvalRunner, recovery: EvalRecovery, redis_url: str, max_jobs: int,
+                  catalog=None) -> AsyncIterator[None]:
+    """`catalog`: araç kataloğu yenileyici (kiracılar üzerinde döner; (yenilenen, başarısız))."""
     pool = ArqRedis.from_url(redis_url)            # kendi bağlantısı: işçi kapanırken havuzu kapatır
     worker = Worker([func(run_assistant_eval, name=EVAL_FUNCTION)], queue_name=EVAL_QUEUE, redis_pool=pool,
                     handle_signals=False, max_jobs=max_jobs, job_timeout=JOB_TIMEOUT_S, keep_result=0, max_tries=3,
-                    health_check_interval=60, ctx={"runner": runner, "recovery": recovery},
+                    health_check_interval=60, ctx={"runner": runner, "recovery": recovery, "catalog": catalog},
                     # Kuyruktan düşen koşular (Redis yeniden başladı): açılışta ve 5 dakikada bir
-                    cron_jobs=[cron(recover_runs, minute=set(range(0, 60, 5)), run_at_startup=True, unique=True)])
+                    cron_jobs=[cron(recover_runs, minute=set(range(0, 60, 5)), run_at_startup=True, unique=True),
+                               # açılışta da: yeni kurulumda ya da göç sonrası boş katalog hemen dolsun
+                               cron(refresh_tool_catalogs, minute=23, run_at_startup=True, unique=True,
+                                    timeout=1800)])
     task = asyncio.create_task(worker.main())
     task.add_done_callback(_report_crash)
     try:

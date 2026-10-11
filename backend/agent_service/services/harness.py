@@ -50,8 +50,12 @@ class HisarMiddleware(AgentMiddleware):
                  run_tool: Callable[[str, dict, str], Awaitable[str]],
                  on_response: Callable[[AIMessage], None]) -> None:
         super().__init__()
-        self._allowed, self._max_turns = frozenset(allowed), max_turns
+        self._allowed, self._max_turns = set(allowed), max_turns
         self._prepare, self._run_tool, self._on_response = prepare, run_tool, on_response
+
+    def allow(self, names: Sequence[str]) -> None:
+        """Çalıştırma içinde izin listesini genişlet (`arac_ara`, ADR-048): bir sonraki model turunda görünür."""
+        self._allowed.update(names)
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
                                ) -> ModelResponse:

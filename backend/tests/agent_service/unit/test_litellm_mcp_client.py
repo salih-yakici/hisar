@@ -1,4 +1,5 @@
-"""LiteLLMMcpClient: müşterinin anahtarıyla /mcp; SSE ayrıştırma, hata metni, çıktı sınırı (ADR-021)."""
+"""LiteLLMMcpClient: müşterinin anahtarıyla sunucu başına uç (/<sunucu>/mcp, ADR-048); SSE ayrıştırma, hata metni,
+çıktı sınırı (ADR-021)."""
 import json
 import uuid
 
@@ -21,7 +22,7 @@ def _sse(result, rid):
         {"jsonrpc": "2.0", "id": rid, "result": result}) + "\n\n")
 
 
-async def test_list_and_call_with_caller_key():
+async def test_call_with_caller_key_on_server_endpoint():
     seen = []
 
     def handler(r):
@@ -29,18 +30,14 @@ async def test_list_and_call_with_caller_key():
         seen.append((r.url.path, r.headers["authorization"], body.get("method"), r.headers.get("mcp-session-id")))
         if body.get("method") == "initialize":
             return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}}, headers={"mcp-session-id": "s"})
-        if body.get("method") == "tools/list":
-            return _sse({"tools": [{"name": "hx_a-oku", "description": "d", "inputSchema": {"type": "object"}}]}, 2)
         if body.get("method") == "tools/call":
             return _sse({"content": [{"type": "text", "text": "x" * (OUTPUT_LIMIT + 50)}], "isError": False}, 3)
         return httpx.Response(202)
 
     c = _client(handler)
-    specs = await c.list_tools(CALLER)
-    assert [(s.name, s.input_schema) for s in specs] == [("hx_a-oku", {"type": "object"})]
     text, failed = await c.call(CALLER, "hx_a-oku", {"a": 1})
     assert not failed and len(text) == OUTPUT_LIMIT
-    assert {auth for _, auth, _, _ in seen} == {"Bearer sk-musteri"} and {p for p, *_ in seen} == {"/mcp"}
+    assert {auth for _, auth, _, _ in seen} == {"Bearer sk-musteri"} and {p for p, *_ in seen} == {"/hx_a/mcp"}
     assert seen[-1][3] == "s"
 
 
@@ -55,5 +52,5 @@ async def test_tool_error_and_unreachable():
 
     assert await _client(handler).call(CALLER, "x", {}) == ("not allowed", True)
     with pytest.raises(AppError) as e:
-        await _client(lambda r: httpx.Response(500)).list_tools(CALLER)
+        await _client(lambda r: httpx.Response(500)).call(CALLER, "hx_a-oku", {})
     assert e.value.code == "mcp_unreachable"

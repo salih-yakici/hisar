@@ -9,7 +9,7 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent_service.domain.caller import CallerKey
-from agent_service.ports import McpServer, McpToolSpec, PendingAction, StoredAssistant
+from agent_service.ports import CatalogTool, McpServer, PendingAction, StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.chat_service import ChatService
 from hisar_core.assistants import Definition
@@ -30,8 +30,8 @@ PORTAL = CallerKey(key="sk-chat", tenant_id=TENANT, alias="acme/portal", team_id
 API = CallerKey(key="sk-app", tenant_id=TENANT, alias="acme/app", team_id="t")
 WRITE_DEF = Definition("medium", "Sen Jira asistanısın.", (), 0.1, mcp=("jira",), mcp_write=True)
 SERVER = McpServer("jira", "Atlassian Cloud", "hx_jira", ("createJiraIssue",))
-SPECS = [McpToolSpec("hx_jira-searchJiraIssuesUsingJql", "Ara", {"type": "object"}),
-         McpToolSpec("hx_jira-createJiraIssue", "Kayıt aç", {"type": "object"})]
+SPECS = [CatalogTool("jira", "searchJiraIssuesUsingJql", "Ara", {"type": "object"}),
+         CatalogTool("jira", "createJiraIssue", "Kayıt aç", {"type": "object"})]
 ARGS = {"projectKey": "SCRUM", "summary": "Hisar deneme"}
 
 
@@ -39,13 +39,16 @@ class Dir:
     async def approved(self, tenant_id, slugs):
         return [SERVER] if "jira" in slugs else []
 
+    async def tools(self, tenant_id, slugs):
+        return list(SPECS) if "jira" in slugs else []
+
+    async def rank(self, tenant_id, slugs, vector, limit):
+        return []
+
 
 class Client:
     def __init__(self):
         self.calls = []
-
-    async def list_tools(self, caller):
-        return list(SPECS)
 
     async def call(self, caller, name, arguments):
         self.calls.append((caller.key, name, arguments))

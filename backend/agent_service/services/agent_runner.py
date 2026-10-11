@@ -61,6 +61,7 @@ from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, 
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
     AssistantStore,
+    CatalogTool,
     DocumentLibrary,
     DocumentSearch,
     FileStore,
@@ -97,22 +98,31 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash)
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
+SEARCH_TOOLS = "arac_ara"           # araç kataloğunda arama (ADR-048)
+SEARCH_TOOLS_LIMIT = 5
+SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
+    "name": SEARCH_TOOLS,
+    "description": ("Bağlı sistemlerde, elindeki araçlarla yapamadığın iş için araç arar (ör. 'izin talebi oluştur', "
+                    "'müşteri sözleşmesi bul'). Bulunan araçlar bir sonraki adımda kullanılabilir olur."),
+    "parameters": {"type": "object", "properties": {"sorgu": {"type": "string", "description": "Yapılacak iş"}},
+                   "required": ["sorgu"]}}}
 DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
 class ConcurrencyGate:
-    """Kiracı başına eşzamanlı ajan (agent_concurrency). Süreç içi: tek örnek varsayımı (docs/07)."""
+    """Kiracı başına eşzamanlı ajan (agent_concurrency), süreç içi. Çok kopyada Redis karşılığı kullanılır
+    (adapters/redis_gate.py, ADR-048); arayüz aynı (ports.Gate)."""
 
     def __init__(self) -> None:
         self._active: dict[uuid.UUID, int] = defaultdict(int)
 
-    def try_enter(self, tenant_id: uuid.UUID, limit: int) -> bool:
+    async def try_enter(self, tenant_id: uuid.UUID, limit: int) -> bool:
         if self._active[tenant_id] >= limit:
             return False
         self._active[tenant_id] += 1
         return True
 
-    def leave(self, tenant_id: uuid.UUID) -> None:
+    async def leave(self, tenant_id: uuid.UUID) -> None:
         self._active[tenant_id] = max(0, self._active[tenant_id] - 1)
 
 
@@ -177,7 +187,7 @@ class AgentRunner:
         action = _action(body)
         if action is not None and write != "approve":
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
-        if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
+        if not await self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
             await self._record(caller, assistant, channel, started, None, exc)
             raise exc
@@ -193,7 +203,7 @@ class AgentRunner:
             await self._record(caller, assistant, channel, started, None, exc)
             raise
         finally:
-            self._gate.leave(tenant)
+            await self._gate.leave(tenant)
         await self._record(caller, assistant, channel, started, result, None)
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
@@ -407,7 +417,7 @@ class AgentRunner:
         finally:
             if not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır
-            self._gate.leave(caller.tenant_id)
+            await self._gate.leave(caller.tenant_id)
 
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
@@ -426,8 +436,10 @@ class AgentRunner:
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
-        mcp, result.mcp_tools_dropped = fit_tool_schemas(await self._mcp_bindings(caller, assistant, write != "deny"),
-                                                         int(budget * MCP_SCHEMA_SHARE))
+        # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `arac_ara` ile açılır
+        chosen, spare = await self._mcp_bindings(caller, assistant, write != "deny", messages[-1]["content"])
+        mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
+        spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         code = await self._code_tools(caller, assistant, channel, attachments or [])
@@ -451,7 +463,8 @@ class AgentRunner:
                                 assistant.system_prompt, env,
                                 tuple((k.slug, k.name, k.description) for k in assistant.skills))
         result.harness_version = self._harness.version if self._harness else None
-        tool_schemas = toolbox.schemas() + ([_delegate_schema(delegates)] if delegates else [])
+        tool_schemas = toolbox.schemas() + ([_delegate_schema(delegates)] if delegates else []) + (
+            [SEARCH_TOOLS_SCHEMA] if spare else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -507,6 +520,8 @@ class AgentRunner:
             kaydı (kural 4: içerik loglanmaz)."""
             if name == DELEGATE_TOOL and delegates:
                 return await ask_delegate(args)
+            if name == SEARCH_TOOLS and spare:
+                return await search_tools(args)
             step = toolbox.step_name(name, args)
             toolbox.last_exec = None
             error: str | None = None
@@ -571,6 +586,24 @@ class AgentRunner:
             log.info("agent.tool", extra={"tool": kind, "ok": ok,
                                           "outcome": outcome.status, **({"decision": "approved"} if writing else {})})
             return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
+
+        async def search_tools(args: dict) -> str:
+            """`arac_ara` (ADR-048): elde olmayan aracı asistanın bağlantıları içinde arar, bulduklarını bu
+            çalıştırmada kullanılabilir yapar (bir sonraki turda modele şemasıyla gider)."""
+            query = " ".join(str(args.get("sorgu", "")).split())[:500]
+            found = await self._search_reserve(caller, assistant, spare, query) if query else []
+            if found:
+                toolbox.add_mcp({k: spare.pop(k) for k in found})
+                middleware.allow(found)
+            result.steps.append(Step(SEARCH_TOOLS, {"sorgu": query}, True, None, count=len(found), empty=not found))
+            if sink is not None:
+                await sink({"type": "step", "tool": SEARCH_TOOLS, "ok": True, "arguments": {"sorgu": query},
+                            "count": len(found), **({"empty": True} if not found else {})})
+            log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
+            if not found:
+                return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
+            listing = "\n".join(f"- {k}: {(toolbox.binding(k).description or '')[:200]}" for k in found)
+            return f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
 
         async def ask_delegate(args: dict) -> str:
             """Alt asistan (ADR-047): aynı anahtar, aynı kanal, yazmasız; cevabı araç sonucu olarak döner."""
@@ -668,9 +701,14 @@ class AgentRunner:
                                  temperature=assistant.temperature, max_tokens=max_tokens,
                                  tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"])   # ADR-018 etiketi
         schemas = tool_schemas
-        agent = build_agent(model, [hisar_tool(x) for x in schemas], system_prompt, HisarMiddleware(
-            allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
-            prepare=prepare, run_tool=run_tool, on_response=on_response), checkpointer=saver)
+        # Yedekteki araçlar çerçeveye kayıtlı (arac_ara açınca çağrılabilsin) ama izin listesinde değil: model görmez
+        hidden = [{"type": "function", "function": {
+            "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
+            for n, b in spare.items()]
+        middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
+                                     prepare=prepare, run_tool=run_tool, on_response=on_response)
+        agent = build_agent(model, [hisar_tool(x) for x in schemas + hidden], system_prompt, middleware,
+                            checkpointer=saver)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if thread is not None:
             config["configurable"] = {"thread_id": thread}
@@ -735,39 +773,80 @@ class AgentRunner:
             raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
         return str(pending.thread_id)
 
-    async def _mcp_bindings(self, caller: CallerKey, assistant: AssistantDefinition,
-                            allow_write: bool = False) -> dict[str, McpBinding]:
-        """Asistanın onaylı bağlantılarındaki, takıma açılmış araçlar. Yazma araçları (ADR-040) yalnızca
-        `allow_write` iken ve onaylı işaretli olarak. Bağlı sisteme ulaşılamazsa asistan araçsız sürer — cevap
-        yine dokümanlardan (ADR-021)."""
+    async def _mcp_bindings(self, caller: CallerKey, assistant: AssistantDefinition, allow_write: bool = False,
+                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding]]:
+        """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
+        Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `arac_ara` ile
+        açılır). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla seçilir."""
         if not assistant.mcp or self._mcp_directory is None or self._mcp_tools is None:
-            return {}
-        servers = await self._mcp_directory.approved(caller.tenant_id, assistant.mcp)
+            return {}, {}
+        tenant = caller.tenant_id
+        servers = await self._mcp_directory.approved(tenant, assistant.mcp)
         if not servers:
-            return {}
+            return {}, {}
+        by_slug = {s.slug: s for s in servers}
+        catalog = list(await self._mcp_directory.tools(tenant, assistant.mcp))
         recorded = getattr(self, "_recorded", None)
-        port: McpTools = RecordedMcpTools(recorded, servers, self._mcp_tools) if recorded is not None \
-            else self._mcp_tools
-        self._mcp_port = port
-        try:
-            specs = await port.list_tools(caller)
-        except AppError:
-            log.warning("agent.mcp_unavailable", extra={"servers": len(servers)})
-            return {}
-        cap = await self._limits.get(caller.tenant_id, Limit.MCP_TOOLS_PER_ASSISTANT)
-        out: dict[str, McpBinding] = {}
-        for spec in specs:
-            server = next((s for s in servers if spec.name.startswith(f"{s.server_name}-")), None)
-            if server is None or len(out) >= cap:
+        self._mcp_port = RecordedMcpTools(recorded, servers) if recorded is not None else self._mcp_tools
+        if recorded is not None:
+            # Değerlendirme (ADR-047): kayıtlı şema katalogdakinin yerine geçer, katalogda olmayan kayıt da eklenir
+            snap = {(t.connection, t.tool): t for t in recorded.tools}
+            known = {(t.connection, t.name) for t in catalog}
+            catalog = [replace(t, description=snap[(t.connection, t.name)].description,
+                               input_schema=snap[(t.connection, t.name)].input_schema)
+                       if (t.connection, t.name) in snap else t for t in catalog] + [
+                CatalogTool(c, n, x.description, x.input_schema, False) for (c, n), x in snap.items()
+                if (c, n) not in known and c in by_slug]
+        bindings: dict[str, McpBinding] = {}
+        embedded: set[str] = set()
+        for t in catalog:
+            server = by_slug.get(t.connection)
+            if server is None:
                 continue
-            tool = spec.name[len(server.server_name) + 1:]
-            write = tool in server.write_tools
+            write = t.name in server.write_tools
             if write and not allow_write:
                 continue
-            short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{tool}")[:64]
-            out[short] = McpBinding(spec.name, server.name, tool, spec.description, spec.input_schema, server.slug,
-                                    write, server.context, server.catalog_slug)
-        return out
+            short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{t.name}")[:64]
+            bindings[short] = McpBinding(f"{server.server_name}-{t.name}", server.name, t.name, t.description,
+                                         t.input_schema or {"type": "object"}, server.slug, write, server.context,
+                                         server.catalog_slug)
+            if t.embedded:
+                embedded.add(short)
+        cap = await self._limits.get(tenant, Limit.TOOLS_SELECTED_PER_RUN)
+        if len(bindings) <= cap:
+            return bindings, {}
+        order = await self._rank(caller, assistant, bindings, question, cap)
+        # Gömmesi henüz olmayan (yeni) araçlar sıralanamaz: kalan yere eklenir
+        order += [k for k in bindings if k not in embedded and k not in order][:max(0, cap - len(order))]
+        chosen = {k: bindings[k] for k in order[:cap]}
+        log.info("agent.tools_selected", extra={"total": len(bindings), "selected": len(chosen)})
+        return chosen, {k: v for k, v in bindings.items() if k not in chosen}
+
+    async def _rank(self, caller: CallerKey, assistant: AssistantDefinition, bindings: dict[str, McpBinding],
+                    query: str, limit: int, floor: bool = True) -> list[str]:
+        """Sorgu gömmesi (müşterinin anahtarı) + katalogda kosinüs sırası; eşik altı elenir. Gömme yoksa boş."""
+        if not query.strip() or self._mcp_directory is None:
+            return []
+        try:
+            vector = await self._models.embed(caller, self._model_name("embedding"), query[-2000:])
+        except AppError:
+            log.warning("agent.tool_select_unavailable")
+            return []
+        threshold = (await self._limits.get(caller.tenant_id, Limit.TOOL_SELECT_MIN_SCORE)) / 100 if floor else -1
+        by_key = {(b.connection_slug, b.tool): k for k, b in bindings.items()}
+        ranked = await self._mcp_directory.rank(caller.tenant_id, assistant.mcp, vector, limit * 3 + len(bindings))
+        return [by_key[(slug, name)] for slug, name, score in ranked
+                if (slug, name) in by_key and score >= threshold][:limit]
+
+    async def _search_reserve(self, caller: CallerKey, assistant: AssistantDefinition,
+                              reserve: dict[str, McpBinding], query: str) -> list[str]:
+        """`arac_ara`: yedekteki araçlar içinde anlamsal arama; gömme yoksa ad / açıklama eşleşmesi."""
+        found = await self._rank(caller, assistant, reserve, query, SEARCH_TOOLS_LIMIT, floor=False)
+        if found:
+            return found
+        words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 2]
+        hits = [k for k, b in reserve.items() if any(w in f"{b.tool} {b.description}".lower() for w in words)]
+        return hits[:SEARCH_TOOLS_LIMIT]
 
     def _hint(self, binding: McpBinding | None, name: str, status: str) -> str | None:
         """Boş sonuç / hata ipucu: bağlı sistemde katalog kartından, yerleşik araçta sabit."""
@@ -800,7 +879,7 @@ class AgentRunner:
 
 
 def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:
-    """Sunucunun bildirdiği sırayla, şemaları bütçeye sığan araçlar; (kalanlar, düşen sayısı)."""
+    """Seçim sırasıyla (ADR-048), şemaları bütçeye sığan araçlar; (kalanlar, düşen sayısı)."""
     kept: dict[str, McpBinding] = {}
     used = 0
     for name, b in mcp.items():

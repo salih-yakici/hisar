@@ -151,6 +151,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 |---|---|---|---|
 | `portal` | `REDIS_PORTAL_PASSWORD` | portal-api | oturum, giriş, hız sınırı, kuyruk anahtarları |
 | `ingest` | `REDIS_INGEST_PASSWORD` | ingest-worker | yalnızca iş kuyruğu (`arq:*`) |
+| `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker, webhook-worker | iş kuyruğu (`arq:*`) ve eşzamanlılık kapısı (`gate:*`, ADR-048) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
@@ -201,6 +202,7 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 |---|---|---|
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
 | `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
+| `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
 | `SANDBOX_DEV_RUNC` | sandbox-service, sandbox-docker-api | sır değil; **yalnızca yerel** (gVisor yok). Sunucuda boş — `make check-env` denetler |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
@@ -225,6 +227,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
 | `SANDBOX_SERVICE_TOKEN` | **komut yok, elle:** `.env` → agent-service ve sandbox-service birlikte yeniden başlatılır |
+| `RUNS_KEY_SECRET` | **elle:** kuyruk boşken değiştir (`arq:runs` boş); agent-service, runs-worker, webhook-worker birlikte yeniden başlatılır. Kuyruktaki işler yeni anahtarla açılamaz → `failed` |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
 
@@ -352,3 +355,9 @@ Kasadan `.env` ve `BACKUP_PASSPHRASE` alınır → yeni sunucu kurulur → yedek
 - [ ] `realm-hisar.json`'dan `hisar-grafana` istemcisi ve `platform-operator` rolü kaldırılsın; temiz üretim
   kurulumunda müşteri realm'inde operatör izi kalmasın (bölüm 6 › 3).
 - [ ] Keycloak `master` realm'indeki yöneticiye TOTP; önce `make kc-*` betikleriyle çakışmadığı denenir.
+
+### Webhook imza sırları (ADR-048)
+
+Kurumun webhook adresi başına `whsec_…` sırrı: oluşturma ve yenilemede **bir kez** gösterilir, `tenant_webhooks`
+tablosunda durur (imza için ham hali gerekir; tablo RLS + FORCE, `hisar_ro` okuyamaz). Denetim kaydında sır yok.
+Kurum portalda "Sırrı yenile" ile döndürür; eski sırla imzalı bildirim gelmez.

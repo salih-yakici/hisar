@@ -198,6 +198,15 @@ onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak 
   adım `asistan:<ad>`, alt adımlar `steps[]`.
 - **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.
 
+## Araç kataloğu ve anlamsal seçim (H8, ADR-048)
+
+agent-service bağlı sistem araçlarını **canlı listelemez**: portal-api'nin yazdığı katalogdan okur (`McpDirectory.tools`,
+yalnızca onaylı bağlantı ve kurumca açılmış araç). Araç sayısı `tools_selected_per_run`'ı aşarsa son ileti müşterinin
+anahtarıyla gömülür (`ModelGateway.embed`, `embedding` rolü) ve `McpDirectory.rank` (pgvector kosinüs, eşik
+`tool_select_min_score`) en yakınları verir; gömmesi olmayan yeni araçlar kalan yere. Kalanlar çerçeveye kayıtlı ama
+izin listesinde değil; model `arac_ara(sorgu)` ile arar, bulunanlar `HisarMiddleware.allow` ile aynı çalıştırmada
+açılır. Çağrı sunucu başına uçtan (`/<sunucu>/mcp`). Ölçüm: `make eval-tools` (evals/tools, Recall@8 0,97).
+
 ## MCP araçları (1.10.8, ADR-021)
 
 Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin
@@ -205,7 +214,7 @@ anahtarıyla** araçları listeler: LiteLLM takım izni yalnızca kurumun açtı
 Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli açıklamayla verilir; talimata
 "Bağlı sistemler (canlı veri): …" notu eklenir. Çağrı yine LiteLLM üzerinden (sunucuya giden trafik
 mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
-Sayı `mcp_tools_per_assistant` ile sınırlı; bağlı sisteme ulaşılamazsa asistan araçsız sürer.
+Araçlar katalogdan ve soruya anlamsal yakınlıkla seçilir (`tools_selected_per_run`, ADR-048); kalanlar `arac_ara` ile açılır. Bağlı sisteme ulaşılamazsa o sistemin adımı `unreachable` olur.
 
 ## Akış (ADR-022)
 

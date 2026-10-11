@@ -20,6 +20,11 @@ class LiteLLMEmbedder:
         metadata = {"tenant_id": str(tenant_id), "purpose": "question_topics"}
         return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)
 
+    async def embed_tools(self, texts: list[str], tenant_id: UUID) -> list[list[float]]:
+        """Araç kataloğu (ADR-048): araç açıklamaları; harcama etiketi ayrı amaçla."""
+        metadata = {"tenant_id": str(tenant_id), "purpose": "tool_catalog"}
+        return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)
+
     async def embed(self, texts: list[str], tenant_id: UUID, document_id: UUID) -> list[list[float]]:
         metadata = {"tenant_id": str(tenant_id), "document_id": str(document_id), "purpose": "ingest"}
         return await embed(self._http, self._key, texts, metadata, self._dims, model=self._name)

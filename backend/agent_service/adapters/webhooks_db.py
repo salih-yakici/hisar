@@ -1,0 +1,70 @@
+"""Webhooks portunun Postgres uygulaması (göç 0041): tenant_session (RLS) + açık tenant_id (kural 1)."""
+from __future__ import annotations
+
+import json
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from hisar_core.db import tenant_session
+
+
+class DbWebhooks:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(text("""
+                SELECT id FROM tenant_webhooks
+                 WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at"""),
+                {"t": tenant_id, "e": event})
+        return [r.id for r in rows]
+
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return (await s.execute(text("""
+                INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload)
+                VALUES (:t, :w, :e, CAST(:p AS jsonb)) RETURNING id"""),
+                {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False)})
+            ).scalar_one()
+
+    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                SELECT d.event, d.payload, d.attempts, d.status, d.webhook_id, w.url, w.secret, w.status AS w_status
+                  FROM webhook_deliveries d
+                  JOIN tenant_webhooks w ON w.tenant_id = d.tenant_id AND w.id = d.webhook_id
+                 WHERE d.tenant_id = :t AND d.id = :id"""), {"t": tenant_id, "id": delivery_id})).first()
+        if row is None:
+            return None
+        payload = row.payload if isinstance(row.payload, dict) else json.loads(row.payload)
+        return {"event": row.event, "payload": payload, "attempts": row.attempts, "status": row.status,
+                "webhook_id": row.webhook_id, "url": row.url, "secret": row.secret, "webhook_status": row.w_status}
+
+    async def record(self, tenant_id: UUID, delivery_id: UUID, ok: bool, attempts: int, error: str | None,
+                     final: bool, suspend_after: int) -> bool:
+        status = "delivered" if ok else ("failed" if final else "pending")
+        async with tenant_session(self._sessions, tenant_id) as s:
+            webhook_id = (await s.execute(text("""
+                UPDATE webhook_deliveries SET status = :st, attempts = :a, last_error = :err,
+                       delivered_at = CASE WHEN :ok THEN now() END
+                 WHERE tenant_id = :t AND id = :id RETURNING webhook_id"""),
+                {"t": tenant_id, "id": delivery_id, "st": status, "a": attempts, "err": error, "ok": ok})).scalar_one()
+            if ok or final:
+                failures = (await s.execute(text("""
+                    UPDATE tenant_webhooks SET failures = CASE WHEN :ok THEN 0 ELSE failures + 1 END,
+                           last_status = :st, last_error = :err, last_at = now()
+                     WHERE tenant_id = :t AND id = :w RETURNING failures"""),
+                    {"t": tenant_id, "w": webhook_id, "ok": ok, "st": status, "err": error})).scalar_one()
+                if not ok and failures >= suspend_after:
+                    await s.execute(text("""
+                        UPDATE tenant_webhooks SET status = 'suspended' WHERE tenant_id = :t AND id = :w"""),
+                        {"t": tenant_id, "w": webhook_id})
+                    await s.execute(text("""
+                        INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
+                        VALUES (:t, 'system', 'webhook.suspended', :r, CAST(:d AS jsonb))"""),
+                        {"t": tenant_id, "r": str(webhook_id), "d": json.dumps({"failures": failures})})
+                    return True
+        return False

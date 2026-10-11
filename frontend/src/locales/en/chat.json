@@ -23,5 +23,7 @@
   "Çalışma alanındaki dosyalara baktı": "Looked at the workspace files",
   "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir.": "The text of your file is kept with this chat; the file itself is kept for 24 hours for this agent's code execution, then deleted.",
   "Asistana sordu: {{name}} — “{{question}}”": "Asked the agent: {{name}} — “{{question}}”",
-  "Asistana sordu: {{name}}": "Asked the agent: {{name}}"
+  "Asistana sordu: {{name}}": "Asked the agent: {{name}}",
+  "Araç aradı: “{{query}}” — {{count}} araç bulundu_one": "Searched tools: “{{query}}” — {{count}} tool found",
+  "Araç aradı: “{{query}}” — {{count}} araç bulundu_other": "Searched tools: “{{query}}” — {{count}} tools found"
 }

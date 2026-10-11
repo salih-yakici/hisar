@@ -3,11 +3,50 @@
 MCP Streamable HTTP taşımasının asgari hali (JSON-RPC 2.0, application/json yanıt), yalnızca stdlib.
 Bir okuma aracı (readOnlyHint) ve bir yazma aracı var: yazma araçlarının varsayılan kapalı ve onaysız
 çalışmadığını göstermek için (CLAUDE.md kural 5).
+
+Webhook alıcısı (ADR-048, yalnızca geliştirme): POST /webhook gelen olayları bellekte tutar (son 50; gövde, olay,
+imza başlığı); GET /webhook/log listeler. /webhook/fail?n=K ilk K isteği 500 ile reddeder (yeniden deneme denemesi).
 """
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BAKIYE = {"1001": 14, "1002": 20, "1003": 26}
+GENIS = [  # /genis: çok araçlı kurum (ADR-048 canlı denemesi), salt okunur sentetik araçlar
+    ('musteri_ara', 'Müşteri adı, vergi numarası ya da şehre göre müşteri kaydı arar.'),
+    ('musteri_detay', 'Müşterinin iletişim bilgilerini, segmentini ve temsilcisini getirir.'),
+    ('firsat_listele', 'Satış fırsatlarını aşama ve tutara göre listeler.'),
+    ('firsat_olustur', 'Müşteri için yeni satış fırsatı açar.'),
+    ('teklif_olustur', 'Fırsata bağlı fiyat teklifi hazırlar.'),
+    ('gorusme_notu_ekle', 'Müşteri görüşmesine not ekler.'),
+    ('satis_hedefi', 'Temsilcinin dönemlik satış hedefini ve gerçekleşmeyi getirir.'),
+    ('musteri_sikayetleri', 'Müşterinin açık şikayet ve destek kayıtlarını listeler.'),
+    ('kampanya_listele', 'Aktif pazarlama kampanyalarını listeler.'),
+    ('fatura_ara', 'Fatura numarası, cari ya da tarih aralığına göre fatura arar.'),
+    ('fatura_detay', 'Faturanın kalemlerini, KDV ve ödeme durumunu getirir.'),
+    ('cari_bakiye', 'Cari hesabın borç / alacak bakiyesini getirir.'),
+    ('odeme_plani', 'Tedarikçi ödemelerinin vade planını listeler.'),
+    ('masraf_raporu', 'Departman masraflarını kalem ve aya göre raporlar.'),
+    ('butce_gerceklesme', 'Bütçe ile gerçekleşen harcamayı karşılaştırır.'),
+    ('doviz_kuru', 'Güncel ve geçmiş döviz kurlarını getirir.'),
+    ('masraf_beyani_olustur', 'Personel adına masraf beyanı oluşturur.'),
+    ('gelir_tablosu', 'Dönemlik gelir tablosunu getirir.'),
+    ('stok_sorgula', 'Ürün koduna göre depolardaki stok miktarını getirir.'),
+    ('urun_ara', 'Ürün adı ya da barkoda göre ürün kartı arar.'),
+    ('siparis_durumu', 'Müşteri siparişinin sevkiyat ve teslim durumunu getirir.'),
+    ('sevkiyat_planla', 'Sipariş için sevkiyat planı oluşturur.'),
+    ('depo_transferi', 'Depolar arası ürün transferi başlatır.'),
+    ('kritik_stok_listesi', 'Minimum seviyenin altına düşen ürünleri listeler.'),
+    ('sayim_sonuclari', 'Son stok sayımının farklarını listeler.'),
+    ('tedarikci_teslim_suresi', 'Tedarikçinin ortalama teslim sürelerini getirir.'),
+    ('iade_kaydi_olustur', 'Müşteri iadesi için iade kaydı açar.'),
+    ('talep_ara', 'Destek taleplerini durum, öncelik ya da müşteriye göre arar.'),
+    ('talep_detay', 'Destek talebinin geçmişini ve yanıtlarını getirir.'),
+    ('talep_olustur', 'Yeni destek talebi açar.'),
+]
+GENIS_TOOLS = [{"name": n, "description": d, "annotations": {"title": n, "readOnlyHint": True},
+                "inputSchema": {"type": "object", "properties": {"sorgu": {"type": "string"}}}} for n, d in GENIS]
+HOOKS: list[dict] = []
+FAIL = {"left": 0}
 TOOLS = [
     {"name": "izin_bakiyesi", "description": "Personel numarasına göre kalan yıllık izin gününü getirir.",
      "inputSchema": {"type": "object", "properties": {"personel_no": {"type": "string"}},
@@ -21,7 +60,7 @@ TOOLS = [
 ]
 
 
-def handle(msg: dict) -> dict | None:
+def handle(msg: dict, genis: bool = False) -> dict | None:
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:                                      # bildirim (notifications/initialized)
         return None
@@ -29,10 +68,12 @@ def handle(msg: dict) -> dict | None:
         result = {"protocolVersion": msg.get("params", {}).get("protocolVersion", "2025-03-26"),
                   "capabilities": {"tools": {}}, "serverInfo": {"name": "kurum-ik-demo", "version": "1.0"}}
     elif method == "tools/list":
-        result = {"tools": TOOLS}
+        result = {"tools": GENIS_TOOLS if genis else TOOLS}
     elif method == "tools/call":
         name, args = msg["params"]["name"], msg["params"].get("arguments") or {}
-        if name == "izin_bakiyesi":
+        if genis:
+            result = {"content": [{"type": "text", "text": f"{name}: demo sonuç ({args.get('sorgu', '')})"}]}
+        elif name == "izin_bakiyesi":
             gun = BAKIYE.get(str(args.get("personel_no")))
             text = f"{args.get('personel_no')} numaralı personelin kalan izni: {gun} gün" if gun is not None \
                 else "Personel bulunamadı"
@@ -50,10 +91,14 @@ def handle(msg: dict) -> dict | None:
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path.startswith("/webhook"):
+            return self._webhook(raw)
+        body = json.loads(raw or b"{}")
         if self.headers.get("Authorization") != "Bearer demo-anahtar":
             return self._send(401, {"error": "yetkisiz"})
-        replies = [r for r in (handle(m) for m in (body if isinstance(body, list) else [body])) if r]
+        genis = self.path.startswith("/genis")
+        replies = [r for r in (handle(m, genis) for m in (body if isinstance(body, list) else [body])) if r]
         if not replies:
             self.send_response(202)
             self.end_headers()
@@ -61,8 +106,22 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, replies if isinstance(body, list) else replies[0])
 
     def do_GET(self):                                    # SSE akışı sunulmaz
+        if self.path == "/webhook/log":
+            return self._send(200, HOOKS)
         self.send_response(405)
         self.end_headers()
+
+    def _webhook(self, raw: bytes):
+        if self.path.startswith("/webhook/fail"):
+            FAIL["left"] = int(self.path.rsplit("=", 1)[-1] or 0)
+            return self._send(200, {"fail": FAIL["left"]})
+        if FAIL["left"] > 0:
+            FAIL["left"] -= 1
+            return self._send(500, {"error": "deneme"})
+        HOOKS.append({"event": self.headers.get("X-Hisar-Event"), "signature": self.headers.get("X-Hisar-Signature"),
+                      "body": raw.decode()})
+        del HOOKS[:-50]
+        return self._send(200, {"ok": True})
 
     def do_DELETE(self):
         self.send_response(200)

@@ -221,3 +221,33 @@ async def test_connect_reports_rejected_credentials_and_unreachable_server(clien
     mcp_gw.auth_failed, mcp_gw.unreachable = False, True
     c = await _connect(client, body)
     assert c["status"] == "pending" and "ulaşılamadı" in c["review_note"]
+
+
+async def test_tool_catalog_saved_on_approval_and_refreshed(client, idp, world, mcp_gw, resolver):
+    """ADR-048: onay ve araç kaydı kataloğu yazar (şemasıyla); yenileme süresi dolanları okur, ulaşılamayan atlanır."""
+    from uuid import UUID
+
+    from portal_api.domain.mcp import McpTool
+    t = await _setup(client, idp, world)
+    c = await _connect(client)
+    await _approve(client, world, mcp_gw, resolver, t, c["id"])
+    saved = world.mcp_catalog[UUID(c["id"])]
+    assert {x.name for x in saved} == {"izin_bakiyesi", "izin_talebi_olustur"}
+    mcp_gw.tools = [*mcp_gw.tools, McpTool("yeni_arac", None, "Yeni", True, input_schema={"type": "object"})]
+    await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
+    assert "yeni_arac" in {x.name for x in world.mcp_catalog[UUID(c["id"])]}
+    catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    service = _operator(world, mcp_gw, resolver, catalog)
+    world.mcp_catalog.clear()                                       # süresi dolmuş (hiç listelenmemiş) sayılır
+    assert await service.refresh_catalog(t.id) == (1, 0)
+    world.mcp_catalog.clear()
+    mcp_gw.unreachable = True
+    assert await service.refresh_catalog(t.id) == (0, 1)
+
+
+def test_schema_hash_changes_with_description_or_schema():
+    from portal_api.domain.mcp import McpTool
+    a = McpTool("t", None, "açıklama", True, input_schema={"type": "object"})
+    assert a.schema_hash == McpTool("t", "başlık", "açıklama", True, input_schema={"type": "object"}).schema_hash
+    assert a.schema_hash != McpTool("t", None, "başka", True, input_schema={"type": "object"}).schema_hash
+    assert a.schema_hash != McpTool("t", None, "açıklama", True, input_schema={"type": "string"}).schema_hash

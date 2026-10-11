@@ -132,5 +132,7 @@
   "Çalıştırma bu işlem için onay beklemiyor; durumu yeniden sorgula.": "The run is not waiting for approval of this action; check its status again.",
   "Alt asistan kurumunda yayınlanmış başka bir asistan olmalı.": "The sub-agent must be another published agent in your organization.",
   "Seçtiğin asistan zaten bu asistana soruyor; iki yönlü bağ kurulamaz.": "The agent you chose already asks this agent; a two-way link is not allowed.",
-  "Bu ortamda sürüm yok; önce teste yayınla.": "No version in this environment; publish to test first."
+  "Bu ortamda sürüm yok; önce teste yayınla.": "No version in this environment; publish to test first.",
+  "Webhook adresi sınırına ulaştın; birini sil.": "You reached the webhook limit; delete one.",
+  "Adres askıda; önce etkinleştir.": "The address is suspended; activate it first."
 }

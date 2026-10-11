@@ -49,7 +49,6 @@
   "Düz modeli dene": "Try the plain model",
   "En doğru cevaplar; biraz daha yavaş.": "Most accurate answers; a bit slower.",
   "En fazla 20 koleksiyon.": "At most 20 collections.",
-  "En fazla 5 bağlı sistem.": "At most 5 connected systems.",
   "En fazla 6 araç.": "At most 6 tools.",
   "En fazla 6 skill.": "At most 6 skills.",
   "En fazla 8000 karakter.": "At most 8000 characters.",
@@ -239,7 +238,6 @@
   "Seçili yok": "None selected",
   "{{count}} onaylı yazma aracı: {{tools}}": "{{count}} approved write tools: {{tools}}",
   "Onaylı yazma": "Approved writes",
-  "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. Yalnızca portal sohbetinde; API ve gömülü pencerede kapalı.": "The agent can make changes with these tools: {{tools}}. Before each action it shows what it will do in the chat; nothing is written unless the user approves. Portal chat only; off in the API and the embedded window.",
   "İstersen bir şablonla başla ya da boş asistanla kendin kur; adı ve açıklamayı sen belirle.": "Start from a template if you like, or build it yourself from a blank agent; you set the name and description.",
   "Başlangıç (isteğe bağlı)": "Starting point (optional)",
   "Boş asistan": "Blank agent",
@@ -351,5 +349,10 @@
   "Alt asistanlar": "Sub-agents",
   "Testte": "In test",
   "Ne zaman sorulacağını yaz.": "Write when it should be asked.",
-  "En fazla 3 alt asistan.": "At most 3 sub-agents."
+  "En fazla 3 alt asistan.": "At most 3 sub-agents.",
+  "Bağlı sistemlerde ara": "Search connected systems",
+  "Sistem ya da araç adıyla ara": "Search by system or tool name",
+  "Birden çok sistem seçebilirsin: asistan her soruda yalnızca soruyla ilgili araçları görür, gerekirse diğerlerini kendisi arar.": "You can select many systems: for each question the agent sees only the relevant tools and searches for others when needed.",
+  "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. API'de aşağıdaki seçimle, gömülü pencerede Sitene göm ayarıyla açılır.": "The agent can make changes with these tools: {{tools}}. Before each action it shows what it will do in the chat; nothing is written unless the user approves. In the API it is enabled with the choice below, in the embedded window with the Embed setting.",
+  "En fazla 100 bağlı sistem.": "At most 100 connected systems."
 }

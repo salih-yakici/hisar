@@ -32,6 +32,18 @@ class ModelGateway(Protocol):
         """Ayrıştırılmış akış parçaları (chat.completion.chunk); akış ortası hata AppError."""
         ...
 
+    async def embed(self, caller: CallerKey, model: str, text: str) -> list[float]:
+        """Tek metnin gömmesi (araç seçimi, ADR-048), müşterinin anahtarıyla. Ulaşılamazsa AppError."""
+        ...
+
+
+class Gate(Protocol):
+    """Kiracı başına eşzamanlı ajan kapısı (agent_concurrency). Süreç içi ya da Redis (çok kopya, ADR-048)."""
+
+    async def try_enter(self, tenant_id: UUID, limit: int) -> bool: ...
+
+    async def leave(self, tenant_id: UUID) -> None: ...
+
 
 class TenantLimits(Protocol):
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
@@ -156,21 +168,31 @@ class PendingActions(Protocol):
 
 
 @dataclass(frozen=True)
-class McpToolSpec:
-    name: str                 # LiteLLM'deki ad: <sunucu>-<araç>
+class CatalogTool:
+    """Araç kataloğundan (ADR-048) bir araç: kurumca açılmış (okuma ya da onaylı yazma)."""
+    connection: str           # bağlantı kısa adı
+    name: str                 # sunucudaki ad (önek yok)
     description: str
     input_schema: dict
+    embedded: bool = True     # gömmesi var mı (yoksa sıralanamaz, yine verilir)
 
 
 class McpDirectory(Protocol):
     async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]: ...
 
+    async def tools(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[CatalogTool]:
+        """Asistanın bağlantılarında kurumca açılmış araçlar (onaylı bağlantı; okuma + yazma listesi)."""
+        ...
+
+    async def rank(self, tenant_id: UUID, slugs: tuple[str, ...], vector: list[float],
+                   limit: int) -> list[tuple[str, str, float]]:
+        """Kosinüs benzerliğine göre (bağlantı, araç, benzerlik 0–1), yalnızca açılmış ve gömülü araçlar."""
+        ...
+
 
 class McpTools(Protocol):
-    """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca açılmış salt okunur
-    araçları gösterir ve çağırtır. Araç girdisi ve çıktısı loglanmaz (kural 4)."""
-
-    async def list_tools(self, caller: CallerKey) -> list[McpToolSpec]: ...
+    """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca kurumun açtığı araçları
+    çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (kural 4)."""
 
     async def call(self, caller: CallerKey, name: str, arguments: dict) -> tuple[str, bool]:
         """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable)."""
@@ -266,4 +288,41 @@ class RunStore(Protocol):
 
     async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
         """(ad, tür, nesne anahtarı) — dosya bu çalıştırmanınsa."""
+        ...
+
+    async def claim(self, tenant_id: UUID, run_id: UUID) -> Run | None:
+        """queued → running atomik (çok kopyada tek işçi, ADR-048)."""
+        ...
+
+    async def status(self, tenant_id: UUID, run_id: UUID) -> str | None: ...
+
+
+class RunQueue(Protocol):
+    """Arka plan çalıştırma ve webhook kuyruğu (Redis + Arq, ADR-048)."""
+
+    async def enqueue_run(self, job_id: str, payload: dict) -> None: ...
+
+    async def enqueue_webhook(self, tenant_id: UUID, delivery_id: UUID, defer_s: int = 0) -> None: ...
+
+
+class Webhooks(Protocol):
+    """Kurumun webhook adresleri ve teslim kaydı (göç 0041). Kiracı süzgeçli."""
+
+    async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]: ...
+
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID: ...
+
+    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
+        """{url, secret, event, payload, attempts, status, webhook_id, webhook_status}"""
+        ...
+
+    async def record(self, tenant_id: UUID, delivery_id: UUID, ok: bool, attempts: int, error: str | None,
+                     final: bool, suspend_after: int) -> bool:
+        """Teslim sonucu; son başarısızlıkta webhook'un art arda hata sayacı; eşik aşılınca askıya alır (True)."""
+        ...
+
+
+class WebhookSender(Protocol):
+    async def post(self, url: str, body: bytes, headers: dict[str, str]) -> tuple[bool, str | None]:
+        """(2xx mi, hata özeti). Çıkış vekilinden; yönlendirme izlenmez."""
         ...

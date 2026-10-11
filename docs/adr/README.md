@@ -701,7 +701,7 @@ attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
    verilmez (boş liste "hepsi" anlamına gelebilir). LiteLLM izinsiz aracı çağırtmıyor — ölçüldü.
 6. **Ajan:** asistan tanımında `mcp` (bağlantı kısa adları, onaylı olmalı). agent-service araçları LiteLLM'in
    `/mcp` ucundan **müşterinin anahtarıyla** listeler/çağırır (ADR-009); modele kısa adla (`<bağlantı>__<araç>`)
-   verilir, sayısı `mcp_tools_per_assistant` ile sınırlı. Başarılı MCP adımı cevabı dayanaklı sayar. Araç
+   verilir, sayısı `mcp_tools_per_assistant` ile sınırlı (H8 / ADR-048: araç kataloğu ve anlamsal seçim, `tools_selected_per_run`). Başarılı MCP adımı cevabı dayanaklı sayar. Araç
    girdisi ve çıktısı loglanmaz (kural 4); adım özeti kullanıcının kendi sohbetinde görünür. Bağlı sisteme
    ulaşılamazsa asistan araçsız sürer.
 7. **Katalog** `catalog/mcp/catalog.yaml`: kurum içi kartlar (kendi sunucun, Jira/Confluence DC, GitLab,
@@ -1674,6 +1674,8 @@ sınırlamak daha dar).
 **Sonuç.** Göç 0039 (`api_runs`, `generated_files.run_id`, `assistant_embeds.write_enabled`); yeni kısıtlar
 `api_run_retention_days`, `api_run_files_max`, `api_run_file_max_bytes`. Sonraki: otomatik yazmada argüman
 kuralları (kurum kancası), webhook bildirimi, çok kopyalı yürütücü.
+**Ek (H8, ADR-048).** Arka plan çalıştırması Redis + Arq kuyruğunda (`runs-worker`, anahtar şifreli); webhook
+bildirimi geldi.
 
 ## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
 
@@ -1719,3 +1721,53 @@ iki çalıştırma arasında taşımak); ortam başına ayrı API anahtarı (ana
 `eval_runs.target/version`, `assistants.test_version`, `assistant_embeds.environment`); yeni kısıtlar
 `eval_mocks_per_case`, `eval_mock_bytes_per_case`, `eval_pattern_max_chars`, `delegates_per_assistant`,
 `delegate_timeout_s`. Sonraki: alt asistanda onaylı yazma, derinlik > 1, şema değişince kayıt uyarısı.
+
+## ADR-048 — Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook
+
+**Sorun.** Kurum yüzlerce sistem bağlayabilir. agent-service her çalıştırmada LiteLLM `/mcp` ucundan kurumun bütün
+sunucularının araçlarını canlı listeliyordu: yavaş, ve tek sunucu sorunluysa (ya da bağlantı yeni silindiyse) liste
+toptan düşüyordu — H7 e2e'sinde "bağlantı silinince araçlar düşüyor" böyle görüldü. Modele verilen araçlar sunucu
+sırasıyla kırpılıyordu (soruyla ilgili araç düşebiliyordu); asistan başına bağlantı kod sabiti 5'ti. `/v1/runs`
+arka plan çalıştırmaları süreç içindeydi (tek kopya), müşteri sonucu yalnızca yoklayarak öğreniyordu.
+
+**Karar.**
+1. **Araç kataloğu** (`mcp_tools`, göç 0041; RLS + FORCE): portal-api bağlantı onayında, araç kaydında, araç
+   penceresi açılınca ve saatte bir süresi dolan bağlantılarda (`mcp_catalog_refresh_h`) sunucu başına uçtan listeler,
+   şemasıyla yazar. agent-service **listelemez**, katalogdan okur; çağrı sunucu başına uçtan (`/<sunucu>/mcp`,
+   müşterinin anahtarıyla): bir sunucunun sorunu yalnızca kendi adımını etkiler.
+2. **Anlamsal seçim**: ingest-worker araç metnini (bağlantı adı + kurumun bağlantı bilgisi + başlık + açıklama) sistem
+   anahtarıyla gömer (bge-m3); açıklama, şema ya da bağlantı bilgisi değişince yeniden. Araç sayısı
+   `tools_selected_per_run`'ı (8) aşarsa son kullanıcı iletisi müşterinin anahtarıyla gömülür, pgvector kosinüsüyle en
+   yakınlar (eşik `tool_select_min_score`, %30) verilir; gömmesi olmayan yeni araçlar boş yere eklenir. **`arac_ara`**:
+   kalanlar çerçeveye kayıtlıdır ama izin listesinde değildir; model arayınca bulunanlar aynı çalıştırmada açılır.
+   Ölçüm (`make eval-tools`, 12 sistem / 92 araç / 40 soru, yerel bge-m3): Recall@1 0,72 · Recall@3 0,88 ·
+   Recall@8 0,97 · MRR 0,81; bağlantı bilgisi metne girmeden Recall@8 0,95 (İngilizce Jira araçları "SCRUM"
+   sorularında geride kalıyordu). Kalan kaçak `arac_ara` ile bulunur.
+3. **Sınırlar kısıttan**: `mcp_per_assistant` (25; sabit 5 kalktı), `mcp_connections_per_tenant` 10 → 100, bağlantı
+   başına araç 20 → 200 (göç). Eski `mcp_tools_per_assistant` kalktı (yerini `tools_selected_per_run` aldı).
+4. **Çok kopyalı yürütücü**: `/v1/runs` arka plan çalıştırması **Redis + Arq** kuyruğuna (`arq:runs`), `runs-worker`
+   (agent-service imajı, kopya sayısı ölçeklenebilir). Müşteri anahtarı (ADR-009) iş yükünde AES-GCM ile şifreli
+   (`RUNS_KEY_SECRET`, bağlam = çalıştırma kimliği; başka işe taşınamaz), logda ve `api_runs`'ta yok. İşçi çalıştırmayı
+   atomik alır (queued → running): iki kopya aynı işi yürütmez; yarım kalan iş yeniden yürütülmez, süre sınırını
+   aşınca `interrupted`. Kiracı eşzamanlılık kapısı Redis'te ortak (`gate:<kiracı>`, Lua ile atomik).
+5. **Webhook**: kurum (owner/admin) en çok `webhooks_per_tenant` adres, olay seçimi (`run.requires_action`,
+   `run.completed`, `run.failed`), imza sırrı bir kez gösterilir. Gövde **içeriksiz** (çalıştırma kimliği, durum, model,
+   bekleyen aracın adı; kural 4). `X-Hisar-Signature: t=…,v1=HMAC-SHA256(t + "." + gövde)`, `Idempotency-Key`.
+   Teslim `webhook-worker` ile ve **ayrı çıkış vekilinden** (`webhook-egress`, mcp-egress kuralları); üstel geri
+   çekilmeli `webhook_retries` deneme, son denemesi de düşen art arda teslimlerde adres askıya alınır (denetim kaydı).
+   Portalda deneme gönderimi ve son teslimler.
+
+**Kafka değerlendirmesi.** İstenen kuyruk iş kuyruğudur (tek tek onay, yeniden deneme, gecikme); Arq bunu Redis
+üzerinde verir ve Redis zaten var (ingest, değerlendirme). Kafka bir olay günlüğüdür; iş kuyruğu kalıbı için ek
+katman ve ayrı küme işletimi (KRaft, disk, izleme) ister. Bu ölçekte (saniyede birkaç iş) gerekmez. Saniyede
+binlerce olay, saklanan olay geçmişi ya da çok veri merkezli akış gerekirse ayrı ADR ile değerlendirilir.
+
+**Reddedilenler.** Model tabanlı araç seçici (her soruda ek model çağrısı ve gecikme); yalnızca `arac_ara` (küçük
+modelde aramayı unutma riski); kuyruğa düz anahtar koymak; webhook'u mcp-egress'ten göndermek (çıkışlar ayrı kalsın).
+
+**Sonuç.** Göç 0041 (`mcp_tools`, `tenant_webhooks`, `webhook_deliveries`, bağlantı başına araç sınırı); yeni
+servisler `runs-worker`, `webhook-worker`, `webhook-egress`; yeni sırlar `REDIS_AGENT_PASSWORD`, `RUNS_KEY_SECRET`;
+yeni kısıtlar `mcp_per_assistant`, `tools_selected_per_run`, `tool_select_min_score`, `mcp_catalog_refresh_h`,
+`webhooks_per_tenant`, `webhook_retries`, `webhook_retention_days`. H7'deki bağlantı silme hatası kapandı (mobil
+e2e yeniden açıldı). Ayrıca bulunan: `sandbox-sweep` politikasında `s3:GetBucketLocation` eksikti, süpürücü sandbox
+kovasını H5'ten beri silemiyordu — düzeltildi, politika testi eklendi.

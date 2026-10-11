@@ -60,7 +60,14 @@ class Limit(StrEnum):
     EVAL_PATTERN_MAX_CHARS = "eval_pattern_max_chars"
     DELEGATES_PER_ASSISTANT = "delegates_per_assistant"
     DELEGATE_TIMEOUT_S = "delegate_timeout_s"
-    MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
+    # Ölçek: araç kataloğu ve seçimi, webhook (ADR-048)
+    MCP_PER_ASSISTANT = "mcp_per_assistant"
+    TOOLS_SELECTED_PER_RUN = "tools_selected_per_run"
+    TOOL_SELECT_MIN_SCORE = "tool_select_min_score"       # yüzde (0–100): kosinüs benzerliği eşiği
+    MCP_CATALOG_REFRESH_H = "mcp_catalog_refresh_h"
+    WEBHOOKS_PER_TENANT = "webhooks_per_tenant"
+    WEBHOOK_RETRIES = "webhook_retries"
+    WEBHOOK_RETENTION_DAYS = "webhook_retention_days"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"

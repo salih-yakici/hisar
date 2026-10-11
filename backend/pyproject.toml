@@ -28,6 +28,7 @@ dependencies = [
     "deepagents==0.7.23",          # ajan harness (ADR-041); sürüm sabit, yükseltme testlerle
     "langchain==1.4.4",
     # LiteLLM (OpenAI uyumlu), müşterinin anahtarıyla (ADR-009)
+    "cryptography>=50.0",          # kuyruktaki müşteri anahtarı şifreli (ADR-048); pyjwt[crypto] zaten getiriyordu
 ]
 
 [dependency-groups]

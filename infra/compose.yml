@@ -86,6 +86,7 @@ services:
       REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD}
       REDIS_INGEST_PASSWORD: ${REDIS_INGEST_PASSWORD}
       REDIS_OPS_PASSWORD: ${REDIS_OPS_PASSWORD}
+      REDIS_AGENT_PASSWORD: ${REDIS_AGENT_PASSWORD}
     command:
       - sh
       - -c
@@ -103,6 +104,10 @@ services:
         -@all +get +set +del +exists +incr +incrby +expire +pexpire +psetex +setex +zadd +zrem +zrangebyscore
         +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
         +ping +hello +auth "+client|setinfo"
+        --user agent on ">$${REDIS_AGENT_PASSWORD}" "~arq:*" "~gate:*"
+        -@all +get +set +del +exists +incr +incrby +decr +expire +pexpire +psetex +setex +zadd +zrem
+        +zrangebyscore +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
+        +eval +evalsha "+script|load" +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info
@@ -593,6 +598,9 @@ services:
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       MINIO_ENDPOINT: objectstore:9000                   # agent-files: ham eki oku, üretilen dosyayı yaz
       SANDBOX_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
+      # Çok kopya (ADR-048): ortak eşzamanlılık kapısı ve /v1/runs arka plan kuyruğu; anahtar kuyrukta şifreli
+      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
+      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -605,10 +613,98 @@ services:
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/health')"]
       interval: 15s
       start_period: 20s
+
+  # /v1/runs arka plan çalıştırmaları (ADR-048): agent-service imajı, Arq işçisi; kopya sayısı ölçeklenebilir
+  # (iş atomik alınır). Ajanla aynı ağlar ve yapılandırma; dış istek almaz (edge yok)
+  runs-worker:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${RUNS_WORKER_MEM_LIMIT:-1g}
+    image: hisar-backend:local
+    command: ["arq", "agent_service.runs_worker.WorkerSettings"]
+    environment:
+      CHAT_STREAMING: ${CHAT_STREAMING:-true}
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
+      RAG_SERVICE_URL: http://rag-service:8200
+      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      CATALOG_DIR: /etc/hisar/catalog
+      SANDBOX_SERVICE_URL: http://sandbox-service:8400
+      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      MINIO_ENDPOINT: objectstore:9000
+      SANDBOX_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
+      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
+      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
+      - ../catalog:/etc/hisar/catalog:ro
+    networks: [default, sandbox]
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "arq", "--check", "agent_service.runs_worker.WorkerSettings"]
+      interval: 30s
+      start_period: 30s
+
+  # Webhook teslimi (ADR-048): yalnızca webhook-egress vekilinden dışarı; model / sandbox erişimi gerekmez
+  webhook-worker:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${WEBHOOK_WORKER_MEM_LIMIT:-512m}
+    image: hisar-backend:local
+    command: ["arq", "agent_service.runs_worker.WebhookWorkerSettings"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      CATALOG_DIR: /etc/hisar/catalog
+      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
+      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
+      WEBHOOK_PROXY: http://webhook-egress:3128
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
+      - ../catalog:/etc/hisar/catalog:ro
+    networks: [default, hookegress]
+    depends_on:
+      portal-api: {condition: service_started}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      webhook-egress: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "arq", "--check", "agent_service.runs_worker.WebhookWorkerSettings"]
+      interval: 30s
+      start_period: 30s
+
+  # Webhook çıkış vekili (ADR-048): mcp-egress kalıbı — iç / özel adresler ağ düzeyinde reddedilir, yalnızca TLS
+  webhook-egress:
+    <<: *restart
+    profiles: [app]
+    image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
+    volumes:
+      - ./webhook-egress/squid.conf:/etc/squid/squid.conf:ro
+    networks:
+      hookegress: {ipv4_address: 172.30.243.250}
+      outbound: {}
+      mcp-demo: {}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 15s
+      retries: 5
 
   # Hibrit arama (1.4). Yalnızca iç ağ: edge'de yok, ters proxy'de yolu yok; servis belirteciyle çağrılır
   rag-service:
@@ -951,7 +1047,12 @@ networks:
     internal: true
     ipam:
       config: [{subnet: 172.30.241.0/24, ip_range: 172.30.241.0/25}]
-  outbound: {}         # yalnızca mcp-egress: genel internete çıkış
+  # ADR-048: webhook-worker ↔ webhook-egress yalnızca; squid bu alt ağı tanır (src ACL)
+  hookegress:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.243.0/24, ip_range: 172.30.243.0/25}]
+  outbound: {}         # yalnızca mcp-egress ve webhook-egress: genel internete çıkış
   mcp-demo:            # yalnızca geliştirme: mcp-egress ↔ demo MCP sunucusu
     internal: true
     ipam:

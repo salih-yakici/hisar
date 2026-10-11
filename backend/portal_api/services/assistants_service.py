@@ -91,7 +91,8 @@ class AssistantsService:
                 definition = template.definition
             definition = definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
-                                              await _approved_mcp(uow))
+                                              await _approved_mcp(uow),
+                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
             await _check_auto_tools(uow, definition)
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             await _check_delegates(uow, definition, slug)
@@ -114,7 +115,8 @@ class AssistantsService:
             current = _found(await uow.assistants.get(assistant_id))
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
-                                              await _approved_mcp(uow))
+                                              await _approved_mcp(uow),
+                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
             await _check_auto_tools(uow, definition)
             await _check_delegates(uow, definition, current.slug)
             await _require_collections(uow, ids)

@@ -1,0 +1,56 @@
+"""Webhook (ADR-048): olaylar, içeriksiz gövde, imza ve yeniden deneme takvimi — saf.
+
+Gövdede içerik yok (kural 4): çalıştırma kimliği, durum, model, olay, bekleyen aracın adı. Müşteri ayrıntıyı
+`GET /v1/runs/{id}` ile anahtarıyla alır. İmza Stripe kalıbı: `t=<unix>,v1=<hex HMAC-SHA256(t + "." + gövde)>`.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+EVENTS = ("run.requires_action", "run.completed", "run.failed")
+_STATUS_EVENT = {"requires_action": "run.requires_action", "completed": "run.completed", "failed": "run.failed"}
+SUSPEND_AFTER = 5            # art arda başarısız teslim (son denemesi de düşen) → adres askıya alınır
+
+
+def event_for(status: str) -> str | None:
+    return _STATUS_EVENT.get(status)
+
+
+def payload(run: dict, event: str) -> dict:
+    action = ((run.get("required_action") or {}).get("action") or {})
+    return {"id": f"evt_{uuid.uuid4().hex}", "type": event, "created": int(time.time()),
+            "data": {"run_id": run["id"], "status": run["status"], "model": run["model"],
+                     **({"tool": action.get("tool")} if action.get("tool") else {}),
+                     **({"error": (run.get("error") or {}).get("code")} if run.get("error") else {})}}
+
+
+def body(data: dict) -> bytes:
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def sign(secret: str, raw: bytes, now: int | None = None) -> str:
+    ts = str(now if now is not None else int(time.time()))
+    digest = hmac.new(secret.encode(), ts.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    return f"t={ts},v1={digest}"
+
+
+def verify(secret: str, raw: bytes, header: str, tolerance_s: int = 300, now: int | None = None) -> bool:
+    """Müşterinin yapacağı denetim (belgedeki örnekle aynı); testlerde imzanın doğrulanabilirliği için."""
+    try:
+        parts = dict(p.split("=", 1) for p in header.split(","))
+        ts = int(parts["t"])
+    except (ValueError, KeyError):
+        return False
+    if abs((now if now is not None else int(time.time())) - ts) > tolerance_s:
+        return False
+    expected = hmac.new(secret.encode(), str(ts).encode() + b"." + raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, parts.get("v1", ""))
+
+
+def backoff_s(attempt: int) -> int:
+    """1. denemeden sonra 30 sn, ×4 büyür: 30 sn, 2 dk, 8 dk, 32 dk, ~2 sa, ~8.5 sa (6 denemede ~11 sa)."""
+    return min(30 * 4 ** max(0, attempt - 1), 12 * 3600)

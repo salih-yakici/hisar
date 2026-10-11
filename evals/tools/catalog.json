@@ -1,0 +1,401 @@
+{
+ "_": "Sentetik araç kataloğu (ADR-048 ölçümü): 12 sistem, gerçekçi Türkçe / İngilizce karışık açıklamalar. Gerçek sistem değil.",
+ "systems": {
+  "İK sistemi": [
+   [
+    "izin_bakiyesi",
+    "Personel numarasına göre kalan yıllık izin gününü getirir."
+   ],
+   [
+    "izin_talebi_olustur",
+    "Personel adına yıllık ya da mazeret izni talebi oluşturur."
+   ],
+   [
+    "izin_gecmisi",
+    "Personelin geçmiş izin kayıtlarını tarih aralığıyla listeler."
+   ],
+   [
+    "bordro_ozeti",
+    "Personelin aylık bordro özetini (brüt, net, kesintiler) getirir."
+   ],
+   [
+    "personel_ara",
+    "Ad, soyad ya da departmana göre personel arar."
+   ],
+   [
+    "organizasyon_semasi",
+    "Departmanın yönetici ve ekip yapısını getirir."
+   ],
+   [
+    "mesai_kaydi",
+    "Personelin fazla mesai saatlerini ay bazında listeler."
+   ],
+   [
+    "egitim_kayitlari",
+    "Personelin tamamladığı eğitimleri ve sertifikaları listeler."
+   ],
+   [
+    "ise_alim_ilani_listele",
+    "Açık iş ilanlarını ve başvuru sayılarını listeler."
+   ]
+  ],
+  "Jira": [
+   [
+    "searchJiraIssuesUsingJql",
+    "Search Jira issues using a JQL query (project, status, assignee, dates)."
+   ],
+   [
+    "getJiraIssue",
+    "Get details of a Jira issue by key, including description and comments."
+   ],
+   [
+    "createJiraIssue",
+    "Create a new Jira issue (task, bug, story) in a project."
+   ],
+   [
+    "editJiraIssue",
+    "Edit fields of an existing Jira issue such as summary, assignee or priority."
+   ],
+   [
+    "transitionJiraIssue",
+    "Move a Jira issue to another workflow status (e.g. In Progress, Done)."
+   ],
+   [
+    "addCommentToJiraIssue",
+    "Add a comment to a Jira issue."
+   ],
+   [
+    "getVisibleJiraProjects",
+    "List Jira projects visible to the user."
+   ],
+   [
+    "lookupJiraAccountId",
+    "Find a Jira user's account id by name or e-mail."
+   ],
+   [
+    "getJiraSprint",
+    "Get the active sprint of a board with its issues."
+   ]
+  ],
+  "Confluence": [
+   [
+    "searchConfluenceUsingCql",
+    "Search Confluence pages and blog posts using CQL."
+   ],
+   [
+    "getConfluencePage",
+    "Get the content of a Confluence page by id."
+   ],
+   [
+    "createConfluencePage",
+    "Create a new page in a Confluence space."
+   ],
+   [
+    "updateConfluencePage",
+    "Update the body or title of a Confluence page."
+   ],
+   [
+    "getConfluenceSpaces",
+    "List Confluence spaces."
+   ],
+   [
+    "getPageAncestors",
+    "Get the parent pages of a Confluence page."
+   ],
+   [
+    "getConfluencePageComments",
+    "List comments on a Confluence page."
+   ],
+   [
+    "getPagesInConfluenceSpace",
+    "List pages in a Confluence space."
+   ]
+  ],
+  "CRM": [
+   [
+    "musteri_ara",
+    "Müşteri adı, vergi numarası ya da şehre göre müşteri kaydı arar."
+   ],
+   [
+    "musteri_detay",
+    "Müşterinin iletişim bilgilerini, segmentini ve temsilcisini getirir."
+   ],
+   [
+    "firsat_listele",
+    "Satış fırsatlarını aşama ve tutara göre listeler."
+   ],
+   [
+    "firsat_olustur",
+    "Müşteri için yeni satış fırsatı açar."
+   ],
+   [
+    "teklif_olustur",
+    "Fırsata bağlı fiyat teklifi hazırlar."
+   ],
+   [
+    "gorusme_notu_ekle",
+    "Müşteri görüşmesine not ekler."
+   ],
+   [
+    "satis_hedefi",
+    "Temsilcinin dönemlik satış hedefini ve gerçekleşmeyi getirir."
+   ],
+   [
+    "musteri_sikayetleri",
+    "Müşterinin açık şikayet ve destek kayıtlarını listeler."
+   ],
+   [
+    "kampanya_listele",
+    "Aktif pazarlama kampanyalarını listeler."
+   ]
+  ],
+  "ERP Finans": [
+   [
+    "fatura_ara",
+    "Fatura numarası, cari ya da tarih aralığına göre fatura arar."
+   ],
+   [
+    "fatura_detay",
+    "Faturanın kalemlerini, KDV ve ödeme durumunu getirir."
+   ],
+   [
+    "cari_bakiye",
+    "Cari hesabın borç / alacak bakiyesini getirir."
+   ],
+   [
+    "odeme_plani",
+    "Tedarikçi ödemelerinin vade planını listeler."
+   ],
+   [
+    "masraf_raporu",
+    "Departman masraflarını kalem ve aya göre raporlar."
+   ],
+   [
+    "butce_gerceklesme",
+    "Bütçe ile gerçekleşen harcamayı karşılaştırır."
+   ],
+   [
+    "doviz_kuru",
+    "Güncel ve geçmiş döviz kurlarını getirir."
+   ],
+   [
+    "masraf_beyani_olustur",
+    "Personel adına masraf beyanı oluşturur."
+   ],
+   [
+    "gelir_tablosu",
+    "Dönemlik gelir tablosunu getirir."
+   ]
+  ],
+  "Depo ve Stok": [
+   [
+    "stok_sorgula",
+    "Ürün koduna göre depolardaki stok miktarını getirir."
+   ],
+   [
+    "urun_ara",
+    "Ürün adı ya da barkoda göre ürün kartı arar."
+   ],
+   [
+    "siparis_durumu",
+    "Müşteri siparişinin sevkiyat ve teslim durumunu getirir."
+   ],
+   [
+    "sevkiyat_planla",
+    "Sipariş için sevkiyat planı oluşturur."
+   ],
+   [
+    "depo_transferi",
+    "Depolar arası ürün transferi başlatır."
+   ],
+   [
+    "kritik_stok_listesi",
+    "Minimum seviyenin altına düşen ürünleri listeler."
+   ],
+   [
+    "sayim_sonuclari",
+    "Son stok sayımının farklarını listeler."
+   ],
+   [
+    "tedarikci_teslim_suresi",
+    "Tedarikçinin ortalama teslim sürelerini getirir."
+   ],
+   [
+    "iade_kaydi_olustur",
+    "Müşteri iadesi için iade kaydı açar."
+   ]
+  ],
+  "Destek Masası": [
+   [
+    "talep_ara",
+    "Destek taleplerini durum, öncelik ya da müşteriye göre arar."
+   ],
+   [
+    "talep_detay",
+    "Destek talebinin geçmişini ve yanıtlarını getirir."
+   ],
+   [
+    "talep_olustur",
+    "Yeni destek talebi açar."
+   ],
+   [
+    "talep_ata",
+    "Destek talebini bir temsilciye atar."
+   ],
+   [
+    "talep_kapat",
+    "Çözülen destek talebini kapatır."
+   ],
+   [
+    "sla_raporu",
+    "Taleplerin SLA uyumunu ve gecikmeleri raporlar."
+   ],
+   [
+    "bilgi_bankasi_ara",
+    "Destek bilgi bankasındaki çözüm makalelerini arar."
+   ],
+   [
+    "memnuniyet_anketi_sonuclari",
+    "Destek memnuniyet anketlerinin sonuçlarını getirir."
+   ]
+  ],
+  "Takvim ve E-posta": [
+   [
+    "takvim_musaitlik",
+    "Kişilerin takviminde ortak boş zamanları bulur."
+   ],
+   [
+    "toplanti_olustur",
+    "Katılımcılarla toplantı daveti oluşturur."
+   ],
+   [
+    "toplanti_listele",
+    "Belirli günün toplantılarını listeler."
+   ],
+   [
+    "eposta_ara",
+    "Gelen kutusunda gönderen ya da konuya göre e-posta arar."
+   ],
+   [
+    "eposta_taslagi",
+    "E-posta taslağı hazırlar (gönderilmez)."
+   ],
+   [
+    "toplanti_odasi_ayir",
+    "Uygun toplantı odasını ayırır."
+   ],
+   [
+    "izinli_kisiler",
+    "Bugün izinli ya da ofis dışında olan kişileri listeler."
+   ]
+  ],
+  "Sözleşme Yönetimi": [
+   [
+    "sozlesme_ara",
+    "Sözleşmeleri karşı taraf, tür ya da bitiş tarihine göre arar."
+   ],
+   [
+    "sozlesme_detay",
+    "Sözleşmenin tarafları, süresi ve önemli maddelerini getirir."
+   ],
+   [
+    "yenileme_takvimi",
+    "Yaklaşan sözleşme yenileme ve fesih tarihlerini listeler."
+   ],
+   [
+    "onay_akisi_baslat",
+    "Sözleşme taslağı için hukuk onay akışı başlatır."
+   ],
+   [
+    "imza_durumu",
+    "Sözleşmenin e-imza durumunu getirir."
+   ],
+   [
+    "sablon_listele",
+    "Hazır sözleşme şablonlarını listeler."
+   ]
+  ],
+  "BT Varlık Yönetimi": [
+   [
+    "cihaz_ara",
+    "Seri numarası ya da kullanıcıya göre bilgisayar ve cihaz arar."
+   ],
+   [
+    "lisans_durumu",
+    "Yazılım lisanslarının kullanım ve bitiş durumunu getirir."
+   ],
+   [
+    "erisim_talebi_olustur",
+    "Bir sisteme erişim yetkisi talebi açar."
+   ],
+   [
+    "sifre_sifirlama_talebi",
+    "Kullanıcı için şifre sıfırlama talebi oluşturur."
+   ],
+   [
+    "ag_kesintileri",
+    "Aktif ağ ve sistem kesintilerini listeler."
+   ],
+   [
+    "cihaz_zimmetle",
+    "Cihazı bir personele zimmetler."
+   ],
+   [
+    "yazilim_kurulum_talebi",
+    "Bilgisayara yazılım kurulumu talebi açar."
+   ]
+  ],
+  "Satın Alma": [
+   [
+    "satin_alma_talebi_olustur",
+    "Malzeme ya da hizmet için satın alma talebi açar."
+   ],
+   [
+    "talep_onay_durumu",
+    "Satın alma talebinin onay aşamasını getirir."
+   ],
+   [
+    "tedarikci_ara",
+    "Tedarikçileri kategori ve şehre göre arar."
+   ],
+   [
+    "siparis_emri_listele",
+    "Açık satın alma siparişlerini listeler."
+   ],
+   [
+    "fiyat_karsilastir",
+    "Bir ürün için tedarikçi tekliflerini karşılaştırır."
+   ],
+   [
+    "tedarikci_performansi",
+    "Tedarikçinin kalite ve teslim performansını getirir."
+   ]
+  ],
+  "Raporlama": [
+   [
+    "satis_raporu",
+    "Bölge ve ürün bazında satış raporu üretir."
+   ],
+   [
+    "kpi_paneli",
+    "Şirket KPI değerlerini güncel dönem için getirir."
+   ],
+   [
+    "web_trafik_raporu",
+    "Web sitesi ziyaretçi ve dönüşüm istatistiklerini getirir."
+   ],
+   [
+    "calisan_devir_orani",
+    "Departman bazında çalışan devir oranını raporlar."
+   ],
+   [
+    "enerji_tuketimi",
+    "Tesislerin aylık enerji tüketimini raporlar."
+   ]
+  ]
+ },
+ "contexts": {
+  "Jira": "Site: firma.atlassian.net · Projeler: SCRUM (yazılım), OPS (operasyon)",
+  "Confluence": "Site: firma.atlassian.net · Alanlar: Mimari, İK, Ürün"
+ }
+}

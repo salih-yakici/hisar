@@ -20,15 +20,15 @@ test("anahtar: oluştur (çift tıklama tek anahtar) → bir kez göster → sil
     .first()
     .click()
   const dialog = page.getByRole("dialog")
-  await expect(page.getByLabel("Ad")).toBeFocused()
+  await expect(page.getByLabel("Ad", { exact: true })).toBeFocused()
 
   // Doğrulama: geçersiz ad → Türkçe alan hatası, istek gitmez
-  await page.getByLabel("Ad").fill("-kotu")
+  await page.getByLabel("Ad", { exact: true }).fill("-kotu")
   await dialog.getByRole("button", { name: "Anahtar oluştur" }).click()
-  await expect(page.getByLabel("Ad")).toHaveAttribute("aria-invalid", "true")
+  await expect(page.getByLabel("Ad", { exact: true })).toHaveAttribute("aria-invalid", "true")
   expect(posts).toBe(0)
 
-  await page.getByLabel("Ad").fill(name)
+  await page.getByLabel("Ad", { exact: true }).fill(name)
   await page.getByLabel("Hız sınırı (istek/dk)").fill("60")
   await dialog.getByRole("button", { name: "Anahtar oluştur" }).dblclick()
 

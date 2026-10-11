@@ -720,3 +720,22 @@ ALTER TABLE assistant_embeds ADD environment text (test|production) DEFAULT 'pro
 ```
 
 Asistan tanımına (sürümlenir) `delegates: [{assistant, when}]` eklendi; göç gerekmez.
+
+## Araç kataloğu ve webhook (göç 0041, ADR-048)
+
+```sql
+CREATE TABLE mcp_tools (                              -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, connection_id (FK mcp_connections ON DELETE CASCADE), name, title, description, input_schema jsonb,
+  read_only, destructive, schema_tokens, schema_hash (açıklama + şema özeti), embedding vector(1024) NULL, listed_at,
+  PRIMARY KEY (tenant_id, connection_id, name)
+);                                                    -- gömme NULL: ingest-worker gömer (değişince sıfırlanır)
+ALTER TABLE mcp_connections: enabled_tools / write_tools ≤ 200 (önce 20)
+CREATE TABLE tenant_webhooks (                        -- RLS + FORCE, hisar_ro kapalı (imza sırrı ham)
+  tenant_id, id, url (https; geliştirmede http), events text[] ⊆ {run.requires_action, run.completed, run.failed},
+  secret, status (active|suspended), failures, last_status, last_error, last_at, created_by, created_at
+);
+CREATE TABLE webhook_deliveries (                     -- RLS + FORCE; içeriksiz özet
+  tenant_id, id, webhook_id (FK), event, payload jsonb, status (pending|delivered|failed), attempts, last_error,
+  created_at, delivered_at
+);
+```

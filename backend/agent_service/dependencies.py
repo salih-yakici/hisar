@@ -2,6 +2,7 @@
 import httpx
 from fastapi import Depends, Request
 
+from agent_service.adapters.arq_runs import ArqRunQueue
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.checkpoint_db import PgCheckpointSaver
 from agent_service.adapters.file_store import MinioFileStore
@@ -12,10 +13,13 @@ from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
+from agent_service.adapters.redis_gate import RedisGate
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
+from agent_service.adapters.webhook_http import HttpWebhookSender
+from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
 from agent_service.ports import (
@@ -27,11 +31,13 @@ from agent_service.ports import (
     TenantGuard,
     TenantLimits,
 )
-from agent_service.services.agent_runner import AgentRunner
+from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
+from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from hisar_core.models import catalog
+from hisar_core.secretbox import SecretBox
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -63,6 +69,29 @@ def get_assistant_store(request: Request) -> AssistantStore:
     return DbAssistantStore(request.app.state.sessions)
 
 
+def build_runner(state) -> AgentRunner:
+    """İstekten bağımsız kurulum: API isteği ve runs-worker aynı çalıştırıcıyı kurar (ADR-048)."""
+    s = get_agent_settings()
+    return AgentRunner(LiteLLMGateway(state.http), DbTenantLimits(state.sessions, state.limit_defaults),
+                       RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
+                       DbDocumentLibrary(state.sessions), state.agent_gate, DbAssistantStore(state.sessions),
+                       state.skills, DbMcpDirectory(state.sessions), LiteLLMMcpClient(state.http),
+                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
+                       run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions),
+                       checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
+                       harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
+                       files=getattr(state, "file_store", None))
+
+
+def build_run_service(state, handle) -> RunService:
+    """Kuyruk ve şifre kutusu varsa çok kopya kipi; webhook bildirimi kuyruk varken (teslimi işçi yapar)."""
+    queue = getattr(state, "run_queue", None)
+    notify = WebhookNotifier(DbWebhooks(state.sessions), queue).run_changed if queue is not None else None
+    return RunService(DbRunStore(state.sessions), handle, DbTenantLimits(state.sessions, state.limit_defaults),
+                      getattr(state, "file_store", None), state.run_tasks, state.booted_at, queue,
+                      getattr(state, "secret_box", None), notify)
+
+
 def get_agent_runner(
     request: Request,
     models: ModelGateway = Depends(get_model_gateway),
@@ -87,9 +116,26 @@ def get_agent_runner(
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),
                     runner: AgentRunner = Depends(get_agent_runner)) -> RunService:
     """Çalıştırma API'si (ADR-046): her çalıştırma kendi AgentRunner'ıyla (istek başına kurulur)."""
-    return RunService(DbRunStore(request.app.state.sessions), runner.handle, limits,
-                      getattr(request.app.state, "file_store", None), request.app.state.run_tasks,
-                      request.app.state.booted_at)
+    return build_run_service(request.app.state, runner.handle)
+
+
+def build_scaling(state, settings) -> None:
+    """Çok kopya (ADR-048): Redis + şifre anahtarı verilmişse ortak kapı ve kuyruk; yoksa süreç içi."""
+    if not settings.agent_redis_url:
+        state.agent_gate = ConcurrencyGate()
+        return
+    from arq.connections import ArqRedis
+    state.redis = ArqRedis.from_url(settings.agent_redis_url)
+    state.agent_gate = RedisGate(state.redis)
+    if settings.runs_key_secret:
+        state.run_queue = ArqRunQueue(state.redis)
+        state.secret_box = SecretBox(settings.runs_key_secret)
+
+
+def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
+    return WebhookDeliverer(DbWebhooks(state.sessions), state.run_queue,
+                            HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
+                            DbTenantLimits(state.sessions, state.limit_defaults))
 
 
 def build_sandbox(settings, client: httpx.AsyncClient):

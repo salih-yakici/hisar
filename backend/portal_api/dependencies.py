@@ -7,6 +7,7 @@ from hisar_core.models import ModelCatalog, catalog
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
+from portal_api.adapters.arq_webhook_queue import ArqWebhookQueue
 from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dns_resolver import SystemResolver
@@ -56,6 +57,7 @@ from portal_api.ports import (
     TenantScope,
     TxtResolver,
     UsageSource,
+    WebhookQueue,
 )
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
@@ -87,6 +89,7 @@ from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
 from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
+from portal_api.services.webhooks_service import WebhooksService
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
@@ -283,6 +286,15 @@ def get_eval_queue(request: Request) -> EvalQueue:
     return ArqEvalQueue(request.app.state.arq)
 
 
+def get_webhook_queue(request: Request) -> WebhookQueue:
+    return ArqWebhookQueue(request.app.state.arq)
+
+
+def get_webhooks_service(scope: TenantScope = Depends(get_scope),
+                         queue: WebhookQueue = Depends(get_webhook_queue)) -> WebhooksService:
+    return WebhooksService(scope, queue, get_portal_settings().mcp_dev_host_set)
+
+
 def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
                            queue: EvalQueue = Depends(get_eval_queue),
                            chat: ChatService = Depends(get_chat_service)) -> EvaluationService:
@@ -300,6 +312,23 @@ def build_eval_runner(state) -> EvalRunner:
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
                        streaming=False, model_name=get_model_catalog().name)
     return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults), chat)
+
+
+def build_catalog_refresher(state):
+    """Araç kataloğu yenileyici (ADR-048): bütün kiracılarda süresi dolan bağlantılar; master key yalnızca burada."""
+    s = get_portal_settings()
+    service = McpService(PgTenantScope(state.sessions, state.limit_defaults),
+                         LiteLLMMcp(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
+                         SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
+    directory = PgTenantDirectory(state.sessions)
+
+    async def refresh() -> tuple[int, int]:
+        ok = failed = 0
+        for tenant_id in await directory.tenant_ids():
+            a, b = await service.refresh_catalog(tenant_id)
+            ok, failed = ok + a, failed + b
+        return ok, failed
+    return refresh
 
 
 def build_eval_recovery(state) -> EvalRecovery:

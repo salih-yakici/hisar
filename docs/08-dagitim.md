@@ -178,6 +178,18 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
   (7 gün); süpürücü nesne yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
 
+### Ölçek: runs-worker, webhook-worker, webhook-egress (ADR-048)
+
+- **runs-worker**: `/v1/runs` arka plan çalıştırmaları (Arq, `arq:runs`), agent-service imajı ve ağları (sandbox
+  dahil, edge yok). Kopya sayısı artırılabilir (`docker compose up -d --scale runs-worker=N`): çalıştırma atomik
+  alınır. Müşteri anahtarı kuyrukta `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki işler `failed`.
+- **webhook-worker**: teslim (`arq:webhooks`), yalnızca `hookegress` ağında ve **webhook-egress** vekilinden dışarı
+  (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi).
+- **Redis**: `agent` ACL kullanıcısı (`arq:*`, `gate:*`); agent-service ve iki işçi `AGENT_REDIS_URL` ile bağlanır
+  (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı (`agent_concurrency`) Redis'te ortak.
+- **Araç kataloğu**: portal-api süreç içi işçisi açılışta ve saatte bir süresi dolan bağlantıları
+  (`mcp_catalog_refresh_h`) listeler; ingest-worker dakikada bir gömmesi eksik araçları gömer.
+
 ### Ters proxy kuralları (security Z11, Ö12)
 
 Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.

@@ -111,7 +111,7 @@ class McpService:
         - ulaşılamadı → bekliyor kalır, nedeni not olarak bağlantıda görünür
         - ulaşıldı → katalogdaki kurum içi kartsa hemen onaylı (ADR-021 eki), değilse operatör onayı."""
         try:
-            await self._gateway.list_tools(connection.server_name)
+            listed = await self._gateway.list_tools(connection.server_name)
         except AppError as exc:
             if exc.code == "mcp_auth_failed":
                 async with self._scope(actor.tenant_id) as uow:
@@ -127,6 +127,7 @@ class McpService:
         if not auto:
             return connection
         async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.save_catalog(connection.id, listed)
             await uow.mcp.set_status(connection.id, "approved", "otomatik: katalog, kurum içi")
             await uow.audit.append("mcp.auto_approved", resource=str(connection.id), actor_type="system",
                                    detail={"by": "otomatik", "catalog": connection.catalog_slug})
@@ -140,7 +141,10 @@ class McpService:
             connection = _found(await uow.mcp.get(connection_id))
         if connection.status != "approved":
             return connection, []
-        return connection, await self._gateway.list_tools(connection.server_name)
+        listed = await self._gateway.list_tools(connection.server_name)
+        async with self._scope(actor.tenant_id) as uow:          # açılış = katalog yenileme (ADR-048)
+            await uow.mcp.save_catalog(connection_id, listed)
+        return connection, listed
 
     async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str],
                         write_tools: list[str] | None = None) -> McpConnection:
@@ -149,9 +153,11 @@ class McpService:
             connection = _found(await uow.mcp.get(connection_id))
             if connection.status != "approved":
                 raise AppError("mcp_not_approved", 409, "Bağlantı henüz onaylanmadı")
-            chosen, writes = check_tools(tools, await self._gateway.list_tools(connection.server_name),
+            listed = await self._gateway.list_tools(connection.server_name)
+            chosen, writes = check_tools(tools, listed,
                                          connection.write_tools if write_tools is None else write_tools)
             await uow.mcp.set_tools(connection_id, chosen, writes)
+            await uow.mcp.save_catalog(connection_id, listed)
             await self._sync_team(uow)
             await uow.audit.append("mcp.tools_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject, "tools": list(chosen)})
@@ -172,6 +178,8 @@ class McpService:
             if card is not None and card.context_required and not value:
                 raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
             await uow.mcp.set_context(connection_id, value)
+            if value != connection.context:
+                await uow.mcp.reset_embeddings(connection_id)      # bağlam araç metnine girer (ADR-048)
             await uow.audit.append("mcp.context_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
             updated = await uow.mcp.get(connection_id)
@@ -203,6 +211,28 @@ class McpService:
                                    detail={"by": actor.subject})
         return connection
 
+    async def refresh_catalog(self, tenant_id: UUID) -> tuple[int, int]:
+        """Araç kataloğunu bağlı sistemlerden yeniler (işçi): `mcp_catalog_refresh_h`'tan eski olanlar. Bir sunucunun
+        hatası diğerini durdurmaz; katalog o sunucu için eski hâliyle kalır. (yenilenen, başarısız) sayısı döner."""
+        async with self._scope(tenant_id) as uow:
+            every_h = (await uow.effective_limits())[Limit.MCP_CATALOG_REFRESH_H]
+            connections = []
+            for c in await uow.mcp.list():
+                age = await uow.mcp.catalog_age_h(c.id) if c.status == "approved" else 0
+                if c.status == "approved" and (age is None or age >= every_h):
+                    connections.append(c)
+        ok = failed = 0
+        for c in connections:
+            try:
+                listed = await self._gateway.list_tools(c.server_name)
+            except AppError:
+                failed += 1
+                continue
+            async with self._scope(tenant_id) as uow:
+                await uow.mcp.save_catalog(c.id, listed)
+            ok += 1
+        return ok, failed
+
     async def delete(self, actor: Principal, connection_id: UUID) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
@@ -221,8 +251,8 @@ class McpService:
             connection = _found(await uow.mcp.get(connection_id))
             if connection.status != "pending":
                 raise AppError("mcp_already_reviewed", 409, f"Bağlantı zaten {connection.status}")
-            if approve:
-                await self._gateway.list_tools(connection.server_name)   # ulaşılabilir mi (vekil üzerinden)
+            if approve:                                                  # ulaşılabilir mi (vekil üzerinden)
+                await uow.mcp.save_catalog(connection_id, await self._gateway.list_tools(connection.server_name))
             await uow.mcp.set_status(connection_id, "approved" if approve else "rejected", note)
             if not approve and connection.server_id:
                 await self._gateway.delete_server(connection.server_id)

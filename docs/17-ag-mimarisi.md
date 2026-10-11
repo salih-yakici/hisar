@@ -68,6 +68,7 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 | Ç5 | 172.16.225.20 | `huggingface.co` ve CDN'i | 443/TCP | Model indirme | Yalnızca model kurulumunda | Koddan; modeller çalışırken çevrimdışı (`HF_HUB_OFFLINE`) |
 | Ç6 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |
 | Ç7 | 172.16.225.10 | Yedek hedefi (karar bekliyor) | — | Şifreli yedeğin sunucu dışına kopyası | Günlük | Karar bekliyor |
+| Ç8 | 172.16.225.10 | Kurumların webhook adresleri | 443/TCP | Çalıştırma API'si bildirimleri (ADR-048); yalnızca sunucu içindeki ayrı vekil (webhook-egress, squid) üzerinden, iç / özel adresler reddedilir | Çalıştırma durumu değiştikçe | Koddan |
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 

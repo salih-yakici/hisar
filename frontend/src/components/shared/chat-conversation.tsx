@@ -536,8 +536,12 @@ export function StepItems({ steps }: { steps: ChatStepRef[] }) {
           {stepLabel(s)}
           {!s.ok && ` — ${failureLabel(s.error)}`}
           {!s.ok && s.message && `: “${s.message}”`}
-          {s.ok && s.empty && ` — ${t("sonuç boş")}`}
-          {s.ok && !s.empty && s.count != null && ` — ${t("{{count}} kayıt", { count: s.count })}`}
+          {s.ok && s.empty && s.tool !== "arac_ara" && ` — ${t("sonuç boş")}`}
+          {s.ok &&
+            !s.empty &&
+            s.count != null &&
+            s.tool !== "arac_ara" &&
+            ` — ${t("{{count}} kayıt", { count: s.count })}`}
           {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
             <div className="mt-1 mb-1 flex flex-col gap-1">
               <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
@@ -689,6 +693,11 @@ function stepLabel(s: ChatStepRef): string {
       return translate("Bir dokümanın tamamını okudu")
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
+    case "arac_ara":
+      return translate("Araç aradı: “{{query}}” — {{count}} araç bulundu", {
+        query: String(a.sorgu ?? ""),
+        count: s.count ?? 0,
+      })
     default:
       if (s.tool.startsWith("asistan:"))
         return a.soru

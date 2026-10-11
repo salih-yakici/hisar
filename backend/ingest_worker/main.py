@@ -44,6 +44,11 @@ async def sweep(ctx: dict) -> None:
     await ctx["wired"].sweeper.run()
 
 
+async def tool_catalog(ctx: dict) -> None:
+    """Araç kataloğu gömmesi (ADR-048): dakikada bir, gömmesi olmayan araçlar."""
+    await ctx["wired"].tool_catalog.run()
+
+
 async def question_topics(ctx: dict) -> None:
     """Gece 03:15: soru konuları (ADR-033); yalnızca açan kurumlar."""
     await ctx["wired"].question_topics.run()
@@ -52,6 +57,7 @@ async def question_topics(ctx: dict) -> None:
 class WorkerSettings:
     functions = [ingest_document]
     cron_jobs = [cron(sweep, minute=set(range(0, 60, 5)), run_at_startup=True, unique=True),
+                 cron(tool_catalog, run_at_startup=True, unique=True, timeout=600),
                  cron(question_topics, hour=3, minute=15, unique=True, timeout=3600)]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     on_startup = startup

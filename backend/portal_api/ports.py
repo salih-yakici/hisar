@@ -376,6 +376,12 @@ class EvalQueue(Protocol):
     async def enqueue(self, tenant_id: UUID, run_id: UUID) -> None: ...
 
 
+class WebhookQueue(Protocol):
+    """Webhook teslim kuyruğu (ADR-048): teslim agent-service işçisinde."""
+
+    async def enqueue(self, tenant_id: UUID, delivery_id: UUID) -> None: ...
+
+
 class EmbedSessionStore(Protocol):
     """Gömme oturumları (ADR-020): anahtar belirtecin özeti, ömür = belirteç ömrü."""
 
@@ -631,6 +637,26 @@ class GeneralAssistantRepository(Protocol):
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
+class WebhookRepository(Protocol):
+    """Kurumun webhook'ları ve teslim kaydı (göç 0041, ADR-048)."""
+
+    async def list(self) -> list: ...
+
+    async def get(self, webhook_id: UUID): ...
+
+    async def create(self, url: str, events: tuple[str, ...], secret: str, actor: str) -> UUID: ...
+
+    async def delete(self, webhook_id: UUID) -> None: ...
+
+    async def set_secret(self, webhook_id: UUID, secret: str) -> None: ...
+
+    async def activate(self, webhook_id: UUID) -> None: ...
+
+    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict) -> UUID: ...
+
+    async def deliveries(self, webhook_id: UUID, limit: int) -> list: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -658,6 +684,7 @@ class TenantUnitOfWork(Protocol):
     skills: SkillRepository
     generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
+    webhooks: WebhookRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

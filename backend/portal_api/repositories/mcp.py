@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -7,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from portal_api.domain.mcp import McpConnection
+from portal_api.domain.mcp import McpConnection, McpTool
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
          "created_at, reviewed_at, write_tools, context")
@@ -68,6 +69,49 @@ class PgMcpRepository:
         await self._s.execute(text("""
             UPDATE mcp_connections SET context = :ctx, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "ctx": context})
+
+    async def save_catalog(self, connection_id: UUID, tools: list[McpTool]) -> int:
+        """Araç kataloğu (ADR-048): sunucudan okunan araçlar. Açıklama / şema değişen aracın gömmesi silinir
+        (ingest-worker yeniden gömer); listede olmayan araç kalkar. Değişen araç sayısını döner."""
+        changed = 0
+        for t in tools:
+            result = await self._s.execute(text("""
+                INSERT INTO mcp_tools (tenant_id, connection_id, name, title, description, input_schema, read_only,
+                                       destructive, schema_tokens, schema_hash)
+                VALUES (:t, :c, :n, :ti, :d, CAST(:s AS jsonb), :ro, :de, :tok, :h)
+                ON CONFLICT (tenant_id, connection_id, name) DO UPDATE
+                   SET title = EXCLUDED.title, description = EXCLUDED.description,
+                       input_schema = EXCLUDED.input_schema, read_only = EXCLUDED.read_only,
+                       destructive = EXCLUDED.destructive, schema_tokens = EXCLUDED.schema_tokens,
+                       embedding = CASE WHEN mcp_tools.schema_hash = EXCLUDED.schema_hash THEN mcp_tools.embedding END,
+                       schema_hash = EXCLUDED.schema_hash, listed_at = now()
+                RETURNING (xmax = 0) AS inserted"""),
+                {"t": self._t, "c": connection_id, "n": t.name, "ti": t.title, "d": t.description,
+                 "s": json.dumps(t.input_schema or {"type": "object"}, ensure_ascii=False), "ro": t.read_only,
+                 "de": t.destructive, "tok": t.schema_tokens, "h": t.schema_hash})
+            changed += int(bool(result.scalar_one()))
+        await self._s.execute(text("""
+            DELETE FROM mcp_tools WHERE tenant_id = :t AND connection_id = :c AND NOT (name = ANY(:names))"""),
+            {"t": self._t, "c": connection_id, "names": [t.name for t in tools]})
+        return changed
+
+    async def reset_embeddings(self, connection_id: UUID) -> None:
+        """Bağlantı bilgisi değişti: araç metni değişir, ingest-worker yeniden gömer (ADR-048)."""
+        await self._s.execute(text("UPDATE mcp_tools SET embedding = NULL WHERE tenant_id = :t AND connection_id = :c"),
+                              {"t": self._t, "c": connection_id})
+
+    async def catalog_age_h(self, connection_id: UUID) -> float | None:
+        """Katalog en son ne zaman listelendi (saat); hiç yoksa None."""
+        return (await self._s.execute(text("""
+            SELECT extract(epoch FROM now() - max(listed_at)) / 3600 FROM mcp_tools
+             WHERE tenant_id = :t AND connection_id = :c"""), {"t": self._t, "c": connection_id})).scalar_one()
+
+    async def catalog(self, connection_id: UUID) -> list[McpTool]:
+        rows = await self._s.execute(text("""
+            SELECT name, title, description, read_only, destructive, schema_tokens, input_schema FROM mcp_tools
+             WHERE tenant_id = :t AND connection_id = :c ORDER BY name"""), {"t": self._t, "c": connection_id})
+        return [McpTool(r.name, r.title, r.description, r.read_only, r.destructive, r.schema_tokens, r.input_schema)
+                for r in rows]
 
     async def delete(self, connection_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM mcp_connections WHERE tenant_id = :t AND id = :i"),

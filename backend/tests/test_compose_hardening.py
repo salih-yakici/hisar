@@ -52,7 +52,7 @@ def test_only_proxy_touches_docker_socket(file, services):
 
 def test_sandbox_reaches_docker_only_through_filtering_proxy():
     """ADR-042: sandbox-service soketi görmez; vekil yalnızca sandbox-service ile aynı iç ağda, dışarı portu yok;
-    agent-service yalnızca sandbox-service'e (sandbox ağı) erişir."""
+    agent-service ve runs-worker yalnızca sandbox-service'e (sandbox ağı) erişir."""
     services, networks = COMPOSE["services"], COMPOSE["networks"]
     proxy, svc = services["sandbox-docker-api"], services["sandbox-service"]
     assert proxy["networks"] == ["sandboxdocker"] and "ports" not in proxy and proxy["cap_drop"] == ["ALL"]
@@ -60,7 +60,7 @@ def test_sandbox_reaches_docker_only_through_filtering_proxy():
     assert networks["sandbox"] == {"internal": True} and networks["sandboxdocker"] == {"internal": True}
     members = {n: {k for k, s in services.items() if net in (s.get("networks") or [])}
                for n, net in (("sandbox", "sandbox"), ("docker", "sandboxdocker"))}
-    assert members == {"sandbox": {"agent-service", "sandbox-service"},
+    assert members == {"sandbox": {"agent-service", "runs-worker", "sandbox-service"},   # runs-worker: ADR-048
                        "docker": {"sandbox-docker-api", "sandbox-service"}}
 
 
@@ -128,3 +128,14 @@ def test_published_ports_bind_loopback_unless_designated(name):
     prefix = CONFIGURABLE_BIND.get(name, "127.0.0.1:")
     for port in SERVICES[name]["ports"]:
         assert str(port).startswith(prefix), f"{name}: {port} — yalnızca {prefix} ile yayımlanabilir"
+
+
+def test_bucket_listing_policies_allow_bucket_location():
+    """minio istemcisi listelemeden önce kovanın bölgesini sorar: ListBucket veren her politika GetBucketLocation da
+    vermeli (yoksa AccessDenied; H8'de sandbox süpürücüsünde bulundu)."""
+    import json
+    for path in sorted((INFRA_DIR / "minio").glob("*-policy.json")):
+        for statement in json.loads(path.read_text())["Statement"]:
+            actions = set(statement["Action"])
+            if "s3:ListBucket" in actions:
+                assert "s3:GetBucketLocation" in actions, path.name

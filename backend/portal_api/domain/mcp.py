@@ -7,7 +7,9 @@ araçlar (destructiveHint) açılamaz. Kimlik bilgisi yalnızca LiteLLM'de.
 """
 from __future__ import annotations
 
+import hashlib
 import ipaddress
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,7 +23,7 @@ Hosting = Literal["kurum-ici", "bulut"]
 # api_key: X-API-Key başlığı; basic: sır "kullanıcı:anahtar", LiteLLM base64'ler (Atlassian Cloud, ADR-040)
 Auth = Literal["none", "bearer", "api_key", "basic", "oauth"]
 Status = Literal["pending", "approved", "rejected"]
-MAX_TOOLS_PER_CONNECTION = 20
+MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
 _HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 # Kurum içi ağ adları: vekil zaten reddeder; burada erken ve anlaşılır hata (LiteLLM'in NO_PROXY adları dahil)
 _INTERNAL_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".intranet", ".corp", ".test",
@@ -75,6 +77,13 @@ class McpTool:
     read_only: bool           # yalnızca sunucu readOnlyHint: true dediyse
     destructive: bool = False  # sunucu destructiveHint: true dediyse (silme vb.) — hiç açılamaz
     schema_tokens: int = 0     # tanımın (açıklama + girdi şeması) modele maliyeti, yaklaşık token
+    input_schema: dict | None = None   # girdi şeması (araç kataloğu, ADR-048)
+
+    @property
+    def schema_hash(self) -> str:
+        """Açıklama + şema özeti: değişince katalogdaki gömme yenilenir, kayıtlı senaryo uyarılır."""
+        payload = json.dumps({"d": self.description, "s": self.input_schema or {}}, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
 def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:

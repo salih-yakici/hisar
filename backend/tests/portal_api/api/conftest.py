@@ -28,6 +28,7 @@ from ..fakes import (
     FakeSessionStore,
     FakeTxt,
     FakeUsageSource,
+    FakeWebhookQueue,
     FakeWorld,
 )
 
@@ -77,6 +78,11 @@ def queue():
 @pytest.fixture
 def eval_queue():
     return FakeEvalQueue()
+
+
+@pytest.fixture
+def webhook_queue():
+    return FakeWebhookQueue()
 
 
 @pytest.fixture
@@ -137,7 +143,8 @@ def notifier():
 
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
-                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files):
+                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
+                 webhook_queue):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -161,6 +168,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_mcp_gateway: lambda: mcp_gw,
         deps.get_host_resolver: lambda: resolver,
         deps.get_eval_queue: lambda: eval_queue,
+        deps.get_webhook_queue: lambda: webhook_queue,
         deps.get_notifier: lambda: notifier,
         deps.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,

@@ -290,6 +290,11 @@ ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğund
 üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet
 adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları.
 
+**Ölçek (H8, ADR-048):** ③ Yetenekler › Bağlı sistemler 6'dan fazla bağlantıda arama kutusu, seçilenler üstte; "asistan
+yalnızca ilgili araçları görür" notu. Sohbet adımında "Araç aradı: “…” — N araç bulundu". API anahtarları sayfasında
+(owner/admin) **Webhook bildirimleri**: adres + olaylar, sır bir kez (Kopyala, "Kaydettim"), satırda durum rozeti,
+son teslim, Deneme gönder / Sırrı yenile / Son teslimler / Sil, askıdaysa Etkinleştir.
+
 **Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
 ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad
