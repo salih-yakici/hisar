@@ -5,7 +5,7 @@
 import json
 from html import escape
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
@@ -13,9 +13,12 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from portal_api.api.chat_io import pending_out
 from portal_api.api.schemas import (
+    ChatActionOut,
     ChatIn,
     EmbedChatOut,
+    EmbedFileOut,
     EmbedPreviewOut,
     EmbedSessionIn,
     EmbedSessionInfoOut,
@@ -50,7 +53,8 @@ FRAME_TEXT = {
 def _settings_out(s: EmbedSettings, svc: EmbedService) -> EmbedSettingsOut:
     base = svc.public_url
     return EmbedSettingsOut(enabled=s.enabled, allowed_origins=list(s.origins), widget_url=f"{base}/embed/v1/widget.js",
-                            sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=svc.max_ttl_s)
+                            sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=svc.max_ttl_s,
+                            write_enabled=s.write_enabled)
 
 
 def _bearer(authorization: str | None) -> str:
@@ -67,7 +71,8 @@ async def get_settings(assistant_id: UUID, principal: Principal = Depends(curren
 @router.put("/assistants/{assistant_id}/embed", response_model=EmbedSettingsOut)
 async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
                         svc: EmbedService = Depends(get_embed_service)):
-    return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins), svc)
+    return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins,
+                                                 body.write_enabled), svc)
 
 
 @router.post("/assistants/{assistant_id}/embed/preview", response_model=EmbedPreviewOut, status_code=201)
@@ -85,7 +90,8 @@ async def create_session(body: EmbedSessionIn, authorization: str | None = Heade
                          svc: EmbedService = Depends(get_embed_service)):
     """Müşteri arka ucu çağırır (API anahtarı tarayıcıya inmesin). Belirteç tek asistan, kısa ömürlü."""
     token, session = await svc.create_session(_bearer(authorization), body.assistant.removeprefix("assistant:"),
-                                              body.user_groups, body.ttl_s)
+                                              body.user_groups, body.ttl_s, body.user.id if body.user else None,
+                                              body.user.name if body.user else None)
     return EmbedSessionOut(token=token, expires_at=session.expires_at,
                            frame_url=f"{svc.public_url}/embed/v1/frame?t={token}",
                            assistant=f"assistant:{session.assistant_slug}")
@@ -126,10 +132,13 @@ async def session_info(authorization: str | None = Header(default=None),
 @router.post("/embed/v1/chat", response_model=EmbedChatOut)
 async def chat(body: ChatIn, authorization: str | None = Header(default=None),
                svc: EmbedService = Depends(get_embed_service)):
-    result = await svc.chat(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages])
+    result = await svc.chat(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
+                            _action(body))
     return EmbedChatOut(answer=result.answer, sources=[
         EmbedSourceOut(n=s.n, filename=s.filename, heading_path=list(s.heading_path), page_from=s.page_from)
-        for s in result.sources])
+        for s in result.sources], pending_action=pending_out(result.pending_action),
+        action=ChatActionOut(id=a.id, status=a.status) if (a := result.action) else None,  # type: ignore[arg-type]
+        files=[EmbedFileOut(id=f.id, name=f.name, size=f.size) for f in result.files])
 
 
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
@@ -137,7 +146,8 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
 async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
                       svc: EmbedService = Depends(get_embed_service)):
     """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz."""
-    events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages])
+    events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
+                                   _action(body))
     first = await anext(events)
 
     def encode(event: ChatEvent) -> bytes:
@@ -153,6 +163,15 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             dry = [s.tool.rsplit("/", 1)[-1] for s in event.steps if s.dry_run]
             if dry:
                 payload["dry_run"] = dry
+            # Onay kartı ve dosyalar (ADR-046): pencerede ziyaretçi onaylar / indirir
+            if event.pending_action is not None:
+                p = event.pending_action
+                payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
+                                             "arguments": p.arguments, "expires_at": p.expires_at.isoformat()}
+            if event.action is not None:
+                payload["action"] = {"id": str(event.action.id), "status": event.action.status}
+            if event.files:
+                payload["files"] = [{"id": str(f.id), "name": f.name, "size": f.size} for f in event.files]
         return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
     async def stream():
@@ -166,6 +185,23 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={**_BASE_HEADERS, "Cache-Control": "no-cache, no-transform",
                                       "X-Accel-Buffering": "no"})
+
+
+@router.get("/embed/v1/files/{file_id}", response_class=Response,
+            responses={200: {"content": {"application/octet-stream": {}}}})
+async def download(file_id: UUID, authorization: str | None = Header(default=None),
+                   svc: EmbedService = Depends(get_embed_service)):
+    """Pencerede üretilen dosya (ADR-046): oturum belirteciyle, yalnızca bu oturumun / ziyaretçinin dosyası."""
+    name, content_type, data = await svc.download(_bearer(authorization), file_id)
+    ascii_name = name.encode("ascii", "replace").decode().replace('"', "_")
+    return Response(content=data, media_type=content_type, headers={
+        **_BASE_HEADERS, "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; "
+                                                f"filename*=UTF-8''{quote(name)}",
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+
+
+def _action(body: ChatIn) -> dict | None:
+    return {"id": str(body.action.id), "decision": body.action.decision} if body.action else None
 
 
 @router.get("/embed/v1/{asset}", include_in_schema=False)

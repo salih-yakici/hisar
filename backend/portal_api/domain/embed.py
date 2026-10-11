@@ -28,6 +28,7 @@ _DEV_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|(?:.+\.)?localhost|(?:.+\.)?t
 class EmbedSettings:
     enabled: bool = False
     origins: tuple[str, ...] = ()
+    write_enabled: bool = False   # ADR-046: pencerede onaylı yazma (ziyaretçi kimliği verilen oturumda)
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ class EmbedSession:
     origins: tuple[str, ...]
     expires_at: datetime
     preview: bool = False     # portal önizlemesi: gömme kapalıyken de açılır, yalnızca portalın adresinde
+    user_id: str | None = None    # ADR-046: müşterinin sunucusunun verdiği ziyaretçi kimliği (onay ve denetim)
+    user_name: str | None = None
 
 
 def clean_origin(raw: str) -> str:
@@ -60,13 +63,27 @@ def clean_origin(raw: str) -> str:
     return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
 
 
-def clean_settings(enabled: bool, origins: list[str]) -> EmbedSettings:
+_VISITOR = re.compile(r"[A-Za-z0-9@._:+-]{1,120}")
+
+
+def clean_visitor(user_id: str | None, name: str | None) -> tuple[str | None, str | None]:
+    """Ziyaretçinin kurum içi kimliği (ör. personel no, e-posta): onay ve denetim kaydında görünür."""
+    if user_id is None:
+        return None, None
+    uid = user_id.strip()
+    if not _VISITOR.fullmatch(uid):
+        raise AppError("validation_error", 422, "user.id: harf, rakam ve @ . _ : + - (en çok 120)")
+    clean_name = " ".join((name or "").split())[:80] or None
+    return uid, clean_name
+
+
+def clean_settings(enabled: bool, origins: list[str], write_enabled: bool = False) -> EmbedSettings:
     cleaned = tuple(dict.fromkeys(clean_origin(o) for o in origins if o.strip()))
     if len(cleaned) > MAX_ORIGINS:
         raise AppError("validation_error", 422, f"En fazla {MAX_ORIGINS} izinli adres")
     if enabled and not cleaned:
         raise AppError("validation_error", 422, "Gömmeyi açmak için en az bir izinli adres gir")
-    return EmbedSettings(enabled, cleaned)
+    return EmbedSettings(enabled, cleaned, bool(write_enabled))
 
 
 def clean_groups(groups: list[str] | None) -> tuple[tuple[str, ...], bool]:

@@ -1036,6 +1036,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/embed/v1/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description Pencerede üretilen dosya (ADR-046): oturum belirteciyle, yalnızca bu oturumun / ziyaretçinin dosyası.
+         */
+        get: operations["download_embed_v1_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embed/v1/session": {
         parameters: {
             query?: never;
@@ -2080,6 +2100,7 @@ export interface components {
         };
         /** AssistantPreviewChatIn */
         AssistantPreviewChatIn: {
+            action?: components["schemas"]["ChatActionIn"] | null;
             draft: components["schemas"]["AssistantDraftIn"];
             /** Messages */
             messages: components["schemas"]["ChatMessageIn"][];
@@ -2205,6 +2226,7 @@ export interface components {
         };
         /** ChatIn */
         ChatIn: {
+            action?: components["schemas"]["ChatActionIn"] | null;
             /** Messages */
             messages: components["schemas"]["ChatMessageIn"][];
         };
@@ -2454,6 +2476,14 @@ export interface components {
         };
         /** DefinitionIO */
         DefinitionIO: {
+            /** Api Auto Tools */
+            api_auto_tools?: string[];
+            /**
+             * Api Write
+             * @default off
+             * @enum {string}
+             */
+            api_write: "off" | "approve" | "auto";
             /**
              * Code Exec
              * @default false
@@ -2569,10 +2599,29 @@ export interface components {
         };
         /** EmbedChatOut */
         EmbedChatOut: {
+            action?: components["schemas"]["ChatActionOut"] | null;
             /** Answer */
             answer: string;
+            /** Files */
+            files?: components["schemas"]["EmbedFileOut"][];
+            pending_action?: components["schemas"]["ChatPendingActionOut"] | null;
             /** Sources */
             sources: components["schemas"]["EmbedSourceOut"][];
+        };
+        /**
+         * EmbedFileOut
+         * @description Pencerede indirme: GET /embed/v1/files/{id} (oturum belirteciyle).
+         */
+        EmbedFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
         };
         /**
          * EmbedPreviewOut
@@ -2596,6 +2645,8 @@ export interface components {
             assistant: string;
             /** Ttl S */
             ttl_s?: number | null;
+            /** @description Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde bu kimlik görünür */
+            user?: components["schemas"]["EmbedVisitorIn"] | null;
             /**
              * User Groups
              * @description Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar
@@ -2636,6 +2687,11 @@ export interface components {
             allowed_origins?: string[];
             /** Enabled */
             enabled: boolean;
+            /**
+             * Write Enabled
+             * @default false
+             */
+            write_enabled: boolean;
         };
         /** EmbedSettingsOut */
         EmbedSettingsOut: {
@@ -2649,6 +2705,11 @@ export interface components {
             sessions_url: string;
             /** Widget Url */
             widget_url: string;
+            /**
+             * Write Enabled
+             * @default false
+             */
+            write_enabled: boolean;
         };
         /** EmbedSourceOut */
         EmbedSourceOut: {
@@ -2660,6 +2721,13 @@ export interface components {
             n: number;
             /** Page From */
             page_from: number | null;
+        };
+        /** EmbedVisitorIn */
+        EmbedVisitorIn: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
         };
         /** EvalCandidateOut */
         EvalCandidateOut: {
@@ -3332,6 +3400,7 @@ export interface components {
         };
         /** PlaygroundChatIn */
         PlaygroundChatIn: {
+            action?: components["schemas"]["ChatActionIn"] | null;
             /** Messages */
             messages: components["schemas"]["ChatMessageIn"][];
             /**
@@ -6175,6 +6244,39 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_embed_v1_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

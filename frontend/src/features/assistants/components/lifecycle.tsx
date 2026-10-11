@@ -307,6 +307,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     stream: t("Akış"),
     mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
+    api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
   }
   const settingValue = (field: string, v: string) => {
@@ -324,6 +325,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
       <ListDiff label={t("Skill'ler")} change={diff.skills} name={skillName} />
       <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
+      <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
       <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
       {diff.settings.map((s) => (
         <p key={s.field}>

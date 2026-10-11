@@ -209,6 +209,7 @@ class ChatMessageIn(BaseModel):
 
 class ChatIn(BaseModel):
     messages: list[ChatMessageIn] = Field(min_length=1, max_length=20)
+    action: "ChatActionIn | None" = None      # gömülü pencere: onay kartındaki karar (ADR-046)
 
 
 class PortalChatIn(BaseModel):
@@ -352,6 +353,8 @@ class DefinitionIO(BaseModel):
     stream: bool = True                                           # cevap yazıldıkça aksın
     mcp_write: bool = False                                       # onaylı yazma (ADR-040)
     code_exec: bool = False                                       # kod çalıştırma, sandbox (ADR-042)
+    api_write: Literal["off", "approve", "auto"] = "off"           # API'de yazma (ADR-046)
+    api_auto_tools: list[str] = Field(default_factory=list)       # auto: onaysız çalışan yazma araçları
 
 
 class SkillOut(BaseModel):
@@ -729,11 +732,13 @@ class GuardrailPreviewOut(BaseModel):
 class EmbedSettingsIn(BaseModel):
     enabled: bool
     allowed_origins: list[str] = Field(default_factory=list, max_length=20)
+    write_enabled: bool = False                # ADR-046: pencerede onaylı yazma (ziyaretçi kimliğiyle)
 
 
 class EmbedSettingsOut(BaseModel):
     enabled: bool
     allowed_origins: list[str]
+    write_enabled: bool = False
     widget_url: str           # <script src>: müşteri sayfası
     sessions_url: str         # müşteri arka ucu: POST, API anahtarıyla
     max_ttl_s: int
@@ -744,6 +749,14 @@ class EmbedSessionIn(BaseModel):
     user_groups: list[str] | None = Field(default=None, max_length=20,
                                           description="Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar")
     ttl_s: int | None = Field(default=None, ge=60, le=3600)
+    user: "EmbedVisitorIn | None" = Field(default=None, description=(
+        "Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde "
+        "bu kimlik görünür"))
+
+
+class EmbedVisitorIn(BaseModel):
+    id: str = Field(min_length=1, max_length=120)
+    name: str | None = Field(default=None, max_length=80)
 
 
 class EmbedSessionOut(BaseModel):
@@ -776,6 +789,16 @@ class EmbedSourceOut(BaseModel):
 class EmbedChatOut(BaseModel):
     answer: str
     sources: list[EmbedSourceOut]
+    pending_action: "ChatPendingActionOut | None" = None   # pencerede onay kartı (ADR-046)
+    action: "ChatActionOut | None" = None
+    files: list["EmbedFileOut"] = Field(default_factory=list)
+
+
+class EmbedFileOut(BaseModel):
+    """Pencerede indirme: GET /embed/v1/files/{id} (oturum belirteciyle)."""
+    id: UUID
+    name: str
+    size: int
 
 
 class McpCatalogOut(BaseModel):

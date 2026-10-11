@@ -516,7 +516,8 @@ POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_b
 Portal (oturum çerezi, owner/admin):
 ```
 GET /assistants/{id}/embed  → {enabled, allowed_origins[], widget_url, sessions_url, max_ttl_s}
-PUT /assistants/{id}/embed  {enabled, allowed_origins[]}   (en çok 10; açıkken en az 1)
+PUT /assistants/{id}/embed  {enabled, allowed_origins[], write_enabled?}   (en çok 10; açıkken en az 1)
+     write_enabled (ADR-046): pencerede onaylı yazma; asistanda onaylı yazma açık olmalı (yoksa validation_error)
 ```
 
 `api.*` (çerezsiz; traefik `portal-embed`):
@@ -525,12 +526,16 @@ POST /assistants/{id}/embed/preview  (owner/admin, portal oturumu) → 201 {fram
           Portal önizlemesi: 10 dakikalık oturum, yalnızca portalın adresinde çerçevelenir (frame-ancestors),
           gömme kapalıyken de açılır; müşterinin göreceği pencerenin aynısı (sohbet harcaması kiracıya).
 POST /v1/embed/sessions   Authorization: Bearer <API anahtarı>
-     {assistant: "<kısa ad>" | "assistant:<kısa ad>", user_groups?: string[], ttl_s?: 60–900}
+     {assistant: "<kısa ad>" | "assistant:<kısa ad>", user_groups?: string[], ttl_s?: 60–900,
+      user?: {id, name?}}   ziyaretçinin kurum içi kimliği; pencerede yazma yalnızca bununla (ADR-046)
      → 201 {token: "hes_…", expires_at, frame_url, assistant}
 GET  /embed/v1/frame?t=<belirteç>[&theme=light|dark][&lang=tr|en]   → HTML (CSP frame-ancestors = izinli adresler)
 GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name, expires_at, allowed_origins}
-POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages} → {answer, sources: [{n, filename, heading_path, page_from}]}
-POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} · done {answer, sources} · error {code}
+POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: {id, decision}}
+          → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
+POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
+          done {answer, sources, pending_action?, action?, files} · error {code}
+GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
 
@@ -545,6 +550,10 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
+- Pencerede yazma (ADR-046): `write_enabled` açık **ve** oturum `user` ile açıldıysa yazma aracı onaylıdır —
+  `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
+  Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya
+  `files` ile döner. Pencerede dosya ekleme yok.
 
 ### MCP bağlantıları (1.10.8, ADR-021)
 
@@ -890,6 +899,50 @@ Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 GET  /health                → {"status": "ok"}
 POST /v1/chat/completions   → OpenAI uyumlu
 ```
+
+**Onay (ADR-046).** API anahtarıyla çağrılan asistan onaylı yazma aracına gelirse yanıt
+`metadata.pending_action` ve `metadata.hisar = {run_id, required_action}` taşır; bir çalıştırma kaydı açılır ve
+devam aşağıdaki `actions` ucuyla verilir.
+
+### Çalıştırmalar — `/v1/runs` (H6, ADR-046)
+
+Müşterinin API anahtarıyla (portal / gömme anahtarı `forbidden`). Çalıştırmayı yalnızca başlatan anahtar görür.
+
+```
+POST /v1/runs   {model: "assistant:<kısa ad>[@vN]", input: "metin" | [{role: user|assistant, content}] (≤ 50),
+                 metadata?: {collection_ids}, attachments?: [{name, content_b64}], max_tokens?,
+                 stream?: bool, background?: bool}
+     varsayılan → 200 Run (bitene ya da onay gerekene kadar bekler)
+     stream     → text/event-stream: run.created · run.step {run_id, step} · run.delta {run_id, delta} ·
+                  run.requires_action | run.completed | run.failed  (her biri Run ya da parçası)
+     background → 202 Run {status: queued}; sonra GET ile yoklanır
+GET  /v1/runs/{id}                              → Run
+POST /v1/runs/{id}/actions/{action_id}  {decision: approve|reject, stream?, background?}
+     → çalıştırma aynı thread'den sürer (ADR-044); yanıt biçimi POST /v1/runs ile aynı
+POST /v1/runs/{id}/cancel                       → Run {status: cancelled}
+GET  /v1/runs/{id}/files/{file_id}              → üretilen dosya (Content-Disposition: attachment)
+
+Run = {id, object: "run", model, status: queued|running|requires_action|completed|failed|cancelled, created_at,
+       output: {text, sources, steps, files: [{id, name, size, content_type}], action?} | null,
+       required_action: {type: "approve_tool_call", action: {id, tool, arguments, expires_at, ...}} | null,
+       error: {code} | null}
+```
+
+- **Yazma kipi** asistan tanımındaki `api_write`: `off` (varsayılan; yazma aracı yok) · `approve`
+  (`requires_action`) · `auto` (`api_auto_tools` listesindekiler onaysız çalışır ve `mcp.auto_write` denetim
+  kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
+- `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
+  sandbox'ın `girdi/` klasörüne konur.
+- Arka plan görevi süreç içidir: servis yeniden başlarsa yarım kalan çalıştırma `failed` (`error.code:
+  interrupted`) olur. Onay süresi dolduysa karar `mcp_action_expired`.
+
+| Hata kodu | HTTP | Ne zaman |
+|---|---|---|
+| `run_not_found` | 404 | Çalıştırma yok ya da başka anahtarın |
+| `run_not_waiting` | 409 | Çalıştırma bu işlem için onay beklemiyor (ör. karar zaten verildi) |
+| `file_not_found` | 404 | Dosya bu çalıştırmanın değil ya da indirme süresi doldu |
+| `payload_too_large` | 413 | Ek dosya `api_run_file_max_bytes`'ı aşıyor |
+| `forbidden` | 403 | Portal / gömme anahtarıyla çağrı |
 
 | Hata kodu | HTTP | Ne zaman |
 |---|---|---|

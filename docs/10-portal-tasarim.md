@@ -275,6 +275,12 @@ kapalıysa uyarı. Özet panelinde "Kod çalıştırma" rozeti. Sohbette adım "
 çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
 "dosyanın kendisi 24 saat saklanır".
 
+**API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de
+yazma" seçimi — Kapalı (varsayılan) / Onaylı / Listede otomatik (yazma araçlarından çoklu seçim + uyarı); sürüm
+farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay döngüsü). ⑥ › Sitene göm: "Yazmaya izin
+ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği şartı anlatılır), oturum örneklerinde
+`user`. Pencerede onay kartı (araç, alanlar, Onayla / Vazgeç) ve üretilen dosya bağlantıları.
+
 **Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
 ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad

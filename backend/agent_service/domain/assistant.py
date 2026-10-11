@@ -33,6 +33,8 @@ class AssistantDefinition:
     mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
     skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `skill_oku` ile
     code_exec: bool = False         # kod çalıştırma araçları (ADR-042)
+    api_write: str = "off"          # API'de yazma (ADR-046): off | approve | auto
+    api_auto_tools: tuple[str, ...] = ()
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -49,6 +51,7 @@ class AssistantDefinition:
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
                    stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,
+                   api_write=d.api_write, api_auto_tools=d.api_auto_tools,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks)
 
 

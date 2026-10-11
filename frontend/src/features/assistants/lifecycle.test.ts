@@ -10,6 +10,7 @@ const base: Definition = {
   stream: true,
   mcp_write: false,
   code_exec: false,
+  api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",
   tools: ["search_documents"],

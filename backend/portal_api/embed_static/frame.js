@@ -14,6 +14,8 @@
   var T = EN ? {
     sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
     skill: "Reading instructions…",
+    approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
+    approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
@@ -28,6 +30,8 @@
   } : {
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
     skill: "Yönerge okuyor…",
+    approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
+    approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
@@ -170,7 +174,81 @@
   var STEPS = T.steps
   var MESSAGES = T.messages
 
-  function ask() {
+  /* Onay kartı (ADR-046): ziyaretçi kendi oturumunda önerilen yazma işlemini onaylar ya da vazgeçer. Karar
+   * aynı soruyla gider; ajan kaldığı yerden sürer. Alan değerleri metin olarak gösterilir (HTML değil). */
+  function approvalCard(action) {
+    var card = document.createElement("div")
+    card.className = "approval"
+    card.setAttribute("role", "group")
+    var title = document.createElement("p")
+    title.className = "approval-title"
+    title.textContent = T.approval.replace("{tool}", (action.connection ? action.connection + " › " : "") + action.tool)
+    card.appendChild(title)
+    var dl = document.createElement("dl")
+    Object.keys(action.arguments || {}).forEach(function (k) {
+      var dt = document.createElement("dt")
+      dt.textContent = k
+      var dd = document.createElement("dd")
+      var v = action.arguments[k]
+      dd.textContent = typeof v === "string" ? v : JSON.stringify(v)
+      dl.appendChild(dt)
+      dl.appendChild(dd)
+    })
+    card.appendChild(dl)
+    var buttons = document.createElement("div")
+    buttons.className = "approval-actions"
+    ;[["approve", T.approve], ["reject", T.reject]].forEach(function (pair) {
+      var b = document.createElement("button")
+      b.type = "button"
+      b.textContent = pair[1]
+      b.className = pair[0] === "approve" ? "primary" : "secondary"
+      b.addEventListener("click", function () {
+        buttons.querySelectorAll("button").forEach(function (x) { x.disabled = true })
+        var done = document.createElement("p")
+        done.className = "approval-done"
+        done.textContent = pair[0] === "approve" ? T.approved : T.rejected
+        card.appendChild(done)
+        ask({ id: action.id, decision: pair[0] })
+      })
+      buttons.appendChild(b)
+    })
+    card.appendChild(buttons)
+    log.appendChild(card)
+    log.scrollTop = log.scrollHeight
+  }
+
+  /* Üretilen dosyalar (ADR-046): belirteçle indirilir (bağlantı başlık taşıyamaz → fetch + blob). */
+  function fileList(files) {
+    var ul = document.createElement("ul")
+    ul.className = "files"
+    ul.setAttribute("aria-label", T.files)
+    files.forEach(function (f) {
+      var li = document.createElement("li")
+      var b = document.createElement("button")
+      b.type = "button"
+      b.textContent = T.download + ": " + f.name
+      b.addEventListener("click", function () {
+        fetch("/embed/v1/files/" + encodeURIComponent(f.id), {
+          headers: { Authorization: "Bearer " + token }, credentials: "omit",
+        }).then(function (r) {
+          if (!r.ok) throw new Error("download")
+          return r.blob()
+        }).then(function (blob) {
+          var a = document.createElement("a")
+          a.href = URL.createObjectURL(blob)
+          a.download = f.name
+          document.body.appendChild(a)
+          a.click()
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 1000)
+        }).catch(function () { bubble("err", T.generic) })
+      })
+      li.appendChild(b)
+      ul.appendChild(li)
+    })
+    log.appendChild(ul)
+  }
+
+  function ask(action) {
     send.disabled = true
     input.disabled = true
     var typing = document.createElement("p")
@@ -179,7 +257,9 @@
     log.appendChild(typing)
     log.scrollTop = log.scrollHeight
     var live = null
-    stream("/embed/v1/chat/stream", { messages: turns.slice(-20) }, function (event) {
+    var body = { messages: turns.slice(-20) }
+    if (action) body.action = action
+    stream("/embed/v1/chat/stream", body, function (event) {
       if (event.type === "step") {
         typing.textContent = STEPS[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
       } else if (event.type === "delta") {
@@ -194,8 +274,11 @@
     }).then(function (data) {
       typing.remove()
       if (live) live.removeAttribute("aria-busy")
-      turns.push({ role: "assistant", content: data.answer })
+      // Onay bekleyen cevap konuşmaya eklenmez: karar aynı soruyla gider (son ileti kullanıcının)
+      if (!data.pending_action) turns.push({ role: "assistant", content: data.answer })
       answer(data, live)
+      if (data.files && data.files.length) fileList(data.files)
+      if (data.pending_action) approvalCard(data.pending_action)
       if (data.dry_run && data.dry_run.length) {
         var dry = document.createElement("p")
         dry.className = "dry"
@@ -215,7 +298,7 @@
         window.parent.postMessage({ type: "hisar:token-expired" }, "*")
         return
       }
-      turns.pop()
+      if (!action) turns.pop()
       // Bilinen kod → pencerenin kendi metni; yoksa sunucunun açıklaması (ör. bağlam sınırı); o da yoksa genel
       bubble("err", MESSAGES[e.code] || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
     }).then(function () {

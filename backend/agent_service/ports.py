@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from agent_service.domain.caller import CallerKey
+from agent_service.domain.run import Run
 from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
 from hisar_core.limits import Limit
@@ -148,6 +149,11 @@ class PendingActions(Protocol):
 
     async def failed(self, tenant_id: UUID, action_id: UUID) -> None: ...
 
+    async def record_auto(self, tenant_id: UUID, approver: str, assistant_slug: str, connection_slug: str,
+                          tool: str) -> None:
+        """API `auto` kipinde onaysız çalışan yazma: işlem kaydı (onaylandı) + denetim; argüman yazılmaz."""
+        ...
+
 
 @dataclass(frozen=True)
 class McpToolSpec:
@@ -241,4 +247,23 @@ class FileStore(Protocol):
     async def read_attachment(self, tenant_id: UUID, key: str) -> bytes | None: ...
 
     async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
-                             content_type: str, ttl_days: int) -> GeneratedFile: ...
+                             content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile: ...
+
+    async def read_generated(self, key: str) -> bytes | None: ...
+
+
+# --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------
+class RunStore(Protocol):
+    """api_runs (göç 0039): kiracı süzgeçli; yalnızca başlatan anahtarın izi (key_ref) ile okunur."""
+
+    async def create(self, tenant_id: UUID, key_ref: str, key_alias: str | None, model: str, status: str,
+                     input: dict) -> Run: ...
+
+    async def get(self, tenant_id: UUID, run_id: UUID, key_ref: str) -> Run | None: ...
+
+    async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict | None = None,
+                     required_action: dict | None = None, error_code: str | None = None) -> Run: ...
+
+    async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
+        """(ad, tür, nesne anahtarı) — dosya bu çalıştırmanınsa."""
+        ...

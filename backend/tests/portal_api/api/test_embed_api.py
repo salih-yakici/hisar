@@ -280,4 +280,5 @@ async def test_preview_session_marks_channel_for_dry_run(client, idp, world, gat
     r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]},
                           headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200
-    assert assistants.calls[-1]["metadata"] == {"hisar_channel": "preview"}
+    meta = assistants.calls[-1]["metadata"]
+    assert meta["hisar_channel"] == "preview" and set(meta) == {"hisar_channel", "hisar_embed_session"}   # kimlik yok: yazma yok

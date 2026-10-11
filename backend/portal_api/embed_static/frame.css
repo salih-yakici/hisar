@@ -43,3 +43,20 @@ body { background: var(--bg); color: var(--fg); font: 14px/1.55 "Open Sans", sys
 /* Asistan avatarı (ADR-039): hazır avatar ya da kurumun görseli; varsa "H" işaretinin yerini alır */
 .avatar { width: 32px; height: 32px; flex: none; border-radius: 9px; object-fit: cover; }
 .avatar[hidden], .logo[hidden] { display: none; }
+
+/* Onay kartı ve dosyalar (ADR-046) */
+.approval { border: 1px solid var(--warn, #b45309); border-radius: 10px; padding: 10px 12px; margin: 6px 0;
+  background: color-mix(in srgb, var(--warn, #b45309) 8%, transparent); font-size: 13px; }
+.approval-title { margin: 0 0 6px; font-weight: 600; }
+.approval dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 8px; }
+.approval dt { color: var(--muted); }
+.approval dd { margin: 0; word-break: break-word; }
+.approval-actions { display: flex; gap: 8px; }
+.approval-actions button { border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; border: 1px solid transparent; }
+.approval-actions .primary { background: var(--primary); color: var(--primary-fg); }
+.approval-actions .secondary { background: transparent; border-color: var(--line); color: inherit; }
+.approval-actions button:disabled { opacity: .5; cursor: default; }
+.approval-done { margin: 6px 0 0; color: var(--muted); }
+.files { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.files button { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: transparent;
+  color: inherit; font: inherit; font-size: 13px; cursor: pointer; }

@@ -123,7 +123,7 @@ http:
     # Sohbet agent-service'ten geçer (docs/03): `assistant:<slug>` ajanı çalıştırır, düz model adı
     # (strong, medium) müşterinin anahtarıyla LiteLLM'e aynen aktarılır. Tek adres, tek anahtar.
     agent-public:
-      rule: Host(`{{ env "API_HOST" }}`) && Path(`/v1/chat/completions`)
+      rule: Host(`{{ env "API_HOST" }}`) && (Path(`/v1/chat/completions`) || Path(`/v1/runs`) || PathPrefix(`/v1/runs/`))
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       # buffering yok: müşterinin stream: true yanıtı tamponlanırdı; gövde sınırı agent-service'te
       service: agent-service

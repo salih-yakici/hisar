@@ -52,6 +52,8 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
 
 function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSettings }) {
   const [enabled, setEnabled] = useState(data.enabled)
+  const [write, setWrite] = useState(data.write_enabled ?? false)
+  const canWrite = !!assistant.definition.mcp_write
   const [origins, setOrigins] = useState(data.allowed_origins.join("\n"))
   const save = useSaveEmbed()
   const { t } = useTranslation()
@@ -59,16 +61,23 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
     .split(/\s+/)
     .map((o) => o.trim())
     .filter(Boolean)
-  const dirty = enabled !== data.enabled || list.join(",") !== data.allowed_origins.join(",")
+  const dirty =
+    enabled !== data.enabled ||
+    write !== (data.write_enabled ?? false) ||
+    list.join(",") !== data.allowed_origins.join(",")
   const snippets = embedSnippets({
     sessionsUrl: data.sessions_url,
     widgetUrl: data.widget_url,
     modelName: assistant.model_name,
+    withUser: canWrite && write,
   })
 
   async function onSave() {
     try {
-      await save.mutateAsync({ id: assistant.id, body: { enabled, allowed_origins: list } })
+      await save.mutateAsync({
+        id: assistant.id,
+        body: { enabled, allowed_origins: list, write_enabled: canWrite && write },
+      })
       toast.success(enabled ? t("Gömme açıldı.") : t("Gömme kapatıldı."))
     } catch {
       // hata aşağıda
@@ -105,6 +114,19 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
             />
           )}
         </FormField>
+        {canWrite && (
+          <label className="flex items-center justify-between gap-4 rounded-md border border-warning/30 bg-warning/5 p-3">
+            <span className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">{t("Pencerede onaylı yazmaya izin ver")}</span>
+              <span className="text-xs text-muted-foreground">
+                {t(
+                  "Asistan pencerede kayıt açma, güncelleme gibi işlemleri önerir; ziyaretçi onay kartından onaylar. Yalnızca sunucun oturumu açarken ziyaretçinin kimliğini (user) verirse; onay ve denetimde bu kimlik görünür."
+                )}
+              </span>
+            </span>
+            <Switch checked={write} onCheckedChange={setWrite} aria-label={t("Pencerede onaylı yazmaya izin ver")} />
+          </label>
+        )}
         <Button type="button" className="self-start" disabled={!dirty || save.isPending} onClick={() => void onSave()}>
           {save.isPending ? t("Kaydediliyor…") : t("Gömme ayarını kaydet")}
         </Button>

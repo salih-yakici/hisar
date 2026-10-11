@@ -13,6 +13,7 @@ from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.run_log_db import DbRunLog
+from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.config import get_agent_settings
@@ -29,6 +30,7 @@ from agent_service.ports import (
 from agent_service.services.agent_runner import AgentRunner
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
+from agent_service.services.run_service import RunService
 from hisar_core.models import catalog
 
 
@@ -80,6 +82,14 @@ def get_agent_runner(
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
                        files=getattr(request.app.state, "file_store", None))
+
+
+def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),
+                    runner: AgentRunner = Depends(get_agent_runner)) -> RunService:
+    """Çalıştırma API'si (ADR-046): her çalıştırma kendi AgentRunner'ıyla (istek başına kurulur)."""
+    return RunService(DbRunStore(request.app.state.sessions), runner.handle, limits,
+                      getattr(request.app.state, "file_store", None), request.app.state.run_tasks,
+                      request.app.state.booted_at)
 
 
 def build_sandbox(settings, client: httpx.AsyncClient):

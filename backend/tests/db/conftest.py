@@ -22,7 +22,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
                  "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
                  "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
-                 "tenant_skills", "tenant_skill_versions", "generated_files"]
+                 "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -170,6 +170,9 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                         {"t": ids["tenant"], "a": ids["assistant"]})
         await s.execute(text("INSERT INTO tenant_publish_rules (tenant_id, min_eval_score, require_eval) "
                              "VALUES (:t, 80, false)"), {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO api_runs (tenant_id, key_ref, model, status, input) "
+                             "VALUES (:t, :k, 'assistant:x', 'completed', '{}'::jsonb)"),
+                        {"t": ids["tenant"], "k": "c" * 24})
         await s.execute(text("INSERT INTO generated_files (tenant_id, user_subject, assistant_slug, name, size, "
                              "content_type, object_key, expires_at) VALUES (:t, 'u', 'a', 'r.xlsx', 4, "
                              "'application/octet-stream', :k, now() + interval '7 days')"),

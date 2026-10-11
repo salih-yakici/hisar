@@ -141,6 +141,12 @@ class PgDocumentJobs:
                                   {"t": self._t, "th": stale})
         return len(stale)
 
+    async def purge_api_runs(self, older_than: timedelta) -> int:
+        result = await self._s.execute(text(
+            "DELETE FROM api_runs WHERE tenant_id = :t AND updated_at < now() - CAST(:ttl AS interval)"),
+            {"t": self._t, "ttl": older_than})
+        return result.rowcount or 0
+
     async def purge_sandbox_rows(self) -> int:
         """ADR-042: süresi dolan ham ek alanları boşaltılır, süresi dolan üretilen dosya kayıtları silinir."""
         raw = await self._s.execute(text("""

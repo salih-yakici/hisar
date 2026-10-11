@@ -41,7 +41,7 @@ class MinioFileStore:
         return await asyncio.to_thread(_read)
 
     async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
-                             content_type: str, ttl_days: int) -> GeneratedFile:
+                             content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile:
         file_id = uuid4()
         key = f"generated/{tenant_id}/{file_id}"
         await asyncio.to_thread(self._c.put_object, self._bucket, key, io.BytesIO(data), len(data),
@@ -49,13 +49,30 @@ class MinioFileStore:
         async with tenant_session(self._sessions, tenant_id) as s:
             await s.execute(text("""
                 INSERT INTO generated_files (tenant_id, id, user_subject, assistant_slug, name, size, content_type,
-                                             object_key, expires_at)
-                VALUES (:t, :id, :u, :a, :n, :sz, :ct, :k, :exp)"""),
+                                             object_key, expires_at, run_id)
+                VALUES (:t, :id, :u, :a, :n, :sz, :ct, :k, :exp, :run)"""),
                 {"t": tenant_id, "id": file_id, "u": user, "a": assistant_slug, "n": name, "sz": len(data),
-                 "ct": content_type, "k": key, "exp": datetime.now(UTC) + timedelta(days=ttl_days)})
+                 "ct": content_type, "k": key, "exp": datetime.now(UTC) + timedelta(days=ttl_days), "run": run_id})
             await s.execute(text("""
                 INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
                 VALUES (:t, 'system', 'file.generated', :r, CAST(:d AS jsonb))"""),
                 {"t": tenant_id, "r": str(file_id),
                  "d": json.dumps({"size": len(data), "assistant": assistant_slug, "by": user})})
         return GeneratedFile(file_id, name, len(data), content_type)
+
+    async def read_generated(self, key: str) -> bytes | None:
+        """Çalıştırma API'sinde indirme (ADR-046): yalnızca generated/ öneki (agent-files politikası)."""
+        if not key.startswith("generated/") or ".." in key:
+            return None
+
+        def _read() -> bytes | None:
+            try:
+                r = self._c.get_object(self._bucket, key)
+            except S3Error:
+                return None
+            try:
+                return r.read()
+            finally:
+                r.close()
+                r.release_conn()
+        return await asyncio.to_thread(_read)

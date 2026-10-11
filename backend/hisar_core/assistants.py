@@ -33,6 +33,9 @@ DRAFT_SLUG = "taslak"
 
 
 MAX_MCP = 5
+API_WRITE_MODES = ("off", "approve", "auto")     # API'de yazma (ADR-046): kapalı / uygulama onaylar / listede otomatik
+MAX_AUTO_TOOLS = 20
+TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 MCP_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")
 
 
@@ -51,9 +54,13 @@ class Definition:
     mcp_write: bool = False
     # Kod çalıştırma (ADR-042): sandbox'ta Python / komut, dosya üretimi. Varsayılan kapalı; portal ve önizlemede
     code_exec: bool = False
+    # API'de yazma (ADR-046): yalnızca onaylı yazma açıkken anlamlı; `auto`: listedeki araçlar onaysız çalışır
+    api_write: str = "off"
+    api_auto_tools: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
-        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp)}
+        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
+                "api_auto_tools": list(self.api_auto_tools)}
 
     @classmethod
     def from_dict(cls, d: dict) -> Definition:
@@ -63,7 +70,8 @@ class Definition:
                    max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
                    skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()),
                    stream=bool(d.get("stream", True)), mcp_write=bool(d.get("mcp_write", False)),
-                   code_exec=bool(d.get("code_exec", False)))
+                   code_exec=bool(d.get("code_exec", False)), api_write=str(d.get("api_write") or "off"),
+                   api_auto_tools=tuple(d.get("api_auto_tools") or ()))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
@@ -95,9 +103,16 @@ class Definition:
             raise AppError("validation_error", 422, f"En fazla {MAX_MCP} MCP bağlantısı")
         if known_mcp is not None and (unknown_mcp := [m for m in mcp if m not in known_mcp]):
             raise AppError("validation_error", 422, f"Onaylı olmayan MCP bağlantısı: {', '.join(unknown_mcp)}")
+        if self.api_write not in API_WRITE_MODES:
+            raise AppError("validation_error", 422, f"API'de yazma: {', '.join(API_WRITE_MODES)}")
+        auto = tuple(dict.fromkeys(self.api_auto_tools))
+        if len(auto) > MAX_AUTO_TOOLS or not all(TOOL_NAME.fullmatch(t) for t in auto):
+            raise AppError("validation_error", 422, f"Otomatik araç listesi en çok {MAX_AUTO_TOOLS} geçerli ad")
+        write = bool(self.mcp_write) and bool(mcp)
+        api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls, skills, mcp, bool(self.stream), bool(self.mcp_write) and bool(mcp),
-                          bool(self.code_exec))
+                          self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
+                          api_write, auto if api_write == "auto" else ())
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

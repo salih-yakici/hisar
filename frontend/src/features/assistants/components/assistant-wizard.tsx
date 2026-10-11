@@ -100,6 +100,8 @@ function fromAssistant(a: Assistant): WizardValues {
     mcp: d.mcp ?? [],
     mcp_write: d.mcp_write ?? false,
     code_exec: d.code_exec ?? false,
+    api_write: d.api_write ?? "off",
+    api_auto_tools: d.api_auto_tools ?? [],
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -118,6 +120,8 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     mcp: v.mcp,
     mcp_write: v.mcp.length > 0 && v.mcp_write,
     code_exec: v.code_exec,
+    api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
+    api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
@@ -187,6 +191,8 @@ function WizardBody({
         mcp: [],
         mcp_write: false,
         code_exec: false,
+        api_write: "off",
+        api_auto_tools: [],
         stream: true,
         model: "strong",
         temperature: 0.2,
@@ -768,7 +774,100 @@ function McpPicker({ form }: { form: Form }) {
           )}
         />
       )}
+      {writeTools.length > 0 && <ApiWritePicker form={form} writeTools={writeTools} />}
     </CapabilitySection>
+  )
+}
+
+/** API'de yazma (ADR-046): onaylı yazma açıkken, uygulamanın API'den çağırdığı asistan için ayrı karar. */
+function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: string[] }) {
+  const { t } = useTranslation()
+  const enabled = useWatch({ control: form.control, name: "mcp_write" })
+  const mode = useWatch({ control: form.control, name: "api_write" })
+  if (!enabled) return null
+  const options = [
+    { value: "off" as const, label: t("Kapalı"), help: t("API'den çağrıldığında yazma araçları verilmez.") },
+    {
+      value: "approve" as const,
+      label: t("Onaylı"),
+      help: t("Çalıştırma durur, uygulaman işlemi onaylar ya da reddeder (requires_action)."),
+    },
+    {
+      value: "auto" as const,
+      label: t("Listede otomatik"),
+      help: t("Seçtiğin araçlar onaysız çalışır; diğerleri onay ister. Her işlem denetim kaydına yazılır."),
+    },
+  ]
+  return (
+    <fieldset className="mt-3 flex flex-col gap-2 rounded-lg border p-3">
+      <legend className="px-1 text-sm font-medium">{t("API'de yazma")}</legend>
+      <Controller
+        control={form.control}
+        name="api_write"
+        render={({ field }) => (
+          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("API'de yazma")}>
+            {options.map((o) => (
+              <label
+                key={o.value}
+                className={cn(
+                  "flex cursor-pointer flex-col gap-0.5 rounded-md border p-2 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                  field.value === o.value ? "border-primary/50 bg-primary/5" : "hover:border-border-strong"
+                )}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <input
+                    type="radio"
+                    name="api_write"
+                    className="accent-[var(--primary)]"
+                    checked={field.value === o.value}
+                    onChange={() => field.onChange(o.value)}
+                  />
+                  {o.label}
+                </span>
+                <span className="text-xs text-muted-foreground">{o.help}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      />
+      {mode === "auto" && (
+        <Controller
+          control={form.control}
+          name="api_auto_tools"
+          render={({ field }) => (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] text-warning">
+                {t(
+                  "Otomatik araçlar insan onayı olmadan dış sistemde değişiklik yapar; yalnızca düşük riskli olanları seç."
+                )}
+              </span>
+              <div className="flex flex-wrap gap-3">
+                {writeTools.map((tool) => (
+                  <label key={tool} className="flex items-center gap-2 font-mono text-[13px]">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--primary)]"
+                      checked={field.value.includes(tool)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.checked ? [...field.value, tool] : field.value.filter((x) => x !== tool)
+                        )
+                      }
+                    />
+                    {tool}
+                  </label>
+                ))}
+              </div>
+              {form.formState.errors.api_auto_tools?.message && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t(form.formState.errors.api_auto_tools.message)}
+                </p>
+              )}
+            </div>
+          )}
+        />
+      )}
+    </fieldset>
   )
 }
 
@@ -1112,6 +1211,23 @@ curl ${PUBLIC_API_URL}/chat/completions \\
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "messages": [{"role": "user", "content": "Merhaba"}]}'`}
+            />
+            <CodeBlock
+              label={t("Çalıştırma API'si: onay ve dosya")}
+              code={`# ${t("Bitene ya da onay gerekene kadar bekler (stream: true → olaylar, background: true → 202)")}
+curl ${PUBLIC_API_URL}/runs \\
+  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "${assistant.model_name}", "input": "Merhaba"}'
+# → {"id": "…", "status": "completed" | "requires_action", "output": {"text", "files"}, "required_action": …}
+
+# ${t("Onay gerekiyorsa (API'de yazma: Onaylı): aynı anahtarla karar ver, çalıştırma kaldığı yerden sürer")}
+curl ${PUBLIC_API_URL}/runs/<run_id>/actions/<action_id> \\
+  -H "Authorization: Bearer $HISAR_API_KEY" -H "Content-Type: application/json" \\
+  -d '{"decision": "approve"}'
+
+# ${t("Üretilen dosya (kod çalıştırma): output.files[].id")}
+curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bearer $HISAR_API_KEY"`}
             />
           </div>
         </TabsContent>

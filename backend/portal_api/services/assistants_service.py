@@ -92,6 +92,7 @@ class AssistantsService:
             definition = definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
                                               await _approved_mcp(uow))
+            await _check_auto_tools(uow, definition)
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             assistant_id = await uow.assistants.create(
                 slug, name, description or (template.description if template else None),
@@ -113,6 +114,7 @@ class AssistantsService:
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
                                               await _approved_mcp(uow))
+            await _check_auto_tools(uow, definition)
             await _require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
             await uow.assistants.set_collections(assistant_id, ids)
@@ -294,6 +296,17 @@ def _unique_slug(base: str, taken: set[str]) -> str:
     while f"{base}-{n}" in taken:
         n += 1
     return f"{base}-{n}"
+
+
+async def _check_auto_tools(uow, definition: Definition) -> None:
+    """API'de otomatik yazma (ADR-046): liste yalnızca seçili bağlantıların kurumca açılmış yazma araçlarından."""
+    if definition.api_write != "auto":
+        return
+    allowed = {t for c in await uow.mcp.list() if c.slug in definition.mcp for t in c.write_tools}
+    unknown = [t for t in definition.api_auto_tools if t not in allowed]
+    if unknown or not definition.api_auto_tools:
+        raise AppError("validation_error", 422, "Otomatik yazma için seçili bağlantıların yazma araçlarından en az "
+                       "birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
 
 
 async def _approved_mcp(uow) -> frozenset[str]:

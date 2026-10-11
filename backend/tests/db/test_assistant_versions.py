@@ -98,5 +98,8 @@ async def test_generated_files_closed_to_ro(urls):
         with pytest.raises(DBAPIError):
             async with ro.connect() as conn:
                 await conn.execute(text("SELECT name FROM generated_files"))
+        with pytest.raises(DBAPIError):
+            async with ro.connect() as conn:
+                await conn.execute(text("SELECT input FROM api_runs"))
     finally:
         await ro.dispose()

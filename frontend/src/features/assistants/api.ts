@@ -104,8 +104,13 @@ export type EmbedPreview = components["schemas"]["EmbedPreviewOut"]
 export const createEmbedPreview = (id: string) =>
   api.post<EmbedPreview>(`/assistants/${encodeURIComponent(id)}/embed/preview`)
 
-export const saveEmbed = ({ id, body }: { id: string; body: { enabled: boolean; allowed_origins: string[] } }) =>
-  api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
+export const saveEmbed = ({
+  id,
+  body,
+}: {
+  id: string
+  body: { enabled: boolean; allowed_origins: string[]; write_enabled?: boolean }
+}) => api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
 
 export type McpConnectionChoice = components["schemas"]["McpConnectionOut"]
 

@@ -324,6 +324,17 @@ def get_embed_session_store(request: Request) -> EmbedSessionStore:
     return RedisEmbedSessionStore(request.app.state.redis)
 
 
+def get_sandbox_files(request: Request) -> SandboxFiles | None:
+    """Sandbox dosyaları (ADR-042); sır tanımsızsa None (kod çalıştırması için ham ek saklanmaz)."""
+    s = get_portal_settings()
+    if not s.sandbox_files_secret:
+        return None
+    if getattr(request.app.state, "sandbox_minio", None) is None:
+        request.app.state.sandbox_minio = Minio(s.minio_endpoint, access_key=s.sandbox_files_user,
+                                                secret_key=s.sandbox_files_secret, secure=s.minio_secure)
+    return MinioSandboxFiles(request.app.state.sandbox_minio, s.sandbox_bucket)
+
+
 def get_embed_service(
     scope: TenantScope = Depends(get_scope),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
@@ -331,12 +342,13 @@ def get_embed_service(
     key_store: ChatKeyStore = Depends(get_chat_key_store),
     sessions: EmbedSessionStore = Depends(get_embed_session_store),
     limiter: RateLimiter = Depends(get_rate_limiter),
+    files: SandboxFiles | None = Depends(get_sandbox_files),
 ) -> EmbedService:
     s = get_portal_settings()
     return EmbedService(scope, keys, assistants, key_store, sessions, limiter, max_ttl_s=s.embed_session_max_ttl_s,
                         messages_per_minute=s.embed_messages_per_minute,
                         sessions_per_minute=s.embed_sessions_per_minute, public_url=s.public_api_url,
-                        streaming=s.chat_streaming, render_avatar=preset_svg)
+                        streaming=s.chat_streaming, render_avatar=preset_svg, files=files)
 
 
 def get_mcp_gateway(request: Request) -> McpGateway:
@@ -385,17 +397,6 @@ def get_conversation_service(request: Request, scope: TenantScope = Depends(get_
 
 def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scope)) -> FeedbackService:
     return FeedbackService(scope, request.app.state.guardrail_pack)
-
-
-def get_sandbox_files(request: Request) -> SandboxFiles | None:
-    """Sandbox dosyaları (ADR-042); sır tanımsızsa None (kod çalıştırması için ham ek saklanmaz)."""
-    s = get_portal_settings()
-    if not s.sandbox_files_secret:
-        return None
-    if getattr(request.app.state, "sandbox_minio", None) is None:
-        request.app.state.sandbox_minio = Minio(s.minio_endpoint, access_key=s.sandbox_files_user,
-                                                secret_key=s.sandbox_files_secret, secure=s.minio_secure)
-    return MinioSandboxFiles(request.app.state.sandbox_minio, s.sandbox_bucket)
 
 
 def get_attachment_service(scope: TenantScope = Depends(get_scope),

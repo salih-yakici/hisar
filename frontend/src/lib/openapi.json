@@ -873,6 +873,16 @@
       },
       "AssistantPreviewChatIn": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "draft": {
             "$ref": "#/components/schemas/AssistantDraftIn"
           },
@@ -1170,6 +1180,16 @@
       },
       "ChatIn": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/ChatMessageIn"
@@ -1888,6 +1908,23 @@
       },
       "DefinitionIO": {
         "properties": {
+          "api_auto_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Auto Tools",
+            "type": "array"
+          },
+          "api_write": {
+            "default": "off",
+            "enum": [
+              "off",
+              "approve",
+              "auto"
+            ],
+            "title": "Api Write",
+            "type": "string"
+          },
           "code_exec": {
             "default": false,
             "title": "Code Exec",
@@ -2165,9 +2202,36 @@
       },
       "EmbedChatOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "title": "Answer",
             "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/EmbedFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "pending_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatPendingActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sources": {
             "items": {
@@ -2182,6 +2246,31 @@
           "sources"
         ],
         "title": "EmbedChatOut",
+        "type": "object"
+      },
+      "EmbedFileOut": {
+        "description": "Pencerede indirme: GET /embed/v1/files/{id} (oturum belirteciyle).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "title": "EmbedFileOut",
         "type": "object"
       },
       "EmbedPreviewOut": {
@@ -2225,6 +2314,17 @@
               }
             ],
             "title": "Ttl S"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbedVisitorIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde bu kimlik görünür"
           },
           "user_groups": {
             "anyOf": [
@@ -2329,6 +2429,11 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "write_enabled": {
+            "default": false,
+            "title": "Write Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2361,6 +2466,11 @@
           "widget_url": {
             "title": "Widget Url",
             "type": "string"
+          },
+          "write_enabled": {
+            "default": false,
+            "title": "Write Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2409,6 +2519,33 @@
           "page_from"
         ],
         "title": "EmbedSourceOut",
+        "type": "object"
+      },
+      "EmbedVisitorIn": {
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "EmbedVisitorIn",
         "type": "object"
       },
       "EvalCandidateOut": {
@@ -4280,6 +4417,16 @@
       },
       "PlaygroundChatIn": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatActionIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/ChatMessageIn"
@@ -9236,6 +9383,59 @@
           }
         },
         "summary": "Chat Stream"
+      }
+    },
+    "/embed/v1/files/{file_id}": {
+      "get": {
+        "description": "Pencerede üretilen dosya (ADR-046): oturum belirteciyle, yalnızca bu oturumun / ziyaretçinin dosyası.",
+        "operationId": "download_embed_v1_files__file_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download"
       }
     },
     "/embed/v1/session": {

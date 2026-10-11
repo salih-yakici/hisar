@@ -86,6 +86,20 @@ class DbPendingActions:
                             {"t": tenant_id, "i": action_id})
 
 
+    async def record_auto(self, tenant_id: UUID, approver: str, assistant_slug: str, connection_slug: str,
+                          tool: str) -> None:
+        """API `auto` kipi (ADR-046): onaysız çalışan yazma için kayıt — işlem 'approved' + denetim; argümansız."""
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool,
+                                                 arguments, status, expires_at, decided_at)
+                VALUES (:t, :u, :a, :c, :tool, NULL, 'approved', now(), now()) RETURNING id"""),
+                {"t": tenant_id, "u": approver[:200], "a": assistant_slug, "c": connection_slug,
+                 "tool": tool[:120]})).one()
+            await s.execute(_AUDIT, {"t": tenant_id, "r": str(row.id), "act": "mcp.auto_write",
+                                     "d": _detail(approver, assistant_slug, connection_slug, tool)})
+
+
 def _detail(user: str, assistant: str, connection: str, tool: str) -> str:
     """İçeriksiz: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (kural 4)."""
     return json.dumps({"by": user, "assistant": assistant, "connection": connection, "tool": tool[:120]},

@@ -19,11 +19,20 @@ from portal_api.domain.embed import (
     clean_origin,
     clean_settings,
     clean_ttl,
+    clean_visitor,
     new_token,
     token_digest,
 )
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, EmbedSessionStore, RateLimiter, TenantScope
+from portal_api.ports import (
+    ApiKeyGateway,
+    AssistantGateway,
+    ChatKeyStore,
+    EmbedSessionStore,
+    RateLimiter,
+    SandboxFiles,
+    TenantScope,
+)
 from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
 
 log = logging.getLogger("hisar.embed")
@@ -44,9 +53,11 @@ class EmbedService:
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, sessions: EmbedSessionStore, limiter: RateLimiter, *,
                  max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str,
-                 streaming: bool = True, render_avatar: Callable[[str], str] | None = None) -> None:
+                 streaming: bool = True, render_avatar: Callable[[str], str] | None = None,
+                 files: SandboxFiles | None = None) -> None:
         """`render_avatar`: hazır avatar adı → SVG (ADR-039; pencere ön yüzün çizicisini taşımaz)."""
         self._render_avatar = render_avatar
+        self._files = files                  # pencerede üretilen dosyayı indirme (ADR-046)
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self.public_url, self.max_ttl_s = public_url.rstrip("/"), max_ttl_s
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -60,25 +71,30 @@ class EmbedService:
             return await uow.embeds.get(assistant_id)
 
     async def save_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
-                            origins: list[str]) -> EmbedSettings:
+                            origins: list[str], write_enabled: bool = False) -> EmbedSettings:
         actor.require_role(Role.OWNER, Role.ADMIN)
-        settings = clean_settings(enabled, origins)
+        settings = clean_settings(enabled, origins, write_enabled)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await _assistant(uow, assistant_id)
             if settings.enabled and assistant.published_version is None:
                 raise AppError("assistant_not_published", 409, "Gömmek için önce asistanı yayınla")
+            if settings.write_enabled and not assistant.definition.mcp_write:
+                # Pencerede yazma yalnızca asistanda onaylı yazma açıksa (ADR-046); kurumun bilinçli kararı
+                raise AppError("validation_error", 422, "Pencerede yazma için asistanda onaylı yazma açık olmalı")
             await uow.embeds.save(assistant_id, settings)
             await uow.audit.append("assistant.embed_updated", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "enabled": settings.enabled,
-                                           "origins": list(settings.origins)})
+                                           "origins": list(settings.origins), "write": settings.write_enabled})
         return settings
 
     async def create_session(self, secret: str, assistant_slug: str, groups: list[str] | None,
-                             ttl_s: int | None) -> tuple[str, EmbedSession]:
+                             ttl_s: int | None, user_id: str | None = None,
+                             user_name: str | None = None) -> tuple[str, EmbedSession]:
         """Müşteri arka ucu: `Authorization: Bearer <API anahtarı>`. Portalın kendi anahtarları (sohbet,
         gömme, indeksleme) oturum açamaz; anahtarın takımı kiracının takımı olmalı (Z9)."""
         ttl = clean_ttl(ttl_s, self._max_ttl)
         group_set, restricted = clean_groups(groups)
+        visitor, visitor_name = clean_visitor(user_id, user_name)
         verified = await self._keys.verify_secret(secret) if secret else None
         if verified is None or verified.blocked or verified.purpose in INTERNAL_PURPOSES or not verified.tenant_id:
             raise AppError(*_INVALID_KEY)
@@ -101,7 +117,8 @@ class EmbedService:
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı; portalda açılmalı")
         token = new_token()
         session = EmbedSession(tenant_id, assistant.id, assistant.slug, assistant.name, group_set, restricted,
-                               settings.origins, datetime.now(UTC) + timedelta(seconds=ttl))
+                               settings.origins, datetime.now(UTC) + timedelta(seconds=ttl), user_id=visitor,
+                               user_name=visitor_name)
         await self._sessions.put(token_digest(token) or "", session, ttl)
         return token, session
 
@@ -146,34 +163,52 @@ class EmbedService:
             else default_preset(assistant.slug)
         return "data:image/svg+xml;base64," + base64.b64encode(self._render_avatar(preset).encode()).decode()
 
-    async def chat(self, token: str, messages: list[ChatMessage]) -> ChatAnswer:
-        session, team, slug, messages, _stream = await self._prepare(token, messages)
-        return await self.chat_prepared(session, team, slug, f"assistant:{session.assistant_slug}", messages)
+    async def chat(self, token: str, messages: list[ChatMessage], action: dict | None = None) -> ChatAnswer:
+        session, team, slug, messages, _stream, meta = await self._prepare(token, messages, action)
+        return await self.chat_prepared(session, team, slug, f"assistant:{session.assistant_slug}", messages, meta)
 
-    async def chat_stream(self, token: str, messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
+    async def chat_stream(self, token: str, messages: list[ChatMessage],
+                          action: dict | None = None) -> AsyncIterator[ChatEvent]:
         """Akışlı pencere sohbeti (ADR-022). Platform ya da asistanın `stream` ayarı kapalıysa tek parça."""
-        session, team, slug, messages, stream = await self._prepare(token, messages)
+        session, team, slug, messages, stream, meta = await self._prepare(token, messages, action)
         model = f"assistant:{session.assistant_slug}"
         if not (self._streaming and stream):
-            answer = await self.chat_prepared(session, team, slug, model, messages)
+            answer = await self.chat_prepared(session, team, slug, model, messages, meta)
             return _single(answer)
-        return self._relay(session, team, slug, model, messages, await self._key(session, team, slug))
+        return self._relay(session, team, slug, model, messages, await self._key(session, team, slug), meta)
 
     async def chat_prepared(self, session: EmbedSession, team: str, slug: str, model: str,
-                            messages: list[ChatMessage]) -> ChatAnswer:
+                            messages: list[ChatMessage], meta: dict | None = None) -> ChatAnswer:
+        meta = meta if meta is not None else _meta(session)
         try:
-            return await self._assistants.ask(await self._key(session, team, slug), model, messages, _meta(session))
+            return await self._assistants.ask(await self._key(session, team, slug), model, messages, meta)
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
         await self._store.drop(session.tenant_id, _subject(session), session.groups)
-        return await self._assistants.ask(await self._key(session, team, slug), model, messages, _meta(session))
+        return await self._assistants.ask(await self._key(session, team, slug), model, messages, meta)
+
+    async def download(self, token: str, file_id: UUID) -> tuple[str, str, bytes]:
+        """Pencerede üretilen dosya (ADR-046): yalnızca bu oturumun (ya da aynı ziyaretçinin) dosyası, süresi
+        dolmamış. Başkasınınki 'yok' sayılır."""
+        session = await self.session(token)
+        owners = {f"embedsess:{_sid(token)}", *([f"embed:{session.user_id}"] if session.user_id else [])}
+        async with self._scope(session.tenant_id) as uow:
+            found = await uow.generated_files.get(file_id)
+        if (found is None or found.user_subject not in owners or found.expires_at <= datetime.now(UTC)
+                or self._files is None):
+            raise AppError("file_not_found", 404, "Dosya bulunamadı ya da indirme süresi doldu")
+        data = await self._files.read_generated(found.object_key)
+        if data is None:
+            raise AppError("file_not_found", 404, "Dosya bulunamadı ya da indirme süresi doldu")
+        return found.name, found.served_type, data
 
     async def _relay(self, session: EmbedSession, team: str, slug: str, model: str, messages: list[ChatMessage],
-                     key: str) -> AsyncIterator[ChatEvent]:
+                     key: str, meta: dict | None = None) -> AsyncIterator[ChatEvent]:
+        meta = meta if meta is not None else _meta(session)
         emitted = False
         try:
-            async for event in self._assistants.stream(key, model, messages, _meta(session)):
+            async for event in self._assistants.stream(key, model, messages, meta):
                 emitted = True
                 yield event
             return
@@ -182,11 +217,11 @@ class EmbedService:
                 raise
         await self._store.drop(session.tenant_id, _subject(session), session.groups)
         key = await self._key(session, team, slug)
-        async for event in self._assistants.stream(key, model, messages, _meta(session)):
+        async for event in self._assistants.stream(key, model, messages, meta):
             yield event
 
-    async def _prepare(self, token: str, messages: list[ChatMessage]
-                       ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool]:
+    async def _prepare(self, token: str, messages: list[ChatMessage], action: dict | None = None
+                       ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool, dict]:
         """Oturum, sınırlar ve gömme izni — akış başlamadan (hata normal HTTP yanıtı olur)."""
         session = await self.session(token)
         messages = clean_messages(messages)
@@ -202,7 +237,10 @@ class EmbedService:
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
         if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
-        return session, team, tenant.slug, messages, assistant.definition.stream
+        meta = _meta(session, settings.write_enabled, _sid(token))
+        if action is not None:
+            meta["hisar_action"] = action
+        return session, team, tenant.slug, messages, assistant.definition.stream, meta
 
     async def _key(self, session: EmbedSession, team: str, slug: str) -> str:
         """(asistan, kısıt, gruplar) başına kısa ömürlü anahtar; her oturum için yeni anahtar üretilmez."""
@@ -221,10 +259,21 @@ class EmbedService:
         return secret
 
 
-def _meta(session: EmbedSession) -> dict:
-    """Önizleme oturumu (asistan formu): agent-service yazma araçlarını kuru çalıştırır, sağlık ölçüsüne yazmaz
-    (ADR-044). Gövdeyi portal-api kurar; işaret yalnızca yetkiyi daraltır."""
-    return {"hisar_channel": "preview"} if session.preview else {}
+def _meta(session: EmbedSession, write_enabled: bool = False, sid: str | None = None) -> dict:
+    """Gövdeyi portal-api kurar (ziyaretçi değiştiremez). Önizleme: yazma kuru çalışır, sağlık ölçüsüne girmez
+    (ADR-044). Yazma (ADR-046): kurum açtıysa ve oturuma ziyaretçi kimliği verildiyse; onaylayan o ziyaretçi.
+    Oturum izi: kimliksiz pencerede üretilen dosyanın sahibi (yalnızca o oturum indirir)."""
+    meta: dict = {"hisar_channel": "preview"} if session.preview else {}
+    if sid:
+        meta["hisar_embed_session"] = sid
+    if session.user_id:
+        meta["hisar_embed_user"] = session.user_id
+        meta["hisar_embed_write"] = bool(write_enabled) and not session.preview
+    return meta
+
+
+def _sid(token: str) -> str:
+    return (token_digest(token) or "")[:16]
 
 
 def _require_active(tenant) -> None:

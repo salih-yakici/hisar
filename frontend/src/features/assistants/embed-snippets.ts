@@ -9,27 +9,46 @@ export interface EmbedSnippets {
   iframe: string
 }
 
-export function embedSnippets(opts: { sessionsUrl: string; widgetUrl: string; modelName: string }): EmbedSnippets {
-  const { sessionsUrl, widgetUrl, modelName } = opts
-  const body = JSON.stringify({ assistant: modelName, user_groups: ["ik"] })
+export function embedSnippets(opts: {
+  sessionsUrl: string
+  widgetUrl: string
+  modelName: string
+  /** Pencerede onaylı yazma açık (ADR-046): ziyaretçinin kimliği oturuma verilir */
+  withUser?: boolean
+}): EmbedSnippets {
+  const { sessionsUrl, widgetUrl, modelName, withUser } = opts
+  const body = JSON.stringify({
+    assistant: modelName,
+    user_groups: ["ik"],
+    ...(withUser ? { user: { id: "P-1002", name: "Ayşe Yılmaz" } } : {}),
+  })
   return {
     curl: `curl -X POST ${sessionsUrl} \\
   -H "Authorization: Bearer $HISAR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '${body}'
 # → {"token": "hes_…", "expires_at": "…", "frame_url": "…"}  (${t("15 dakika geçerli")})
-# ${t("user_groups isteğe bağlı: verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlarda arar.")}`,
+# ${t("user_groups isteğe bağlı: verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlarda arar.")}${
+      withUser
+        ? `\n# ${t("user: ziyaretçinin kurum içi kimliği; pencerede onaylı yazma yalnızca bu verilirse çalışır.")}`
+        : ""
+    }`,
     python: `# ${t("Kendi sunucunda (ör. Flask/FastAPI): tarayıcı bu uca gelir, API anahtarı burada kalır")}
 import os
 
 import httpx
 
 
-def hisar_token(kullanici_gruplari: list[str]) -> str:
+def hisar_token(kullanici_gruplari: list[str]${withUser ? ", kullanici_no: str, ad_soyad: str" : ""}) -> str:
     r = httpx.post(
         ${JSON.stringify(sessionsUrl)},
         headers={"Authorization": f"Bearer {os.environ['HISAR_API_KEY']}"},
-        json={"assistant": ${JSON.stringify(modelName)}, "user_groups": kullanici_gruplari},
+        json={"assistant": ${JSON.stringify(modelName)}, "user_groups": kullanici_gruplari${
+          withUser
+            ? `,
+              "user": {"id": kullanici_no, "name": ad_soyad}`
+            : ""
+        }},
         timeout=10,
     )
     r.raise_for_status()
@@ -39,7 +58,9 @@ app.get("/hisar-token", requireLogin, async (req, res) => {
   const r = await fetch(${JSON.stringify(sessionsUrl)}, {
     method: "POST",
     headers: { Authorization: \`Bearer \${process.env.HISAR_API_KEY}\`, "Content-Type": "application/json" },
-    body: JSON.stringify({ assistant: ${JSON.stringify(modelName)}, user_groups: req.user.groups }),
+    body: JSON.stringify({ assistant: ${JSON.stringify(modelName)}, user_groups: req.user.groups${
+      withUser ? ", user: { id: req.user.id, name: req.user.name }" : ""
+    } }),
   })
   if (!r.ok) return res.status(502).end()
   res.json({ token: (await r.json()).token })

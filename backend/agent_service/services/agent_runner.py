@@ -7,6 +7,7 @@ yürütme çerçevesi Deep Agents'ın; Hisar kuralları HisarMiddleware'de ve bu
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -54,7 +55,7 @@ from agent_service.domain.context import (
     message_tokens,
     total_tokens,
 )
-from agent_service.domain.policy import Decision, code_tools_allowed, write_mode
+from agent_service.domain.policy import Decision, auto_approved, code_tools_allowed, write_mode
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
@@ -139,8 +140,12 @@ class AgentRunner:
         self._today = today
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
 
-    async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
-        """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
+    async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
+                     inline_files: dict[str, bytes] | None = None) -> ChatOutcome:
+        """ChatService'e `assistant:` önekiyle kayıtlı işleyici. `run_id` / `inline_files`: çalıştırma API'si
+        (ADR-046) — üretilen dosya çalıştırmaya bağlanır, API girdisi dosyalar sandbox'a `girdi/` olarak girer.
+        Bir AgentRunner tek istek içindir (dependencies her istekte kurar): bu bağlam örnekte tutulur."""
+        self._run_id, self._inline_files = run_id, dict(inline_files or {})
         slug = str(body.get("model", ""))[len(ASSISTANT_PREFIX):]
         messages = conversation(body.get("messages"))
         if not messages or messages[-1]["role"] != "user":
@@ -148,14 +153,18 @@ class AgentRunner:
 
         started, channel = _now(), _channel(caller, body)
         assistant, caller, collections = await self._resolve(caller, slug, body, channel)
+        # Onaylayan özne (ADR-046): portal kullanıcısı, API anahtarının izi ya da gömme ziyaretçisi
+        caller = replace(caller, user=caller.user or _approver(caller, body, channel))
+        self._owner = caller.user or _embed_session(caller, body)      # üretilen dosyanın sahibi
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []
         tenant = caller.tenant_id
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
         write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
-                           self._pending is not None and self._checkpoints is not None)
-        action = _action(body) if caller.is_portal_chat else None
+                           self._pending is not None and self._checkpoints is not None,
+                           api_write=assistant.api_write, embed_write=_embed_write(caller, body))
+        action = _action(body)
         if action is not None and write != "approve":
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         if not self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
@@ -245,6 +254,7 @@ class AgentRunner:
                   "exec_timeout_s": await get(tenant, Limit.SANDBOX_EXEC_TIMEOUT_S),
                   "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
         files = self._files
+        inline = getattr(self, "_inline_files", {}) or {}
 
         async def inputs() -> dict[str, bytes]:
             out: dict[str, bytes] = {}
@@ -256,20 +266,25 @@ class AgentRunner:
                     data = await files.read_attachment(tenant, a.raw_key)
                     if data is not None:
                         out[f"girdi/{_safe_name(a.name)}"] = data
+            for name, data in inline.items():           # çalıştırma API'sinin girdi dosyaları (ADR-046)
+                out[f"girdi/{_safe_name(name)}"] = data
             return out
 
         return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
                          limits["exec_timeout_s"])
 
     def _saver(self, caller: CallerKey, assistant: AssistantDefinition, channel: str):
-        """Çıktı teslimi: kimliği bilinen portal kullanıcısına (sohbet ve önizleme); değerlendirmede teslim yok."""
-        if self._files is None or caller.user is None or channel not in ("portal", "preview"):
+        """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);
+        değerlendirmede teslim yok."""
+        owner = getattr(self, "_owner", None) or caller.user
+        if self._files is None or owner is None or channel not in ("portal", "preview", "api", "embed"):
             return None
-        files, tenant, user = self._files, caller.tenant_id, caller.user
+        files, tenant, run_id = self._files, caller.tenant_id, getattr(self, "_run_id", None)
 
         async def save(name: str, data: bytes, content_type: str):
             days = await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_RETENTION_DAYS)
-            return await files.save_generated(tenant, user, assistant.slug, name, data, content_type, days)
+            return await files.save_generated(tenant, owner, assistant.slug, name, data, content_type, days,
+                                              run_id=run_id)
         return save
 
     async def _available_skills(self, tenant: uuid.UUID, selected: tuple[str, ...]) -> dict[str, Skill]:
@@ -470,10 +485,17 @@ class AgentRunner:
                 assert binding is not None
                 if write == "dry_run":
                     return await dry_run(binding, args)
-                approval = await await_approval(binding, args, call_id)
-                if isinstance(approval, str):
-                    return approval
-                action_id = approval
+                if auto_approved(channel, assistant.api_write, assistant.api_auto_tools, binding.tool):
+                    # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
+                    if self._pending is not None:
+                        await self._pending.record_auto(tenant, caller.user or "api", assistant.slug,
+                                                        binding.connection_slug, binding.tool)
+                    log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "auto"})
+                else:
+                    approval = await await_approval(binding, args, call_id)
+                    if isinstance(approval, str):
+                        return approval
+                    action_id = approval
             try:
                 output = await asyncio.wait_for(toolbox.run(name, args, confirmed=writing), timeout=timeout_s)
                 ok = True
@@ -804,8 +826,36 @@ def _split_version(slug: str) -> tuple[str, int | None]:
     return name, int(tag[1:])
 
 
+def _approver(caller: CallerKey, body: dict, channel: str) -> str | None:
+    """Onay verecek özne (ADR-046). Portal: kullanıcının kendisi (anahtar metadata'sı). API: anahtarın izi — aynı
+    anahtar karar verir. Gömme: müşterinin sunucusunun oturuma verdiği ziyaretçi kimliği (yalnızca portal-api'nin
+    gömme anahtarından okunur; ziyaretçi değiştiremez)."""
+    if caller.is_portal_chat:
+        return caller.user
+    if caller.is_embed:
+        meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+        visitor = meta.get("hisar_embed_user")
+        return f"embed:{visitor}"[:200] if isinstance(visitor, str) and visitor.strip() else None
+    if channel == "api":
+        return "api:" + hashlib.sha256(caller.key.encode()).hexdigest()[:24]
+    return None
+
+
+def _embed_write(caller: CallerKey, body: dict) -> bool:
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    return caller.is_embed and meta.get("hisar_embed_write") is True
+
+
+def _embed_session(caller: CallerKey, body: dict) -> str | None:
+    """Kimliksiz gömme oturumu: üretilen dosyanın sahibi oturumdur (yalnızca o oturum indirir)."""
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    sid = meta.get("hisar_embed_session")
+    return f"embedsess:{sid}"[:200] if caller.is_embed and isinstance(sid, str) and sid else None
+
+
 def _action(body: dict) -> tuple[uuid.UUID, bool] | None:
-    """metadata.hisar_action = {id, decision: approve | reject} (yalnızca portal sohbet anahtarından okunur)."""
+    """metadata.hisar_action = {id, decision: approve | reject}. Karar yalnızca işlemi öneren özneden kabul edilir
+    (onay deposu denetler); yazma bu kanalda onaylıysa okunur."""
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     raw = meta.get("hisar_action")
     if not isinstance(raw, dict):

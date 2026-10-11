@@ -72,6 +72,10 @@ class DocumentJobs(Protocol):
         """Onay bekleyip karar verilmemiş çalıştırmaların durumu (ADR-044); döner: silinen thread sayısı."""
         ...
 
+    async def purge_api_runs(self, older_than: timedelta) -> int:
+        """Çalıştırma API'si kayıtları (ADR-046): saklama süresi dolanlar."""
+        ...
+
     async def purge_sandbox_rows(self) -> int:
         """Süresi dolan ham ek kaydı boşaltılır, üretilen dosya kaydı silinir (ADR-042); nesneleri süpürücü siler."""
         ...

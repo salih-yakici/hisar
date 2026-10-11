@@ -921,8 +921,9 @@ class FakeFiles:
     async def read_attachment(self, tenant_id, key):
         return self.raw.get(key) if key.startswith(f"attachments/{tenant_id}/") else None
 
-    async def save_generated(self, tenant_id, user, assistant_slug, name, data, content_type, ttl_days):
+    async def save_generated(self, tenant_id, user, assistant_slug, name, data, content_type, ttl_days, run_id=None):
         self.saved.append((user, assistant_slug, name, data, content_type, ttl_days))
+        self.run_ids = getattr(self, "run_ids", []) + [run_id]
         return GeneratedFile(uuid.uuid4(), name, len(data), content_type)
 
 
@@ -980,11 +981,11 @@ async def test_failing_code_reports_error_and_session_still_closes():
     assert out.body["metadata"]["steps"][0]["ok"] is False and sandbox.closed == ["s1"]
 
 
-async def test_no_code_tools_on_api_or_when_unused():
+async def test_code_tools_on_api_and_session_only_when_used():
     sandbox = FakeSandbox()
     model = ScriptedModel(answer("x"))
-    await code_runner(model, sandbox, FakeFiles()).handle(CALLER, body(model="assistant:veri"))     # API anahtarı
-    assert "kod_calistir" not in json.dumps(model.calls[0][1].get("tools", []))
+    await code_runner(model, sandbox, FakeFiles()).handle(CALLER, body(model="assistant:veri"))     # API (ADR-046)
+    assert "kod_calistir" in json.dumps(model.calls[0][1].get("tools", []))
     model = ScriptedModel(answer("Merhaba."))
     await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
     assert "kod_calistir" in json.dumps(model.calls[0][1]["tools"]) and sandbox.opened == []    # gerekmedi: açılmadı

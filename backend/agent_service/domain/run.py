@@ -1,0 +1,115 @@
+"""Çalıştırma API'si (ADR-046): durumlar, girdi doğrulama ve sohbet yanıtından çalıştırma çıktısına dönüşüm (saf).
+
+OpenAI Responses kavramlarıyla hizalı: bir çalıştırma ya biter (`completed`), ya onay bekler (`requires_action`),
+ya da hata / iptal ile kapanır. Onaya düşen çalıştırma aynı kimlikle `actions` ucundan sürer (ADR-044 checkpointer).
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from hisar_core.errors import AppError
+
+STATUSES = ("queued", "running", "requires_action", "completed", "failed", "cancelled")
+ACTIVE = frozenset({"queued", "running"})
+MESSAGES_MAX = 50
+CONTENT_MAX = 100_000
+
+
+def key_ref(key: str) -> str:
+    """Anahtarın kalıcı izi (anahtar saklanmaz): çalıştırmayı yalnızca başlatan anahtar görür ve karar verir."""
+    return hashlib.sha256(key.encode()).hexdigest()[:24]
+
+
+@dataclass(frozen=True)
+class Run:
+    id: UUID
+    tenant_id: UUID
+    key_ref: str
+    key_alias: str | None
+    model: str
+    status: str
+    input: dict
+    output: dict | None
+    required_action: dict | None
+    error_code: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class RunRequest:
+    model: str
+    messages: list[dict]
+    collection_ids: list[str] | None
+    files: dict[str, bytes]
+    stream: bool
+    background: bool
+    max_tokens: int | None
+
+
+def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunRequest:
+    """`POST /v1/runs` gövdesi. `input`: dize (tek kullanıcı iletisi) ya da [{role, content}]."""
+    if not isinstance(body, dict):
+        raise AppError("validation_error", 422, "Gövde JSON nesnesi olmalı")
+    model = str(body.get("model") or "")
+    if not model.startswith("assistant:") or len(model) > 120:
+        raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN]")
+    raw = body.get("input")
+    if isinstance(raw, str):
+        raw = [{"role": "user", "content": raw}]
+    if not isinstance(raw, list) or not raw or len(raw) > MESSAGES_MAX:
+        raise AppError("validation_error", 422, f"input: dize ya da 1–{MESSAGES_MAX} ileti")
+    messages: list[dict] = []
+    for m in raw:
+        valid = isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+        if not valid:
+            raise AppError("validation_error", 422, "input iletisi: {role: user|assistant, content: dize}")
+        if len(m["content"]) > CONTENT_MAX:
+            raise AppError("validation_error", 422, f"İleti en çok {CONTENT_MAX} karakter")
+        messages.append({"role": m["role"], "content": m["content"]})
+    if messages[-1]["role"] != "user":
+        raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    collections = meta.get("collection_ids") if isinstance(meta.get("collection_ids"), list) else None
+    files: dict[str, bytes] = {}
+    attachments = body.get("attachments") or []
+    if not isinstance(attachments, list) or len(attachments) > files_max:
+        raise AppError("validation_error", 422, f"En çok {files_max} dosya")
+    for a in attachments:
+        if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not isinstance(a.get("content_b64"), str):
+            raise AppError("validation_error", 422, "Dosya: {name, content_b64}")
+        try:
+            data = base64.b64decode(a["content_b64"], validate=True)
+        except (binascii.Error, ValueError):
+            raise AppError("validation_error", 422, "content_b64 geçerli base64 olmalı") from None
+        if len(data) > file_max_bytes:
+            raise AppError("payload_too_large", 413, f"Dosya en çok {file_max_bytes} bayt")
+        files[a["name"][:120]] = data
+    max_tokens = body.get("max_tokens")
+    return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,
+                      body.get("stream") is True, body.get("background") is True,
+                      max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None)
+
+
+def outcome_of(completion_metadata: dict, answer: str) -> tuple[str, dict, dict | None]:
+    """Sohbet yanıtının metadata'sı → (durum, çıktı, bekleyen işlem)."""
+    pending = completion_metadata.get("pending_action")
+    output = {"text": answer, "sources": completion_metadata.get("sources") or [],
+              "steps": completion_metadata.get("steps") or [], "files": completion_metadata.get("files") or [],
+              **({"action": completion_metadata["action"]} if completion_metadata.get("action") else {})}
+    if isinstance(pending, dict):
+        return "requires_action", output, {"type": "approve_tool_call", "action": pending}
+    return "completed", output, None
+
+
+def public(run: Run) -> dict:
+    """Dış görünüm (anahtar izi dönmez)."""
+    return {"id": str(run.id), "object": "run", "model": run.model, "status": run.status,
+            "created_at": int(run.created_at.timestamp()), "output": run.output,
+            "required_action": run.required_action,
+            "error": {"code": run.error_code} if run.error_code else None}

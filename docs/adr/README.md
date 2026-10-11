@@ -1588,6 +1588,9 @@ kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazma
    koşuları `channel = 'preview'` ile kaydedilir, sağlık ölçülerine girmez.
 
 **Sonuç.** ADR-040'ın "yeni tur" kararı bu ADR ile değişir; portal sözleşmesi (`action: {id, decision}`) aynı.
+**Ek (H6, ADR-046).** API ve gömülü pencerede yazma artık kapalı değil: API'de asistanın `api_write` kipine,
+pencerede kurumun `write_enabled` ayarına ve ziyaretçi kimliğine bağlı. Onaylayan özne biçimi: `user:<sub>`,
+`api:<anahtar izi>`, `embed:<ziyaretçi>`.
 Canlı ölçüm (yerel 14B, demo İK): öneri → onay → aynı çalıştırmada araç çalıştı, model sonucu anlattı; aynı karar
 tekrar 409.
 
@@ -1624,3 +1627,44 @@ dosya sistemi + `read_file` ile sunmak (çerçeve araçlarını açmak, ADR-041 
 **Sonuç.** Göç 0037 (`tenant_skills`, `tenant_skill_versions`); yeni kısıtlar `skills_per_tenant`,
 `skill_body_max_chars`, `skill_files_max`, `skill_total_max_bytes`. Sonraki: zip / git içe aktarma, dört göz,
 betik çalıştırma (H5).
+
+## ADR-046 — Çalıştırma API'si, kanal başına yazma politikası, gömülü pencerede onaylı yazma
+
+**Sorun.** Asistan tam yetenekle (onaylı yazma, kod çalıştırma, dosya) yalnızca portal sohbetinde çalışıyordu.
+API'den çağıran uygulama yazma yapamıyor, onay veremiyor, üretilen dosyayı alamıyordu; `/v1/chat/completions`
+tek istek–tek yanıt olduğundan "onay bekliyor" durumunu taşıyamıyordu. Gömülü pencerede yazma ve kod kapalıydı.
+
+**Karar.**
+1. **Çalıştırma API'si** (agent-service, OpenAI Responses kavramlarıyla hizalı): `POST /v1/runs` — senkron
+   (varsayılan), `stream: true` (SSE: `run.created`, `run.step`, `run.delta`, `run.requires_action`,
+   `run.completed`, `run.failed`) ya da `background: true` (202, sonra `GET /v1/runs/{id}`). Onaya düşen çalıştırma
+   `requires_action` + `required_action.action` ile döner; karar `POST /v1/runs/{id}/actions/{aid}` ile verilir ve
+   **aynı thread** checkpointer'dan sürer (ADR-044). İptal, üretilen dosya indirme (`/files/{fid}`). Kayıt
+   `api_runs` (göç 0039; RLS + FORCE, hisar_ro kapalı): anahtarın kendisi değil izi (`sha256[:24]`) saklanır;
+   çalıştırmayı yalnızca başlatan anahtar görür ve karar verir (başka anahtara 404). Arka plan görevleri süreç
+   içidir (tek kopya); süreç yeniden başlarsa yarım kalan çalıştırma okunurken `failed: interrupted` olur.
+   Saklama `api_run_retention_days` (süpürücü).
+2. **`/v1/chat/completions` korunur**: onay gerekirse yanıt `metadata.hisar = {run_id, required_action}` taşır ve
+   çalıştırma kaydı açılır; devam `/v1/runs/{id}/actions/{aid}` ile.
+3. **API'de yazma kipleri** (asistan tanımı, sürümlenir — ADR-043): `api_write = off` (varsayılan; yazma aracı
+   modele verilmez) · `approve` (çağıran uygulama onaylar) · `auto` (`api_auto_tools` listesindekiler onaysız,
+   diğerleri onaylı). Liste yalnızca seçili bağlantıların yazma araçlarından olabilir, en çok 20. Otomatik yazma
+   kural 5'in **yöneticinin açıkça seçtiği** istisnasıdır: her çağrı onaylanmış bekleyen işlem satırı ve
+   `mcp.auto_write` denetim kaydı bırakır (araç, anahtar adı; argüman yok).
+4. **Onaylayan özne** kanala göre türetilir (ADR-040/044 eki): portal `user:<sub>` (bugünkü),
+   API `api:<anahtar izi>`, gömülü pencere `embed:<ziyaretçi>`. Karar yalnızca aynı özneden.
+5. **Gömülü pencere**: kurum gömme ayarında **"Yazmaya izin ver"** (`assistant_embeds.write_enabled`; asistanda
+   onaylı yazma açık olmalı). Yazma yalnızca müşterinin sunucusu oturum açarken ziyaretçi kimliği (`user {id,
+   name?}`) verdiyse onaylıdır; kimliksiz oturumda yazma aracı modele verilmez. Pencerede onay kartı, karar
+   `POST /embed/v1/chat {action}`. Kod çalıştırma (asistanda açıksa) ve üretilen dosya indirme
+   (`GET /embed/v1/files/{id}`, yalnızca aynı oturumun dosyası) açık; pencerede dosya ekleme yok.
+6. Kanal tablosu tek yerde: `agent_service/domain/policy.py` (docs/19 §4).
+
+**Reddedilenler.** API onayını webhook ile bildirmek (yoklama ve akış yeterli; dış ağa çağrı SSRF yüzeyi açar —
+sonraya); arka plan için kuyruk (tek kopyada süreç içi görev yeter; çok kopyada Arq'a taşınır); gömmede kimliksiz
+onay (onayı kimin verdiği denetimde belirsiz kalır); otomatik yazmayı tüm araçlara açan tek anahtar (listeyle
+sınırlamak daha dar).
+
+**Sonuç.** Göç 0039 (`api_runs`, `generated_files.run_id`, `assistant_embeds.write_enabled`); yeni kısıtlar
+`api_run_retention_days`, `api_run_files_max`, `api_run_file_max_bytes`. Sonraki: otomatik yazmada argüman
+kuralları (kurum kancası), webhook bildirimi, çok kopyalı yürütücü.

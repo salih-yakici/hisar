@@ -50,6 +50,10 @@ class Limit(StrEnum):
     SANDBOX_OUTPUT_MAX_BYTES = "sandbox_output_max_bytes"
     SANDBOX_OUTPUT_RETENTION_DAYS = "sandbox_output_retention_days"
     CHAT_ATTACHMENT_RAW_TTL_H = "chat_attachment_raw_ttl_h"
+    # Çalıştırma API'si (ADR-046)
+    API_RUN_RETENTION_DAYS = "api_run_retention_days"
+    API_RUN_FILES_MAX = "api_run_files_max"               # /v1/runs girdi dosyası (sandbox girdi/)
+    API_RUN_FILE_MAX_BYTES = "api_run_file_max_bytes"
     MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     UPLOAD_PER_HOUR = "upload_per_hour"

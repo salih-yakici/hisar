@@ -35,6 +35,8 @@ export const wizardSchema = z.object({
   mcp: z.array(z.string()).max(5, k("En fazla 5 bağlı sistem.")),
   mcp_write: z.boolean(), // onaylı yazma (ADR-040)
   code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
+  api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
+  api_auto_tools: z.array(z.string()).max(20),
   stream: z.boolean(),
   model: z.enum(["strong", "medium"]),
   temperature: z.number().min(0).max(1),
@@ -46,7 +48,11 @@ export type WizardValues = z.infer<typeof wizardSchema>
 export const WIZARD_STEPS = [
   { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description"] },
   { id: "bilgi", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
-  { id: "yetenek", label: k("Yetenekler"), fields: ["tools", "skills", "mcp", "mcp_write", "code_exec"] },
+  {
+    id: "yetenek",
+    label: k("Yetenekler"),
+    fields: ["tools", "skills", "mcp", "mcp_write", "code_exec", "api_write", "api_auto_tools"],
+  },
   {
     id: "davranis",
     label: k("Davranış"),

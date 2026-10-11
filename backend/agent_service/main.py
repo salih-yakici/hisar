@@ -12,10 +12,11 @@ from fastapi import FastAPI  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
-from agent_service.api import chat, health  # noqa: E402
+from agent_service.api import chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import build_file_store, build_sandbox  # noqa: E402
 from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
+from agent_service.services.run_service import booted_now  # noqa: E402
 from hisar_core import errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
@@ -34,6 +35,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
         app.state.agent_gate = ConcurrencyGate()
+        app.state.run_tasks = {}                       # arka plan çalıştırmaları (ADR-046), süreç içi
+        app.state.booted_at = booted_now()
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.harness = load_harness(settings.catalog_dir / "harness" / "system.md")       # ADR-041
         app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
@@ -60,6 +63,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)   # Traefik tamponlamadan (akış)
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(runs.router)
     return app
 
 

@@ -310,5 +310,20 @@
   "Kod çalıştırma (sandbox)": "Code execution (sandbox)",
   "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde ve önizlemede; API ve gömülü pencerede kapalı.": "The agent does calculations and data processing with code; it processes attached Excel / CSV files and produces Excel, PDF and charts as downloads. Code runs in an isolated environment with no network; data never leaves the building. Available in portal chat and preview; off in the API and embedded window.",
   "Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.": "A selected skill contains scripts ({{names}}); turn on code execution so they can run.",
-  "Kod çalıştırma": "Code execution"
+  "Kod çalıştırma": "Code execution",
+  "API'den çağrıldığında yazma araçları verilmez.": "Write tools are not available when called from the API.",
+  "Onaylı": "With approval",
+  "Çalıştırma durur, uygulaman işlemi onaylar ya da reddeder (requires_action).": "The run pauses; your app approves or rejects the action (requires_action).",
+  "Listede otomatik": "Automatic for selected",
+  "Seçtiğin araçlar onaysız çalışır; diğerleri onay ister. Her işlem denetim kaydına yazılır.": "Selected tools run without approval; others need approval. Every action is audited.",
+  "API'de yazma": "Writes over the API",
+  "Otomatik araçlar insan onayı olmadan dış sistemde değişiklik yapar; yalnızca düşük riskli olanları seç.": "Automatic tools change the external system without human approval; select only low-risk ones.",
+  "Çalıştırma API'si: onay ve dosya": "Runs API: approvals and files",
+  "Bitene ya da onay gerekene kadar bekler (stream: true → olaylar, background: true → 202)": "Waits until done or approval is needed (stream: true → events, background: true → 202)",
+  "Onay gerekiyorsa (API'de yazma: Onaylı): aynı anahtarla karar ver, çalıştırma kaldığı yerden sürer": "If approval is needed (API writes: With approval): decide with the same key; the run resumes where it stopped",
+  "Üretilen dosya (kod çalıştırma): output.files[].id": "Generated file (code execution): output.files[].id",
+  "Pencerede onaylı yazmaya izin ver": "Allow approved writes in the window",
+  "Asistan pencerede kayıt açma, güncelleme gibi işlemleri önerir; ziyaretçi onay kartından onaylar. Yalnızca sunucun oturumu açarken ziyaretçinin kimliğini (user) verirse; onay ve denetimde bu kimlik görünür.": "The agent proposes actions like creating or updating records in the window; the visitor approves them on a card. Only if your server passes the visitor's identity (user) when opening the session; that identity appears in approvals and the audit log.",
+  "API'de otomatik araçlar": "Automatic API tools",
+  "user: ziyaretçinin kurum içi kimliği; pencerede onaylı yazma yalnızca bu verilirse çalışır.": "user: the visitor's internal identity; approved writes in the window work only if this is given."
 }

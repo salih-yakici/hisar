@@ -7,7 +7,8 @@ export { lineDiff, type PromptLine }
 /** Yaşam döngüsü (ADR-043): iki tanım arasındaki fark — yayın penceresi ve sürüm karşılaştırması gösterir. */
 export type ListChange = { added: string[]; removed: string[] }
 export type SettingChange = {
-  field: "model" | "temperature" | "output_format" | "stream" | "mcp_write" | "code_exec" | "max_tool_calls"
+  field:
+    "model" | "temperature" | "output_format" | "stream" | "mcp_write" | "code_exec" | "api_write" | "max_tool_calls"
   from: string
   to: string
 }
@@ -17,6 +18,7 @@ export type DefinitionDiff = {
   tools: ListChange
   skills: ListChange
   mcp: ListChange
+  auto: ListChange
   collections: ListChange
   settings: SettingChange[]
   empty: boolean
@@ -34,6 +36,7 @@ const SETTINGS: SettingChange["field"][] = [
   "stream",
   "mcp_write",
   "code_exec",
+  "api_write",
   "max_tool_calls",
 ]
 
@@ -54,9 +57,10 @@ export function diffDefinitions(
     tools: listChange(a.tools, b.tools),
     skills: listChange(a.skills, b.skills),
     mcp: listChange(a.mcp, b.mcp),
+    auto: listChange(a.api_auto_tools, b.api_auto_tools),
     collections: listChange(before.collection_ids, after.collection_ids),
     settings,
   }
-  const lists = [diff.tools, diff.skills, diff.mcp, diff.collections]
+  const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.collections]
   return { ...diff, empty: !prompt && !settings.length && lists.every((l) => !l.added.length && !l.removed.length) }
 }

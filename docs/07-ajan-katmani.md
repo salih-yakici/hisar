@@ -168,12 +168,22 @@ kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ 
 
 ## Kod çalıştırma (H5, ADR-042)
 
-`code_exec` açık asistan (portal, önizleme, değerlendirme) dört araç alır: `kod_calistir` (Python ya da bash),
+`code_exec` açık asistan (portal, önizleme, değerlendirme; H6'dan itibaren API ve gömülü pencere) dört araç alır: `kod_calistir` (Python ya da bash),
 `dosya_yaz`, `dosya_oku`, `dosyalari_listele`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
 çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
 dosyaları `skills/<slug>/`, ham sohbet ekleri `girdi/<ad>` (yalnızca kiracının öneki). `cikti/` altındakiler
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
+
+## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)
+
+İzin katmanı (`domain/policy.py`) yazma aracına kanala göre karar verir: portal → onaylı (kullanıcı); API →
+asistanın `api_write` kipi (`off` → araç yok, `approve` → onaylı, `auto` → `api_auto_tools` listesindekiler onaysız,
+`record_auto` ile onaylanmış satır + `mcp.auto_write` denetimi); gömülü pencere → kurum `write_enabled` açtıysa ve
+oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `user:<sub>` · `api:<anahtar izi>` ·
+`embed:<ziyaretçi>`. `/v1/runs` (`services/run_service.py`) aynı `AgentRunner.handle`'ı `run_id` ile çağırır:
+onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
+(`attachments`) sandbox'ın `girdi/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
 
 ## MCP araçları (1.10.8, ADR-021)
 

@@ -35,6 +35,8 @@ describe("adım adım form", () => {
       mcp: [],
       mcp_write: false,
       code_exec: false,
+      api_write: "off",
+      api_auto_tools: [],
       stream: true,
     })
     expect(r.success).toBe(false)

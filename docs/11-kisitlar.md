@@ -72,6 +72,9 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
 | `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
 | `chat_attachment_raw_ttl_h` | tenant | 24 | kod çalıştırması için ham ek saklama; süpürücü siler | **H5 — uygulanıyor** |
+| `api_run_retention_days` | tenant | 30 | /v1/runs kaydı (girdi, çıktı); süpürücü siler (ADR-046) | **H6 — uygulanıyor** |
+| `api_run_files_max` | tenant | 5 | /v1/runs girdi dosyası sayısı (`validation_error`) | **H6 — uygulanıyor** |
+| `api_run_file_max_bytes` | tenant | 10 485 760 | /v1/runs girdi dosyası boyutu (`payload_too_large`) | **H6 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

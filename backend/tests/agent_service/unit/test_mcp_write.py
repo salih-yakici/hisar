@@ -202,11 +202,14 @@ async def test_write_tools_hidden_where_policy_denies(caller, meta, definition):
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql"]
 
 
-async def test_decision_from_api_key_is_ignored_and_never_runs():
+async def test_decision_from_api_key_without_api_write_is_refused_and_never_runs():
+    """API'de yazma kapalı (varsayılan): API anahtarından gelen karar işlem bulamaz (ADR-046)."""
     client = Client()
     model = ScriptedModel(answer("x"))
-    await runner(model, client=client).handle(API, ask(hisar_action={"id": str(uuid.uuid4()), "decision": "approve"}))
-    assert client.calls == []
+    with pytest.raises(AppError) as exc:
+        await runner(model, client=client).handle(API, ask(hisar_action={"id": str(uuid.uuid4()),
+                                                                         "decision": "approve"}))
+    assert exc.value.code == "mcp_action_not_found" and client.calls == []
 
 
 async def test_passthrough_rejects_mcp_tool_type():

@@ -8,6 +8,7 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - saklama süresi dolmuş asistan koşu özetleri (ADR-031, ASSISTANT_RUN_RETENTION_DAYS) → sil
 - saklama süresi dolmuş portal konuşmaları (ADR-032, kurumun conversation_retention_days kısıtı) → sil
 - gönderilmemiş sohbet ekleri (ADR-038, 24 sa) → sil
+- çalıştırma API'si kayıtları (ADR-046, api_run_retention_days) → sil
 - sandbox dosyaları (ADR-042): süresi dolan ham ek (chat_attachment_raw_ttl_h) ve üretilen dosya
   (sandbox_output_retention_days) → nesne + kayıt sil. Nesne yaşına göre: konuşma silinmiş olsa da yetim kalmaz
 """
@@ -84,6 +85,8 @@ class Sweeper:
             await jobs.purge_sandbox_rows()
         if self._limits is not None:
             limits = await self._limits.effective(tenant_id)
+            async with self._scope(tenant_id) as jobs:
+                report.runs_purged += await jobs.purge_api_runs(timedelta(days=limits[Limit.API_RUN_RETENTION_DAYS]))
             doomed = [*await self._store.sandbox_expired(f"attachments/{tenant_id}/",
                                                          timedelta(hours=limits[Limit.CHAT_ATTACHMENT_RAW_TTL_H])),
                       *await self._store.sandbox_expired(

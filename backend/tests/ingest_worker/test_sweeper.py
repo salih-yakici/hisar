@@ -31,6 +31,10 @@ class Jobs:
     async def purge_agent_checkpoints(self, older_than):
         return 0
 
+    async def purge_api_runs(self, older_than):
+        self.api_run_ttls = getattr(self, "api_run_ttls", []) + [older_than]
+        return 0
+
     async def purge_sandbox_rows(self):
         self.sandbox_rows = getattr(self, "sandbox_rows", 0) + 1
         return 0
@@ -120,7 +124,7 @@ async def test_conversations_are_purged_with_each_tenants_retention():
     class Limits:
         async def effective(self, tenant_id):
             return {Limit.CONVERSATION_RETENTION_DAYS: 30, Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
-                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7}
+                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7, Limit.API_RUN_RETENTION_DAYS: 30}
 
     jobs = Jobs([], {})
 
@@ -135,3 +139,4 @@ async def test_conversations_are_purged_with_each_tenants_retention():
     assert ("attachments", timedelta(hours=24)) in store.sandbox_asked
     assert ("generated", timedelta(days=7)) in store.sandbox_asked
     assert report.sandbox_purged == len(store.sandbox_deleted) > 0 and jobs.sandbox_rows >= 1
+    assert jobs.api_run_ttls == [timedelta(days=30)]

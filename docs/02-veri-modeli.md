@@ -683,3 +683,21 @@ CREATE TABLE generated_files (                            -- RLS + FORCE, hisar_
 
 Süpürücü: süresi dolan ham ek alanlarını boşaltır, süresi dolan `generated_files` satırlarını siler; nesneleri
 yaşına göre (`attachments/<t>/` ve `generated/<t>/` önekleri) siler — konuşma silinmiş olsa da yetim kalmaz.
+
+## Çalıştırma API'si (göç 0039, ADR-046)
+
+```sql
+CREATE TABLE api_runs (                                   -- RLS + FORCE, hisar_ro kapalı (girdi ve çıktı kurumun)
+  tenant_id, id, key_ref (anahtarın sha256 izi, 24 onaltılık; anahtar saklanmaz), key_alias NULL,
+  model (assistant:<kısa ad>[@vN]), status (queued|running|requires_action|completed|failed|cancelled),
+  input jsonb ({messages, collection_ids, files: [ad]}), output jsonb NULL ({text, sources, steps, files, action?}),
+  required_action jsonb NULL ({type: approve_tool_call, action}), error_code NULL, created_at, updated_at,
+  PRIMARY KEY (tenant_id, id)
+);
+ALTER TABLE generated_files ADD run_id uuid NULL;          -- API'de dosya hangi çalıştırmanın
+ALTER TABLE assistant_embeds ADD write_enabled boolean NOT NULL DEFAULT false;   -- pencerede onaylı yazma
+```
+
+Çalıştırmayı yalnızca aynı kiracı ve aynı anahtar izi okur. Süpürücü `updated_at`'i `api_run_retention_days`'ten
+eski kayıtları siler. Asistan tanımına (`assistant_versions.definition`, sürümlenir) `api_write` (`off` | `approve`
+| `auto`) ve `api_auto_tools` eklendi; göç gerekmez (yoksa `off`).
