@@ -29,6 +29,7 @@ class EmbedSettings:
     enabled: bool = False
     origins: tuple[str, ...] = ()
     write_enabled: bool = False   # ADR-046: pencerede onaylı yazma (ziyaretçi kimliği verilen oturumda)
+    environment: str = "production"   # ADR-047: pencerenin varsayılan ortamı (test | production)
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,11 @@ class EmbedSession:
     preview: bool = False     # portal önizlemesi: gömme kapalıyken de açılır, yalnızca portalın adresinde
     user_id: str | None = None    # ADR-046: müşterinin sunucusunun verdiği ziyaretçi kimliği (onay ve denetim)
     user_name: str | None = None
+    environment: str = "production"   # ADR-047: test → `assistant:<ad>@test`
+
+    @property
+    def model(self) -> str:
+        return f"assistant:{self.assistant_slug}" + ("@test" if self.environment == "test" else "")
 
 
 def clean_origin(raw: str) -> str:
@@ -77,13 +83,25 @@ def clean_visitor(user_id: str | None, name: str | None) -> tuple[str | None, st
     return uid, clean_name
 
 
-def clean_settings(enabled: bool, origins: list[str], write_enabled: bool = False) -> EmbedSettings:
+ENVIRONMENTS = ("test", "production")
+
+
+def clean_environment(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    if raw not in ENVIRONMENTS:
+        raise AppError("validation_error", 422, "Ortam: test ya da production")
+    return raw
+
+
+def clean_settings(enabled: bool, origins: list[str], write_enabled: bool = False,
+                   environment: str = "production") -> EmbedSettings:
     cleaned = tuple(dict.fromkeys(clean_origin(o) for o in origins if o.strip()))
     if len(cleaned) > MAX_ORIGINS:
         raise AppError("validation_error", 422, f"En fazla {MAX_ORIGINS} izinli adres")
     if enabled and not cleaned:
         raise AppError("validation_error", 422, "Gömmeyi açmak için en az bir izinli adres gir")
-    return EmbedSettings(enabled, cleaned, bool(write_enabled))
+    return EmbedSettings(enabled, cleaned, bool(write_enabled), clean_environment(environment) or "production")
 
 
 def clean_groups(groups: list[str] | None) -> tuple[tuple[str, ...], bool]:

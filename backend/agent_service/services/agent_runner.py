@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langgraph.types import Command, interrupt
 
+from agent_service.domain import recorded as recorded_mod
 from agent_service.domain import tool_result
 from agent_service.domain.agent import (
     ActionDecision,
@@ -74,6 +75,7 @@ from agent_service.ports import (
 from agent_service.services.code_tools import CodeTools
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
+from agent_service.services.recorded_mcp import RecordedMcpTools
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core import metrics
 from hisar_core.assistants import DRAFT_SLUG, Definition
@@ -94,6 +96,8 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash)
                     "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap.")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
+DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
+DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
 class ConcurrencyGate:
@@ -152,6 +156,12 @@ class AgentRunner:
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
 
         started, channel = _now(), _channel(caller, body)
+        meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+        # Değerlendirme (ADR-047): bağlı sisteme gidilmez, kayıtlı yanıtlar; kayıt kipinde okumalar canlı, çıktı döner
+        self._record_mode = channel == "eval" and meta.get("hisar_record") is True
+        self._recorded = None if channel != "eval" or self._record_mode else (
+            recorded_mod.parse(meta.get("hisar_eval")) or recorded_mod.Recorded((), ()))
+        self._environment = "test" if _split_version(slug)[1] == "test" else "production"
         assistant, caller, collections = await self._resolve(caller, slug, body, channel)
         # Onaylayan özne (ADR-046): portal kullanıcısı, API anahtarının izi ya da gömme ziyaretçisi
         caller = replace(caller, user=caller.user or _approver(caller, body, channel))
@@ -188,8 +198,8 @@ class AgentRunner:
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
 
-    async def _resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api"
-                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+    async def _resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",
+                       delegate: bool = False) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
         - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
         - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
@@ -197,6 +207,8 @@ class AgentRunner:
         - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
           API anahtarında bağlama yetkidir — bağlı koleksiyonların grupları çağırana verilir."""
         tenant, requested = caller.tenant_id, requested_collections(body)
+        if delegate and (slug in BUILTIN_ASSISTANTS or slug in (GENERAL_ASSISTANT.slug, DRAFT_SLUG) or "@" in slug):
+            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if slug == GENERAL_ASSISTANT.slug:
             # Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere asistana bağlıdır, burada yok.
             if caller.is_embed:
@@ -227,7 +239,15 @@ class AgentRunner:
         # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
         # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
         slug, pinned = _split_version(slug)
-        stored = await self._store.get(tenant, slug, "draft" if channel in ("preview", "eval") else pinned)
+        if delegate:
+            # Alt asistan (ADR-047): üst asistanın ortamındaki yayın — taslak hiçbir zaman (önizleme, değerlendirme
+            # dahil); test ortamında test etiketi yoksa üretim sürümü
+            stored = (await self._store.get(tenant, slug, "test") if getattr(self, "_environment", "") == "test"
+                      else None) or await self._store.get(tenant, slug, None)
+        else:
+            # Değerlendirme test / üretim hedefinde sürümü sabitler (ADR-047); sürümsüz değerlendirme taslak
+            stored = await self._store.get(tenant, slug, pinned if channel == "eval" and pinned is not None else
+                                           "draft" if channel in ("preview", "eval") else pinned)
         if stored is None:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
@@ -240,6 +260,13 @@ class AgentRunner:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
+    async def _delegates(self, tenant: uuid.UUID, assistant: AssistantDefinition, depth: int) -> dict[str, str]:
+        """Alt asistanlar (ADR-047): yalnızca üst çalıştırmada (derinlik 1), kurumun sınırına kadar."""
+        if depth > 0 or not assistant.delegates:
+            return {}
+        cap = await self._limits.get(tenant, Limit.DELEGATES_PER_ASSISTANT)
+        return {d.assistant: d.when for d in assistant.delegates[:cap] if d.assistant != assistant.slug}
 
     async def _code_tools(self, caller: CallerKey, assistant: AssistantDefinition, channel: str,
                           attachments: list[Attachment]) -> CodeTools | None:
@@ -385,7 +412,9 @@ class AgentRunner:
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
-                  action: tuple[uuid.UUID, bool] | None = None, channel: str = "api") -> AgentResult:
+                  action: tuple[uuid.UUID, bool] | None = None, channel: str = "api",
+                  depth: int = 0) -> AgentResult:
+        """`depth`: 1 → alt asistan çalıştırması (ADR-047): kendi alt asistanları yok, yazma yok."""
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -402,8 +431,9 @@ class AgentRunner:
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         code = await self._code_tools(caller, assistant, channel, attachments or [])
-        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools,
-                          assistant.skills, code)
+        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
+                          getattr(self, "_mcp_port", None) or self._mcp_tools, assistant.skills, code)
+        delegates = await self._delegates(tenant, assistant, depth)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,
@@ -421,7 +451,8 @@ class AgentRunner:
                                 assistant.system_prompt, env,
                                 tuple((k.slug, k.name, k.description) for k in assistant.skills))
         result.harness_version = self._harness.version if self._harness else None
-        fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(toolbox.schemas()))
+        tool_schemas = toolbox.schemas() + ([_delegate_schema(delegates)] if delegates else [])
+        fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
         messages, result.history_dropped = fit_history(messages, max(0, min(history_cap, room)))
@@ -462,7 +493,7 @@ class AgentRunner:
             # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
             return not assistant.require_sources or attached or bool(toolbox.sources) or (
                 result.decision is not None) or any(
-                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "asistan:")))
                 for step in result.steps)
 
         # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
@@ -474,6 +505,8 @@ class AgentRunner:
         async def run_tool(name: str, args: dict, call_id: str = "") -> str:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
             kaydı (kural 4: içerik loglanmaz)."""
+            if name == DELEGATE_TOOL and delegates:
+                return await ask_delegate(args)
             step = toolbox.step_name(name, args)
             toolbox.last_exec = None
             error: str | None = None
@@ -514,6 +547,13 @@ class AgentRunner:
                 if not ok:
                     assert self._pending is not None
                     await self._pending.failed(tenant, action_id)
+            if getattr(self, "_record_mode", False) and binding is not None and not writing:
+                # Kayıt kipi (ADR-047): okunan yanıt senaryoya kaydedilmek üzere döner (loglanmaz)
+                result.recorded.append({"connection": binding.connection_slug, "connection_name": binding.connection,
+                                        "tool": binding.tool, "description": binding.description,
+                                        "input_schema": binding.schema, "arguments": args,
+                                        "response": output[:recorded_mod.RECORD_OUTPUT_MAX], "is_error": not ok,
+                                        "truncated": len(output) > recorded_mod.RECORD_OUTPUT_MAX})
             # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
             outcome = tool_result.classify(output, failed=not ok)
             shown = _step_args(step, args, caller)
@@ -531,6 +571,41 @@ class AgentRunner:
             log.info("agent.tool", extra={"tool": kind, "ok": ok,
                                           "outcome": outcome.status, **({"decision": "approved"} if writing else {})})
             return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
+
+        async def ask_delegate(args: dict) -> str:
+            """Alt asistan (ADR-047): aynı anahtar, aynı kanal, yazmasız; cevabı araç sonucu olarak döner."""
+            slug, question = str(args.get("asistan", "")).strip(), str(args.get("soru", "")).strip()[:4000]
+            step_name = f"asistan:{slug}"
+            shown = {"asistan": slug} if caller.is_embed else {"asistan": slug, "soru": question[:200]}
+            sub: AgentResult | None = None
+            error: str | None = None
+            if slug not in delegates or not question:
+                output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(delegates)}; soru boş olamaz",
+                                     False, "failed")
+            else:
+                try:
+                    sub_assistant, sub_caller, sub_collections = await self._resolve(
+                        caller, slug, {"metadata": {}}, channel, delegate=True)
+                    sub = await asyncio.wait_for(
+                        self.run(sub_caller, replace(sub_assistant, delegates=()), [{"role": "user",
+                                                                                      "content": question}],
+                                 sub_collections, None, write="deny", channel=channel, depth=depth + 1),
+                        timeout=await self._limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
+                    for key in result.usage:                  # harcama ve kullanım üst çalıştırmaya
+                        result.usage[key] += sub.usage.get(key, 0)
+                    output, ok = _delegate_output(sub), not sub.not_found
+                    result.recorded.extend(sub.recorded)
+                except TimeoutError:
+                    output, ok, error = "Araç başarısız: alt asistan zamanında cevap vermedi", False, "timeout"
+                except AppError as exc:
+                    output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
+            children = tuple(sub.steps) if sub is not None else ()
+            result.steps.append(Step(step_name, shown, ok, error, children=children))
+            if sink is not None:
+                await sink({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
+                            **({"error": error} if error else {})})
+            log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
+            return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
 
         async def dry_run(binding: McpBinding, args: dict) -> str:
             """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
@@ -592,7 +667,7 @@ class AgentRunner:
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
                                  temperature=assistant.temperature, max_tokens=max_tokens,
                                  tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"])   # ADR-018 etiketi
-        schemas = toolbox.schemas()
+        schemas = tool_schemas
         agent = build_agent(model, [hisar_tool(x) for x in schemas], system_prompt, HisarMiddleware(
             allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
             prepare=prepare, run_tool=run_tool, on_response=on_response), checkpointer=saver)
@@ -670,8 +745,12 @@ class AgentRunner:
         servers = await self._mcp_directory.approved(caller.tenant_id, assistant.mcp)
         if not servers:
             return {}
+        recorded = getattr(self, "_recorded", None)
+        port: McpTools = RecordedMcpTools(recorded, servers, self._mcp_tools) if recorded is not None \
+            else self._mcp_tools
+        self._mcp_port = port
         try:
-            specs = await self._mcp_tools.list_tools(caller)
+            specs = await port.list_tools(caller)
         except AppError:
             log.warning("agent.mcp_unavailable", extra={"servers": len(servers)})
             return {}
@@ -762,6 +841,13 @@ def _public_args(args: dict) -> dict:
     return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
 
 
+def _step_out(s: Step) -> dict:
+    """Alt asistanın adımı (ADR-047): yalnızca özet alanlar."""
+    return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
+            **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
+            **({"message": s.message} if s.message else {})}
+
+
 def _completion(model: str, result: AgentResult) -> dict:
     return {
         "id": f"chatcmpl-hisar-{uuid.uuid4().hex}",
@@ -777,8 +863,10 @@ def _completion(model: str, result: AgentResult) -> dict:
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
                        **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
                        **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
-                       **({"dry_run": True} if s.dry_run else {}), **({"output": s.output} if s.output else {})}
+                       **({"dry_run": True} if s.dry_run else {}), **({"output": s.output} if s.output else {}),
+                       **({"steps": [_step_out(c) for c in s.children]} if s.children else {})}
                       for s in result.steps],
+            **({"recorded": result.recorded} if result.recorded else {}),
             **({"files": [{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
                           for f in result.files]} if result.files else {}),
             **({"sandbox": {"isolation": result.sandbox}} if result.sandbox else {}),
@@ -816,14 +904,37 @@ def _wall(started: float) -> datetime:
     return datetime.now(UTC) - timedelta(seconds=time.monotonic() - started)
 
 
-def _split_version(slug: str) -> tuple[str, int | None]:
-    """`ad@v3` → ("ad", 3); sürümsüz → (ad, None). Bozuk sürüm eki: bulunamadı (yanlış sürüme sessizce düşmez)."""
+def _split_version(slug: str) -> tuple[str, int | str | None]:
+    """`ad@v3` → ("ad", 3); `ad@test` → ("ad", "test") (test ortamı, ADR-047); sürümsüz → (ad, None). Bozuk ek:
+    bulunamadı (yanlış sürüme sessizce düşmez)."""
     if "@" not in slug:
         return slug, None
     name, _, tag = slug.partition("@")
+    if tag == "test":
+        return name, "test"
     if not re.fullmatch(r"v[1-9][0-9]{0,5}", tag):
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     return name, int(tag[1:])
+
+
+def _delegate_schema(delegates: dict[str, str]) -> dict:
+    """`asistana_sor`: kurumun başka asistanına soru (ADR-047). Açıklama, yöneticinin "ne zaman" metinlerinden."""
+    when = "; ".join(f"{slug}: {text}" for slug, text in delegates.items())
+    return {"type": "function", "function": {
+        "name": DELEGATE_TOOL,
+        "description": ("Kurumun başka bir asistanına soru sorar ve cevabını döndürür (yalnızca okur, işlem yapmaz). "
+                        f"Ne zaman: {when}")[:1000],
+        "parameters": {"type": "object", "properties": {
+            "asistan": {"type": "string", "enum": list(delegates), "description": "Asistanın kısa adı"},
+            "soru": {"type": "string", "description": "Asistana sorulacak, kendi başına anlaşılır soru"}},
+            "required": ["asistan", "soru"]}}}
+
+
+def _delegate_output(sub: AgentResult) -> str:
+    """Alt asistanın cevabı üst asistana: atıf numaraları yerine kaynak adları (numaralar üstte anlamsız)."""
+    text = re.sub(r"\[(\d{1,3})\]", "", sub.answer).strip()[:DELEGATE_ANSWER_MAX] or "Sonuç boş."
+    names = list(dict.fromkeys(" › ".join((s.filename, *s.heading_path)) for s in sub.sources))[:8]
+    return text + ("\n\nAlt asistanın kaynakları: " + "; ".join(names) if names else "")
 
 
 def _approver(caller: CallerKey, body: dict, channel: str) -> str | None:

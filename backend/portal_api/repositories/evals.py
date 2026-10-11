@@ -6,11 +6,42 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus, Verdict
+from portal_api.domain.evaluation import (
+    CaseResult,
+    EvalCase,
+    EvalRun,
+    MockSpec,
+    Passage,
+    RunActor,
+    RunStatus,
+    ToolExpectation,
+    Verdict,
+)
 from portal_api.domain.publish import LastEval
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
-                  created_at, started_at, finished_at"""
+                  created_at, started_at, finished_at, target, version"""
+_CASE_COLUMNS = """id, question, expected, must_include, source, refuse, tag, expect_tools, forbid_tools, behavior,
+                   max_steps, max_tokens, mocks"""
+
+
+def agent_json(c: EvalCase) -> dict:
+    """Ajan alanları (ADR-047) → JSON (tablo sütunları ve koşu anlık görüntüsü aynı biçim)."""
+    return {"expect_tools": [{"tool": e.tool, "args": e.args, "min": e.min, "max": e.max} for e in c.expect_tools],
+            "forbid_tools": list(c.forbid_tools), "behavior": c.behavior, "max_steps": c.max_steps,
+            "max_tokens": c.max_tokens,
+            "mocks": [{"tool": m.tool, "args": m.args, "response": m.response, "is_error": m.is_error}
+                      for m in c.mocks]}
+
+
+def agent_fields(d) -> dict:
+    get = d.get if isinstance(d, dict) else lambda k, default=None: getattr(d, k, default)
+    return {"expect_tools": tuple(ToolExpectation(e["tool"], dict(e.get("args") or {}), int(e.get("min", 1)),
+                                                  e.get("max")) for e in get("expect_tools") or ()),
+            "forbid_tools": tuple(get("forbid_tools") or ()), "behavior": get("behavior"),
+            "max_steps": get("max_steps"), "max_tokens": get("max_tokens"),
+            "mocks": tuple(MockSpec(m["tool"], m.get("response", ""), dict(m.get("args") or {}),
+                                    bool(m.get("is_error"))) for m in get("mocks") or ())}
 
 
 def _run(r) -> EvalRun:
@@ -18,7 +49,7 @@ def _run(r) -> EvalRun:
     actor = RunActor(a["subject"], a["role"], tuple(a.get("groups", ())),
                      UUID(a["user_id"]) if a.get("user_id") else None)
     return EvalRun(r.id, r.assistant_id, RunStatus(r.status), r.draft, actor, r.total, r.done, r.passed, r.partial,
-                   r.failed, r.error, r.created_at, r.started_at, r.finished_at)
+                   r.failed, r.error, r.created_at, r.started_at, r.finished_at, r.target, r.version)
 
 
 class PgEvalRepository:
@@ -29,10 +60,11 @@ class PgEvalRepository:
 
     # --- altın set ---
     async def cases(self, assistant_id: UUID) -> list[EvalCase]:
-        rows = await self._s.execute(text("""
-            SELECT id, question, expected, must_include, source, refuse, tag FROM eval_cases
+        rows = await self._s.execute(text(f"""
+            SELECT {_CASE_COLUMNS} FROM eval_cases
              WHERE tenant_id = :t AND assistant_id = :a ORDER BY position"""), {"t": self._t, "a": assistant_id})
-        return [EvalCase(r.question, r.expected, tuple(r.must_include), r.source, r.refuse, r.tag, r.id) for r in rows]
+        return [EvalCase(r.question, r.expected, tuple(r.must_include), r.source, r.refuse, r.tag, r.id,
+                         **agent_fields(r)) for r in rows]
 
     async def replace_cases(self, assistant_id: UUID, cases: list[EvalCase]) -> None:
         """Set bütünüyle değişir (arayüz tabloyu düzenleyip kaydeder). Kimliği verilen satır korunur."""
@@ -41,42 +73,53 @@ class PgEvalRepository:
             DELETE FROM eval_cases WHERE tenant_id = :t AND assistant_id = :a AND NOT (id = ANY(:keep))"""),
             {"t": self._t, "a": assistant_id, "keep": keep})
         for position, c in enumerate(cases):
+            agent = agent_json(c)
             params = {"t": self._t, "a": assistant_id, "id": c.id, "p": position, "q": c.question, "e": c.expected,
-                      "m": list(c.must_include), "s": c.source, "r": c.refuse, "g": c.tag}
+                      "m": list(c.must_include), "s": c.source, "r": c.refuse, "g": c.tag,
+                      "et": json.dumps(agent["expect_tools"], ensure_ascii=False), "ft": agent["forbid_tools"],
+                      "b": c.behavior, "ms": c.max_steps, "mt": c.max_tokens,
+                      "mk": json.dumps(agent["mocks"], ensure_ascii=False)}
             if c.id:
                 result = await self._s.execute(text("""
                     UPDATE eval_cases SET position = :p, question = :q, expected = :e, must_include = :m,
-                           source = :s, refuse = :r, tag = :g, updated_at = now()
+                           source = :s, refuse = :r, tag = :g, expect_tools = CAST(:et AS jsonb),
+                           forbid_tools = :ft, behavior = :b, max_steps = :ms, max_tokens = :mt,
+                           mocks = CAST(:mk AS jsonb), updated_at = now()
                      WHERE tenant_id = :t AND assistant_id = :a AND id = :id"""), params)
                 if result.rowcount:
                     continue
             await self._s.execute(text("""
                 INSERT INTO eval_cases (tenant_id, assistant_id, position, question, expected, must_include,
-                                        source, refuse, tag)
-                VALUES (:t, :a, :p, :q, :e, :m, :s, :r, :g)"""), params)
+                                        source, refuse, tag, expect_tools, forbid_tools, behavior, max_steps,
+                                        max_tokens, mocks)
+                VALUES (:t, :a, :p, :q, :e, :m, :s, :r, :g, CAST(:et AS jsonb), :ft, :b, :ms, :mt,
+                        CAST(:mk AS jsonb))"""), params)
 
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None, fingerprint: str | None = None) -> UUID:
+                         draft: dict | None, fingerprint: str | None = None, target: str = "draft",
+                         version: int | None = None) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
                       "user_id": str(actor.user_id) if actor.user_id else None}
         snapshot = [{"id": str(c.id) if c.id else None, "question": c.question, "expected": c.expected,
-                     "must_include": list(c.must_include), "source": c.source, "refuse": c.refuse, "tag": c.tag}
+                     "must_include": list(c.must_include), "source": c.source, "refuse": c.refuse, "tag": c.tag,
+                     **agent_json(c)}
                     for c in cases]
         row = await self._s.execute(text("""
-            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint)
-            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f)
+            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint, target, version)
+            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f, :tg, :v)
             RETURNING id"""),
             {"t": self._t, "a": assistant_id, "actor": json.dumps(actor_json), "n": len(cases),
              "cases": json.dumps(snapshot, ensure_ascii=False),
-             "draft": json.dumps(draft) if draft is not None else None, "f": fingerprint})
+             "draft": json.dumps(draft) if draft is not None else None, "f": fingerprint, "tg": target,
+             "v": version})
         return row.scalar_one()
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
         raw = (await self._s.execute(text("SELECT cases FROM eval_runs WHERE tenant_id = :t AND id = :id"),
                                      {"t": self._t, "id": run_id})).scalar_one_or_none() or []
         return [EvalCase(c["question"], c["expected"], tuple(c["must_include"]), c.get("source"), c["refuse"],
-                         c.get("tag"), UUID(c["id"]) if c.get("id") else None) for c in raw]
+                         c.get("tag"), UUID(c["id"]) if c.get("id") else None, **agent_fields(c)) for c in raw]
 
     async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None:
         row = (await self._s.execute(text(
@@ -129,25 +172,30 @@ class PgEvalRepository:
     async def results(self, run_id: UUID) -> list[CaseResult]:
         rows = await self._s.execute(text("""
             SELECT position, case_id, question, expected, refuse, answer, verdict, reason, must_include_ok,
-                   source_ok, refuse_ok, passed, sources, duration_ms, tokens
+                   source_ok, refuse_ok, passed, sources, duration_ms, tokens, steps, tools_ok, behavior_ok,
+                   budget_ok, step_count, notes
               FROM eval_results WHERE tenant_id = :t AND run_id = :r ORDER BY position"""),
             {"t": self._t, "r": run_id})
         return [CaseResult(r.position, r.case_id, r.question, r.expected, r.refuse, r.answer, Verdict(r.verdict),
                            r.reason, r.must_include_ok, r.source_ok, r.refuse_ok, r.passed, tuple(r.sources),
-                           r.duration_ms, r.tokens) for r in rows]
+                           r.duration_ms, r.tokens, tuple(r.steps or ()), r.tools_ok, r.behavior_ok, r.budget_ok,
+                           r.step_count, tuple(r.notes or ())) for r in rows]
 
     async def add_result(self, run_id: UUID, r: CaseResult) -> None:
         """Sonuç + koşu sayaçları aynı işlemde; aynı soru ikinci kez yazılmaz (işçi yeniden başlarsa)."""
         inserted = await self._s.execute(text("""
             INSERT INTO eval_results (tenant_id, run_id, position, case_id, question, expected, refuse, answer,
                                       verdict, reason, must_include_ok, source_ok, refuse_ok, passed, sources,
-                                      duration_ms, tokens)
-            VALUES (:t, :r, :p, :c, :q, :e, :rf, :ans, :v, :why, :mi, :so, :ro, :ok, CAST(:src AS jsonb), :ms, :tok)
+                                      duration_ms, tokens, steps, tools_ok, behavior_ok, budget_ok, step_count,
+                                      notes)
+            VALUES (:t, :r, :p, :c, :q, :e, :rf, :ans, :v, :why, :mi, :so, :ro, :ok, CAST(:src AS jsonb), :ms, :tok,
+                    CAST(:st AS jsonb), :tl, :bh, :bg, :sc, :nt)
             ON CONFLICT DO NOTHING"""),
             {"t": self._t, "r": run_id, "p": r.position, "c": r.case_id, "q": r.question, "e": r.expected,
              "rf": r.refuse, "ans": r.answer, "v": r.verdict.value, "why": r.reason, "mi": r.must_include_ok,
              "so": r.source_ok, "ro": r.refuse_ok, "ok": r.passed, "src": json.dumps(list(r.sources)),
-             "ms": r.duration_ms, "tok": r.tokens})
+             "ms": r.duration_ms, "tok": r.tokens, "st": json.dumps(list(r.steps), ensure_ascii=False),
+             "tl": r.tools_ok, "bh": r.behavior_ok, "bg": r.budget_ok, "sc": r.step_count, "nt": list(r.notes)})
         if not inserted.rowcount:
             return
         await self._s.execute(text("""
@@ -166,3 +214,23 @@ class PgEvalRepository:
         if row is None:
             return None
         return LastEval(round(100 * row.passed / row.total) if row.total else 0, row.fingerprint, row.finished_at)
+
+    # --- kayıtlı araç şemaları (ADR-047) ---
+    async def mock_tools(self, assistant_id: UUID) -> list[dict]:
+        rows = await self._s.execute(text("""
+            SELECT connection, tool, description, input_schema, recorded_at FROM assistant_mock_tools
+             WHERE tenant_id = :t AND assistant_id = :a ORDER BY connection, tool"""),
+            {"t": self._t, "a": assistant_id})
+        return [{"connection": r.connection, "tool": r.tool, "description": r.description,
+                 "input_schema": r.input_schema, "recorded_at": r.recorded_at} for r in rows]
+
+    async def save_mock_tools(self, assistant_id: UUID, tools: list[dict]) -> None:
+        for t in tools:
+            await self._s.execute(text("""
+                INSERT INTO assistant_mock_tools (tenant_id, assistant_id, connection, tool, description, input_schema)
+                VALUES (:t, :a, :c, :n, :d, CAST(:s AS jsonb))
+                ON CONFLICT (tenant_id, assistant_id, connection, tool)
+                DO UPDATE SET description = EXCLUDED.description, input_schema = EXCLUDED.input_schema,
+                              recorded_at = now()"""),
+                {"t": self._t, "a": assistant_id, "c": t["connection"], "n": t["tool"],
+                 "d": t.get("description") or "", "s": json.dumps(t.get("input_schema") or {"type": "object"})})

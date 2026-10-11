@@ -13,6 +13,7 @@ import {
   PlugIcon,
   SparklesIcon,
   TerminalIcon,
+  UsersIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -39,6 +40,7 @@ import { useModelNames } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { applyServerError } from "@/lib/form-errors"
 import {
+  useAssistants,
   useCatalog,
   useCollectionChoices,
   useCreateAssistant,
@@ -102,6 +104,7 @@ function fromAssistant(a: Assistant): WizardValues {
     code_exec: d.code_exec ?? false,
     api_write: d.api_write ?? "off",
     api_auto_tools: d.api_auto_tools ?? [],
+    delegates: d.delegates ?? [],
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -122,6 +125,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     code_exec: v.code_exec,
     api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
     api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
+    delegates: v.delegates,
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
@@ -193,6 +197,7 @@ function WizardBody({
         code_exec: false,
         api_write: "off",
         api_auto_tools: [],
+        delegates: [],
         stream: true,
         model: "strong",
         temperature: 0.2,
@@ -362,7 +367,7 @@ function WizardBody({
             />
           )}
           {step === 1 && <StepKnowledge form={form} />}
-          {step === 2 && <StepCapabilities form={form} />}
+          {step === 2 && <StepCapabilities form={form} self={assistant?.slug} />}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
           {step === 4 && <StepGuard guard={guard} />}
           {step === 5 && (
@@ -541,7 +546,7 @@ function StepKnowledge({ form }: { form: Form }) {
   )
 }
 
-function StepCapabilities({ form }: { form: Form }) {
+function StepCapabilities({ form, self }: { form: Form; self?: string }) {
   const skills = useSkills()
   const { errors } = form.formState
   const { t } = useTranslation()
@@ -679,6 +684,7 @@ function StepCapabilities({ form }: { form: Form }) {
       </CapabilitySection>
       <McpPicker form={form} />
       <CodeExecCard form={form} />
+      <DelegatesCard form={form} self={self} />
     </>
   )
 }
@@ -897,7 +903,7 @@ function CodeExecCard({ form }: { form: Form }) {
                 </label>
                 <p id="wz-kod-aciklama" className="text-[13px] break-words text-muted-foreground">
                   {t(
-                    "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde ve önizlemede; API ve gömülü pencerede kapalı."
+                    "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
                   )}
                 </p>
               </div>
@@ -919,6 +925,91 @@ function CodeExecCard({ form }: { form: Form }) {
         </div>
       )}
     />
+  )
+}
+
+/**
+ * Diğer asistanlar (ADR-047): kurumun yayınlanmış başka asistanlarına soru sorabilir (asistan araç olarak).
+ * Alt asistan yalnızca okur ve cevap verir; o da başka asistana soramaz. Harcama aynı anahtara.
+ */
+function DelegatesCard({ form, self }: { form: Form; self?: string }) {
+  const { t } = useTranslation()
+  const assistants = useAssistants()
+  const chosen = useWatch({ control: form.control, name: "delegates" })
+  const options = (assistants.data ?? []).filter((a) => a.slug !== self && a.published_version != null)
+  const error = form.formState.errors.delegates
+  const message = error?.message ?? (Array.isArray(error) ? error.find(Boolean)?.when?.message : undefined)
+  return (
+    <CapabilitySection
+      id="wz-alt-asistan"
+      icon={UsersIcon}
+      title={t("Diğer asistanlar")}
+      selected={chosen.length}
+      total={options.length}
+      error={message ? t(message) : undefined}
+    >
+      <Controller
+        control={form.control}
+        name="delegates"
+        render={({ field }) => (
+          <div className="flex flex-col gap-3">
+            <p className="text-[13px] text-muted-foreground">
+              {t(
+                "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Alt asistan yalnızca okur ve cevap verir; işlem yapmaz, başka asistana soramaz. En fazla 3."
+              )}
+            </p>
+            {options.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">{t("Seçilebilecek yayınlanmış başka asistan yok.")}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {options.map((a) => {
+                  const index = field.value.findIndex((d) => d.assistant === a.slug)
+                  const on = index >= 0
+                  return (
+                    <li key={a.slug} className="flex flex-col gap-2 rounded-lg border p-3">
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-[var(--primary)]"
+                          checked={on}
+                          disabled={!on && field.value.length >= 3}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.checked
+                                ? [...field.value, { assistant: a.slug, when: a.description ?? "" }]
+                                : field.value.filter((d) => d.assistant !== a.slug)
+                            )
+                          }
+                        />
+                        {a.name}
+                      </label>
+                      {on && (
+                        <div className="flex flex-col gap-1 pl-6">
+                          <label htmlFor={`wz-alt-${a.slug}`} className="text-xs text-muted-foreground">
+                            {t("Ne zaman sorulsun?")}
+                          </label>
+                          <Input
+                            id={`wz-alt-${a.slug}`}
+                            value={field.value[index].when}
+                            maxLength={300}
+                            placeholder={t("ör. İzin, yan haklar ve çalışma saatleri politikası soruları")}
+                            onChange={(e) =>
+                              field.onChange(
+                                field.value.map((d, j) => (j === index ? { ...d, when: e.target.value } : d))
+                              )
+                            }
+                          />
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      />
+    </CapabilitySection>
   )
 }
 
@@ -1202,6 +1293,14 @@ function StepTry({
                   )
                 : t("Asistan yayınlanana kadar bu ad API'de çalışmaz.")}
             </p>
+            {assistant.test_version != null && assistant.test_version !== assistant.published_version && (
+              <p className="text-[13px] text-muted-foreground">
+                {t("Test ortamındaki sürümü (v{{version}}) denemek için: {{model}}@test", {
+                  version: assistant.test_version,
+                  model: assistant.model_name,
+                })}
+              </p>
+            )}
             <CodeBlock
               label={t("Terminal")}
               code={`# Anahtarı bir kez değişkene ata ("$" işaretsiz, tırnak içinde)
@@ -1326,6 +1425,9 @@ function Summary({
             ))}
             {values.mcp.length > 0 && values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
             {values.code_exec && <StatusBadge tone="neutral">{t("Kod çalıştırma")}</StatusBadge>}
+            {values.delegates.length > 0 && (
+              <StatusBadge tone="neutral">{t("{{count}} alt asistan", { count: values.delegates.length })}</StatusBadge>
+            )}
             {!values.tools.length && !values.skills.length && !values.mcp.length && !values.code_exec && (
               <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>
             )}

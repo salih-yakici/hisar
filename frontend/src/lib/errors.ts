@@ -68,6 +68,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // çalıştırma API'si (ADR-046) — dış uygulamalar içindir; portalda görünürse anlamlı olsun
   run_not_found: k("Çalıştırma bulunamadı. Kimliği ve onu başlatan API anahtarını kontrol et."),
   run_not_waiting: k("Çalıştırma bu işlem için onay beklemiyor; durumu yeniden sorgula."),
+  delegate_invalid: k("Alt asistan kurumunda yayınlanmış başka bir asistan olmalı."),
+  delegate_cycle: k("Seçtiğin asistan zaten bu asistana soruyor; iki yönlü bağ kurulamaz."),
+  environment_empty: k("Bu ortamda sürüm yok; önce teste yayınla."),
   eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),

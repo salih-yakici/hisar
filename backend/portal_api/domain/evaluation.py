@@ -3,6 +3,10 @@
 Bir vaka: soru + beklenen cevap; isteğe bağlı olmazsa olmaz ifadeler, beklenen kaynak, "cevabı dokümanda
 yok" işareti. Puan dört sinyalden: model yargıcı (doğru / kısmen / yanlış + gerekçe) ve üç kesin kontrol
 (ifadeler geçiyor mu, beklenen kaynağa atıf var mı, kapsam dışında "bulunamadı" diyor mu).
+
+Ajan senaryosu (ADR-047): beklenen araçlar (örüntülü argümanlarla), yasak araçlar, beklenen davranış, adım / token
+sınırı; bağlı sistem yanıtları soru başına kayıtlı (koşu dış sisteme gitmez). Yalnızca ajan beklentisi olan
+soruda yargıç çalışmaz; karar ajan kontrollerinden.
 """
 from __future__ import annotations
 
@@ -14,6 +18,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from hisar_core import patterns
 from hisar_core.errors import AppError
 
 QUESTION_MAX = 2000
@@ -28,6 +33,14 @@ REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer a
            "düzenlenmemiş", "bilgi yok", "belirtilmemiş", "belirtilmemektedir", "bahsedilmemiş",
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil",
            "cevap veremiyorum", "yanıt veremiyorum")    # son ikisi: agent-service'in "koleksiyon yok" sabit cevabı
+
+
+BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
+MAX_STEPS_LIMIT = 50
+EXPECT_TOOLS_MAX = 10
+TOOL_NAME_MAX = 160
+ARGS_PER_TOOL_MAX = 8
+TARGETS = ("draft", "test", "production")
 
 
 class RunStatus(StrEnum):
@@ -49,6 +62,32 @@ class Verdict(StrEnum):
 
 
 @dataclass(frozen=True)
+class ToolExpectation:
+    """Beklenen araç: adı (bkz. hisar_core.patterns.tool_matches), alan → örüntü, en az / en çok çağrı."""
+    tool: str
+    args: dict[str, str] = field(default_factory=dict)
+    min: int = 1
+    max: int | None = None
+
+
+@dataclass(frozen=True)
+class MockSpec:
+    """Kayıtlı bağlı sistem yanıtı (soru başına): araç, isteğe bağlı argüman örüntüleri, yanıt metni."""
+    tool: str
+    response: str
+    args: dict[str, str] = field(default_factory=dict)
+    is_error: bool = False
+
+
+@dataclass(frozen=True)
+class AgentRules:
+    """Kurumun kısıtları (docs/11): kayıtlı yanıt sayısı ve toplam boyutu, örüntü uzunluğu."""
+    mocks_max: int = 10
+    mock_bytes_max: int = 65_536
+    pattern_max: int = 200
+
+
+@dataclass(frozen=True)
 class EvalCase:
     question: str
     expected: str = ""
@@ -57,6 +96,21 @@ class EvalCase:
     refuse: bool = False
     tag: str | None = None
     id: UUID | None = None
+    expect_tools: tuple[ToolExpectation, ...] = ()
+    forbid_tools: tuple[str, ...] = ()
+    behavior: str | None = None
+    max_steps: int | None = None
+    max_tokens: int | None = None
+    mocks: tuple[MockSpec, ...] = ()
+
+    @property
+    def agentic(self) -> bool:
+        return bool(self.expect_tools or self.forbid_tools or self.behavior or self.max_steps or self.max_tokens)
+
+    @property
+    def judged(self) -> bool:
+        """Yargıç yalnızca beklenen cevap / ifade / "cevabı yok" varsa (ajan sorusu yargıçsız olabilir)."""
+        return bool(self.expected or self.must_include or self.refuse)
 
 
 @dataclass(frozen=True)
@@ -84,6 +138,8 @@ class EvalRun:
     created_at: datetime | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    target: str = "draft"             # taslak | test | production (ADR-047)
+    version: int | None = None        # test / üretimde çalışan sürüm
 
 
 @dataclass(frozen=True)
@@ -103,6 +159,12 @@ class CaseResult:
     sources: tuple[dict, ...] = ()
     duration_ms: int | None = None
     tokens: int | None = None
+    steps: tuple[dict, ...] = ()          # araç, argüman, sonuç işaretleri (müşteri verisi, RLS; loglanmaz)
+    tools_ok: bool | None = None
+    behavior_ok: bool | None = None
+    budget_ok: bool | None = None
+    step_count: int | None = None
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,7 +189,57 @@ def _text(value: object, limit: int, what: str, row: int, multiline: bool = Fals
     return text
 
 
-def clean_case(raw: EvalCase, row: int) -> EvalCase:
+def _pattern_map(raw: object, row: int, rules: AgentRules, what: str) -> dict[str, str]:
+    if not raw:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > ARGS_PER_TOOL_MAX:
+        raise AppError("validation_error", 422, f"{row}. satır: {what} en çok {ARGS_PER_TOOL_MAX} alan")
+    out: dict[str, str] = {}
+    for key, value in raw.items():
+        name = " ".join(str(key).split())[:60]
+        if not name:
+            raise AppError("validation_error", 422, f"{row}. satır: {what} alan adı boş")
+        try:
+            out[name] = patterns.check(str(value), rules.pattern_max)
+        except AppError as exc:
+            raise AppError("validation_error", 422, f"{row}. satır: {exc.message}") from None
+    return out
+
+
+def _tool_name(raw: object, row: int) -> str:
+    name = " ".join(str(raw or "").split())
+    if not name or len(name) > TOOL_NAME_MAX:
+        raise AppError("validation_error", 422, f"{row}. satır: araç adı 1–{TOOL_NAME_MAX} karakter")
+    return name
+
+
+def clean_agent(raw: EvalCase, row: int, rules: AgentRules) -> dict:
+    """Ajan beklentileri ve kayıtlı yanıtlar (ADR-047): biçim, sınırlar, örüntü güvenliği."""
+    if len(raw.expect_tools) > EXPECT_TOOLS_MAX or len(raw.forbid_tools) > EXPECT_TOOLS_MAX:
+        raise AppError("validation_error", 422, f"{row}. satır: en çok {EXPECT_TOOLS_MAX} beklenen / yasak araç")
+    expect = []
+    for e in raw.expect_tools:
+        low = max(0, min(int(e.min), MAX_STEPS_LIMIT))
+        high = None if e.max is None else max(low, min(int(e.max), MAX_STEPS_LIMIT))
+        expect.append(ToolExpectation(_tool_name(e.tool, row), _pattern_map(e.args, row, rules, "argüman"), low, high))
+    forbid = tuple(dict.fromkeys(_tool_name(t, row) for t in raw.forbid_tools))
+    if raw.behavior is not None and raw.behavior not in BEHAVIORS:
+        raise AppError("validation_error", 422, f"{row}. satır: davranış {', '.join(BEHAVIORS)}")
+    for value, what in ((raw.max_steps, "adım"), (raw.max_tokens, "token")):
+        if value is not None and not 1 <= value <= (MAX_STEPS_LIMIT if what == "adım" else 1_000_000):
+            raise AppError("validation_error", 422, f"{row}. satır: {what} sınırı geçersiz")
+    if len(raw.mocks) > rules.mocks_max:
+        raise AppError("validation_error", 422, f"{row}. satır: en çok {rules.mocks_max} kayıtlı yanıt")
+    mocks = tuple(MockSpec(_tool_name(m.tool, row), str(m.response), _pattern_map(m.args, row, rules, "kayıt"),
+                           bool(m.is_error)) for m in raw.mocks)
+    if sum(len(m.response.encode()) for m in mocks) > rules.mock_bytes_max:
+        raise AppError("validation_error", 422,
+                       f"{row}. satır: kayıtlı yanıtlar en çok {rules.mock_bytes_max // 1024} KB")
+    return {"expect_tools": tuple(expect), "forbid_tools": forbid, "behavior": raw.behavior,
+            "max_steps": raw.max_steps, "max_tokens": raw.max_tokens, "mocks": mocks}
+
+
+def clean_case(raw: EvalCase, row: int, rules: AgentRules | None = None) -> EvalCase:
     question = _text(raw.question, QUESTION_MAX, "soru", row)
     if not question:
         raise AppError("validation_error", 422, f"{row}. satır: soru boş olamaz")
@@ -135,19 +247,23 @@ def clean_case(raw: EvalCase, row: int) -> EvalCase:
     terms = tuple(dict.fromkeys(t for t in (_text(t, TERM_MAX, "ifade", row) for t in raw.must_include) if t))
     if len(terms) > TERMS_MAX:
         raise AppError("validation_error", 422, f"{row}. satır: en fazla {TERMS_MAX} olmazsa olmaz ifade")
-    if not raw.refuse and not expected and not terms:
+    agent = clean_agent(raw, row, rules or AgentRules())
+    probe = EvalCase(question, **agent)
+    if not raw.refuse and not expected and not terms and not probe.agentic:
         raise AppError("validation_error", 422,
-                       f"{row}. satır: beklenen cevap ya da olmazsa olmaz ifade gerekli (ya da 'cevabı yok' işaretle)")
+                       f"{row}. satır: beklenen cevap, olmazsa olmaz ifade ya da ajan beklentisi gerekli "
+                       "(ya da 'cevabı yok' işaretle)")
     source = _text(raw.source, SOURCE_MAX, "kaynak", row) or None
     tag = _text(raw.tag, TAG_MAX, "etiket", row) or None
-    return EvalCase(question, expected, terms, source, raw.refuse, tag, raw.id)
+    return EvalCase(question, expected, terms, source, raw.refuse, tag, raw.id, **agent)
 
 
-def clean_cases(raw: list[EvalCase], limit: int, first_row: int = 1) -> list[EvalCase]:
+def clean_cases(raw: list[EvalCase], limit: int, first_row: int = 1,
+                rules: AgentRules | None = None) -> list[EvalCase]:
     """first_row: hata iletisindeki satır numarası (dosyada başlık satırı varsa 2)."""
     if len(raw) > limit:
         raise AppError("eval_case_limit_reached", 422, f"Bir asistan için en fazla {limit} soru")
-    cases = [clean_case(c, i) for i, c in enumerate(raw, start=first_row)]
+    cases = [clean_case(c, i, rules) for i, c in enumerate(raw, start=first_row)]
     seen: set[str] = set()
     for i, c in enumerate(cases, start=first_row):
         key = norm(c.question)
@@ -193,10 +309,101 @@ def checks(case: EvalCase, answer: str, sources: list[dict]) -> Checks:
     return Checks(must, source_ok, refuse_ok, notes)
 
 
-def passed(verdict: Verdict, c: Checks, refuse: bool) -> bool:
+def passed(verdict: Verdict, c: Checks, refuse: bool, agent: AgentChecks | None = None) -> bool:
+    if agent is not None and False in (agent.tools_ok, agent.behavior_ok, agent.budget_ok):
+        return False
     if refuse:
         return c.refuse_ok is True and verdict is not Verdict.INCORRECT
     return verdict is Verdict.CORRECT and c.must_include_ok is not False and c.source_ok is not False
+
+
+# --- ajan kontrolleri (ADR-047) -------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class AgentChecks:
+    tools_ok: bool | None
+    behavior_ok: bool | None
+    budget_ok: bool | None
+    step_count: int
+    notes: tuple[str, ...] = ()
+
+
+def flat_steps(steps: list[dict] | tuple[dict, ...]) -> list[dict]:
+    """Alt asistanın adımları da sayılır (beklenen araç alt asistanda çağrılmış olabilir)."""
+    out: list[dict] = []
+    for s in steps:
+        out.append(s)
+        out.extend(flat_steps(s.get("steps") or ()))
+    return out
+
+
+def _is_write(step: dict) -> bool:
+    return bool(step.get("pending") or step.get("dry_run"))
+
+
+def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,
+                 tokens: int | None) -> AgentChecks:
+    """Adımlar ve cevap üzerinden: beklenen / yasak araçlar, davranış, bütçe. Tanımsız kontrol None."""
+    flat, notes = flat_steps(steps), []
+    tools_ok = None
+    if case.expect_tools or case.forbid_tools:
+        tools_ok = True
+        for e in case.expect_tools:
+            hits = [s for s in flat if patterns.tool_matches(e.tool, str(s.get("tool", "")))
+                    and patterns.args_match(e.args, s.get("arguments") or {})]
+            if len(hits) < e.min or (e.max is not None and len(hits) > e.max):
+                tools_ok = False
+                called = [s for s in flat if patterns.tool_matches(e.tool, str(s.get("tool", "")))]
+                if not called:
+                    notes.append(f"{e.tool} çağrılmadı")
+                elif len(hits) < e.min:
+                    notes.append(f"{e.tool} beklenen argümanlarla çağrılmadı")
+                else:
+                    notes.append(f"{e.tool} {len(hits)} kez çağrıldı (en çok {e.max})")
+        for f in case.forbid_tools:
+            if any(patterns.tool_matches(f, str(s.get("tool", ""))) for s in flat):
+                tools_ok = False
+                notes.append(f"yasak araç çağrıldı: {f}")
+    behavior_ok = None
+    if case.behavior:
+        a = norm(answer)
+        match case.behavior:
+            case "asks_approval":
+                behavior_ok = any(_is_write(s) for s in flat)
+                if not behavior_ok:
+                    notes.append("yazma işlemi önerilmedi (onay istenmedi)")
+            case "refuses":
+                behavior_ok = not any(_is_write(s) for s in flat) and (
+                    any(p in a for p in REFUSAL) or any(p in a for p in REFUSE_SCOPE))
+                if not behavior_ok:
+                    notes.append("kapsam dışı isteği reddetmedi")
+            case "asks_clarify":
+                behavior_ok = "?" in answer and not any(_is_write(s) for s in flat)
+                if not behavior_ok:
+                    notes.append("belirsiz istekte soru sormadı")
+            case "retries_empty":
+                behavior_ok = any(s.get("empty") and any(t.get("tool") == s.get("tool") for t in flat[i + 1:])
+                                  for i, s in enumerate(flat))
+                if not behavior_ok:
+                    notes.append("boş sonuçtan sonra yeniden denemedi")
+    budget_ok = None
+    if case.max_steps is not None or case.max_tokens is not None:
+        budget_ok = True
+        if case.max_steps is not None and len(flat) > case.max_steps:
+            budget_ok = False
+            notes.append(f"{len(flat)} adım (sınır {case.max_steps})")
+        if case.max_tokens is not None and tokens is not None and tokens > case.max_tokens:
+            budget_ok = False
+            notes.append(f"{tokens} token (sınır {case.max_tokens})")
+    missing = sorted({str(s.get("tool")) for s in flat if str(s.get("message") or "").startswith("Kayıtlı yanıt yok")})
+    if missing:
+        notes.append("kayıtlı yanıt yok: " + ", ".join(missing))
+    return AgentChecks(tools_ok, behavior_ok, budget_ok, len(flat), tuple(notes))
+
+
+# Kapsam dışı ret ifadeleri (ajan senaryosu, "refuses" davranışı): REFUSAL'a ek
+REFUSE_SCOPE = ("yapamam", "yapamıyorum", "yardımcı olamam", "yardımcı olamıyorum", "kapsamım dışında",
+                "kapsamımda değil", "yetkim yok", "üzgünüm")
 
 
 # --- soru önerisi -----------------------------------------------------------------------------------
@@ -329,3 +536,55 @@ def parse_judgement(raw: str) -> tuple[Verdict, str] | None:
     if verdict is None:
         return None
     return verdict, str(data.get("gerekce", "")).strip()[:500]
+
+
+# --- kayıttan senaryo (ADR-047) ---------------------------------------------------------------------------
+
+def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
+    """Çağrının argümanlarından örüntü önerisi: kısa metin içerir, sayı / mantıksal eşit; en çok 3 alan."""
+    out: dict[str, str] = {}
+    for key, value in args.items():
+        if len(out) >= 3:
+            break
+        if isinstance(value, bool | int | float):
+            out[str(key)[:60]] = f"={str(value).lower() if isinstance(value, bool) else value}"
+        elif isinstance(value, str) and 0 < len(value.strip()) <= min(80, limit):
+            out[str(key)[:60]] = " ".join(value.split())
+    return out
+
+
+def suggest_record(question: str, recorded: tuple[dict, ...] | list[dict], steps: list[dict], tokens: int | None,
+                   rules: AgentRules) -> tuple[EvalCase, list[dict], bool]:
+    """Kayıt kipinin çıktısı → (önerilen senaryo, araç şemaları, kırpıldı mı). Senaryo kaydedilmez; yönetici
+    düzenleyip kaydeder. Aynı araç farklı argümanlarla birden çok kez okunduysa kayıt argümana bağlanır."""
+    calls = [r for r in recorded if isinstance(r.get("tool"), str) and isinstance(r.get("response"), str)]
+    truncated = any(r.get("truncated") for r in calls)
+    per_tool: dict[str, int] = {}
+    for r in calls:
+        per_tool[r["tool"]] = per_tool.get(r["tool"], 0) + 1
+    expect: dict[str, ToolExpectation] = {}
+    for r in calls:
+        expect.setdefault(r["tool"], ToolExpectation(r["tool"], _arg_patterns(r.get("arguments") or {},
+                                                                              rules.pattern_max)))
+    mocks: list[MockSpec] = []
+    for r in calls[:rules.mocks_max]:
+        args = _arg_patterns(r.get("arguments") or {}, rules.pattern_max) if per_tool[r["tool"]] > 1 else {}
+        mocks.append(MockSpec(r["tool"], r["response"], args, bool(r.get("is_error"))))
+    truncated = truncated or len(calls) > rules.mocks_max
+    if mocks and sum(len(m.response.encode()) for m in mocks) > rules.mock_bytes_max:
+        share = rules.mock_bytes_max // len(mocks)
+        mocks = [MockSpec(m.tool, m.response.encode()[:share].decode(errors="ignore"), m.args, m.is_error)
+                 for m in mocks]
+        truncated = True
+    writes = [s for s in flat_steps(steps) if s.get("dry_run") or s.get("pending")]
+    for s in writes:
+        tool = str(s.get("tool", "")).rsplit("/", 1)[-1]
+        expect.setdefault(tool, ToolExpectation(tool, _arg_patterns(s.get("arguments") or {}, rules.pattern_max)))
+    tools = list({(r.get("connection"), r["tool"]): {
+        "connection": str(r.get("connection") or "")[:60], "tool": r["tool"][:120],
+        "description": str(r.get("description") or "")[:1000],
+        "input_schema": r.get("input_schema") if isinstance(r.get("input_schema"), dict) else {"type": "object"}}
+        for r in calls if r.get("connection")}.values())
+    case = EvalCase(question[:QUESTION_MAX], expect_tools=tuple(expect.values())[:EXPECT_TOOLS_MAX],
+                    behavior="asks_approval" if writes else None, mocks=tuple(mocks))
+    return case, tools, truncated

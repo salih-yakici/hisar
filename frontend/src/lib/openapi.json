@@ -844,6 +844,17 @@
             ],
             "title": "Template Slug"
           },
+          "test_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Version"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -992,6 +1003,11 @@
             "title": "Skills",
             "type": "array"
           },
+          "test": {
+            "default": false,
+            "title": "Test",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1039,6 +1055,11 @@
               }
             ],
             "title": "Published By"
+          },
+          "test": {
+            "default": false,
+            "title": "Test",
+            "type": "boolean"
           },
           "version": {
             "title": "Version",
@@ -1506,6 +1527,13 @@
             "title": "Pending",
             "type": "boolean"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ChatStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "tool": {
             "title": "Tool",
             "type": "string"
@@ -1930,6 +1958,14 @@
             "title": "Code Exec",
             "type": "boolean"
           },
+          "delegates": {
+            "items": {
+              "$ref": "#/components/schemas/DelegateIO"
+            },
+            "maxItems": 5,
+            "title": "Delegates",
+            "type": "array"
+          },
           "max_tool_calls": {
             "default": 8,
             "maximum": 8.0,
@@ -2008,6 +2044,29 @@
           "tools"
         ],
         "title": "DefinitionIO",
+        "type": "object"
+      },
+      "DelegateIO": {
+        "description": "Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler.",
+        "properties": {
+          "assistant": {
+            "maxLength": 50,
+            "minLength": 3,
+            "title": "Assistant",
+            "type": "string"
+          },
+          "when": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assistant",
+          "when"
+        ],
+        "title": "DelegateIO",
         "type": "object"
       },
       "DocumentContentOut": {
@@ -2302,6 +2361,22 @@
             "title": "Assistant",
             "type": "string"
           },
+          "environment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "test",
+                  "production"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam",
+            "title": "Environment"
+          },
           "ttl_s": {
             "anyOf": [
               {
@@ -2430,6 +2505,15 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "environment": {
+            "default": "production",
+            "enum": [
+              "test",
+              "production"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
           "write_enabled": {
             "default": false,
             "title": "Write Enabled",
@@ -2454,6 +2538,11 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "environment": {
+            "default": "production",
+            "title": "Environment",
+            "type": "string"
           },
           "max_ttl_s": {
             "title": "Max Ttl S",
@@ -2624,11 +2713,44 @@
       },
       "EvalCaseIO": {
         "properties": {
+          "behavior": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asks_approval",
+                  "refuses",
+                  "asks_clarify",
+                  "retries_empty"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behavior"
+          },
+          "expect_tools": {
+            "items": {
+              "$ref": "#/components/schemas/EvalToolIO"
+            },
+            "maxItems": 10,
+            "title": "Expect Tools",
+            "type": "array"
+          },
           "expected": {
             "default": "",
             "maxLength": 4000,
             "title": "Expected",
             "type": "string"
+          },
+          "forbid_tools": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Forbid Tools",
+            "type": "array"
           },
           "id": {
             "anyOf": [
@@ -2641,6 +2763,40 @@
               }
             ],
             "title": "Id"
+          },
+          "max_steps": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Steps"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "mocks": {
+            "items": {
+              "$ref": "#/components/schemas/EvalMockIO"
+            },
+            "maxItems": 50,
+            "title": "Mocks",
+            "type": "array"
           },
           "must_include": {
             "items": {
@@ -2708,11 +2864,137 @@
         "title": "EvalCasesIn",
         "type": "object"
       },
+      "EvalMockIO": {
+        "description": "Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni.",
+        "properties": {
+          "args": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Args",
+            "type": "object"
+          },
+          "is_error": {
+            "default": false,
+            "title": "Is Error",
+            "type": "boolean"
+          },
+          "response": {
+            "maxLength": 100000,
+            "title": "Response",
+            "type": "string"
+          },
+          "tool": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "response"
+        ],
+        "title": "EvalMockIO",
+        "type": "object"
+      },
+      "EvalMockToolOut": {
+        "properties": {
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "tool",
+          "recorded_at"
+        ],
+        "title": "EvalMockToolOut",
+        "type": "object"
+      },
+      "EvalRecordIn": {
+        "description": "Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştır, bağlı sistem okumalarını senaryoya öner.",
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "EvalRecordIn",
+        "type": "object"
+      },
+      "EvalRecordOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "case": {
+            "$ref": "#/components/schemas/EvalCaseIO"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ChatStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case",
+          "answer",
+          "steps"
+        ],
+        "title": "EvalRecordOut",
+        "type": "object"
+      },
       "EvalResultOut": {
         "properties": {
           "answer": {
             "title": "Answer",
             "type": "string"
+          },
+          "behavior_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behavior Ok"
+          },
+          "budget_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Ok"
           },
           "case_id": {
             "anyOf": [
@@ -2751,6 +3033,13 @@
               }
             ],
             "title": "Must Include Ok"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "passed": {
             "title": "Passed",
@@ -2800,6 +3089,46 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "step_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Count"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ChatStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens"
+          },
+          "tools_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools Ok"
           },
           "verdict": {
             "title": "Verdict",
@@ -2856,6 +3185,16 @@
                 "type": "null"
               }
             ]
+          },
+          "target": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "test",
+              "production"
+            ],
+            "title": "Target",
+            "type": "string"
           }
         },
         "title": "EvalRunIn",
@@ -2932,9 +3271,25 @@
             "title": "Status",
             "type": "string"
           },
+          "target": {
+            "default": "draft",
+            "title": "Target",
+            "type": "string"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -3056,6 +3411,49 @@
           }
         },
         "title": "EvalSuggestIn",
+        "type": "object"
+      },
+      "EvalToolIO": {
+        "description": "Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`).",
+        "properties": {
+          "args": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Args",
+            "type": "object"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Min",
+            "type": "integer"
+          },
+          "tool": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "EvalToolIO",
         "type": "object"
       },
       "EvaluationOut": {
@@ -4589,6 +4987,15 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Note",
+            "type": "string"
+          },
+          "target": {
+            "default": "all",
+            "enum": [
+              "all",
+              "test"
+            ],
+            "title": "Target",
             "type": "string"
           }
         },
@@ -7501,6 +7908,102 @@
         "summary": "Import Cases"
       }
     },
+    "/assistants/{assistant_id}/eval/mock-tools": {
+      "get": {
+        "description": "Değerlendirmede kullanılan kayıtlı araç şemaları (bağlı sisteme gidilmeden araç listesi).",
+        "operationId": "mock_tools_assistants__assistant_id__eval_mock_tools_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvalMockToolOut"
+                  },
+                  "title": "Response Mock Tools Assistants  Assistant Id  Eval Mock Tools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mock Tools"
+      }
+    },
+    "/assistants/{assistant_id}/eval/record": {
+      "post": {
+        "description": "Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştırır — bağlı sistem OKUMALARI canlı, yazma kuru —\nve okunan yanıtlarla senaryo önerir. Senaryo KAYDEDİLMEZ (düzenleyiciye eklenir); araç şemaları kaydedilir.",
+        "operationId": "record_assistants__assistant_id__eval_record_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalRecordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRecordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record"
+      }
+    },
     "/assistants/{assistant_id}/eval/runs": {
       "get": {
         "operationId": "runs_assistants__assistant_id__eval_runs_get",
@@ -7823,9 +8326,91 @@
         "summary": "Insights"
       }
     },
+    "/assistants/{assistant_id}/promote": {
+      "post": {
+        "description": "Test sürümünü üretime al (yeni sürüm açılmaz).",
+        "operationId": "promote_assistants__assistant_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote"
+      }
+    },
+    "/assistants/{assistant_id}/promote-check": {
+      "get": {
+        "description": "\"Üretime al\" penceresi (ADR-047): test sürümü ve kurumun kuralları (test sürümüyle).",
+        "operationId": "promote_check_assistants__assistant_id__promote_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote Check"
+      }
+    },
     "/assistants/{assistant_id}/publish": {
       "post": {
-        "description": "Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır.",
+        "description": "Taslağı yeni sürüm olarak yayınla: `all` → Sohbet, API ve gömülü pencere bu sürümü çalıştırır; `test` →\nyalnızca test ortamı (`assistant:<ad>@test`, testteki gömme).",
         "operationId": "publish_assistants__assistant_id__publish_post",
         "parameters": [
           {

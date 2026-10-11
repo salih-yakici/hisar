@@ -21,5 +21,7 @@
   "Dosya yazdı: {{path}}": "Wrote file: {{path}}",
   "Dosya okudu: {{path}}": "Read file: {{path}}",
   "Çalışma alanındaki dosyalara baktı": "Looked at the workspace files",
-  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir.": "The text of your file is kept with this chat; the file itself is kept for 24 hours for this agent's code execution, then deleted."
+  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir.": "The text of your file is kept with this chat; the file itself is kept for 24 hours for this agent's code execution, then deleted.",
+  "Asistana sordu: {{name}} — “{{question}}”": "Asked the agent: {{name}} — “{{question}}”",
+  "Asistana sordu: {{name}}": "Asked the agent: {{name}}"
 }

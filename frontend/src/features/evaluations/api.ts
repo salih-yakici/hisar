@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
-import type { EvalCandidate, EvalCase, EvalDraft, EvalRun, EvalRunDetail } from "./types"
+import type { EvalCandidate, EvalCase, EvalDraft, EvalRecord, EvalRun, EvalRunDetail, EvalTarget } from "./types"
 
 /** Çalışan koşu varken liste ve ayrıntı kendini yeniler (arka plan işi, ADR-024). */
 export const ACTIVE_POLL_MS = 3000
@@ -49,8 +49,19 @@ export const importCases = ({ assistantId, file }: { assistantId: string; file: 
 export const suggestCases = ({ assistantId, existing }: { assistantId: string; existing: string[] }) =>
   api.post<EvalCase[]>(`${base(assistantId)}/suggestions`, { existing })
 
-export const startRun = ({ assistantId, draft }: { assistantId: string; draft: EvalDraft | null }) =>
-  api.post<EvalRun>(`${base(assistantId)}/runs`, draft ? { draft } : {})
+export const startRun = ({
+  assistantId,
+  draft,
+  target = "draft",
+}: {
+  assistantId: string
+  draft: EvalDraft | null
+  target?: EvalTarget
+}) => api.post<EvalRun>(`${base(assistantId)}/runs`, target !== "draft" ? { target } : draft ? { draft } : {})
+
+/** Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır (okumalar canlı, yazma kuru); senaryo önerir, KAYDETMEZ. */
+export const recordCase = ({ assistantId, question }: { assistantId: string; question: string }) =>
+  api.post<EvalRecord>(`${base(assistantId)}/record`, { question })
 
 export const cancelRun = ({ assistantId, runId }: { assistantId: string; runId: string }) =>
   api.post<EvalRun>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}/cancel`)

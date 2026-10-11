@@ -1,0 +1,65 @@
+"""Değerlendirmede bağlı sistem yanıtları (ADR-047): kayıtlı araç şemaları ve yanıtlar — saf.
+
+Değerlendirme koşusu (`hisar_channel=eval`) bağlı sisteme hiç gitmez: araç listesi kayıtlı şemalardan (yoksa canlı
+liste — yalnızca şema, kurum verisi değil), çağrı kayıtlı yanıttan. Eşleşen kayıt yoksa modele açık "kayıtlı yanıt
+yok" hatası döner; canlıya düşmez. Kayıt kipinde (`hisar_record`) okuma araçları canlı çalışır ve çıktıları yanıtta
+döner (yalnızca portal sohbet anahtarı; owner/admin senaryoya ekler).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from hisar_core import patterns
+
+MISSING = "Kayıtlı yanıt yok"
+RECORD_OUTPUT_MAX = 20_000       # kayıt kipinde araç çıktısının yanıta konan kısmı (karakter)
+
+
+@dataclass(frozen=True)
+class Mock:
+    tool: str                          # araç adı ya da `<bağlantı adı>/<araç>`
+    response: str
+    args: dict[str, str] | None = None
+    is_error: bool = False
+
+
+@dataclass(frozen=True)
+class ToolSnapshot:
+    connection: str                    # bağlantı kısa adı
+    tool: str
+    description: str
+    input_schema: dict
+
+
+@dataclass(frozen=True)
+class Recorded:
+    mocks: tuple[Mock, ...]
+    tools: tuple[ToolSnapshot, ...]
+
+    def answer(self, connection_name: str, tool: str, args: dict) -> tuple[str, bool]:
+        """İlk eşleşen kayıt: argüman örüntülü kayıt örüntüsüz olandan önce denenir. (metin, hata mı)."""
+        step = f"mcp:{connection_name}/{tool}"
+        candidates = [m for m in self.mocks if patterns.tool_matches(m.tool, step)]
+        for m in sorted(candidates, key=lambda m: not m.args):
+            if patterns.args_match(m.args, args):
+                return m.response, m.is_error
+        return f"{MISSING}: bu değerlendirmede {tool} için eşleşen kayıtlı yanıt bulunmadı.", True
+
+
+def parse(raw: object) -> Recorded | None:
+    """`metadata.hisar_eval` → Recorded. portal-api doğrulayıp gönderir; burada yalnızca biçim (bozuk öğe atlanır)."""
+    if not isinstance(raw, dict):
+        return None
+    mocks = []
+    for m in raw.get("mocks") or ():
+        if not isinstance(m, dict) or not isinstance(m.get("tool"), str):
+            continue
+        args = m.get("args") if isinstance(m.get("args"), dict) else None
+        mocks.append(Mock(m["tool"][:200], str(m.get("response", ""))[:100_000],
+                          {str(k): str(v) for k, v in args.items()} if args else None, bool(m.get("is_error"))))
+    tools = []
+    for t in raw.get("tools") or ():
+        if isinstance(t, dict) and isinstance(t.get("connection"), str) and isinstance(t.get("tool"), str):
+            schema = t.get("input_schema") if isinstance(t.get("input_schema"), dict) else {"type": "object"}
+            tools.append(ToolSnapshot(t["connection"], t["tool"], str(t.get("description") or "")[:1000], schema))
+    return Recorded(tuple(mocks), tuple(tools))

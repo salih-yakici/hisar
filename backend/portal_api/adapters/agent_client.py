@@ -57,6 +57,7 @@ class AgentServiceClient:
             pending_action=_pending(meta),
             action=_action(meta),
             files=_files(meta),
+            recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
         )
 
 
@@ -207,7 +208,8 @@ def _step(d: dict, tool: str) -> ChatStep:
                     " ".join(d["message"].split())[:300] if isinstance(d.get("message"), str) else None,
                     d["count"] if isinstance(d.get("count"), int) and not isinstance(d.get("count"), bool) else None,
                     d.get("empty") is True, d.get("dry_run") is True,
-                    d["output"][:4000] if isinstance(d.get("output"), str) else None)
+                    d["output"][:4000] if isinstance(d.get("output"), str) else None,
+                    tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)))
 
 
 def _files(meta: dict) -> tuple[ChatFile, ...]:

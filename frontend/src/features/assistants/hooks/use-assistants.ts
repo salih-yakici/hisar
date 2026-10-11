@@ -14,6 +14,8 @@ import {
   embedQueryOptions,
   mcpConnectionsQueryOptions,
   playgroundChat,
+  promoteAssistant,
+  promoteCheckQueryOptions,
   publishAssistant,
   publishCheckQueryOptions,
   resetAssistantAvatar,
@@ -77,4 +79,6 @@ export const useVersions = (id: string, enabled = true) => useQuery({ ...version
 export const useVersion = (id: string, version: number | null) =>
   useQuery({ ...versionQueryOptions(id, version ?? 0), enabled: version !== null })
 export const usePublishAssistant = () => useInvalidatingMutation(publishAssistant)
+export const usePromoteCheck = (id: string, enabled = true) => useQuery({ ...promoteCheckQueryOptions(id), enabled })
+export const usePromoteAssistant = () => useInvalidatingMutation(promoteAssistant)
 export const useRestoreVersion = () => useInvalidatingMutation(restoreVersion)

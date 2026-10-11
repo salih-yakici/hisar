@@ -31,8 +31,10 @@ class ChatService:
         cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_OUTPUT_TOKENS)
         body = apply_output_cap(body, cap)
         model = str(body.get("model", ""))
-        if caller.is_embed and model != f"assistant:{caller.embed_assistant}":
-            # Gömme anahtarı (ADR-020) yalnızca kendi asistanını çağırır: düz model ya da başka asistan yok
+        if caller.is_embed and model not in (f"assistant:{caller.embed_assistant}",
+                                             f"assistant:{caller.embed_assistant}@test"):
+            # Gömme anahtarı (ADR-020) yalnızca kendi asistanını çağırır (üretim ya da test ortamı, ADR-047): düz
+            # model, başka asistan ya da sabit sürüm yok
             raise AppError("model_not_allowed", 403, "Bu anahtar yalnızca gömülü asistanı çağırabilir")
         for prefix, handler in self._prefixed.items():
             if model.startswith(prefix):

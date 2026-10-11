@@ -8,6 +8,7 @@ import {
   casesQueryOptions,
   evalKeys,
   importCases,
+  recordCase,
   runQueryOptions,
   runsQueryOptions,
   saveCases,
@@ -30,6 +31,9 @@ export function useSaveEvalCases(assistantId: string) {
 
 /** Dosyayı okur, KAYDETMEZ: satırlar düzenleyiciye eklenir. */
 export const useImportEvalCases = () => useMutation({ mutationFn: importCases })
+
+/** Kayıttan senaryo (ADR-047): öneri düzenleyiciye eklenir, KAYDETMEZ (araç şemaları sunucuda saklanır). */
+export const useRecordEvalCase = () => useMutation({ mutationFn: recordCase })
 
 /** Dokümanlardan aday soru üretir, KAYDETMEZ: seçilenler düzenleyiciye eklenir. */
 export const useSuggestEvalCases = () => useMutation({ mutationFn: suggestCases })

@@ -281,6 +281,15 @@ farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay
 ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği şartı anlatılır), oturum örneklerinde
 `user`. Pencerede onay kartı (araç, alanlar, Onayla / Vazgeç) ve üretilen dosya bağlantıları.
 
+**Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Değerlendirme › Soru seti'nde her sorunun altında
+açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
+yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir). Sonuç
+ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN).
+③ Yetenekler'de "Diğer asistanlar" (yayınlanmış asistanlar, seçilince "Ne zaman sorulsun?"). Yaşam döngüsü
+şeridinde "Teste yayınla", test sürümü üretimden farklıysa "Testte: vN" rozeti ve "Üretime al" (kurallar ve
+üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet
+adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları.
+
 **Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
 ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.datastructures import UploadFile
 
-from hisar_core.assistants import Definition, Template
+from hisar_core.assistants import Definition, Delegate, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.skills import from_snapshot
@@ -22,6 +22,7 @@ from portal_api.api.schemas import (
     AvatarPresetIn,
     ChatOut,
     DefinitionIO,
+    DelegateIO,
     EvaluationOut,
     LastEvalOut,
     PublishCheckOut,
@@ -57,13 +58,15 @@ def _definition_out(d: Definition) -> DefinitionIO:
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
                         max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
                         stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,
-                        api_write=d.api_write, api_auto_tools=list(d.api_auto_tools))  # type: ignore[arg-type]
+                        api_write=d.api_write, api_auto_tools=list(d.api_auto_tools),  # type: ignore[arg-type]
+                        delegates=[DelegateIO(assistant=x.assistant, when=x.when) for x in d.delegates])
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
     return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
                       tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write, d.code_exec,
-                      d.api_write, tuple(d.api_auto_tools))
+                      d.api_write, tuple(d.api_auto_tools),
+                      tuple(Delegate(x.assistant, x.when) for x in d.delegates))
 
 
 
@@ -84,7 +87,8 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         definition=_definition_out(a.definition), collection_ids=list(a.collection_ids),
                         created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar,
                         published_version=a.published_version, published_at=a.published_at,
-                        has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at)
+                        has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at,
+                        test_version=a.test_version)
 
 
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
@@ -263,15 +267,36 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
 async def publish(assistant_id: UUID, body: PublishIn, principal: Principal = Depends(current_principal),
                   svc: AssistantsService = Depends(get_assistants_service)):
-    """Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır."""
-    return _assistant_out(await svc.publish(principal, assistant_id, body.note), svc.templates)
+    """Taslağı yeni sürüm olarak yayınla: `all` → Sohbet, API ve gömülü pencere bu sürümü çalıştırır; `test` →
+    yalnızca test ortamı (`assistant:<ad>@test`, testteki gömme)."""
+    return _assistant_out(await svc.publish(principal, assistant_id, body.note, body.target), svc.templates)
+
+
+@router.get("/assistants/{assistant_id}/promote-check", response_model=PublishCheckOut)
+async def promote_check(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                        svc: AssistantsService = Depends(get_assistants_service)):
+    """"Üretime al" penceresi (ADR-047): test sürümü ve kurumun kuralları (test sürümüyle)."""
+    c = await svc.promote_check(principal, assistant_id)
+    return PublishCheckOut(
+        has_changes=c.has_changes, can_publish=c.can_publish,
+        last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
+                              matches_draft=c.eval_matches_draft) if c.last_eval else None,
+        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
+        skill_updates=[])
+
+
+@router.post("/assistants/{assistant_id}/promote", response_model=AssistantOut)
+async def promote(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                  svc: AssistantsService = Depends(get_assistants_service)):
+    """Test sürümünü üretime al (yeni sürüm açılmaz)."""
+    return _assistant_out(await svc.promote(principal, assistant_id), svc.templates)
 
 
 @router.get("/assistants/{assistant_id}/versions", response_model=list[AssistantVersionOut])
 async def versions(assistant_id: UUID, principal: Principal = Depends(current_principal),
                    svc: AssistantsService = Depends(get_assistants_service)):
     assistant, found = await svc.versions(principal, assistant_id)
-    return [_version_out(v, assistant.published_version) for v in found]
+    return [_version_out(v, assistant.published_version, assistant.test_version) for v in found]
 
 
 @router.get("/assistants/{assistant_id}/versions/{version}", response_model=AssistantVersionDetailOut)
@@ -292,6 +317,7 @@ async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: 
     return _assistant_out(await svc.restore(principal, assistant_id, version, body.note), svc.templates)
 
 
-def _version_out(v, active: int | None) -> AssistantVersionOut:
+def _version_out(v, active: int | None, test: int | None = None) -> AssistantVersionOut:
     return AssistantVersionOut(version=v.version, note=v.note, published_by=v.published_by,
-                               published_at=v.published_at, fingerprint=v.fingerprint, active=v.version == active)
+                               published_at=v.published_at, fingerprint=v.fingerprint, active=v.version == active,
+                               test=v.version == test)

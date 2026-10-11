@@ -25,6 +25,9 @@ async def _ready(client, idp, world):
     assert r.status_code == 200, r.text
     return t, a
 
+AGENT_EMPTY = {"expect_tools": [], "forbid_tools": [], "behavior": None, "max_steps": None, "max_tokens": None,
+               "mocks": []}
+
 
 def _runner(world, gateway, assistants, chat_keys, limiter):
     sleeps: list[float] = []
@@ -188,7 +191,7 @@ async def test_suggestions_from_bound_documents_not_saved(client, idp, world, as
     r = await client.post(url, json={}, headers=CSRF)
     assert r.status_code == 200, r.text
     assert r.json() == [{"id": None, "question": "Yıllık izin kaç gün?", "expected": "On dört iş günü.",
-                         "must_include": ["on dört"], "source": "Madde 2 — Yıllık izin", "refuse": False, "tag": None}]
+                         "must_include": ["on dört"], "source": "Madde 2 — Yıllık izin", "refuse": False, "tag": None, **AGENT_EMPTY}]
     call = assistants.calls[-1]
     # Rol değil katalogdaki ad gider (models.toml, ADR-026)
     assert call["assistant"] == get_model_catalog().name("strong") and "[Pasaj 1] izin.pdf" in call["messages"][0].content

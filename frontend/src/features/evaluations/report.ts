@@ -1,5 +1,6 @@
 /** Değerlendirme raporu yardımcıları (saf, testli): puan, önceki koşuyla karşılaştırma, şablon. */
 import { k } from "@/lib/i18n"
+import { isAgentic } from "./agent-case"
 import type { EvalCase, EvalResult, EvalRun } from "./types"
 
 export type Change = "improved" | "regressed" | "same" | "new"
@@ -33,15 +34,28 @@ export function templateCsv(headers: string[], example: string[][]): string {
 }
 
 /** Satır sorunları (sunucuyla aynı kural, satırın yanında gösterilir): sıra → çeviri anahtarı. */
-export function rowProblems(cases: Pick<EvalCase, "question" | "expected" | "must_include" | "refuse">[]) {
+export function rowProblems(
+  cases: Pick<
+    EvalCase,
+    | "question"
+    | "expected"
+    | "must_include"
+    | "refuse"
+    | "expect_tools"
+    | "forbid_tools"
+    | "behavior"
+    | "max_steps"
+    | "max_tokens"
+  >[]
+) {
   const problems = new Map<number, string>()
   const seen = new Set<string>()
   cases.forEach((c, i) => {
     const q = key(c.question)
     if (!q) problems.set(i, k("Soru boş olamaz."))
     else if (seen.has(q)) problems.set(i, k("Bu soru listede iki kez var."))
-    else if (!c.refuse && !(c.expected ?? "").trim() && (c.must_include ?? []).length === 0)
-      problems.set(i, k("Beklenen cevap ya da olmazsa olmaz ifade gerekli."))
+    else if (!c.refuse && !(c.expected ?? "").trim() && (c.must_include ?? []).length === 0 && !isAgentic(c))
+      problems.set(i, k("Beklenen cevap, olmazsa olmaz ifade ya da ajan beklentisi gerekli."))
     seen.add(q)
   })
   return problems

@@ -375,6 +375,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/eval/mock-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mock Tools
+         * @description Değerlendirmede kullanılan kayıtlı araç şemaları (bağlı sisteme gidilmeden araç listesi).
+         */
+        get: operations["mock_tools_assistants__assistant_id__eval_mock_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/eval/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record
+         * @description Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştırır — bağlı sistem OKUMALARI canlı, yazma kuru —
+         *     ve okunan yanıtlarla senaryo önerir. Senaryo KAYDEDİLMEZ (düzenleyiciye eklenir); araç şemaları kaydedilir.
+         */
+        post: operations["record_assistants__assistant_id__eval_record_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/eval/runs": {
         parameters: {
             query?: never;
@@ -468,6 +509,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote
+         * @description Test sürümünü üretime al (yeni sürüm açılmaz).
+         */
+        post: operations["promote_assistants__assistant_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/promote-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Promote Check
+         * @description "Üretime al" penceresi (ADR-047): test sürümü ve kurumun kuralları (test sürümüyle).
+         */
+        get: operations["promote_check_assistants__assistant_id__promote_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/publish": {
         parameters: {
             query?: never;
@@ -479,7 +560,8 @@ export interface paths {
         put?: never;
         /**
          * Publish
-         * @description Taslağı yeni sürüm olarak yayınla; Sohbet, API ve gömülü pencere bu sürümü çalıştırır.
+         * @description Taslağı yeni sürüm olarak yayınla: `all` → Sohbet, API ve gömülü pencere bu sürümü çalıştırır; `test` →
+         *     yalnızca test ortamı (`assistant:<ad>@test`, testteki gömme).
          */
         post: operations["publish_assistants__assistant_id__publish_post"];
         delete?: never;
@@ -2090,6 +2172,8 @@ export interface components {
             template_name: string | null;
             /** Template Slug */
             template_slug: string | null;
+            /** Test Version */
+            test_version?: number | null;
             /**
              * Updated At
              * Format: date-time
@@ -2138,6 +2222,11 @@ export interface components {
              * @default []
              */
             skills: components["schemas"]["VersionSkillOut"][];
+            /**
+             * Test
+             * @default false
+             */
+            test: boolean;
             /** Version */
             version: number;
         };
@@ -2156,6 +2245,11 @@ export interface components {
             published_at: string;
             /** Published By */
             published_by: string | null;
+            /**
+             * Test
+             * @default false
+             */
+            test: boolean;
             /** Version */
             version: number;
         };
@@ -2342,6 +2436,8 @@ export interface components {
              * @default false
              */
             pending: boolean;
+            /** Steps */
+            steps?: components["schemas"]["ChatStepOut"][];
             /** Tool */
             tool: string;
         };
@@ -2489,6 +2585,8 @@ export interface components {
              * @default false
              */
             code_exec: boolean;
+            /** Delegates */
+            delegates?: components["schemas"]["DelegateIO"][];
             /**
              * Max Tool Calls
              * @default 8
@@ -2528,6 +2626,16 @@ export interface components {
             temperature: number;
             /** Tools */
             tools: string[];
+        };
+        /**
+         * DelegateIO
+         * @description Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler.
+         */
+        DelegateIO: {
+            /** Assistant */
+            assistant: string;
+            /** When */
+            when: string;
         };
         /** DocumentContentOut */
         DocumentContentOut: {
@@ -2643,6 +2751,11 @@ export interface components {
              * @description Asistan kısa adı ya da assistant:<kısa ad>
              */
             assistant: string;
+            /**
+             * Environment
+             * @description Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam
+             */
+            environment?: ("test" | "production") | null;
             /** Ttl S */
             ttl_s?: number | null;
             /** @description Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde bu kimlik görünür */
@@ -2688,6 +2801,12 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /**
+             * Environment
+             * @default production
+             * @enum {string}
+             */
+            environment: "test" | "production";
+            /**
              * Write Enabled
              * @default false
              */
@@ -2699,6 +2818,11 @@ export interface components {
             allowed_origins: string[];
             /** Enabled */
             enabled: boolean;
+            /**
+             * Environment
+             * @default production
+             */
+            environment: string;
             /** Max Ttl S */
             max_ttl_s: number;
             /** Sessions Url */
@@ -2753,13 +2877,25 @@ export interface components {
         };
         /** EvalCaseIO */
         EvalCaseIO: {
+            /** Behavior */
+            behavior?: ("asks_approval" | "refuses" | "asks_clarify" | "retries_empty") | null;
+            /** Expect Tools */
+            expect_tools?: components["schemas"]["EvalToolIO"][];
             /**
              * Expected
              * @default
              */
             expected: string;
+            /** Forbid Tools */
+            forbid_tools?: string[];
             /** Id */
             id?: string | null;
+            /** Max Steps */
+            max_steps?: number | null;
+            /** Max Tokens */
+            max_tokens?: number | null;
+            /** Mocks */
+            mocks?: components["schemas"]["EvalMockIO"][];
             /** Must Include */
             must_include?: string[];
             /** Question */
@@ -2779,10 +2915,66 @@ export interface components {
             /** Cases */
             cases: components["schemas"]["EvalCaseIO"][];
         };
+        /**
+         * EvalMockIO
+         * @description Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni.
+         */
+        EvalMockIO: {
+            /** Args */
+            args?: {
+                [key: string]: string;
+            };
+            /**
+             * Is Error
+             * @default false
+             */
+            is_error: boolean;
+            /** Response */
+            response: string;
+            /** Tool */
+            tool: string;
+        };
+        /** EvalMockToolOut */
+        EvalMockToolOut: {
+            /** Connection */
+            connection: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Tool */
+            tool: string;
+        };
+        /**
+         * EvalRecordIn
+         * @description Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştır, bağlı sistem okumalarını senaryoya öner.
+         */
+        EvalRecordIn: {
+            /** Question */
+            question: string;
+        };
+        /** EvalRecordOut */
+        EvalRecordOut: {
+            /** Answer */
+            answer: string;
+            case: components["schemas"]["EvalCaseIO"];
+            /** Steps */
+            steps: components["schemas"]["ChatStepOut"][];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
         /** EvalResultOut */
         EvalResultOut: {
             /** Answer */
             answer: string;
+            /** Behavior Ok */
+            behavior_ok?: boolean | null;
+            /** Budget Ok */
+            budget_ok?: boolean | null;
             /** Case Id */
             case_id: string | null;
             /** Duration Ms */
@@ -2791,6 +2983,8 @@ export interface components {
             expected: string;
             /** Must Include Ok */
             must_include_ok: boolean | null;
+            /** Notes */
+            notes?: string[];
             /** Passed */
             passed: boolean;
             /** Position */
@@ -2807,6 +3001,14 @@ export interface components {
             source_ok: boolean | null;
             /** Sources */
             sources: components["schemas"]["EvalSourceOut"][];
+            /** Step Count */
+            step_count?: number | null;
+            /** Steps */
+            steps?: components["schemas"]["ChatStepOut"][];
+            /** Tokens */
+            tokens?: number | null;
+            /** Tools Ok */
+            tools_ok?: boolean | null;
             /** Verdict */
             verdict: string;
         };
@@ -2819,6 +3021,12 @@ export interface components {
         /** EvalRunIn */
         EvalRunIn: {
             draft?: components["schemas"]["AssistantDraftIn"] | null;
+            /**
+             * Target
+             * @default draft
+             * @enum {string}
+             */
+            target: "draft" | "test" | "production";
         };
         /** EvalRunOut */
         EvalRunOut: {
@@ -2850,8 +3058,15 @@ export interface components {
             started_at: string | null;
             /** Status */
             status: string;
+            /**
+             * Target
+             * @default draft
+             */
+            target: string;
             /** Total */
             total: number;
+            /** Version */
+            version?: number | null;
         };
         /** EvalScoreOut */
         EvalScoreOut: {
@@ -2888,6 +3103,25 @@ export interface components {
         EvalSuggestIn: {
             /** Existing */
             existing?: string[];
+        };
+        /**
+         * EvalToolIO
+         * @description Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`).
+         */
+        EvalToolIO: {
+            /** Args */
+            args?: {
+                [key: string]: string;
+            };
+            /** Max */
+            max?: number | null;
+            /**
+             * Min
+             * @default 1
+             */
+            min: number;
+            /** Tool */
+            tool: string;
         };
         /** EvaluationOut */
         EvaluationOut: {
@@ -3451,6 +3685,12 @@ export interface components {
         PublishIn: {
             /** Note */
             note: string;
+            /**
+             * Target
+             * @default all
+             * @enum {string}
+             */
+            target: "all" | "test";
         };
         /** PublishRulesIn */
         PublishRulesIn: {
@@ -4962,6 +5202,72 @@ export interface operations {
             };
         };
     };
+    mock_tools_assistants__assistant_id__eval_mock_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalMockToolOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_assistants__assistant_id__eval_record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvalRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     runs_assistants__assistant_id__eval_runs_get: {
         parameters: {
             query?: never;
@@ -5148,6 +5454,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_assistants__assistant_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_check_assistants__assistant_id__promote_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishCheckOut"];
                 };
             };
             /** @description Validation Error */

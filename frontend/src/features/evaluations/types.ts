@@ -8,3 +8,8 @@ export type EvalRunDetail = components["schemas"]["EvalRunDetailOut"]
 export type EvalResult = components["schemas"]["EvalResultOut"]
 /** Kaydedilmemiş form ayarları (asistan formu verir; tip API şemasından, özellikler birbirini import etmez) */
 export type EvalDraft = components["schemas"]["AssistantDraftIn"]
+/** Ajan senaryosu (ADR-047): beklenen araç ve kayıtlı bağlı sistem yanıtı */
+export type EvalTool = components["schemas"]["EvalToolIO"]
+export type EvalMock = components["schemas"]["EvalMockIO"]
+export type EvalRecord = components["schemas"]["EvalRecordOut"]
+export type EvalTarget = "draft" | "test" | "production"

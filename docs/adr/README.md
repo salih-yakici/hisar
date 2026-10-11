@@ -806,6 +806,10 @@ göremiyor.
 **Sınır.** Yerelde tek güçlü model var: aynı model hem cevaplar hem yargılar (kendini kayırma riski) — arayüz
 "önizleme" der. Sunucuda `judge` ayrı modele eşlenebilir; kod değişmez.
 
+**Ek (H7, ADR-047).** Soru ajan beklentisi (beklenen / yasak araç, davranış, adım / token sınırı) ve kayıtlı bağlı
+sistem yanıtları taşıyabilir; değerlendirme bağlı sisteme gitmez. Yalnızca ajan beklentisi olan soruda yargıç
+çalışmaz. Koşu hedefi taslak, test ya da üretim sürümü olabilir.
+
 **Soru önerisi (2026-10-05).** Boş sayfa sorununu çözer: asistanın kayıtlı koleksiyonlarından farklı dokümanlara
 yayılmış 5 pasaj (≥ 120 karakter, tablo/dipnot hariç) seçilir, `strong` model her pasaja bir soru + kısa cevap +
 olmazsa olmaz ifadeler yazar. Öneri **kaydedilmez**; kullanıcı seçip düzenleyiciye ekler, gözden geçirip kaydeder.
@@ -1563,6 +1567,8 @@ Kanal seçimi agent-service'te: `preview` / `eval` → taslak; diğerleri → et
 yayınlanmamış asistan: API'de `assistant_not_found`, portal sohbetinde `assistant_not_published`, gömme açılamaz,
 üyenin listesinde yok. H3'teki kural türleri: `min_eval_score`, `require_eval` (değerlendirme koşusu `eval_runs.fingerprint`
 ile taslağa bağlanır). Dört göz ve onaylı yazmada ek onay "yayın isteği" akışı ister; sonraki adım.
+**Ek (H7, ADR-047).** Test ve üretim ortamı: test etiketi ayrı sürüme bağlanır (`assistant:<ad>@test`, gömmede
+ortam); "Üretime al" test sürümünü üretime geçirir ve yayın kuralları orada denetlenir.
 
 ## ADR-044 — İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam)
 
@@ -1668,3 +1674,48 @@ sınırlamak daha dar).
 **Sonuç.** Göç 0039 (`api_runs`, `generated_files.run_id`, `assistant_embeds.write_enabled`); yeni kısıtlar
 `api_run_retention_days`, `api_run_files_max`, `api_run_file_max_bytes`. Sonraki: otomatik yazmada argüman
 kuralları (kurum kancası), webhook bildirimi, çok kopyalı yürütücü.
+
+## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
+
+**Sorun.** Değerlendirme (ADR-024) yalnızca cevap kalitesini ölçüyordu: bağlı sistem kullanan asistanda doğru araç
+doğru girdiyle mi çağrıldı, yazmada onay istendi mi, kaç adım / token harcandı görünmüyordu; koşu okuma araçlarında
+canlı sisteme gidiyordu (tekrarlanamaz, kurumun verisi değişince skor oynar). Asistanlar birbirini kullanamıyordu.
+Yayın tek kademeydi: yeni sürüm doğrudan bütün kanallara geçiyor, API / gömülü pencere önce denenemiyordu.
+
+**Karar.**
+1. **Ajan senaryosu** (`eval_cases` genişler, göç 0040): beklenen araçlar (ad + alan → örüntü: içerir · `=` eşit ·
+   `re:` düzenli ifade; en az / en çok çağrı), yasak araçlar, beklenen davranış (`asks_approval`, `refuses`,
+   `asks_clarify`, `retries_empty`), adım / token sınırı ve soru başına **kayıtlı bağlı sistem yanıtları**.
+   Örüntü ve eşleme tek yerde (`hisar_core/patterns.py`); iç içe niceleyicili düzenli ifade reddedilir, uzunluk
+   sınırlı. Yalnızca ajan beklentisi olan soruda yargıç çalışmaz. Geçme = (yargıç doğru, varsa) + tanımlı bütün
+   kontroller. Alt asistanın adımları da sayılır.
+2. **Değerlendirme bağlı sisteme gitmez**: eval kanalında `McpTools` portu yerine bellekte `RecordedMcpTools` —
+   araç listesi kayıtlı şemalardan (`assistant_mock_tools`; kaydı olmayan bağlantıda canlı **şema** listesi, kurum
+   verisi değil), çağrı soru başına kayıtlı yanıttan; eşleşme yoksa modele "kayıtlı yanıt yok" hatası, canlıya
+   düşmez. Yazma bugünkü gibi kuru. Tasarım sistemden bağımsızdır: araç adı + girdi; hangi MCP olduğu önemsiz.
+3. **Kayıt**: değerlendirme sekmesinde "Bağlı sistemden kaydet" — soru kayıtlı taslakla bir kez çalışır
+   (`hisar_record`: yalnızca portal sohbet anahtarı + eval kanalı), bağlı sistem **okumaları canlı**, yazma kuru;
+   okunan yanıtlar ve araç şemaları döner. Önerilen senaryo (beklenen araçlar, argüman örüntüsü önerisi, kayıtlı
+   yanıtlar; yazma önerildiyse `asks_approval`) düzenleyiciye eklenir, kaydedilmez; şemalar saklanır. Plandaki
+   "önizleme adımından kaydet" yerine değerlendirme sekmesinde ayrı kayıt seçildi: önizleme gömülü penceredir ve
+   adım girdisini göstermez (ADR-044), kayıt yöneticinin kendi sorusuyla daha açık.
+4. **Alt asistan (asistan araç olarak)**: asistan tanımında `delegates: [{assistant, when}]` (sınır
+   `delegates_per_assistant`, varsayılan 3; sürümlenir). Model `asistana_sor(asistan, soru)` aracını alır.
+   Alt çalıştırma aynı `AgentRunner`, **aynı müşteri anahtarı** (kural 7), aynı kanal; alt asistanın **yayın**
+   sürümü (taslak hiçbir zaman; test ortamında test etiketi, yoksa üretim). Sınırlar: **derinlik 1** (alt asistan
+   başka asistana soramaz), **yazma yok** (onay iç içe geçmez), koleksiyonlar çağıranın erişimiyle, kullanım üst
+   çalıştırmaya eklenir, süre `delegate_timeout_s`. Döngü (A ↔ B) kayıtta reddedilir (`delegate_cycle`).
+5. **Test / üretim ortamları**: `assistants.test_version` (published_version = üretim). "Teste yayınla" yeni
+   değişmez sürümü yalnızca teste bağlar; "Üretime al" test sürümünü üretime geçirir (yeni sürüm açmaz) ve **kurumun
+   yayın kuralları burada** test sürümüyle denetlenir; doğrudan "Yayınla" ikisini birden günceller. Kanallar:
+   `assistant:<ad>@test`, gömme ayarında ve oturumda `environment`, portal sohbeti yalnızca üretim. Değerlendirme
+   hedefi taslak / test / üretim.
+
+**Reddedilenler.** Değerlendirmede okumaları canlı bırakmak (tekrarlanamaz, kurum verisi değerlendirme koşusuna
+akar); Deep Agents `task` alt ajanı (ayrı yayınlanmaz, ayrı değerlendirilemez); alt asistanda yazma (onay kartını
+iki çalıştırma arasında taşımak); ortam başına ayrı API anahtarı (anahtar yönetimi büyür).
+
+**Sonuç.** Göç 0040 (`eval_cases` ajan alanları, `assistant_mock_tools`, `eval_results` adımları ve kontrolleri,
+`eval_runs.target/version`, `assistants.test_version`, `assistant_embeds.environment`); yeni kısıtlar
+`eval_mocks_per_case`, `eval_mock_bytes_per_case`, `eval_pattern_max_chars`, `delegates_per_assistant`,
+`delegate_timeout_s`. Sonraki: alt asistanda onaylı yazma, derinlik > 1, şema değişince kayıt uyarısı.

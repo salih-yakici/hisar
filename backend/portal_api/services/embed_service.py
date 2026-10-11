@@ -15,6 +15,7 @@ from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage
 from portal_api.domain.embed import (
     EmbedSession,
     EmbedSettings,
+    clean_environment,
     clean_groups,
     clean_origin,
     clean_settings,
@@ -71,30 +72,36 @@ class EmbedService:
             return await uow.embeds.get(assistant_id)
 
     async def save_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
-                            origins: list[str], write_enabled: bool = False) -> EmbedSettings:
+                            origins: list[str], write_enabled: bool = False,
+                            environment: str = "production") -> EmbedSettings:
         actor.require_role(Role.OWNER, Role.ADMIN)
-        settings = clean_settings(enabled, origins, write_enabled)
+        settings = clean_settings(enabled, origins, write_enabled, environment)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await _assistant(uow, assistant_id)
             if settings.enabled and assistant.published_version is None:
                 raise AppError("assistant_not_published", 409, "Gömmek için önce asistanı yayınla")
+            if settings.enabled and settings.environment == "test" and assistant.test_version is None:
+                raise AppError("environment_empty", 409, "Test ortamında sürüm yok; önce teste yayınla")
             if settings.write_enabled and not assistant.definition.mcp_write:
                 # Pencerede yazma yalnızca asistanda onaylı yazma açıksa (ADR-046); kurumun bilinçli kararı
                 raise AppError("validation_error", 422, "Pencerede yazma için asistanda onaylı yazma açık olmalı")
             await uow.embeds.save(assistant_id, settings)
             await uow.audit.append("assistant.embed_updated", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "enabled": settings.enabled,
-                                           "origins": list(settings.origins), "write": settings.write_enabled})
+                                           "origins": list(settings.origins), "write": settings.write_enabled,
+                                           "environment": settings.environment})
         return settings
 
     async def create_session(self, secret: str, assistant_slug: str, groups: list[str] | None,
                              ttl_s: int | None, user_id: str | None = None,
-                             user_name: str | None = None) -> tuple[str, EmbedSession]:
+                             user_name: str | None = None, environment: str | None = None
+                             ) -> tuple[str, EmbedSession]:
         """Müşteri arka ucu: `Authorization: Bearer <API anahtarı>`. Portalın kendi anahtarları (sohbet,
         gömme, indeksleme) oturum açamaz; anahtarın takımı kiracının takımı olmalı (Z9)."""
         ttl = clean_ttl(ttl_s, self._max_ttl)
         group_set, restricted = clean_groups(groups)
         visitor, visitor_name = clean_visitor(user_id, user_name)
+        requested_env = clean_environment(environment)
         verified = await self._keys.verify_secret(secret) if secret else None
         if verified is None or verified.blocked or verified.purpose in INTERNAL_PURPOSES or not verified.tenant_id:
             raise AppError(*_INVALID_KEY)
@@ -115,10 +122,13 @@ class EmbedService:
             settings = await uow.embeds.get(assistant.id)
         if not settings.enabled:
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı; portalda açılmalı")
+        env = requested_env or settings.environment            # ADR-047: oturum ortam seçebilir (test sitesi)
+        if env == "test" and assistant.test_version is None:
+            raise AppError("environment_empty", 409, "Test ortamında sürüm yok")
         token = new_token()
         session = EmbedSession(tenant_id, assistant.id, assistant.slug, assistant.name, group_set, restricted,
                                settings.origins, datetime.now(UTC) + timedelta(seconds=ttl), user_id=visitor,
-                               user_name=visitor_name)
+                               user_name=visitor_name, environment=env)
         await self._sessions.put(token_digest(token) or "", session, ttl)
         return token, session
 
@@ -165,13 +175,13 @@ class EmbedService:
 
     async def chat(self, token: str, messages: list[ChatMessage], action: dict | None = None) -> ChatAnswer:
         session, team, slug, messages, _stream, meta = await self._prepare(token, messages, action)
-        return await self.chat_prepared(session, team, slug, f"assistant:{session.assistant_slug}", messages, meta)
+        return await self.chat_prepared(session, team, slug, session.model, messages, meta)
 
     async def chat_stream(self, token: str, messages: list[ChatMessage],
                           action: dict | None = None) -> AsyncIterator[ChatEvent]:
         """Akışlı pencere sohbeti (ADR-022). Platform ya da asistanın `stream` ayarı kapalıysa tek parça."""
         session, team, slug, messages, stream, meta = await self._prepare(token, messages, action)
-        model = f"assistant:{session.assistant_slug}"
+        model = session.model
         if not (self._streaming and stream):
             answer = await self.chat_prepared(session, team, slug, model, messages, meta)
             return _single(answer)

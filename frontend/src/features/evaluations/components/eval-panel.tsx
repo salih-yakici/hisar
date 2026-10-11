@@ -21,7 +21,7 @@ import {
   useStartEvalRun,
 } from "../hooks/use-evaluations"
 import { changes, previousDone, score } from "../report"
-import type { EvalDraft, EvalRun } from "../types"
+import type { EvalDraft, EvalRun, EvalTarget } from "../types"
 import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
 import { RunResults } from "./run-results"
@@ -42,11 +42,14 @@ export function EvalPanel({
   assistantId,
   draft,
   initialTab,
+  environments,
 }: {
   assistantId: string
   draft: EvalDraft | null
   /** Açılışta seçili sekme (ör. "adaylar" — istatistikten gelince) */
   initialTab?: string
+  /** Ortam sürümleri (ADR-047): varsa test / üretim sürümü de değerlendirilebilir */
+  environments?: { test: number | null; production: number | null }
 }) {
   const { t } = useTranslation()
   const cases = useEvalCases(assistantId)
@@ -57,10 +60,11 @@ export function EvalPanel({
   // Adaylardan sete eklenen soru sayısı (bu oturumda): "Şimdi değerlendir" kısayolu için (ADR-036)
   const [accepted, setAccepted] = useState(0)
   const start = useStartEvalRun(assistantId)
+  const [target, setTarget] = useState<EvalTarget>("draft")
 
   async function startRun() {
     try {
-      const run = await start.mutateAsync({ assistantId, draft })
+      const run = await start.mutateAsync({ assistantId, draft, target })
       setSelected(run.id)
       setTab("sonuclar")
       setAccepted(0)
@@ -94,6 +98,9 @@ export function EvalPanel({
         latest={runs.data[0]}
         start={start}
         onStart={() => void startRun()}
+        target={target}
+        onTarget={setTarget}
+        environments={environments}
       />
       <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
         <TabsList>
@@ -158,6 +165,9 @@ function RunBar({
   latest,
   start,
   onStart,
+  target,
+  onTarget,
+  environments,
 }: {
   assistantId: string
   draft: EvalDraft | null
@@ -165,6 +175,9 @@ function RunBar({
   latest?: EvalRun
   start: ReturnType<typeof useStartEvalRun>
   onStart: () => void
+  target: EvalTarget
+  onTarget: (t: EvalTarget) => void
+  environments?: { test: number | null; production: number | null }
 }) {
   const { t } = useTranslation()
   const cancel = useCancelEvalRun(assistantId)
@@ -203,12 +216,32 @@ function RunBar({
           <Button type="button" onClick={onStart} disabled={start.isPending || caseCount === 0}>
             <PlayIcon aria-hidden /> {start.isPending ? t("Başlatılıyor…") : t("Değerlendirmeyi başlat")}
           </Button>
+          {environments && (environments.test != null || environments.production != null) && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              {t("Hedef")}
+              <select
+                className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+                value={target}
+                onChange={(e) => onTarget(e.target.value as EvalTarget)}
+              >
+                <option value="draft">{t("Taslak")}</option>
+                {environments.test != null && (
+                  <option value="test">{t("Test (v{{v}})", { v: environments.test })}</option>
+                )}
+                {environments.production != null && (
+                  <option value="production">{t("Üretim (v{{v}})", { v: environments.production })}</option>
+                )}
+              </select>
+            </label>
+          )}
           <span className="text-xs text-muted-foreground">
             {caseCount === 0
               ? t("Önce soru setine soru ekle ve kaydet.")
-              : draft
-                ? t("{{count}} soru · kaydedilmemiş ayarlarla", { count: caseCount })
-                : t("{{count}} soru · kayıtlı ayarlarla", { count: caseCount })}
+              : target !== "draft"
+                ? t("{{count}} soru · yayın sürümüyle", { count: caseCount })
+                : draft
+                  ? t("{{count}} soru · kaydedilmemiş ayarlarla", { count: caseCount })
+                  : t("{{count}} soru · kayıtlı ayarlarla", { count: caseCount })}
           </span>
         </div>
       )}
@@ -248,6 +281,13 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
           {d.run.draft && <StatusBadge tone="neutral">{t("Kaydedilmemiş ayarlar")}</StatusBadge>}
+          {d.run.target !== "draft" && d.run.version != null && (
+            <StatusBadge tone="neutral">
+              {d.run.target === "test"
+                ? t("Test v{{v}}", { v: d.run.version })
+                : t("Üretim v{{v}}", { v: d.run.version })}
+            </StatusBadge>
+          )}
           {delta != null && delta !== 0 && (
             <StatusBadge tone={delta > 0 ? "success" : "danger"}>
               {t("önceki koşuya göre {{delta}}", {

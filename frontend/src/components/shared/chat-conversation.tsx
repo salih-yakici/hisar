@@ -516,48 +516,57 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
       <summary className="w-fit cursor-pointer select-none hover:text-foreground">
         {t("{{count}} adım attı", { count: steps.length })}
       </summary>
-      <ol className="mt-1 flex flex-col gap-0.5 pl-4">
-        {steps.map((s, i) => (
-          <li key={i} className="list-decimal break-words">
-            {s.dry_run && (
-              <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
-                {t("KURU")}
-              </span>
-            )}
-            {stepLabel(s)}
-            {!s.ok && ` — ${failureLabel(s.error)}`}
-            {!s.ok && s.message && `: “${s.message}”`}
-            {s.ok && s.empty && ` — ${t("sonuç boş")}`}
-            {s.ok && !s.empty && s.count != null && ` — ${t("{{count}} kayıt", { count: s.count })}`}
-            {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
-              <div className="mt-1 mb-1 flex flex-col gap-1">
-                <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
-                  {s.arguments.kod}
-                </pre>
-                {s.output && (
-                  <pre
-                    aria-label={t("Çıktı")}
-                    className="max-h-48 overflow-auto rounded-md border bg-card p-2 font-mono text-xs whitespace-pre-wrap"
-                  >
-                    {s.output}
-                  </pre>
-                )}
-              </div>
-            )}
-            {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
-              <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
-                {Object.entries(s.arguments).map(([k, v]) => (
-                  <Fragment key={k}>
-                    <dt className="text-muted-foreground">{k}:</dt>
-                    <dd className="break-all text-foreground">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
-                  </Fragment>
-                ))}
-              </dl>
-            )}
-          </li>
-        ))}
-      </ol>
+      <StepItems steps={steps} />
     </details>
+  )
+}
+
+/** Adım listesi (sohbet ve değerlendirme sonucu): araç, girdi, sonuç; alt asistanın adımları iç içe (ADR-047). */
+export function StepItems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  return (
+    <ol className="mt-1 flex flex-col gap-0.5 pl-4">
+      {steps.map((s, i) => (
+        <li key={i} className="list-decimal break-words">
+          {s.dry_run && (
+            <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
+              {t("KURU")}
+            </span>
+          )}
+          {stepLabel(s)}
+          {!s.ok && ` — ${failureLabel(s.error)}`}
+          {!s.ok && s.message && `: “${s.message}”`}
+          {s.ok && s.empty && ` — ${t("sonuç boş")}`}
+          {s.ok && !s.empty && s.count != null && ` — ${t("{{count}} kayıt", { count: s.count })}`}
+          {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
+            <div className="mt-1 mb-1 flex flex-col gap-1">
+              <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
+                {s.arguments.kod}
+              </pre>
+              {s.output && (
+                <pre
+                  aria-label={t("Çıktı")}
+                  className="max-h-48 overflow-auto rounded-md border bg-card p-2 font-mono text-xs whitespace-pre-wrap"
+                >
+                  {s.output}
+                </pre>
+              )}
+            </div>
+          )}
+          {s.steps && s.steps.length > 0 && <StepItems steps={s.steps} />}
+          {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
+            <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
+              {Object.entries(s.arguments).map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-muted-foreground">{k}:</dt>
+                  <dd className="break-all text-foreground">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -681,6 +690,10 @@ function stepLabel(s: ChatStepRef): string {
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     default:
+      if (s.tool.startsWith("asistan:"))
+        return a.soru
+          ? translate("Asistana sordu: {{name}} — “{{question}}”", { name: s.tool.slice(8), question: String(a.soru) })
+          : translate("Asistana sordu: {{name}}", { name: s.tool.slice(8) })
       if (s.tool.startsWith("skill:"))
         return a.dosya
           ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.dosya) })

@@ -28,6 +28,8 @@ export interface ChatStepRef {
   dry_run?: boolean
   /** Kod çalıştırma çıktısı (kısaltılmış; yalnızca portal, ADR-042) */
   output?: string | null
+  /** Alt asistanın adımları (ADR-047; `asistan:<ad>` adımında) */
+  steps?: ChatStepRef[]
 }
 
 /** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */

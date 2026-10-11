@@ -28,7 +28,7 @@ test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ pa
   })
   await expect(page.getByText("2 soru eklendi; gözden geçirip kaydet.")).toBeVisible()
   // Satır denetimi: ikinci satırda beklenen yok → kaydet kapalı, satırın yanında ileti
-  await expect(page.getByText("Beklenen cevap ya da olmazsa olmaz ifade gerekli.")).toBeVisible()
+  await expect(page.getByText("Beklenen cevap, olmazsa olmaz ifade ya da ajan beklentisi gerekli.")).toBeVisible()
   await expect(page.getByRole("button", { name: "Soru setini kaydet" })).toBeDisabled()
   await page.getByRole("button", { name: "2. soruyu sil" }).click()
   await page.getByRole("button", { name: "Soru setini kaydet" }).click()

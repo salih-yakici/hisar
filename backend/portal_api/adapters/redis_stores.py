@@ -149,7 +149,8 @@ class RedisEmbedSessionStore:
             "assistant_slug": session.assistant_slug, "assistant_name": session.assistant_name,
             "groups": list(session.groups), "restricted": session.restricted, "origins": list(session.origins),
             "expires_at": session.expires_at.isoformat(), "preview": session.preview,
-            "user_id": session.user_id, "user_name": session.user_name}, ensure_ascii=False), ex=ttl_s)
+            "user_id": session.user_id, "user_name": session.user_name, "environment": session.environment},
+            ensure_ascii=False), ex=ttl_s)
 
     async def get(self, digest: str) -> EmbedSession | None:
         raw = await self._redis.get(f"embedsess:{digest}")
@@ -159,4 +160,4 @@ class RedisEmbedSessionStore:
         return EmbedSession(UUID(d["tenant_id"]), UUID(d["assistant_id"]), d["assistant_slug"], d["assistant_name"],
                             tuple(d["groups"]), bool(d["restricted"]), tuple(d["origins"]),
                             datetime.fromisoformat(d["expires_at"]), bool(d.get("preview", False)),
-                            d.get("user_id"), d.get("user_name"))
+                            d.get("user_id"), d.get("user_name"), d.get("environment") or "production")

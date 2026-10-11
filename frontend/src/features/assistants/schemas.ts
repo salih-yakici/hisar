@@ -37,6 +37,15 @@ export const wizardSchema = z.object({
   code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
+  // Alt asistanlar (ADR-047): kurumun yayınlanmış başka asistanları; derinlik 1, yazma yok
+  delegates: z
+    .array(
+      z.object({
+        assistant: z.string(),
+        when: z.string().trim().min(1, k("Ne zaman sorulacağını yaz.")).max(300, k("En fazla 300 karakter.")),
+      })
+    )
+    .max(3, k("En fazla 3 alt asistan.")),
   stream: z.boolean(),
   model: z.enum(["strong", "medium"]),
   temperature: z.number().min(0).max(1),
@@ -51,7 +60,7 @@ export const WIZARD_STEPS = [
   {
     id: "yetenek",
     label: k("Yetenekler"),
-    fields: ["tools", "skills", "mcp", "mcp_write", "code_exec", "api_write", "api_auto_tools"],
+    fields: ["tools", "skills", "mcp", "mcp_write", "code_exec", "api_write", "api_auto_tools", "delegates"],
   },
   {
     id: "davranis",

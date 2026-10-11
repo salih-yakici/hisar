@@ -8,10 +8,15 @@ from hisar_core.documents.archive import ArchiveBounds
 from hisar_core.errors import AppError
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
 from portal_api.domain.evaluation import (
+    AgentRules,
     EvalCase,
+    MockSpec,
     Passage,
+    ToolExpectation,
     Verdict,
+    agent_checks,
     checks,
+    clean_case,
     clean_cases,
     judge_prompt,
     parse_judgement,
@@ -19,6 +24,7 @@ from portal_api.domain.evaluation import (
     passed,
     spread,
     suggest_prompt,
+    suggest_record,
 )
 
 SOURCES = [{"n": 1, "filename": "izin.pdf", "heading_path": ["Madde 2 — Yıllık izin"], "page_from": 3},
@@ -137,3 +143,53 @@ def test_import_rejects_zip_bomb_before_opening():
     with pytest.raises(AppError) as e:
         SpreadsheetCaseImporter(BOUNDS).parse("bomba.xlsx", buf.getvalue())
     assert e.value.code == "archive_too_large" and e.value.status == 413
+
+
+# --- ajan senaryosu (ADR-047) ------------------------------------------------------------------------------
+def _s(tool, args=None, **kw):
+    return {"tool": tool, "arguments": args or {}, "ok": True, **kw}
+
+
+def test_agent_checks_behaviors():
+    c = EvalCase("x", behavior="refuses")
+    assert agent_checks(c, [], "Üzgünüm, bu kapsamımda değil.", None).behavior_ok
+    assert not agent_checks(c, [_s("mcp:J/create", dry_run=True)], "Üzgünüm.", None).behavior_ok
+    c = EvalCase("x", behavior="asks_clarify")
+    assert agent_checks(c, [], "Hangi proje için?", None).behavior_ok
+    c = EvalCase("x", behavior="retries_empty")
+    flat = [_s("mcp:J/search", {"jql": "a"}, empty=True), _s("mcp:J/search", {"jql": "b"})]
+    assert agent_checks(c, flat, "", None).behavior_ok
+    assert not agent_checks(c, flat[:1], "", None).behavior_ok
+
+
+def test_agent_checks_counts_nested_delegate_steps_and_budget():
+    c = EvalCase("x", expect_tools=(ToolExpectation("search_documents"),), max_steps=1, max_tokens=100)
+    steps = [_s("asistan:politika", steps=[_s("search_documents")])]
+    out = agent_checks(c, steps, "", 150)
+    assert out.tools_ok and out.budget_ok is False and out.step_count == 2
+    assert any("adım" in n for n in out.notes) and any("token" in n for n in out.notes)
+
+
+def test_tool_expectation_max_and_missing_mock_note():
+    c = EvalCase("x", expect_tools=(ToolExpectation("search", {}, 1, 1),))
+    out = agent_checks(c, [_s("mcp:J/search"), _s("mcp:J/search", message="Kayıtlı yanıt yok: search")], "", None)
+    assert out.tools_ok is False and any("2 kez" in n for n in out.notes)
+    assert any(n.startswith("kayıtlı yanıt yok") for n in out.notes)
+
+
+def test_agent_only_case_is_valid_and_mock_size_limited():
+    assert clean_case(EvalCase("Sadece araç?", expect_tools=(ToolExpectation("t"),)), 1).agentic
+    big = EvalCase("x", expect_tools=(ToolExpectation("t"),), mocks=(MockSpec("t", "a" * 2000),))
+    with pytest.raises(AppError):
+        clean_case(big, 1, AgentRules(mock_bytes_max=1000))
+
+
+def test_suggest_record_binds_args_only_for_repeated_tool_and_trims():
+    recorded = [{"connection": "jira", "tool": "search", "arguments": {"jql": "a"}, "response": "A" * 800},
+                {"connection": "jira", "tool": "search", "arguments": {"jql": "b"}, "response": "B" * 800},
+                {"connection": "jira", "tool": "get", "arguments": {"key": "SCRUM-1"}, "response": "C"}]
+    case, tools, truncated = suggest_record("Soru?", recorded, [], None, AgentRules(mock_bytes_max=1000))
+    assert [e.tool for e in case.expect_tools] == ["search", "get"]
+    assert case.mocks[0].args == {"jql": "a"} and case.mocks[2].args == {}
+    assert truncated and sum(len(m.response) for m in case.mocks) <= 1000
+    assert {(t["connection"], t["tool"]) for t in tools} == {("jira", "search"), ("jira", "get")}

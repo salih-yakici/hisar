@@ -3,6 +3,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
+import { StepItems } from "@/components/shared/chat-conversation"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"
@@ -47,7 +48,11 @@ function ResultRow({ result: r, change }: { result: EvalResult; change?: Change 
     r.must_include_ok != null && { ok: r.must_include_ok, label: k("Olmazsa olmaz ifadeler") },
     r.source_ok != null && { ok: r.source_ok, label: k("Beklenen kaynağa atıf") },
     r.refuse_ok != null && { ok: r.refuse_ok, label: k("Bulunamadı dedi") },
+    r.tools_ok != null && { ok: r.tools_ok, label: k("Beklenen araçlar") },
+    r.behavior_ok != null && { ok: r.behavior_ok, label: k("Beklenen davranış") },
+    r.budget_ok != null && { ok: r.budget_ok, label: k("Adım / token sınırı") },
   ].filter(Boolean) as { ok: boolean; label: string }[]
+  const steps = r.steps ?? []
   return (
     <li>
       <details className="group">
@@ -107,9 +112,20 @@ function ResultRow({ result: r, change }: { result: EvalResult; change?: Change 
               ))}
             </ul>
           )}
-          {r.duration_ms != null && (
+          {steps.length > 0 && (
+            <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+              <span className="text-xs">{t("Adımlar ({{count}})", { count: r.step_count ?? steps.length })}</span>
+              <StepItems steps={steps} />
+            </div>
+          )}
+          {(r.duration_ms != null || r.tokens != null) && (
             <span className="text-xs text-muted-foreground tabular-nums">
-              {t("{{n}} sn", { n: (r.duration_ms / 1000).toFixed(1) })}
+              {[
+                r.duration_ms != null && t("{{n}} sn", { n: (r.duration_ms / 1000).toFixed(1) }),
+                r.tokens != null && t("{{n}} token", { n: r.tokens }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </div>

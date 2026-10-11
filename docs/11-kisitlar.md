@@ -75,6 +75,11 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_run_retention_days` | tenant | 30 | /v1/runs kaydı (girdi, çıktı); süpürücü siler (ADR-046) | **H6 — uygulanıyor** |
 | `api_run_files_max` | tenant | 5 | /v1/runs girdi dosyası sayısı (`validation_error`) | **H6 — uygulanıyor** |
 | `api_run_file_max_bytes` | tenant | 10 485 760 | /v1/runs girdi dosyası boyutu (`payload_too_large`) | **H6 — uygulanıyor** |
+| `eval_mocks_per_case` | tenant | 10 | Değerlendirme sorusu başına kayıtlı bağlı sistem yanıtı (`validation_error`, ADR-047) | **H7 — uygulanıyor** |
+| `eval_mock_bytes_per_case` | tenant | 65 536 | Soru başına kayıtlı yanıtların toplam boyutu (`validation_error`) | **H7 — uygulanıyor** |
+| `eval_pattern_max_chars` | tenant | 200 | Beklenen araç argümanı örüntüsü (`validation_error`) | **H7 — uygulanıyor** |
+| `delegates_per_assistant` | tenant | 3 | Asistan başına alt asistan (`validation_error`); derinlik 1 | **H7 — uygulanıyor** |
+| `delegate_timeout_s` | tenant | 180 | Alt asistan çağrısının toplam süresi; aşınca araç zaman aşımı | **H7 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

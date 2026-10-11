@@ -185,6 +185,19 @@ oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `u
 onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
 (`attachments`) sandbox'ın `girdi/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
 
+## Değerlendirme, alt asistan, ortamlar (H7, ADR-047)
+
+- **Değerlendirme kanalı bağlı sisteme gitmez**: `metadata.hisar_eval = {tools, mocks}` (yalnızca portal sohbet
+  anahtarı + `hisar_channel=eval`) ile `services/recorded_mcp.py` `McpTools` portunun yerine geçer: araç listesi
+  kayıtlı şemadan (yoksa canlı şema listesi), çağrı kayıtlı yanıttan (`domain/recorded.py`; örüntü
+  `hisar_core/patterns.py`), eşleşme yoksa "Kayıtlı yanıt yok" hatası. `hisar_record: true` kayıt kipi: okumalar
+  canlı, yanıtlar `metadata.recorded`'da döner (loglanmaz).
+- **Alt asistan**: `delegates` varsa model `asistana_sor(asistan, soru)` alır; alt çalıştırma aynı runner, aynı
+  anahtar ve kanal, `depth=1` (kendi alt asistanları yok), `write="deny"`, yayın sürümü (test ortamında test
+  etiketi), süre `delegate_timeout_s`. Cevabın atıf numaraları kaynak adlarına çevrilir; kullanım üste eklenir;
+  adım `asistan:<ad>`, alt adımlar `steps[]`.
+- **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.
+
 ## MCP araçları (1.10.8, ADR-021)
 
 Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin

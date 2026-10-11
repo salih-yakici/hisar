@@ -101,5 +101,32 @@ async def test_generated_files_closed_to_ro(urls):
         with pytest.raises(DBAPIError):
             async with ro.connect() as conn:
                 await conn.execute(text("SELECT input FROM api_runs"))
+        with pytest.raises(DBAPIError):
+            async with ro.connect() as conn:
+                await conn.execute(text("SELECT input_schema FROM assistant_mock_tools"))
     finally:
         await ro.dispose()
+
+
+async def test_test_environment_pointer_and_embed_environment(app_sessions, tenants):
+    """ADR-047: test etiketi ayrı sürümü gösterir; üretime alma yeni sürüm açmaz; gömme ortamı saklanır."""
+    from hisar_core.assistants import Definition
+    from portal_api.domain.embed import EmbedSettings
+    from portal_api.repositories.assistants import PgAssistantRepository
+    from portal_api.repositories.embeds import PgEmbedRepository
+    acme = tenants["acme"]
+    async with tenant_session(app_sessions, acme["tenant"]) as s:
+        repo = PgAssistantRepository(s, acme["tenant"])
+        before = await repo.get(acme["assistant"])
+        v = await repo.add_version(acme["assistant"], Definition("strong", "Test talimatı", ()), (), {}, "b" * 64,
+                                   "Test", "u", target="test")
+        a = await repo.get(acme["assistant"])
+        assert (a.published_version, a.test_version) == (before.published_version, v)
+        await repo.point(acme["assistant"], v, test=False, production=True)
+        a = await repo.get(acme["assistant"])
+        assert (a.published_version, a.test_version) == (v, v)
+        embeds = PgEmbedRepository(s, acme["tenant"])
+        original = await embeds.get(acme["assistant"])
+        await embeds.save(acme["assistant"], EmbedSettings(True, ("https://x.test",), False, "test"))
+        assert (await embeds.get(acme["assistant"])).environment == "test"
+        await embeds.save(acme["assistant"], original)                 # tohum verisi diğer testler için

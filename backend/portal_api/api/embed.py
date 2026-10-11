@@ -54,7 +54,7 @@ def _settings_out(s: EmbedSettings, svc: EmbedService) -> EmbedSettingsOut:
     base = svc.public_url
     return EmbedSettingsOut(enabled=s.enabled, allowed_origins=list(s.origins), widget_url=f"{base}/embed/v1/widget.js",
                             sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=svc.max_ttl_s,
-                            write_enabled=s.write_enabled)
+                            write_enabled=s.write_enabled, environment=s.environment)
 
 
 def _bearer(authorization: str | None) -> str:
@@ -72,7 +72,7 @@ async def get_settings(assistant_id: UUID, principal: Principal = Depends(curren
 async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
                         svc: EmbedService = Depends(get_embed_service)):
     return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins,
-                                                 body.write_enabled), svc)
+                                                 body.write_enabled, body.environment), svc)
 
 
 @router.post("/assistants/{assistant_id}/embed/preview", response_model=EmbedPreviewOut, status_code=201)
@@ -91,10 +91,10 @@ async def create_session(body: EmbedSessionIn, authorization: str | None = Heade
     """Müşteri arka ucu çağırır (API anahtarı tarayıcıya inmesin). Belirteç tek asistan, kısa ömürlü."""
     token, session = await svc.create_session(_bearer(authorization), body.assistant.removeprefix("assistant:"),
                                               body.user_groups, body.ttl_s, body.user.id if body.user else None,
-                                              body.user.name if body.user else None)
+                                              body.user.name if body.user else None, body.environment)
     return EmbedSessionOut(token=token, expires_at=session.expires_at,
                            frame_url=f"{svc.public_url}/embed/v1/frame?t={token}",
-                           assistant=f"assistant:{session.assistant_slug}")
+                           assistant=session.model)
 
 
 @router.get("/embed/v1/frame", response_class=HTMLResponse, include_in_schema=False)

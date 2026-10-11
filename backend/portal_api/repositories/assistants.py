@@ -14,7 +14,7 @@ from portal_api.domain.publish import AssistantVersion
 
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
-           a.created_at, a.updated_at, a.published_version, a.draft_changed_at,
+           a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version,
            pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
@@ -33,7 +33,8 @@ def _assistant(r) -> Assistant:
     definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
-                     r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at)
+                     r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
+                     r.test_version)
 
 
 class PgAssistantRepository:
@@ -122,9 +123,10 @@ class PgAssistantRepository:
 
     # --- sürümler (göç 0036, ADR-043): değişmez; yalnızca eklenir ---------------------------------------
     async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict, fingerprint: str, note: str, actor: str) -> int:
-        """Yeni sürüm (en büyük + 1) ve etkin yayın; asistan satırı kilitli: aynı anda iki yayın aynı numarayı
-        almaz."""
+                          skills_snapshot: dict, fingerprint: str, note: str, actor: str,
+                          target: str = "all") -> int:
+        """Yeni sürüm (en büyük + 1); asistan satırı kilitli: aynı anda iki yayın aynı numarayı almaz.
+        `target` (ADR-047): all → üretim ve test bu sürüm; test → yalnızca test etiketi."""
         await self._s.execute(text("SELECT 1 FROM assistants WHERE tenant_id = :t AND id = :a FOR UPDATE"),
                               {"t": self._t, "a": assistant_id})
         version = (await self._s.execute(text(
@@ -138,9 +140,15 @@ class PgAssistantRepository:
             {"t": self._t, "a": assistant_id, "v": version, "d": json.dumps(definition.to_dict(), ensure_ascii=False),
              "c": list(collection_ids), "s": json.dumps(skills_snapshot, ensure_ascii=False), "f": fingerprint,
              "n": note, "by": actor})
-        await self._s.execute(text("UPDATE assistants SET published_version = :v WHERE tenant_id = :t AND id = :a"),
-                              {"t": self._t, "a": assistant_id, "v": version})
+        await self.point(assistant_id, version, test=True, production=target == "all")
         return version
+
+    async def point(self, assistant_id: UUID, version: int, *, test: bool, production: bool) -> None:
+        """Ortam etiketleri (ADR-047): üretim = published_version, test = test_version."""
+        sets = [*(["published_version = :v"] if production else []), *(["test_version = :v"] if test else [])]
+        if sets:
+            await self._s.execute(text(f"UPDATE assistants SET {', '.join(sets)} WHERE tenant_id = :t AND id = :a"),
+                                  {"t": self._t, "a": assistant_id, "v": version})
 
     async def versions(self, assistant_id: UUID) -> list[AssistantVersion]:
         rows = await self._s.execute(text(f"""

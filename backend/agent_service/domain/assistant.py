@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from hisar_core.assistants import Definition, Skill, compose_system_prompt
+from hisar_core.assistants import Definition, Delegate, Skill, compose_system_prompt
 from hisar_core.skills import select
 
 ASSISTANT_PREFIX = "assistant:"
@@ -35,6 +35,7 @@ class AssistantDefinition:
     code_exec: bool = False         # kod çalıştırma araçları (ADR-042)
     api_write: str = "off"          # API'de yazma (ADR-046): off | approve | auto
     api_auto_tools: tuple[str, ...] = ()
+    delegates: tuple[Delegate, ...] = ()   # alt asistanlar (ADR-047)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -51,7 +52,7 @@ class AssistantDefinition:
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
                    stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,
-                   api_write=d.api_write, api_auto_tools=d.api_auto_tools,
+                   api_write=d.api_write, api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks)
 
 

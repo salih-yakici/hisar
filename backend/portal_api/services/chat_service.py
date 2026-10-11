@@ -74,14 +74,24 @@ class ChatService:
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                             draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False,
-                            attachments: list[dict] | None = None, action: dict | None = None) -> ChatAnswer:
+                            attachments: list[dict] | None = None, action: dict | None = None,
+                            version: int | None = None, eval_data: dict | None = None,
+                            record: bool = False) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
-        değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031)."""
+        değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031). Değerlendirmede (ADR-047) `version`
+        o yayın sürümünü çalıştırır (test / üretim hedefi), `eval_data` kayıtlı bağlı sistem yanıtları (koşu dış
+        sisteme gitmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner — senaryoya eklemek için)."""
         call = _act(_attach(await self._assistant_call(actor, assistant_id, messages, draft,
                                                        published_only=not evaluation), attachments), action)
         if evaluation:
             call.metadata["hisar_channel"] = "eval"
+            if version is not None and draft is None:
+                call.model = f"{call.model}@v{version}"
+            if record:
+                call.metadata["hisar_record"] = True
+            else:
+                call.metadata["hisar_eval"] = eval_data or {"mocks": [], "tools": []}
         return await self._send(call)
 
     async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],

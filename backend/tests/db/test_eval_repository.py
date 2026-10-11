@@ -72,3 +72,36 @@ async def test_passages_only_ready_long_text_of_given_collections(app_engine, ap
         assert [p.content for p in found] == [long] and found[0].document_id == did and found[0].filename
     async with tenant_session(app_sessions, globex) as s:
         assert await PgEvalRepository(s, globex).passages([cid], 250, 10) == []           # çapraz kiracı
+
+
+async def test_agent_fields_results_and_mock_tools_roundtrip(app_sessions, tenants):
+    """ADR-047: ajan beklentileri, kayıtlı yanıtlar, adımlı sonuç, hedef / sürüm ve araç şemaları gerçek SQL ile."""
+    from dataclasses import replace
+
+    from portal_api.domain.evaluation import MockSpec, ToolExpectation
+    acme, globex = tenants["acme"], tenants["globex"]
+    case = EvalCase("Jira?", expect_tools=(ToolExpectation("search", {"jql": "re:SCRUM"}, 1, 2),),
+                    forbid_tools=("create",), behavior="asks_approval", max_steps=4, max_tokens=900,
+                    mocks=(MockSpec("search", "SCRUM-1", {"jql": "SCRUM"}),))
+    async with tenant_session(app_sessions, acme["tenant"]) as s:
+        repo = PgEvalRepository(s, acme["tenant"])
+        await repo.replace_cases(acme["assistant"], [case])
+        (saved,) = await repo.cases(acme["assistant"])
+        assert replace(saved, id=None) == case
+        run_id = await repo.create_run(acme["assistant"], ACTOR, [saved], None, None, "production", 1)
+        run = await repo.run(run_id)
+        assert (run.target, run.version) == ("production", 1)
+        assert (await repo.run_cases(run_id))[0].mocks == case.mocks
+        result = replace(_result(0, False), steps=({"tool": "mcp:J/search", "arguments": {"jql": "x"}, "ok": True},),
+                         tools_ok=False, behavior_ok=True, budget_ok=None, step_count=1, notes=("search çağrılmadı",))
+        await repo.add_result(run_id, result)
+        (back,) = await repo.results(run_id)
+        assert back.steps == result.steps and back.tools_ok is False and back.notes == ("search çağrılmadı",)
+        await repo.save_mock_tools(acme["assistant"], [{"connection": "jira", "tool": "search", "description": "d",
+                                                        "input_schema": {"type": "object"}}])
+        await repo.save_mock_tools(acme["assistant"], [{"connection": "jira", "tool": "search", "description": "yeni",
+                                                        "input_schema": {"type": "object"}}])
+        tools = [t for t in await repo.mock_tools(acme["assistant"]) if t["connection"] == "jira"]
+        assert [(t["tool"], t["description"]) for t in tools] == [("search", "yeni")]
+    async with tenant_session(app_sessions, globex["tenant"]) as s:
+        assert await PgEvalRepository(s, globex["tenant"]).mock_tools(acme["assistant"]) == []

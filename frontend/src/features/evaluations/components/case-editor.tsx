@@ -11,6 +11,8 @@ import { errorMessage } from "@/lib/errors"
 import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
 import { rowProblems, templateCsv } from "../report"
 import type { EvalCase } from "../types"
+import { AgentExpectations } from "./agent-expectations"
+import { RecordPanel } from "./record-panel"
 import { SuggestionPanel } from "./suggestion-panel"
 
 type Row = EvalCase & { key: string; terms: string }
@@ -23,17 +25,19 @@ const toRow = (c: EvalCase, i: number): Row => ({
 function fromRow(row: Row): EvalCase {
   const { terms, ...rest } = row
   return {
-    id: rest.id,
-    question: rest.question,
-    expected: rest.expected,
-    source: rest.source,
-    refuse: rest.refuse,
-    tag: rest.tag,
+    ...withoutKey(rest),
     must_include: terms
       .split(/[;|\n]/)
       .map((t) => t.trim())
       .filter(Boolean),
   }
+}
+
+/** Satırın arayüz anahtarı sunucuya gitmez. */
+function withoutKey<T extends { key: string }>(row: T): Omit<T, "key"> {
+  const copy: Partial<T> = { ...row }
+  delete copy.key
+  return copy as Omit<T, "key">
 }
 
 /**
@@ -129,6 +133,14 @@ export function CaseEditor({ assistantId, cases }: { assistantId: string; cases:
           {t("{{count}} soru", { count: rows.length })}
         </span>
       </div>
+
+      <RecordPanel
+        assistantId={assistantId}
+        onAdd={(c) => {
+          setRows((cur) => [...cur, toRow(c, cur.length)])
+          setDirty(true)
+        }}
+      />
 
       <SuggestionPanel
         assistantId={assistantId}
@@ -287,6 +299,7 @@ function CaseRow({
             </div>
           </>
         )}
+        <AgentExpectations value={row} onChange={onChange} />
       </div>
     </li>
   )

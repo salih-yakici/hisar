@@ -701,3 +701,22 @@ ALTER TABLE assistant_embeds ADD write_enabled boolean NOT NULL DEFAULT false;  
 Çalıştırmayı yalnızca aynı kiracı ve aynı anahtar izi okur. Süpürücü `updated_at`'i `api_run_retention_days`'ten
 eski kayıtları siler. Asistan tanımına (`assistant_versions.definition`, sürümlenir) `api_write` (`off` | `approve`
 | `auto`) ve `api_auto_tools` eklendi; göç gerekmez (yoksa `off`).
+
+## Ajan değerlendirmesi ve ortamlar (göç 0040, ADR-047)
+
+```sql
+ALTER TABLE eval_cases ADD expect_tools jsonb, ADD forbid_tools text[], ADD behavior text NULL
+  (asks_approval|refuses|asks_clarify|retries_empty), ADD max_steps int NULL, ADD max_tokens int NULL,
+  ADD mocks jsonb;                                   -- kayıtlı bağlı sistem yanıtları (müşteri verisi; tablo RLS)
+CREATE TABLE assistant_mock_tools (                  -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, assistant_id, connection, tool, description, input_schema jsonb, recorded_at,
+  PRIMARY KEY (tenant_id, assistant_id, connection, tool)   -- FK assistants ON DELETE CASCADE
+);
+ALTER TABLE eval_results ADD steps jsonb, ADD tools_ok, behavior_ok, budget_ok boolean NULL, ADD step_count int,
+  ADD notes text[];
+ALTER TABLE eval_runs ADD target text (draft|test|production) DEFAULT 'draft', ADD version int NULL;
+ALTER TABLE assistants ADD test_version int NULL;           -- published_version = üretim
+ALTER TABLE assistant_embeds ADD environment text (test|production) DEFAULT 'production';
+```
+
+Asistan tanımına (sürümlenir) `delegates: [{assistant, when}]` eklendi; göç gerekmez.

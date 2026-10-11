@@ -58,7 +58,17 @@ function AssistantPage() {
   return (
     <AssistantWizard
       guard={<GuardrailSummary />}
-      evaluation={(draft) => <EvalPanel assistantId={assistant.data.id} draft={draft} initialTab={sekme} />}
+      evaluation={(draft) => (
+        <EvalPanel
+          assistantId={assistant.data.id}
+          draft={draft}
+          initialTab={sekme}
+          environments={{
+            test: assistant.data.test_version ?? null,
+            production: assistant.data.published_version ?? null,
+          }}
+        />
+      )}
       openEvaluation={sekme !== undefined}
       key={assistant.data.id}
       assistant={assistant.data}

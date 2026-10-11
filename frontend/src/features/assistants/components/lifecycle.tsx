@@ -1,5 +1,13 @@
 import { useId, useState } from "react"
-import { CheckCircle2Icon, HistoryIcon, RocketIcon, RotateCcwIcon, XCircleIcon } from "lucide-react"
+import {
+  ArrowUpRightIcon,
+  CheckCircle2Icon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  RocketIcon,
+  RotateCcwIcon,
+  XCircleIcon,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { cn } from "cn"
@@ -25,6 +33,8 @@ import type { PublishCheck } from "../api"
 import {
   useCollectionChoices,
   useMcpConnections,
+  usePromoteAssistant,
+  usePromoteCheck,
   usePublishAssistant,
   usePublishCheck,
   useRestoreVersion,
@@ -52,8 +62,11 @@ export function LifecycleStrip({
   formDirty: boolean
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<"all" | "test" | null>(null)
+  const [promoting, setPromoting] = useState(false)
   const published = assistant.published_version != null
+  // Test ortamı (ADR-047): test etiketi üretimden farklı sürümdeyse şeritte görünür, üretime alınabilir
+  const testAhead = assistant.test_version != null && assistant.test_version !== assistant.published_version
   // Tanım aynı olsa da seçili skill'in yeni sürümü yayına çıkabilir (ADR-045): karar yayın kontrolünden
   const check = usePublishCheck(assistant.id, canManage && published)
   const changed = assistant.has_unpublished_changes || !!check.data?.has_changes
@@ -70,6 +83,12 @@ export function LifecycleStrip({
       ) : (
         <span className="text-sm font-medium">{t("Yayınlanmadı")}</span>
       )}
+      {testAhead && (
+        <StatusBadge tone="neutral">
+          <FlaskConicalIcon aria-hidden className="size-3.5" />
+          {t("Testte: v{{version}}", { version: assistant.test_version })}
+        </StatusBadge>
+      )}
       {!published ? (
         <StatusBadge tone="warning">{t("Sohbet, API ve gömülü pencerede kapalı")}</StatusBadge>
       ) : (
@@ -84,22 +103,46 @@ export function LifecycleStrip({
           {formDirty && (
             <span className="text-[13px] text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
           )}
-          <Button type="button" size="sm" disabled={formDirty || !changed} onClick={() => setOpen(true)}>
+          {testAhead && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setPromoting(true)}>
+              <ArrowUpRightIcon aria-hidden /> {t("Üretime al")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={formDirty || !changed}
+            onClick={() => setOpen("test")}
+          >
+            <FlaskConicalIcon aria-hidden /> {t("Teste yayınla")}
+          </Button>
+          <Button type="button" size="sm" disabled={formDirty || !changed} onClick={() => setOpen("all")}>
             <RocketIcon aria-hidden /> {t("Yayınla")}
           </Button>
         </div>
       )}
-      {canManage && <PublishDialog assistant={assistant} open={open} onOpenChange={setOpen} />}
+      {canManage && (
+        <PublishDialog
+          assistant={assistant}
+          target={open ?? "all"}
+          open={open != null}
+          onOpenChange={(next) => !next && setOpen(null)}
+        />
+      )}
+      {canManage && testAhead && <PromoteDialog assistant={assistant} open={promoting} onOpenChange={setPromoting} />}
     </div>
   )
 }
 
 function PublishDialog({
   assistant,
+  target,
   open,
   onOpenChange,
 }: {
   assistant: Assistant
+  target: "all" | "test"
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -113,12 +156,18 @@ function PublishDialog({
 
   async function onPublish() {
     try {
-      const saved = await publish.mutateAsync({ id: assistant.id, note: trimmed })
+      const saved = await publish.mutateAsync({ id: assistant.id, note: trimmed, target })
       toast.success(
-        t("“{{name}}” v{{version}} yayında; Sohbet, API ve gömülü pencere artık bu sürümü kullanır.", {
-          name: saved.name,
-          version: saved.published_version,
-        })
+        target === "test"
+          ? t("“{{name}}” v{{version}} test ortamında: assistant:{{slug}}@test ve testteki gömme bu sürümü kullanır.", {
+              name: saved.name,
+              version: saved.test_version,
+              slug: saved.slug,
+            })
+          : t("“{{name}}” v{{version}} yayında; Sohbet, API ve gömülü pencere artık bu sürümü kullanır.", {
+              name: saved.name,
+              version: saved.published_version,
+            })
       )
       setNote("")
       onOpenChange(false)
@@ -142,18 +191,23 @@ function PublishDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{t("Taslağı yayınla")}</DialogTitle>
+          <DialogTitle>{target === "test" ? t("Taslağı teste yayınla") : t("Taslağı yayınla")}</DialogTitle>
           <DialogDescription>
-            {assistant.published_version != null
-              ? t("Yeni sürüm v{{version}} olur; v{{current}} geçmişte kalır, istediğin an ona dönebilirsin.", {
-                  version: assistant.published_version + 1,
-                  current: assistant.published_version,
-                })
-              : t("İlk yayın: asistan Sohbet'te, API'de ve (açıksa) gömülü pencerede kullanılabilir olur.")}
+            {target === "test"
+              ? t(
+                  "Yeni sürüm yalnızca test ortamına çıkar (API'de assistant:{{slug}}@test, testteki gömülü pencere). Sohbet ve üretim değişmez; denedikten sonra “Üretime al”. Kurumun yayın kuralları üretime alırken denetlenir.",
+                  { slug: assistant.slug }
+                )
+              : assistant.published_version != null
+                ? t("Yeni sürüm v{{version}} olur; v{{current}} geçmişte kalır, istediğin an ona dönebilirsin.", {
+                    version: assistant.published_version + 1,
+                    current: assistant.published_version,
+                  })
+                : t("İlk yayın: asistan Sohbet'te, API'de ve (açıksa) gömülü pencerede kullanılabilir olur.")}
           </DialogDescription>
         </DialogHeader>
 
-        {check.isPending ? (
+        {target === "test" ? null : check.isPending ? (
           <LoadingSkeleton rows={3} />
         ) : check.isError ? (
           <ErrorState error={check.error} onRetry={() => void check.refetch()} />
@@ -200,10 +254,99 @@ function PublishDialog({
           </Button>
           <Button
             type="button"
-            disabled={publish.isPending || !trimmed || !check.data?.can_publish}
+            disabled={publish.isPending || !trimmed || (target === "all" && !check.data?.can_publish)}
             onClick={() => void onPublish()}
           >
-            <RocketIcon aria-hidden /> {publish.isPending ? t("Yayınlanıyor…") : t("Yayınla")}
+            {target === "test" ? <FlaskConicalIcon aria-hidden /> : <RocketIcon aria-hidden />}
+            {publish.isPending ? t("Yayınlanıyor…") : target === "test" ? t("Teste yayınla") : t("Yayınla")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Test sürümünü üretime al (ADR-047): yeni sürüm açılmaz; kurumun kuralları test sürümüyle denetlenir. */
+function PromoteDialog({
+  assistant,
+  open,
+  onOpenChange,
+}: {
+  assistant: Assistant
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const promote = usePromoteAssistant()
+  const check = usePromoteCheck(assistant.id, open)
+  const production = useVersion(assistant.id, open ? (assistant.published_version ?? null) : null)
+  const tested = useVersion(assistant.id, open ? (assistant.test_version ?? null) : null)
+
+  async function onPromote() {
+    try {
+      const saved = await promote.mutateAsync({ id: assistant.id })
+      toast.success(
+        t("“{{name}}” v{{version}} üretimde; Sohbet, API ve gömülü pencere artık bu sürümü kullanır.", {
+          name: saved.name,
+          version: saved.published_version,
+        })
+      )
+      onOpenChange(false)
+    } catch {
+      void check.refetch()
+    }
+  }
+
+  const diff = production.data && tested.data && diffDefinitions(production.data, tested.data)
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (promote.isPending) return
+        onOpenChange(next)
+        if (!next) promote.reset()
+      }}
+    >
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t("v{{version}} üretime al", { version: assistant.test_version })}</DialogTitle>
+          <DialogDescription>
+            {assistant.published_version != null
+              ? t("Testteki v{{test}} üretime geçer; v{{current}} geçmişte kalır, istediğin an ona dönebilirsin.", {
+                  test: assistant.test_version,
+                  current: assistant.published_version,
+                })
+              : t("Testteki sürüm Sohbet'te, API'de ve gömülü pencerede kullanılabilir olur.")}
+          </DialogDescription>
+        </DialogHeader>
+        {check.isPending ? (
+          <LoadingSkeleton rows={3} />
+        ) : check.isError ? (
+          <ErrorState error={check.error} onRetry={() => void check.refetch()} />
+        ) : (
+          <PublishChecks check={check.data} />
+        )}
+        {diff && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t("Üretimdeki sürüme göre değişenler")}</h3>
+            <DiffView diff={diff} />
+          </section>
+        )}
+        {promote.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(promote.error)}
+          </p>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="ghost" disabled={promote.isPending} onClick={() => onOpenChange(false)}>
+            {t("Vazgeç")}
+          </Button>
+          <Button
+            type="button"
+            disabled={promote.isPending || !check.data?.can_publish}
+            onClick={() => void onPromote()}
+          >
+            <ArrowUpRightIcon aria-hidden /> {promote.isPending ? t("Alınıyor…") : t("Üretime al")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -326,6 +469,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Skill'ler")} change={diff.skills} name={skillName} />
       <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
       <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
+      <ListDiff label={t("Alt asistanlar")} change={diff.delegates} name={(x) => x} />
       <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
       {diff.settings.map((s) => (
         <p key={s.field}>
@@ -393,6 +537,7 @@ export function VersionsPanel({ assistant }: { assistant: Assistant }) {
               <span className="flex items-center gap-2">
                 <span className="font-medium">v{v.version}</span>
                 {v.active && <StatusBadge tone="success">{t("Yayında")}</StatusBadge>}
+                {v.test && !v.active && <StatusBadge tone="neutral">{t("Testte")}</StatusBadge>}
               </span>
               <span className="line-clamp-2 break-words">{v.note}</span>
               <span className="text-xs text-muted-foreground">{formatDateTime(v.published_at)}</span>

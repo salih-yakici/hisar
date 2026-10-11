@@ -1,0 +1,90 @@
+import { useState } from "react"
+import { RadioIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { StepItems } from "@/components/shared/chat-conversation"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { errorMessage } from "@/lib/errors"
+import { useRecordEvalCase } from "../hooks/use-evaluations"
+import type { EvalCase, EvalRecord } from "../types"
+
+/**
+ * Kayıttan senaryo (ADR-047): soru kayıtlı taslakla bir kez çalışır — bağlı sistem okumaları gerçek, yazma kuru.
+ * Çağrılan araçlar beklenen araç, okunan yanıtlar kayıtlı yanıt olarak düzenleyiciye eklenir (kaydetmeden).
+ * Sonraki değerlendirmeler bağlı sisteme gitmez; sonuç tekrarlanabilir.
+ */
+export function RecordPanel({ assistantId, onAdd }: { assistantId: string; onAdd: (c: EvalCase) => void }) {
+  const { t } = useTranslation()
+  const [question, setQuestion] = useState("")
+  const [last, setLast] = useState<EvalRecord | null>(null)
+  const record = useRecordEvalCase()
+
+  async function run() {
+    try {
+      const r = await record.mutateAsync({ assistantId, question })
+      setLast(r)
+      onAdd(r.case)
+      setQuestion("")
+    } catch {
+      // hata aşağıda
+    }
+  }
+
+  return (
+    <section aria-labelledby="kayit-baslik" className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+      <h4 id="kayit-baslik" className="text-sm font-medium">
+        {t("Bağlı sistemden kaydet")}
+      </h4>
+      <p className="text-[13px] text-muted-foreground">
+        {t(
+          "Soruyu asistana bir kez sor: bağlı sistemlerden okunan yanıtlar kaydedilir ve senaryoya eklenir. Değerlendirme bundan sonra gerçek sisteme gitmeden aynı yanıtlarla koşar. Yazma işlemleri gerçek sisteme gitmez."
+        )}
+      </p>
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (question.trim()) void run()
+        }}
+      >
+        <label htmlFor="kayit-soru" className="sr-only">
+          {t("Kaydedilecek soru")}
+        </label>
+        <Input
+          id="kayit-soru"
+          value={question}
+          maxLength={2000}
+          placeholder={t("ör. SCRUM projesinde açık kayıtlar neler?")}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={!question.trim() || record.isPending}>
+          <RadioIcon aria-hidden /> {record.isPending ? t("Çalışıyor…") : t("Çalıştır ve kaydet")}
+        </Button>
+      </form>
+      {record.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(record.error)}
+        </p>
+      )}
+      {last && (
+        <div role="status" className="flex flex-col gap-1 text-[13px]">
+          <span>
+            {t("Senaryo eklendi: {{tools}} beklenen araç, {{mocks}} kayıtlı yanıt. Gözden geçirip kaydet.", {
+              tools: last.case.expect_tools?.length ?? 0,
+              mocks: last.case.mocks?.length ?? 0,
+            })}
+          </span>
+          {last.truncated && (
+            <span className="text-warning">{t("Bir yanıt kayıt sınırına sığmadı ve kısaltıldı.")}</span>
+          )}
+          {last.steps.length > 0 && (
+            <div className="text-muted-foreground">
+              <StepItems steps={last.steps} />
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

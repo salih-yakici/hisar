@@ -109,7 +109,7 @@ export const saveEmbed = ({
   body,
 }: {
   id: string
-  body: { enabled: boolean; allowed_origins: string[]; write_enabled?: boolean }
+  body: { enabled: boolean; allowed_origins: string[]; write_enabled?: boolean; environment?: "test" | "production" }
 }) => api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
 
 export type McpConnectionChoice = components["schemas"]["McpConnectionOut"]
@@ -159,8 +159,18 @@ export const versionQueryOptions = (id: string, version: number) =>
     staleTime: Infinity, // sürüm değişmez
   })
 
-export const publishAssistant = ({ id, note }: { id: string; note: string }) =>
-  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/publish`, { note })
+export const publishAssistant = ({ id, note, target = "all" }: { id: string; note: string; target?: "all" | "test" }) =>
+  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/publish`, { note, target })
+
+/** Test / üretim ortamları (ADR-047): test sürümünü üretime alma penceresi ve işlemi. */
+export const promoteCheckQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "promote-check"] as const,
+    queryFn: ({ signal }) => api.get<PublishCheck>(`/assistants/${encodeURIComponent(id)}/promote-check`, { signal }),
+  })
+
+export const promoteAssistant = ({ id }: { id: string }) =>
+  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/promote`)
 
 export const restoreVersion = ({ id, version, note }: { id: string; version: number; note?: string }) =>
   api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/versions/${version}/restore`, note ? { note } : {})

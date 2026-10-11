@@ -33,6 +33,7 @@ class Assistant:
     published_fingerprint: str | None = None
     published_at: datetime | None = None
     draft_changed_at: datetime | None = None
+    test_version: int | None = None     # test ortamının sürümü (ADR-047); published_version = üretim
 
     @property
     def draft_fingerprint(self) -> str:

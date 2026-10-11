@@ -430,7 +430,9 @@ GET    /skills/{slug}/usage                              (owner/admin) → [{ass
 
 ```
 GET  /assistants/{id}/publish-check                      (owner/admin) → {has_changes, can_publish, last_eval, rules[]}
-POST /assistants/{id}/publish {note}                     (owner/admin) → AssistantOut
+POST /assistants/{id}/publish {note, target?: all|test}  (owner/admin) → AssistantOut
+GET  /assistants/{id}/promote-check                      (owner/admin) → {has_changes, can_publish, last_eval, rules[]}
+POST /assistants/{id}/promote                            (owner/admin) → AssistantOut   (test sürümü → üretim)
 GET  /assistants/{id}/versions                           (owner/admin) → [{version, note, published_by, published_at, fingerprint, active}]
 GET  /assistants/{id}/versions/{v}                       (owner/admin) → {…, definition, collection_ids}
 POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
@@ -452,6 +454,14 @@ PUT  /tenants/me/publish-rules {min_eval_score?, require_eval} (owner/admin)
   `publish_rule_failed` (ayrıntıda kural adları).
 - Hiç yayınlanmamış asistan: üyenin listesinde yok, asistan sohbeti `assistant_not_published`, gömme açılamaz
   (`assistant_not_published`), API `assistant_not_found`.
+- **Test / üretim (H7, ADR-047)**: `AssistantOut.test_version`, sürüm listesinde `test`. `target: test` yeni sürümü
+  yalnızca test etiketine bağlar (kural uygulanmaz; taslak test sürümüyle aynıysa `nothing_to_publish`);
+  `target: all` (varsayılan) üretim ve test ikisini birden. `promote` test sürümünü üretime alır, yeni sürüm açmaz;
+  yayın kuralları test sürümüyle denetlenir (`publish_rule_failed`), test yoksa `environment_empty`, zaten
+  üretimdeyse `nothing_to_publish`. API'de `assistant:<ad>@test`; gömme ayarında / oturumda `environment`.
+- **Alt asistanlar (H7, ADR-047)**: tanımda `delegates: [{assistant, when ≤ 300}]` (en çok `delegates_per_assistant`);
+  kurumda yayınlanmış, kendisi olmayan asistan (`delegate_invalid`), iki yönlü bağ yok (`delegate_cycle`). Adımda
+  `asistan:<ad>` ve alt adımlar `steps[]`.
 
 ### Asistan değerlendirmesi (ADR-024)
 
@@ -464,7 +474,11 @@ POST   /assistants/{id}/eval/cases/import     multipart `file` (.xlsx | .csv, �
 POST   /assistants/{id}/eval/suggestions      {existing?: [soru]} → aday sorular (bağlı dokümanlardan); KAYDETMEZ
 GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
                                                  failed, error, created_at, started_at, finished_at}]
-POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}} → 202 koşu (kuyrukta)
+POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: draft|test|production}
+                                               → 202 koşu (kuyrukta); test / üretim o ortamın sürümünü koşar
+POST   /assistants/{id}/eval/record           {question} → {case (önerilen senaryo, KAYDEDİLMEDİ), answer, steps[],
+                                                 truncated}; bağlı sistem okumaları canlı, yazma kuru (ADR-047)
+GET    /assistants/{id}/eval/mock-tools       → [{connection, tool, recorded_at}] (kayıtlı araç şemaları)
 GET    /assistants/{id}/eval/runs/{run}       → {run, results: [{position, question, expected, refuse, answer,
                                                  verdict, reason, must_include_ok, source_ok, refuse_ok, passed,
                                                  sources[], duration_ms}]}
@@ -492,6 +506,14 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   değil; "cevabı yok" sorusunda "bulunamadı" demiş olmak. Asistan ya da yargıç cevap veremezse `error`
   (koşu sürer); asistan silindi / kurum askıda / taslak geçersizse koşu `failed`.
 - Sonuç yalnızca bilgi verir; asistan kaydını engellemez.
+- **Ajan senaryosu (H7, ADR-047)**: vakada `expect_tools: [{tool, args: {alan: örüntü}, min, max?}]` (≤ 10),
+  `forbid_tools[]`, `behavior: asks_approval | refuses | asks_clarify | retries_empty`, `max_steps`, `max_tokens`,
+  `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).
+  Örüntü: düz metin içerir, `=metin` eşit, `re:ifade` düzenli ifade (≤ `eval_pattern_max_chars`; iç içe tekrar
+  reddedilir). Araç adı: `searchJiraIssuesUsingJql` ya da `<bağlantı adı>/<araç>`, yerleşik araçlar adıyla,
+  alt asistan `asistana_sor` ya da kısa adı. Yalnızca ajan beklentisi olan soru geçerli; yargıç çalışmaz.
+  Koşuda bağlı sisteme gidilmez: kayıtlı yanıt, yoksa "kayıtlı yanıt yok". Sonuçta `steps[]`, `tools_ok`,
+  `behavior_ok`, `budget_ok`, `step_count`, `notes[]`, `tokens`; koşuda `target`, `version`.
 
 ### Koruma kuralları (1.10.6, ADR-019)
 
@@ -550,6 +572,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
+- Ortam (ADR-047): `PUT …/embed {environment: test|production}` (test seçilirse test sürümü olmalı,
+  `environment_empty`); oturum gövdesinde `environment` ayarı geçersiz kılar. Test penceresi `assistant:<ad>@test`.
 - Pencerede yazma (ADR-046): `write_enabled` açık **ve** oturum `user` ile açıldıysa yazma aracı onaylıdır —
   `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
   Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya

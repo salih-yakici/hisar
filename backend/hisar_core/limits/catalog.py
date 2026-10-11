@@ -54,6 +54,12 @@ class Limit(StrEnum):
     API_RUN_RETENTION_DAYS = "api_run_retention_days"
     API_RUN_FILES_MAX = "api_run_files_max"               # /v1/runs girdi dosyası (sandbox girdi/)
     API_RUN_FILE_MAX_BYTES = "api_run_file_max_bytes"
+    # Ajan değerlendirmesi, alt asistan (ADR-047)
+    EVAL_MOCKS_PER_CASE = "eval_mocks_per_case"
+    EVAL_MOCK_BYTES_PER_CASE = "eval_mock_bytes_per_case"
+    EVAL_PATTERN_MAX_CHARS = "eval_pattern_max_chars"
+    DELEGATES_PER_ASSISTANT = "delegates_per_assistant"
+    DELEGATE_TIMEOUT_S = "delegate_timeout_s"
     MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     UPLOAD_PER_HOUR = "upload_per_hour"

@@ -18,19 +18,22 @@ from hisar_core.assistants import Definition, fingerprint
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.chat import ChatMessage
+from portal_api.domain.chat import ChatMessage, ChatStep
 from portal_api.domain.evaluation import (
     ACTIVE,
     JUDGE_SYSTEM,
     SUGGEST_MIN_CHARS,
     SUGGEST_MODEL,
     SUGGEST_SYSTEM,
+    TARGETS,
+    AgentRules,
     CaseResult,
     EvalCase,
     EvalRun,
     RunActor,
     RunStatus,
     Verdict,
+    agent_checks,
     checks,
     clean_cases,
     judge_prompt,
@@ -39,6 +42,7 @@ from portal_api.domain.evaluation import (
     passed,
     spread,
     suggest_prompt,
+    suggest_record,
 )
 from portal_api.ports import CaseImporter, EvalQueue, TenantDirectory, TenantScope
 from portal_api.services.chat_service import ChatService
@@ -59,6 +63,29 @@ class RunDetail:
     results: list[CaseResult]
 
 
+@dataclass(frozen=True)
+class Recording:
+    """Kayıt sonucu (ADR-047): önerilen senaryo (kaydedilmedi), cevap, adımlar."""
+    case: EvalCase
+    answer: str
+    steps: tuple[ChatStep, ...]
+    truncated: bool
+
+
+def agent_rules(limits) -> AgentRules:
+    return AgentRules(limits[Limit.EVAL_MOCKS_PER_CASE], limits[Limit.EVAL_MOCK_BYTES_PER_CASE],
+                      limits[Limit.EVAL_PATTERN_MAX_CHARS])
+
+
+def step_json(s: ChatStep) -> dict:
+    """Sonuçta saklanan adım (müşteri verisi, RLS): araç, argüman, sonuç işaretleri; kod çıktısı yok."""
+    return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
+            **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
+            **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
+            **({"dry_run": True} if s.dry_run else {}),
+            **({"steps": [step_json(c) for c in s.children]} if s.children else {})}
+
+
 class EvaluationService:
     def __init__(self, scope: TenantScope, queue: EvalQueue, importer: CaseImporter, chat: ChatService | None = None,
                  suggest_batch: int = 5) -> None:
@@ -75,7 +102,8 @@ class EvaluationService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             await _assistant(uow, assistant_id)
-            cases = clean_cases(raw, (await uow.effective_limits())[Limit.EVAL_CASES_PER_ASSISTANT])
+            limits = await uow.effective_limits()
+            cases = clean_cases(raw, limits[Limit.EVAL_CASES_PER_ASSISTANT], rules=agent_rules(limits))
             await uow.evals.replace_cases(assistant_id, cases)
             await uow.audit.append("assistant.eval_set_saved", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "cases": len(cases)})
@@ -112,11 +140,21 @@ class EvaluationService:
         raise AppError("eval_suggestion_failed", 502, "Öneri üretilemedi; tekrar dene")
 
     async def start(self, actor: Principal, assistant_id: UUID,
-                    draft: tuple[Definition, list[UUID]] | None = None) -> EvalRun:
-        """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir."""
+                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft") -> EvalRun:
+        """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir; `target` test /
+        production o ortamın sürümünü (ADR-047)."""
         actor.require_role(Role.OWNER, Role.ADMIN)
+        if target not in TARGETS:
+            raise AppError("validation_error", 422, "Hedef: draft, test ya da production")
         async with self._scope(actor.tenant_id) as uow:
             assistant = await _assistant(uow, assistant_id)
+            version = None
+            if target != "draft":
+                draft = None
+                version = assistant.test_version if target == "test" else assistant.published_version
+                if version is None:
+                    raise AppError("environment_empty", 409,
+                                   "Bu ortamda sürüm yok; önce " + ("teste yayınla" if target == "test" else "yayınla"))
             cases = await uow.evals.cases(assistant_id)
             if not cases:
                 raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
@@ -129,10 +167,13 @@ class EvaluationService:
             run_actor = RunActor(actor.subject, actor.role.value if actor.role else "", actor.groups)
             # Hangi taslakla koştu (yayın kuralları, ADR-043): formdaki taslak ya da kayıtlı taslak
             print_ = fingerprint(draft[0], draft[1]) if draft is not None else assistant.draft_fingerprint
-            run_id = await uow.evals.create_run(assistant_id, run_actor, cases, snapshot, print_)
+            if version is not None:               # ortam sürümüyle koştu: kurallar o sürümle karşılaştırır
+                found = await uow.assistants.version(assistant_id, version)
+                print_ = found.fingerprint if found else print_
+            run_id = await uow.evals.create_run(assistant_id, run_actor, cases, snapshot, print_, target, version)
             await uow.audit.append("assistant.eval_started", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
-                                           "draft": draft is not None})
+                                           "draft": draft is not None, "target": target})
             run = await uow.evals.run(run_id)
         try:
             await self._queue.enqueue(actor.tenant_id, run_id)
@@ -142,6 +183,34 @@ class EvaluationService:
             raise
         assert run is not None
         return run
+
+    async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording:
+        """Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır; bağlı sistem okumaları canlı, yazma kuru.
+        Okunan yanıtlar senaryo önerisi olur (KAYDEDİLMEZ); araç şemaları değerlendirme için saklanır."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        assert self._chat is not None
+        question = " ".join(question.split())[:2000]
+        if not question:
+            raise AppError("validation_error", 422, "Soru boş olamaz")
+        async with self._scope(actor.tenant_id) as uow:
+            await _assistant(uow, assistant_id)
+            limits = await uow.effective_limits()
+        reply = await self._chat.ask_assistant(actor, assistant_id, [ChatMessage("user", question)],
+                                               evaluation=True, record=True)
+        tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None
+        case, tools, truncated = suggest_record(question, reply.recorded, [step_json(s) for s in reply.steps],
+                                                tokens, agent_rules(limits))
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.evals.save_mock_tools(assistant_id, tools)
+            await uow.audit.append("assistant.eval_recorded", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "calls": len(reply.recorded)})
+        return Recording(case, reply.answer, reply.steps, truncated)
+
+    async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict]:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            await _assistant(uow, assistant_id)
+            return await uow.evals.mock_tools(assistant_id)
 
     async def runs(self, actor: Principal, assistant_id: UUID) -> list[EvalRun]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -197,13 +266,16 @@ class EvalRunner:
         draft = None
         if run.draft:
             draft = (Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]])
+        async with self._scope(tenant_id) as uow:
+            tools = [{k: t[k] for k in ("connection", "tool", "description", "input_schema")}
+                     for t in await uow.evals.mock_tools(run.assistant_id)]
         try:
             for position, case in enumerate(cases):
                 if position in done:
                     continue
                 if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
                     return RunStatus.CANCELLED
-                result = await self._evaluate(actor, run.assistant_id, draft, position, case)
+                result = await self._evaluate(actor, run.assistant_id, draft, position, case, run.version, tools)
                 async with self._scope(tenant_id) as uow:
                     await uow.evals.add_result(run_id, result)
         except AppError as exc:
@@ -214,11 +286,16 @@ class EvalRunner:
         return RunStatus.DONE
 
     async def _evaluate(self, actor: Principal, assistant_id: UUID, draft, position: int,
-                        case: EvalCase) -> CaseResult:
+                        case: EvalCase, version: int | None = None, tools: list[dict] | None = None) -> CaseResult:
         started = time.monotonic()
+        # Bağlı sistem yanıtları kayıttan (ADR-047): koşu dış sisteme gitmez
+        eval_data = {"tools": tools or [],
+                     "mocks": [{"tool": m.tool, "args": m.args or None, "response": m.response, "is_error": m.is_error}
+                               for m in case.mocks]}
         try:
             reply = await self._retrying(lambda: self._chat.ask_assistant(
-                actor, assistant_id, [ChatMessage("user", case.question)], draft, evaluation=True))
+                actor, assistant_id, [ChatMessage("user", case.question)], draft, evaluation=True, version=version,
+                eval_data=eval_data))
         except AppError as exc:
             if exc.code in _FATAL:
                 raise
@@ -227,12 +304,22 @@ class EvalRunner:
                    for s in reply.sources]
         tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None
         duration = round((time.monotonic() - started) * 1000)
-        verdict, reason = await self._judge(actor, case, reply.answer)
+        steps = [step_json(s) for s in reply.steps]
+        agent = agent_checks(case, steps, reply.answer, tokens) if case.agentic or case.mocks else None
         c = checks(case, reply.answer, sources)
-        reason = " ".join(filter(None, [reason, *(f"({n})" for n in c.notes)]))
+        if case.judged:
+            verdict, reason = await self._judge(actor, case, reply.answer)
+        else:   # yalnızca ajan beklentisi: yargıç yok, karar ajan kontrollerinden
+            ok = agent is not None and False not in (agent.tools_ok, agent.behavior_ok, agent.budget_ok)
+            verdict, reason = (Verdict.CORRECT if ok else Verdict.INCORRECT), "Ajan kontrolleri"
+        notes = (*c.notes, *(agent.notes if agent else ()))
+        reason = " ".join(filter(None, [reason, *(f"({n})" for n in notes)]))
         return CaseResult(position, case.id, case.question, case.expected, case.refuse, reply.answer, verdict,
-                          reason, c.must_include_ok, c.source_ok, c.refuse_ok, passed(verdict, c, case.refuse),
-                          tuple(sources), duration, tokens)
+                          reason, c.must_include_ok, c.source_ok, c.refuse_ok, passed(verdict, c, case.refuse, agent),
+                          tuple(sources), duration, tokens, tuple(steps),
+                          agent.tools_ok if agent else None, agent.behavior_ok if agent else None,
+                          agent.budget_ok if agent else None, agent.step_count if agent else len(steps),
+                          tuple(notes))
 
     async def _judge(self, actor: Principal, case: EvalCase, answer: str) -> tuple[Verdict, str]:
         for _ in range(2):                     # okunamayan yargıç cevabı bir kez yeniden sorulur

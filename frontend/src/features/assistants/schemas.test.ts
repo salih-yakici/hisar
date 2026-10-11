@@ -37,6 +37,7 @@ describe("adım adım form", () => {
       code_exec: false,
       api_write: "off",
       api_auto_tools: [],
+      delegates: [],
       stream: true,
     })
     expect(r.success).toBe(false)

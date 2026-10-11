@@ -28,6 +28,13 @@ _PUBLISHED = text("""
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
      WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = coalesce(CAST(:v AS int), a.published_version)
 """)
+# Test ortamı (ADR-047): `assistant:<ad>@test` test etiketindeki sürüm
+_TEST = text("""
+    SELECT a.slug, a.name, v.definition, v.collection_ids, v.skills_snapshot
+      FROM assistants a
+      JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+     WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = a.test_version
+""")
 
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
@@ -44,10 +51,12 @@ class DbAssistantStore:
         self._sessions = sessions
 
     async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
-        """Taslak (assistants) ya da yayın sürümü (assistant_versions, ADR-043)."""
+        """Taslak (assistants), yayın sürümü (assistant_versions, ADR-043) ya da test etiketi (ADR-047)."""
         async with tenant_session(self._sessions, tenant_id) as s:
             if version == "draft":
                 row = (await s.execute(_GET, {"t": tenant_id, "slug": slug})).first()
+            elif version == "test":
+                row = (await s.execute(_TEST, {"t": tenant_id, "slug": slug})).first()
             else:
                 row = (await s.execute(_PUBLISHED, {"t": tenant_id, "slug": slug,
                                                     "v": version if isinstance(version, int) else None})).first()

@@ -253,6 +253,8 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
                 Limit.CHAT_ATTACHMENT_CHARS: getattr(self._w, "chat_attachment_chars", 60000),
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
+                Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
+                Limit.DELEGATES_PER_ASSISTANT: 3,
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
@@ -466,17 +468,25 @@ class _FakeAssistants:
     def _versions(self, assistant_id):
         return self._w.__dict__.setdefault("assistant_versions", {}).setdefault(assistant_id, [])
 
-    async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor):
+    async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor,
+                          target="all"):
         from portal_api.domain.publish import AssistantVersion
         versions = self._versions(assistant_id)
         v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, _now(),
                              dict(skills_snapshot))
         versions.append(v)
         self._w.__dict__.setdefault("skill_snapshots", {})[(assistant_id, v.version)] = dict(skills_snapshot)
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, published_version=v.version, published_fingerprint=fingerprint,
-                                                       published_at=v.published_at))
+        await self.point(assistant_id, v.version, test=True, production=target == "all")
         return v.version
+
+    async def point(self, assistant_id, version, *, test, production):
+        t, a = self._w.assistants[assistant_id]
+        v = next(x for x in self._versions(assistant_id) if x.version == version)
+        if production:
+            a = replace(a, published_version=version, published_fingerprint=v.fingerprint, published_at=v.published_at)
+        if test:
+            a = replace(a, test_version=version)
+        self._w.assistants[assistant_id] = (t, a)
 
     async def versions(self, assistant_id):
         return list(reversed(self._versions(assistant_id))) if assistant_id in self._mine() else []
@@ -1299,10 +1309,10 @@ class _FakeEvals:
         self._w.eval_cases[(self._t, assistant_id)] = [replace(c, id=c.id if c.id in existing else uuid4())
                                                         for c in cases]
 
-    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None):
+    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None):
         from portal_api.domain.evaluation import EvalRun, RunStatus
         run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
-                      created_at=datetime.now(UTC))
+                      created_at=datetime.now(UTC), target=target, version=version)
         self._w.eval_runs[run.id] = (self._t, run, list(cases))
         self._w.__dict__.setdefault("eval_fingerprints", {})[run.id] = fingerprint
         return run.id
@@ -1371,6 +1381,15 @@ class _FakeEvals:
         run = replace(run, done=run.done + 1, passed=run.passed + ok, partial=run.partial + partial,
                       failed=run.failed + (not ok and not partial))
         self._w.eval_runs[run_id] = (entry[0], run, entry[2])
+
+    async def mock_tools(self, assistant_id):
+        return [t for (tid, aid), items in self._w.__dict__.get("mock_tools", {}).items()
+                if tid == self._t and aid == assistant_id for t in items.values()]
+
+    async def save_mock_tools(self, assistant_id, tools):
+        store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
+        for t in tools:
+            store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
 
 
 class FakeEvalQueue:

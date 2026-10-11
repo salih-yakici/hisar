@@ -16,18 +16,20 @@ class PgEmbedRepository:
 
     async def get(self, assistant_id: UUID) -> EmbedSettings:
         row = (await self._s.execute(text(
-            "SELECT enabled, allowed_origins, write_enabled FROM assistant_embeds"
+            "SELECT enabled, allowed_origins, write_enabled, environment FROM assistant_embeds"
             " WHERE tenant_id = :t AND assistant_id = :a"),
             {"t": self._t, "a": assistant_id})).first()
-        return EmbedSettings(row.enabled, tuple(row.allowed_origins), row.write_enabled) if row else EmbedSettings()
+        return EmbedSettings(row.enabled, tuple(row.allowed_origins), row.write_enabled, row.environment) \
+            if row else EmbedSettings()
 
     async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None:
         await self._s.execute(text("""
-            INSERT INTO assistant_embeds (tenant_id, assistant_id, enabled, allowed_origins, write_enabled)
-            VALUES (:t, :a, :e, :o, :w)
+            INSERT INTO assistant_embeds (tenant_id, assistant_id, enabled, allowed_origins, write_enabled,
+                                          environment)
+            VALUES (:t, :a, :e, :o, :w, :env)
             ON CONFLICT (tenant_id, assistant_id) DO UPDATE
                SET enabled = EXCLUDED.enabled, allowed_origins = EXCLUDED.allowed_origins,
-                   write_enabled = EXCLUDED.write_enabled, updated_at = now()
+                   write_enabled = EXCLUDED.write_enabled, environment = EXCLUDED.environment, updated_at = now()
              WHERE assistant_embeds.tenant_id = :t"""),
             {"t": self._t, "a": assistant_id, "e": settings.enabled, "o": list(settings.origins),
-             "w": settings.write_enabled})
+             "w": settings.write_enabled, "env": settings.environment})

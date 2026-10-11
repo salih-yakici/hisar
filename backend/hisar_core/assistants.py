@@ -37,6 +37,15 @@ API_WRITE_MODES = ("off", "approve", "auto")     # API'de yazma (ADR-046): kapal
 MAX_AUTO_TOOLS = 20
 TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 MCP_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")
+MAX_DELEGATES = 5                                 # üst sınır; kurumun sınırı `delegates_per_assistant` (ADR-047)
+DELEGATE_WHEN_MAX = 300
+
+
+@dataclass(frozen=True)
+class Delegate:
+    """Alt asistan (ADR-047): kurumun yayınlanmış başka bir asistanı, `asistana_sor` aracıyla çağrılır."""
+    assistant: str            # kısa ad
+    when: str                 # ne zaman çağrılacağı (modele araç açıklaması olarak gider)
 
 
 @dataclass(frozen=True)
@@ -57,10 +66,12 @@ class Definition:
     # API'de yazma (ADR-046): yalnızca onaylı yazma açıkken anlamlı; `auto`: listedeki araçlar onaysız çalışır
     api_write: str = "off"
     api_auto_tools: tuple[str, ...] = ()
+    delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
 
     def to_dict(self) -> dict:
         return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
-                "api_auto_tools": list(self.api_auto_tools)}
+                "api_auto_tools": list(self.api_auto_tools),
+                "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
 
     @classmethod
     def from_dict(cls, d: dict) -> Definition:
@@ -71,7 +82,9 @@ class Definition:
                    skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()),
                    stream=bool(d.get("stream", True)), mcp_write=bool(d.get("mcp_write", False)),
                    code_exec=bool(d.get("code_exec", False)), api_write=str(d.get("api_write") or "off"),
-                   api_auto_tools=tuple(d.get("api_auto_tools") or ()))
+                   api_auto_tools=tuple(d.get("api_auto_tools") or ()),
+                   delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
+                                   for x in d.get("delegates") or () if isinstance(x, dict)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
@@ -108,11 +121,22 @@ class Definition:
         auto = tuple(dict.fromkeys(self.api_auto_tools))
         if len(auto) > MAX_AUTO_TOOLS or not all(TOOL_NAME.fullmatch(t) for t in auto):
             raise AppError("validation_error", 422, f"Otomatik araç listesi en çok {MAX_AUTO_TOOLS} geçerli ad")
+        delegates: dict[str, Delegate] = {}
+        for x in self.delegates:
+            slug, when = x.assistant.strip(), " ".join(unicodedata.normalize("NFC", x.when).split())
+            if not SLUG_PATTERN.match(slug) or slug in RESERVED_SLUGS:
+                raise AppError("delegate_invalid", 422, f"Geçersiz alt asistan: {slug[:60]}")
+            if not when or len(when) > DELEGATE_WHEN_MAX:
+                raise AppError("validation_error", 422,
+                               f"Alt asistan için \"ne zaman\" 1–{DELEGATE_WHEN_MAX} karakter olmalı")
+            delegates.setdefault(slug, Delegate(slug, when))
+        if len(delegates) > MAX_DELEGATES:
+            raise AppError("validation_error", 422, f"En fazla {MAX_DELEGATES} alt asistan")
         write = bool(self.mcp_write) and bool(mcp)
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
-                          api_write, auto if api_write == "auto" else ())
+                          api_write, auto if api_write == "auto" else (), tuple(delegates.values()))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

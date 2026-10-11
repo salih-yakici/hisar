@@ -53,6 +53,11 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
 function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSettings }) {
   const [enabled, setEnabled] = useState(data.enabled)
   const [write, setWrite] = useState(data.write_enabled ?? false)
+  // Ortam (ADR-047): pencere test sürümünü çalıştırabilir (test sitesinde deneme); oturum ayrıca seçebilir
+  const [environment, setEnvironment] = useState<"test" | "production">(
+    data.environment === "test" ? "test" : "production"
+  )
+  const hasTest = assistant.test_version != null
   const canWrite = !!assistant.definition.mcp_write
   const [origins, setOrigins] = useState(data.allowed_origins.join("\n"))
   const save = useSaveEmbed()
@@ -64,6 +69,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
   const dirty =
     enabled !== data.enabled ||
     write !== (data.write_enabled ?? false) ||
+    environment !== (data.environment ?? "production") ||
     list.join(",") !== data.allowed_origins.join(",")
   const snippets = embedSnippets({
     sessionsUrl: data.sessions_url,
@@ -76,7 +82,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
     try {
       await save.mutateAsync({
         id: assistant.id,
-        body: { enabled, allowed_origins: list, write_enabled: canWrite && write },
+        body: { enabled, allowed_origins: list, write_enabled: canWrite && write, environment },
       })
       toast.success(enabled ? t("Gömme açıldı.") : t("Gömme kapatıldı."))
     } catch {
@@ -114,6 +120,26 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
             />
           )}
         </FormField>
+        {(hasTest || environment === "test") && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{t("Ortam")}</span>
+            <select
+              className="h-9 w-fit rounded-md border bg-background px-2 text-sm"
+              value={environment}
+              onChange={(e) => setEnvironment(e.target.value as "test" | "production")}
+            >
+              <option value="production">{t("Üretim (v{{v}})", { v: assistant.published_version ?? "—" })}</option>
+              <option value="test" disabled={!hasTest}>
+                {t("Test (v{{v}})", { v: assistant.test_version ?? "—" })}
+              </option>
+            </select>
+            <span className="text-xs text-muted-foreground">
+              {t(
+                "Test: pencere testteki sürümü çalıştırır; test sitende dene, sonra “Üretime al”. Sunucun oturum açarken environment ile de seçebilir."
+              )}
+            </span>
+          </label>
+        )}
         {canWrite && (
           <label className="flex items-center justify-between gap-4 rounded-md border border-warning/30 bg-warning/5 p-3">
             <span className="flex flex-col gap-0.5">

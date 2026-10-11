@@ -19,6 +19,7 @@ export type DefinitionDiff = {
   skills: ListChange
   mcp: ListChange
   auto: ListChange
+  delegates: ListChange
   collections: ListChange
   settings: SettingChange[]
   empty: boolean
@@ -58,9 +59,13 @@ export function diffDefinitions(
     skills: listChange(a.skills, b.skills),
     mcp: listChange(a.mcp, b.mcp),
     auto: listChange(a.api_auto_tools, b.api_auto_tools),
+    delegates: listChange(
+      (a.delegates ?? []).map((d) => `${d.assistant}: ${d.when}`),
+      (b.delegates ?? []).map((d) => `${d.assistant}: ${d.when}`)
+    ),
     collections: listChange(before.collection_ids, after.collection_ids),
     settings,
   }
-  const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.collections]
+  const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.delegates, diff.collections]
   return { ...diff, empty: !prompt && !settings.length && lists.every((l) => !l.added.length && !l.removed.length) }
 }

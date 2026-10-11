@@ -94,6 +94,7 @@ class AssistantsService:
                                               await _approved_mcp(uow))
             await _check_auto_tools(uow, definition)
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
+            await _check_delegates(uow, definition, slug)
             assistant_id = await uow.assistants.create(
                 slug, name, description or (template.description if template else None),
                 template.slug if template else None, template.version if template else None, definition, user_id)
@@ -115,6 +116,7 @@ class AssistantsService:
                                               frozenset(await available_skills(uow, self._skills)),
                                               await _approved_mcp(uow))
             await _check_auto_tools(uow, definition)
+            await _check_delegates(uow, definition, current.slug)
             await _require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
             await uow.assistants.set_collections(assistant_id, ids)
@@ -138,24 +140,66 @@ class AssistantsService:
         return PublishCheck(assistant.has_unpublished_changes or bool(updates), last,
                             last is not None and last.fingerprint == assistant.draft_fingerprint, results, updates)
 
-    async def publish(self, actor: Principal, assistant_id: UUID, note: str | None) -> Assistant:
-        """Taslağı yeni sürüm olarak yayınlar; kanallar artık bunu çalıştırır. Skill metinleri sürüme sabitlenir."""
+    async def publish(self, actor: Principal, assistant_id: UUID, note: str | None,
+                      target: str = "all") -> Assistant:
+        """Taslağı yeni sürüm olarak yayınlar. Skill metinleri sürüme sabitlenir. `target` (ADR-047): all → üretim
+        ve test (kurumun yayın kuralları uygulanır); test → yalnızca test ortamı (kural "Üretime al"da)."""
         actor.require_role(Role.OWNER, Role.ADMIN)
+        if target not in ("all", "test"):
+            raise AppError("validation_error", 422, "Yayın hedefi: all ya da test")
         note = clean_note(note)
         async with self._scope(actor.tenant_id) as uow:
             assistant = _found(await uow.assistants.get(assistant_id))
-            if not assistant.has_unpublished_changes and not await self._skill_updates(uow, assistant):
-                raise AppError("nothing_to_publish", 409, "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
-            failed = [r for r in check_rules(await uow.publish_rules.get(), assistant.draft_fingerprint,
-                                             await uow.evals.latest_done(assistant_id)) if not r.ok]
-            if failed:
-                raise AppError("publish_rule_failed", 409, " ".join(r.detail for r in failed),
-                               [{"field": r.rule, "issue": "failed"} for r in failed])
+            updates = await self._skill_updates(uow, assistant)
+            if target == "test":
+                current = await uow.assistants.version(assistant_id, assistant.test_version) \
+                    if assistant.test_version else None
+                if current is not None and current.fingerprint == assistant.draft_fingerprint and not updates:
+                    raise AppError("nothing_to_publish", 409, "Taslak test sürümüyle aynı; yayınlanacak değişiklik yok")
+            else:
+                if not assistant.has_unpublished_changes and not updates:
+                    raise AppError("nothing_to_publish", 409,
+                                   "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
+                _require_rules(check_rules(await uow.publish_rules.get(), assistant.draft_fingerprint,
+                                           await uow.evals.latest_done(assistant_id)))
             version = await uow.assistants.add_version(
                 assistant_id, assistant.definition, assistant.collection_ids,
-                await self._skill_snapshot(uow, assistant.definition), assistant.draft_fingerprint, note, actor.subject)
+                await self._skill_snapshot(uow, assistant.definition), assistant.draft_fingerprint, note, actor.subject,
+                target)
             await uow.audit.append("assistant.published", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "version": version})
+                                   detail={"by": actor.subject, "version": version, "target": target})
+            return _found(await uow.assistants.get(assistant_id))
+
+    async def promote_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
+        """"Üretime al" penceresi (ADR-047): test sürümü üretimden farklı mı, kurallar test sürümüyle geçiyor mu."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            tested = await uow.assistants.version(assistant_id, assistant.test_version) \
+                if assistant.test_version else None
+            last = await uow.evals.latest_done(assistant_id)
+            rules = await uow.publish_rules.get()
+        print_ = tested.fingerprint if tested else ""
+        return PublishCheck(tested is not None and assistant.test_version != assistant.published_version, last,
+                            last is not None and last.fingerprint == print_, check_rules(rules, print_, last))
+
+    async def promote(self, actor: Principal, assistant_id: UUID) -> Assistant:
+        """Test sürümünü üretime alır (yeni sürüm açmaz); kurumun yayın kuralları test sürümüyle denetlenir."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = _found(await uow.assistants.get(assistant_id))
+            if assistant.test_version is None:
+                raise AppError("environment_empty", 409, "Test ortamında sürüm yok; önce teste yayınla")
+            if assistant.test_version == assistant.published_version:
+                raise AppError("nothing_to_publish", 409, "Test sürümü zaten üretimde")
+            tested = await uow.assistants.version(assistant_id, assistant.test_version)
+            assert tested is not None
+            _require_rules(check_rules(await uow.publish_rules.get(), tested.fingerprint,
+                                       await uow.evals.latest_done(assistant_id)))
+            await uow.assistants.point(assistant_id, assistant.test_version, test=False, production=True)
+            await uow.audit.append("assistant.promoted", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "version": assistant.test_version,
+                                           "previous": assistant.published_version})
             return _found(await uow.assistants.get(assistant_id))
 
     async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]:
@@ -296,6 +340,32 @@ def _unique_slug(base: str, taken: set[str]) -> str:
     while f"{base}-{n}" in taken:
         n += 1
     return f"{base}-{n}"
+
+
+def _require_rules(results: list[RuleResult]) -> None:
+    failed = [r for r in results if not r.ok]
+    if failed:
+        raise AppError("publish_rule_failed", 409, " ".join(r.detail for r in failed),
+                       [{"field": r.rule, "issue": "failed"} for r in failed])
+
+
+async def _check_delegates(uow, definition: Definition, own_slug: str) -> None:
+    """Alt asistanlar (ADR-047): kurumda, yayınlanmış, kendisi değil, sayı sınırında; döngü yok (B, A'yı
+    çağırıyorsa A, B'yi çağıramaz — derinlik 1 olsa da iki yönlü bağ anlamsız ve kafa karıştırıcı)."""
+    if not definition.delegates:
+        return
+    cap = (await uow.effective_limits())[Limit.DELEGATES_PER_ASSISTANT]
+    if len(definition.delegates) > cap:
+        raise AppError("validation_error", 422, f"En fazla {cap} alt asistan")
+    by_slug = {a.slug: a for a in await uow.assistants.list()}
+    for d in definition.delegates:
+        found = by_slug.get(d.assistant)
+        if d.assistant == own_slug or found is None or found.published_version is None:
+            raise AppError("delegate_invalid", 422,
+                           f"Alt asistan kurumda yayınlanmış başka bir asistan olmalı: {d.assistant}")
+        published = await uow.assistants.version(found.id, found.published_version)
+        if published is not None and any(x.assistant == own_slug for x in published.definition.delegates):
+            raise AppError("delegate_cycle", 422, f"{found.name} zaten bu asistana soruyor; iki yönlü bağ olmaz")
 
 
 async def _check_auto_tools(uow, definition: Definition) -> None:

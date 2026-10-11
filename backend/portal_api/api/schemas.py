@@ -258,6 +258,7 @@ class ChatStepOut(BaseModel):
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
     output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; ADR-042)
+    steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
 
 
 class ChatFileOut(BaseModel):
@@ -355,6 +356,13 @@ class DefinitionIO(BaseModel):
     code_exec: bool = False                                       # kod çalıştırma, sandbox (ADR-042)
     api_write: Literal["off", "approve", "auto"] = "off"           # API'de yazma (ADR-046)
     api_auto_tools: list[str] = Field(default_factory=list)       # auto: onaysız çalışan yazma araçları
+    delegates: list["DelegateIO"] = Field(default_factory=list, max_length=5)   # alt asistanlar (ADR-047)
+
+
+class DelegateIO(BaseModel):
+    """Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler."""
+    assistant: str = Field(min_length=3, max_length=50)
+    when: str = Field(min_length=1, max_length=300)
 
 
 class SkillOut(BaseModel):
@@ -473,10 +481,12 @@ class AssistantOut(BaseModel):
     published_at: datetime | None = None
     has_unpublished_changes: bool = False
     draft_changed_at: datetime | None = None
+    test_version: int | None = None          # test ortamının sürümü (ADR-047); `assistant:<ad>@test`
 
 
 class PublishIn(BaseModel):
     note: str = Field(min_length=1, max_length=500)
+    target: Literal["all", "test"] = "all"    # all: üretim + test; test: yalnızca test ortamı (ADR-047)
 
 
 class RestoreIn(BaseModel):
@@ -490,6 +500,7 @@ class AssistantVersionOut(BaseModel):
     published_at: datetime
     fingerprint: str
     active: bool
+    test: bool = False                       # test ortamının sürümü (ADR-047)
 
 
 class VersionSkillOut(BaseModel):
@@ -733,12 +744,14 @@ class EmbedSettingsIn(BaseModel):
     enabled: bool
     allowed_origins: list[str] = Field(default_factory=list, max_length=20)
     write_enabled: bool = False                # ADR-046: pencerede onaylı yazma (ziyaretçi kimliğiyle)
+    environment: Literal["test", "production"] = "production"   # ADR-047: pencerenin varsayılan ortamı
 
 
 class EmbedSettingsOut(BaseModel):
     enabled: bool
     allowed_origins: list[str]
     write_enabled: bool = False
+    environment: str = "production"
     widget_url: str           # <script src>: müşteri sayfası
     sessions_url: str         # müşteri arka ucu: POST, API anahtarıyla
     max_ttl_s: int
@@ -749,6 +762,8 @@ class EmbedSessionIn(BaseModel):
     user_groups: list[str] | None = Field(default=None, max_length=20,
                                           description="Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar")
     ttl_s: int | None = Field(default=None, ge=60, le=3600)
+    environment: Literal["test", "production"] | None = Field(default=None, description=(
+        "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam"))
     user: "EmbedVisitorIn | None" = Field(default=None, description=(
         "Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde "
         "bu kimlik görünür"))
@@ -873,6 +888,22 @@ class McpToolsIn(BaseModel):
 
 
 # --- asistan değerlendirmesi (ADR-024) ---
+class EvalToolIO(BaseModel):
+    """Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`)."""
+    tool: str = Field(min_length=1, max_length=160)
+    args: dict[str, str] = Field(default_factory=dict)
+    min: int = Field(default=1, ge=0, le=50)
+    max: int | None = Field(default=None, ge=0, le=50)
+
+
+class EvalMockIO(BaseModel):
+    """Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni."""
+    tool: str = Field(min_length=1, max_length=160)
+    args: dict[str, str] = Field(default_factory=dict)
+    response: str = Field(max_length=100_000)
+    is_error: bool = False
+
+
 class EvalCaseIO(BaseModel):
     id: UUID | None = None
     question: str = Field(max_length=2000)
@@ -881,6 +912,13 @@ class EvalCaseIO(BaseModel):
     source: str | None = Field(default=None, max_length=200)
     refuse: bool = False
     tag: str | None = Field(default=None, max_length=40)
+    # Ajan senaryosu (ADR-047)
+    expect_tools: list[EvalToolIO] = Field(default_factory=list, max_length=10)
+    forbid_tools: list[str] = Field(default_factory=list, max_length=10)
+    behavior: Literal["asks_approval", "refuses", "asks_clarify", "retries_empty"] | None = None
+    max_steps: int | None = Field(default=None, ge=1, le=50)
+    max_tokens: int | None = Field(default=None, ge=1, le=1_000_000)
+    mocks: list[EvalMockIO] = Field(default_factory=list, max_length=50)
 
 
 class EvalCasesIn(BaseModel):
@@ -893,12 +931,33 @@ class EvalSuggestIn(BaseModel):
 
 class EvalRunIn(BaseModel):
     draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
+    target: Literal["draft", "test", "production"] = "draft"   # ADR-047: test / üretim sürümü
+
+
+class EvalRecordIn(BaseModel):
+    """Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştır, bağlı sistem okumalarını senaryoya öner."""
+    question: str = Field(min_length=1, max_length=2000)
+
+
+class EvalMockToolOut(BaseModel):
+    connection: str
+    tool: str
+    recorded_at: datetime
+
+
+class EvalRecordOut(BaseModel):
+    case: EvalCaseIO                 # önerilen senaryo (KAYDEDİLMEDİ): beklenen araçlar + kayıtlı yanıtlar
+    answer: str
+    steps: list[ChatStepOut]
+    truncated: bool = False          # bir yanıt kayıt sınırına sığmadı, kırpıldı
 
 
 class EvalRunOut(BaseModel):
     id: UUID
     status: str            # queued | running | done | failed | cancelled
     draft: bool
+    target: str = "draft"  # draft | test | production (ADR-047)
+    version: int | None = None
     total: int
     done: int
     passed: int
@@ -932,6 +991,14 @@ class EvalResultOut(BaseModel):
     passed: bool
     sources: list[EvalSourceOut]
     duration_ms: int | None
+    tokens: int | None = None
+    # Ajan kontrolleri (ADR-047)
+    steps: list[ChatStepOut] = Field(default_factory=list)
+    tools_ok: bool | None = None
+    behavior_ok: bool | None = None
+    budget_ok: bool | None = None
+    step_count: int | None = None
+    notes: list[str] = Field(default_factory=list)
 
 
 class EvalRunDetailOut(BaseModel):

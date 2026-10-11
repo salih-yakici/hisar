@@ -41,6 +41,7 @@ class ChatStep:
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme)
     output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabında)
+    children: tuple[ChatStep, ...] = ()   # alt asistanın adımları (ADR-047)
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,7 @@ class ChatAnswer:
     pending_action: PendingActionInfo | None = None   # onay bekleyen yazma (ADR-040)
     action: ActionResult | None = None                # bu turda uygulanan karar
     files: tuple[ChatFile, ...] = ()                  # kod çalıştırmasının teslim ettiği dosyalar (ADR-042)
+    recorded: tuple[dict, ...] = ()                   # kayıt kipi: okunan bağlı sistem yanıtları (ADR-047)
 
 
 @dataclass(frozen=True)

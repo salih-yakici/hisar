@@ -34,6 +34,7 @@ class Step:
     empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
     dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
     output: str | None = None     # kod çalıştırma çıktısı (kısaltılmış): yalnızca portal sohbetinde, loglanmaz
+    children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `asistan:<ad>` adımında)
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,8 @@ class AgentResult:
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
     files: list = field(default_factory=list)      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
     sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
+    # Kayıt kipi (ADR-047, yalnızca portal sohbet anahtarı + değerlendirme): okunan bağlı sistem yanıtları
+    recorded: list[dict] = field(default_factory=list)
 
 
 def conversation(messages: object) -> list[dict]:
