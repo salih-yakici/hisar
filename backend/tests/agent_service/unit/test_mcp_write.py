@@ -45,6 +45,12 @@ class Dir:
     async def rank(self, tenant_id, slugs, vector, limit):
         return []
 
+    async def rules(self, tenant_id, slugs):
+        return list(getattr(self, "tool_rules", [])) if "jira" in slugs else []
+
+    async def record_rule(self, tenant_id, rule_id, tool, effect):
+        self.recorded = getattr(self, "recorded", []) + [(rule_id, tool, effect)]
+
 
 class Client:
     def __init__(self):
@@ -84,6 +90,9 @@ class Pending:
 
     async def failed(self, tenant_id, action_id):
         self.failed_ids.append(action_id)
+
+    async def record_auto(self, tenant_id, approver, assistant_slug, connection_slug, tool):
+        self.autos = getattr(self, "autos", []) + [tool]
 
 
 SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'ı tests/db'de)

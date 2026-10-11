@@ -1,6 +1,7 @@
 """McpDirectory'nin Postgres uygulaması: yalnızca onaylı bağlantılar, tenant_session (RLS) + açık tenant_id."""
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_service.ports import CatalogTool, McpServer
 from hisar_core.db import tenant_session
+from hisar_core.tool_rules import Condition, ToolRule
 
 _APPROVED = text("""
     SELECT slug, name, server_name, write_tools, context, catalog_slug FROM mcp_connections
@@ -26,6 +28,15 @@ _TOOLS = text(f"SELECT c.slug, t.name, t.description, t.input_schema, t.embeddin
               " ORDER BY c.slug, t.name")
 _RANK = text(f"SELECT c.slug, t.name, 1 - (t.embedding <=> CAST(:v AS vector)) AS score {_OPEN}"
              " AND t.embedding IS NOT NULL ORDER BY t.embedding <=> CAST(:v AS vector) LIMIT :n")
+
+
+_RULES = text("""
+    SELECT r.id, r.name, c.slug, r.tool, r.conditions, r.effect, r.message, r.assistants, r.channels, r.position
+      FROM tool_rules r JOIN mcp_connections c ON c.tenant_id = r.tenant_id AND c.id = r.connection_id
+     WHERE r.tenant_id = :t AND r.enabled AND c.slug = ANY(:slugs) ORDER BY r.position, r.updated_at
+""")
+_AUDIT = text("""INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
+                 VALUES (:t, 'system', 'tool_rule.applied', :r, CAST(:d AS jsonb))""")
 
 
 class DbMcpDirectory:
@@ -54,3 +65,21 @@ class DbMcpDirectory:
             rows = await s.execute(_RANK, {"t": tenant_id, "slugs": list(slugs), "n": limit,
                                            "v": "[" + ",".join(f"{x:.6f}" for x in vector) + "]"})
         return [(r.slug, r.name, float(r.score)) for r in rows]
+
+    async def rules(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[ToolRule]:
+        if not slugs:
+            return []
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(_RULES, {"t": tenant_id, "slugs": list(slugs)})
+        out = []
+        for r in rows:
+            conditions = r.conditions if isinstance(r.conditions, list) else json.loads(r.conditions)
+            out.append(ToolRule(r.id, r.name, r.slug, r.tool,
+                                tuple(Condition(c["field"], c["op"], c.get("value")) for c in conditions),
+                                r.effect, r.message, tuple(r.assistants), tuple(r.channels), True, r.position))
+        return out
+
+    async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            await s.execute(_AUDIT, {"t": tenant_id, "r": str(rule_id),
+                                     "d": json.dumps({"tool": tool, "effect": effect})})

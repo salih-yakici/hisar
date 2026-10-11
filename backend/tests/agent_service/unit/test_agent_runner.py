@@ -460,6 +460,12 @@ class McpDir:
     async def tools(self, tenant_id, slugs):
         return [t for t in self.catalog if t.connection in slugs]
 
+    async def rules(self, tenant_id, slugs):
+        return [r for r in getattr(self, "tool_rules", []) if r.connection in slugs]
+
+    async def record_rule(self, tenant_id, rule_id, tool, effect):
+        self.recorded = getattr(self, "recorded", []) + [(rule_id, tool, effect)]
+
     async def rank(self, tenant_id, slugs, vector, limit):
         ranked = sorted(((t.connection, t.name, self.scores.get(t.name, 0.0)) for t in self.catalog
                          if t.connection in slugs and t.embedded), key=lambda x: -x[2])

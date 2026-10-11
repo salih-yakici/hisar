@@ -585,6 +585,8 @@ function failureLabel(error: string | null | undefined): string {
       return translate("zaman aşımı")
     case "rejected":
       return translate("kullanıcı vazgeçti")
+    case "policy_denied":
+      return translate("kurum kuralı engelledi")
     default:
       return translate("başarısız")
   }
@@ -603,14 +605,20 @@ function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
     <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
       {[...failed].map(([name, { error, message }]) => (
         <li key={name} className="break-words">
-          {t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
-            name,
-            reason: failureLabel(error),
-          })}
-          {message && (
-            <span className="mt-0.5 block font-mono text-xs text-muted-foreground" translate="no">
-              {t("Sistemin hatası: {{message}}", { message })}
-            </span>
+          {error === "policy_denied"
+            ? t("{{name}}: kurum kuralı bu işlemi engelledi.", { name })
+            : t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
+                name,
+                reason: failureLabel(error),
+              })}
+          {message && error === "policy_denied" ? (
+            <span className="mt-0.5 block text-xs text-muted-foreground">{t("Kural: {{message}}", { message })}</span>
+          ) : (
+            message && (
+              <span className="mt-0.5 block font-mono text-xs text-muted-foreground" translate="no">
+                {t("Sistemin hatası: {{message}}", { message })}
+              </span>
+            )
           )}
         </li>
       ))}

@@ -11,6 +11,8 @@ import {
   createAssistant,
   createEmbedPreview,
   deleteAssistant,
+  dependenciesQueryOptions,
+  dependencyIssuesQueryOptions,
   embedQueryOptions,
   mcpConnectionsQueryOptions,
   playgroundChat,
@@ -74,6 +76,9 @@ export const useAssistantUsage = (slug: string | undefined, start: string, end: 
 export const useEmbedPreview = () => useMutation({ mutationFn: createEmbedPreview })
 
 /** Yaşam döngüsü (ADR-043): yayın penceresi, sürüm listesi ve sürüm içeriği; yayın / geri dönüş hepsini tazeler. */
+export const useAssistantDependencies = (id: string, enabled = true) =>
+  useQuery({ ...dependenciesQueryOptions(id), enabled })
+export const useDependencyIssues = (enabled = true) => useQuery({ ...dependencyIssuesQueryOptions, enabled })
 export const usePublishCheck = (id: string, enabled = true) => useQuery({ ...publishCheckQueryOptions(id), enabled })
 export const useVersions = (id: string, enabled = true) => useQuery({ ...versionsQueryOptions(id), enabled })
 export const useVersion = (id: string, version: number | null) =>

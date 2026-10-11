@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useApiKeys } from "@/features/api-keys/hooks/use-api-keys"
+import { AttentionCard } from "@/features/assistants/components/attention-card"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { meQueryOptions } from "@/features/auth/api"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -119,6 +120,7 @@ function OverviewPage() {
         <SummaryRail loading={usage.isPending || health.isPending} items={summary} />
       </div>
 
+      <AttentionCard />
       <RecentActivity />
       <TenantPanel />
     </div>

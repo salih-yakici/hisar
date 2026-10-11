@@ -207,6 +207,15 @@ anahtarıyla gömülür (`ModelGateway.embed`, `embedding` rolü) ve `McpDirecto
 izin listesinde değil; model `arac_ara(sorgu)` ile arar, bulunanlar `HisarMiddleware.allow` ile aynı çalıştırmada
 açılır. Çağrı sunucu başına uçtan (`/<sunucu>/mcp`). Ölçüm: `make eval-tools` (evals/tools, Recall@8 0,97).
 
+## Kurum araç kuralları (H9, ADR-049)
+
+`run_tool` bağlı sistem çağrısından önce kurumun kurallarını değerlendirir (`McpDirectory.rules`, çalıştırma başına
+bir kez; `hisar_core.tool_rules.evaluate`: sıraya göre ilk eşleşen, asistan ve kanal kapsamı). `deny`: araç çalışmaz,
+modele "kurum kuralı engelledi" sonucu, adım `policy_denied` (kural adı + mesaj; gömmede mesaj yok), denetim
+`tool_rule.applied` (argümansız). `approve` (yalnızca yazma aracı): API `auto` kipinde bile onay akışına girer.
+`allow`: istisna, sonraki kurallar atlanır, olağan izin değişmez. Kuru çalıştırma ve kayıtlı yanıtlı değerlendirme de
+aynı kuralları uygular.
+
 ## MCP araçları (1.10.8, ADR-021)
 
 Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin

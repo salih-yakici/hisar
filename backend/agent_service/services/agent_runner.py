@@ -78,7 +78,7 @@ from agent_service.services.gateway_model import GatewayChatModel, to_langchain,
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from agent_service.services.recorded_mcp import RecordedMcpTools
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
-from hisar_core import metrics
+from hisar_core import metrics, tool_rules
 from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -529,11 +529,20 @@ class AgentRunner:
             binding = toolbox.binding(name)
             writing = binding is not None and binding.write
             action_id: uuid.UUID | None = None
+            verdict = None
+            if binding is not None:
+                # Kurum kuralları (ADR-049): bağlı sistem çağrısından önce, yalnızca daraltır
+                verdict = tool_rules.evaluate(await rules(), binding.connection_slug, binding.tool, args,
+                                              assistant.slug, channel, writing)
+                if verdict.effect == "deny":
+                    return await rule_denied(binding, args, verdict.rule)
             if writing:
                 assert binding is not None
                 if write == "dry_run":
                     return await dry_run(binding, args)
-                if auto_approved(channel, assistant.api_write, assistant.api_auto_tools, binding.tool):
+                forced = verdict is not None and verdict.effect == "approve"     # kural onayı zorunlu kıldı
+                if not forced and auto_approved(channel, assistant.api_write, assistant.api_auto_tools,
+                                                binding.tool):
                     # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
                     if self._pending is not None:
                         await self._pending.record_auto(tenant, caller.user or "api", assistant.slug,
@@ -639,6 +648,28 @@ class AgentRunner:
                             **({"error": error} if error else {})})
             log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
             return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+
+        cached_rules: list = []
+
+        async def rules() -> list:
+            if not cached_rules and self._mcp_directory is not None:
+                cached_rules.append(await self._mcp_directory.rules(tenant, assistant.mcp))
+            return cached_rules[0] if cached_rules else []
+
+        async def rule_denied(binding: McpBinding, args: dict, rule) -> str:
+            """Kurum kuralı engelledi (ADR-049): araç çalışmaz; model ve kullanıcı nedenini görür, argüman loglanmaz."""
+            note = f"{rule.name}" + (f": {rule.message}" if rule.message else "")
+            shown = _step_args(binding.step, args, caller)
+            result.steps.append(Step(binding.step, shown, False, "policy_denied",
+                                     message=None if caller.is_embed else _short(note)))
+            if sink is not None:
+                await sink({"type": "step", "tool": binding.step, "ok": False, "arguments": shown,
+                            "error": "policy_denied", **({} if caller.is_embed else {"message": _short(note)})})
+            if self._mcp_directory is not None and rule.id is not None:
+                await self._mcp_directory.record_rule(tenant, rule.id, binding.tool, "deny")
+            log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
+            return (f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle yapma; uygunsa "
+                    "girdiyi kurala uygun hâle getir, değilse kullanıcıya yapılamadığını ve nedenini söyle.")
 
         async def dry_run(binding: McpBinding, args: dict) -> str:
             """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""

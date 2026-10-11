@@ -739,3 +739,18 @@ CREATE TABLE webhook_deliveries (                     -- RLS + FORCE; içeriksiz
   created_at, delivered_at
 );
 ```
+
+## Kurum araç kuralları (göç 0042, ADR-049)
+
+```sql
+CREATE TABLE tool_rules (                             -- RLS + FORCE, hisar_ro kapalı (kurumun iç kuralı)
+  tenant_id, id, name (1–80), enabled,
+  connection_id (FK mcp_connections ON DELETE CASCADE), tool ("*" = bağlantının bütün araçları),
+  conditions jsonb [{field, op, value}] (≤ 10), effect (allow|approve|deny), message (≤ 300),
+  assistants text[] (asistan kısa adları; boş = hepsi), channels text[] ⊆ {portal, api, embed, preview, eval},
+  position (ilk eşleşen karar verir), created_by, created_at, updated_at
+);
+```
+
+Bağımlılık uyarıları için tablo yok: istekte bağlantılar, katalog (`mcp_tools.schema_hash`), skill'ler, asistanlar ve
+değerlendirme senaryolarından hesaplanır.

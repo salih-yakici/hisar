@@ -30,6 +30,7 @@ from portal_api.repositories.questions import PgQuestionInsightRepository
 from portal_api.repositories.skills import PgSkillRepository
 from portal_api.repositories.sso import PgSsoRepository
 from portal_api.repositories.tenants import PgTenantRepository
+from portal_api.repositories.tool_rules import PgToolRuleRepository
 from portal_api.repositories.users import PgUserRepository
 from portal_api.repositories.webhooks import PgWebhookRepository
 
@@ -60,6 +61,7 @@ class PgTenantUnitOfWork:
         self.generated_files = PgGeneratedFileRepository(session, tenant_id)
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self.webhooks = PgWebhookRepository(session, tenant_id)
+        self.tool_rules = PgToolRuleRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

@@ -77,6 +77,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/dependency-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dependency Impact
+         * @description Bağlantı silme / araç kapatma / skill geri çekme onayında: etkilenecek asistanlar (silmeden önce).
+         */
+        get: operations["dependency_impact_assistants_dependency_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/dependency-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dependency Issues
+         * @description Kurum geneli: sorunu olan asistanlar ve sayıları (liste rozeti, genel bakış kartı).
+         */
+        get: operations["dependency_issues_assistants_dependency_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/preview/chat": {
         parameters: {
             query?: never;
@@ -235,6 +275,23 @@ export interface paths {
          * @description Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça.
          */
         post: operations["chat_stream_assistants__assistant_id__chat_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant Dependencies */
+        get: operations["assistant_dependencies_assistants__assistant_id__dependencies_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1312,6 +1369,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rules */
+        get: operations["list_rules_mcp_rules_get"];
+        put?: never;
+        /** Create Rule */
+        post: operations["create_rule_mcp_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/rules/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder Rules
+         * @description Sıra: ilk eşleşen kural karar verir.
+         */
+        put: operations["reorder_rules_mcp_rules_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/rules/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Rules
+         * @description Kaydetmeden dene: örnek girdiyle hangi kural ne der.
+         */
+        post: operations["test_rules_mcp_rules_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Rule */
+        put: operations["update_rule_mcp_rules__rule_id__put"];
+        post?: never;
+        /** Delete Rule */
+        delete: operations["delete_rule_mcp_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/playground/chat": {
         parameters: {
             query?: never;
@@ -2014,6 +2147,18 @@ export interface components {
              */
             at: string;
         };
+        /** AffectedAssistantOut */
+        AffectedAssistantOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /** AgentSettingsIn */
         AgentSettingsIn: {
             /**
@@ -2237,6 +2382,22 @@ export interface components {
             /** Topics Enabled */
             topics_enabled: boolean;
             totals: components["schemas"]["MetricsOut"];
+        };
+        /** AssistantIssuesOut */
+        AssistantIssuesOut: {
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+            /** Infos */
+            infos: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Warnings */
+            warnings: number;
         };
         /** AssistantOut */
         AssistantOut: {
@@ -2742,6 +2903,32 @@ export interface components {
             assistant: string;
             /** When */
             when: string;
+        };
+        /**
+         * DependencyIssueOut
+         * @description Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar.
+         */
+        DependencyIssueOut: {
+            /** Case */
+            case?: number | null;
+            /** Kind */
+            kind: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "warning" | "info";
+            /** Subject */
+            subject: string;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "draft" | "production" | "test" | "eval";
+            /** Version */
+            version?: number | null;
         };
         /** DocumentContentOut */
         DocumentContentOut: {
@@ -3594,6 +3781,10 @@ export interface components {
             destructive: boolean;
             /** Enabled */
             enabled: boolean;
+            /** Input Schema */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Name */
             name: string;
             /** Read Only */
@@ -4373,6 +4564,137 @@ export interface components {
          * @enum {string}
          */
         TenantStatus: "pending_approval" | "provisioning" | "active" | "suspended" | "rejected";
+        /** ToolRuleConditionIO */
+        ToolRuleConditionIO: {
+            /** Field */
+            field: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "eq" | "neq" | "contains" | "not_contains" | "starts_with" | "in" | "not_in" | "lte" | "gte" | "exists" | "missing" | "matches";
+            /** Value */
+            value?: string | string[] | null;
+        };
+        /**
+         * ToolRuleIn
+         * @description Kurum kuralı (ADR-049): bağlantının aracı (ya da "*") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir.
+         */
+        ToolRuleIn: {
+            /** Assistants */
+            assistants?: string[];
+            /** Channels */
+            channels?: ("portal" | "api" | "embed" | "preview" | "eval")[];
+            /** Conditions */
+            conditions?: components["schemas"]["ToolRuleConditionIO"][];
+            /** Connection */
+            connection: string;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "allow" | "approve" | "deny";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Name */
+            name: string;
+            /**
+             * Tool
+             * @default *
+             */
+            tool: string;
+        };
+        /** ToolRuleOut */
+        ToolRuleOut: {
+            /** Assistants */
+            assistants?: string[];
+            /** Channels */
+            channels?: ("portal" | "api" | "embed" | "preview" | "eval")[];
+            /** Conditions */
+            conditions?: components["schemas"]["ToolRuleConditionIO"][];
+            /** Connection */
+            connection: string;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "allow" | "approve" | "deny";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Tool
+             * @default *
+             */
+            tool: string;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** ToolRuleTestIn */
+        ToolRuleTestIn: {
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Assistant
+             * @default
+             */
+            assistant: string;
+            /**
+             * Channel
+             * @default portal
+             * @enum {string}
+             */
+            channel: "portal" | "api" | "embed" | "preview" | "eval";
+            /** Connection */
+            connection: string;
+            draft?: components["schemas"]["ToolRuleIn"] | null;
+            /** Draft Id */
+            draft_id?: string | null;
+            /** Tool */
+            tool: string;
+        };
+        /** ToolRuleTestOut */
+        ToolRuleTestOut: {
+            /** Effect */
+            effect: ("allow" | "approve" | "deny") | null;
+            /** Message */
+            message: string | null;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Rule Name */
+            rule_name: string | null;
+        };
+        /** ToolRulesOrderIn */
+        ToolRulesOrderIn: {
+            /** Ids */
+            ids: string[];
+        };
         /** UsageDayOut */
         UsageDayOut: {
             /**
@@ -4735,6 +5057,58 @@ export interface operations {
             };
         };
     };
+    dependency_impact_assistants_dependency_impact_get: {
+        parameters: {
+            query?: {
+                connection?: string | null;
+                skill?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffectedAssistantOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dependency_issues_assistants_dependency_issues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantIssuesOut"][];
+                };
+            };
+        };
+    };
     preview_chat_assistants_preview_chat_post: {
         parameters: {
             query?: never;
@@ -5088,6 +5462,37 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_dependencies_assistants__assistant_id__dependencies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyIssueOut"][];
                 };
             };
             /** @description Validation Error */
@@ -7251,6 +7656,189 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["McpConnectionOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rules_mcp_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRuleOut"][];
+                };
+            };
+        };
+    };
+    create_rule_mcp_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_rules_mcp_rules_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolRulesOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRuleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_rules_mcp_rules_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolRuleTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRuleTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rule_mcp_rules__rule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_mcp_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

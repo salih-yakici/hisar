@@ -105,7 +105,7 @@ async def test_generated_files_closed_to_ro(urls):
             async with ro.connect() as conn:
                 await conn.execute(text("SELECT input_schema FROM assistant_mock_tools"))
         for table, column in (("mcp_tools", "description"), ("tenant_webhooks", "secret"),
-                              ("webhook_deliveries", "payload")):
+                              ("webhook_deliveries", "payload"), ("tool_rules", "conditions")):
             with pytest.raises(DBAPIError):
                 async with ro.connect() as conn:
                     await conn.execute(text(f"SELECT {column} FROM {table}"))

@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { McpPanel } from "@/features/mcp/components/mcp-panel"
 
-const searchSchema = z.object({ sekme: z.enum(["marketplace", "baglantilar"]).optional().catch(undefined) })
+const searchSchema = z.object({ sekme: z.enum(["marketplace", "baglantilar", "kurallar"]).optional().catch(undefined) })
 
 export const Route = createFileRoute("/_app/mcp")({
   validateSearch: searchSchema,

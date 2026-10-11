@@ -233,6 +233,7 @@ class _FakeUoW:
         self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
+        self.tool_rules = _FakeToolRules(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -258,7 +259,7 @@ class _FakeUoW:
                 Limit.DELEGATES_PER_ASSISTANT: 3,
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3,
                 Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
-                Limit.MCP_CATALOG_REFRESH_H: 24,
+                Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
@@ -1408,6 +1409,44 @@ class _FakeEvals:
         store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
         for t in tools:
             store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
+
+
+class _FakeToolRules:
+    """ToolRuleRepository: kiracıya süzülü; bağlantı silinince kurallar da gider (FK CASCADE gibi)."""
+
+    def __init__(self, world, tenant_id):
+        self._w, self._t = world, tenant_id
+        self._w.__dict__.setdefault("tool_rules", {})
+
+    def _mine(self):
+        return {i: (cid, r) for i, (t, cid, r) in self._w.tool_rules.items()
+                if t == self._t and cid in self._w.mcp}
+
+    async def list(self):
+        return sorted((r for _, r in self._mine().values()), key=lambda r: r.position)
+
+    async def get(self, rule_id):
+        hit = self._mine().get(rule_id)
+        return hit[1] if hit else None
+
+    async def create(self, rule, connection_id, actor):
+        rule_id = uuid4()
+        position = max((r.position for r in await self.list()), default=-1) + 1
+        self._w.tool_rules[rule_id] = (self._t, connection_id, replace(rule, id=rule_id, position=position))
+        return rule_id
+
+    async def update(self, rule_id, rule, connection_id):
+        t, _, old = self._w.tool_rules[rule_id]
+        self._w.tool_rules[rule_id] = (t, connection_id, replace(rule, id=rule_id, position=old.position))
+
+    async def delete(self, rule_id):
+        if rule_id in self._mine():
+            del self._w.tool_rules[rule_id]
+
+    async def reorder(self, ids):
+        for i, rule_id in enumerate(ids):
+            t, cid, r = self._w.tool_rules[rule_id]
+            self._w.tool_rules[rule_id] = (t, cid, replace(r, position=i))
 
 
 class _FakeWebhooks:

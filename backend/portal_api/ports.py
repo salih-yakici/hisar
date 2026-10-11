@@ -657,6 +657,22 @@ class WebhookRepository(Protocol):
     async def deliveries(self, webhook_id: UUID, limit: int) -> list: ...
 
 
+class ToolRuleRepository(Protocol):
+    """Kurum araç kuralları (göç 0042, ADR-049)."""
+
+    async def list(self) -> list: ...
+
+    async def get(self, rule_id: UUID): ...
+
+    async def create(self, rule, connection_id: UUID, actor: str) -> UUID: ...
+
+    async def update(self, rule_id: UUID, rule, connection_id: UUID) -> None: ...
+
+    async def delete(self, rule_id: UUID) -> None: ...
+
+    async def reorder(self, ids: list[UUID]) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -685,6 +701,7 @@ class TenantUnitOfWork(Protocol):
     generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
     webhooks: WebhookRepository
+    tool_rules: ToolRuleRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

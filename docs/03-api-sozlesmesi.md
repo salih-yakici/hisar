@@ -623,6 +623,36 @@ DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra Lite
   asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
 - Sohbet adımında `arac_ara` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
 
+**Kurum araç kuralları (ADR-049, owner/admin)**
+
+```
+GET    /mcp/rules                                → [{id, position, name, connection, tool, conditions[{field, op, value}], effect, message, assistants[], channels[], enabled}]
+POST   /mcp/rules {name, connection, tool, conditions, effect, message?, assistants?, channels?, enabled?} → 201 {…, warnings[]}
+PUT    /mcp/rules/{id}                           → {…, warnings[]}   sıra korunur
+DELETE /mcp/rules/{id}                           → 204
+PUT    /mcp/rules/order {ids[]}                  → sıralı liste (bütün kurallar bir kez)
+POST   /mcp/rules/test {connection, tool, arguments, assistant?, channel?, draft?, draft_id?}
+                                                 → {effect: allow|approve|deny|null, rule_id, rule_name, message}
+```
+
+- `tool`: katalogdaki araç ya da `*`. `effect: approve` yalnızca onaylı yazma için açılmış araçta. `op`: `eq`, `neq`,
+  `contains`, `not_contains`, `starts_with`, `in` / `not_in` (liste ya da virgülle), `lte` / `gte` (sayı), `exists`,
+  `missing`, `matches` (güvenli düzenli ifade). Hatalı kural `tool_rule_invalid` (422), sınır `tool_rules_per_tenant`
+  `tool_rule_limit_reached` (409). `warnings`: koşul alanı aracın girdi şemasında yok (engel değil).
+- `test`: kaydetmeden dener; `draft` verilirse düzenlenen kural `draft_id`'nin sırasında (yeni kuralsa sonda) yer alır.
+- `GET /mcp/connections/{id}/tools` araç başına `input_schema` döner (kural düzenleyicisinde alan önerisi).
+
+**Bağımlılık uyarıları (ADR-049, owner/admin)**
+
+```
+GET /assistants/{id}/dependencies                → [{kind, severity: warning|info, target: draft|production|test|eval, subject, message, version?, case?}]
+GET /assistants/dependency-issues                → sorunlu asistanlar [{assistant_id, slug, name, warnings, infos}]
+GET /assistants/dependency-impact?connection=|skill=  → bunu kullanan asistanlar [{id, slug, name}] (silmeden önce)
+```
+
+`kind`: `connection_missing`, `connection_unapproved`, `write_tools_gone`, `auto_tool_stale`, `skill_missing`,
+`delegate_missing`, `delegate_unpublished`, `delegate_cycle`, `eval_tool_missing`, `eval_schema_changed`.
+
 ```
 GET    /tenants/me/webhooks                      (owner/admin) → [{id, url, events, status, failures, last_status, last_error, last_at, created_at}]
 POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza sırrı yalnızca burada
@@ -1029,7 +1059,8 @@ ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — 
 `request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
 Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
-`failed`; bağlı sistemin ham hatası aktarılmaz) ve dayanak bulunamadığında `metadata.not_found = {reason:
+`failed` | `policy_denied` — kurum kuralı engelledi, `message`: kural adı ve mesajı, gömülü pencerede yok; bağlı
+sistemin ham hatası aktarılmaz) ve dayanak bulunamadığında `metadata.not_found = {reason:
 no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet anahtarında).
 
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı

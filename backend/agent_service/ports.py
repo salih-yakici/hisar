@@ -11,6 +11,7 @@ from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
 from hisar_core.limits import Limit
 from hisar_core.skills import Skill
+from hisar_core.tool_rules import ToolRule
 
 
 class KeyVerifier(Protocol):
@@ -187,6 +188,14 @@ class McpDirectory(Protocol):
     async def rank(self, tenant_id: UUID, slugs: tuple[str, ...], vector: list[float],
                    limit: int) -> list[tuple[str, str, float]]:
         """Kosinüs benzerliğine göre (bağlantı, araç, benzerlik 0–1), yalnızca açılmış ve gömülü araçlar."""
+        ...
+
+    async def rules(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[ToolRule]:
+        """Kurumun araç kuralları (ADR-049), yalnızca bu bağlantılarınkiler, sırayla."""
+        ...
+
+    async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:
+        """Denetim kaydı `tool_rule.applied` (argüman yok, kural 4)."""
         ...
 
 

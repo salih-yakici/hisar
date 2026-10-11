@@ -18,7 +18,7 @@
   "Belirteç": "Token",
   "Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.": "The token is stored encrypted only in the model gateway; the portal and agents never see it.",
   "Bu araçları kullanan sorularda soru ve sonuçların <b>{{vendor}}</b> hizmetine gideceğini, verinin veri merkezimizden çıkacağını anladım.": "I understand that for questions using these tools, questions and results will go to <b>{{vendor}}</b> and the data will leave our data center.",
-  "Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir.": "Agents using this connection can no longer access that system's tools; the token is deleted from the model gateway.",
+  "Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir. Bağlantının kuralları da silinir.": "Assistants using this connection lose access to its tools; the token is removed from the model gateway. The connection's rules are deleted too.",
   "Bulut": "Cloud",
   "Bulut servisleri": "Cloud services",
   "Gerekçe: {{note}}": "Reason: {{note}}",

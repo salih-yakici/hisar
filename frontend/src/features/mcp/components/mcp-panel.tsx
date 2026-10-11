@@ -39,6 +39,7 @@ import { formatDate, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import {
   useConnect,
+  useConnectionImpact,
   useDeleteConnection,
   useMcpCatalog,
   useMcpConnections,
@@ -48,8 +49,10 @@ import {
   useSaveTools,
 } from "../hooks/use-mcp"
 import type { McpCard, McpConnection } from "../types"
+import { AffectedAssistants } from "./affected-assistants"
+import { ToolRulesPanel } from "./tool-rules"
 
-export type McpTab = "marketplace" | "baglantilar"
+export type McpTab = "marketplace" | "baglantilar" | "kurallar"
 
 const STATUS: Record<McpConnection["status"], { label: string; tone: "warning" | "success" | "danger" }> = {
   pending: { label: k("Onay bekliyor"), tone: "warning" },
@@ -70,6 +73,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
           [
             ["marketplace", t("Marketplace")],
             ["baglantilar", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],
+            ["kurallar", t("Kurallar")],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -101,6 +105,8 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
 
       {tab === "marketplace" ? (
         <Marketplace onConnect={setConnecting} />
+      ) : tab === "kurallar" ? (
+        <ToolRulesPanel />
       ) : (
         <Connections onAdd={() => onTab("marketplace")} />
       )}
@@ -498,6 +504,10 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
   const saveContext = useSaveContext()
   const catalog = useMcpCatalog()
   const card = catalog.data?.find((c) => c.slug === connection.catalog_slug) ?? null
+  const closing = [...connection.enabled_tools, ...(connection.write_tools ?? [])].some(
+    (x) => !selected.includes(x) && !writes.includes(x)
+  )
+  const impact = useConnectionImpact(connection.slug, closing)
 
   async function onSave() {
     try {
@@ -588,6 +598,7 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
           )}
         </p>
       )}
+      {closing && <AffectedAssistants query={impact} />}
       {(save.isError || saveContext.isError) && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(saveContext.error ?? save.error)}
@@ -810,6 +821,7 @@ function ToolGroup({
 function DeleteButton({ connection }: { connection: McpConnection }) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteConnection()
+  const impact = useConnectionImpact(connection.slug, open)
   const { t } = useTranslation()
   const confirm = async () => {
     try {
@@ -838,9 +850,12 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
             {t("“{{name}}” silinsin mi?", { name: connection.name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir.")}
+            {t(
+              "Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir. Bağlantının kuralları da silinir."
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <AffectedAssistants query={impact} />
         {remove.isError && (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage(remove.error)}

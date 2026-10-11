@@ -295,6 +295,20 @@ yalnızca ilgili araçları görür" notu. Sohbet adımında "Araç aradı: “�
 (owner/admin) **Webhook bildirimleri**: adres + olaylar, sır bir kez (Kopyala, "Kaydettim"), satırda durum rozeti,
 son teslim, Deneme gönder / Sırrı yenile / Son teslimler / Sil, askıdaysa Etkinleştir.
 
+**Yönetişim (H9, ADR-049):** MCP sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,
+ilk eşleşen karar verir; yalnızca daraltır" notu ve "Kural ekle"; sıralı liste (numara, ad, sonuç rozeti — Engelle /
+Onay iste / İzin ver (istisna), kapalıysa "Kapalı"; bağlantı / araç; koşul özeti ve kapsam), satırda yukarı / aşağı,
+etkin anahtarı, Düzenle, Sil. Boş durumda örnekli açıklama ve "İlk kuralı ekle" (onaylı bağlantı yoksa nedenini
+söyler). Düzenleyici pencere: ad → bağlantı → araç (katalogdan ya da "Bütün araçlar") → koşullar (alan önerisi aracın
+şemasından, işlem, değer; sayı işlemlerinde sayı denetimi) → sonuç (okuma aracında "Onay iste" kapalı ve nedeni) →
+mesaj → kapsam (asistanlar, kanallar) → **Dene** (JSON girdi, kanal, asistan → hangi kural, hangi sonuç). Kaydetmede
+şema uyarısı bildirimle. Sohbette engellenen adım "<sistem>: kurum kuralı bu işlemi engelledi · Kural: <ad>: <mesaj>".
+Bağımlılık: asistan kartında "N uyarı" rozeti; asistan sayfasının üstünde açılır şerit (sorun, yer — Taslak / Üretim
+vN / Test vN / Değerlendirme, "Yeteneklere git" / "Değerlendirmeye git" / "Bağlantılara git"); yayın ve üretime alma
+penceresinde "Bağımlılık uyarıları" bölümü (engellemez); panelde "Dikkat isteyen asistanlar" kartı (sorun yoksa
+görünmez); bağlantı silme, araç kapatma (araç penceresinde bir aracın işareti kalkınca) ve skill silme onayında
+"Etkilenecek asistanlar".
+
 **Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
 ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad

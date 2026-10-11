@@ -19,6 +19,7 @@ from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.api import (
     api_keys,
+    assistant_dependencies,
     assistants,
     auth,
     collections,
@@ -104,6 +105,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(documents.router)
     app.include_router(skills.router)
     app.include_router(files.router)
+    app.include_router(assistant_dependencies.router)     # /assistants/{id} kalıbından önce
     app.include_router(assistants.router)
     app.include_router(conversations.router)
     app.include_router(general_chat.router)

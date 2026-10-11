@@ -23,7 +23,8 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
                  "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
                  "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
-                 "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries"]
+                 "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
+                 "tool_rules"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -173,6 +174,9 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "VALUES (:t, 80, false)"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO mcp_tools (tenant_id, connection_id, name, description, input_schema, "
                              "schema_hash) SELECT :t, id, 'izin_bakiyesi', 'Kalan izin', '{}'::jsonb, 'h' "
+                             "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
+                             "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
         hook = (await s.execute(text("INSERT INTO tenant_webhooks (tenant_id, url, events, secret) "
                                      "VALUES (:t, 'https://x.test/h', ARRAY['run.completed'], 'whsec_x') RETURNING id"),

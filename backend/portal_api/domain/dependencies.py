@@ -1,0 +1,128 @@
+"""Asistan bağımlılık uyarıları (ADR-049): saf hesap, tablo yok — istekte kurumun güncel durumundan çıkarılır.
+
+Taslak ve kanallarda çalışan sürümler (üretim / test) ayrı ayrı denetlenir. Çalışan asistan durdurulmaz; uyarı
+yalnızca görünür kılar. Yayındaki sürüm skill'i kendi kopyasıyla çalıştırır → orada skill kaybı "bilgi"dir.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+from hisar_core import patterns
+from hisar_core.assistants import BUILTIN_TOOLS, Definition
+
+WARNING, INFO = "warning", "info"
+# Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
+AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "skill_oku", "asistana_sor", "arac_ara", "kod_calistir", "dosya_yaz",
+                         "dosya_oku", "dosyalari_listele"})
+
+
+@dataclass(frozen=True)
+class Issue:
+    kind: str          # connection_missing | connection_unapproved | write_tools_gone | auto_tool_stale |
+                       # skill_missing | delegate_missing | delegate_unpublished | delegate_cycle |
+                       # eval_tool_missing | eval_schema_changed
+    severity: str      # warning | info
+    target: str        # "draft" | "production" | "test" | "eval"
+    subject: str       # bağlantı / skill / asistan kısa adı, araç adı
+    message: str
+    version: int | None = None
+    case: int | None = None     # değerlendirme sorusunun sırası (1'den)
+
+
+@dataclass(frozen=True)
+class Connection:
+    status: str
+    write_tools: tuple[str, ...]
+    tools: dict[str, str] = field(default_factory=dict)    # katalog: araç → şema özeti
+
+
+@dataclass(frozen=True)
+class Peer:
+    published: bool
+    delegates: tuple[str, ...] = ()       # yayındaki sürümün alt asistanları (döngü denetimi)
+
+
+@dataclass(frozen=True)
+class TenantState:
+    connections: dict[str, Connection]
+    skills: frozenset[str]                # şu an seçilebilen: platform + kurumun yayınlanmış skill'leri
+    assistants: dict[str, Peer]
+
+
+def mock_hash(description: str | None, schema: dict | None) -> str:
+    """portal_api.domain.mcp.McpTool.schema_hash ile aynı özet (kayıtlı şema ↔ katalog)."""
+    payload = json.dumps({"d": description or "", "s": schema or {}}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode()).hexdigest()[:32]
+
+
+def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,
+                      version: int | None = None) -> list[Issue]:
+    out: list[Issue] = []
+
+    def add(kind: str, subject: str, message: str, severity: str = WARNING) -> None:
+        out.append(Issue(kind, severity, target, subject, message, version))
+
+    for slug in d.mcp:
+        conn = state.connections.get(slug)
+        if conn is None:
+            add("connection_missing", slug, f"“{slug}” bağlantısı silinmiş; asistan bu sistemi kullanamıyor")
+        elif conn.status != "approved":
+            add("connection_unapproved", slug, f"“{slug}” bağlantısı onaylı değil ({conn.status})")
+    live = [state.connections[s] for s in d.mcp if s in state.connections and
+            state.connections[s].status == "approved"]
+    writable = {t for c in live for t in c.write_tools}
+    if d.mcp_write and d.mcp and not writable:
+        add("write_tools_gone", ",".join(d.mcp), "Onaylı yazma açık ama seçili bağlantılarda açık yazma aracı kalmadı")
+    if d.api_write == "auto":
+        for tool in d.api_auto_tools:
+            if tool not in writable:
+                add("auto_tool_stale", tool, f"API otomatik yazma listesindeki “{tool}” artık açık yazma aracı değil")
+    for skill in d.skills:
+        if skill not in state.skills:
+            if target == "draft":
+                add("skill_missing", skill, f"“{skill}” skill'i kaldırılmış ya da yayından çekilmiş")
+            else:
+                add("skill_missing", skill, f"“{skill}” skill'i kaldırılmış; bu sürüm yayın anındaki kopyasıyla "
+                    "çalışıyor", INFO)
+    for delegate in d.delegates:
+        peer = state.assistants.get(delegate.assistant)
+        if peer is None:
+            add("delegate_missing", delegate.assistant, f"Alt asistan “{delegate.assistant}” silinmiş")
+        elif not peer.published:
+            add("delegate_unpublished", delegate.assistant, f"Alt asistan “{delegate.assistant}” yayında değil")
+        elif own_slug in peer.delegates:
+            add("delegate_cycle", delegate.assistant, f"“{delegate.assistant}” de bu asistana soruyor (iki yönlü bağ)")
+    return out
+
+
+def _known(expected: str, d: Definition, state: TenantState) -> bool:
+    name = expected.strip().lower()
+    if name in AGENT_TOOLS or name.startswith("asistan:") or name in {x.assistant for x in d.delegates}:
+        return True
+    return any(patterns.tool_matches(expected, f"mcp:{slug}/{tool}")
+               for slug in d.mcp for tool in state.connections.get(slug, Connection("", ())).tools)
+
+
+def eval_issues(d: Definition, cases: list, mock_tools: list[dict], state: TenantState) -> list[Issue]:
+    """Değerlendirme soruları taslağın bağlantılarına göre: beklenen / yasak / kayıtlı araç katalogda yok;
+    kayıtlı şema katalogdakinden farklı → yeniden kayıt."""
+    out: list[Issue] = []
+    for n, case in enumerate(cases, start=1):
+        names = ([e.tool for e in case.expect_tools] + list(case.forbid_tools) + [m.tool for m in case.mocks])
+        for name in dict.fromkeys(names):
+            if not _known(name, d, state):
+                out.append(Issue("eval_tool_missing", WARNING, "eval", name,
+                                 f"{n}. soru “{name}” aracını bekliyor; asistanın bağlantılarında yok", case=n))
+    for m in mock_tools:
+        current = state.connections.get(m["connection"], Connection("", ())).tools.get(m["tool"])
+        if current is not None and current != mock_hash(m.get("description"), m.get("input_schema")):
+            out.append(Issue("eval_schema_changed", WARNING, "eval", f"{m['connection']}/{m['tool']}",
+                             f"“{m['tool']}” aracının tanımı kayıttan sonra değişti; yanıtları yeniden kaydet"))
+    return out
+
+
+def uses(d: Definition, connection: str | None = None, skill: str | None = None) -> bool:
+    """Silme / araç kapatma / geri çekme öncesi etki: tanım bu bağlantıyı ya da bu skill'i kullanıyor mu."""
+    return (connection is not None and connection in d.mcp) or (skill is not None and skill in d.skills)

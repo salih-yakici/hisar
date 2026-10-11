@@ -20,6 +20,30 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AffectedAssistantOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "AffectedAssistantOut",
+        "type": "object"
+      },
       "AgentSettingsIn": {
         "properties": {
           "instructions": {
@@ -723,6 +747,40 @@
           "satisfaction"
         ],
         "title": "AssistantInsightsOut",
+        "type": "object"
+      },
+      "AssistantIssuesOut": {
+        "properties": {
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "infos": {
+            "title": "Infos",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assistant_id",
+          "slug",
+          "name",
+          "warnings",
+          "infos"
+        ],
+        "title": "AssistantIssuesOut",
         "type": "object"
       },
       "AssistantOut": {
@@ -2067,6 +2125,72 @@
           "when"
         ],
         "title": "DelegateIO",
+        "type": "object"
+      },
+      "DependencyIssueOut": {
+        "description": "Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar.",
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "draft",
+              "production",
+              "test",
+              "eval"
+            ],
+            "title": "Target",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "severity",
+          "target",
+          "subject",
+          "message"
+        ],
+        "title": "DependencyIssueOut",
         "type": "object"
       },
       "DocumentContentOut": {
@@ -4470,6 +4594,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "input_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Schema"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6517,6 +6653,382 @@
         "title": "TenantStatus",
         "type": "string"
       },
+      "ToolRuleConditionIO": {
+        "properties": {
+          "field": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "eq",
+              "neq",
+              "contains",
+              "not_contains",
+              "starts_with",
+              "in",
+              "not_in",
+              "lte",
+              "gte",
+              "exists",
+              "missing",
+              "matches"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "op"
+        ],
+        "title": "ToolRuleConditionIO",
+        "type": "object"
+      },
+      "ToolRuleIn": {
+        "description": "Kurum kuralı (ADR-049): bağlantının aracı (ya da \"*\") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir.",
+        "properties": {
+          "assistants": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Assistants",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "enum": [
+                "portal",
+                "api",
+                "embed",
+                "preview",
+                "eval"
+              ],
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ToolRuleConditionIO"
+            },
+            "maxItems": 10,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "connection": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Connection",
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "allow",
+              "approve",
+              "deny"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "tool": {
+            "default": "*",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "connection",
+          "effect"
+        ],
+        "title": "ToolRuleIn",
+        "type": "object"
+      },
+      "ToolRuleOut": {
+        "properties": {
+          "assistants": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Assistants",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "enum": [
+                "portal",
+                "api",
+                "embed",
+                "preview",
+                "eval"
+              ],
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ToolRuleConditionIO"
+            },
+            "maxItems": 10,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "connection": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Connection",
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "allow",
+              "approve",
+              "deny"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "tool": {
+            "default": "*",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "connection",
+          "effect",
+          "id",
+          "position"
+        ],
+        "title": "ToolRuleOut",
+        "type": "object"
+      },
+      "ToolRuleTestIn": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "assistant": {
+            "default": "",
+            "title": "Assistant",
+            "type": "string"
+          },
+          "channel": {
+            "default": "portal",
+            "enum": [
+              "portal",
+              "api",
+              "embed",
+              "preview",
+              "eval"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "connection": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Connection",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolRuleIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Id"
+          },
+          "tool": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "tool"
+        ],
+        "title": "ToolRuleTestIn",
+        "type": "object"
+      },
+      "ToolRuleTestOut": {
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "allow",
+                  "approve",
+                  "deny"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Name"
+          }
+        },
+        "required": [
+          "effect",
+          "rule_id",
+          "rule_name",
+          "message"
+        ],
+        "title": "ToolRuleTestOut",
+        "type": "object"
+      },
+      "ToolRulesOrderIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ToolRulesOrderIn",
+        "type": "object"
+      },
       "UsageDayOut": {
         "properties": {
           "by_key": {
@@ -7256,6 +7768,96 @@
         "summary": "Create"
       }
     },
+    "/assistants/dependency-impact": {
+      "get": {
+        "description": "Bağlantı silme / araç kapatma / skill geri çekme onayında: etkilenecek asistanlar (silmeden önce).",
+        "operationId": "dependency_impact_assistants_dependency_impact_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "connection",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connection"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skill"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AffectedAssistantOut"
+                  },
+                  "title": "Response Dependency Impact Assistants Dependency Impact Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dependency Impact"
+      }
+    },
+    "/assistants/dependency-issues": {
+      "get": {
+        "description": "Kurum geneli: sorunu olan asistanlar ve sayıları (liste rozeti, genel bakış kartı).",
+        "operationId": "dependency_issues_assistants_dependency_issues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantIssuesOut"
+                  },
+                  "title": "Response Dependency Issues Assistants Dependency Issues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dependency Issues"
+      }
+    },
     "/assistants/preview/chat": {
       "post": {
         "description": "Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı.",
@@ -7732,6 +8334,50 @@
           }
         },
         "summary": "Chat Stream"
+      }
+    },
+    "/assistants/{assistant_id}/dependencies": {
+      "get": {
+        "operationId": "assistant_dependencies_assistants__assistant_id__dependencies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DependencyIssueOut"
+                  },
+                  "title": "Response Assistant Dependencies Assistants  Assistant Id  Dependencies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Dependencies"
       }
     },
     "/assistants/{assistant_id}/embed": {
@@ -10785,6 +11431,227 @@
           }
         },
         "summary": "Set Tools"
+      }
+    },
+    "/mcp/rules": {
+      "get": {
+        "operationId": "list_rules_mcp_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolRuleOut"
+                  },
+                  "title": "Response List Rules Mcp Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rules"
+      },
+      "post": {
+        "operationId": "create_rule_mcp_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolRuleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Rule"
+      }
+    },
+    "/mcp/rules/order": {
+      "put": {
+        "description": "Sıra: ilk eşleşen kural karar verir.",
+        "operationId": "reorder_rules_mcp_rules_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRulesOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolRuleOut"
+                  },
+                  "title": "Response Reorder Rules Mcp Rules Order Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Rules"
+      }
+    },
+    "/mcp/rules/test": {
+      "post": {
+        "description": "Kaydetmeden dene: örnek girdiyle hangi kural ne der.",
+        "operationId": "test_rules_mcp_rules_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRuleTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolRuleTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Rules"
+      }
+    },
+    "/mcp/rules/{rule_id}": {
+      "delete": {
+        "operationId": "delete_rule_mcp_rules__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Rule"
+      },
+      "put": {
+        "operationId": "update_rule_mcp_rules__rule_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolRuleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Rule"
       }
     },
     "/playground/chat": {

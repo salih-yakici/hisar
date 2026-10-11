@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
+import { DependencyStrip } from "@/features/assistants/components/dependency-issues"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
@@ -56,25 +57,30 @@ function AssistantPage() {
   const fallback = canManage ? 0 : WIZARD_STEPS.length - 1
   const index = WIZARD_STEPS.findIndex((s) => s.id === adim)
   return (
-    <AssistantWizard
-      guard={<GuardrailSummary />}
-      evaluation={(draft) => (
-        <EvalPanel
-          assistantId={assistant.data.id}
-          draft={draft}
-          initialTab={sekme}
-          environments={{
-            test: assistant.data.test_version ?? null,
-            production: assistant.data.published_version ?? null,
-          }}
-        />
+    <>
+      {canManage && (
+        <DependencyStrip assistantId={assistant.data.id} onStep={(id) => navigate({ search: { adim: id } })} />
       )}
-      openEvaluation={sekme !== undefined}
-      key={assistant.data.id}
-      assistant={assistant.data}
-      step={index >= 0 ? index : fallback}
-      onStep={(i) => navigate({ search: { adim: WIZARD_STEPS[i].id } })}
-      canManage={canManage}
-    />
+      <AssistantWizard
+        guard={<GuardrailSummary />}
+        evaluation={(draft) => (
+          <EvalPanel
+            assistantId={assistant.data.id}
+            draft={draft}
+            initialTab={sekme}
+            environments={{
+              test: assistant.data.test_version ?? null,
+              production: assistant.data.published_version ?? null,
+            }}
+          />
+        )}
+        openEvaluation={sekme !== undefined}
+        key={assistant.data.id}
+        assistant={assistant.data}
+        step={index >= 0 ? index : fallback}
+        onStep={(i) => navigate({ search: { adim: WIZARD_STEPS[i].id } })}
+        canManage={canManage}
+      />
+    </>
   )
 }

@@ -740,6 +740,78 @@ class GuardrailPreviewOut(BaseModel):
     findings: list[GuardrailFindingOut]
 
 
+class DependencyIssueOut(BaseModel):
+    """Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar."""
+    kind: str
+    severity: Literal["warning", "info"]
+    target: Literal["draft", "production", "test", "eval"]
+    subject: str
+    message: str
+    version: int | None = None
+    case: int | None = None
+
+
+class AssistantIssuesOut(BaseModel):
+    assistant_id: UUID
+    slug: str
+    name: str
+    warnings: int
+    infos: int
+
+
+class AffectedAssistantOut(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+
+
+class ToolRuleConditionIO(BaseModel):
+    field: str = Field(min_length=1, max_length=120)
+    op: Literal["eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists",
+                "missing", "matches"]
+    value: str | list[str] | None = None
+
+
+class ToolRuleIn(BaseModel):
+    """Kurum kuralı (ADR-049): bağlantının aracı (ya da "*") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir."""
+    name: str = Field(min_length=1, max_length=80)
+    connection: str = Field(min_length=3, max_length=40)
+    tool: str = Field(default="*", min_length=1, max_length=200)
+    conditions: list[ToolRuleConditionIO] = Field(default_factory=list, max_length=10)
+    effect: Literal["allow", "approve", "deny"]
+    message: str = Field(default="", max_length=300)
+    assistants: list[str] = Field(default_factory=list, max_length=100)
+    channels: list[Literal["portal", "api", "embed", "preview", "eval"]] = Field(default_factory=list)
+    enabled: bool = True
+
+
+class ToolRuleOut(ToolRuleIn):
+    id: UUID
+    position: int
+    warnings: list[str] = Field(default_factory=list)   # yalnızca kayıt yanıtında: alan şemada yok vb.
+
+
+class ToolRulesOrderIn(BaseModel):
+    ids: list[UUID] = Field(max_length=500)
+
+
+class ToolRuleTestIn(BaseModel):
+    connection: str = Field(min_length=3, max_length=40)
+    tool: str = Field(min_length=1, max_length=200)
+    arguments: dict = Field(default_factory=dict)
+    assistant: str = ""
+    channel: Literal["portal", "api", "embed", "preview", "eval"] = "portal"
+    draft: ToolRuleIn | None = None         # düzenlenen (kaydedilmemiş) kural da hesaba katılır
+    draft_id: UUID | None = None
+
+
+class ToolRuleTestOut(BaseModel):
+    effect: Literal["allow", "approve", "deny"] | None    # None: hiçbir kural eşleşmedi (karar değişmez)
+    rule_id: UUID | None
+    rule_name: str | None
+    message: str | None
+
+
 class WebhookIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
     events: list[Literal["run.requires_action", "run.completed", "run.failed"]] = Field(min_length=1, max_length=3)
@@ -901,6 +973,7 @@ class McpToolOut(BaseModel):
     schema_tokens: int = 0            # aracın tanımının modele maliyeti (yaklaşık token, her istekte)
     enabled: bool
     write_enabled: bool = False
+    input_schema: dict | None = None  # kural düzenleyicisinde alan önerisi (ADR-049)
 
 
 class McpToolsOut(BaseModel):

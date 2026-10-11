@@ -50,6 +50,22 @@ export const collectionChoicesQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<CollectionChoice[]>("/collections", { signal }),
 })
 
+// --- bağımlılık uyarıları (ADR-049) ---
+export type DependencyIssue = components["schemas"]["DependencyIssueOut"]
+export type AssistantIssues = components["schemas"]["AssistantIssuesOut"]
+
+export const dependenciesQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "dependencies"] as const,
+    queryFn: ({ signal }) =>
+      api.get<DependencyIssue[]>(`/assistants/${encodeURIComponent(id)}/dependencies`, { signal }),
+  })
+
+export const dependencyIssuesQueryOptions = queryOptions({
+  queryKey: [...assistantKeys.all, "dependency-issues"] as const,
+  queryFn: ({ signal }) => api.get<AssistantIssues[]>("/assistants/dependency-issues", { signal }),
+})
+
 export const createAssistant = (body: AssistantCreateIn) => api.post<Assistant>("/assistants", body)
 
 export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdateIn }) =>

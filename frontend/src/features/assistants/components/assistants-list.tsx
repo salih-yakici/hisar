@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { BarChart3Icon, CheckIcon } from "lucide-react"
+import { BarChart3Icon, CheckIcon, TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -13,7 +13,7 @@ import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visu
 import { Button } from "@/components/ui/button"
 import { compareText, formatDate } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { useAssistants, useCollectionChoices } from "../hooks/use-assistants"
+import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
 import { MODELS } from "../tools"
 import type { Assistant } from "../types"
 
@@ -31,6 +31,7 @@ const SORTERS: Record<SortKey, (a: Assistant, b: Assistant) => number> = {
 export function AssistantsList({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation()
   const assistants = useAssistants()
+  const issues = useDependencyIssues(canManage)
   const collections = useCollectionChoices()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("updated")
@@ -57,6 +58,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
     )
   }
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
+  const warnings = new Map((issues.data ?? []).map((x) => [x.assistant_id, x.warnings]))
   const shown = assistants.data
     .filter((a) => matches(query, a.name, a.description, a.slug, a.template_name))
     .sort(SORTERS[sort])
@@ -103,6 +105,12 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                           {a.has_unpublished_changes
                             ? t("v{{version}} · değişiklik var", { version: a.published_version })
                             : `v${a.published_version}`}
+                        </GlassBadge>
+                      )}
+                      {(warnings.get(a.id) ?? 0) > 0 && (
+                        <GlassBadge tone="warning">
+                          <TriangleAlertIcon aria-hidden className="size-3" />{" "}
+                          {t("{{count}} uyarı", { count: warnings.get(a.id) })}
                         </GlassBadge>
                       )}
                     </span>

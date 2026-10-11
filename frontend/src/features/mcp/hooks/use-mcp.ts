@@ -3,9 +3,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   catalogQueryOptions,
   connect,
+  assistantsQueryOptions,
   connectionsQueryOptions,
+  createRule,
   deleteConnection,
+  deleteRule,
+  impactQueryOptions,
   mcpKeys,
+  reorderRules,
+  rulesQueryOptions,
+  testRules,
+  updateRule,
   saveContext,
   saveCredentials,
   saveTools,
@@ -14,7 +22,7 @@ import {
 
 export const useMcpCatalog = () => useQuery(catalogQueryOptions)
 export const useMcpConnections = () => useQuery(connectionsQueryOptions)
-export const useMcpTools = (id: string) => useQuery(toolsQueryOptions(id))
+export const useMcpTools = (id: string) => useQuery({ ...toolsQueryOptions(id), enabled: !!id })
 
 function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
@@ -35,4 +43,33 @@ export function useSaveCredentials() {
     onSettled: (_d, _e, vars) => queryClient.invalidateQueries({ queryKey: mcpKeys.tools(vars.id) }),
   })
 }
-export const useDeleteConnection = () => useInvalidating(deleteConnection)
+export function useDeleteConnection() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteConnection,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: mcpKeys.connections })
+      void queryClient.invalidateQueries({ queryKey: mcpKeys.rules }) // bağlantının kuralları da gider
+    },
+  })
+}
+
+// --- kurum araç kuralları (ADR-049) ---
+export const useToolRules = () => useQuery(rulesQueryOptions)
+export const useRuleAssistants = () => useQuery(assistantsQueryOptions)
+export const useConnectionImpact = (connection: string, enabled: boolean) =>
+  useQuery({ ...impactQueryOptions(connection), enabled })
+
+function useRuleMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: mcpKeys.rules }),
+  })
+}
+
+export const useCreateRule = () => useRuleMutation(createRule)
+export const useUpdateRule = () => useRuleMutation(updateRule)
+export const useDeleteRule = () => useRuleMutation(deleteRule)
+export const useReorderRules = () => useRuleMutation(reorderRules)
+export const useTestRules = () => useMutation({ mutationFn: testRules })

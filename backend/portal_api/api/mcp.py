@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from hisar_core.identity import Principal
+from hisar_core.tool_rules import Condition, ToolRule
 from portal_api.api.schemas import (
     McpCatalogOut,
     McpConnectIn,
@@ -12,11 +13,18 @@ from portal_api.api.schemas import (
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
+    ToolRuleConditionIO,
+    ToolRuleIn,
+    ToolRuleOut,
+    ToolRulesOrderIn,
+    ToolRuleTestIn,
+    ToolRuleTestOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_mcp_service
+from portal_api.dependencies import get_mcp_service, get_tool_rules_service
 from portal_api.domain.mcp import McpConnection
 from portal_api.services.mcp_service import McpService
+from portal_api.services.tool_rules_service import ToolRulesService
 
 router = APIRouter(prefix="/mcp")
 
@@ -57,7 +65,7 @@ async def tools(connection_id: UUID, principal: Principal = Depends(current_prin
     return McpToolsOut(connection=_out(connection), tools=[
         McpToolOut(name=t.name, title=t.title, description=t.description, read_only=t.read_only,
                    destructive=t.destructive, schema_tokens=t.schema_tokens, enabled=t.name in enabled,
-                   write_enabled=t.name in writes)
+                   write_enabled=t.name in writes, input_schema=t.input_schema)
         for t in available])
 
 
@@ -84,4 +92,63 @@ async def update_credentials(connection_id: UUID, body: McpCredentialsIn,
 async def delete(connection_id: UUID, principal: Principal = Depends(current_principal),
                  svc: McpService = Depends(get_mcp_service)):
     await svc.delete(principal, connection_id)
+    return Response(status_code=204)
+
+
+# --- kurum araç kuralları (ADR-049) ---------------------------------------------------------------------------
+def _rule_out(rule: ToolRule, warnings: tuple[str, ...] = ()) -> ToolRuleOut:
+    return ToolRuleOut(id=rule.id, position=rule.position, name=rule.name, connection=rule.connection, tool=rule.tool,
+                       conditions=[ToolRuleConditionIO(field=c.field, op=c.op, value=c.value)  # type: ignore[arg-type]
+                                   for c in rule.conditions],
+                       effect=rule.effect, message=rule.message, assistants=list(rule.assistants),  # type: ignore[arg-type]
+                       channels=list(rule.channels), enabled=rule.enabled, warnings=list(warnings))  # type: ignore[arg-type]
+
+
+def _rule_in(body: ToolRuleIn, rule_id: UUID | None = None) -> ToolRule:
+    return ToolRule(rule_id, body.name, body.connection, body.tool,
+                    tuple(Condition(c.field, c.op, c.value) for c in body.conditions), body.effect, body.message,
+                    tuple(body.assistants), tuple(body.channels), body.enabled)
+
+
+@router.get("/rules", response_model=list[ToolRuleOut])
+async def list_rules(principal: Principal = Depends(current_principal),
+                     svc: ToolRulesService = Depends(get_tool_rules_service)):
+    return [_rule_out(r) for r in await svc.list(principal)]
+
+
+@router.post("/rules", response_model=ToolRuleOut, status_code=201)
+async def create_rule(body: ToolRuleIn, principal: Principal = Depends(current_principal),
+                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+    saved = await svc.create(principal, _rule_in(body))
+    return _rule_out(saved.rule, saved.warnings)
+
+
+@router.put("/rules/order", response_model=list[ToolRuleOut])
+async def reorder_rules(body: ToolRulesOrderIn, principal: Principal = Depends(current_principal),
+                        svc: ToolRulesService = Depends(get_tool_rules_service)):
+    """Sıra: ilk eşleşen kural karar verir."""
+    return [_rule_out(r) for r in await svc.reorder(principal, body.ids)]
+
+
+@router.post("/rules/test", response_model=ToolRuleTestOut)
+async def test_rules(body: ToolRuleTestIn, principal: Principal = Depends(current_principal),
+                     svc: ToolRulesService = Depends(get_tool_rules_service)):
+    """Kaydetmeden dene: örnek girdiyle hangi kural ne der."""
+    draft = _rule_in(body.draft, body.draft_id) if body.draft else None
+    v = await svc.test(principal, body.connection, body.tool, body.arguments, body.assistant, body.channel, draft)
+    return ToolRuleTestOut(effect=v.effect, rule_id=v.rule.id if v.rule else None,  # type: ignore[arg-type]
+                           rule_name=v.rule.name if v.rule else None, message=v.rule.message if v.rule else None)
+
+
+@router.put("/rules/{rule_id}", response_model=ToolRuleOut)
+async def update_rule(rule_id: UUID, body: ToolRuleIn, principal: Principal = Depends(current_principal),
+                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+    saved = await svc.update(principal, rule_id, _rule_in(body, rule_id))
+    return _rule_out(saved.rule, saved.warnings)
+
+
+@router.delete("/rules/{rule_id}", status_code=204)
+async def delete_rule(rule_id: UUID, principal: Principal = Depends(current_principal),
+                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+    await svc.delete(principal, rule_id)
     return Response(status_code=204)

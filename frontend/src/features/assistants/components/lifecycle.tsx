@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { PublishCheck } from "../api"
+import { DependencySection } from "./dependency-issues"
 import {
   useCollectionChoices,
   useMcpConnections,
@@ -215,6 +216,8 @@ function PublishDialog({
           <PublishChecks check={check.data} />
         )}
 
+        <DependencySection assistantId={assistant.id} open={open} target="draft" />
+
         {assistant.published_version != null && (
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-medium">{t("Yayındaki sürüme göre değişenler")}</h3>
@@ -326,6 +329,7 @@ function PromoteDialog({
         ) : (
           <PublishChecks check={check.data} />
         )}
+        <DependencySection assistantId={assistant.id} open={open} target="test" />
         {diff && (
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-medium">{t("Üretimdeki sürüme göre değişenler")}</h3>

@@ -72,6 +72,7 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.conversation_service import ConversationService
+from portal_api.services.dependencies_service import DependenciesService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
@@ -87,6 +88,7 @@ from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
 from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
+from portal_api.services.tool_rules_service import ToolRulesService
 from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
 from portal_api.services.webhooks_service import WebhooksService
@@ -284,6 +286,14 @@ def get_chat_service(
 
 def get_eval_queue(request: Request) -> EvalQueue:
     return ArqEvalQueue(request.app.state.arq)
+
+
+def get_dependencies_service(request: Request, scope: TenantScope = Depends(get_scope)) -> DependenciesService:
+    return DependenciesService(scope, request.app.state.skills)
+
+
+def get_tool_rules_service(scope: TenantScope = Depends(get_scope)) -> ToolRulesService:
+    return ToolRulesService(scope)
 
 
 def get_webhook_queue(request: Request) -> WebhookQueue:

@@ -837,6 +837,11 @@ function DeleteSkillButton({ skill, onDeleted }: { skill: TenantSkill; onDeleted
               : t("Skill ve bütün sürümleri silinir. Geri alınamaz.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {users > 0 && (
+          <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px] break-words">
+            {t("Etkilenecek asistanlar: {{names}}", { names: (usage.data ?? []).map((u) => u.name).join(", ") })}
+          </p>
+        )}
         {remove.isError && (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage(remove.error)}

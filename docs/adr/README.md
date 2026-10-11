@@ -1599,6 +1599,8 @@ pencerede kurumun `write_enabled` ayarına ve ziyaretçi kimliğine bağlı. Ona
 `api:<anahtar izi>`, `embed:<ziyaretçi>`.
 Canlı ölçüm (yerel 14B, demo İK): öneri → onay → aynı çalıştırmada araç çalıştı, model sonucu anlattı; aynı karar
 tekrar 409.
+**Ek (H9, ADR-049).** `PolicyHook` kancası kurum kurallarıyla doldu: bağlı sistem çağrısından önce kurallar
+değerlendirilir; `deny` aracı çalıştırmaz, `approve` onay akışını zorunlu kılar. Yalnızca daraltır.
 
 ## ADR-045 — Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i
 
@@ -1674,6 +1676,8 @@ sınırlamak daha dar).
 **Sonuç.** Göç 0039 (`api_runs`, `generated_files.run_id`, `assistant_embeds.write_enabled`); yeni kısıtlar
 `api_run_retention_days`, `api_run_files_max`, `api_run_file_max_bytes`. Sonraki: otomatik yazmada argüman
 kuralları (kurum kancası), webhook bildirimi, çok kopyalı yürütücü.
+**Ek (H9, ADR-049).** Otomatik yazmanın argüman kuralları geldi: kurumun `approve` kuralı eşleşirse listedeki araç da
+API'de onaysız çalışmaz, `requires_action` döner; `deny` kuralı çağrıyı hiç yapmaz.
 **Ek (H8, ADR-048).** Arka plan çalıştırması Redis + Arq kuyruğunda (`runs-worker`, anahtar şifreli); webhook
 bildirimi geldi.
 
@@ -1771,3 +1775,53 @@ yeni kısıtlar `mcp_per_assistant`, `tools_selected_per_run`, `tool_select_min_
 `webhooks_per_tenant`, `webhook_retries`, `webhook_retention_days`. H7'deki bağlantı silme hatası kapandı (mobil
 e2e yeniden açıldı). Ayrıca bulunan: `sandbox-sweep` politikasında `s3:GetBucketLocation` eksikti, süpürücü sandbox
 kovasını H5'ten beri silemiyordu — düzeltildi, politika testi eklendi.
+
+## ADR-049 — Yönetişim: bağlı sistem araçları için kurum kuralları, bağımlılık uyarıları
+
+**Sorun.** Bir araç ya açık ya kapalıydı. "Jira'ya yalnızca SCRUM projesinde kayıt açılsın", "API'den otomatik yazmada
+5 günden uzun izin yine onaya gitsin", "JQL bir proje içersin" gibi kurallar için yer yoktu; izin katmanındaki kanca
+(`PolicyHook`, ADR-044) boştu. Ayrıca bağımlılıklar sessizce bozuluyordu: bağlantı silinir, araç kapanır, skill
+geri çekilir, alt asistan yayından kalkar ya da aracın şeması değişirse asistan ve değerlendirme senaryoları kimseye
+söylemeden eksik çalışıyordu.
+
+**Karar.**
+1. **Kural biçimi formdur, ifade dili yok.** Kural = bağlantı + araç (ya da `*` = bağlantının bütün araçları) +
+   koşullar (hepsi sağlanmalı, en çok 10) + sonuç (`deny` | `approve` | `allow`) + isteğe bağlı mesaj (300) + kapsam
+   (asistan kısa adları, kanallar; boş = hepsi). Koşul işlemleri: `eq`, `neq`, `contains`, `not_contains`,
+   `starts_with`, `in`, `not_in`, `lte`, `gte` (sayı), `exists`, `missing`, `matches` (güvenli düzenli ifade,
+   `hisar_core.patterns`). Alan iç içe yolla (`fields.project.key`); metin karşılaştırması Türkçe büyük / küçük harfe
+   duyarsız; olmayan alan yalnızca `missing` / `neq` / `not_contains` / `not_in`'i sağlar. Motor saf ve ortak:
+   `hisar_core/tool_rules.py` (portal doğrular ve dener, ajan uygular).
+2. **Sıra ve sonuç.** Kurallar `position` sırasıyla denenir, **ilk eşleşen** karar verir. `allow` istisnadır: sonraki
+   kurallara bakılmaz ama olağan izin değişmez (onayı kaldırmaz, kapalı aracı açmaz). `approve` yalnızca onaylı yazma
+   için açılmış araçta (okuma aracında onay akışı yok: kayıtta reddedilir, değerlendirmede atlanır). Kurallar yalnızca
+   **daraltır**.
+3. **Ajan.** Kurallar çalıştırma başına bir kez okunur (etkin olanlar, asistanın bağlantıları). Bağlı sistem
+   çağrısından önce: `deny` → araç çalışmaz, modele açık sonuç ("kurum kuralı engelledi: <ad>: <mesaj>; girdiyi uygun
+   hâle getir ya da yapılamadığını söyle"), adımda `error: policy_denied` + kural adı ve mesajı (gömülü pencerede mesaj
+   yok); `approve` → onay akışı (portal kartı, API'de `requires_action`, pencerede kart) — API `auto` kipinde de.
+   Kuru çalıştırma (önizleme, değerlendirme) aynı kuralları uygular. Denetim kaydı `tool_rule.applied` (kural, araç,
+   sonuç; argüman yok — kural 4). Kural değişikliği `tool_rule.created/updated/deleted/reordered`.
+4. **Portal.** `/mcp/rules` (owner/admin): liste, ekle, düzenle, sil, sırala, **dene** (örnek girdi + kayıtlı kurallar
+   + düzenlenen taslak; hiçbir şey kaydedilmez, araç çalışmaz). Doğrulama: araç katalogda var mı, `approve` yazma
+   aracında mı, asistan kısa adı kurumda mı; koşul alanı aracın girdi şemasında yoksa **uyarı** (engel değil: şema
+   eksik olabilir). Sınır `tool_rules_per_tenant` (100). Bağlantı silinince kuralları da silinir (FK).
+5. **Bağımlılık uyarıları** — tablo yok, istekte hesaplanır (`portal_api/domain/dependencies.py`). Taslak, üretim ve
+   test sürümleri ayrı ayrı: bağlantı silinmiş / onaysız; onaylı yazma açık ama yazma aracı kalmamış; `api_auto_tools`
+   artık yazma aracı değil; skill kaldırılmış (taslakta uyarı, yayındaki sürüm kendi kopyasıyla çalıştığı için bilgi);
+   alt asistan silinmiş / yayında değil / iki yönlü bağ; değerlendirme sorusunun beklediği, yasakladığı ya da
+   kaydettiği araç bağlantılarda yok; kayıtlı araç tanımı katalogdakinden farklı (açıklama + şema özeti,
+   `schema_hash`) → "yeniden kaydet". **Çalışan asistan durdurulmaz**; uyarı asistan listesinde rozet, asistan
+   sayfasında şerit, yayın / üretime alma penceresinde bölüm (engellemez) ve panelde "Dikkat isteyen asistanlar"
+   kartında görünür. Bağlantı silme, araç kapatma ve skill silme onayında etkilenecek asistanlar listelenir.
+
+**Reddedilenler.** İfade dili (CEL / JSONLogic): esnek ama kurum yöneticisinin yazıp okuyamayacağı, hatası zor
+görülen bir yüzey; form + "dene" bugünkü ihtiyaçları karşılıyor. Asistan başına kural (kurum geneli + kapsam
+süzgeci aynı işi tek yerde görür). Bağımlılığı bozulan asistanı otomatik durdurmak (kısmi çalışan asistan, hiç
+çalışmayandan çoğu zaman iyidir; karar yöneticinin). Dört göz / yayın isteği (şimdilik yok; ihtiyaç doğunca ayrı ADR).
+Okuma aracının sonucunu süzen kurallar (çıktı maskeleme koruma kurallarının işi, ADR-019).
+
+**Sonuç.** Göç 0042 (`tool_rules`, RLS + FORCE, hisar_ro kapalı); yeni kısıt `tool_rules_per_tenant`; yeni hata
+kodları `tool_rule_invalid`, `tool_rule_limit_reached`; yeni adım hatası `policy_denied`. Uçlar `/mcp/rules*`,
+`/assistants/{id}/dependencies`, `/assistants/dependency-issues`, `/assistants/dependency-impact`. Kural sürümleme
+yok (değişiklik denetim kaydında); bağımlılık uyarısı e-postayla gitmez.
