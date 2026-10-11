@@ -63,6 +63,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   skill_limit_reached: k("Skill sınırına ulaştın. Kullanmadığın bir skill'i silip tekrar dene."),
   skill_too_large: k("Ek dosyalar çok fazla ya da çok büyük. Dosya sayısını veya boyutunu azalt."),
   skill_not_found: k("Skill bulunamadı. Silinmiş olabilir; listeyi yenile."),
+  // sandbox (ADR-042)
+  file_not_found: k("Dosya bulunamadı ya da indirme süresi doldu. Asistandan dosyayı yeniden üretmesini iste."),
   eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),

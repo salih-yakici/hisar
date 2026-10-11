@@ -306,5 +306,9 @@
   "“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.": "“{{name}}” created as a draft; try it and publish.",
   "“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.": "“{{name}}” draft saved; it reaches the channels when you publish.",
   "“{{name}}” v{{version}} yayında; Sohbet, API ve gömülü pencere artık bu sürümü kullanır.": "“{{name}}” v{{version}} is live; Chat, the API and the embedded window now use this version.",
-  "− {{name}}": "− {{name}}"
+  "− {{name}}": "− {{name}}",
+  "Kod çalıştırma (sandbox)": "Code execution (sandbox)",
+  "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde ve önizlemede; API ve gömülü pencerede kapalı.": "The agent does calculations and data processing with code; it processes attached Excel / CSV files and produces Excel, PDF and charts as downloads. Code runs in an isolated environment with no network; data never leaves the building. Available in portal chat and preview; off in the API and embedded window.",
+  "Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.": "A selected skill contains scripts ({{names}}); turn on code execution so they can run.",
+  "Kod çalıştırma": "Code execution"
 }

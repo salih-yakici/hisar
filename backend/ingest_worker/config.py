@@ -12,6 +12,7 @@ class IngestSettings(CoreSettings):
     minio_access_key: str = "ingest"                       # doküman kovasını okur/siler, yazamaz
     minio_secret_key: str | None = None
     minio_bucket: str = "documents"
+    sandbox_bucket: str = "sandbox"                       # ADR-042: süresi dolan ham ek ve üretilen dosyalar silinir
     minio_secure: bool = False
     # ADR-009 istisnası: indeksleme gömmesi platform maliyeti, sistem anahtarıyla (docs/05)
     system_ingest_key: str | None = None

@@ -8,12 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from portal_api.domain.attachment import Attachment
 
-_COLUMNS = "id, filename, doc_type, chars, truncated, content, conversation_id, message_seq, created_at"
+_COLUMNS = ("id, filename, doc_type, chars, truncated, content, conversation_id, message_seq, created_at, raw_key, "
+            "raw_expires_at")
 
 
 def _row(r) -> Attachment:
     return Attachment(r.id, r.filename, r.doc_type, r.chars, r.truncated, r.content, r.conversation_id,
-                      r.message_seq, r.created_at)
+                      r.message_seq, r.created_at, r.raw_key, r.raw_expires_at)
 
 
 class PgAttachmentRepository:
@@ -27,6 +28,12 @@ class PgAttachmentRepository:
             {"t": self._t, "u": user_id, "f": filename, "d": doc_type, "c": len(content), "tr": truncated,
              "content": content})).one()
         return _row(row)
+
+    async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None:
+        """Ham dosya saklandı (ADR-042): anahtar ve son kullanma zamanı."""
+        await self._s.execute(text("""
+            UPDATE conversation_attachments SET raw_key = :k, raw_expires_at = now() + make_interval(hours => :h)
+             WHERE tenant_id = :t AND id = :id"""), {"t": self._t, "id": attachment_id, "k": key, "h": ttl_h})
 
     async def pending(self, user_id: UUID, ids: list[UUID]) -> list[Attachment]:
         """Kişinin henüz gönderilmemiş ekleri (verilen sırayla)."""
@@ -53,9 +60,12 @@ class PgAttachmentRepository:
              WHERE tenant_id = :t AND id = ANY(:ids) AND conversation_id IS NULL"""),
             {"t": self._t, "c": conversation_id, "seq": seq, "ids": ids})
 
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> bool:
-        result = await self._s.execute(text("""
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool:
+        """Silindiyse True ya da ham dosyanın anahtarı (çağıran nesneyi de siler); yoksa False."""
+        row = (await self._s.execute(text("""
             DELETE FROM conversation_attachments
-             WHERE tenant_id = :t AND user_id = :u AND id = :id AND conversation_id IS NULL"""),
-            {"t": self._t, "u": user_id, "id": attachment_id})
-        return bool(result.rowcount)
+             WHERE tenant_id = :t AND user_id = :u AND id = :id AND conversation_id IS NULL RETURNING raw_key"""),
+            {"t": self._t, "u": user_id, "id": attachment_id})).first()
+        if row is None:
+            return False
+        return row.raw_key or True

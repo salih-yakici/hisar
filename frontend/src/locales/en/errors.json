@@ -126,5 +126,6 @@
   "Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle.": "The connected system rejected the credentials. Update “Credentials” on the connection.",
   "Bu asistan henüz yayınlanmadı. Dene ve yayınla adımından yayınla.": "This agent is not published yet. Publish it from the Try and publish step.",
   "Taslak kurumun yayın kuralını geçmedi. Değerlendirmeyi bu taslakla koşup tekrar dene.": "The draft did not pass your organization's publish rules. Run an evaluation on this draft and try again.",
-  "Taslak yayındaki sürümle aynı. Önce bir değişiklik yap ve kaydet.": "The draft matches the published version. Make a change and save it first."
+  "Taslak yayındaki sürümle aynı. Önce bir değişiklik yap ve kaydet.": "The draft matches the published version. Make a change and save it first.",
+  "Dosya bulunamadı ya da indirme süresi doldu. Asistandan dosyayı yeniden üretmesini iste.": "File not found or its download period has ended. Ask the agent to generate it again."
 }

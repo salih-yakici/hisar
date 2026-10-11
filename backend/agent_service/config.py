@@ -20,6 +20,15 @@ class AgentSettings(CoreSettings):
     chat_streaming: bool = True
     # İstek gövdesi üst sınırı: Traefik buffering yanıtı da tamponladığı için sınır uygulamada (akış)
     max_body_bytes: int = 10_485_760
+    # Sandbox (ADR-042): kod çalıştırma; iç ağda, servis belirteciyle. Yoksa kod araçları hiç verilmez
+    sandbox_service_url: str | None = None
+    sandbox_service_token: str | None = None
+    # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
+    minio_endpoint: str = "localhost:9000"
+    minio_secure: bool = False
+    sandbox_files_user: str = "agent-files"
+    sandbox_files_secret: str | None = None
+    sandbox_bucket: str = "sandbox"
 
 
 @lru_cache

@@ -141,6 +141,15 @@ class PgDocumentJobs:
                                   {"t": self._t, "th": stale})
         return len(stale)
 
+    async def purge_sandbox_rows(self) -> int:
+        """ADR-042: süresi dolan ham ek alanları boşaltılır, süresi dolan üretilen dosya kayıtları silinir."""
+        raw = await self._s.execute(text("""
+            UPDATE conversation_attachments SET raw_key = NULL, raw_expires_at = NULL
+             WHERE tenant_id = :t AND raw_expires_at < now()"""), {"t": self._t})
+        files = await self._s.execute(text(
+            "DELETE FROM generated_files WHERE tenant_id = :t AND expires_at < now()"), {"t": self._t})
+        return (raw.rowcount or 0) + (files.rowcount or 0)
+
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
         await self._s.execute(text("""
             INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)

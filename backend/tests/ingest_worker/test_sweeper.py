@@ -31,6 +31,10 @@ class Jobs:
     async def purge_agent_checkpoints(self, older_than):
         return 0
 
+    async def purge_sandbox_rows(self):
+        self.sandbox_rows = getattr(self, "sandbox_rows", 0) + 1
+        return 0
+
     async def fail(self, doc, code):
         self.failed.append((doc.id, code))
 
@@ -50,6 +54,13 @@ class Store:
 
     async def delete(self, keys):
         self.deleted += keys
+
+    async def sandbox_expired(self, prefix, older_than):
+        self.sandbox_asked = getattr(self, "sandbox_asked", []) + [(prefix.split("/")[0], older_than)]
+        return [f"{prefix}eski"]
+
+    async def delete_sandbox(self, keys):
+        self.sandbox_deleted = getattr(self, "sandbox_deleted", []) + keys
 
 
 class Queue:
@@ -108,7 +119,8 @@ async def test_conversations_are_purged_with_each_tenants_retention():
 
     class Limits:
         async def effective(self, tenant_id):
-            return {Limit.CONVERSATION_RETENTION_DAYS: 30}
+            return {Limit.CONVERSATION_RETENTION_DAYS: 30, Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
+                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7}
 
     jobs = Jobs([], {})
 
@@ -116,5 +128,10 @@ async def test_conversations_are_purged_with_each_tenants_retention():
     async def scope(tenant_id):
         yield jobs
 
-    await Sweeper(Directory(), scope, Store({}), Queue(), max_attempts=3, limits=Limits()).run()
+    store = Store({})
+    report = await Sweeper(Directory(), scope, store, Queue(), max_attempts=3, limits=Limits()).run()
     assert jobs.conversation_ttls and set(jobs.conversation_ttls) == {timedelta(days=30)}
+    # Sandbox dosyaları (ADR-042): ham ek 24 sa, üretilen dosya 7 gün; kayıtlar da temizlenir
+    assert ("attachments", timedelta(hours=24)) in store.sandbox_asked
+    assert ("generated", timedelta(days=7)) in store.sandbox_asked
+    assert report.sandbox_purged == len(store.sandbox_deleted) > 0 and jobs.sandbox_rows >= 1

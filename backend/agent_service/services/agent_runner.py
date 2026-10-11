@@ -54,20 +54,23 @@ from agent_service.domain.context import (
     message_tokens,
     total_tokens,
 )
-from agent_service.domain.policy import Decision, write_mode
+from agent_service.domain.policy import Decision, code_tools_allowed, write_mode
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
     AssistantStore,
     DocumentLibrary,
     DocumentSearch,
+    FileStore,
     McpDirectory,
     McpTools,
     ModelGateway,
     PendingActions,
     RunLog,
+    Sandbox,
     TenantLimits,
 )
+from agent_service.services.code_tools import CodeTools
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
@@ -83,6 +86,11 @@ _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 ISTANBUL = ZoneInfo("Europe/Istanbul")
 AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
+CODE_STEP_OUTPUT = 4000                 # adımda gösterilen kod / çıktı (yalnızca portal)
+CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
+                    "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar girdi/, seçili skill'lerin dosyaları "
+                    "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) cikti/ klasörüne yaz; "
+                    "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap.")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 
@@ -113,7 +121,8 @@ class AgentRunner:
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
                  checkpoints: Callable[[uuid.UUID], Any] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
-                 today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date()) -> None:
+                 today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
+                 sandbox: Sandbox | None = None, files: FileStore | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -128,6 +137,7 @@ class AgentRunner:
         self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044)
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._today = today
+        self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
 
     async def handle(self, caller: CallerKey, body: dict) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici."""
@@ -221,6 +231,46 @@ class AgentRunner:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
+    async def _code_tools(self, caller: CallerKey, assistant: AssistantDefinition, channel: str,
+                          attachments: list[Attachment]) -> CodeTools | None:
+        """Kod çalıştırma araçları (ADR-042): asistanda açık, kanal izinli ve sandbox bağlıysa. Oturum tembel açılır."""
+        if self._sandbox is None or not code_tools_allowed(channel, assistant.code_exec):
+            return None
+        tenant = caller.tenant_id
+        get = self._limits.get
+        limits = {"cpu_millis": await get(tenant, Limit.SANDBOX_CPU_MILLIS),
+                  "memory_mb": await get(tenant, Limit.SANDBOX_MEMORY_MB),
+                  "pids": await get(tenant, Limit.SANDBOX_PIDS), "disk_mb": await get(tenant, Limit.SANDBOX_DISK_MB),
+                  "exec_timeout_s": await get(tenant, Limit.SANDBOX_EXEC_TIMEOUT_S),
+                  "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
+        files = self._files
+
+        async def inputs() -> dict[str, bytes]:
+            out: dict[str, bytes] = {}
+            for skill in assistant.skills:              # görev skill'lerinin dosyaları (betikler dahil)
+                for path, content in skill.files:
+                    out[f"skills/{skill.slug}/{path}"] = content.encode()
+            for a in attachments:                       # ham ek yalnızca portal sohbetinde ve kiracı önekinde
+                if a.raw_key and files is not None and caller.is_portal_chat:
+                    data = await files.read_attachment(tenant, a.raw_key)
+                    if data is not None:
+                        out[f"girdi/{_safe_name(a.name)}"] = data
+            return out
+
+        return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
+                         limits["exec_timeout_s"])
+
+    def _saver(self, caller: CallerKey, assistant: AssistantDefinition, channel: str):
+        """Çıktı teslimi: kimliği bilinen portal kullanıcısına (sohbet ve önizleme); değerlendirmede teslim yok."""
+        if self._files is None or caller.user is None or channel not in ("portal", "preview"):
+            return None
+        files, tenant, user = self._files, caller.tenant_id, caller.user
+
+        async def save(name: str, data: bytes, content_type: str):
+            days = await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_RETENTION_DAYS)
+            return await files.save_generated(tenant, user, assistant.slug, name, data, content_type, days)
+        return save
 
     async def _available_skills(self, tenant: uuid.UUID, selected: tuple[str, ...]) -> dict[str, Skill]:
         """Platform skill'leri + seçilenler arasındaki kurum skill'lerinin yayınlanmış sürümü (ADR-045)."""
@@ -336,8 +386,9 @@ class AgentRunner:
                                                          int(budget * MCP_SCHEMA_SHARE))
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
+        code = await self._code_tools(caller, assistant, channel, attachments or [])
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp, self._mcp_tools,
-                          assistant.skills)
+                          assistant.skills, code)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,
@@ -347,7 +398,8 @@ class AgentRunner:
             write_blocked=assistant.mcp_write and bool(mcp) and write == "deny",
             extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
-                   if write == "dry_run" and any(b.write for b in mcp.values()) else ()),
+                   if write == "dry_run" and any(b.write for b in mcp.values()) else ()) + (
+                (CODE_ENVIRONMENT,) if code is not None else ()),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -408,6 +460,7 @@ class AgentRunner:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
             kaydı (kural 4: içerik loglanmaz)."""
             step = toolbox.step_name(name, args)
+            toolbox.last_exec = None
             error: str | None = None
             message: str | None = None
             binding = toolbox.binding(name)
@@ -442,10 +495,13 @@ class AgentRunner:
             # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
             outcome = tool_result.classify(output, failed=not ok)
             shown = _step_args(step, args, caller)
+            # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede yok, loglanmaz
+            code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
             result.steps.append(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                     empty=outcome.status == "empty"))
+                                     empty=outcome.status == "empty", output=code_out))
             if sink is not None:
                 await sink({"type": "step", "tool": step, "ok": ok, "arguments": shown,
+                            **({"output": code_out} if code_out else {}),
                             **({"error": error} if error else {}), **({"message": message} if message else {}),
                             **({"count": outcome.count} if outcome.count is not None else {}),
                             **({"empty": True} if outcome.status == "empty" else {})})
@@ -522,20 +578,27 @@ class AgentRunner:
         if thread is not None:
             config["configurable"] = {"thread_id": thread}
         graph_input: Any = resume if resume is not None else {"messages": history}
-        if sink is None:
-            final = await agent.ainvoke(graph_input, config=config)
-        else:
-            final = {}
-            async for mode, payload in agent.astream(graph_input, config=config,
-                                                     stream_mode=["messages", "values"]):
-                if mode == "values":
-                    final = payload
-                    continue
-                chunk = payload[0]
-                # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
-                if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
-                        and grounded():
-                    await sink({"type": "delta", "text": chunk.content})
+        try:
+            if sink is None:
+                final = await agent.ainvoke(graph_input, config=config)
+            else:
+                final = {}
+                async for mode, payload in agent.astream(graph_input, config=config,
+                                                         stream_mode=["messages", "values"]):
+                    if mode == "values":
+                        final = payload
+                        continue
+                    chunk = payload[0]
+                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
+                    if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
+                            and grounded():
+                        await sink({"type": "delta", "text": chunk.content})
+        finally:
+            if code is not None:            # oturum her durumda kapanır; çıktılar teslim edilir
+                result.files = await code.finish(self._saver(caller, assistant, channel),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+                result.sandbox = code.isolation
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
         if saver is not None and thread is not None:
@@ -654,9 +717,16 @@ BUILTIN_HINTS: dict[str, dict[str, str]] = {
 MCP_ARGS_MAX = 10
 
 
+def _safe_name(name: str) -> str:
+    base = re.sub(r"[^A-Za-z0-9ÇĞİÖŞÜçğıöşü._ -]", "_", name.rsplit("/", 1)[-1]).strip(" .") or "dosya"
+    return base[:120]
+
+
 def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (kural 4)."""
+    if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
+        return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
         return {str(k)[:60]: (v[:200] if isinstance(v, str) else v if isinstance(v, int | float | bool) else
                               json.dumps(v, ensure_ascii=False)[:200])
@@ -666,7 +736,7 @@ def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
 
 def _public_args(args: dict) -> dict:
     """Yanıttaki adım özeti: kısa, yalnızca bilinen alanlar."""
-    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "dosya")
+    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "dosya", "dil", "yol", "klasor")
     return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
 
 
@@ -685,8 +755,11 @@ def _completion(model: str, result: AgentResult) -> dict:
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
                        **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
                        **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
-                       **({"dry_run": True} if s.dry_run else {})}
+                       **({"dry_run": True} if s.dry_run else {}), **({"output": s.output} if s.output else {})}
                       for s in result.steps],
+            **({"files": [{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
+                          for f in result.files]} if result.files else {}),
+            **({"sandbox": {"isolation": result.sandbox}} if result.sandbox else {}),
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
             "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,

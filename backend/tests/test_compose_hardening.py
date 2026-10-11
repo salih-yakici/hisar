@@ -44,10 +44,39 @@ def test_only_proxy_touches_docker_socket(file, services):
         mounts = " ".join(str(v) for v in svc.get("volumes", []))
         assert "/var/lib/docker" not in mounts and "containerd.sock" not in mounts, f"{file}:{name}"
         if "docker.sock" in mounts:
-            assert name == "docker-api", f"{file}:{name} soketi doğrudan bağlıyor"
+            assert name in ("docker-api", "sandbox-docker-api"), f"{file}:{name} soketi doğrudan bağlıyor"
     proxy = services["docker-api"]
     assert proxy["networks"] == ["dockerapi"] and "ports" not in proxy
     assert proxy.get("user") in (None, "") and proxy["cap_drop"] == ["ALL"]      # imajın yetkisiz kullanıcısı
+
+
+def test_sandbox_reaches_docker_only_through_filtering_proxy():
+    """ADR-042: sandbox-service soketi görmez; vekil yalnızca sandbox-service ile aynı iç ağda, dışarı portu yok;
+    agent-service yalnızca sandbox-service'e (sandbox ağı) erişir."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    proxy, svc = services["sandbox-docker-api"], services["sandbox-service"]
+    assert proxy["networks"] == ["sandboxdocker"] and "ports" not in proxy and proxy["cap_drop"] == ["ALL"]
+    assert "docker.sock" not in " ".join(map(str, svc.get("volumes", []))) and "ports" not in svc
+    assert networks["sandbox"] == {"internal": True} and networks["sandboxdocker"] == {"internal": True}
+    members = {n: {k for k, s in services.items() if net in (s.get("networks") or [])}
+               for n, net in (("sandbox", "sandbox"), ("docker", "sandboxdocker"))}
+    assert members == {"sandbox": {"agent-service", "sandbox-service"},
+                       "docker": {"sandbox-docker-api", "sandbox-service"}}
+
+
+def test_sandbox_proxy_never_exposes_build_images_or_archive():
+    conf = (INFRA_DIR / "sandbox/docker-api/nginx.conf").read_text(encoding="utf-8")
+    locations = [line for line in conf.splitlines() if line.strip().startswith("location")]
+    for forbidden in ("archive", "images", "build", "volumes", "networks", "secrets", "swarm", "plugins", "attach"):
+        assert all(forbidden not in line for line in locations), forbidden
+    public = conf.split("listen 127.0.0.1:2376")[0]            # dışa açık sunucu (2375); ham sunucu ayrı denetlenir
+    for block in public.split("location ")[1:]:
+        body = block.split("\n    }", 1)[0]                     # konum bloğu (iç limit_except dahil)
+        # her kimliğe dayalı işlem etiket denetiminden geçer; oluşturma ve liste njs süzgecinde
+        assert ("auth_request /_authorize" in body or "js_content" in body or "return 403" in body
+                or "internal;" in body or "_ping" in block.split("{", 1)[0]), block[:80]
+    assert "listen 2375" in public and "listen 127.0.0.1:2376" in conf   # ham Docker yalnızca konteyner içinden
+    assert "listen 0.0.0.0:2376" not in conf and "listen 2376" not in conf
 
 
 @pytest.mark.parametrize("services", [SERVICES, GPU])

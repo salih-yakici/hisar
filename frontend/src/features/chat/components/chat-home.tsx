@@ -37,6 +37,8 @@ export interface ChatAssistant {
   name: string
   description?: string | null
   avatar?: string | null
+  /** Kod çalıştırma açık (ADR-042): eklenen dosyanın ham hâli de kısa süre saklanır */
+  code_exec?: boolean
 }
 
 /** URL değeri (`ile`) ↔ konuşma hedefi: genel | <asistan kimliği> | koleksiyon:<kimlik>. */
@@ -183,6 +185,7 @@ export function ChatHome({
           examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : []}
           notice={target.kind === "general" ? undefined : notice}
           attachmentMax={attachmentMax}
+          rawUpload={!!current?.code_exec}
           speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
         />
       </section>
@@ -221,6 +224,7 @@ function TargetChat({
   examples,
   notice,
   attachmentMax,
+  rawUpload,
   speaker,
 }: {
   target: ConversationTarget
@@ -231,6 +235,7 @@ function TargetChat({
   examples: string[]
   notice?: string
   attachmentMax: number
+  rawUpload: boolean
   speaker: ChatSpeaker
 }) {
   const { t } = useTranslation()
@@ -262,10 +267,21 @@ function TargetChat({
       key={chat.chatKey}
       initialTurns={chat.initialTurns}
       onNewChat={onNew}
-      notice={[notice, t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.")]
+      notice={[
+        notice,
+        rawUpload
+          ? t(
+              "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir."
+            )
+          : t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz."),
+      ]
         .filter(Boolean)
         .join(" ")}
-      attachments={{ upload: uploadAttachment, remove: deleteAttachment, max: attachmentMax }}
+      attachments={{
+        upload: (file) => uploadAttachment(file, rawUpload),
+        remove: deleteAttachment,
+        max: attachmentMax,
+      }}
       speaker={speaker}
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}

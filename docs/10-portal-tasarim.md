@@ -269,6 +269,12 @@ Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı aç
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
+**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler'in sonunda "Kod çalıştırma (sandbox)" kartı
+(anahtar + ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli skill seçili ama anahtar
+kapalıysa uyarı. Özet panelinde "Kod çalıştırma" rozeti. Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
+çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
+"dosyanın kendisi 24 saat saklanır".
+
 **Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
 ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad

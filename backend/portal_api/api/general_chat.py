@@ -52,10 +52,11 @@ async def get_attachment_ceiling(principal: Principal = Depends(current_principa
         "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
     }}}}},
 )
-async def upload_attachment(request: Request, principal: Principal = Depends(current_principal),
+async def upload_attachment(request: Request, raw: bool = False, principal: Principal = Depends(current_principal),
                             svc: AttachmentService = Depends(get_attachment_service),
                             ceiling: int = Depends(get_attachment_ceiling)):
-    """Sohbete dosya ekle (ADR-038): metni çıkarılır, dosyanın kendisi saklanmaz. Sohbet iletisinde
+    """Sohbete dosya ekle (ADR-038): metni çıkarılır. `raw=true` (hedef asistanda kod çalıştırma açık, ADR-042):
+    ham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde
     `attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir."""
     length = request.headers.get("content-length")
     if length is None or not length.isdigit():
@@ -67,7 +68,7 @@ async def upload_attachment(request: Request, principal: Principal = Depends(cur
         file = form.get("file")
         if not isinstance(file, UploadFile) or file.size is None:
             raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
-        attachment = await svc.upload(principal, file.filename, file.file, file.size)
+        attachment = await svc.upload(principal, file.filename, file.file, file.size, keep_raw=raw)
     finally:
         await form.close()
     return AttachmentOut(id=attachment.id, filename=attachment.filename, chars=attachment.chars,

@@ -34,6 +34,7 @@ export const wizardSchema = z.object({
   skills: z.array(z.string()).max(6, k("En fazla 6 skill.")),
   mcp: z.array(z.string()).max(5, k("En fazla 5 bağlı sistem.")),
   mcp_write: z.boolean(), // onaylı yazma (ADR-040)
+  code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
   stream: z.boolean(),
   model: z.enum(["strong", "medium"]),
   temperature: z.number().min(0).max(1),
@@ -45,7 +46,7 @@ export type WizardValues = z.infer<typeof wizardSchema>
 export const WIZARD_STEPS = [
   { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description"] },
   { id: "bilgi", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
-  { id: "yetenek", label: k("Yetenekler"), fields: ["tools", "skills", "mcp", "mcp_write"] },
+  { id: "yetenek", label: k("Yetenekler"), fields: ["tools", "skills", "mcp", "mcp_write", "code_exec"] },
   {
     id: "davranis",
     label: k("Davranış"),

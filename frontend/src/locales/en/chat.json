@@ -15,5 +15,11 @@
   "Dün": "Yesterday",
   "Daha eski": "Older",
   "Doküman asistanı": "Document agent",
-  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.": "The text of files you attach is kept with this chat; the file itself is not stored."
+  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.": "The text of files you attach is kept with this chat; the file itself is not stored.",
+  "Üretilen dosyalar": "Generated files",
+  "Kod çalıştırdı ({{lang}})": "Ran code ({{lang}})",
+  "Dosya yazdı: {{path}}": "Wrote file: {{path}}",
+  "Dosya okudu: {{path}}": "Read file: {{path}}",
+  "Çalışma alanındaki dosyalara baktı": "Looked at the workspace files",
+  "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir.": "The text of your file is kept with this chat; the file itself is kept for 24 hours for this agent's code execution, then deleted."
 }

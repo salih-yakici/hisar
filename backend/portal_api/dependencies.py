@@ -27,6 +27,7 @@ from portal_api.adapters.redis_stores import (
     RedisRateLimiter,
     RedisSessionStore,
 )
+from portal_api.adapters.sandbox_files import MinioSandboxFiles
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
@@ -47,6 +48,7 @@ from portal_api.ports import (
     Notifier,
     ObjectStore,
     RateLimiter,
+    SandboxFiles,
     SearchGateway,
     ServiceProbe,
     SessionStore,
@@ -72,6 +74,7 @@ from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
 from portal_api.services.feedback_service import FeedbackService
+from portal_api.services.files_service import FilesService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
@@ -384,9 +387,26 @@ def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scop
     return FeedbackService(scope, request.app.state.guardrail_pack)
 
 
+def get_sandbox_files(request: Request) -> SandboxFiles | None:
+    """Sandbox dosyaları (ADR-042); sır tanımsızsa None (kod çalıştırması için ham ek saklanmaz)."""
+    s = get_portal_settings()
+    if not s.sandbox_files_secret:
+        return None
+    if getattr(request.app.state, "sandbox_minio", None) is None:
+        request.app.state.sandbox_minio = Minio(s.minio_endpoint, access_key=s.sandbox_files_user,
+                                                secret_key=s.sandbox_files_secret, secure=s.minio_secure)
+    return MinioSandboxFiles(request.app.state.sandbox_minio, s.sandbox_bucket)
+
+
 def get_attachment_service(scope: TenantScope = Depends(get_scope),
-                           limiter: RateLimiter = Depends(get_rate_limiter)) -> AttachmentService:
-    return AttachmentService(scope, limiter)
+                           limiter: RateLimiter = Depends(get_rate_limiter),
+                           files: SandboxFiles | None = Depends(get_sandbox_files)) -> AttachmentService:
+    return AttachmentService(scope, limiter, files)
+
+
+def get_files_service(scope: TenantScope = Depends(get_scope),
+                      files: SandboxFiles | None = Depends(get_sandbox_files)) -> FilesService:
+    return FilesService(scope, files)
 
 
 def get_agent_settings_service(scope: TenantScope = Depends(get_scope)) -> AgentSettingsService:

@@ -732,7 +732,8 @@ export interface paths {
         put?: never;
         /**
          * Upload Attachment
-         * @description Sohbete dosya ekle (ADR-038): metni çıkarılır, dosyanın kendisi saklanmaz. Sohbet iletisinde
+         * @description Sohbete dosya ekle (ADR-038): metni çıkarılır. `raw=true` (hedef asistanda kod çalıştırma açık, ADR-042):
+         *     ham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde
          *     `attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir.
          */
         post: operations["upload_attachment_chat_attachments_post"];
@@ -1044,6 +1045,23 @@ export interface paths {
         };
         /** Session Info */
         get: operations["session_info_embed_v1_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download */
+        get: operations["download_files__file_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2168,6 +2186,23 @@ export interface components {
              */
             status: "approved" | "rejected" | "failed";
         };
+        /**
+         * ChatFileOut
+         * @description Sandbox'ın teslim ettiği dosya (ADR-042): indirme GET /files/{id}.
+         */
+        ChatFileOut: {
+            /** Content Type */
+            content_type: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
         /** ChatIn */
         ChatIn: {
             /** Messages */
@@ -2202,6 +2237,8 @@ export interface components {
              * @default 0
              */
             duration_ms: number;
+            /** Files */
+            files?: components["schemas"]["ChatFileOut"][];
             /** Message Seq */
             message_seq?: number | null;
             not_found?: components["schemas"]["ChatNotFoundOut"] | null;
@@ -2276,6 +2313,8 @@ export interface components {
             message?: string | null;
             /** Ok */
             ok: boolean;
+            /** Output */
+            output?: string | null;
             /**
              * Pending
              * @default false
@@ -2370,6 +2409,8 @@ export interface components {
             /** Created At */
             created_at: string | null;
             feedback?: components["schemas"]["FeedbackOut"] | null;
+            /** Files */
+            files?: components["schemas"]["ChatFileOut"][];
             pending_action?: components["schemas"]["ChatPendingActionOut"] | null;
             /** Role */
             role: string;
@@ -2413,6 +2454,11 @@ export interface components {
         };
         /** DefinitionIO */
         DefinitionIO: {
+            /**
+             * Code Exec
+             * @default false
+             */
+            code_exec: boolean;
             /**
              * Max Tool Calls
              * @default 8
@@ -5442,7 +5488,9 @@ export interface operations {
     };
     upload_attachment_chat_attachments_post: {
         parameters: {
-            query?: never;
+            query?: {
+                raw?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5463,6 +5511,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6149,6 +6206,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbedSessionInfoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

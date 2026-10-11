@@ -49,6 +49,8 @@ class Definition:
     stream: bool = True                   # cevap yazıldıkça akar (platform CHAT_STREAMING kapalıysa etkisiz)
     # Onaylı yazma (ADR-040): bağlantıların yazma araçları portal sohbetinde, kullanıcı onayıyla çalışır
     mcp_write: bool = False
+    # Kod çalıştırma (ADR-042): sandbox'ta Python / komut, dosya üretimi. Varsayılan kapalı; portal ve önizlemede
+    code_exec: bool = False
 
     def to_dict(self) -> dict:
         return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp)}
@@ -60,7 +62,8 @@ class Definition:
                    output_format=str(d.get("output_format", "markdown")),
                    max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
                    skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()),
-                   stream=bool(d.get("stream", True)), mcp_write=bool(d.get("mcp_write", False)))
+                   stream=bool(d.get("stream", True)), mcp_write=bool(d.get("mcp_write", False)),
+                   code_exec=bool(d.get("code_exec", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None) -> Definition:
@@ -93,7 +96,8 @@ class Definition:
         if known_mcp is not None and (unknown_mcp := [m for m in mcp if m not in known_mcp]):
             raise AppError("validation_error", 422, f"Onaylı olmayan MCP bağlantısı: {', '.join(unknown_mcp)}")
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls, skills, mcp, bool(self.stream), bool(self.mcp_write) and bool(mcp))
+                          self.max_tool_calls, skills, mcp, bool(self.stream), bool(self.mcp_write) and bool(mcp),
+                          bool(self.code_exec))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

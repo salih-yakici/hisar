@@ -223,7 +223,8 @@ POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatO
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
 POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
                                                                          (genel asistan)
-POST /chat/attachments                    multipart file  → 201 {id, filename, chars, truncated}   (ADR-038)
+POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated}   (ADR-038)
+GET  /files/{id}                          → 200 dosya (her zaman ek olarak)                       (ADR-042)
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
 GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
                                                        title, message_count, created_at, updated_at}]
@@ -382,6 +383,22 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Test sohbeti** kayıtlı asistanla ya da `draft` ile (yalnızca owner/admin): kaydedilmemiş tanım
   agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
   portal sohbet anahtarından kabul eder.
+
+### Kod çalıştırma ve dosyalar (H5, ADR-042)
+
+- Asistan tanımında `code_exec: bool` (varsayılan false). Açıksa ajan `kod_calistir(kod, dil=python|bash)`,
+  `dosya_yaz`, `dosya_oku`, `dosyalari_listele` araçlarını alır — yalnızca portal sohbetinde, önizlemede ve
+  değerlendirmede; API ve gömülü pencerede yok (H6). Kod yalıtılmış, ağsız sandbox'ta çalışır.
+- `POST /chat/attachments?raw=true`: hedef asistanda kod çalıştırma açıkken ön yüz ister; ham dosya
+  `chat_attachment_raw_ttl_h` (24 sa) saklanır ve yalnızca o kullanıcının sohbetinde sandbox'a `girdi/<ad>` olarak
+  girer. `raw` yoksa davranış ADR-038 ile aynı (yalnızca metin).
+- Cevap: `files: [{id, name, size, content_type}]` (sandbox'ta `cikti/` altına yazılanlar; sayı
+  `sandbox_output_files_max`, boyut `sandbox_output_max_bytes`). Adım `kod_calistir`: `arguments.kod`, `output`
+  (kısaltılmış) yalnızca portal sohbetinde. Konuşma kaydı dosya kartlarını tutar (`messages[].files`).
+- `GET /files/{id}`: aynı kurum + üreten kullanıcı ya da owner/admin; süresi (`sandbox_output_retention_days`)
+  dolmamış. `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store`; html / svg gibi
+  türler `application/octet-stream` döner (satır içi açılmaz). Başkasının ya da süresi dolmuş dosya `file_not_found`.
+- agent-service yanıtında `metadata.files` ve kullanıldıysa `metadata.sandbox.isolation` (gvisor | runc-dev).
 
 ### Skill deposu (H4, ADR-045)
 
@@ -727,6 +744,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `skill_limit_reached` | 409 | `skills_per_tenant` dolu |
 | `skill_too_large` | 413 | Skill ek dosyaları sayı ya da toplam boyut sınırını aşıyor |
 | `skill_not_found` | 404 | Kurum skill'i yok (ya da başka kiracının) |
+| `file_not_found` | 404 | Üretilen dosya yok, süresi doldu ya da çağıranın değil (ADR-042) |
 | `eval_case_limit_reached` | 422 | Değerlendirme setinde `eval_cases_per_assistant`'tan fazla soru |
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |

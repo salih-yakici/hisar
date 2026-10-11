@@ -38,6 +38,18 @@ class Limit(StrEnum):
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
     SKILL_FILES_MAX = "skill_files_max"                   # skill başına ek dosya
     SKILL_TOTAL_MAX_BYTES = "skill_total_max_bytes"       # skill başına ek dosyaların toplamı
+    # Sandbox (ADR-042): kiracı kısıtı; sandbox-service ve vekil ayrıca platform tavanı uygular
+    SANDBOX_CPU_MILLIS = "sandbox_cpu_millis"
+    SANDBOX_MEMORY_MB = "sandbox_memory_mb"
+    SANDBOX_PIDS = "sandbox_pids"
+    SANDBOX_DISK_MB = "sandbox_disk_mb"
+    SANDBOX_EXEC_TIMEOUT_S = "sandbox_exec_timeout_s"
+    SANDBOX_SESSION_TTL_S = "sandbox_session_ttl_s"
+    SANDBOX_CONCURRENCY = "sandbox_concurrency"
+    SANDBOX_OUTPUT_FILES_MAX = "sandbox_output_files_max"
+    SANDBOX_OUTPUT_MAX_BYTES = "sandbox_output_max_bytes"
+    SANDBOX_OUTPUT_RETENTION_DAYS = "sandbox_output_retention_days"
+    CHAT_ATTACHMENT_RAW_TTL_H = "chat_attachment_raw_ttl_h"
     MCP_TOOLS_PER_ASSISTANT = "mcp_tools_per_assistant"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     UPLOAD_PER_HOUR = "upload_per_hour"

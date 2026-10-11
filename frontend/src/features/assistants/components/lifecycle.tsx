@@ -306,6 +306,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     output_format: t("Çıktı biçimi"),
     stream: t("Akış"),
     mcp_write: t("Onaylı yazma"),
+    code_exec: t("Kod çalıştırma"),
     max_tool_calls: t("Araç turu sınırı"),
   }
   const settingValue = (field: string, v: string) => {

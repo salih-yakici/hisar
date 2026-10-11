@@ -176,6 +176,20 @@ Yeni servis Redis kullanacaksa (Arq, 1.3): `compose.yml` redis komutuna kendi
 örnekte (`redis-langfuse`): ACL veritabanı numarasıyla ayrım yapamaz, anahtar
 deseninde dışlama yoktur.
 
+## Sandbox (ADR-042)
+
+Kod çalıştırma: `sandbox-service` Docker'a yalnızca süzgeçli vekilden (`sandbox-docker-api`) gider; soket başka
+hiçbir uygulama servisine bağlanmaz (`tests/test_compose_hardening.py`).
+
+```bash
+make sandbox-image    # hisar-sandbox:1 (python + kilitli paketler; make up-app de çağırır)
+make sandbox-init     # SUNUCU: gVisor (runsc) kur + Docker'a kaydet (root)
+make sandbox-check    # kaçış denemeleri + vekil reddi (up-app sonrası; sunucuda runsc ile)
+```
+
+Yerel macOS: gVisor yok → `.env` içinde `SANDBOX_DEV_RUNC=1` (runc + aynı kısıtlar, "yalıtım zayıf"). Sunucuda
+boş olmalı (`make check-env`). Yeni Python paketi = `infra/sandbox/requirements.txt` + yeni imaj sürümü.
+
 ## Yeni servis ekleme
 
 1. `compose.yml`'e servis bloğu ekle

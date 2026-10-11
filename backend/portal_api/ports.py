@@ -22,6 +22,7 @@ from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 from portal_api.domain.general_assistant import GeneralAssistantSettings
+from portal_api.domain.generated_file import GeneratedFile
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
@@ -571,7 +572,23 @@ class AttachmentRepository(Protocol):
 
     async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
 
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> bool: ...
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
+
+    async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
+
+
+class GeneratedFileRepository(Protocol):
+    async def get(self, file_id: UUID) -> GeneratedFile | None: ...
+
+
+class SandboxFiles(Protocol):
+    """Sandbox dosyaları (ADR-042): ham ek yaz / sil, üretilen dosyayı oku."""
+
+    async def put_raw(self, key: str, data: bytes, content_type: str) -> None: ...
+
+    async def delete_raw(self, key: str) -> None: ...
+
+    async def read_generated(self, key: str) -> bytes | None: ...
 
 
 class PublishRulesRepository(Protocol):
@@ -639,6 +656,7 @@ class TenantUnitOfWork(Protocol):
     agent_settings: AgentSettingsRepository
     publish_rules: PublishRulesRepository
     skills: SkillRepository
+    generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
     limit_history: LimitHistory
 

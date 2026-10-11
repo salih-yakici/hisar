@@ -61,6 +61,17 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `skill_body_max_chars` | tenant | 20 000 | portal-api skill gövdesi (görev; biçim en çok 1 500) | **H4 — uygulanıyor** |
 | `skill_files_max` | tenant | 10 | portal-api skill ek dosyası (`skill_too_large`) | **H4 — uygulanıyor** |
 | `skill_total_max_bytes` | tenant | 262 144 | portal-api skill ek dosyalarının toplamı (`skill_too_large`) | **H4 — uygulanıyor** |
+| `sandbox_cpu_millis` | tenant | 1 000 | sandbox-service: konteyner CPU'su (tavan 2 000, ADR-042) | **H5 — uygulanıyor** |
+| `sandbox_memory_mb` | tenant | 1 024 | sandbox-service: bellek (tavan 2 048) | **H5 — uygulanıyor** |
+| `sandbox_pids` | tenant | 128 | sandbox-service: süreç sayısı (tavan 256) | **H5 — uygulanıyor** |
+| `sandbox_disk_mb` | tenant | 512 | sandbox-service: çalışma alanı tmpfs (tavan 1 024) | **H5 — uygulanıyor** |
+| `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300) | **H5 — uygulanıyor** |
+| `sandbox_session_ttl_s` | tenant | 900 | sandbox-service: oturum ömrü (tavan 1 800) | **H5 — uygulanıyor** |
+| `sandbox_concurrency` | tenant | 2 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
+| `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya | **H5 — uygulanıyor** |
+| `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
+| `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
+| `chat_attachment_raw_ttl_h` | tenant | 24 | kod çalıştırması için ham ek saklama; süpürücü siler | **H5 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

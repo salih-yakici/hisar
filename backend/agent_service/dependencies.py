@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.checkpoint_db import PgCheckpointSaver
+from agent_service.adapters.file_store import MinioFileStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -12,6 +13,7 @@ from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.run_log_db import DbRunLog
+from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
@@ -75,7 +77,26 @@ def get_agent_runner(
                        pending=DbPendingActions(request.app.state.sessions),
                        checkpoints=lambda tenant: PgCheckpointSaver(request.app.state.sessions, tenant),
                        harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
-                       model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context)
+                       model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
+                       sandbox=getattr(request.app.state, "sandbox", None),
+                       files=getattr(request.app.state, "file_store", None))
+
+
+def build_sandbox(settings, client: httpx.AsyncClient):
+    """Kod çalıştırma (ADR-042): adres ve belirteç verilmişse; yoksa kod araçları hiç verilmez."""
+    if not settings.sandbox_service_url or not settings.sandbox_service_token:
+        return None
+    return HttpSandbox(client, settings.sandbox_service_url, settings.sandbox_service_token)
+
+
+def build_file_store(settings, sessions):
+    """Sandbox dosyaları: agent-files kullanıcısıyla (ham eki oku, üretileni yaz)."""
+    if not settings.sandbox_files_secret:
+        return None
+    from minio import Minio
+    return MinioFileStore(Minio(settings.minio_endpoint, access_key=settings.sandbox_files_user,
+                                secret_key=settings.sandbox_files_secret, secure=settings.minio_secure),
+                          settings.sandbox_bucket, sessions)
 
 
 def get_chat_service(

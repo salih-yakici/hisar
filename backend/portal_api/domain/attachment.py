@@ -30,6 +30,8 @@ class Attachment:
     conversation_id: UUID | None = None
     message_seq: int | None = None
     created_at: datetime | None = None
+    raw_key: str | None = None            # kod çalıştırması için saklanan ham dosya (ADR-042), kısa süreli
+    raw_expires_at: datetime | None = None
 
 
 def check_count(ids: list[UUID], per_message: int) -> list[UUID]:

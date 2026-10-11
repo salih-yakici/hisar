@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from hisar_core.errors import AppError
 from portal_api.api.schemas import (
     ChatActionOut,
+    ChatFileOut,
     ChatNotFoundOut,
     ChatOut,
     ChatPendingActionOut,
@@ -42,6 +43,8 @@ def chat_out(result) -> ChatOut:
         message_seq=getattr(result, "message_seq", None),
         pending_action=pending_out(getattr(result, "pending_action", None)),
         action=ChatActionOut(id=a.id, status=a.status) if (a := getattr(result, "action", None)) else None,  # type: ignore[arg-type]
+        files=[ChatFileOut(id=f.id, name=f.name, size=f.size, content_type=f.content_type)
+               for f in getattr(result, "files", ())],
     )
 
 
@@ -54,7 +57,7 @@ def pending_out(p) -> ChatPendingActionOut | None:
 
 def step_out(s: ChatStep) -> ChatStepOut:
     return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error, pending=s.pending,
-                       message=s.message, count=s.count, empty=s.empty, dry_run=s.dry_run)
+                       message=s.message, count=s.count, empty=s.empty, dry_run=s.dry_run, output=s.output)
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

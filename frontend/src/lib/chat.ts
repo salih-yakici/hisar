@@ -26,6 +26,16 @@ export interface ChatStepRef {
   empty?: boolean
   /** Kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme) */
   dry_run?: boolean
+  /** Kod çalıştırma çıktısı (kısaltılmış; yalnızca portal, ADR-042) */
+  output?: string | null
+}
+
+/** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */
+export interface ChatFileRef {
+  id: string
+  name: string
+  size: number
+  content_type: string
 }
 
 /** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */
@@ -71,6 +81,8 @@ export interface ChatReply {
   pending_action?: ChatPendingAction | null
   /** Bu cevapta uygulanan karar */
   action?: ChatActionResult | null
+  /** Kod çalıştırmasının teslim ettiği dosyalar (ADR-042) */
+  files?: ChatFileRef[]
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

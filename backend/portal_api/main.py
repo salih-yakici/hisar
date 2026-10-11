@@ -26,6 +26,7 @@ from portal_api.api import (
     documents,
     embed,
     evaluations,
+    files,
     general_chat,
     guardrails,
     health,
@@ -100,6 +101,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(collections.router)
     app.include_router(documents.router)
     app.include_router(skills.router)
+    app.include_router(files.router)
     app.include_router(assistants.router)
     app.include_router(conversations.router)
     app.include_router(general_chat.router)

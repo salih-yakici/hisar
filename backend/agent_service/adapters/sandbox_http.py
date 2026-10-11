@@ -1,0 +1,70 @@
+"""Sandbox portunun HTTP uygulaması: sandbox-service (iç ağ, servis belirteci). İçerik loglanmaz (kural 4)."""
+from __future__ import annotations
+
+import base64
+import contextlib
+from uuid import UUID
+
+import httpx
+
+from agent_service.ports import ExecOutcome
+from hisar_core.errors import AppError
+
+TOKEN_HEADER = "x-hisar-service-token"
+
+
+class HttpSandbox:
+    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str) -> None:
+        self._c, self._base, self._h = client, base_url.rstrip("/"), {TOKEN_HEADER: token}
+
+    async def _call(self, method: str, path: str, wait_s: float = 30.0, **kw) -> httpx.Response:
+        try:
+            r = await self._c.request(method, self._base + path, headers=self._h, timeout=wait_s, **kw)
+        except httpx.HTTPError:
+            raise AppError("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı") from None
+        if r.status_code >= 400:
+            try:
+                err = r.json()["error"]
+            except (ValueError, KeyError, TypeError):
+                err = {"code": "sandbox_unavailable", "message": "Kod çalıştırma ortamı hata verdi"}
+            raise AppError(err.get("code", "sandbox_unavailable"), r.status_code, err.get("message", ""))
+        return r
+
+    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int) -> tuple[str, str]:
+        r = await self._call("POST", "/v1/sessions", json={"tenant_id": str(tenant_id), "limits": limits,
+                                                            "concurrency": concurrency})
+        body = r.json()
+        return body["id"], body["isolation"]
+
+    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
+                   timeout_s: int | None = None) -> ExecOutcome:
+        r = await self._call("POST", f"/v1/sessions/{session_id}/exec", wait_s=(timeout_s or 300) + 30,
+                             json={"tenant_id": str(tenant_id), "argv": argv, "timeout_s": timeout_s})
+        b = r.json()
+        return ExecOutcome(b["exit_code"], b["stdout"], b["stderr"], b["duration_ms"], b["timed_out"], b["truncated"])
+
+    async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> None:
+        if not files:
+            return
+        await self._call("PUT", f"/v1/sessions/{session_id}/files", wait_s=120.0, json={
+            "tenant_id": str(tenant_id),
+            "files": [{"path": p, "content_b64": base64.b64encode(d).decode()} for p, d in files.items()]})
+
+    async def get_file(self, tenant_id: UUID, session_id: str, path: str) -> bytes | None:
+        try:
+            r = await self._call("GET", f"/v1/sessions/{session_id}/file", wait_s=120.0,
+                                 params={"tenant_id": str(tenant_id), "path": path})
+        except AppError as exc:
+            if exc.code == "sandbox_file_not_found":
+                return None
+            raise
+        return base64.b64decode(r.json()["content_b64"])
+
+    async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]:
+        r = await self._call("GET", f"/v1/sessions/{session_id}/list",
+                             params={"tenant_id": str(tenant_id), "path": path})
+        return [(f["path"], int(f["size"])) for f in r.json()["files"]]
+
+    async def close(self, tenant_id: UUID, session_id: str) -> None:
+        with contextlib.suppress(AppError):          # konteyner süre dolunca kendiliğinden biter
+            await self._call("DELETE", f"/v1/sessions/{session_id}", params={"tenant_id": str(tenant_id)})

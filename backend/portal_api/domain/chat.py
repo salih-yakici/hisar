@@ -40,6 +40,16 @@ class ChatStep:
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme)
+    output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabında)
+
+
+@dataclass(frozen=True)
+class ChatFile:
+    """Sandbox'ta üretilip teslim edilen dosya (ADR-042): kart; içerik GET /files/{id} ile."""
+    id: UUID
+    name: str
+    size: int
+    content_type: str
 
 
 @dataclass(frozen=True)
@@ -84,6 +94,7 @@ class ChatAnswer:
     message_seq: int | None = None        # kayıtlı cevabın konuşmadaki sırası: geri bildirim bununla (ADR-036)
     pending_action: PendingActionInfo | None = None   # onay bekleyen yazma (ADR-040)
     action: ActionResult | None = None                # bu turda uygulanan karar
+    files: tuple[ChatFile, ...] = ()                  # kod çalıştırmasının teslim ettiği dosyalar (ADR-042)
 
 
 @dataclass(frozen=True)

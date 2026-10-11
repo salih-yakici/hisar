@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from datetime import UTC, datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -139,7 +140,11 @@ class ConversationService:
                 existing = await uow.attachments.for_conversation(conversation.id)
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
-        everything = [{"name": a.filename, "text": a.content} for a in (*existing, *new)]
+        now = datetime.now(UTC)
+        # Ham dosya (ADR-042): yalnızca süresi dolmamışsa; agent-service kiracı önekini ayrıca denetler
+        everything = [{"name": a.filename, "text": a.content,
+                       **({"raw_key": a.raw_key} if a.raw_key and a.raw_expires_at and a.raw_expires_at > now else {})}
+                      for a in (*existing, *new)]
         return question, history, everything, new
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
@@ -155,7 +160,9 @@ class ConversationService:
         elif answer.action is not None:
             stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
         turn = [StoredMessage(0, "user", question),
-                StoredMessage(0, "assistant", answer.answer or "—", sources, action=stored_action)]
+                StoredMessage(0, "assistant", answer.answer or "—", sources, action=stored_action,
+                              files=[{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
+                                     for f in answer.files])]
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if conversation_id is None:

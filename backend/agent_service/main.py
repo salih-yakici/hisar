@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
 from agent_service.api import chat, health  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
+from agent_service.dependencies import build_file_store, build_sandbox  # noqa: E402
 from agent_service.services.agent_runner import ConcurrencyGate  # noqa: E402
 from hisar_core import errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
@@ -38,6 +39,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         try:
             async with httpx.AsyncClient(
                 base_url=settings.litellm_base_url,
@@ -45,8 +47,11 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 transport=transport,
             ) as client:
                 app.state.http = client
-                with metrics.serve(settings.metrics_port):
-                    yield
+                # sandbox-service: komutlar uzun sürebilir; ayrı istemci (zaman aşımı istek başına)
+                async with httpx.AsyncClient(timeout=60.0) as sandbox_client:
+                    app.state.sandbox = build_sandbox(settings, sandbox_client)
+                    with metrics.serve(settings.metrics_port):
+                        yield
         finally:
             await engine.dispose()
 

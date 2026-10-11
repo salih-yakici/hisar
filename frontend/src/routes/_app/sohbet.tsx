@@ -46,6 +46,7 @@ function ChatPage() {
       name: a.name,
       description: a.description,
       avatar: a.avatar,
+      code_exec: !!a.definition.code_exec,
     }))
   const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
   if (!fallback && !ile) {

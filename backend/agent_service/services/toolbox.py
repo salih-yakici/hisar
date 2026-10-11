@@ -13,6 +13,7 @@ from agent_service.domain.calculator import HELP, CalculationError, calculate
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.prompt import SKILL_TOOL
 from agent_service.ports import DocumentLibrary, DocumentSearch, McpTools
+from agent_service.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from hisar_core.skills import Skill
 
 DOCUMENT_CHAR_BUDGET = 8000
@@ -89,8 +90,10 @@ class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
                  search: DocumentSearch, library: DocumentLibrary,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
-                 skills: tuple[Skill, ...] = ()) -> None:
+                 skills: tuple[Skill, ...] = (), code: CodeTools | None = None) -> None:
         self._caller, self._names, self._collections = caller, tools, collection_ids
+        self._code = code
+        self.last_exec = None             # son kod çalıştırmasının sonucu (adım çıktısı, yalnızca portal)
         self._skills = {k.slug: k for k in skills}
         self._search, self._library = search, library
         self._mcp, self._mcp_client = mcp or {}, mcp_client
@@ -101,6 +104,8 @@ class Toolbox:
         builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
         if self._skills:
             builtin.append(skill_schema(tuple(self._skills.values())))
+        if self._code is not None:
+            builtin.extend(self._code.schemas())
         return builtin + [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
@@ -124,6 +129,12 @@ class Toolbox:
             return text or "Sonuç boş."
         if name == SKILL_TOOL and self._skills:
             return self._read_skill(args)
+        if name in CODE_TOOLS and self._code is not None:
+            try:
+                text, self.last_exec = await self._code.run(name, args)
+            except CodeToolError as exc:
+                raise ToolError(str(exc)) from None
+            return text
         if name not in self._names or name not in SCHEMAS:
             raise ToolError(f"Bilinmeyen araç: {name}")
         match name:

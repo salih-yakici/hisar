@@ -10,6 +10,7 @@ from hisar_core.identity import Principal
 from portal_api.api.schemas import (
     AttachmentOut,
     ChatActionOut,
+    ChatFileOut,
     ChatPendingActionOut,
     ChatSourceOut,
     ConversationDetailOut,
@@ -69,7 +70,8 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
         ConversationMessageOut(seq=m.seq, role=m.role, content=m.content, created_at=m.created_at,
                                sources=[ChatSourceOut(**s) for s in m.sources],
                                feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
-                               pending_action=_stored_pending(m.action), action=_stored_decision(m.action))
+                               pending_action=_stored_pending(m.action), action=_stored_decision(m.action),
+                               files=[ChatFileOut(**f) for f in m.files])
         for m in messages])
 
 

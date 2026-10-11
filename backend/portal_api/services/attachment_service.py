@@ -1,8 +1,11 @@
 """Sohbete dosya ekleme (ADR-038): dosya tanınır (uzantı + imza), zip bombası denetlenir, metin çıkarılır (OCR yok)
-ve konuşma toplamı sınırında kırpılır. Ham dosya hiçbir yerde saklanmaz; metin içeriği loglanmaz (kural 4)."""
+ve konuşma toplamı sınırında kırpılır. Ham dosya saklanmaz — yalnızca kod çalıştırması açık asistan için istenirse
+kısa süre (ADR-042); metin içeriği loglanmaz (kural 4)."""
 from __future__ import annotations
 
 import asyncio
+import mimetypes
+from dataclasses import replace
 from typing import BinaryIO
 from uuid import UUID
 
@@ -16,14 +19,18 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from portal_api.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, Attachment
 from portal_api.domain.collection import clean_filename
-from portal_api.ports import RateLimiter, TenantScope
+from portal_api.ports import RateLimiter, SandboxFiles, TenantScope
 
 
 class AttachmentService:
-    def __init__(self, scope: TenantScope, limiter: RateLimiter) -> None:
-        self._scope, self._limiter = scope, limiter
+    def __init__(self, scope: TenantScope, limiter: RateLimiter, files: SandboxFiles | None = None) -> None:
+        self._scope, self._limiter, self._files = scope, limiter, files
 
-    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int) -> Attachment:
+    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int,
+                     keep_raw: bool = False) -> Attachment:
+        """`keep_raw`: hedef asistanda kod çalıştırma açık (ADR-042) — ham dosya da kısa süre
+        (chat_attachment_raw_ttl_h) saklanır ve yalnızca bu kullanıcının o sohbetindeki sandbox'a girer; süre dolunca
+        süpürücü siler."""
         filename = clean_filename(raw_filename)
         doc_type = detect(filename, file)
         if doc_type is None:
@@ -55,13 +62,24 @@ class AttachmentService:
         if not content.strip():
             raise AppError("empty_document", 422, PARSE_ERRORS["empty_document"])
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.attachments.create(user_id, filename, doc_type.value, content, truncated)
+            attachment = await uow.attachments.create(user_id, filename, doc_type.value, content, truncated)
+        if keep_raw and self._files is not None:
+            key = f"attachments/{actor.tenant_id}/{attachment.id}"
+            await self._files.put_raw(key, data, _content_type(filename))
+            async with self._scope(actor.tenant_id) as uow:
+                ttl = (await uow.effective_limits())[Limit.CHAT_ATTACHMENT_RAW_TTL_H]
+                await uow.attachments.set_raw(attachment.id, key, ttl)
+            attachment = replace(attachment, raw_key=key)
+        return attachment
 
     async def delete(self, actor: Principal, attachment_id: UUID) -> None:
         """Gönderilmemiş eki kaldır (gönderilmiş ek konuşmayla birlikte silinir)."""
         async with self._scope(actor.tenant_id) as uow:
-            if not await uow.attachments.delete_pending(await _user_id(uow, actor), attachment_id):
-                raise AppError("not_found", 404, "Ek bulunamadı")
+            deleted = await uow.attachments.delete_pending(await _user_id(uow, actor), attachment_id)
+        if not deleted:
+            raise AppError("not_found", 404, "Ek bulunamadı")
+        if isinstance(deleted, str) and self._files is not None:
+            await self._files.delete_raw(deleted)
 
 
 async def _user_id(uow, actor: Principal) -> UUID:
@@ -69,3 +87,7 @@ async def _user_id(uow, actor: Principal) -> UUID:
     if user is None:
         raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
     return user.id
+
+
+def _content_type(filename: str) -> str:
+    return mimetypes.guess_type(filename)[0] or "application/octet-stream"

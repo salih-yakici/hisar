@@ -12,6 +12,7 @@ FILES = ["compose.yml", "compose.gpu.yml", "compose.gpu.models.yml"]
 EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
+    "${SANDBOX_IMAGE:-hisar-sandbox:1}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
     "hisar-mc:RELEASE.2025-08-13T08-35-41Z": "kendi derlememiz (infra/mc-image, resmî ikili + özet, ADR-028)",
     "hisar-minio:RELEASE.2025-09-07T16-13-09Z": "yalnızca yerel, tek seferlik eski veri geçişi (minio-eski, goc profili)",
     "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",

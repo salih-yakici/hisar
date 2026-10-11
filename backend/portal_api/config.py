@@ -37,6 +37,10 @@ class PortalSettings(CoreSettings):
     minio_secret_key: str | None = None
     minio_bucket: str = "documents"
     minio_secure: bool = False
+    # Sandbox dosyaları (ADR-042): portal-files kullanıcısı (ham eki yaz / sil, üretilen dosyayı oku)
+    sandbox_files_user: str = "portal-files"
+    sandbox_files_secret: str | None = None
+    sandbox_bucket: str = "sandbox"
 
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"

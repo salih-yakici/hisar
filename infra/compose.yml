@@ -180,13 +180,15 @@ services:
       LANGFUSE_S3_SECRET_KEY: ${LANGFUSE_S3_SECRET_KEY}
       MINIO_PORTAL_DOCS_SECRET: ${MINIO_PORTAL_DOCS_SECRET}
       MINIO_INGEST_SECRET: ${MINIO_INGEST_SECRET}
+      MINIO_PORTAL_FILES_SECRET: ${MINIO_PORTAL_FILES_SECRET}
+      MINIO_AGENT_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
     volumes:
       - ./minio:/policies:ro
     entrypoint: >
       /bin/sh -c "
       set -e;
       mc alias set local http://objectstore:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
-      mc mb -p local/$$MINIO_BUCKET local/langfuse;
+      mc mb -p local/$$MINIO_BUCKET local/langfuse local/sandbox;
       mc admin user add local langfuse $$LANGFUSE_S3_SECRET_KEY;
       mc admin policy create local langfuse-only /policies/langfuse-policy.json;
       mc admin policy attach local langfuse-only --user langfuse || true;
@@ -195,7 +197,15 @@ services:
       mc admin policy attach local documents-portal --user portal-docs || true;
       mc admin user add local ingest $$MINIO_INGEST_SECRET;
       mc admin policy create local documents-ingest /policies/documents-ingest-policy.json;
-      mc admin policy attach local documents-ingest --user ingest || true"
+      mc admin policy attach local documents-ingest --user ingest || true;
+      mc admin user add local portal-files $$MINIO_PORTAL_FILES_SECRET;
+      mc admin policy create local sandbox-portal /policies/sandbox-portal-policy.json;
+      mc admin policy attach local sandbox-portal --user portal-files || true;
+      mc admin user add local agent-files $$MINIO_AGENT_FILES_SECRET;
+      mc admin policy create local sandbox-agent /policies/sandbox-agent-policy.json;
+      mc admin policy attach local sandbox-agent --user agent-files || true;
+      mc admin policy create local sandbox-sweep /policies/sandbox-sweep-policy.json;
+      mc admin policy attach local sandbox-sweep --user ingest || true"
     restart: "no"
 
   litellm:
@@ -479,6 +489,7 @@ services:
       MINIO_ACCESS_KEY: portal-docs
       MINIO_SECRET_KEY: ${MINIO_PORTAL_DOCS_SECRET}
       MINIO_BUCKET: ${MINIO_BUCKET}
+      SANDBOX_FILES_SECRET: ${MINIO_PORTAL_FILES_SECRET}  # portal-files: ham ek yaz, üretilen dosyayı oku (ADR-042)
       RAG_SERVICE_URL: http://rag-service:8200
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
@@ -578,6 +589,10 @@ services:
       LANGCHAIN_TRACING_V2: "false"
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
+      SANDBOX_SERVICE_URL: http://sandbox-service:8400   # kod çalıştırma (ADR-042)
+      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      MINIO_ENDPOINT: objectstore:9000                   # agent-files: ham eki oku, üretilen dosyayı yaz
+      SANDBOX_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -585,8 +600,8 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08)
-    networks: [default, edge, metrics]
+    # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
+    networks: [default, edge, metrics, sandbox]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -625,6 +640,61 @@ services:
       start_period: 20s
 
   # Doküman işleme (Arq). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
+  # Sandbox (ADR-042): kod çalıştırma. sandbox-service Docker soketini GÖRMEZ; yalnızca süzgeçli vekilden
+  # (sandbox-docker-api) etiketli, ağsız, ayrıcalıksız, sınırlı konteyner açar. agent-service yalnızca
+  # sandbox-service'e erişir (sandbox ağı); vekil yalnızca sandbox-service'e (sandboxdocker ağı).
+  sandbox-docker-api:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
+    command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/sandbox.conf"]
+    group_add: ["${DOCKER_GID:-0}"]    # soketin grubu; kök değil
+    mem_limit: 64m
+    environment:
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+      SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}           # yalnızca yerel geliştirme: runc (yalıtım zayıf)
+      SANDBOX_MAX_MEMORY_BYTES: "2147483648"             # platform tavanları: kiracı kısıtı bunları aşamaz
+      SANDBOX_MAX_NANO_CPUS: "2000000000"
+      SANDBOX_MAX_PIDS: "256"
+      SANDBOX_MAX_TMPFS_MB: "1024"
+    networks: [sandboxdocker]
+    volumes:
+      - ./sandbox/docker-api/nginx.conf:/etc/nginx/sandbox.conf:ro
+      - ./sandbox/docker-api/filter.js:/etc/nginx/sandbox-filter.js:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2375/_ping"]
+      interval: 15s
+
+  sandbox-service:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${SANDBOX_SERVICE_MEM_LIMIT:-256m}
+    image: hisar-backend:local
+    command: ["uvicorn", "sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
+    environment:
+      DOCKER_API_URL: http://sandbox-docker-api:2375
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+      SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}
+      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
+    networks: [sandbox, sandboxdocker, metrics]
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      sandbox-docker-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
+      interval: 15s
+      start_period: 15s
+
+  # Sandbox imajı (yalnızca derleme): make sandbox-image. Konteyneri sandbox-service açar, compose değil.
+  sandbox-image:
+    profiles: [build]
+    image: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+    build: ./sandbox
+
   ingest-worker:
     <<: [*restart, *hardened]
     profiles: [app]
@@ -892,6 +962,10 @@ networks:
   idp:                 # yalnızca Keycloak ↔ Grafana (OIDC sunucu çağrıları); dışarı rota yok
     internal: true
   dockerapi:           # Y5: yalnızca alloy ↔ docker-api vekili; dışarı rota yok
+    internal: true
+  sandbox:             # ADR-042: yalnızca agent-service ↔ sandbox-service
+    internal: true
+  sandboxdocker:       # ADR-042: yalnızca sandbox-service ↔ sandbox-docker-api (Docker soketi)
     internal: true
 
 volumes:

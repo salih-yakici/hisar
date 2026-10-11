@@ -45,7 +45,7 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     scope = PgTenantJobScope(sessions)
     store = MinioObjectStore(Minio(settings.minio_endpoint, access_key=settings.minio_access_key,
                                    secret_key=settings.minio_secret_key, secure=settings.minio_secure),
-                             settings.minio_bucket)
+                             settings.minio_bucket, settings.sandbox_bucket)
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])

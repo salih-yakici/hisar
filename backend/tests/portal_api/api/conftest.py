@@ -125,13 +125,19 @@ def limiter():
 
 
 @pytest.fixture
+def sandbox_files():
+    from ..fakes import FakeSandboxFiles
+    return FakeSandboxFiles()
+
+
+@pytest.fixture
 def notifier():
     return FakeNotifier()
 
 
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
-                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt):
+                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -157,6 +163,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_eval_queue: lambda: eval_queue,
         deps.get_notifier: lambda: notifier,
         deps.get_txt_resolver: lambda: txt,
+        deps.get_sandbox_files: lambda: sandbox_files,
     })
     async with (
         app.router.lifespan_context(app),

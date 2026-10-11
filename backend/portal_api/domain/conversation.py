@@ -46,6 +46,7 @@ class StoredMessage:
     sources: list[dict] = field(default_factory=list)
     created_at: datetime | None = None
     action: dict | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
+    files: list[dict] = field(default_factory=list)   # teslim edilen dosya kartları (ADR-042); içerik değil
 
 
 def clean_message(text: str) -> str:

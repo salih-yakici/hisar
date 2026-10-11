@@ -256,6 +256,15 @@ class ChatStepOut(BaseModel):
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
+    output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; ADR-042)
+
+
+class ChatFileOut(BaseModel):
+    """Sandbox'ın teslim ettiği dosya (ADR-042): indirme GET /files/{id}."""
+    id: UUID
+    name: str
+    size: int
+    content_type: str
 
 
 class ChatPendingActionOut(BaseModel):
@@ -293,6 +302,7 @@ class ChatOut(BaseModel):
     message_seq: int | None = None        # kayıtlı cevabın sırası; geri bildirim ucu bununla (ADR-036)
     pending_action: ChatPendingActionOut | None = None   # onay bekleyen yazma (ADR-040)
     action: ChatActionOut | None = None                  # bu cevapta uygulanan karar
+    files: list[ChatFileOut] = Field(default_factory=list)   # kod çalıştırmasının teslim ettiği dosyalar
 
 
 class DocumentOut(BaseModel):
@@ -341,6 +351,7 @@ class DefinitionIO(BaseModel):
     mcp: list[str] = Field(default_factory=list, max_length=5)   # onaylı MCP bağlantılarının kısa adları
     stream: bool = True                                           # cevap yazıldıkça aksın
     mcp_write: bool = False                                       # onaylı yazma (ADR-040)
+    code_exec: bool = False                                       # kod çalıştırma, sandbox (ADR-042)
 
 
 class SkillOut(BaseModel):
@@ -583,6 +594,7 @@ class ConversationMessageOut(BaseModel):
     attachments: list["AttachmentOut"] = Field(default_factory=list)   # kullanıcı iletisinin ekleri (ADR-038)
     pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
     action: ChatActionOut | None = None                  # cevabın uyguladığı karar
+    files: list[ChatFileOut] = Field(default_factory=list)   # cevapla teslim edilen dosyalar (ADR-042)
 
 
 class ConversationDetailOut(BaseModel):

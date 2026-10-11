@@ -195,3 +195,50 @@ class RunLog(Protocol):
     """Asistan koşu özeti (ADR-031): içeriksiz; yazılamazsa cevap etkilenmez."""
 
     async def record(self, tenant_id: UUID, run: RunRecord) -> None: ...
+
+
+# --- Sandbox (ADR-042) -----------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class ExecOutcome:
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    duration_ms: int
+    timed_out: bool
+    truncated: bool
+
+
+class Sandbox(Protocol):
+    """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, ağsız, yalıtılmış konteyner."""
+
+    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int) -> tuple[str, str]:
+        """(oturum kimliği, yalıtım: gvisor | runc-dev)."""
+        ...
+
+    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
+                   timeout_s: int | None = None) -> ExecOutcome: ...
+
+    async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> None: ...
+
+    async def get_file(self, tenant_id: UUID, session_id: str, path: str) -> bytes | None: ...
+
+    async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]: ...
+
+    async def close(self, tenant_id: UUID, session_id: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class GeneratedFile:
+    id: UUID
+    name: str
+    size: int
+    content_type: str
+
+
+class FileStore(Protocol):
+    """Sandbox dosyaları (göç 0038): ham ek okunur (yalnızca kiracının öneki), üretilen dosya yazılır + kaydedilir."""
+
+    async def read_attachment(self, tenant_id: UUID, key: str) -> bytes | None: ...
+
+    async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
+                             content_type: str, ttl_days: int) -> GeneratedFile: ...

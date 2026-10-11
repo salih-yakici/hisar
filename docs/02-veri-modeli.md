@@ -546,6 +546,7 @@ Yazılan olaylar (security Z12):
 | `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
 | `skill.created` / `updated` / `published` / `restored` / `deleted` | Kurum skill'i (kısa ad, sürüm, tarama uyarı sayısı; içerik yazılmaz, ADR-045) | — (`detail.by`) |
+| `file.generated` / `file.downloaded` | Sandbox'ın ürettiği dosya teslim edildi / indirildi (boyut, asistan; içerik yok, ADR-042) | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
 | `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.groups_changed` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan, kural sayısı — sır yok) | — |
 | `sso.approved` / `sso.rejected` / `sso.removed` | Operatör kararı (`detail.by` operatör, gerekçe) | — |
@@ -667,3 +668,18 @@ CREATE TABLE tenant_skill_versions (        -- RLS + FORCE, hisar_ro kapalı; DE
 `assistant_versions.skills_snapshot` (göç 0036) H4'ten itibaren skill başına tam içerik taşır:
 `{slug: {source, version, kind, name, category, description, body, files, allowed_tools}}`. H3 biçimi
 (`{slug: yönerge metni}`) okunurken biçim skill'i sayılır; göç gerekmez.
+
+## Sandbox dosyaları (göç 0038, ADR-042)
+
+```sql
+ALTER TABLE conversation_attachments ADD raw_key text, ADD raw_expires_at timestamptz;   -- birlikte dolu ya da boş
+-- yalnızca kod çalıştırması açık asistan için istenince; sandbox/attachments/<tenant>/<id>, chat_attachment_raw_ttl_h
+ALTER TABLE conversation_messages ADD files jsonb;        -- cevapla teslim edilen dosya kartları (içerik değil)
+CREATE TABLE generated_files (                            -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, user_subject, assistant_slug, conversation_id NULL, name (1–255), size, content_type,
+  object_key (sandbox/generated/<tenant>/<id>), created_at, expires_at,  PRIMARY KEY (tenant_id, id)
+);
+```
+
+Süpürücü: süresi dolan ham ek alanlarını boşaltır, süresi dolan `generated_files` satırlarını siler; nesneleri
+yaşına göre (`attachments/<t>/` ve `generated/<t>/` önekleri) siler — konuşma silinmiş olsa da yetim kalmaz.

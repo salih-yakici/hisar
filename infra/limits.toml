@@ -33,6 +33,17 @@ skills_per_tenant = 30               # kurumun kendi skill'leri (ADR-045)
 skill_body_max_chars = 20000         # görev skill'i gövdesi; biçim skill'i en çok 1500
 skill_files_max = 10                 # skill başına ek metin dosyası
 skill_total_max_bytes = 262144       # skill başına ek dosyaların toplamı (256 KB)
+sandbox_cpu_millis = 1000            # sandbox (ADR-042): CPU (1000 = bir çekirdek); platform tavanı 2000
+sandbox_memory_mb = 1024             # sandbox belleği; tavan 2048
+sandbox_pids = 128                   # süreç sayısı (fork bombası); tavan 256
+sandbox_disk_mb = 512                # çalışma alanı (/workspace + /tmp, bellekte); tavan 1024
+sandbox_exec_timeout_s = 60          # tek komut; tavan 300
+sandbox_session_ttl_s = 900          # oturum (bir çalıştırma) en çok; tavan 1800
+sandbox_concurrency = 2              # kiracı başına aynı anda açık sandbox
+sandbox_output_files_max = 5         # çalıştırma başına teslim edilen çıktı dosyası
+sandbox_output_max_bytes = 26214400  # çıktı dosyası başına (25 MB)
+sandbox_output_retention_days = 7    # üretilen dosya indirme süresi; sonra silinir
+chat_attachment_raw_ttl_h = 24       # kod çalıştırması için saklanan ham ek; sonra silinir
 mcp_tools_per_assistant = 15         # bir çalıştırmada modele verilen MCP aracı (küçük modelde seçim hatası artar)
 mcp_action_ttl_s = 900               # onay bekleyen yazma işlemi bu süre sonra çalıştırılamaz (ADR-040)
 upload_per_hour = 20

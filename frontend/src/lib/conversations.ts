@@ -72,8 +72,10 @@ export const conversationQueryOptions = (id: string) =>
     queryFn: ({ signal }) => api.get<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`, { signal }),
   })
 
-/** Sohbete dosya ekle (ADR-038): metni çıkarılır; iletiyle gönderilince konuşmaya bağlanır. */
-export const uploadAttachment = (file: File) => apiUpload<AttachmentRef>("/chat/attachments", file)
+/** Sohbete dosya ekle (ADR-038): metni çıkarılır; iletiyle gönderilince konuşmaya bağlanır. `raw`: hedef asistanda
+ * kod çalıştırma açık (ADR-042) — ham dosya da kısa süre saklanır ve sandbox'a girer. */
+export const uploadAttachment = (file: File, raw = false) =>
+  apiUpload<AttachmentRef>(raw ? "/chat/attachments?raw=true" : "/chat/attachments", file)
 /** Gönderilmemiş eki kaldır. */
 export const deleteAttachment = (id: string) => api.delete<void>(`/chat/attachments/${encodeURIComponent(id)}`)
 
@@ -119,6 +121,7 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
             message_seq: m.seq,
             pending_action: m.pending_action ?? null,
             action: m.action ?? null,
+            files: m.files ?? [],
           },
           feedback: m.feedback ?? null,
         }

@@ -1522,6 +1522,24 @@ yalnızca `SANDBOX_DEV_RUNC=1` ile runc + aynı kısıtlar ve "yalıtım zayıf"
 **Sonuç.** Tek sunucuda Docker soketi hiçbir uygulama servisine verilmez; vekil ana saldırı yüzeyi, testle
 denetlenir. Ayrı makine gelince yalnızca adres değişir.
 
+**Uygulama (H5, göç 0038).**
+- **Vekil** (`infra/sandbox/docker-api`, nginx + njs): oluşturma gövdesi beyaz listede (bilinmeyen alan reddedilir):
+  izinli imaj, `hisar-sandbox` etiketi, kök olmayan kullanıcı, `runsc` (yerelde bayrakla `runc`), `NetworkMode=none`,
+  `CapDrop=ALL`, salt okunur kök, yalnızca `no-new-privileges`, tmpfs yalnızca `/workspace` ve `/tmp` (boyutlu),
+  bellek / CPU / süreç tavanı, takas yok, `Init`. Kimliğe dayalı uçlar (başlat, exec, sil) önce etiketi denetler
+  (`auth_request`, ham Docker yalnızca konteynerin içinden 127.0.0.1). **Arşiv (docker cp) ucu yok**: tmpfs'e zaten
+  yazamaz; dosyalar exec ile ortam değişkeninde base64 parçalarla taşınır.
+- **Oturum** = çalıştırma: ilk kod aracında açılır, bitince kapanır; konteyner `sleep <ttl>` + AutoRemove ile süre
+  dolunca kendiliğinden biter; servis yeniden başlarsa etiketle bulunup silinir. Kiracı başına eşzamanlılık
+  (`sandbox_concurrency`), kiracı kısıtı platform tavanını aşamaz (sandbox-service ve vekil ayrıca).
+- **Kanal**: portal, önizleme, değerlendirme (yan etki sandbox'ta kalır); API ve gömülü pencerede yok (H6).
+- **Girdi / çıktı**: ham ek yalnızca kod çalıştırması açık asistan için istenince 24 saat (KVKK: amaçla sınırlı,
+  süreli; kullanıcıya not gösterilir); üretilen dosya yalnızca üretene / yöneticiye, 7 gün. Nesne deposu kullanıcıları
+  en az yetkiyle (portal-files: ham eki yazar ama okuyamaz; agent-files: ham eki okur, üretileni yazar).
+- **Doğrulama** (yerel, runc): ağ / DNS yok, Docker soketi yok, kök salt okunur, /tmp'de çalıştırma yok, fork bombası
+  sınırda ve oturum toparlanıyor (Init), bellek taşması öldürülüyor, süre doluyor, yetki kümesi boş, başka kiracı
+  oturumu göremiyor; vekil 10 yasak oluşturmayı canlıda, 31'ini birim testte reddetti. Sunucuda runsc ile tekrar.
+
 ## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
 
 **Sorun.** Asistan kaydedildiği an her kanalda değişiyor; denenmemiş değişiklik üretime çıkıyor, geri dönülemiyor.

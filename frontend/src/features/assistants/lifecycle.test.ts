@@ -9,6 +9,7 @@ const base: Definition = {
   output_format: "markdown",
   stream: true,
   mcp_write: false,
+  code_exec: false,
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",
   tools: ["search_documents"],

@@ -32,6 +32,7 @@ class AssistantDefinition:
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
     mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
     skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `skill_oku` ile
+    code_exec: bool = False         # kod çalıştırma araçları (ADR-042)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -47,7 +48,7 @@ class AssistantDefinition:
                    # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
-                   stream=d.stream, mcp_write=d.mcp_write,
+                   stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks)
 
 

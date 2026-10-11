@@ -173,3 +173,29 @@ describe("ChatConversation (adım şeffaflığı, H1)", () => {
     expect(screen.getByText(/sonuç boş/)).toBeInTheDocument()
   })
 })
+
+describe("ChatConversation (ADR-042 kod çalıştırma)", () => {
+  it("üretilen dosya indirme kartı olarak, kod ve çıktısı adımda görünür", async () => {
+    const turns: ChatTurn[] = [
+      { role: "user", content: "Rapor ver" },
+      {
+        role: "assistant",
+        content: "Rapor hazır.",
+        result: {
+          answer: "Rapor hazır.",
+          sources: [],
+          steps: [{ tool: "kod_calistir", arguments: { dil: "python", kod: "print(42)" }, ok: true, output: "42" }],
+          files: [{ id: "f1", name: "Bölge raporu.xlsx", size: 8395, content_type: "application/vnd.ms-excel" }],
+        },
+      },
+    ]
+    render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
+    const link = screen.getByRole("link", { name: /Bölge raporu\.xlsx/ })
+    expect(link).toHaveAttribute("href", expect.stringContaining("/files/f1"))
+    expect(link).toHaveAttribute("download", "Bölge raporu.xlsx")
+    await userEvent.click(screen.getByText("1 adım attı"))
+    expect(screen.getByText("Kod çalıştırdı (python)")).toBeInTheDocument()
+    expect(screen.getByText("print(42)")).toBeInTheDocument()
+    expect(screen.getByLabelText("Çıktı")).toHaveTextContent("42")
+  })
+})

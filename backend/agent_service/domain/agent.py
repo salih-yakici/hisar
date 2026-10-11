@@ -33,6 +33,7 @@ class Step:
     count: int | None = None      # araç sonucunda tanınan kayıt sayısı (ör. Jira kayıtları)
     empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
     dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
+    output: str | None = None     # kod çalıştırma çıktısı (kısaltılmış): yalnızca portal sohbetinde, loglanmaz
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,8 @@ class AgentResult:
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
+    files: list = field(default_factory=list)      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
+    sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
 
 
 def conversation(messages: object) -> list[dict]:

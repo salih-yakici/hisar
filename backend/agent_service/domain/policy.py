@@ -54,6 +54,15 @@ def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_av
     return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available))
 
 
+CODE_CHANNELS = frozenset({"portal", "preview", "eval"})
+
+
+def code_tools_allowed(channel: str, assistant_code_exec: bool) -> bool:
+    """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; portal, önizleme ve değerlendirmede. API ve gömülü
+    pencerede yok (dosya teslimi H6'da)."""
+    return assistant_code_exec and channel in CODE_CHANNELS
+
+
 def apply_hooks(hooks: tuple[PolicyHook, ...], tool: str, arguments: dict, decision: Decision) -> Decision:
     """Kancalar yalnızca daraltabilir: allow → approve / deny, approve → deny; genişletemez."""
     order = {"allow": 0, "dry_run": 1, "approve": 1, "deny": 2}

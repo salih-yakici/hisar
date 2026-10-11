@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react"
-import { PaperclipIcon, SendIcon } from "lucide-react"
+import { DownloadIcon, PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ActionApproval } from "@/components/shared/action-approval"
@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { citedNumbers, parseAnswer, type Inline } from "@/lib/answer-format"
 import {
+  type ChatFileRef,
   replyMeta,
   type ChatDecision,
   type ChatMessageIn,
@@ -36,6 +37,8 @@ import {
   type ChatStepRef,
 } from "@/lib/chat"
 import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/conversations"
+import { API_BASE } from "@/lib/auth-urls"
+import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 
 const CONTENT_MAX = 4000
@@ -474,6 +477,7 @@ function AssistantAnswer({
       {result.not_found && <NotFoundNote notFound={result.not_found} />}
       <FailedSystems steps={result.steps} />
       <EmptySystems steps={result.steps} />
+      {result.files && result.files.length > 0 && <GeneratedFiles files={result.files} />}
       {result.steps.length > 0 && <Steps steps={result.steps} />}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
@@ -525,6 +529,21 @@ function Steps({ steps }: { steps: ChatStepRef[] }) {
             {!s.ok && s.message && `: “${s.message}”`}
             {s.ok && s.empty && ` — ${t("sonuç boş")}`}
             {s.ok && !s.empty && s.count != null && ` — ${t("{{count}} kayıt", { count: s.count })}`}
+            {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
+              <div className="mt-1 mb-1 flex flex-col gap-1">
+                <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
+                  {s.arguments.kod}
+                </pre>
+                {s.output && (
+                  <pre
+                    aria-label={t("Çıktı")}
+                    className="max-h-48 overflow-auto rounded-md border bg-card p-2 font-mono text-xs whitespace-pre-wrap"
+                  >
+                    {s.output}
+                  </pre>
+                )}
+              </div>
+            )}
             {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
               <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
                 {Object.entries(s.arguments).map(([k, v]) => (
@@ -620,9 +639,39 @@ function sourceLabel(s: ChatSourceRef): string {
   return parts.filter(Boolean).join(" · ")
 }
 
+/** Sandbox'ın teslim ettiği dosyalar (ADR-042): her zaman indirme, satır içi açılmaz. */
+function GeneratedFiles({ files }: { files: ChatFileRef[] }) {
+  const { t } = useTranslation()
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label={t("Üretilen dosyalar")}>
+      {files.map((f) => (
+        <li key={f.id}>
+          <a
+            href={`${API_BASE}/files/${encodeURIComponent(f.id)}`}
+            download={f.name}
+            className="inline-flex max-w-full items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <DownloadIcon aria-hidden className="size-4 shrink-0 text-primary" />
+            <span className="truncate font-medium">{f.name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(f.size)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function stepLabel(s: ChatStepRef): string {
   const a = s.arguments
   switch (s.tool) {
+    case "kod_calistir":
+      return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.dil ?? "python") })
+    case "dosya_yaz":
+      return translate("Dosya yazdı: {{path}}", { path: String(a.yol ?? "") })
+    case "dosya_oku":
+      return translate("Dosya okudu: {{path}}", { path: String(a.yol ?? "") })
+    case "dosyalari_listele":
+      return translate("Çalışma alanındaki dosyalara baktı")
     case "search_documents":
       return translate("Dokümanlarda aradı: “{{query}}”", { query: String(a.query ?? "") })
     case "list_documents":

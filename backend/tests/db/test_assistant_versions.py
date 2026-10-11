@@ -87,3 +87,16 @@ async def test_skill_repository_round_trip_on_real_postgres(app_sessions, tenant
         assert await repo.usage("deneme-skill") == []
         await repo.delete("deneme-skill")                                     # sürümler zincirleme gider
         assert await repo.get("deneme-skill") is None
+
+
+async def test_generated_files_closed_to_ro(urls):
+    """Üretilen dosya kaydı (göç 0038, ADR-042): içerik kurumun; hisar_ro okuyamaz."""
+    from hisar_core.db import make_engine
+
+    ro = make_engine(urls["ro"])
+    try:
+        with pytest.raises(DBAPIError):
+            async with ro.connect() as conn:
+                await conn.execute(text("SELECT name FROM generated_files"))
+    finally:
+        await ro.dispose()

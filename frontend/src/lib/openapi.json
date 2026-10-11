@@ -1138,6 +1138,36 @@
         "title": "ChatActionOut",
         "type": "object"
       },
+      "ChatFileOut": {
+        "description": "Sandbox'ın teslim ettiği dosya (ADR-042): indirme GET /files/{id}.",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "content_type"
+        ],
+        "title": "ChatFileOut",
+        "type": "object"
+      },
       "ChatIn": {
         "properties": {
           "messages": {
@@ -1233,6 +1263,13 @@
             "default": 0,
             "title": "Duration Ms",
             "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFileOut"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "message_seq": {
             "anyOf": [
@@ -1432,6 +1469,17 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
           },
           "pending": {
             "default": false,
@@ -1717,6 +1765,13 @@
               }
             ]
           },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "pending_action": {
             "anyOf": [
               {
@@ -1833,6 +1888,11 @@
       },
       "DefinitionIO": {
         "properties": {
+          "code_exec": {
+            "default": false,
+            "title": "Code Exec",
+            "type": "boolean"
+          },
           "max_tool_calls": {
             "default": 8,
             "maximum": 8.0,
@@ -8187,8 +8247,20 @@
     },
     "/chat/attachments": {
       "post": {
-        "description": "Sohbete dosya ekle (ADR-038): metni çıkarılır, dosyanın kendisi saklanmaz. Sohbet iletisinde\n`attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir.",
+        "description": "Sohbete dosya ekle (ADR-038): metni çıkarılır. `raw=true` (hedef asistanda kod çalıştırma açık, ADR-042):\nham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde\n`attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir.",
         "operationId": "upload_attachment_chat_attachments_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "raw",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Raw",
+              "type": "boolean"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -8218,6 +8290,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Upload Attachment"
@@ -9200,6 +9282,45 @@
           }
         },
         "summary": "Session Info"
+      }
+    },
+    "/files/{file_id}": {
+      "get": {
+        "operationId": "download_files__file_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "files"
+        ]
       }
     },
     "/guardrails": {

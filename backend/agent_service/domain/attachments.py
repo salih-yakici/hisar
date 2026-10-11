@@ -16,14 +16,15 @@ CLIPPED = "\n[… dosyanın geri kalanı bağlam sınırı nedeniyle verilmedi]"
 class Attachment:
     name: str
     text: str
-
+    raw_key: str | None = None     # kod çalıştırması için saklanan ham dosya (ADR-042); yalnızca kiracı öneki
 
 def read_attachments(body: dict) -> list[Attachment]:
     raw = (body.get("metadata") or {}).get("attachments") if isinstance(body.get("metadata"), dict) else None
     out: list[Attachment] = []
     for item in raw if isinstance(raw, list) else []:
         if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("text"), str):
-            out.append(Attachment(item["name"][:255], item["text"][:TEXT_MAX]))
+            raw = item.get("raw_key") if isinstance(item.get("raw_key"), str) else None
+            out.append(Attachment(item["name"][:255], item["text"][:TEXT_MAX], raw[:300] if raw else None))
     return out[:ATTACHMENTS_MAX]
 
 

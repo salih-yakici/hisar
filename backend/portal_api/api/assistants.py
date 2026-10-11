@@ -56,12 +56,12 @@ def _definition_out(d: Definition) -> DefinitionIO:
     return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
                         max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
-                        stream=d.stream, mcp_write=d.mcp_write)
+                        stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec)
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
     return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
-                      tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write)
+                      tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write, d.code_exec)
 
 
 

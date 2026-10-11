@@ -8,6 +8,8 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - saklama süresi dolmuş asistan koşu özetleri (ADR-031, ASSISTANT_RUN_RETENTION_DAYS) → sil
 - saklama süresi dolmuş portal konuşmaları (ADR-032, kurumun conversation_retention_days kısıtı) → sil
 - gönderilmemiş sohbet ekleri (ADR-038, 24 sa) → sil
+- sandbox dosyaları (ADR-042): süresi dolan ham ek (chat_attachment_raw_ttl_h) ve üretilen dosya
+  (sandbox_output_retention_days) → nesne + kayıt sil. Nesne yaşına göre: konuşma silinmiş olsa da yetim kalmaz
 """
 from __future__ import annotations
 
@@ -38,6 +40,7 @@ class SweepReport:
     conversations_purged: int = 0
     attachments_purged: int = 0
     checkpoints_purged: int = 0
+    sandbox_purged: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -62,7 +65,8 @@ class Sweeper:
                                         "runs_purged": report.runs_purged,
                                         "conversations_purged": report.conversations_purged,
                                         "attachments_purged": report.attachments_purged,
-                                        "checkpoints_purged": report.checkpoints_purged})
+                                        "checkpoints_purged": report.checkpoints_purged,
+                                        "sandbox_purged": report.sandbox_purged})
         return report
 
     async def _sweep_tenant(self, tenant_id: UUID, report: SweepReport) -> None:
@@ -77,6 +81,15 @@ class Sweeper:
             report.runs_purged += await jobs.purge_assistant_runs(self._run_retention)
             report.attachments_purged += await jobs.purge_pending_attachments(PENDING_ATTACHMENT_TTL)
             report.checkpoints_purged += await jobs.purge_agent_checkpoints(AGENT_CHECKPOINT_TTL)
+            await jobs.purge_sandbox_rows()
+        if self._limits is not None:
+            limits = await self._limits.effective(tenant_id)
+            doomed = [*await self._store.sandbox_expired(f"attachments/{tenant_id}/",
+                                                         timedelta(hours=limits[Limit.CHAT_ATTACHMENT_RAW_TTL_H])),
+                      *await self._store.sandbox_expired(
+                          f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS]))]
+            await self._store.delete_sandbox(doomed)
+            report.sandbox_purged += len(doomed)
         for c in candidates:
             if c.status == "processing" and c.attempts >= self._max_attempts:
                 async with self._scope(tenant_id) as jobs:

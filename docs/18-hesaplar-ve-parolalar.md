@@ -167,6 +167,9 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | `portal-docs` | `MINIO_PORTAL_DOCS_SECRET` | portal-api | `documents` kovasına yükle / sil |
 | `ingest` | `MINIO_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
+| `portal-files` | `MINIO_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
+| `agent-files` | `MINIO_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz — ADR-042 |
+| `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 
 (Değişken adlarındaki `MINIO_` geçmişten kalma; depo RustFS'tir.)
 
@@ -197,6 +200,8 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | Sır | Kim | Not |
 |---|---|---|
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
+| `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
+| `SANDBOX_DEV_RUNC` | sandbox-service, sandbox-docker-api | sır değil; **yalnızca yerel** (gVisor yok). Sunucuda boş — `make check-env` denetler |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
 | `CLICKHOUSE_PASSWORD` | Langfuse | |
@@ -219,6 +224,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → litellm, portal-api, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
+| `SANDBOX_SERVICE_TOKEN` | **komut yok, elle:** `.env` → agent-service ve sandbox-service birlikte yeniden başlatılır |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
 

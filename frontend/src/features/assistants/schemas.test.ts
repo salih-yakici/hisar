@@ -34,6 +34,7 @@ describe("adım adım form", () => {
       system_prompt: "x",
       mcp: [],
       mcp_write: false,
+      code_exec: false,
       stream: true,
     })
     expect(r.success).toBe(false)

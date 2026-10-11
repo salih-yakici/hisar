@@ -12,6 +12,7 @@ import {
   MessageSquareIcon,
   PlugIcon,
   SparklesIcon,
+  TerminalIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -98,6 +99,7 @@ function fromAssistant(a: Assistant): WizardValues {
     skills: d.skills ?? [],
     mcp: d.mcp ?? [],
     mcp_write: d.mcp_write ?? false,
+    code_exec: d.code_exec ?? false,
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -115,6 +117,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     skills: v.skills,
     mcp: v.mcp,
     mcp_write: v.mcp.length > 0 && v.mcp_write,
+    code_exec: v.code_exec,
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
@@ -183,6 +186,7 @@ function WizardBody({
         skills: [],
         mcp: [],
         mcp_write: false,
+        code_exec: false,
         stream: true,
         model: "strong",
         temperature: 0.2,
@@ -668,6 +672,7 @@ function StepCapabilities({ form }: { form: Form }) {
         )}
       </CapabilitySection>
       <McpPicker form={form} />
+      <CodeExecCard form={form} />
     </>
   )
 }
@@ -764,6 +769,57 @@ function McpPicker({ form }: { form: Form }) {
         />
       )}
     </CapabilitySection>
+  )
+}
+
+/** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. */
+function CodeExecCard({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  const skills = useSkills()
+  const chosen = useWatch({ control: form.control, name: "skills" })
+  const enabled = useWatch({ control: form.control, name: "code_exec" })
+  const scripted = (skills.data ?? []).filter(
+    (s) => chosen.includes(s.slug) && s.files.some((f) => /\.(py|sh|js|ts)$/.test(f))
+  )
+  return (
+    <Controller
+      control={form.control}
+      name="code_exec"
+      render={({ field }) => (
+        <div className="flex flex-col gap-2 rounded-lg border p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <TerminalIcon aria-hidden className="size-4" />
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor="wz-kod" className="text-sm font-medium">
+                  {t("Kod çalıştırma (sandbox)")}
+                </label>
+                <p id="wz-kod-aciklama" className="text-[13px] break-words text-muted-foreground">
+                  {t(
+                    "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde ve önizlemede; API ve gömülü pencerede kapalı."
+                  )}
+                </p>
+              </div>
+            </div>
+            <Switch
+              id="wz-kod"
+              aria-describedby="wz-kod-aciklama"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+            />
+          </div>
+          {!enabled && scripted.length > 0 && (
+            <p role="alert" className="text-[13px] text-warning">
+              {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
+                names: scripted.map((s) => s.name).join(", "),
+              })}
+            </p>
+          )}
+        </div>
+      )}
+    />
   )
 }
 
@@ -1153,7 +1209,8 @@ function Summary({
               </StatusBadge>
             ))}
             {values.mcp.length > 0 && values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
-            {!values.tools.length && !values.skills.length && !values.mcp.length && (
+            {values.code_exec && <StatusBadge tone="neutral">{t("Kod çalıştırma")}</StatusBadge>}
+            {!values.tools.length && !values.skills.length && !values.mcp.length && !values.code_exec && (
               <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>
             )}
           </div>

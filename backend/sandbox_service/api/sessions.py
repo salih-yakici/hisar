@@ -1,0 +1,113 @@
+"""İç API (ADR-042): agent-service oturum açar, komut çalıştırır, dosya koyar / alır, kapatır."""
+import base64
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
+
+from hisar_core.errors import AppError
+from sandbox_service.api.auth import require_service
+from sandbox_service.dependencies import get_sessions
+from sandbox_service.domain.spec import Limits
+from sandbox_service.services.sessions import SessionService
+
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
+
+
+class LimitsIn(BaseModel):
+    cpu_millis: int = Field(ge=1)
+    memory_mb: int = Field(ge=16)
+    pids: int = Field(ge=8)
+    disk_mb: int = Field(ge=8)
+    exec_timeout_s: int = Field(ge=1)
+    ttl_s: int = Field(ge=10)
+
+
+class OpenIn(BaseModel):
+    tenant_id: UUID
+    limits: LimitsIn
+    concurrency: int = Field(ge=1, le=50)
+
+
+class OpenOut(BaseModel):
+    id: str
+    isolation: str             # gvisor | runc-dev
+
+
+class ExecIn(BaseModel):
+    tenant_id: UUID
+    argv: list[str] = Field(min_length=1, max_length=50)
+    timeout_s: int | None = Field(default=None, ge=1)
+
+
+class ExecOut(BaseModel):
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    duration_ms: int
+    timed_out: bool
+    truncated: bool
+
+
+class FileIn(BaseModel):
+    path: str = Field(min_length=1, max_length=300)
+    content_b64: str
+
+
+class PutIn(BaseModel):
+    tenant_id: UUID
+    files: list[FileIn] = Field(max_length=50)
+
+
+class FileOut(BaseModel):
+    path: str
+    size: int
+    content_b64: str
+
+
+class ListOut(BaseModel):
+    files: list[dict]
+
+
+def _isolation(svc: SessionService) -> str:
+    return "gvisor" if svc.runtime == "runsc" else "runc-dev"
+
+
+@router.post("/sessions", response_model=OpenOut, status_code=201)
+async def open_session(body: OpenIn, svc: SessionService = Depends(get_sessions)):
+    session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency)
+    return OpenOut(id=session.id, isolation=_isolation(svc))
+
+
+@router.post("/sessions/{session_id}/exec", response_model=ExecOut)
+async def run(session_id: str, body: ExecIn, svc: SessionService = Depends(get_sessions)):
+    r = await svc.exec(body.tenant_id, session_id, body.argv, body.timeout_s)
+    return ExecOut(**r.__dict__)
+
+
+@router.put("/sessions/{session_id}/files")
+async def put_files(session_id: str, body: PutIn, svc: SessionService = Depends(get_sessions)):
+    try:
+        files = {f.path: base64.b64decode(f.content_b64, validate=True) for f in body.files}
+    except ValueError:
+        raise AppError("validation_error", 422, "Dosya içeriği base64 olmalı") from None
+    return {"written": await svc.put_files(body.tenant_id, session_id, files)}
+
+
+@router.get("/sessions/{session_id}/file", response_model=FileOut)
+async def get_file(session_id: str, tenant_id: UUID, path: str, svc: SessionService = Depends(get_sessions)):
+    data = await svc.get_file(tenant_id, session_id, path)
+    if data is None:
+        raise AppError("sandbox_file_not_found", 404, "Dosya yok")
+    return FileOut(path=path, size=len(data), content_b64=base64.b64encode(data).decode())
+
+
+@router.get("/sessions/{session_id}/list", response_model=ListOut)
+async def list_files(session_id: str, tenant_id: UUID, path: str = ".", svc: SessionService = Depends(get_sessions)):
+    return ListOut(files=[{"path": p, "size": s} for p, s in await svc.list_files(tenant_id, session_id, path)])
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def close(session_id: str, tenant_id: UUID, svc: SessionService = Depends(get_sessions)):
+    await svc.close(tenant_id, session_id)
+    return Response(status_code=204)

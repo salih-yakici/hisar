@@ -230,6 +230,7 @@ class _FakeUoW:
         self.agent_settings = _FakeAgentSettings(world, tenant_id)
         self.publish_rules = _FakePublishRules(world, tenant_id)
         self.skills = _FakeSkills(world, tenant_id)
+        self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
 
     async def effective_limits(self):
@@ -244,6 +245,7 @@ class _FakeUoW:
                 Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant,
                 Limit.SKILLS_PER_TENANT: self._w.__dict__.get("skills_per_tenant", 30),
                 Limit.SKILL_BODY_MAX_CHARS: 20000, Limit.SKILL_FILES_MAX: 10, Limit.SKILL_TOTAL_MAX_BYTES: 262144,
+                Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
@@ -1693,4 +1695,36 @@ class _FakeAttachments:
         if entry is None or entry["user"] != user_id or entry["att"].conversation_id is not None:
             return False
         del self._w.attachments[attachment_id]
-        return True
+        return entry["att"].raw_key or True
+
+    async def set_raw(self, attachment_id, key, ttl_h):
+        from dataclasses import replace
+        from datetime import timedelta
+        entry = self._w.attachments[attachment_id]
+        entry["att"] = replace(entry["att"], raw_key=key, raw_expires_at=_now() + timedelta(hours=ttl_h))
+
+
+class _FakeGeneratedFiles:
+    """Üretilen dosyalar (ADR-042): kiracıya süzülü."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def get(self, file_id):
+        entry = self._w.__dict__.setdefault("generated_files", {}).get(file_id)
+        return entry[1] if entry and entry[0] == self._t else None
+
+
+class FakeSandboxFiles:
+    def __init__(self) -> None:
+        self.raw, self.generated, self.deleted = {}, {}, []
+
+    async def put_raw(self, key, data, content_type):
+        self.raw[key] = data
+
+    async def delete_raw(self, key):
+        self.deleted.append(key)
+        self.raw.pop(key, None)
+
+    async def read_generated(self, key):
+        return self.generated.get(key)

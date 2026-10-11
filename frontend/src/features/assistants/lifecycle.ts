@@ -7,7 +7,7 @@ export { lineDiff, type PromptLine }
 /** Yaşam döngüsü (ADR-043): iki tanım arasındaki fark — yayın penceresi ve sürüm karşılaştırması gösterir. */
 export type ListChange = { added: string[]; removed: string[] }
 export type SettingChange = {
-  field: "model" | "temperature" | "output_format" | "stream" | "mcp_write" | "max_tool_calls"
+  field: "model" | "temperature" | "output_format" | "stream" | "mcp_write" | "code_exec" | "max_tool_calls"
   from: string
   to: string
 }
@@ -33,6 +33,7 @@ const SETTINGS: SettingChange["field"][] = [
   "output_format",
   "stream",
   "mcp_write",
+  "code_exec",
   "max_tool_calls",
 ]
 

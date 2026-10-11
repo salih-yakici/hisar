@@ -880,3 +880,134 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     assert not getattr(store, "skill_asks", [])                            # yayın: depoya gidilmez
     assert "YAYIN v1" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
+
+
+# --- sandbox: kod çalıştırma (ADR-042) ----------------------------------------------------------------------------
+from agent_service.ports import ExecOutcome, GeneratedFile  # noqa: E402
+
+
+class FakeSandbox:
+    def __init__(self, exit_code=0):
+        self.opened, self.closed, self.files, self.execs, self.exit_code = [], [], {}, [], exit_code
+
+    async def open(self, tenant_id, limits, concurrency):
+        self.opened.append((tenant_id, limits, concurrency))
+        return "s1", "runc-dev"
+
+    async def exec(self, tenant_id, session_id, argv, timeout_s=None):
+        self.execs.append((argv, timeout_s))
+        if self.exit_code:
+            return ExecOutcome(self.exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
+        self.files["cikti/rapor.xlsx"] = b"XLSX"
+        return ExecOutcome(0, "toplam: 42\n", "", 12, False, False)
+
+    async def put_files(self, tenant_id, session_id, files):
+        self.files.update(files)
+
+    async def get_file(self, tenant_id, session_id, path):
+        return self.files.get(path)
+
+    async def list_files(self, tenant_id, session_id, path):
+        return [(p, len(d)) for p, d in self.files.items() if p.startswith(path.rstrip("/") + "/")]
+
+    async def close(self, tenant_id, session_id):
+        self.closed.append(session_id)
+
+
+class FakeFiles:
+    def __init__(self):
+        self.saved, self.raw = [], {f"attachments/{TENANT}/a1": b"bolge,tutar\n"}
+
+    async def read_attachment(self, tenant_id, key):
+        return self.raw.get(key) if key.startswith(f"attachments/{tenant_id}/") else None
+
+    async def save_generated(self, tenant_id, user, assistant_slug, name, data, content_type, ttl_days):
+        self.saved.append((user, assistant_slug, name, data, content_type, ttl_days))
+        return GeneratedFile(uuid.uuid4(), name, len(data), content_type)
+
+
+def code_limits():
+    return Limits(sandbox_cpu_millis=1000, sandbox_memory_mb=512, sandbox_pids=64, sandbox_disk_mb=128,
+                  sandbox_exec_timeout_s=30, sandbox_session_ttl_s=300, sandbox_concurrency=2,
+                  sandbox_output_files_max=5, sandbox_output_max_bytes=1000, sandbox_output_retention_days=7)
+
+
+def code_runner(model, sandbox, files, skills=None):
+    from hisar_core.skills import Skill
+    skill = Skill("excel-raporu", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="gorev",
+                  files=(("scripts/rapor.py", "print(1)"),))
+    stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",),
+                                                        code_exec=True), ())
+    return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
+                       skills or {"excel-raporu": skill}, sandbox=sandbox, files=files)
+
+
+PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")
+
+
+async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(42)"}), answer("Rapor hazır."))
+    sandbox, files = FakeSandbox(), FakeFiles()
+    attachments = [{"name": "veri.csv", "text": "bolge,tutar", "raw_key": f"attachments/{TENANT}/a1"},
+                   {"name": "baska.csv", "text": "x", "raw_key": "attachments/baska-kiraci/a2"}]
+    out = await code_runner(model, sandbox, files).handle(
+        PORTAL_USER, body(model="assistant:veri", metadata={"attachments": attachments}))
+    first = model.calls[0][1]
+    names = [t["function"]["name"] for t in first["tools"]]
+    assert {"kod_calistir", "dosya_yaz", "dosya_oku", "dosyalari_listele"} <= set(names)
+    assert "Kod çalıştırabilirsin" in first["messages"][0]["content"]
+    assert sandbox.opened[0][1]["memory_mb"] == 512 and sandbox.opened[0][2] == 2
+    assert sandbox.files["skills/excel-raporu/scripts/rapor.py"] == b"print(1)"     # skill betiği girdi
+    assert sandbox.files["girdi/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
+    assert "girdi/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
+    argv, timeout = sandbox.execs[0]
+    assert argv[0] == "python" and argv[1].startswith(".hisar/run_") and timeout == 30
+    assert sandbox.files[argv[1]] == b"print(42)"
+    step = out.body["metadata"]["steps"][0]
+    assert step["tool"] == "kod_calistir" and step["ok"] and step["arguments"]["kod"] == "print(42)"
+    assert "toplam: 42" in step["output"]
+    assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
+    assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == ["s1"]
+    assert out.body["metadata"]["sandbox"] == {"isolation": "runc-dev"}
+
+
+async def test_failing_code_reports_error_and_session_still_closes():
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "1/0"}), answer("Hata oldu."))
+    sandbox = FakeSandbox(exit_code=1)
+    out = await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
+    result = [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
+    assert result.startswith("[hata]") and "ZeroDivisionError" in result
+    assert out.body["metadata"]["steps"][0]["ok"] is False and sandbox.closed == ["s1"]
+
+
+async def test_no_code_tools_on_api_or_when_unused():
+    sandbox = FakeSandbox()
+    model = ScriptedModel(answer("x"))
+    await code_runner(model, sandbox, FakeFiles()).handle(CALLER, body(model="assistant:veri"))     # API anahtarı
+    assert "kod_calistir" not in json.dumps(model.calls[0][1].get("tools", []))
+    model = ScriptedModel(answer("Merhaba."))
+    await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
+    assert "kod_calistir" in json.dumps(model.calls[0][1]["tools"]) and sandbox.opened == []    # gerekmedi: açılmadı
+
+
+async def test_api_key_never_sees_code_step_output():
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(42)"}), answer("ok"))
+    sandbox = FakeSandbox()
+    # Değerlendirme kanalı (portal anahtarı, eval işareti): kod çalışır, dosya teslim edilmez
+    out = await code_runner(model, sandbox, FakeFiles()).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:veri", metadata={"hisar_channel": "eval"}))
+    assert "files" not in out.body["metadata"] and sandbox.closed == ["s1"]
+
+
+def test_single_line_shell_command_runs_in_bash():
+    from agent_service.services.code_tools import _looks_like_shell
+    assert _looks_like_shell("python skills/excel-raporu/scripts/rapor.py girdi/a.xlsx cikti/b.xlsx --grup bolge")
+    assert _looks_like_shell("ls girdi")
+    assert not _looks_like_shell("import pandas as pd\nprint(pd.__version__)")
+    assert not _looks_like_shell("print('python x')") and not _looks_like_shell("x = 1")
+
+
+def test_output_content_types_are_known_without_system_mime_db():
+    from agent_service.services.code_tools import content_type
+    assert content_type("Rapor.XLSX").endswith("spreadsheetml.sheet") and content_type("a.pdf") == "application/pdf"
+    assert content_type("x.bilinmez") == "application/octet-stream"

@@ -71,6 +71,12 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 
+### 4.3 Sandbox (ADR-042)
+
+Kod çalıştırma konteynerleri **ağsızdır** (`NetworkMode=none`): ne iç servislere (Postgres, Redis, LiteLLM) ne
+internete erişir; ağ ekibinden kural gerekmez. sandbox-service ile Docker vekili dışarıya port açmaz; yalnızca
+uygulama sunucusundaki iç Docker ağlarında konuşur.
+
 ## 5. Sunucularda dinleyen portlar (ölçüm, 2026-10-09)
 
 ### 5.1 Uygulama sunucusu (172.16.225.10)

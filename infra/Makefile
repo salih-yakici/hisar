@@ -51,8 +51,18 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet yokken: VPN; docs/15 › Adım 8)
 	$(COMPOSE) --profile app up -d
 
-up-app: check-env ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
+up-app: check-env sandbox-image ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
 	$(COMPOSE) --profile app up -d --build
+
+sandbox-image: ## Sandbox imajı (ADR-042): python + kilitli paketler; konteyneri sandbox-service açar
+	$(COMPOSE) --profile build build sandbox-image
+
+sandbox-check: ## Sandbox kaçış denemeleri + vekil reddi (ADR-042); make up-app sonrası, sunucuda runsc ile de
+	$(COMPOSE) exec -T sandbox-service python - < sandbox/escape_check.py
+
+sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
+	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde SANDBOX_DEV_RUNC=1)"; exit 1; }
+	sudo sh scripts/sandbox-init.sh
 
 eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerçek gömme; make up gerekir)
 	cd ../backend && uv run python ../evals/search/run_eval.py

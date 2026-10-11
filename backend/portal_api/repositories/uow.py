@@ -20,6 +20,7 @@ from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.evals import PgEvalRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
 from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
+from portal_api.repositories.generated_files import PgGeneratedFileRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.limits import PgLimitHistory
@@ -55,6 +56,7 @@ class PgTenantUnitOfWork:
         self.agent_settings = PgAgentSettingsRepository(session, tenant_id)
         self.publish_rules = PgPublishRulesRepository(session, tenant_id)
         self.skills = PgSkillRepository(session, tenant_id)
+        self.generated_files = PgGeneratedFileRepository(session, tenant_id)
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)

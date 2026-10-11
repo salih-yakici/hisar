@@ -126,6 +126,9 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `ingest-worker` | `hisar-backend` | `arq ingest_worker.main.WorkerSettings`; tek eşzamanlı iş; sağlık: `arq --check` |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
+| `sandbox-service` | `hisar-backend` | `uvicorn sandbox_service.main:app` (8400); kod çalıştırma (ADR-042). Yalnızca `sandbox` (agent-service) ve `sandboxdocker` (vekil) iç ağlarında; Docker soketini görmez; açılışta deneme konteyneri açamazsa başlamaz |
+| `sandbox-docker-api` | nginx-unprivileged + njs | Docker soketine erişen TEK uygulama konteyneri: yalnızca kısıtları taşıyan `hisar-sandbox` konteyneri oluşturur, yalnızca o etiketlilerde başlat / exec / sil (`infra/sandbox/docker-api`); dışarı portu yok |
+| (sandbox konteynerleri) | `hisar-sandbox:1` (`make sandbox-image`) | kısa ömürlü; gVisor (`runsc`), ağ yok, kök değil, salt okunur kök, tmpfs çalışma alanı, CPU / bellek / süreç sınırı, `sleep <ttl>` + AutoRemove |
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
 üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
@@ -163,6 +166,17 @@ Kodlanmış yol karakterleri (`%2F`, `%00`, `%3B`…) giriş noktasında 400. İ
 konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapalı (`EXPOSE_API_DOCS=false`).
 Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve `tests/test_proxy_allowlist.py`
 (yeni uç izin listesine eklenmeden test geçmez).
+
+### Sandbox (ADR-042)
+
+- **Sunucuda gVisor zorunlu**: `make sandbox-init` (root; gVisor apt deposu, `runsc install`, Docker yeniden başlar),
+  sonra `make sandbox-image` ve `make up-app`. sandbox-service runsc ile deneme konteyneri açamazsa başlamaz.
+- **Yerel (macOS)**: Docker Desktop'ta gVisor yok; `.env` içinde `SANDBOX_DEV_RUNC=1` → runc + aynı kısıtlar,
+  sağlık ucunda `isolation: runc-dev`, logda `sandbox.weak_isolation`. Sunucuda bu değişken boş olmalı (`make check-env`).
+- **Kaçış denetimi**: `make sandbox-check` (ağ, soket, kök yazma, fork bombası, bellek, süre, yetkiler, yol kaçışı,
+  kiracı ayrımı, vekilin yasak oluşturma istekleri). Sunucu kurulumunda runsc ile koşulur ve çıktı gözden geçirilir.
+- **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
+  (7 gün); süpürücü nesne yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
 
 ### Ters proxy kuralları (security Z11, Ö12)
 

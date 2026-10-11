@@ -15,6 +15,7 @@ from portal_api.domain.chat import (
     ChatAnswer,
     ChatDelta,
     ChatEvent,
+    ChatFile,
     ChatMessage,
     ChatProgress,
     ChatSource,
@@ -55,6 +56,7 @@ class AgentServiceClient:
             not_found=_not_found(meta),
             pending_action=_pending(meta),
             action=_action(meta),
+            files=_files(meta),
         )
 
 
@@ -114,7 +116,8 @@ class AgentServiceClient:
             usage=usage,
             not_found=_not_found(meta),
             pending_action=_pending(meta),
-            action=_action(meta))
+            action=_action(meta),
+            files=_files(meta))
 
 
 def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str | None,
@@ -203,7 +206,19 @@ def _step(d: dict, tool: str) -> ChatStep:
                     d.get("pending") is True,
                     " ".join(d["message"].split())[:300] if isinstance(d.get("message"), str) else None,
                     d["count"] if isinstance(d.get("count"), int) and not isinstance(d.get("count"), bool) else None,
-                    d.get("empty") is True, d.get("dry_run") is True)
+                    d.get("empty") is True, d.get("dry_run") is True,
+                    d["output"][:4000] if isinstance(d.get("output"), str) else None)
+
+
+def _files(meta: dict) -> tuple[ChatFile, ...]:
+    out: list[ChatFile] = []
+    for f in meta.get("files") or []:
+        try:
+            out.append(ChatFile(UUID(str(f["id"])), str(f["name"])[:255], int(f["size"]),
+                                str(f.get("content_type") or "application/octet-stream")[:100]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return tuple(out[:10])
 
 
 def _pending(meta: dict) -> PendingActionInfo | None:

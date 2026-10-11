@@ -166,6 +166,15 @@ Bilinmeyen slug tanımı geçersiz kılar (portal 422).
 Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
 kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ MCP araç setleri, 1.10.8).
 
+## Kod çalıştırma (H5, ADR-042)
+
+`code_exec` açık asistan (portal, önizleme, değerlendirme) dört araç alır: `kod_calistir` (Python ya da bash),
+`dosya_yaz`, `dosya_oku`, `dosyalari_listele`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
+çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
+dosyaları `skills/<slug>/`, ham sohbet ekleri `girdi/<ad>` (yalnızca kiracının öneki). `cikti/` altındakiler
+teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
+kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
+
 ## MCP araçları (1.10.8, ADR-021)
 
 Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin
