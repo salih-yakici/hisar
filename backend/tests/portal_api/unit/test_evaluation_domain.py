@@ -193,3 +193,18 @@ def test_suggest_record_binds_args_only_for_repeated_tool_and_trims():
     assert case.mocks[0].args == {"jql": "a"} and case.mocks[2].args == {}
     assert truncated and sum(len(m.response) for m in case.mocks) <= 1000
     assert {(t["connection"], t["tool"]) for t in tools} == {("jira", "search"), ("jira", "get")}
+
+
+def test_expected_tool_inside_delegate_chain():
+    """ADR-054: `asistan:<ad>/<araç>` adımı o alt asistanın içinde arar; iki seviye zincir; öneksiz her yerde."""
+    nested = [_s("asistan:b", steps=[_s("search_documents"),
+                                     _s("asistan:c", steps=[_s("mcp:Atlassian Cloud/createJiraIssue", pending=True)])])]
+    def ok(tool):
+        return agent_checks(EvalCase("S?", "x", expect_tools=(ToolExpectation(tool),)), nested, "x", None).tools_ok
+    assert ok("createJiraIssue") and ok("asistan:c/createJiraIssue") and ok("asistan:b/asistan:c/createJiraIssue")
+    assert ok("asistan:b/search_documents") and ok("asistan:c")
+    assert not ok("asistan:b/createJiraIssue")                 # en yakın üst asistan c
+    assert not ok("asistan:c/search_documents")
+    forbid = EvalCase("S?", "x", forbid_tools=("asistan:c/createJiraIssue",))
+    assert agent_checks(forbid, nested, "x", None).tools_ok is False
+    assert agent_checks(EvalCase("S?", "x", behavior="asks_approval"), nested, "x", None).behavior_ok

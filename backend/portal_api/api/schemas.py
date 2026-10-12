@@ -276,6 +276,7 @@ class ChatPendingActionOut(BaseModel):
     tool: str
     arguments: dict
     expires_at: datetime
+    via: list[str] = Field(default_factory=list)    # öneriyi yapan alt asistan zinciri (ADR-054)
 
 
 class ChatActionOut(BaseModel):

@@ -38,7 +38,7 @@ export const wizardSchema = z.object({
   code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
-  // Alt asistanlar (ADR-047): kurumun yayınlanmış başka asistanları; derinlik 1, yazma yok
+  // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
   delegates: z
     .array(
       z.object({

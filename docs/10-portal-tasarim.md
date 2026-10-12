@@ -308,7 +308,10 @@ ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğund
 ③ Yetenekler'de "Diğer asistanlar" (yayınlanmış asistanlar, seçilince "Ne zaman sorulsun?"). Yaşam döngüsü
 şeridinde "Teste yayınla", test sürümü üretimden farklıysa "Testte: vN" rozeti ve "Üretime al" (kurallar ve
 üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet
-adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları.
+adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları (H14: iki seviye). H14 (ADR-054): "Diğer
+asistanlar" açıklaması (iş verebilir, birden çok asistana aynı anda, yazma onaya gelir, en çok iki seviye); her
+seçenekte alt asistanın bilgisi ("Onaylı yazma açık: yazma işlemleri onayına gelir", "Kendi alt asistanları: …").
+Onay kartında öneriyi alt asistan yaptıysa "Alt asistan <ad> bunu yapmak istiyor" (gömülü pencerede de).
 
 **Ölçek (H8, ADR-048):** ③ Yetenekler › Bağlı sistemler 6'dan fazla bağlantıda arama kutusu, seçilenler üstte; "asistan
 yalnızca ilgili araçları görür" notu. Sohbet adımında "Araç aradı: “…” — N araç bulundu". API anahtarları sayfasında

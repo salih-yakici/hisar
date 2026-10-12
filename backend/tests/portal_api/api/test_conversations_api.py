@@ -118,7 +118,7 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
     path = f"/assistants/{a['id']}/chat"
     action_id = uuid4()
     card = PendingActionInfo(action_id, "Atlassian Cloud", "createJiraIssue", {"summary": "Hisar deneme"},
-                             datetime.now(UTC) + timedelta(minutes=15))
+                             datetime.now(UTC) + timedelta(minutes=15), via=("jira-yazici",))   # ADR-054
     assistants.next_answers = [
         ChatAnswer("Onayını bekliyorum.", (), (ChatStep("mcp:Atlassian Cloud/createJiraIssue", {}, True, None, True),),
                    pending_action=card),
@@ -126,6 +126,7 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
                    action=ActionResult(action_id, "approved"))]
     first = await _ask(client, path, "SCRUM'a kayıt aç")
     assert first["pending_action"]["tool"] == "createJiraIssue" and first["steps"][0]["pending"] is True
+    assert first["pending_action"]["via"] == ["jira-yazici"]
     cid = first["conversation_id"]
 
     r = await client.post(path, json={"message": "Onaylıyorum", "action": {"id": str(action_id), "decision": "approve"}},
@@ -139,6 +140,7 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
     detail = (await client.get(f"/conversations/{cid}")).json()
     replies = [m for m in detail["messages"] if m["role"] == "assistant"]
     assert replies[0]["pending_action"]["arguments"] == {"summary": "Hisar deneme"}
+    assert replies[0]["pending_action"]["via"] == ["jira-yazici"]                 # saklanan kartta da zincir
     assert replies[1]["action"]["status"] == "approved" and replies[1]["pending_action"] is None
 
 

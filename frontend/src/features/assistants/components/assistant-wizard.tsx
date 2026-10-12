@@ -991,8 +991,9 @@ function NetworkSwitch({ form }: { form: Form }) {
 }
 
 /**
- * Diğer asistanlar (ADR-047): kurumun yayınlanmış başka asistanlarına soru sorabilir (asistan araç olarak).
- * Alt asistan yalnızca okur ve cevap verir; o da başka asistana soramaz. Harcama aynı anahtara.
+ * Diğer asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanlarına soru sorar ya da iş verir (asistan
+ * araç olarak). Alt asistanın yazma işlemi bu sohbette onaya gelir; alt asistanın da alt asistanı olabilir (en çok
+ * iki seviye); aynı turda birden çok asistana sorulabilir. Harcama aynı anahtara.
  */
 function DelegatesCard({ form, self }: { form: Form; self?: string }) {
   const { t } = useTranslation()
@@ -1017,7 +1018,7 @@ function DelegatesCard({ form, self }: { form: Form; self?: string }) {
           <div className="flex flex-col gap-3">
             <p className="text-[13px] text-muted-foreground">
               {t(
-                "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Alt asistan yalnızca okur ve cevap verir; işlem yapmaz, başka asistana soramaz. En fazla 3."
+                "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ya da iş verir ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Birden çok asistana aynı anda sorabilir. Alt asistanın yazma işlemleri bu sohbette senin onayına gelir; alt asistan da kendi alt asistanlarına sorabilir (en çok iki seviye). En fazla 3."
               )}
             </p>
             {options.length === 0 ? (
@@ -1045,6 +1046,7 @@ function DelegatesCard({ form, self }: { form: Form; self?: string }) {
                         />
                         {a.name}
                       </label>
+                      <DelegateFacts assistant={a} self={self} />
                       {on && (
                         <div className="flex flex-col gap-1 pl-6">
                           <label htmlFor={`wz-alt-${a.slug}`} className="text-xs text-muted-foreground">
@@ -1072,6 +1074,24 @@ function DelegatesCard({ form, self }: { form: Form; self?: string }) {
         )}
       />
     </CapabilitySection>
+  )
+}
+
+/** Alt asistanın kendi yetenekleri (bilgi): onaylı yazma ve onun alt asistanları (ikinci seviye). */
+function DelegateFacts({ assistant: a, self }: { assistant: { definition: Definition; name: string }; self?: string }) {
+  const { t } = useTranslation()
+  const own = (a.definition.delegates ?? []).map((d) => d.assistant).filter((s) => s !== self)
+  const writes = !!a.definition.mcp_write && (a.definition.mcp ?? []).length > 0
+  if (!own.length && !writes) return null
+  return (
+    <p className="pl-6 text-xs break-words text-muted-foreground">
+      {[
+        writes ? t("Onaylı yazma açık: yazma işlemleri onayına gelir") : null,
+        own.length ? t("Kendi alt asistanları: {{names}}", { names: own.join(", ") }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
   )
 }
 

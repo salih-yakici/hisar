@@ -460,8 +460,8 @@ def _require_rules(results: list[RuleResult]) -> None:
 
 
 async def _check_delegates(uow, definition: Definition, own_slug: str) -> None:
-    """Alt asistanlar (ADR-047): kurumda, yayınlanmış, kendisi değil, sayı sınırında; döngü yok (B, A'yı
-    çağırıyorsa A, B'yi çağıramaz — derinlik 1 olsa da iki yönlü bağ anlamsız ve kafa karıştırıcı)."""
+    """Alt asistanlar (ADR-047): kurumda, yayınlanmış, kendisi değil, sayı sınırında; iki yönlü bağ yok (B, A'yı
+    çağırıyorsa A, B'yi çağıramaz). Daha uzun döngü çalışmada zincirle kesilir (ADR-054)."""
     if not definition.delegates:
         return
     cap = (await uow.effective_limits())[Limit.DELEGATES_PER_ASSISTANT]

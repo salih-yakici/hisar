@@ -232,7 +232,8 @@ def _pending(meta: dict) -> PendingActionInfo | None:
         return PendingActionInfo(UUID(str(raw["id"])), str(raw.get("connection") or "")[:120],
                                  str(raw.get("tool") or "")[:120],
                                  raw["arguments"] if isinstance(raw.get("arguments"), dict) else {},
-                                 datetime.fromisoformat(str(raw["expires_at"])))
+                                 datetime.fromisoformat(str(raw["expires_at"])),
+                                 tuple(str(v)[:80] for v in raw.get("via") or () if isinstance(v, str))[:3])
     except (KeyError, ValueError):
         return None
 

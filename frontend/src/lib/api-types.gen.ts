@@ -3156,6 +3156,8 @@ export interface components {
             id: string;
             /** Tool */
             tool: string;
+            /** Via */
+            via?: string[];
         };
         /** ChatSourceOut */
         ChatSourceOut: {

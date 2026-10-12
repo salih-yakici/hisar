@@ -2193,6 +2193,13 @@
           "tool": {
             "title": "Tool",
             "type": "string"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Via",
+            "type": "array"
           }
         },
         "required": [

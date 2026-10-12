@@ -44,6 +44,11 @@ export function ActionApproval({
           <span id={titleId} className="text-sm font-medium">
             {open ? t("Onayın gerekiyor") : t("Yazma işlemi")}
           </span>
+          {action.via && action.via.length > 0 && (
+            <span className="text-[13px] break-words">
+              {t("Alt asistan {{name}} bunu yapmak istiyor", { name: action.via.join(" › ") })}
+            </span>
+          )}
           <span className="text-[13px] break-words text-muted-foreground">
             {action.connection} ›{" "}
             <span className="font-mono" translate="no">

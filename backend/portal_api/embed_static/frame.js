@@ -15,6 +15,7 @@
     sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
     skill: "Reading instructions…",
     approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
+    via: "Sub-assistant {name} wants to do this",
     approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
@@ -31,6 +32,7 @@
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
     skill: "Yönerge okuyor…",
     approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
+    via: "Alt asistan {name} bunu yapmak istiyor",
     approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
@@ -184,6 +186,12 @@
     title.className = "approval-title"
     title.textContent = T.approval.replace("{tool}", (action.connection ? action.connection + " › " : "") + action.tool)
     card.appendChild(title)
+    if (action.via && action.via.length) {           // alt asistanın önerisi (ADR-054)
+      var via = document.createElement("p")
+      via.className = "approval-via"
+      via.textContent = T.via.replace("{name}", action.via.join(" › "))
+      card.appendChild(via)
+    }
     var dl = document.createElement("dl")
     Object.keys(action.arguments || {}).forEach(function (k) {
       var dt = document.createElement("dt")

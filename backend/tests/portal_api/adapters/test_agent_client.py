@@ -122,3 +122,14 @@ async def test_stream_errors(status, payload, code):
     with pytest.raises(AppError) as e:
         [ev async for ev in _client(handler).stream("sk", "assistant:x", MSGS, {})]
     assert e.value.code == code
+
+
+def test_pending_action_carries_delegate_chain():
+    """ADR-054: alt asistanın önerisi zinciriyle gelir (en çok 3 ad, kısa)."""
+    from portal_api.adapters.agent_client import _pending
+    p = _pending({"pending_action": {"id": "7f0c8a8e-8d0f-4a52-9c39-0b6f5c4b7a10", "connection": "Jira",
+                                     "tool": "createJiraIssue", "arguments": {}, "expires_at": "2026-10-12T12:00:00+00:00",
+                                     "via": ["a", "b", 3, "c", "d"]}})
+    assert p is not None and p.via == ("a", "b", "c")
+    assert _pending({"pending_action": {"id": "7f0c8a8e-8d0f-4a52-9c39-0b6f5c4b7a10", "connection": "Jira",
+                                        "tool": "t", "arguments": {}, "expires_at": "2026-10-12T12:00:00+00:00"}}).via == ()

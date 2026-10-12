@@ -1735,6 +1735,8 @@ iki çalıştırma arasında taşımak); ortam başına ayrı API anahtarı (ana
 `eval_runs.target/version`, `assistants.test_version`, `assistant_embeds.environment`); yeni kısıtlar
 `eval_mocks_per_case`, `eval_mock_bytes_per_case`, `eval_pattern_max_chars`, `delegates_per_assistant`,
 `delegate_timeout_s`. Sonraki: alt asistanda onaylı yazma, derinlik > 1, şema değişince kayıt uyarısı.
+**Ek (H14, ADR-054).** Alt asistanda onaylı yazma (öneri üst sohbetin kartı), derinlik 2 ve aynı turda paralel alt
+asistan geldi; "derinlik 1, yazma yok" sınırı kalktı.
 
 ## ADR-048 — Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook
 
@@ -2009,4 +2011,39 @@ izin değişikliği (belirteç oturumla biter, en çok `sandbox_session_ttl_s`);
 `sandbox_domain_exists`, `sandbox_domain_limit_reached`; tanımda `code_network`; kısıtlar `sandbox_domains_per_tenant`,
 `sandbox_workspace_mb`, `sandbox_workspace_ttl_min`; yeni servis `sandbox-egress`, yeni ağ `sandboxnet`, yeni sır
 `SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi ve Yetenekler › İnternete çıkabilir.
+
+## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
+
+**Sorun.** Alt asistan (ADR-047) yalnızca okuyabiliyordu, kendi alt asistanı yoktu ve aynı turda birden çok alt
+asistana sorulsa da kiracı kapısı ve süre ayrı ayrı düşünülmemişti. "Proje asistanı, Jira asistanına kayıt
+açtırsın" gibi iş bölümü kurulamıyordu.
+
+**Karar.**
+1. **Onaylı yazma.** Alt asistanın yazma kipi kendi ayarından (onaylı yazma, API kipi ve otomatik listesi) gelir;
+   kanal ve onaylayan özne üstten. Alt asistan yazma aracı çağırınca öneri **kök çalıştırmanın** onay kaydına yazılır
+   (thread = kökün thread'i, asistan = kök, çağrı kimliği zincirle önekli `d1/w1`); alt çalıştırma kendi thread'inde
+   (`uuid5(kök thread, çağrı)`) `interrupt` ile durur, `asistana_sor` adımı da durur ve kart kökün kartı olur
+   (`pending_action.via`: zincir, üstten alta). Karar kökte verilir (`decide`, ADR-044); kök sürerken araç düğümü
+   yeniden çalışır, alt thread'in durumu bulunursa ilk `interrupt` kararı döndürür ve alt çalıştırma kararla sürer
+   (araç tam bir kez çalışır ya da hiç çalışmaz), sonucu üstün adımına döner, sonra üst devam eder. Öneri hakkı
+   zincir boyunca tek (paralel alt asistanlarda da). Kendi yazması olmayan üst asistan da, alt asistanı varsa ve onay
+   mümkünse (portal, API, gömme) durdurulabilir çalışır. Kurum kuralları (ADR-049) alt asistanın kendi kapsamıyla.
+2. **Derinlik 2.** `delegate_depth_max` (tavan 2, platform sabiti): alt asistanın alt asistanı olabilir. Döngü
+   zincirle kesilir (zincirdeki asistan araçta verilmez); kayıtta iki yönlü bağ yasak kalır. Süre zincir boyunca
+   bölünür: alt çağrının süresi `delegate_timeout_s` ile üstün kalan süresinin küçüğü.
+3. **Paralel.** Aynı turda birden çok `asistana_sor` aynı anda koşar (`delegate_parallel_max`). Her alt çalıştırma
+   kiracı kapısında yer ister; yer yoksa üstün yerinde sırayla koşar (asla reddedilmez). Kullanım ve harcama üste
+   eklenir; kalıcı sandbox çalışma alanı yalnızca kökte (ADR-053).
+4. **Görünürlük.** Adımlar iki seviye iç içe (`steps[].steps[]`, `pending` dahil); kartta "Alt asistan <ad> bunu
+   yapmak istiyor" (portal ve gömülü pencere); API `required_action.action.via`. Asistan formunda alt asistanın
+   onaylı yazması ve kendi alt asistanları bilgi olarak. Değerlendirmede beklenen / yasak araç
+   `asistan:<ad>/<araç>` (ve `asistan:<a>/asistan:<b>/<araç>`) ile alt asistanın içinde aranabilir; alt asistanın
+   bağlı sistem çağrıları kayıtlı yanıtlarla (ADR-047).
+
+**Reddedilenler.** Alt asistan için ayrı onay kaydı / ayrı kart (kullanıcı tek sohbette tek karar verir); derinlik >
+2 (maliyet ve izlenebilirlik); kapı doluyken alt asistanı reddetmek (üst yarım kalırdı); onayı alt asistanın kendi
+asistan adıyla kaydetmek (karar kökte, kökün adıyla doğrulanır).
+
+**Sonuç.** Göç yok. Kısıtlar `delegate_depth_max`, `delegate_parallel_max`; `pending_action.via`; adım çıktısı
+özyinelemeli; `hisar_core/patterns.step_matches`.
 

@@ -61,6 +61,7 @@ class PendingActionInfo:
     tool: str
     arguments: dict
     expires_at: datetime
+    via: tuple[str, ...] = ()      # öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar
 
 
 @dataclass(frozen=True)

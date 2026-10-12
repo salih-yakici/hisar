@@ -52,7 +52,7 @@ def pending_out(p) -> ChatPendingActionOut | None:
     if p is None:
         return None
     return ChatPendingActionOut(id=p.id, connection=p.connection, tool=p.tool, arguments=p.arguments,
-                                expires_at=p.expires_at)
+                                expires_at=p.expires_at, via=list(getattr(p, "via", ())))
 
 
 def step_out(s: ChatStep) -> ChatStepOut:

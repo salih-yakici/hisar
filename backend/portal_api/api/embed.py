@@ -167,7 +167,8 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             if event.pending_action is not None:
                 p = event.pending_action
                 payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
-                                             "arguments": p.arguments, "expires_at": p.expires_at.isoformat()}
+                                             "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
+                                             **({"via": list(p.via)} if p.via else {})}
             if event.action is not None:
                 payload["action"] = {"id": str(event.action.id), "status": event.action.status}
             if event.files:

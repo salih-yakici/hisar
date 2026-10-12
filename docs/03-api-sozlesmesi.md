@@ -529,7 +529,8 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).
   Örüntü: düz metin içerir, `=metin` eşit, `re:ifade` düzenli ifade (≤ `eval_pattern_max_chars`; iç içe tekrar
   reddedilir). Araç adı: `searchJiraIssuesUsingJql` ya da `<bağlantı adı>/<araç>`, yerleşik araçlar adıyla,
-  alt asistan `asistana_sor` ya da kısa adı. Yalnızca ajan beklentisi olan soru geçerli; yargıç çalışmaz.
+  alt asistan `asistana_sor` ya da kısa adı; alt asistanın içindeki adım `asistan:<ad>/<araç>` (iki seviye:
+  `asistan:<a>/asistan:<b>/<araç>`, ADR-054). Yalnızca ajan beklentisi olan soru geçerli; yargıç çalışmaz.
   Koşuda bağlı sisteme gidilmez: kayıtlı yanıt, yoksa "kayıtlı yanıt yok". Sonuçta `steps[]`, `tools_ok`,
   `behavior_ok`, `budget_ok`, `step_count`, `notes[]`, `tokens`; koşuda `target`, `version`.
 
@@ -726,7 +727,9 @@ DELETE /tenants/me/sandbox-domains/{id}          → 204
 ### Onaylı yazma (ADR-040)
 
 - Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt
-  `pending_action: {id, connection, tool, arguments, expires_at}` taşıyabilir; adımda `pending: true`.
+  `pending_action: {id, connection, tool, arguments, expires_at, via[]}` taşıyabilir; adımda `pending: true`.
+  `via`: öneriyi alt asistan yaptıysa zincir (üstten alta kısa adlar, ADR-054); karar yine bu sohbetten verilir,
+  önce alt sonra üst çalıştırma sürer. Alt adımlar `steps[].steps[]` (iki seviye).
 - Karar: aynı uca `{message, conversation_id, action: {id, decision: approve|reject}}`. Yanıtta
   `action: {id, status: approved|rejected|failed}`. Kayıtlı konuşma şart (yoksa 422); yalnızca asistan sohbeti.
 - Hatalar: `mcp_action_not_found` 404 (başka kullanıcı / asistan / yok), `mcp_action_expired` 410,

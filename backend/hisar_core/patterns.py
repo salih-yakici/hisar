@@ -82,3 +82,17 @@ def tool_matches(expected: str, step_tool: str) -> bool:
     if s.startswith("asistan:"):
         return e in ("asistana_sor", s, s[len("asistan:"):])
     return False
+
+
+def step_matches(expected: str, step_tool: str, ancestors: tuple[str, ...] | list[str] = ()) -> bool:
+    """Beklenen araç, alt asistan yoluyla (ADR-054): `asistan:<ad>/<araç>` ya da `asistan:<a>/asistan:<b>/<araç>` —
+    adım o alt asistan(lar)ın içinde olmalı (önekler adımın en yakın üst asistanları). Öneksiz: `tool_matches`."""
+    rest, chain = expected.strip(), []
+    while rest.lower().startswith("asistan:") and "/" in rest:
+        head, rest = rest.split("/", 1)
+        chain.append(head.strip().lower())
+    if not chain:
+        return tool_matches(expected, step_tool)
+    tail = [a.strip().lower() for a in ancestors][-len(chain):]
+    return tail == chain and tool_matches(rest, step_tool)
+

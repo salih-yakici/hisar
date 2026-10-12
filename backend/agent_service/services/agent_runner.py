@@ -7,6 +7,7 @@ yürütme çerçevesi Deep Agents'ın; Hisar kuralları HisarMiddleware'de ve bu
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -15,7 +16,7 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -99,6 +100,17 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash)
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
+MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
+
+
+@dataclass
+class ApprovalScope:
+    """İç içe onay (ADR-054): alt asistanların önerileri kök çalıştırmanın thread'ine ve asistanına bağlanır (karar
+    kökte verilir, `_resume_thread` kökü sürer); çağrı kimliği zincirle önekli; öneri hakkı zincir boyunca tek."""
+    thread: str
+    prefix: str
+    slug: str
+    claimed: list[str]
 SEARCH_TOOLS = "arac_ara"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
@@ -239,8 +251,11 @@ class AgentRunner:
         write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
                            self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=_embed_write(caller, body))
+        # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
+        self._approvals_ready = caller.user is not None and self._pending is not None and self._checkpoints is not None
+        self._embed_write = _embed_write(caller, body)
         action = _action(body)
-        if action is not None and write != "approve":
+        if action is not None and write != "approve" and not (assistant.delegates and self._approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         if not await self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
@@ -328,15 +343,28 @@ class AgentRunner:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
-    async def _delegates(self, tenant: uuid.UUID, assistant: AssistantDefinition, depth: int) -> dict[str, str]:
-        """Alt asistanlar (ADR-047): yalnızca üst çalıştırmada (derinlik 1), kurumun sınırına kadar."""
-        if depth > 0 or not assistant.delegates:
+    async def _delegates(self, tenant: uuid.UUID, assistant: AssistantDefinition, depth: int,
+                         chain: tuple[str, ...] = ()) -> dict[str, str]:
+        """Alt asistanlar (ADR-047, ADR-054): zincir `delegate_depth_max`'a (tavan 2) kadar; zincirdeki asistan
+        (döngü) ve kendisi verilmez, kurumun sınırına kadar."""
+        if not assistant.delegates:
+            return {}
+        if depth >= min(MAX_DELEGATE_DEPTH, await self._limits.get(tenant, Limit.DELEGATE_DEPTH_MAX)):
             return {}
         cap = await self._limits.get(tenant, Limit.DELEGATES_PER_ASSISTANT)
-        return {d.assistant: d.when for d in assistant.delegates[:cap] if d.assistant != assistant.slug}
+        banned = {*chain, assistant.slug}
+        return {d.assistant: d.when for d in assistant.delegates[:cap] if d.assistant not in banned}
+
+    def _sub_write(self, channel: str, sub: AssistantDefinition, approvals: bool) -> Decision:
+        """Alt asistanın yazma kipi (ADR-054): kanal ve onaylayan özne üstten; açıp açmamak alt asistanın kendi
+        ayarı (onaylı yazma, API kipi). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
+        decision = write_mode(channel, sub.mcp_write, getattr(self, "_approvals_ready", False),
+                              getattr(self, "_approvals_ready", False), api_write=sub.api_write,
+                              embed_write=getattr(self, "_embed_write", False))
+        return "deny" if decision == "approve" and not approvals else decision
 
     async def _code_tools(self, caller: CallerKey, assistant: AssistantDefinition, channel: str,
-                          attachments: list[Attachment]) -> CodeTools | None:
+                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
         """Kod çalıştırma araçları (ADR-042): asistanda açık, kanal izinli ve sandbox bağlıysa. Oturum tembel açılır."""
         if self._sandbox is None or not code_tools_allowed(channel, assistant.code_exec):
             return None
@@ -368,7 +396,8 @@ class AgentRunner:
         if assistant.code_network and self._sandbox_domains is not None:
             domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
         workspace = None
-        workspace_id = getattr(self, "_workspace_id", None)
+        # Kalıcı alan yalnızca kök çalıştırmada: alt asistanlar (paralel olabilir) konuşmanın alanına yazmaz
+        workspace_id = getattr(self, "_workspace_id", None) if depth == 0 else None
         if workspace_id is not None and files is not None:
             ttl_s = 60 * await get(tenant, Limit.SANDBOX_WORKSPACE_TTL_MIN)
             workspace = Workspace(load=lambda: files.load_workspace(tenant, workspace_id, ttl_s),
@@ -501,8 +530,12 @@ class AgentRunner:
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: tuple[uuid.UUID, bool] | None = None, channel: str = "api",
-                  depth: int = 0) -> AgentResult:
-        """`depth`: 1 → alt asistan çalıştırması (ADR-047): kendi alt asistanları yok, yazma yok."""
+                  depth: int = 0, chain: tuple[str, ...] = (), deadline: float | None = None,
+                  scope: ApprovalScope | None = None, own_thread: str | None = None,
+                  resume_with: str | None = None) -> AgentResult:
+        """Alt asistan çalıştırması (ADR-047, ADR-054): `depth` zincirdeki yeri, `chain` üstteki asistanlar (döngü),
+        `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı, `own_thread` alt çalıştırmanın
+        durdurulabilir thread'i, `resume_with` kökte verilen kararla devam (approve | reject)."""
         tenant = caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -520,10 +553,10 @@ class AgentRunner:
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
-        code = await self._code_tools(caller, assistant, channel, attachments or [])
+        code = await self._code_tools(caller, assistant, channel, attachments or [], depth)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
                           getattr(self, "_mcp_port", None) or self._mcp_tools, assistant.skills, code)
-        delegates = await self._delegates(tenant, assistant, depth)
+        delegates = await self._delegates(tenant, assistant, depth, chain)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,
@@ -588,10 +621,17 @@ class AgentRunner:
                 for step in result.steps)
 
         # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
-        saver = self._checkpoints(tenant) if (
-            write == "approve" and self._checkpoints is not None and any(b.write for b in mcp.values())) else None
-        thread: str | None = str(uuid.uuid4()) if saver is not None else None
-        claimed: list[str] = []          # bu çalıştırmada öneri hakkını alan çağrı (paralel çağrılarda tek öneri)
+        # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
+        pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
+            bool(delegates) and getattr(self, "_approvals_ready", False) and channel in ("portal", "api", "embed"))
+        saver = self._checkpoints(tenant) if pausable and self._checkpoints is not None else None
+        thread: str | None = (own_thread or str(uuid.uuid4())) if saver is not None else None
+        # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
+        approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])
+        claimed = approvals.claimed
+        slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) \
+            if delegates else contextlib.nullcontext()
+        serial = asyncio.Lock()           # kiracı kapısı doluysa alt asistanlar sırayla (üstün yerinde)
 
         async def timed_tool(name: str, args: dict, call_id: str = "") -> str:
             """Koşu izi (ADR-050): adımın adı, süresi, sonucu ve kayıt sayısı — girdi / çıktı yok (kural 4)."""
@@ -620,7 +660,7 @@ class AgentRunner:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
             kaydı (kural 4: içerik loglanmaz)."""
             if name == DELEGATE_TOOL and delegates:
-                return await ask_delegate(args)
+                return await ask_delegate(args, call_id)
             if name == SEARCH_TOOLS and spare:
                 return await search_tools(args)
             step = toolbox.step_name(name, args)
@@ -715,8 +755,10 @@ class AgentRunner:
             listing = "\n".join(f"- {k}: {(toolbox.binding(k).description or '')[:200]}" for k in found)
             return f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
 
-        async def ask_delegate(args: dict) -> str:
-            """Alt asistan (ADR-047): aynı anahtar, aynı kanal, yazmasız; cevabı araç sonucu olarak döner."""
+        async def ask_delegate(args: dict, call_id: str = "") -> str:
+            """Alt asistan (ADR-047, ADR-054): aynı anahtar, aynı kanal; cevabı araç sonucu olarak döner. Yazma
+            önerisi üst çalıştırmanın onay kartı olur: alt çalıştırma kendi thread'inde durur, bu çalıştırma da
+            durur; karar gelince önce alt (kararla), sonra bu sürer."""
             slug, question = str(args.get("asistan", "")).strip(), str(args.get("soru", "")).strip()[:4000]
             step_name = f"asistan:{slug}"
             shown = {"asistan": slug} if caller.is_embed else {"asistan": slug, "soru": question[:200]}
@@ -726,28 +768,57 @@ class AgentRunner:
                 output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(delegates)}; soru boş olamaz",
                                      False, "failed")
             else:
+                # Alt çalıştırmanın thread'i çağrıdan türetilir: devamda aynı thread bulunur
+                child = str(uuid.uuid5(uuid.NAMESPACE_URL, f"hisar:{approvals.thread}:{call_id}")) \
+                    if saver is not None and call_id else None
+                paused = child is not None and await saver.aget_tuple({"configurable": {"thread_id": child}}) \
+                    is not None
+                # Devamda (kökte karar verildi) ilk interrupt kararı döndürür; ilk geçişte alt durduysa sonda durulur
+                decision = interrupt({"delegate": slug}) if paused else None
                 try:
                     sub_assistant, sub_caller, sub_collections = await self._resolve(
                         caller, slug, {"metadata": {}}, channel, delegate=True)
-                    sub = await asyncio.wait_for(
-                        self.run(sub_caller, replace(sub_assistant, delegates=()), [{"role": "user",
-                                                                                      "content": question}],
-                                 sub_collections, None, write="deny", channel=channel, depth=depth + 1),
-                        timeout=await self._limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
+                    limit = float(await self._limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
+                    if deadline is not None:
+                        limit = max(1.0, min(limit, deadline - time.monotonic()))
+                    sub_scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
+                                              approvals.claimed) if saver is not None else None
+                    async with slots:
+                        entered = await self._gate.try_enter(tenant, await self._limits.get(
+                            tenant, Limit.AGENT_CONCURRENCY))
+                        try:
+                            async with (contextlib.nullcontext() if entered else serial):
+                                sub = await asyncio.wait_for(self.run(
+                                    sub_caller, sub_assistant, [{"role": "user", "content": question}],
+                                    sub_collections, None, write=self._sub_write(channel, sub_assistant,
+                                                                                 sub_scope is not None),
+                                    channel=channel, depth=depth + 1, chain=(*chain, assistant.slug),
+                                    deadline=time.monotonic() + limit, scope=sub_scope, own_thread=child,
+                                    resume_with=decision), timeout=limit)
+                        finally:
+                            if entered:
+                                GateLease(self._gate, tenant).release()
                     for key in result.usage:                  # harcama ve kullanım üst çalıştırmaya
                         result.usage[key] += sub.usage.get(key, 0)
                     output, ok = _delegate_output(sub), not sub.not_found
                     result.recorded.extend(sub.recorded)
+                    if sub.decision is not None:
+                        result.decision = sub.decision
                 except TimeoutError:
                     output, ok, error = "Araç başarısız: alt asistan zamanında cevap vermedi", False, "timeout"
                 except AppError as exc:
                     output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
             children = tuple(sub.steps) if sub is not None else ()
-            result.steps.append(Step(step_name, shown, ok, error, children=children))
+            proposed = sub.pending_action if sub is not None else None
+            result.steps.append(Step(step_name, shown, ok, error, pending=proposed is not None, children=children))
             if sink is not None:
                 await sink({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
-                            **({"error": error} if error else {})})
-            log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
+                            **({"error": error} if error else {}), **({"pending": True} if proposed else {})})
+            log.info("agent.tool", extra={"tool": "delegate", "ok": ok, **({"pending": True} if proposed else {})})
+            if proposed is not None:
+                # Alt asistan onay bekliyor: kart bu çalıştırmanın; zincir karta yazılır, burada durulur
+                result.pending_action = replace(proposed, via=(slug, *proposed.via))
+                interrupt({"action_id": str(proposed.id), "delegate": slug})
             return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
 
         cached_rules: list = []
@@ -787,15 +858,18 @@ class AgentRunner:
             """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
             çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
             assert self._pending is not None and caller.user is not None and thread is not None
-            existing = await self._pending.find(tenant, thread, call_id) if call_id else None
+            call_id = f"{approvals.prefix}{call_id}" if call_id else call_id     # alt asistanda zincirle önekli
+            existing = await self._pending.find(tenant, approvals.thread, call_id) if call_id else None
             if existing is None:
                 if claimed and claimed[0] != call_id:          # await'ten önce: paralel çağrıda yarış yok
                     return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce "
                             "onu onaylasın ya da vazgeçsin.")
                 claimed.append(call_id)
                 ttl = await self._limits.get(tenant, Limit.MCP_ACTION_TTL_S)
-                saved = await self._pending.propose(tenant, caller.user, assistant.slug, binding.connection_slug,
-                                                    binding.tool, args, ttl, thread_id=thread, tool_call_id=call_id)
+                # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
+                saved = await self._pending.propose(tenant, caller.user, approvals.slug, binding.connection_slug,
+                                                    binding.tool, args, ttl, thread_id=approvals.thread,
+                                                    tool_call_id=call_id)
                 result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
                                                        saved.expires_at.isoformat())
                 result.steps.append(Step(binding.step, _step_args(binding.step, args, caller), True, None,
@@ -818,9 +892,12 @@ class AgentRunner:
             return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
 
         resume: Command | None = None
-        if action is not None:
+        if resume_with is not None:                    # alt asistan: karar kökte verildi (ADR-054)
+            resume = Command(resume=resume_with)
+        elif action is not None:
             thread = await self._resume_thread(caller, assistant, action, saver)
             resume = Command(resume="approve" if action[1] else "reject")
+            approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
         elif assistant.prefetch_search and "search_documents" in assistant.tools:
             messages = await self._prefetch(toolbox, result, messages, timeout_s)
             if sink is not None:
@@ -1065,10 +1142,12 @@ def _public_args(args: dict) -> dict:
 
 
 def _step_out(s: Step) -> dict:
-    """Alt asistanın adımı (ADR-047): yalnızca özet alanlar."""
+    """Alt asistanın adımı (ADR-047): yalnızca özet alanlar; zincirde (ADR-054) kendi alt adımlarıyla."""
     return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
+            **({"pending": True} if s.pending else {}), **({"dry_run": True} if s.dry_run else {}),
             **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
-            **({"message": s.message} if s.message else {})}
+            **({"message": s.message} if s.message else {}),
+            **({"steps": [_step_out(c) for c in s.children]} if s.children else {})}
 
 
 def _completion(model: str, result: AgentResult) -> dict:
@@ -1100,7 +1179,8 @@ def _completion(model: str, result: AgentResult) -> dict:
                         **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {})},
             **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
             **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,
-                                   "arguments": a.arguments, "expires_at": a.expires_at}}
+                                   "arguments": a.arguments, "expires_at": a.expires_at,
+                                   **({"via": list(a.via)} if a.via else {})}}
                if (a := result.pending_action) else {}),
             **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
         },
@@ -1145,7 +1225,8 @@ def _delegate_schema(delegates: dict[str, str]) -> dict:
     when = "; ".join(f"{slug}: {text}" for slug, text in delegates.items())
     return {"type": "function", "function": {
         "name": DELEGATE_TOOL,
-        "description": ("Kurumun başka bir asistanına soru sorar ve cevabını döndürür (yalnızca okur, işlem yapmaz). "
+        "description": ("Kurumun başka bir asistanına soru sorar ya da iş verir ve cevabını döndürür. Birden çok "
+                        "asistana aynı anda sorabilirsin. Yazma gerektiren işlemi kullanıcının onayına sunar. "
                         f"Ne zaman: {when}")[:1000],
         "parameters": {"type": "object", "properties": {
             "asistan": {"type": "string", "enum": list(delegates), "description": "Asistanın kısa adı"},

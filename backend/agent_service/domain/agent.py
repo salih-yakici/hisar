@@ -46,6 +46,7 @@ class ProposedAction:
     tool: str
     arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (kural 4)
     expires_at: str               # ISO 8601
+    via: tuple[str, ...] = ()     # alt asistan zinciri (ADR-054): öneriyi yapan alt asistan(lar), üstten alta
 
 
 @dataclass(frozen=True)

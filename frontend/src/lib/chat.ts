@@ -47,6 +47,8 @@ export interface ChatPendingAction {
   tool: string
   arguments: Record<string, unknown>
   expires_at: string
+  /** Öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar */
+  via?: string[]
 }
 
 /** Bir cevapta uygulanan karar. */

@@ -38,4 +38,11 @@ describe("ActionApproval (ADR-040)", () => {
     expect(screen.queryByRole("button", { name: "Onayla" })).not.toBeInTheDocument()
     expect(screen.getByText("Onay süresi doldu; hiçbir şey yazılmadı.")).toBeInTheDocument()
   })
+
+  it("alt asistanın önerisi zinciriyle gösterilir (ADR-054)", () => {
+    render(<ActionApproval action={{ ...action, via: ["proje", "jira-yazici"] }} onDecide={vi.fn()} />)
+    expect(screen.getByRole("group", { name: "Onayın gerekiyor" })).toHaveTextContent(
+      "Alt asistan proje › jira-yazici bunu yapmak istiyor"
+    )
+  })
 })

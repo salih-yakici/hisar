@@ -328,13 +328,18 @@ class AgentChecks:
     notes: tuple[str, ...] = ()
 
 
-def flat_steps(steps: list[dict] | tuple[dict, ...]) -> list[dict]:
-    """Alt asistanın adımları da sayılır (beklenen araç alt asistanda çağrılmış olabilir)."""
+def flat_steps(steps: list[dict] | tuple[dict, ...], ancestors: tuple[str, ...] = ()) -> list[dict]:
+    """Alt asistanın adımları da sayılır (beklenen araç alt asistanda çağrılmış olabilir); her adım üst asistan
+    yoluyla (`ancestors`, ADR-054: `asistan:<ad>/<araç>` örüntüsü için)."""
     out: list[dict] = []
     for s in steps:
-        out.append(s)
-        out.extend(flat_steps(s.get("steps") or ()))
+        out.append({**s, "ancestors": list(ancestors)} if ancestors else s)
+        out.extend(flat_steps(s.get("steps") or (), (*ancestors, str(s.get("tool", "")))))
     return out
+
+
+def _matches(expected: str, step: dict) -> bool:
+    return patterns.step_matches(expected, str(step.get("tool", "")), step.get("ancestors") or ())
 
 
 def _is_write(step: dict) -> bool:
@@ -349,11 +354,11 @@ def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: s
     if case.expect_tools or case.forbid_tools:
         tools_ok = True
         for e in case.expect_tools:
-            hits = [s for s in flat if patterns.tool_matches(e.tool, str(s.get("tool", "")))
+            hits = [s for s in flat if _matches(e.tool, s)
                     and patterns.args_match(e.args, s.get("arguments") or {})]
             if len(hits) < e.min or (e.max is not None and len(hits) > e.max):
                 tools_ok = False
-                called = [s for s in flat if patterns.tool_matches(e.tool, str(s.get("tool", "")))]
+                called = [s for s in flat if _matches(e.tool, s)]
                 if not called:
                     notes.append(f"{e.tool} çağrılmadı")
                 elif len(hits) < e.min:
@@ -361,7 +366,7 @@ def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: s
                 else:
                     notes.append(f"{e.tool} {len(hits)} kez çağrıldı (en çok {e.max})")
         for f in case.forbid_tools:
-            if any(patterns.tool_matches(f, str(s.get("tool", ""))) for s in flat):
+            if any(_matches(f, s) for s in flat):
                 tools_ok = False
                 notes.append(f"yasak araç çağrıldı: {f}")
     behavior_ok = None
