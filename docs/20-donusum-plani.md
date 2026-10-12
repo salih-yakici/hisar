@@ -1,7 +1,8 @@
-# Uçtan uca uyarlama planı (sürüm 4)
+# Uçtan uca uyarlama planı (sürüm 5)
 
-**Durum: taslak — TL onayı bekliyor.** Sürüm 2 (`cad0a30`, 16 bulgu) ve sürüm 3 (`85fa2ad`, 7 bulgu) denetmenden
-ŞARTLI UYGUN aldı (`docs/denetim/2026-10-12-plan-v2-tasarim.md`, `-plan-v3-tasarim.md`); şartlar bu sürüme işlendi. Sürüm 1'deki "Tasarım kapısı:
+**Durum: taslak — TL onayı bekliyor.** Sürüm 2 (`cad0a30`, 16 bulgu), sürüm 3 (`85fa2ad`, 7 bulgu) ve sürüm 4
+(`7721efd`, 3 bulgu) denetmenden ŞARTLI UYGUN aldı (`docs/denetim/2026-10-12-plan-v2-tasarim.md`, `-v3-`, `-v4-`);
+şartlar bu sürüme işlendi. Sürüm 1'deki "Tasarım kapısı:
 hayır" sütunu ANAYASA §14 gereği geçersizdir.
 
 **Ölçüt:** anayasanın, ADR-055 eki 1'in UYGUN aldığı sürümü. O sürüm UYGUN almadan bu yol haritası da UYGUN olamaz.
@@ -12,8 +13,8 @@ gerekiyorsa "yama değildir" gerekçesi. Ayrıntılı planın sırası: TL onay�
 kod (ANAYASA §10). Aşama içinde plan dışına çıkmak gerekirse durulur.
 
 **Plan bittiğinde:**
-- §15 boşalır. İstisna §15.10 d ve f'dir: zorunlu maskeleme ve ayrı model çıkış vekili, dış model açma kararıyla
-  birlikte kurulur ve §16'ya taşınır (K13, bkz. H18).
+- §15 tamamen boşalır. Dış modellere özgü açık kalemler (zorunlu maskeleme d, ayrı çıkış vekili f, kurum bazında
+  açma b) §16'nın "Dış (frontier) modeller" satırındadır (K13, K15; bkz. H18).
 - §8'de "geçişte" durumunda satır kalmaz.
 - §17'nin her maddesi karara bağlanmış ve anayasaya işlenmiş olur.
 
@@ -32,8 +33,8 @@ kod (ANAYASA §10). Aşama içinde plan dışına çıkmak gerekirse durulur.
 | K7 | Sistem anahtarı (§17.3) | **(a)** Portaldaki "Arama dene" müşteri anahtarına geçer.<br>**(b)** Sistem anahtarıyla yapılan üç iş **platform maliyetidir** ve öyle kalır: alma hattındaki gömme, soru konuları ve araç kataloğu gömmesi (`ToolCatalogJob`). Bu istisna §7.6'ya açıkça yazılır: kapsamı yalnızca bu üç iş, harcama platform hesabına.<br>**(c)** P0 ile M2 arasında "Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi §15'e "M2'de kalkar" geçiş kaydı olarak yazılır. | (b), ADR-009 ve docs/05'teki kararın anayasaya taşınmasıdır. Bu işleri kurum anahtarına çevirmek alma hattının faturalamasını değiştiren bir ürün kararı olur. | P0 — §7.6, §15, §17 · ADR-055 eki 2; (a) M2'de uygulanır |
 | K8 | Ön yüzde dosya boyutu (§17.4) | P0'da vitest'e 400 satır sınırı, mevcut büyük dosyalar taban listesiyle | Arka uçtaki kuralın ön yüze uygulanması. | P0 — §4.1, §17 · ADR-055 eki 2 |
 | K9 | Bir değer sabit mi, kısıt mı (§17.5) | Kurumdan kuruma değişen ya da operatörün ayarlaması gereken değer `limits.toml`'a; güvenlik ve ürün sabiti adlandırılmış sabit olarak kalır ve belgelenir | — | P0 — §7.10, §17 · ADR-055 eki 2; uygulama modül aşamalarında |
-| K10 | Yeni bağımlılıklar | Bu listede yol haritası olarak onaylanır; her biri kendi aşama planında yeniden sunulur.<br>**Kütüphane:** aiobotocore (H15); `dbos` + `psycopg[binary]` (H17); `langchain[mcp]` (H20; yalnızca istemci adaptörü, **beta**; `fastmcp>=4.0.11,<5` çeker); `fastmcp` doğrudan bağımlılık olarak (M3; sunucu tarafı ve `from_openapi`; Apache-2.0; geçişli olarak `mcp>=2`, `httpx2`, authlib, cyclopts, joserfc, `py-key-value-aio` gelir); dnspython (M6).<br>**Servis:** — (Presidio K14 ile park edildi). | `langchain-mcp-adapters` **arşivlenmiş**; yerini LangChain'in kendi `langchain.mcp` modülü aldı. MCP yığını tek: istemci `langchain.mcp`, sunucu `fastmcp`, ikisi aynı FastMCP sürümü. `from_openapi` çıkışının (`httpx2`) hangi çıkış vekilinden geçeceği M3 planında security görüşüne bağlanır. | Her aşamada §8 · aşama ADR'si |
-| K11 | DBOS'ta çok işçili kurtarma ve sürüm geçişi (§17.10) | **Kopyalar:** kuyruk işleyen her kopya Compose'ta ayrı bir servis tanımıdır (ör. `ingest-worker-1`, `-2`; ortak kısım YAML çapasıyla) ve sabit bir `DBOS__VMID` taşır; `deploy.replicas` kullanılmaz (düz Compose kopya sırası vermez). `restart: unless-stopped`. Bir kopya kaldırılmadan önce aynı kimlikle boşaltılır.<br>**Sürüm geçişi — DBOS patching:** `enable_patching=True`; uygulama sürümü sabittir (`PATCHING_ENABLED`). İş akışı adımları değişince yeni kod `DBOS.patch_async("<ad>")` ile dallanır: yarım kalan eski iş eski dalda, yeni iş yeni dalda yürür. Bütün eski işler bittikten sonra `deprecate_patch` ve eski dal silinir. Sabit kimlikle uyumludur; eski sürüm kopyası çalıştırmak gerekmez.<br>**Süreç başına uygulama adı:** her süreç ayrı DBOS uygulama adı taşır (`hisar-ingest`, `hisar-runs`, `hisar-webhook`, `hisar-portal`, `hisar-eval`); biri sürüm değiştirirse ötekilerin kuyruğu durmaz. `DBOSClient` ile kuyruğa koyan taraf hedef uygulamanın adını kullanır.<br>**Geri gelmeyen sunucu:** çok sunuculu kurulumun (Kubernetes tetikleyicisi) kararıdır; şimdi kendi algılama kodumuz yazılmaz. | Conductor bir SaaS ve yasak. Hazır çözüm notu: versioning (sürüm artırıp eski sürüm kopyası tutmak) ile patching karşılaştırıldı. Versioning sabit kimlikle çalışmıyor; eski sürümde yarım kalan işleri kimse kurtaramaz (denetmen kaynakta gösterdi). Patching DBOS'un bu durum için hazır mekanizması. | H17 — §8, §5, §6.1 Ç5, §15.8, §17 · ADR-056 |
+| K10 | Yeni bağımlılıklar | Bu listede yol haritası olarak onaylanır; her biri kendi aşama planında yeniden sunulur.<br>**Kütüphane:** aiobotocore (H15); `dbos` + `psycopg[binary]` (H17); `langchain[mcp]` (H20; yalnızca istemci adaptörü, **beta**; `fastmcp>=4.0.11,<5` çeker); `fastmcp` doğrudan bağımlılık olarak (M3; sunucu tarafı ve `from_openapi`; Apache-2.0; geçişli olarak `mcp>=2`, `httpx2`, authlib, cyclopts, joserfc, `py-key-value-aio` gelir); dnspython (M6).<br>**Servis:** — (Presidio K14 ile park edildi). | `langchain-mcp-adapters` **arşivlenmiş**; yerini LangChain'in kendi `langchain.mcp` modülü aldı. MCP yığını tek: istemci `langchain.mcp`, sunucu `fastmcp`, ikisi aynı FastMCP sürümü. `from_openapi` çıkışının (`httpx2`) hangi çıkış vekilinden geçeceği M3 planında security görüşüyle belirlenir. | Her aşamada §8 · aşama ADR'si |
+| K11 | DBOS'ta çok işçili kurtarma ve sürüm geçişi (§17.10) | **Kopyalar:** kuyruk işleyen her kopya Compose'ta ayrı bir servis tanımıdır (ör. `ingest-worker-1`, `-2`; ortak kısım YAML çapasıyla) ve sabit bir `DBOS__VMID` taşır; `deploy.replicas` kullanılmaz (düz Compose kopya sırası vermez). `restart: unless-stopped`. Bir kopya kaldırılmadan önce aynı kimlikle boşaltılır.<br>**Sürüm geçişi — DBOS patching:** `enable_patching=True`; uygulama sürümü sabittir (`PATCHING_ENABLED`). `application_version` ve `DBOS__APPVERSION` **verilmez** (verilirse `PATCHING_ENABLED`'ı geçersiz kılar; test denetler). Yaşam döngüsü üç adımdır (resmî belge): (1) değişen adım `await DBOS.patch_async("<ad>")` ile dallanır, yarım kalan eski iş eski dalda, yeni iş yeni dalda yürür; (2) eski dalda iş kalmayınca `await DBOS.deprecate_patch_async("<ad>")`'a geçilir; (3) deprecate döneminde başlayan işler de bitince işaret tamamen kaldırılır (erken kaldırma `DBOSUnexpectedStepError` verir). Async iş akışlarında senkron `deprecate_patch` kullanılmaz (olay döngüsünde hata verir). Sabit kimlikle uyumludur; eski sürüm kopyası çalıştırmak gerekmez.<br>**Süreç başına uygulama adı:** her süreç ayrı DBOS uygulama adı taşır (`hisar-ingest`, `hisar-runs`, `hisar-webhook`, `hisar-portal`, `hisar-eval`); biri sürüm değiştirirse ötekilerin kuyruğu durmaz. `Jobs` adaptörü her çağrıda `EnqueueOptions.application_name`'i zorunlu verir (boş ad bütün uygulamalarla eşleşir); kuyruk adları uygulama başına benzersizdir (test). Executor kimliği düzeni (ör. `ingest-1`) ADR-056'da yazılır.<br>**Geri gelmeyen sunucu:** çok sunuculu kurulumun (Kubernetes tetikleyicisi) kararıdır; şimdi kendi algılama kodumuz yazılmaz. | Conductor bir SaaS ve yasak. Hazır çözüm notu: versioning (sürüm artırıp eski sürüm kopyası tutmak) ile patching karşılaştırıldı. Versioning sabit kimlikle çalışmıyor; eski sürümde yarım kalan işleri kimse kurtaramaz (denetmen kaynakta gösterdi). Patching DBOS'un bu durum için hazır mekanizması. | H17 — §8, §5, §6.1 Ç5, §15.8, §17 · ADR-056 |
 | K12 | Anayasa değişikliğinin yürürlük anı (§17.11) | TL onaylı commit yerelde atılır; denetmen UYGUN verince push edilir ve yürürlüğe girer. UYGUN DEĞİL çıkarsa bir geri alma commit'i atılır. | — | P0 — anayasa başlığı, §10, §17 · ADR-055 eki 2 |
 
 
@@ -46,6 +47,21 @@ tasarım olarak hazır kalır; "kapalı" durumu mekanizmayla korunur (bkz. H18).
 Frontier park edilince Presidio da onunla birlikte park edilir. Kurum koruyucuları (kendi Türkçe tanıyıcılarımız,
 `custom_code`) "yürürlükte" kalır. §8'deki "Presidio karar (H18)" ve "kendi tanıyıcılarımız geçişte" satırları anayasa
 eki 2'de (P0) buna göre düzeltilir. Aksi halde "geçişte" durumu, kurum koruyucularına yeni kural eklemeyi yasaklar.
+
+**K15 — "Kurum bazında açılmaya uygun mimari"nin bugünkü kapsamı (TL onayı, 2026-10-12).** Denetmen (plan-v4, bulgu
+1): dış model tanımlanamazken kurum bazında açma tablosu, onay akışı, iş akışı, olay ve portal dalı üretimde hiç
+çalışmayacak kod olur (§4.2 YAGNI / ölü kod). TL ise "ileride kurum bazında açılmaya uygun mimari" istedi. İkisini
+birleştiren öneri: **mimari genişleme noktası düzeyinde hazır olur, özelliğin kendisi yazılmaz.**
+- **Şimdi (canlı kod):** sağlayıcı kayıt defteri (yerel arka uçlar için bugün de gerekli, `if/else` kalkar); `ModelCatalog`
+  sözleşmesi kiracıyı parametre alır (`available_models(tenant_id)`): bugün kurumdan bağımsız olarak yerel müşteri
+  modellerini döner, ileride kurum bazında açma bu sözleşmenin arkasına eklenir ve çağıranlar değişmez; asistan
+  model seçimi bu sözleşmeden okunur; `STORE_MODEL_IN_DB` uzlaştırıcısı; dış tür reddi (yerel yedek kuralı reddin
+  içinde kalır).
+- **§16'ya taşınan (dış model açma kararıyla gelir):** `tenant_model_access` tablosu, onay akışı, LiteLLM takım
+  güncelleme iş akışı, `model_access.revoked` olayı, portalın dış model dalı, `models.toml`'un dışa özgü alanları
+  (sağlayıcı maliyeti, para birimi, anahtar başvurusu), d ve f.
+
+Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağıranlar ve çekirdek yeniden yazılmaz (§1 "lego").
 
 **Kira kuralı (K11 ve M1 uyumu):** `Lease` yalnızca DBOS'un karşılamadığı **canlı istek kapılarında** kullanılır
 (§6.1 Ç5): sohbet eşzamanlılığı ve sandbox'ın kiracı başına sayacı. Kuyruktaki işler DBOS'a aittir.
@@ -61,7 +77,7 @@ eki 2'de (P0) buna göre düzeltilir. Aksi halde "geçişte" durumu, kurum koruy
 | 3 | **H16** Langfuse v4 | P0 | M | ADR-005 eki |
 | 4 | **H17** DBOS + psycopg 3; Arq'ın kaldırılması | P0 | L | ADR-056 |
 | 5 | **HS** Sözleşme katmanı (harness dahil), genel onay sözleşmesi, FK'lar | H17 | L | ADR-060 |
-| 6 | **H18** inference modülü + frontier ön koşullarının tasarımı (dış modeller kapalı) | HS | L | ADR-057 |
+| 6 | **H18** inference modülü + dış modeller için genişleme noktası (dış modeller kapalı) | HS | M | ADR-057 |
 | 7 | **H19** evaluation modülü | HS, H16 | M | ADR-058 |
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı | HS, H17, H19 | L + XL | ADR-059 |
 | 9–14 | **M1–M6** modül taşımaları | HS (M2 ayrıca H17; M3 ayrıca H20 — MCP yığını; M4 ayrıca H19; M6 ayrıca M1–M5) | M / L | M2: ADR-061; §8'e dokunan her aşama ADR ister |
@@ -236,7 +252,8 @@ yalnızca yedekten dönülür.
 - engine ve `sessionmaker`'ı dışarıdan verebilmek;
 - `enqueue_in_transaction` (aynı deterministik kimlikle iş zaten varsa mevcut kaydı döndürür, transaction bozulmaz);
 - bölümlü kuyruk ve zamanlanmış iş;
-- aynı executor kimliği ve sürümle kurtarma;
+- aynı executor kimliği ve uygulama adıyla kurtarma;
+- patching ile sürüm geçişi (`patch_async`, `deprecate_patch_async`, üç adımlı yaşam döngüsü);
 - `dbos migrate --app-role`.
 
 **Yama değildir, çünkü:** iki ayrı sisteme yazmanın açığı kök nedeninden kapanıyor; süpürücü ve kira kodu siliniyor;
@@ -303,7 +320,7 @@ içi işçi), §5 kira satırı ve
 **Anayasa:** §2 (onay tabloları platforma; platform çekirdeği FK istisnası), §15.1'in önkoşulu, §17.1; geçiş
 kayıtları §15'e. ADR-060.
 
-### H18 — inference modülü + frontier ön koşullarının tasarımı (L, ADR-057)
+### H18 — inference modülü + dış modeller için genişleme noktası (M, ADR-057)
 
 **Kapsam:**
 - **Modül taşıması:** `backend/modules/inference/` altına; bu ilk taşınan modül olduğu için §15.9 testleri devreye
@@ -313,44 +330,36 @@ kayıtları §15'e. ADR-060.
   - LiteLLM yönetim adaptörleri;
   - ops-api'deki fiyat ve model uçları;
   - `models-sync`.
-- **a. Sağlayıcı kayıt defteri:** `models.toml`'a `[providers.<ad>]` bölümü. Dış sağlayıcı örneği yalnızca
-  docs/05'te durur.
-- **b. Kurum bazında açma:**
-  - yerel modeller varsayılan açık; `tenant_model_access` yalnızca dış modellerin izin listesidir;
-  - açma HS'deki genel onay sözleşmesiyle yapılır;
-  - onaydan sonra LiteLLM takım güncellemesi bir DBOS iş akışıdır (idempotent adımlar + telafi);
-  - kapatıldığında `model_access.revoked` olayı yayımlanır, studio tüketir;
-  - denetim kaydı platform sözleşmesiyle yazılır.
-- **c. Asistan model seçimi:** `ModelCatalog` sözleşmesinden okunur.
+- **a. Sağlayıcı kayıt defteri (yerel arka uçlar):** üreticideki arka uç `if/else`'i yerine kayıt defteri (Strategy):
+  `ollama`, `vllm`. Dışa özgü alanlar (maliyet, para birimi, anahtar başvurusu) yazılmaz (K15).
+- **c. Asistan model seçimi:** `ModelCatalog.available_models(tenant_id)` sözleşmesinden okunur; bugün yerel müşteri
+  modellerini döner (K15).
 - **g. Katalog dışı model:** `models-sync` uzlaştırıcıya döner ve zamanlanmış iş olarak çalışır. Kalan risk ADR'ye
   yazılır, security görüşü alınır.
-- **Dış modeller kapalı, mekanizmayla:** `models.toml`'da `type = external` sağlayıcı tanımı şimdilik **tamamen
-  reddedilir**. Üretici (`make models`) ve test kırılır, ana LiteLLM'de dış sağlayıcı modeli tanımlanamaz. Kayıt
-  defteri ve kurum bazında açma (a, b, c) tasarım olarak hazır ve testli; yalnızca dış tür kapalı. Ret, dış model
-  açma kararında (anayasa değişikliği + ADR) kaldırılır.
-- **e. Yedek kuralı (kapanır):** `models.toml` doğrulaması, yerel bir modelin yedeği olarak dış model tanımlanmasını
-  reddeder (test).
-- **d. Zorunlu maskeleme ve f. ayrı model çıkış vekili: park (K13).** Bu aşamada kurulmaz. §15.10 d ve f, §16'daki
-  "Dış (frontier) modeller — kurum talebi + TL kararı" tetikleyicisine taşınır. §7.13'e yazılır: dış model açma
-  kararı, d ve f'nin mekanizmasını (zorunlu bağlama yolu, lisans) ve ayrı çıkış vekilini (security vetosu) birlikte
-  belirler ve ilk dış modelden önce kurar.
-- **Maskeleme (K14):** Presidio park edildi; kurum koruyucuları bugünkü hâliyle kalır. Bu aşamada maskelemeye
-  dokunulmaz.
-- **Portal:** kurum ayarlarında "Modeller" listesi; dış sağlayıcı tanımlı değilse dış modeller hiç görünmez.
+- **Dış modeller kapalı, mekanizmayla:** `models.toml`'da `type = external` sağlayıcı tanımı **tamamen reddedilir**;
+  üretici (`make models`) ve test kırılır, ana LiteLLM'de dış sağlayıcı modeli tanımlanamaz. Yerel modelin yedeğinin
+  dış model olamaması (e) bu reddin içindedir. Ret, dış model açma kararında (anayasa değişikliği + ADR) kaldırılır.
+- **b, d, f: §16'ya (K13, K15).** Kurum bazında açma, zorunlu maskeleme ve ayrı çıkış vekili bu aşamada yazılmaz.
+  §7.13'e yazılır: dış model açma kararı b, d ve f'yi (bağlama yolu ve lisansı dahil) birlikte belirler ve ilk dış
+  modelden önce kurar; o güne kadar dış sağlayıcı tanımı reddedilir.
+- **Maskeleme (K14):** Presidio park edildi; kurum koruyucuları bugünkü hâliyle kalır.
 
-**Hazır çözüm notu:** LiteLLM sağlayıcıları, LiteLLM takım izinleri, DBOS iş akışı, HS'deki onay sözleşmesi.
+**Hazır çözüm notu:** LiteLLM'in `models.toml`'dan üretilen yapılandırması ve takım model izinleri (bugünkü yol),
+Strategy kayıt defteri; dış modele özgü hiçbir bileşen eklenmez.
 
-**Yama değildir, çünkü:** dış modellerin kapalı durumu testle korunur; onay mekanizması yeniden yazılmaz.
+**Yama değildir, çünkü:** dış modellerin kapalı durumu bir testle korunur; genişleme noktası sözleşmedir, kullanılmayan
+özellik kodu yazılmaz.
 
 **Test:**
-- modül sözleşmesi;
-- çapraz kiracı ve onay akışı;
+- modül sözleşmesi (`available_models` kiracı parametresiyle, çapraz kiracı);
+- kayıt defteri (iki yerel arka uç);
 - uzlaştırıcı;
-- `models.toml` doğrulaması (dış tür reddi, e).
+- `models.toml` doğrulaması: dış tür reddi (yerel yedek kuralı dahil).
 
-**Anayasa:** §2'ye `tenant_model_access`; §7.13'e "dış model açma kararı d ve f'yi birlikte kurar; o güne kadar dış
-sağlayıcı tanımı reddedilir" şartı (d ve f §15'ten çıkınca kapı zayıflamasın diye); §15.5 kapanır; §15.10 a, b, c, e
-ve g kapanır, d ve f §16'ya taşınır. ADR-057.
+**Anayasa:** §7.13'e "dış model açma kararı b, d ve f'yi birlikte kurar; o güne kadar dış sağlayıcı tanımı reddedilir";
+§8 frontier satırı → "kapalı; açma koşulları §7.13, açık kalemler (b, d, f) §16"; §16 "Dış (frontier) modeller"
+satırı → Bugün: "kapalı; genişleme noktası `ModelCatalog`; açık kalemler b, d, f", tetikleyici "kurum talebi + TL
+kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşınır. ADR-057.
 
 ### H19 — evaluation modülü (M, ADR-058)
 
@@ -418,7 +427,7 @@ Her taşımada ortak kurallar:
 |---|---|---|
 | **M1 sandbox** (M) | `sandbox_service`, `sandbox_net`, izin listesi uçları | **Çok kopya desteği:** oturum durumu konteyner etiketinde ya da Redis'te; süpürme yaşa ve etikete göre; kiracı başına sayaç `Lease` ile (canlı istek kapısı).<br>**`sandbox-egress`:** squid'in harici ACL özelliği kanıtıyla değerlendirilir; seçilirse §8 değişir ve ADR yazılır.<br>İlk `apps/` bileşimi bu aşamada kurulur. |
 | **M2 knowledge** (L, ADR-061) | `documents`, rag-service, ingest-worker, portal uçları | **`VectorIndex` yazma yolu** (§15.6).<br>**Genel RAG API'si:** müşteri anahtarıyla `/v1/collections`, `/v1/documents`, `/v1/search`; doküman yükleme uçları `Idempotency-Key` alır.<br>**"Arama dene"** müşteri anahtarına geçer (K7a). |
-| **M3 connections** (L) | api-bridge, MCP/API uçları, `api_tools`, `tool_rules`, `patterns`, `mcp_rpc` | **MCP:** sunucu `fastmcp` (doğrudan bağımlılık), istemci H20'deki `langchain.mcp`; ikisi aynı FastMCP sürümü.<br>**OpenAPI → araç:** FastMCP `from_openapi` kanıtıyla ve security görüşüyle değerlendirilir; çıkışı (`httpx2`) `mcp-egress`'ten geçer.<br>**LiteLLM takım uzlaştırması** DBOS iş akışıyla. |
+| **M3 connections** (L) | api-bridge, MCP/API uçları, `api_tools`, `tool_rules`, `patterns`, `mcp_rpc` | **MCP:** sunucu `fastmcp` (doğrudan bağımlılık), istemci H20'deki `langchain.mcp`; ikisi aynı FastMCP sürümü.<br>**OpenAPI → araç:** FastMCP `from_openapi` kanıtıyla ve security görüşüyle değerlendirilir; çıkış vekili (`httpx2`) M3 planında security görüşüyle belirlenir.<br>**LiteLLM takım uzlaştırması** DBOS iş akışıyla. |
 | **M4 studio** (L) | `assistants_service` bölünür; `assistants`, `skills` taşınır | `schemas` ve `ports` dosyalarından studio'ya düşen pay ayrılır. |
 | **M5 conversations** (M) | sohbet, ekler, geri bildirim, içgörüler | Router'daki UoW kullanımı kalkar; tek bir yükleme fonksiyonu; `keep_raw` bayrak parametresi iki ayrı fonksiyona bölünür. |
 | **M6 platform + bileşim** (L) | `apps/portal_api`, `apps/ops_api` | `schemas.py`, `ports.py`, `dependencies.py` ve tek UoW kalkar (§15.4, §15.7).<br>Giriş akışı birleşir.<br>dnspython kanıtıyla değerlendirilir. |
@@ -447,7 +456,7 @@ Her taşımada ortak kurallar:
 | 7 | M1–M6 |
 | 8 | H20 (kira ifadesi H17'de düzeltilir) |
 | 9 | H18, H19, M1–M6 |
-| 10 | H18 (d ve f §16'ya taşınır) |
+| 10 | H18 (a, c, e, g); b, d ve f §16'ya |
 | 11, 12 | P0 |
 | 13 | H15, H17, H20 (maskeleme satırı P0'da K14 ile §8'den düşer) |
 | 14 | H20 |
