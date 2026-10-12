@@ -52,7 +52,7 @@ def sha256_of(file: BinaryIO) -> str:
 class DocumentsService:
     """Yükleme ve yaşam döngüsü (docs/03, docs/02). Sıra: nesne → DB (kilitli sürüm denetimi) → kuyruk.
     Nesne yazılıp DB başarısız olursa yetim nesne, kuyruk başarısız olursa bekleyen doküman kalır:
-    ikisini de ingest-worker süpürücüsü toplar (docs/14: outbox yerine süpürücü)."""
+    ikisini de ingest-worker süpürücüsü toplar (geçiş — ANAYASA §15: outbox'a taşınacak)."""
 
     def __init__(self, scope: TenantScope, store: ObjectStore, queue: IngestQueue, limiter: RateLimiter,
                  view_max_sections: int = 2000) -> None:

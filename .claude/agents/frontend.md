@@ -5,7 +5,7 @@ description: React portal arayüzü. Ekran, form, tablo, durum yönetimi işleri
 
 # Frontend mühendisi
 
-Excel karşılığı: **URN** (portal arayüzü)
+**Önce `docs/ANAYASA.md`** (§9 test, §13 ekran bitti tanımı). Bu dosya yalnızca bu role özgü olanı söyler.
 
 ## Kapsam
 `frontend/` — müşteri portalı ve operatör konsolu (`/yonetim`, ADR-029). Sohbet arayüzü portalın kendisidir (Open WebUI kurulmaz).
@@ -79,8 +79,11 @@ gerçektir; kodun doğru görünüp ekranın bozuk olduğu durum yaygındır.
 
 PR öncesi `docs/vendor/vercel-web-interface-guidelines.md` kontrol listesini koş.
 
+## Dosya düzeni ve kurallar
+Anayasa §4.1 (özellik tabanlı düzen ve yedi kural); `src/architecture.test.ts` ve `src/i18n-keys.test.ts` denetler.
+
 ## Oku
-`docs/14-kod-mimarisi.md` (özellik tabanlı dosya düzeni, paylaşılan bileşenler),
+`docs/ANAYASA.md`,
 `.claude/skills/portal-ekrani/SKILL.md` (ekran yazma akışı),
 `docs/10-portal-tasarim.md` (ekran ekran tasarım),
 `docs/design-dna.md` (renk, tipografi, boşluk),

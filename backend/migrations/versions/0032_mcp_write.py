@@ -41,7 +41,7 @@ def upgrade() -> None:
     # Konuşma geçmişinde onay kartı: {"pending": {...}} ya da {"decision": {"id", "status"}} (yeniden açınca görünür)
     op.execute("ALTER TABLE conversation_messages ADD COLUMN action jsonb")
     op.execute("CREATE INDEX mcp_pending_actions_user ON mcp_pending_actions (tenant_id, user_subject, status)")
-    op.execute("REVOKE ALL ON mcp_pending_actions FROM hisar_ro")     # argümanlar müşteri verisi (kural 4)
+    op.execute("REVOKE ALL ON mcp_pending_actions FROM hisar_ro")     # argümanlar müşteri verisi (ANAYASA §7.7)
     op.execute("ALTER TABLE mcp_pending_actions ENABLE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE mcp_pending_actions FORCE ROW LEVEL SECURITY")
     op.execute(f"""CREATE POLICY mcp_pending_actions_tenant ON mcp_pending_actions

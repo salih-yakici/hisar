@@ -1,4 +1,4 @@
-"""SandboxDomains: kurumun sandbox ağ izin listesi (göç 0046, RLS, kural 1)."""
+"""SandboxDomains: kurumun sandbox ağ izin listesi (göç 0046, RLS, ANAYASA §7.1)."""
 from uuid import UUID
 
 from sqlalchemy import text

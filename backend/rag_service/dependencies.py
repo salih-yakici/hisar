@@ -1,4 +1,4 @@
-"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from fastapi import Depends, Request
 
 from hisar_core.models import catalog

@@ -11,7 +11,7 @@ MAX_MESSAGES = 20
 MAX_CONTENT = 4000
 MAX_SYSTEM = 8000
 PORTAL_ASSISTANT = "assistant:dokuman-asistani"
-PLAYGROUND_MODELS = ("strong", "medium")      # takma adlar (kural 3); embedding sohbet modeli değil
+PLAYGROUND_MODELS = ("strong", "medium")      # takma adlar (ANAYASA §7.5); embedding sohbet modeli değil
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Sohbet geri bildirimi (göç 0026, ADR-036): RLS + açık tenant_id (kural 1). Kullanıcının kendi geri bildirimi
+"""Sohbet geri bildirimi (göç 0026, ADR-036): RLS + açık tenant_id (ANAYASA §7.1). Kullanıcının kendi geri bildirimi
 `user_id` ile süzülür; yönetici tarafı yalnızca sayılar ve paylaşılmış (maskeli) adaylar."""
 from __future__ import annotations
 

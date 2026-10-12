@@ -1,4 +1,4 @@
-"""sandbox-service portları (docs/14): Docker erişimi yalnızca bu arayüzden (vekil üzerinden)."""
+"""sandbox-service portları (ANAYASA §4): Docker erişimi yalnızca bu arayüzden (vekil üzerinden)."""
 from __future__ import annotations
 
 from typing import Protocol

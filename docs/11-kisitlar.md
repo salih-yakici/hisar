@@ -13,7 +13,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | Katman | Yer | Değişiklik yolu |
 |---|---|---|
 | Kısıt kataloğu (anahtar, kapsam, birim) | `backend/hisar_core/limits/catalog.py` | Kod + PR (yeni kısıt türü) |
-| Platform varsayılanı | `infra/limits.toml` | PR — TL onayı + metrik kanıtı (13-roller); git geçmişi değişiklik kaydıdır |
+| Platform varsayılanı | `infra/limits.toml` | PR — TL onayı + metrik kanıtı (ANAYASA §10); git geçmişi değişiklik kaydıdır |
 | Kiracıya özel değer | `limits` tablosu (RLS) | `make limit-set` — 2× kuralı, gerekçe zorunlu, `audit_log`; `make limit-reset` — satırı siler, varsayılana döner (2× kuralı yok: varsayılan PR ile onaylı) |
 
 - Etkin değer = kiracı değeri ?? platform varsayılanı. Okuma `LimitsService.get(tenant_id, key)`.

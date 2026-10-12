@@ -1,4 +1,4 @@
-"""Frontend'in API tipleri güncel mi? (docs/12 rol devri: backend → frontend OpenAPI)
+"""Frontend'in API tipleri güncel mi? (ANAYASA §4.1 kural 4)
 
 portal-api sözleşmesi değişip `npm run gen:api` çalıştırılmadıysa kırılır; frontend eski
 tiplerle sessizce derlenmesin.

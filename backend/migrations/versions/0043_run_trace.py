@@ -4,11 +4,11 @@ Revision ID: 0043
 Revises: 0042
 
 assistant_runs'a:
-- model_role (strong / medium…; ad değil, kural 3), turns (model çağrısı sayısı), retries (boş / geçersiz cevapta
+- model_role (strong / medium…; ad değil, ANAYASA §7.5), turns (model çağrısı sayısı), retries (boş / geçersiz cevapta
   yeniden deneme), fallback_used (yedek model denendi mi), finish (answered / not_found / empty / turn_limit /
   approval / error),
 - timeline jsonb: [{k: model|tool|retry|fallback, ms, tokens?, tool?, ok?, error?, count?, reason?}] — araç adı,
-  süre, sonuç ve kayıt sayısı; soru, cevap, araç girdisi / çıktısı YOK (kural 4, ADR-031),
+  süre, sonuç ve kayıt sayısı; soru, cevap, araç girdisi / çıktısı YOK (ANAYASA §7.7, ADR-031),
 - api_run_id: çalıştırma API'sinden geldiyse çalıştırma kimliği (/v1/runs, ADR-046).
 Satırlar yine değiştirilmez; saklama ADR-031 süpürücüsüyle.
 """

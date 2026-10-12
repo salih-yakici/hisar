@@ -1,4 +1,4 @@
-"""ADR-016 + kural 4: istek logu kimlik ve kiracı taşır; anahtar, prompt, yanıt ASLA."""
+"""ADR-016 + ANAYASA §7.7: istek logu kimlik ve kiracı taşır; anahtar, prompt, yanıt ASLA."""
 import json
 import logging
 

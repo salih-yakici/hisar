@@ -1,4 +1,4 @@
-"""İndeksleme işi sözleşmesi: portal-api kuyruğa atar, ingest-worker çalıştırır (docs/14:
+"""İndeksleme işi sözleşmesi: portal-api kuyruğa atar, ingest-worker çalıştırır (ANAYASA §4:
 deterministik iş kimliği — aynı sürüm iki kez kuyruğa girmez)."""
 from uuid import UUID
 

@@ -1,4 +1,4 @@
-"""Asistan koşu özetleri (göç 0020, ADR-031): yalnızca okuma; RLS + açık tenant_id (kural 1).
+"""Asistan koşu özetleri (göç 0020, ADR-031): yalnızca okuma; RLS + açık tenant_id (ANAYASA §7.1).
 Değerlendirme ve önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 

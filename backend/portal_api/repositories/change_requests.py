@@ -1,4 +1,4 @@
-"""Değişiklik istekleri (göç 0045, ADR-052): RLS + açık tenant_id (kural 1)."""
+"""Değişiklik istekleri (göç 0045, ADR-052): RLS + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json

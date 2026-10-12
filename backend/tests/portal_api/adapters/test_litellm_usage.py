@@ -1,4 +1,4 @@
-"""LiteLLMUsage: takım süzgeci, sayfalama, iç model adının sızmaması (ADR-018, kural 3)."""
+"""LiteLLMUsage: takım süzgeci, sayfalama, iç model adının sızmaması (ADR-018, ANAYASA §7.5)."""
 from datetime import date
 
 import httpx

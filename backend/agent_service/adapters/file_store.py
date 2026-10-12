@@ -1,4 +1,4 @@
-"""FileStore: nesne deposu (agent-files kullanıcısı) + generated_files tablosu (RLS, kural 1). Göç 0038."""
+"""FileStore: nesne deposu (agent-files kullanıcısı) + generated_files tablosu (RLS, ANAYASA §7.1). Göç 0038."""
 from __future__ import annotations
 
 import asyncio

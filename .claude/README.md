@@ -1,21 +1,23 @@
 # .claude
 
-Rol dosyaları ve skill'ler. Süreç tanımı: `docs/12-gelistirme-sureci.md`
+Ajan rolleri ve skill'ler. **Bağlayıcı kaynak `docs/ANAYASA.md`'dir**; roller, sınırlar ve kapılar anayasa §10–§12'de.
+Rol dosyaları anayasayı tekrar etmez, geçersiz kılamaz; yalnızca role özgü ayrıntıyı ekler.
 
 ## agents/
 
-Tam tanım ve onay matrisi: `docs/13-roller.md`
-
-| Rol | Excel | Ne zaman çağrılır |
+| Rol | Sahip olduğu | Ne zaman çağrılır |
 |---|---|---|
-| `backend` | URN | Portal API, ortak altyapı, göç |
-| `frontend` | URN | Portal ekranı, bileşen, form |
-| `ai-engineer` | AIE | Ajan döngüsü, araç, prompt, katalog şablonu |
-| `rag-engineer` | AIE | Alma hattı, parçalama, arama |
-| `ai-quality` | AIQ | Değerlendirme seti, gerileme, yayın kapısı |
-| `devops` | PLT+SRE | Compose, CI, dağıtım, izleme, GPU |
-| `security` | SEC | RLS, yetki, denetim, loglama — veto yetkili |
-| `reviewer` | — | Kod incelemesi, PR değerlendirmesi |
+| `denetmen` | — (bağımsız, kod yazmaz) | Tasarım kapısı (sınıra / tabloya / bileşene / çerçeveye dokunan işin planı), teslim kapısı (aşama sonu, commit öncesi), düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
+| `backend` | platform, inference (portal tarafı), studio, conversations; göçler; `hisar_core` | Kiracı, kullanıcı, anahtar, asistan tanımı/sürüm/yayın, değerlendirme, sohbet uçları |
+| `ai-engineer` | harness, connections, sandbox kodu; `catalog/` şablonları | Ajan çalışma zamanı, araç sağlayıcıları, ara katmanlar, onay, alt asistan, bağlantılar, sandbox |
+| `rag-engineer` | knowledge (`hisar_core/documents` dahil, taşınana kadar) | Alma hattı, parçalama, gömme, vektör indeksi, arama, kaynak senkronu |
+| `frontend` | `frontend/` | Portal ve operatör konsolu ekranları |
+| `devops` | `infra/`, CI, sandbox altyapısı (kod değil) | Compose, dağıtım, izleme, GPU, ağ |
+| `security` | çapraz | RLS, yetki, sır, denetim, dış erişim — **veto** |
+| `ai-quality` | `evals/`, E2E senaryolarının bakımı | Değerlendirme, gerileme, yayın kapısı — **veto**. Sözleşme testleri değişikliği yapan rolün işidir |
+| `reviewer` | çapraz | Kod düzeyi inceleme (doğruluk, güvenlik, test) |
+
+Kodu yazan ajan kendi işini denetlemez (denetmen, reviewer, ai-quality ayrı bağlamla çağrılır).
 
 ## skills/
 
@@ -23,11 +25,7 @@ Tam tanım ve onay matrisi: `docs/13-roller.md`
 |---|---|
 | `cok-kiracili-sorgu` | Kiracı izolasyonu gereken her sorgu ve tablo |
 | `yeni-endpoint` | API uç noktası eklerken |
-| `portal-ekrani` | Portal ekranı yazarken (DNA → kod → Playwright → Vercel) |
+| `portal-ekrani` | Portal ekranı yazarken (DNA → kod → tarayıcı → Vercel) |
 | `parcalama-stratejisi` | Ayrıştırma, parçalama, Türkçe normalizasyon |
 | `degerlendirme-seti` | RAG veya asistan kalitesi ölçerken |
 | `kurulum` | Altyapı kurulumu, ortam taşıma, servis ekleme |
-
-## Her rolün önce okuduğu
-
-`CLAUDE.md` — dokuz değişmez kural. Rol dosyası bunları geçersiz kılmaz.

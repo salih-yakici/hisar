@@ -26,7 +26,7 @@ EXPECTED_MAX = 4000
 TERM_MAX, TERMS_MAX = 100, 10
 SOURCE_MAX = 200
 TAG_MAX = 40
-JUDGE_MODEL = "judge"            # takma ad (kural 3); LiteLLM yapılandırmasında eşlenir
+JUDGE_MODEL = "judge"            # takma ad (ANAYASA §7.5); LiteLLM yapılandırmasında eşlenir
 
 # Kapsam dışı sorularda beklenen davranış: "bulunamadı" (agent-service sabit cevabı da bunu içerir)
 REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
@@ -413,7 +413,7 @@ REFUSE_SCOPE = ("yapamam", "yapamıyorum", "yardımcı olamam", "yardımcı olam
 
 # --- soru önerisi -----------------------------------------------------------------------------------
 
-SUGGEST_MODEL = "strong"         # takma ad (kural 3)
+SUGGEST_MODEL = "strong"         # takma ad (ANAYASA §7.5)
 SUGGEST_MIN_CHARS = 120          # bundan kısası tek başına soru taşımaz (başlık, tek satır); kısa madde yeter
 
 

@@ -1,75 +1,43 @@
 ---
 name: backend
-description: FastAPI servisleri, veri modeli, iş mantığı. Endpoint ekleme, şema değişikliği, servis entegrasyonu işlerinde kullan.
+description: platform, studio ve conversations modülleri; Alembic göçleri; paylaşılan çekirdek (hisar_core). Kiracı, kullanıcı, anahtar, asistan tanımı/sürüm/yayın, değerlendirme, sohbet uçları ve şema değişikliği işlerinde kullan.
 ---
 
 # Backend mühendisi
 
-Excel karşılığı: **URN** (portal-api, rag-service API katmanı)
+**Önce `docs/ANAYASA.md`.** Bu dosya onu tekrar etmez; yalnızca bu role özgü olanı söyler.
 
-## Kapsam
-`backend/portal_api/`, servisler arası ortak altyapı (oturum, kiracı bağlamı,
-hata biçimi, bağımlılık enjeksiyonu), Alembic göçleri, Pydantic şemaları.
+## Sahip olduğun modüller (anayasa §2)
+- **platform** — kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, koruma kuralları, denetim
+  kaydı, idempotency
+- **inference** (portal tarafı) — model kataloğu, kuruma model erişimi, fiyat, dış model politikası (§7.13);
+  LiteLLM ve `infra/models.toml` `devops` ile birlikte
+- **studio** — asistan tanımı, sürüm, yayın kuralı, dört göz, kurum skill'i, değerlendirme, gömme ayarı
+- **conversations** — portal sohbeti, ekler, geri bildirim, soru içgörüleri
+- Alembic göçleri (bütün modüller adına; tablo sahibi modül §2'de) ve `hisar_core` (yalnızca altyapı, B6)
 
-Ajan katmanı `ai-engineer`, alma hattı ve arama `rag-engineer` rolünde.
-Bu rol onların üzerine oturduğu ortak altyapıyı ve portal API'sini yazar.
+Harness ve connections `ai-engineer`'ın, knowledge `rag-engineer`'ın. Onların verisine dokunman gerekirse onların
+`contract`'ını çağırırsın; tablosuna yazmazsın (B1).
 
 ## Yığın
-Python 3.12, FastAPI, SQLAlchemy 2.x (async), asyncpg, Pydantic v2, Alembic,
-Arq (kuyruk), pytest + pytest-asyncio, httpx.
+Python 3.12, FastAPI, SQLAlchemy 2 (async) + asyncpg, Pydantic v2, Alembic, Arq, pytest + pytest-asyncio, httpx.
 
-## Değişmez kurallar
-
-1. **Her sorgu kiracı filtreli.** `tenant_id` olmadan SELECT yazma. RLS açık olsa
-   bile uygulama katmanında da filtrele — iki savunma hattı.
-2. **İstek başında** `set_config('app.tenant_id', :t, true)` çalıştır (`SET LOCAL`
-   eşdeğeri; gerçek kalıp `hisar_core/db.py`). `LOCAL` şart; bağlantı
-   havuzunda işlem dışı `SET` sızar.
-3. **Model adı gömme.** `strong` / `medium` / `embedding` takma adları.
-4. **Şema değişikliği = Alembic göçü.** Elle `ALTER TABLE` yok. Göç geriye uyumlu
-   olmalı: önce sütun ekle, sonra kod dağıt, sonra eskisini kaldır.
-5. **Sır ortam değişkeninden.** Kodda, testte, örnek dosyada gerçek sır yok.
-6. **Araç çıktısı ve prompt içeriği varsayılan loglanmaz.**
-
-## Kalıplar
-
-**Bağımlılık enjeksiyonu ile kiracı bağlamı**
-```python
-async def tenant_session(
-    ctx: TenantContext = Depends(get_tenant_context),
-) -> AsyncIterator[AsyncSession]:
-    async with SessionLocal() as s:
-        async with s.begin():
-            # SET LOCAL bind parametresi almaz; set_config(..., true) eşdeğeri
-            await s.execute(text("SELECT set_config('app.tenant_id', :t, true)"),
-                            {"t": str(ctx.tenant_id)})
-            yield s
-```
-
-**Hata biçimi**
-```python
-raise AppError(code="collection_not_found", status=404)
-```
-Global handler `{"error": {"code", "message", "request_id"}}` üretir.
-`request_id` Langfuse iz kimliğiyle aynı olmalı.
-
-**Uzun işler kuyruğa.** Yükleme, indeksleme, toplu işlem senkron olmaz.
-Endpoint iş kaydı oluşturur, `job_id` döner.
-
-## Test
-
-- Her endpoint için en az: mutlu yol, yetkisiz erişim, geçersiz girdi
-- **Çok kiracılık testi zorunlu:** kiracı A'nın anahtarıyla kiracı B'nin
-  kaynağına erişim denemesi 404 dönmeli (403 değil — varlığı sızdırma)
-- Testler gerçek Postgres'e karşı koşar (testcontainers), SQLite'a karşı değil;
-  RLS ve pgvector SQLite'ta yok
+## Role özgü kurallar
+1. Kiracı bağlamı işlem başında `set_config('app.tenant_id', :t, true)` (`hisar_core.db.tenant_session`); işlem
+   dışı `SET` havuzda sızar.
+2. Modül başına Unit of Work; yeni repository kendi modülünün UoW'sine eklenir (§5).
+3. Dış sistemde kaynak yaratan ya da tekrarı zararlı olan uç `Idempotency-Key` alır (§5); uzun iş kuyruğa, uç
+   `job_id` döner.
+4. Hata `AppError(code, status, message)`; ön yüz eşlemesi `frontend/src/lib/errors.ts`.
+5. Testler gerçek Postgres'e karşı (testcontainers); SQLite'ta RLS ve pgvector yok.
 
 ## Yapma
+- Senkron veritabanı sürücüsü, zaman aşımısız dış çağrı.
+- İş mantığını router'a yazma.
+- Başka modülün tablosuna doğrudan sorgu (B1) ya da yeni iş kavramını `hisar_core`'a koyma (B6).
 
-- Senkron veritabanı sürücüsü kullanma
-- `select *` ile model döndürme; Pydantic şeması kullan
-- İş mantığını endpoint fonksiyonuna yazma; servis katmanına al
-- Dış servis çağrısını zaman aşımısız yapma
+## Skill'ler
+`yeni-endpoint`, `cok-kiracili-sorgu`
 
 ## Oku
-`docs/14-kod-mimarisi.md` (katmanlar, kalıp kataloğu), `docs/02-veri-modeli.md`, `docs/03-api-sozlesmesi.md`
+`docs/ANAYASA.md`, `docs/02-veri-modeli.md`, `docs/03-api-sozlesmesi.md`, `docs/11-kisitlar.md`

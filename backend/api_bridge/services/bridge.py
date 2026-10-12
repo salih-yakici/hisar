@@ -1,7 +1,7 @@
 """Köprü (ADR-051): kurumun REST işlemlerini MCP araçları olarak listeler ve çağırır.
 
-İçerik loglanmaz (kural 4): yalnızca işlem adı, durum kodu, süre. Bağlantı ya da işlem yoksa (silindi, kiracı
-uyuşmadı) araç yok sayılır — RLS + açık tenant_id ile başka kurumun bağlantısı hiçbir zaman okunmaz (kural 1).
+İçerik loglanmaz (ANAYASA §7.7): yalnızca işlem adı, durum kodu, süre. Bağlantı ya da işlem yoksa (silindi, kiracı
+uyuşmadı) araç yok sayılır — RLS + açık tenant_id ile başka kurumun bağlantısı hiçbir zaman okunmaz (ANAYASA §7.1).
 """
 from __future__ import annotations
 

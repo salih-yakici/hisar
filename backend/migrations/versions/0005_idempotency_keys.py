@@ -1,4 +1,4 @@
-"""Idempotency kayıtları (docs/14 kalıp kataloğu, docs/02)
+"""Idempotency kayıtları (ANAYASA §5, docs/02)
 
 Revision ID: 0005
 Revises: 0004

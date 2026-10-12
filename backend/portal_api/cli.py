@@ -9,7 +9,7 @@
   uv run python -m portal_api.cli mcp-approve <bağlantı-id>
   uv run python -m portal_api.cli mcp-reject  <bağlantı-id> --reason "<gerekçe>"
 
-Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (docs/14).
+Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (ANAYASA §4).
 """
 import argparse
 import asyncio

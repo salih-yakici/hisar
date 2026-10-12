@@ -1,4 +1,4 @@
-"""Sohbet ekleri (göç 0030, ADR-038): RLS + açık tenant_id (kural 1) + her sorguda `user_id` (yalnızca sahibi)."""
+"""Sohbet ekleri (göç 0030, ADR-038): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (yalnızca sahibi)."""
 from __future__ import annotations
 
 from uuid import UUID

@@ -123,7 +123,7 @@ export function resetSignupBudget() {
   )
 }
 
-/** docs/12 bitti tanımı: ekranlar iki boyutta görülür. test-results/ekranlar/<proje>/<ad>.png */
+/** ANAYASA §13 bitti tanımı: ekranlar iki boyutta görülür. test-results/ekranlar/<proje>/<ad>.png */
 export async function snap(page: Page, info: TestInfo, name: string) {
   const path = `test-results/ekranlar/${info.project.name}/${name}.png`
   mkdirSync(dirname(path), { recursive: true })

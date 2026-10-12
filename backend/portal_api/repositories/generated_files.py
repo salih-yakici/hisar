@@ -1,4 +1,4 @@
-"""Üretilen dosyalar (göç 0038, ADR-042): RLS + açık tenant_id (kural 1)."""
+"""Üretilen dosyalar (göç 0038, ADR-042): RLS + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 from uuid import UUID

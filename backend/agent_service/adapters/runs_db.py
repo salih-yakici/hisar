@@ -1,4 +1,4 @@
-"""RunStore'un Postgres uygulaması (göç 0039): tenant_session (RLS) + açık tenant_id (kural 1)."""
+"""RunStore'un Postgres uygulaması (göç 0039): tenant_session (RLS) + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json

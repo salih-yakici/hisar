@@ -91,7 +91,7 @@ class LiteLLMGateway:
         return _chunks(stream)
 
     async def embed(self, caller: CallerKey, model: str, text: str) -> list[float]:
-        """Araç seçimi (ADR-048): sorgu gömmesi müşterinin anahtarıyla (harcama kiracıya, kural 7)."""
+        """Araç seçimi (ADR-048): sorgu gömmesi müşterinin anahtarıyla (harcama kiracıya, ANAYASA §7.6)."""
         request = self._client.build_request("POST", "/v1/embeddings", json={"model": model, "input": [text[:2000]]},
                                              headers=_auth(caller.key))
         r = await _send(self._client, request)

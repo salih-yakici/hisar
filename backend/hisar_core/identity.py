@@ -1,7 +1,7 @@
 """Ortak kimlik: her giriş kapısının (oturum, API anahtarı, servis) ürettiği değer.
 
 Alt katmanlar kimliğin nereden geldiğini bilmez, yalnızca Principal görür
-(docs/14 kalıp kataloğu). Kimlik bilgisi (anahtar, token) buraya girmez.
+(ANAYASA §5). Kimlik bilgisi (anahtar, token) buraya girmez.
 """
 from dataclasses import dataclass
 from enum import StrEnum

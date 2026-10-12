@@ -1,4 +1,4 @@
-"""rag-service'in dış bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
+"""rag-service'in dış bağımlılıkları (ANAYASA §4). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
 from typing import Protocol

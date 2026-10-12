@@ -1,4 +1,4 @@
-"""ApiStore'un Postgres uygulaması (göç 0044): tenant_session (RLS) + açık tenant_id (kural 1). Sır yalnızca
+"""ApiStore'un Postgres uygulaması (göç 0044): tenant_session (RLS) + açık tenant_id (ANAYASA §7.1). Sır yalnızca
 bellekte çözülür (AES-GCM, bağlam bağlantı kimliği: bir bağlantının şifreli sırrı başkasına taşınamaz)."""
 from __future__ import annotations
 

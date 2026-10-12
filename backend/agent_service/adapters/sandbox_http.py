@@ -1,4 +1,4 @@
-"""Sandbox portunun HTTP uygulaması: sandbox-service (iç ağ, servis belirteci). İçerik loglanmaz (kural 4)."""
+"""Sandbox portunun HTTP uygulaması: sandbox-service (iç ağ, servis belirteci). İçerik loglanmaz (ANAYASA §7.7)."""
 from __future__ import annotations
 
 import base64

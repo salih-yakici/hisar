@@ -2,7 +2,7 @@
 
 MCP Streamable HTTP taşımasının asgari hali (JSON-RPC 2.0, application/json yanıt), yalnızca stdlib.
 Bir okuma aracı (readOnlyHint) ve bir yazma aracı var: yazma araçlarının varsayılan kapalı ve onaysız
-çalışmadığını göstermek için (CLAUDE.md kural 5).
+çalışmadığını göstermek için (ANAYASA §7.8).
 
 REST demo (ADR-051, yalnızca geliştirme): /rest/openapi.json (kimliksiz), GET /rest/izin/{no}, POST /rest/talepler,
 DELETE /rest/talepler/{id} — `X-API-Key: demo-anahtar`. API bağlantısı köprüsünün (api-bridge) canlı denemesi için.
@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, *args):                        # araç girdisi loglanmaz (kural 4)
+    def log_message(self, *args):                        # araç girdisi loglanmaz (ANAYASA §7.7)
         pass
 
 

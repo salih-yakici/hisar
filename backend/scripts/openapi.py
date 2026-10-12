@@ -3,7 +3,7 @@
   python -m scripts.openapi        portal-api (müşteri portalı)
   python -m scripts.openapi ops    ops-api (operatör konsolu, ADR-029)
 
-docs/12 rol devri: backend → frontend teslimi OpenAPI şemasıdır; TS tipleri bundan üretilir.
+ANAYASA §4.1 kural 4: backend → frontend teslimi OpenAPI şemasıdır; TS tipleri bundan üretilir.
 """
 import json
 import os

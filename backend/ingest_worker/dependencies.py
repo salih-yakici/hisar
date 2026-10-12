@@ -1,4 +1,4 @@
-"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -1,4 +1,4 @@
-"""Soru konuları (göç 0024, ADR-033): RLS + açık tenant_id (kural 1). Soru metni yalnızca maskeli saklanır."""
+"""Soru konuları (göç 0024, ADR-033): RLS + açık tenant_id (ANAYASA §7.1). Soru metni yalnızca maskeli saklanır."""
 from __future__ import annotations
 
 from datetime import datetime

@@ -1,6 +1,6 @@
 """Yerleşik salt okunur araçlar (docs/07): şema + yürütme + kaynak numaralama.
 
-Araç çıktısı modele gider, loga gitmez (kural 4). Kaynak numaraları bir çalıştırma boyunca
+Araç çıktısı modele gider, loga gitmez (ANAYASA §7.7). Kaynak numaraları bir çalıştırma boyunca
 süreklidir: modelin [n] atıfları cevaptaki metadata.sources ile eşleşir.
 """
 from __future__ import annotations

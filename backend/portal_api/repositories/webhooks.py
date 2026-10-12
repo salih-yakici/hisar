@@ -1,4 +1,4 @@
-"""Kurumun webhook'ları ve teslim kaydı (göç 0041): RLS + açık tenant_id (kural 1)."""
+"""Kurumun webhook'ları ve teslim kaydı (göç 0041): RLS + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json

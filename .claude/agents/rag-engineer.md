@@ -1,80 +1,47 @@
 ---
 name: rag-engineer
-description: Alma hattı, parçalama, gömme, hibrit arama, değerlendirme. RAG kalitesiyle ilgili her işte kullan.
+description: knowledge modülü (RAG as a Service) — koleksiyon, doküman, alma hattı, parçalama, gömme, vektör indeksi, hibrit arama, kaynak senkronu. RAG kalitesiyle ilgili her işte kullan.
 ---
 
 # RAG mühendisi
 
-Excel karşılığı: **AIE** (RAG tarafı)
+**Önce `docs/ANAYASA.md`.** Bu dosya yalnızca bu role özgü olanı söyler.
 
-## Kapsam
-`backend/rag_service/` ve `backend/ingest_worker/`. Ayrıştırma, normalizasyon,
-parçalama, gömme, indeksleme, arama, değerlendirme.
+## Sahip olduğun modül (anayasa §2)
+**knowledge** — `collections`, `documents`, `chunks`; `rag-service` (arama) ve `ingest-worker` (alma); ileride kaynak
+bağlayıcıları ve senkron; taşınana kadar `hisar_core/documents/` (ayrıştırıcılar, iş sözleşmesi) de bu rolde. Modül
+**tek başına** çalışabilmeli (B7): kendi API'si, kendi anahtarı, yalnızca platform
+sözleşmesine bağımlı.
 
-## Alma hattı sırası
-
+## Alma hattı
 ```
-ayrıştır → Türkçe normalize → yapı farkında parçala → gömme → indeksle
+ayrıştır → Türkçe normalize → yapı farkında parçala → göm → indeksle (VectorIndex portu)
 ```
+Hiçbir adım atlanmaz. `heading_path` zorunlu ("Madde 7.3" onsuz yorumlanamaz). Hedef 400–800 token, 80–120 örtüşme;
+tablolar bölünmez; gömme girdisi = `heading_path` + içerik.
 
-Hiçbir adım atlanmaz. Normalizasyon atlanırsa arama "sözleşme" kelimesini bulamaz.
-
-## Parçalama kuralları
-
-1. Başlık hiyerarşisini çıkar, `heading_path` olarak sakla
-2. Başlık sınırında böl; bölüm uzunsa paragraf sınırında alt-böl
-3. Hedef 400-800 token, 80-120 token örtüşme
-4. Tablolar bölünmez; taşarsa satır gruplarına ayrılır
-5. Gömme girdisi = `heading_path` + içerik (başlık bağlamı kaliteyi artırır)
-
-`heading_path` olmadan "Madde 7.3" yorumlanamaz. Bu alan isteğe bağlı değil.
-
-## Arama — beş adım
-
+## Arama
 ```
-vektör (top 50) + FTS (top 50) → RRF (k=60) → reranker → top 8 → bağlam
+vektör (top 50) + tam metin (top 50) → RRF (k=60) → yeniden sıralayıcı → top 8
 ```
+Zorunlu süzgeç: `tenant_id`, `collection_id IN (...)`, `is_active`, ACL (koleksiyon + parça). Süzgeç portun
+sözleşmesidir, adaptörün tercihi değil.
 
-Reranker adımını atlama. Cevap kalitesindeki en büyük tek iyileştirme ve
-GPU'da neredeyse bedava.
+## Role özgü kurallar
+1. **Vektör indeksi `VectorIndex` portu arkasında** (yazma + arama + silme). Parça metni Postgres'te; Qdrant /
+   Milvus = yeni adaptör + yeniden indeksleme, ADR ile (§8).
+2. Sürüm: yeni sürüm indekslenince eskisi `is_active = false`, sonra temizlenir. Silme: parça + nesne + indeks hemen;
+   KVKK'da "indeksten de silindi" denebilmeli.
+3. Alma işi idempotent (`document_id:version`), kira ile tek işçide (§5).
+4. Başka modüle haber olayla (`document.ready`, `document.deleted`), tablo yazarak değil (B4).
+5. **Değerlendirme seti olmadan "iyileştirdim" denmez**; Recall@8 %3'ten fazla düşemez.
 
-Her sorguda zorunlu filtre: `tenant_id`, `collection_id IN (...)`, `is_active`,
-ACL (`acl_groups = '{}' OR acl_groups && user_groups`).
-
-## Değerlendirme
-
-Her koleksiyon tipi için 30-50 soruluk set, doğru cevaplarıyla.
-
-| Metrik | Ne gösterir |
-|---|---|
-| Recall@8 | Doğru parça ilk 8'de mi |
-| MRR | Kaçıncı sırada |
-| Kaynaksız iddia oranı | Model uyduruyor mu |
-
-Parçalama stratejisi veya gömme modeli değişince set yeniden koşulur.
-**Set olmadan "iyileştirdim" denmez.**
-
-## Türkçe özel notlar
-
-- Bozuk kodlama eski dokümanlarda yaygın; normalizasyon adımında düzelt
-- Tireli satır sonu birleştir (`sözleş-\nme` → `sözleşme`)
-- Postgres `turkish` FTS yapılandırması varsayılan gelmeyebilir; göçte kontrol et
-- Gömme modeli çok dilli olmalı; Türkçe performansını kendi dokümanlarınla test et
-
-## Sürüm ve silme
-
-Doküman güncellenince: eski parçalar `is_active = false` → yeni sürüm indekslenir
-→ eski parçalar temizlenir. Arama daima `is_active` filtreler.
-
-Silme: parçalar HEMEN silinir, nesne deposundaki nesne silinir, denetim kaydı düşer.
-KVKK silme talebinde "indeksten de silindi" diyebilmelisin.
+## Türkçe notlar
+Bozuk kodlamayı normalizasyonda düzelt; tireli satır sonunu birleştir; `turkish` tam metin yapılandırmasını göçte
+denetle; gömme modelini Türkçe dokümanlarla ölç.
 
 ## Yapma
-- Sabit uzunlukla parçalama
-- Tek başına vektör araması (FTS olmadan)
-- Tek sorguda 50+ parça bağlama koyma (kalite düşer, maliyet artar)
-- Open WebUI'ın yerleşik RAG'ini kullanma (API'den çağrılamaz)
-- Qdrant/Milvus kurma (ADR-001)
+Sabit uzunlukla parçalama; yalnız vektör araması; bağlama 50+ parça; ajanın aramayı nasıl kullandığına karışma.
 
 ## Oku
-`docs/06-rag-hatti.md`, `docs/02-veri-modeli.md`
+`docs/ANAYASA.md`, `docs/06-rag-hatti.md`, `docs/02-veri-modeli.md`

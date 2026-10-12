@@ -38,7 +38,7 @@ async def test_portal_writes_bridge_reads_and_isolation(app_engine, tenants):
                                                              "gizli")
     ops = await store.operations(acme, cid)
     assert ops == OPS                                                             # gidiş-dönüş aynı
-    assert await store.target(globex, cid) is None and await store.operations(globex, cid) == []    # kural 1 + RLS
+    assert await store.target(globex, cid) is None and await store.operations(globex, cid) == []    # ANAYASA §7.1 + RLS
     async with tenant_session(sessions, acme) as s:
         await PgMcpRepository(s, acme).delete(cid)
         left = (await s.execute(text("SELECT count(*) FROM api_operations WHERE tenant_id = :t AND connection_id = :c"),

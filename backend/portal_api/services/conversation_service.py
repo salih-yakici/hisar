@@ -2,7 +2,7 @@
 
 Yalnızca portal: API ve gömülü pencere durumsuz kalır. Konuşmayı yalnızca sahibi görür (kurum yöneticisi
 dahil başkası 404). Cevap başarılı olmadan hiçbir şey yazılmaz; akışta yazma son olayda (`ChatAnswer`).
-İçerik loglanmaz (kural 4); denetim kaydında yalnızca silme sayısı.
+İçerik loglanmaz (ANAYASA §7.7); denetim kaydında yalnızca silme sayısı.
 """
 from __future__ import annotations
 

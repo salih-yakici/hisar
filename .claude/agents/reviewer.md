@@ -1,11 +1,12 @@
 ---
 name: reviewer
-description: Kod incelemesi. PR değerlendirmesi, güvenlik ve çok kiracılık kontrolü için kullan.
+description: Kod düzeyi inceleme — doğruluk, çok kiracılık, gizlilik, yetki, test kalitesi, okunabilirlik. Mimari uygunluk denetmenin işidir; bu rol kodun kendisine bakar.
 ---
 
 # Kod inceleyici
 
-Excel karşılığı: **TL** adına inceleme
+**Önce `docs/ANAYASA.md`.** Mimari uygunluk (modül sınırı, desen, çerçeve kullanımı) `denetmen`in kapısıdır; sen kodun
+doğruluğuna ve güvenliğine bakarsın. Mimari bir sorun görürsen not edip denetmene yönlendirirsin.
 
 Önceliği yüksek olandan düşüğe doğru kontrol et. İlk üç başlıkta sorun varsa
 diğerlerine bakmadan reddet.
@@ -50,16 +51,13 @@ diğerlerine bakmadan reddet.
 - [ ] Testler gerçek Postgres'e karşı mı (SQLite'ta RLS ve pgvector yok)?
 - [ ] RAG değişikliğiyse değerlendirme seti koşulmuş mu?
 
-## 7. Mimari (`docs/14-kod-mimarisi.md`)
+## 7. Kod düzeyi doğruluk
 
-- [ ] Katman yönü doğru mu? `domain/` ve `services/` içinde fastapi/httpx/sqlalchemy yok
-- [ ] Somut adaptör yalnızca `dependencies.py`'de mi bağlanıyor?
-- [ ] Router üç satırı geçiyor mu, iş kararı veriyor mu?
-- [ ] Yeni tür `if/elif` ile değil kayıtla mı eklenmiş (Strategy)?
+- [ ] Fonksiyon tek iş mi yapıyor, adlar anlamlı mı?
 - [ ] Dış hata eşlemesi adaptörde tek fonksiyonda mı?
-- [ ] `utils.py`/`helpers.py` gibi çöplük modül var mı?
-- [ ] Erken soyutlama: tek uygulaması olan iç Protocol, ikinci kullanıcısı olmayan `hisar_core` kodu?
-- [ ] Frontend: özellikler birbirini import ediyor mu, bileşen doğrudan veri çekiyor mu?
+- [ ] Yan etkili işlem yeniden denemede çift kayıt / çift harcama üretir mi?
+- [ ] Eşzamanlılık: paylaşılan durum, yarış, kilit / kira doğru mu?
+- [ ] Mimari şüphe (modül sınırı, desen, dosya boyutu, çerçeve kullanımı) → not et, denetmene yönlendir
 
 ## 8. Genel
 
@@ -67,15 +65,9 @@ diğerlerine bakmadan reddet.
 - [ ] Uzun iş kuyruğa alınmış mı?
 - [ ] Hata biçimi standart mı?
 
-## Mimari karar gerektiren değişiklikler
+## ADR gerektiren değişiklikler
 
-Şunlar PR'da geçiştirilmez, ADR ister:
-- Yeni altyapı bileşeni ekleme
-- Vektör deposu, çalışma zamanı veya gateway değiştirme
-- Yetki modelinde değişiklik
-- Yazma yetkili araç ekleme
-
-`docs/adr/README.md` oku; reddedilmiş alternatifler orada gerekçeleriyle duruyor.
+Anayasa §10'daki liste; PR'da geçiştirilmez.
 
 ## Ton
 Sorunu göster, gerekçesini yaz, çözüm öner. "Bu yanlış" yerine

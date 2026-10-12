@@ -72,7 +72,7 @@ async def test_member_reads_only_visible_and_cannot_write(client, idp, world):
 
 
 async def test_cross_tenant_collection_and_document_are_404(client, idp, world):
-    """docs/12 bitti tanımı: iki kiracıyla sızıntı testi."""
+    """ANAYASA §13 bitti tanımı: iki kiracıyla sızıntı testi."""
     await _admin(client, idp, world, "acme")
     col = await _collection(client)
     doc = (await client.post(f"/collections/{col['id']}/documents", files={"file": ("a.pdf", PDF)},

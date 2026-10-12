@@ -1,4 +1,4 @@
-"""Bağlama: port → adaptör (docs/14)."""
+"""Bağlama: port → adaptör (ANAYASA §4)."""
 from fastapi import Request
 
 from api_bridge.services.bridge import BridgeService

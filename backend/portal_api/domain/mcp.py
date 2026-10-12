@@ -2,7 +2,7 @@
 
 Kurum karttan ya da kendi adresiyle bağlantı başvurusu yapar; sunucu LiteLLM'de **etkisiz** kurulur
 (hiçbir takıma açık değil), operatör onaylar, kurum yalnızca sunucunun `readOnlyHint: true` dediği
-araçları açabilir. Yazma araçları ayrı listede, yalnızca kullanıcı onayıyla çalışır (kural 5, ADR-040); yıkıcı
+araçları açabilir. Yazma araçları ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-040); yıkıcı
 araçlar (destructiveHint) açılamaz. Kimlik bilgisi yalnızca LiteLLM'de.
 """
 from __future__ import annotations
@@ -144,7 +144,7 @@ def server_name(tenant_id: UUID, slug: str) -> str:
 
 def check_tools(selected: list[str], available: list[McpTool],
                 write: list[str] | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Açılacak araçlar sunucuda olmalı. Okuma listesi yalnızca salt okunur araçlar (kural 5); yazma listesi
+    """Açılacak araçlar sunucuda olmalı. Okuma listesi yalnızca salt okunur araçlar (ANAYASA §7.8); yazma listesi
     (ADR-040) yalnızca salt okunur olmayan ve yıkıcı olmayan araçlar — onların her çağrısı kullanıcı onayı ister."""
     by_name = {t.name: t for t in available}
     chosen = tuple(dict.fromkeys(selected))

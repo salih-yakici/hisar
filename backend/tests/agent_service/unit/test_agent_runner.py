@@ -588,7 +588,7 @@ async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
     assert tenant == TENANT and run.outcome == "answered" and run.channel == "api" and run.request_id == "ab" * 16
     assert run.prompt_tokens == 20 and run.duration_ms >= 0
     assert {(c.tool, c.ok) for c in run.tool_calls} == {("search_documents", True)}       # ön arama + model
-    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # içerik yok (kural 4)
+    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # içerik yok (ANAYASA §7.7)
 
     portal = replace(CALLER, purpose="portal-chat")
     out = await logged(ScriptedModel(answer("uydurma")), log, search=EmptySearch()).handle(portal, body())

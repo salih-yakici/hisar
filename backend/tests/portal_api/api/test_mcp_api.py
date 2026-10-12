@@ -100,7 +100,7 @@ async def test_approve_then_enable_only_read_only_tools(client, idp, world, mcp_
     tools = {x["name"]: x for x in (await client.get(f"/mcp/connections/{c['id']}/tools")).json()["tools"]}
     assert tools["izin_bakiyesi"]["read_only"] and not tools["izin_talebi_olustur"]["read_only"]
     r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_talebi_olustur"]}, headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (422, "mcp_write_tool_blocked")   # kural 5
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "mcp_write_tool_blocked")   # ANAYASA §7.8
     r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
     assert r.status_code == 200 and r.json()["enabled_tools"] == ["izin_bakiyesi"]
     (sid,) = mcp_gw.servers

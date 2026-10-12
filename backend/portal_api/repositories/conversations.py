@@ -1,4 +1,4 @@
-"""Konuşma geçmişi (göç 0022, ADR-032): RLS + açık tenant_id (kural 1) + her sorguda `user_id` (yalnızca sahibi)."""
+"""Konuşma geçmişi (göç 0022, ADR-032): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (sahibi)."""
 from __future__ import annotations
 
 import json

@@ -3,7 +3,7 @@
 Asistan aynı ajan döngüsüyle (AgentRunner) çalışır; çalıştırma kaydı (api_runs) yalnızca başlatan anahtarındır.
 Onaya düşen çalıştırma aynı kimlikle `actions` ucundan sürer: karar ajan döngüsüne `hisar_action` olarak gider ve
 checkpointer'daki thread kaldığı yerden devam eder (ADR-044). Arka plan görevleri süreç içidir (tek kopya): süreç
-yeniden başlarsa yarım kalan çalıştırma okunurken `failed: interrupted` olur. İçerik loglanmaz (kural 4).
+yeniden başlarsa yarım kalan çalıştırma okunurken `failed: interrupted` olur. İçerik loglanmaz (ANAYASA §7.7).
 
 Çok kopya (ADR-048): kuyruk verilmişse arka plan çalıştırması Redis + Arq'a gider (`runs-worker`); müşteri anahtarı
 iş yükünde şifreli (SecretBox, bağlam = çalıştırma kimliği). İşçi çalıştırmayı atomik alır (queued → running): iki

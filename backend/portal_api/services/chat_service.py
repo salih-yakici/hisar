@@ -59,7 +59,7 @@ class ChatService:
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None,
                  streaming: bool = True, model_name: Callable[[str], str] = str) -> None:
-        """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, kural 3)."""
+        """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
         self._scope, self._keys, self._assistants = scope, keys, assistants
         self._model_name = model_name
         self._store, self._limiter = key_store, limiter
@@ -116,7 +116,7 @@ class ChatService:
         return await self.complete(actor, JUDGE_MODEL, system, prompt, 0.0)
 
     async def complete(self, actor: Principal, model: str, system: str, prompt: str, temperature: float) -> str:
-        """Platformun kendi işi için tek seferlik model çağrısı (yargıç, soru önerisi): takma ad (kural 3),
+        """Platformun kendi işi için tek seferlik model çağrısı (yargıç, soru önerisi): takma ad (ANAYASA §7.5),
         doküman ve araç yok, gruplar boş; harcama ve dakikalık sınır kiracının portal anahtarında."""
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)

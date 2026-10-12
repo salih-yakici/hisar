@@ -19,18 +19,18 @@
 | # | Kilometre taşı | Biterse |
 |---|---|---|
 | 1.1 | Kiracı, kullanıcı, anahtar yönetimi | İki kiracıyla sızıntı testi geçer — **✅ 2026-10-02** (iki security turu, koşullar kapandı) |
-|  | ↳ *Kalıplar (docs/14):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
+|  | ↳ *Kalıplar (ANAYASA §5):* Principal + doğrulayıcılar, kiracı oluşturma süreci (DB + Keycloak + LiteLLM), `Idempotency-Key` (`POST /api-keys`), repository | |
 | 1.2 | Portal: kabuk, giriş/başvuru yönlendirmesi, anahtarlar, kullanıcılar, onboarding 1. adım | Uçtan uca: kayıt → onay → giriş → anahtar → davet, iki ekran boyutunda — **✅ 2026-10-03** (Playwright, gerçek yığın, 11 test; açık arayüz maddeleri aşağıda) |
 | 1.2b | Gözlemlenebilirlik: yapılandırılmış log, Prometheus + Loki + Grafana, alarmlar (ADR-016) | Bir `request_id` ile isteğin logları tek sorguda; test alarmı e-postayla gelir; her alarm kuralı `promtool` testinden geçer; müşteri kullanıcısı Grafana'ya giremez — **✅ 2026-10-03** (alarmlar e-postayla geldi, 11 metrik kuralı promtool testli, müşteri Grafana'dan reddedildi; request_id araması panoda doğrulandı, uygulama logunun Loki'ye akışı 1.2c'de) |
 | 1.2c | Konteynerleştirme: portal-api + portal imajları, compose `app` profili, ters proxy | `make up` ile portal konteynerde; E2E konteyner yığınına karşı yeşil; logları Loki'de — **✅ 2026-10-03** (E2E konteyner yığınında 11/11; request_id ile Loki'de bulundu; arka kanal çıkışı iç ağdan çalışıyor) |
 | 1.3 | Doküman yükleme + alma hattı | Durum `ready` oluyor — **✅ 2026-10-03** (konteyner yığınında E2E 13/13: yükle → ready, taranmış PDF sebepli failed, yeni sürüm, silme; çapraz kiracı API + DB testleri) |
-|  | ↳ *Kalıplar (docs/14):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
+|  | ↳ *Kalıplar (ANAYASA §5):* doküman süreç yöneticisi + süpürücü, idempotent iş kimliği, ayrıştırıcı kayıt defteri | |
 | 1.4 | Hibrit arama + yeniden sıralama; portalda "Arama dene" | Recall@8 ölçülebiliyor — **✅ 2026-10-03** (`make eval-search`: 43 soruda Recall@8 1,00, MRR 0,92; F5 köksüz liste turkish FTS'ten iyi, docs/06 › Ölçüm sonuçları. rag-service iç ağda; portal paneli 1440×900 / 390×844, dört durum, E2E 13/13. Yeniden sıralayıcı sunucuda — 1.9) |
-|  | ↳ *Kalıplar (docs/14):* yeniden sıralayıcı stratejisi (yerelde `none`), servisler arası belirteç | |
+|  | ↳ *Kalıplar (ANAYASA §5):* yeniden sıralayıcı stratejisi (yerelde `none`), servisler arası belirteç | |
 | 1.5 | Ajan çalışma zamanı + yerleşik araçlar; portalda "Asistana sor" | Salt okunur ajan çalışıyor — **✅ 2026-10-03** (LangGraph döngüsü, 4 araç: search/list/get_document, calculate; harcama kiracının kısa ömürlü portal anahtarına (ADR-009); yerel 14B'de doğru ve kaynaklı cevap; E2E 13/13. compare/extract 1.6+, agent_calls_per_minute agent-service'te 1.9) |
-|  | ↳ *Kalıplar (docs/14):* ajan durum grafiği, araç kutusu (şema + yürütme + kaynak numaralama), ön arama | |
+|  | ↳ *Kalıplar (ANAYASA §5):* ajan durum grafiği, araç kutusu (şema + yürütme + kaynak numaralama), ön arama | |
 | 1.6 | Katalog, çatallama, KB bağlama | Müşteri kendi asistanını kuruyor; onboarding üç adımı tamamlanabiliyor — **✅ 2026-10-04** (catalog/*.yaml üç önizleme şablonu; üç tıkla asistan, form düzenleme, kaydetmeden canlı test, koleksiyon yeniden bağlama; API'de `assistant:<slug>`, bağlı gruplu koleksiyonda da arar; onboarding 3. adımı; E2E 15/15) |
-|  | ↳ *Kalıplar (docs/14):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
+|  | ↳ *Kalıplar (ANAYASA §5):* şablon kopyalama (çatallama), taslak deneme (yalnızca portal anahtarı), bağlama = yetki | |
 | 1.7 | Değerlendirme seti ve ölçüm | 40 senaryo, skor raporu — **✅ 2026-10-04** (İK politika şablonu: 40 senaryo, `make eval-assistant`; yerel 14B'de 37/40 — bilgi 24/24, hesap 6/8, uydurmama 5/6, kişisel durum 2/2; atıf onarımı değerlendirmeyle bulundu. Rozet verilmedi: 1.9'da sunucu modeliyle yeniden) |
 |  | ↳ *Açık:* hesap sorularında `calculate` 1/8 kullanıldı (model kafadan hesaplıyor; c04 yanlış); c01'de deneme süresi uydurması; genel-doküman ve sözleşme şablonlarının setleri | |
 | ~~1.8~~ | ~~Open WebUI demo instance~~ | **İptal** (karar 2026-10-06): kurulmayacak. Gösterim ve kullanım portal sohbeti, playground ve gömülü pencereyle (ADR-008, ADR-020) |

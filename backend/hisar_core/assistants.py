@@ -19,7 +19,7 @@ from hisar_core.errors import AppError
 from hisar_core.skills import Skill, load_skills, select  # noqa: F401 — yeniden ihraç (çağıranlar değişmez)
 
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate")
-MODELS = ("strong", "medium")                    # takma ad (kural 3)
+MODELS = ("strong", "medium")                    # takma ad (ANAYASA §7.5)
 OUTPUT_FORMATS = ("markdown", "text")
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
 PROMPT_MAX = 8000

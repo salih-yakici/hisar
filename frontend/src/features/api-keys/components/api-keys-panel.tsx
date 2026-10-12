@@ -9,7 +9,7 @@ import { useApiKeys } from "../hooks/use-api-keys"
 import { CreateKeyDialog } from "./create-key-dialog"
 import { KeysTable } from "./keys-table"
 
-/** Veri bağlayan bileşen: dört durum paylaşılan bileşenlerle (docs/14 frontend kural 3). */
+/** Veri bağlayan bileşen: dört durum paylaşılan bileşenlerle (ANAYASA §4.1 kural 3). */
 export function ApiKeysPanel({
   canManage,
   openCreate = false,

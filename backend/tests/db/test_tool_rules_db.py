@@ -36,7 +36,7 @@ async def test_rules_crud_agent_read_and_cascade(app_sessions, tenants):
     async with tenant_session(app_sessions, acme) as s:
         detail = (await s.execute(text("SELECT detail FROM audit_log WHERE tenant_id = :t AND resource = :r "
                                        "AND action = 'tool_rule.applied'"), {"t": acme, "r": str(new_id)})).scalar_one()
-        assert detail == {"tool": "izin_talebi", "effect": "deny"}                    # argüman yok (kural 4)
+        assert detail == {"tool": "izin_talebi", "effect": "deny"}                    # argüman yok (ANAYASA §7.7)
         # Bağlantı silinince kurallar da gider (FK CASCADE); seed'i geri koy
         await s.execute(text("DELETE FROM tool_rules WHERE tenant_id = :t AND id IN (:a, :b)"),
                         {"t": acme, "a": new_id, "b": off_id})

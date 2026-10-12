@@ -1,4 +1,4 @@
-"""Kurum skill'leri (göç 0037, ADR-045): RLS + her sorguda açık tenant_id (kural 1). Sürümler değişmez."""
+"""Kurum skill'leri (göç 0037, ADR-045): RLS + her sorguda açık tenant_id (ANAYASA §7.1). Sürümler değişmez."""
 from __future__ import annotations
 
 import json

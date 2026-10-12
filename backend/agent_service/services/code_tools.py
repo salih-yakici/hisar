@@ -4,7 +4,7 @@
 - Açılışta girdiler kopyalanır: seçili görev skill'lerinin dosyaları (`skills/<slug>/…`) ve kod çalıştırması için
   saklanmış ham sohbet ekleri (`girdi/<ad>`).
 - `finish`: `cikti/` altındaki dosyalar (sayı ve boyut sınırıyla) kurumun nesne deposuna kaydedilir ve
-  kullanıcıya indirme olarak döner. Kod ve çıktı loglanmaz (kural 4).
+  kullanıcıya indirme olarak döner. Kod ve çıktı loglanmaz (ANAYASA §7.7).
 - Ağ (ADR-053): kurumun izin listesi verilmişse oturum yalnızca o alanlara HTTPS ile çıkabilir (vekil üzerinden).
 - Kalıcı çalışma alanı (ADR-053, yalnızca portal sohbeti): açılışta konuşmanın önceki arşivi geri yüklenir
   (önceki turların `cikti/` dosyaları `onceki/` altına taşınır — yeniden teslim edilmez); kapanışta `girdi/`,

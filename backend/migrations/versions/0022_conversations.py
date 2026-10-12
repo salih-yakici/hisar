@@ -7,7 +7,7 @@ conversations / conversation_messages: portal kullanıcısının asistan ve kole
 pencere durumsuz kalır (geçmişi istemci yollar).
 - RLS + FORCE (kurum ayrımı); KULLANICI ayrımı uygulamada (`user_id = aktör`): kurum yöneticisi dahil başkası
   okuyamaz (KVKK). Kullanıcı / asistan / koleksiyon silinince CASCADE.
-- Mesaj içeriği müşteri verisi: hisar_ro (kişisel hata ayıklama) okuyamaz; içerik loglanmaz (kural 4).
+- Mesaj içeriği müşteri verisi: hisar_ro (kişisel hata ayıklama) okuyamaz; içerik loglanmaz (ANAYASA §7.7).
 - Saklama: ingest-worker süpürücüsü conversation_retention_days'ten eski (son güncelleme) konuşmaları siler.
 """
 from alembic import op

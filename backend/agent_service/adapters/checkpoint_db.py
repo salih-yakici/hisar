@@ -1,10 +1,10 @@
 """LangGraph checkpointer'ının Postgres uygulaması (göç 0035, ADR-044): onay bekleyen çalıştırmanın durumu.
 
-`langgraph-checkpoint-postgres` yerine kendi saver'ımız: o paket psycopg ister ve RLS'siz tablolar açar (kural 8,
+`langgraph-checkpoint-postgres` yerine kendi saver'ımız: o paket psycopg ister ve RLS'siz tablolar açar (ANAYASA §7.2,
 ADR-010). Bu saver kiracıya bağlıdır (bir çalıştırma = bir kiracı): her sorgu `tenant_session` (RLS) + açık
-`tenant_id` (kural 1). Sözleşme LangGraph'ın `InMemorySaver`'ıyla aynı: checkpoint (kanal değerleri hariç),
+`tenant_id` (ANAYASA §7.1). Sözleşme LangGraph'ın `InMemorySaver`'ıyla aynı: checkpoint (kanal değerleri hariç),
 sürümlü kanal blob'ları, görev yazımları. Yalnızca async yöntemler (harness `ainvoke` / `astream` kullanır).
-İçerik (konuşma, araç çıktısı) loglanmaz; tablolar hisar_ro'ya kapalı (kural 4).
+İçerik (konuşma, araç çıktısı) loglanmaz; tablolar hisar_ro'ya kapalı (ANAYASA §7.7).
 """
 from __future__ import annotations
 

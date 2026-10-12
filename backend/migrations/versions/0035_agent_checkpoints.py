@@ -5,7 +5,7 @@ Revises: 0034
 
 agent_checkpoints / agent_checkpoint_writes / agent_checkpoint_blobs: onay bekleyen çalıştırmanın durumu (LangGraph
 BaseCheckpointSaver,
-kendi saver'ımız — kiracı süzgeçli, RLS + FORCE). Konuşma ve araç çıktısı içerir: hisar_ro okuyamaz (kural 4).
+kendi saver'ımız — kiracı süzgeçli, RLS + FORCE). Konuşma ve araç çıktısı içerir: hisar_ro okuyamaz (ANAYASA §7.7).
 Yalnızca onaylı yazma aracı verilen çalıştırmada yazılır; kesintisiz biten çalıştırmanınki hemen, bekleyeninki
 karar ya da süre dolunca silinir (ingest-worker süpürücüsü).
 mcp_pending_actions.thread_id / tool_call_id: kararın hangi çalıştırmayı sürdüreceği; (thread, çağrı) tekil —

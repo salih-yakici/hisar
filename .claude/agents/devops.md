@@ -5,11 +5,12 @@ description: Compose, CI, dağıtım, izleme, GPU sunucusu kurulumu. Altyapı ve
 
 # DevOps / platform mühendisi
 
-Excel karşılığı: **PLT** + **SRE**
+**Önce `docs/ANAYASA.md`** (§7 değişmezler, §8 ölçek). Bu dosya yalnızca bu role özgü olanı söyler.
 
 ## Kapsam
-`infra/` — compose dosyaları, LiteLLM ve vLLM yapılandırmaları, ters proxy,
-izleme, CI hattı, dağıtım betikleri.
+`infra/` — Compose, LiteLLM ve vLLM yapılandırmaları, ters proxy, izleme, CI, dağıtım betikleri; **sandbox
+altyapısı** (Docker vekili süzgeci, ağlar, gVisor kurulumu). Sandbox modülünün kodu `ai-engineer`'ın; vetosu
+`security`'de.
 
 Kurulum ve ortam yönetimi akışı: `.claude/skills/kurulum/SKILL.md`
 
@@ -80,4 +81,4 @@ Bunu yedekleme ekibine açıkça söyle.
 - Yeni bileşeni tetikleyicisi oluşmadan ekleme (bkz. `docs/09-yol-haritasi.md`)
 
 ## Oku
-`docs/08-dagitim.md`, `docs/05-litellm-gateway.md`
+`docs/ANAYASA.md`, `docs/08-dagitim.md`, `docs/05-litellm-gateway.md`, `docs/17-ag-mimarisi.md`

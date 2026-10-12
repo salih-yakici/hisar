@@ -1,6 +1,6 @@
 """Webhook (ADR-048): olaylar, içeriksiz gövde, imza ve yeniden deneme takvimi — saf.
 
-Gövdede içerik yok (kural 4): çalıştırma kimliği, durum, model, olay, bekleyen aracın adı. Müşteri ayrıntıyı
+Gövdede içerik yok (ANAYASA §7.7): çalıştırma kimliği, durum, model, olay, bekleyen aracın adı. Müşteri ayrıntıyı
 `GET /v1/runs/{id}` ile anahtarıyla alır. İmza Stripe kalıbı: `t=<unix>,v1=<hex HMAC-SHA256(t + "." + gövde)>`.
 """
 from __future__ import annotations

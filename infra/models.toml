@@ -1,4 +1,4 @@
-# Model kataloğu — model adlarının TEK kaynağı (ADR-026, kural 3).
+# Model kataloğu — model adlarının TEK kaynağı (ADR-026, ANAYASA §7.5).
 #
 # Kod yalnızca ROL adını bilir (strong, medium, judge, embedding, reranker, guard). Rol → model eşlemesi ve
 # dışarıya görünen ad (önek + model anahtarı, ör. "bp-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve

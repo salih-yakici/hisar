@@ -1,4 +1,4 @@
-"""RunLog'un Postgres uygulaması (ADR-031): tenant_session (RLS) + açık tenant_id (kural 1)."""
+"""RunLog'un Postgres uygulaması (ADR-031): tenant_session (RLS) + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json

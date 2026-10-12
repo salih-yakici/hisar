@@ -7,6 +7,7 @@ LLM, RAG ve ajan platformu. Veri binadan çıkmaz.
 cd infra && make init && make up && make up-obs
 ```
 
-- Proje bağlamı ve değişmez kurallar: [CLAUDE.md](CLAUDE.md)
+- **Mimari anayasa (bağlayıcı):** [docs/ANAYASA.md](docs/ANAYASA.md)
+- Proje bağlamı: [CLAUDE.md](CLAUDE.md)
 - Mimari ve kararlar: [docs/](docs/)
 - Yerel geliştirme: [docs/04-yerel-gelistirme.md](docs/04-yerel-gelistirme.md)

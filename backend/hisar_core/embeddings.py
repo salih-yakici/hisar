@@ -1,4 +1,4 @@
-"""LiteLLM gömme çağrısı: `embedding` takma adı (kural 3). ingest-worker ve rag-service ortak kullanır.
+"""LiteLLM gömme çağrısı: `embedding` takma adı (ANAYASA §7.5). ingest-worker ve rag-service ortak kullanır.
 
 Anahtar çağırandan gelir (sistem anahtarı, docs/05); içerik loglanmaz (ADR-005).
 """
@@ -13,7 +13,7 @@ class EmbeddingUnavailable(Exception):
 
 async def embed(http: httpx.AsyncClient, key: str, texts: list[str], metadata: dict[str, str],
                 dimensions: int, *, model: str) -> list[list[float]]:
-    """`model`: katalogdaki `embedding` rolünün adı (hisar_core.models, kural 3)."""
+    """`model`: katalogdaki `embedding` rolünün adı (hisar_core.models, ANAYASA §7.5)."""
     try:
         response = await http.post(
             "/v1/embeddings",

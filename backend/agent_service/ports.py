@@ -90,7 +90,7 @@ class DocumentSearch(Protocol):
 
 
 class DocumentLibrary(Protocol):
-    """Kiracının dokümanları — her çağrı kiracı + koleksiyon + grup süzgeçli (kural 1)."""
+    """Kiracının dokümanları — her çağrı kiracı + koleksiyon + grup süzgeçli (ANAYASA §7.1)."""
 
     async def visible_collections(self, tenant_id: UUID, groups: tuple[str, ...],
                                   requested: tuple[UUID, ...] | None) -> tuple[UUID, ...]: ...
@@ -195,13 +195,13 @@ class McpDirectory(Protocol):
         ...
 
     async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:
-        """Denetim kaydı `tool_rule.applied` (argüman yok, kural 4)."""
+        """Denetim kaydı `tool_rule.applied` (argüman yok, ANAYASA §7.7)."""
         ...
 
 
 class McpTools(Protocol):
     """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca kurumun açtığı araçları
-    çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (kural 4)."""
+    çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (ANAYASA §7.7)."""
 
     async def call(self, caller: CallerKey, name: str, arguments: dict) -> tuple[str, bool]:
         """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable)."""

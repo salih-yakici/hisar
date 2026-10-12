@@ -1,4 +1,4 @@
-"""Kurum talimatı (göç 0034): RLS + açık tenant_id (kural 1). Satır yoksa boş."""
+"""Kurum talimatı (göç 0034): RLS + açık tenant_id (ANAYASA §7.1). Satır yoksa boş."""
 from __future__ import annotations
 
 from uuid import UUID

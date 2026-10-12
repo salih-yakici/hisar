@@ -34,7 +34,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   await expect(page).toHaveURL(/\/analitik\/kosular\/[0-9a-f-]{36}$/)
   const timeline = page.getByRole("region", { name: "Zaman çizelgesi" })
   await expect(timeline.getByText("Model turu").first()).toBeVisible()
-  await expect(page.getByText(question)).toHaveCount(0) // içerik yok (kural 4)
+  await expect(page.getByText(question)).toHaveCount(0) // içerik yok (ANAYASA §7.7)
   await expectNoHorizontalScroll(page)
   await snap(page, info, "94-kosu-izi")
 

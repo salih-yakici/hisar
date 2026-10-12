@@ -9,7 +9,7 @@ from portal_api.domain.embed import EmbedSettings
 
 
 class PgEmbedRepository:
-    """Asistan başına gömme ayarı (göç 0013): bileşik FK + RLS + açık tenant_id (kural 1)."""
+    """Asistan başına gömme ayarı (göç 0013): bileşik FK + RLS + açık tenant_id (ANAYASA §7.1)."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id

@@ -38,7 +38,7 @@ def _assistant(r) -> Assistant:
 
 
 class PgAssistantRepository:
-    """RLS + her sorguda açık tenant_id (kural 1). Koleksiyon bağı bileşik FK'li (göç 0011)."""
+    """RLS + her sorguda açık tenant_id (ANAYASA §7.1). Koleksiyon bağı bileşik FK'li (göç 0011)."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id

@@ -352,7 +352,7 @@ CREATE TABLE eval_results (                     -- soru başına; soru/beklenen 
   verdict text CHECK (verdict IN ('correct', 'partial', 'incorrect', 'error')), reason text,
   must_include_ok, source_ok, refuse_ok boolean, passed boolean, sources jsonb, duration_ms, tokens int,
   FOREIGN KEY (tenant_id, run_id) REFERENCES eval_runs (tenant_id, id) ON DELETE CASCADE
-);  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (kural 4).
+);  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (ANAYASA §7.7).
 ```
 
 ## Konuşma geçmişi (ADR-032, göç 0022)
@@ -456,7 +456,7 @@ CREATE TABLE assistant_runs (                   -- asistan çağrısı başına 
   request_id text CHECK (request_id ~ '^[0-9a-f]{32}$'),         -- kullanıcının gördüğü referans kodu
   prompt_tokens int, completion_tokens int,
   CHECK ((outcome = 'error') = (error_code IS NOT NULL))
-);  -- RLS + FORCE; agent-service yazar, portal okur; UPDATE yok. Soru, cevap, kullanıcı kimliği YOK (kural 4).
+);  -- RLS + FORCE; agent-service yazar, portal okur; UPDATE yok. Soru, cevap, kullanıcı kimliği YOK (ANAYASA §7.7).
     -- Saklama: ingest-worker süpürücüsü ASSISTANT_RUN_RETENTION_DAYS (90) günden eskisini siler.
 ```
 
@@ -747,7 +747,7 @@ ALTER TABLE assistant_runs ADD
   model_role (strong / medium…; ad değil), turns (model çağrısı), retries, fallback_used,
   finish (answered | not_found | empty | turn_limit | approval | error),
   timeline jsonb ≤ 200 olay [{k: model|tool|retry|fallback, ms, tokens?, tools?, problem?, reason?, tool?, ok?,
-                              error?, count?, pending?}],   -- soru, cevap, araç girdisi / çıktısı YOK (kural 4)
+                              error?, count?, pending?}],   -- soru, cevap, araç girdisi / çıktısı YOK (ANAYASA §7.7)
   api_run_id uuid NULL;                                      -- /v1/runs'tan geldiyse
 CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, started_at DESC);
 ```

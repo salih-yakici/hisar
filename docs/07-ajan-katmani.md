@@ -35,7 +35,7 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 
 **Adım şeffaflığı (H1).** Bağlı sistem adımında girdinin tamamı (değer ≤ 200 karakter, en çok 10 alan) ve sonuç
 özeti (`count`, `empty`) kullanıcının kendi adımında — portal ve API; gömülü pencerede girdi yok. Loglanmaz, koşu
-özetine yazılmaz (kural 4).
+özetine yazılmaz (ANAYASA §7.7).
 
 **1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model

@@ -1,5 +1,8 @@
 # Mimari
 
+> Bileşenlerin ve istek akışlarının tanımıdır. **Modüller, sınırlar ve kurallar `docs/ANAYASA.md`'dedir**; bu belge
+> onunla çelişirse anayasa geçerlidir. Aşağıdaki "servis"ler süreçlerdir (dağıtım birimi), modül değildir (anayasa §2).
+
 ## Bileşenler
 
 ### İstemci katmanı

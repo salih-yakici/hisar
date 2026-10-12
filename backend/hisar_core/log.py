@@ -1,7 +1,7 @@
 """Yapılandırılmış log (ADR-016): stdout'a tek satır JSON, Alloy toplar, Loki saklar.
 
 Her satırda `request_id` ve bilindiğinde `tenant_id` (bağlam değişkenlerinden). ASLA:
-istek/yanıt gövdesi, prompt, araç çıktısı (CLAUDE.md kural 4), anahtar, token, parola,
+istek/yanıt gövdesi, prompt, araç çıktısı (ANAYASA §7.7), anahtar, token, parola,
 çerez. Birinci savunma çağıranın dikkati; ikincisi aşağıdaki maskeleme (Alloy'da üçüncüsü).
 """
 from __future__ import annotations

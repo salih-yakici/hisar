@@ -1,4 +1,4 @@
-/** API hatası — veri çekmez; bileşenler güvenle import edebilir (docs/14 › Frontend kural 2). */
+/** API hatası — veri çekmez; bileşenler güvenle import edebilir (ANAYASA §4.1 kural 2). */
 export interface ApiErrorBody {
   error: { code: string; message: string; request_id: string; details?: { field: string; issue: string }[] }
 }

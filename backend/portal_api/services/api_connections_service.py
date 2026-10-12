@@ -162,7 +162,7 @@ class ApiConnectionsService:
 
     async def try_operation(self, actor: Principal, connection_id: UUID, name: str, arguments: dict
                             ) -> tuple[str, bool]:
-        """Yalnızca okuma işlemi: gerçek sisteme gider (köprü ve çıkış vekiliyle). Yanıt loglanmaz (kural 4)."""
+        """Yalnızca okuma işlemi: gerçek sisteme gider (köprü ve çıkış vekiliyle). Yanıt loglanmaz (ANAYASA §7.7)."""
         detail = await self.detail(actor, connection_id)
         op = next((o for o in detail.operations if o.name == name), None)
         if op is None:

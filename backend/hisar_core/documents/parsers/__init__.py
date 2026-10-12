@@ -1,4 +1,4 @@
-"""Ayrıştırıcı kayıt defteri (ADR-017, docs/14 Strategy): tür → ayrıştırıcı. Yeni tür = yeni kayıt."""
+"""Ayrıştırıcı kayıt defteri (ADR-017, ANAYASA §5 Strategy): tür → ayrıştırıcı. Yeni tür = yeni kayıt."""
 from __future__ import annotations
 
 from collections.abc import Callable

@@ -53,7 +53,7 @@ def _run(r) -> EvalRun:
 
 
 class PgEvalRepository:
-    """Altın set, koşular, sonuçlar (göç 0015): RLS + her sorguda açık tenant_id (kural 1)."""
+    """Altın set, koşular, sonuçlar (göç 0015): RLS + her sorguda açık tenant_id (ANAYASA §7.1)."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id

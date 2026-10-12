@@ -1,4 +1,4 @@
-"""portal-api'nin dış dünyaya bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
+"""portal-api'nin dış dünyaya bağımlılıkları (ANAYASA §4). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
@@ -210,7 +210,7 @@ class ObjectStore(Protocol):
 
 
 class IngestQueue(Protocol):
-    """İndeksleme kuyruğu (Arq). İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez (docs/14)."""
+    """İndeksleme kuyruğu (Arq). İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez (ANAYASA §5)."""
 
     async def enqueue(self, tenant_id: UUID, document_id: UUID, version: int) -> None: ...
 
@@ -773,7 +773,7 @@ class TenantScope(Protocol):
 
 
 class OrganizationAdmin(Protocol):
-    """Keycloak Organizations — hepsi idempotent (saga-lite adımları, docs/14)."""
+    """Keycloak Organizations — hepsi idempotent (saga adımları, ANAYASA §5)."""
 
     async def ensure_org(self, alias: str, name: str) -> str:
         """Kısa adla bulur, yoksa oluşturur; organizasyon id'sini döner."""

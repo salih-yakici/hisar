@@ -17,7 +17,7 @@ DOCUMENT_TOOLS = frozenset({"search_documents", "list_documents", "get_document"
 class AssistantDefinition:
     slug: str
     name: str
-    model: str                      # takma ad (kural 3): strong | medium
+    model: str                      # takma ad (ANAYASA §7.5): strong | medium
     system_prompt: str
     tools: tuple[str, ...]
     temperature: float = 0.2

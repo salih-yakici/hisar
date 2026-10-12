@@ -331,7 +331,7 @@ yandan müşterinin kendi başvurusunu yapabilmesi satış sürecini kısaltır.
 2. Kurumu olmayan doğrulanmış kullanıcı portalda başvuru yapar (`POST /signup`):
    kiracı `pending_approval` durumunda açılır, başvuran `owner` olarak kaydedilir.
 3. Operatör `make tenant-approve` ile onaylar. Kiracı oluşturma süreci (saga-lite,
-   `docs/14`) çalışır: `provisioning` → Keycloak organizasyonu + üyelik → LiteLLM
+   ANAYASA §5) çalışır: `provisioning` → Keycloak organizasyonu + üyelik → LiteLLM
    takımı → `active`. Her adım "ara, yoksa oluştur"; yarıda kalan `make
    tenant-resume` ile tamamlanır.
 4. `active_tenants` sınırı onay anında uygulanır; doluysa onay reddedilir,
@@ -465,7 +465,7 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
    kaynaklar (yerelde Ollama) salt okunur dosya bağlamasıyla.
 4. **Log içeriği.** Her satır: `ts`, `level`, `service`, `event`, `request_id`,
    bilindiğinde `tenant_id`. **Asla:** istek/yanıt gövdesi, prompt/yanıt, araç çıktısı
-   (kural 4), API anahtarı, token, parola, çerez, `Authorization` başlığı. Kişi e-postası
+   (ANAYASA §7.7), API anahtarı, token, parola, çerez, `Authorization` başlığı. Kişi e-postası
    yerine kimlik (`subject`/`user_id`) — istisna: Keycloak olay logları `username`
    (e-posta) taşır; giriş saldırısı incelemesi bunu gerektirir, saklama ve erişim
    kuralı (md. 6) bu yüzden var. İki savunma hattı: `hisar_core` maskeleme
@@ -486,7 +486,7 @@ yazıyor ama araçlar 1.9'a bırakılmıştı; log toplama hiç kararlaştırıl
    sunucuda kurum SMTP'si; Slack/Teams aynı yere eklenir). **Her metrik kuralının
    `promtool` birim testi var** (`make alarm-test`); Loki kuralları promtool ile test
    edilemez, canlı tetiklenir (`make alarm-fire`). Eşikler docs/08 tablosundan, kod
-   sabiti değil (kural 9).
+   sabiti değil (ANAYASA §7.10).
 9. **GPU sunucusu.** vLLM `/metrics` + NVIDIA `dcgm-exporter` (GPU kullanım, bellek,
    sıcaklık) + node-exporter; o makinedeki Alloy logları sanal sunucudaki Loki'ye
    iter, Prometheus özel ağdan kazır. `compose.gpu.yml`'de; yerelde kapalı, kurallar
@@ -530,7 +530,7 @@ indirir — veri binadan çıkmasa da bağımlılık dışarıya bağlanır). Pi
 eşzamanlı indeksleme işiyle (docs/11) bu maliyetin karşılığı henüz ölçülmedi.
 
 **Karar.**
-1. **Kayıt defteri (Strategy, docs/14):** `tür → ayrıştırıcı`. Her ayrıştırıcı aynı çıktıyı
+1. **Kayıt defteri (Strategy, ANAYASA §5):** `tür → ayrıştırıcı`. Her ayrıştırıcı aynı çıktıyı
    üretir: blok listesi (`başlık(seviye) | paragraf | tablo`, sayfa numarasıyla).
 2. Başlangıç seti: **pdfplumber** (PDF metin + tablo), **python-docx** (DOCX; başlık stilleri
    → hiyerarşi), **openpyxl** (XLSX; sayfa = başlık, satırlar tablo), **python-pptx** (PPTX;
@@ -578,14 +578,14 @@ deposu, evals. Hangileri müşteriye, nasıl sunulacak?
      yönetir, kurum portalda açar/kapatır. Filtre motoru kendi sunucumuzda çalışmalı (dış servis yok).
    - **MCP bağlantıları:** müşterinin MCP sunucusu LiteLLM MCP geçidiyle, onay akışıyla (submissions /
      approve). Aşama 3.1'i hızlandırır; ön koşul: izleme/uygulama ağ ayrımı (3. tur Y4, SSRF) ve yazma
-     araçlarında insan onayı (kural 5).
+     araçlarında insan onayı (ANAYASA §7.8).
 3. Alınmayanlar: prompt yönetimi (asistan talimatları zaten bizde — iki kaynak çakışır), RAG/vektör
    deposu ve evals (dış servislere bağlanır — veri binadan çıkar), web arama araçları (varsayılan kapalı),
    SSO/SCIM/denetim (Keycloak ve kendi denetim kaydımız). A2A ajan kaydı ileride asistanları dışa
    açmak için değerlendirilir; ajan çalışma zamanımızın yerine geçmez.
 
 **Doğrulama (2026-10-04).** Çalışan sürümde ücretsiz uçlar denendi; LiteLLM araç kaydı yalnızca araç
-adı/tanımını tutuyor, çağrı içeriği ve harcama kayıtlarında mesaj yok (kural 4 ile uyumlu).
+adı/tanımını tutuyor, çağrı içeriği ve harcama kayıtlarında mesaj yok (ANAYASA §7.7 ile uyumlu).
 
 ## ADR-019 — KVKK koruma kuralları: LiteLLM içerik filtresi, kiracı takımına bağlı politika
 
@@ -666,7 +666,7 @@ rengi, sohbet geçmişinin oturum boyunca saklanması ve kullanıcı başına ko
 **Sorun.** Kurumlar İK/ERP/Jira gibi sistemlerini asistanlara bağlamak istiyor (marketplace + özel MCP).
 LiteLLM'in MCP istemcisi kurumun verdiği adrese bağlanır: kötü niyetli ya da hatalı bir adres iç servislere
 (Postgres, Keycloak, izleme API'leri, host'taki Ollama — kimliksiz model silme — bulut metadata) istek
-attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
+attırabilir (SSRF). Yazma yapan araçlar ANAYASA §7.8 gereği kapalı olmalı.
 
 **Karar.**
 1. **Çıkış vekili** `mcp-egress` (squid, `ubuntu/squid:6.6-24.04_edge`): LiteLLM'de `HTTP(S)_PROXY`; vekil
@@ -694,7 +694,7 @@ attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
    ve ulaşılamayan sunucu operatör konsoluna düşer. Gerekçe: operatörün kurum içi kartta ekleyebileceği bir
    denetim yok — iç adres koruması (adres denetimi + çıkış vekili) ve yalnızca-okuma kuralı her durumda
    geçerli; bekletmek yalnızca sürtünme. Bulutta ise "verimiz yurt dışına çıkıyor mu" sorusu insan kararıdır.
-5. **Yalnızca okuma araçları (kural 5):** araçlar MCP protokol ucundan okunur (REST listesi `annotations`'ı
+5. **Yalnızca okuma araçları (ANAYASA §7.8):** araçlar MCP protokol ucundan okunur (REST listesi `annotations`'ı
    düşürüyor — ölçüldü); kurum yalnızca sunucunun `readOnlyHint: true` dediği araçları açabilir. Yazma ya da
    işaretsiz araçlar onay akışına (3.2) kadar açılamaz. Kiracı takımının LiteLLM izni (`object_permission`:
    `mcp_servers` + `mcp_tool_permissions`) her değişiklikte baştan yazılır; aracı açık olmayan sunucu hiç
@@ -702,7 +702,7 @@ attırabilir (SSRF). Yazma yapan araçlar kural 5 gereği kapalı olmalı.
 6. **Ajan:** asistan tanımında `mcp` (bağlantı kısa adları, onaylı olmalı). agent-service araçları LiteLLM'in
    `/mcp` ucundan **müşterinin anahtarıyla** listeler/çağırır (ADR-009); modele kısa adla (`<bağlantı>__<araç>`)
    verilir, sayısı `mcp_tools_per_assistant` ile sınırlı (H8 / ADR-048: araç kataloğu ve anlamsal seçim, `tools_selected_per_run`). Başarılı MCP adımı cevabı dayanaklı sayar. Araç
-   girdisi ve çıktısı loglanmaz (kural 4); adım özeti kullanıcının kendi sohbetinde görünür. Bağlı sisteme
+   girdisi ve çıktısı loglanmaz (ANAYASA §7.7); adım özeti kullanıcının kendi sohbetinde görünür. Bağlı sisteme
    ulaşılamazsa asistan araçsız sürer.
 7. **Katalog** `catalog/mcp/catalog.yaml`: kurum içi kartlar (kendi sunucun, Jira/Confluence DC, GitLab,
    veritabanı) ve bulut kartları (GitHub; OAuth gerekenler "yakında"). Bulut kartı `data_leaves: true`
@@ -880,7 +880,7 @@ aday değerlendirilir. Gizli talimat saldırısı ayrıca ölçülür.
      yazılır, agent-service bunu yanıt başlamadan 400 `content_blocked`'a çevirir. Var olan kurumlar bir
      sonraki kaydetmede yeni düzene geçer; o zamana kadar TCKN/IBAN sağlamasız desenle maskelenir.
    - *Küçük koruma modeli* (yeni): küfür/hakaret, nefret, ayrımcılık, tehdit, kendine zarar, talimat
-     saldırısı, özel nitelikli veri. Kendi GPU'muzda vLLM, LiteLLM'de `guard` takma adı (kural 3); veri
+     saldırısı, özel nitelikli veri. Kendi GPU'muzda vLLM, LiteLLM'de `guard` takma adı (ANAYASA §7.5); veri
      binadan çıkmaz. Adaylar: Qwen3Guard-Gen 0.6B/4B (Apache 2.0, çok dilli, akış sürümü var), Llama Guard 3
      (Llama lisansı), Granite Guardian. Genel amaçlı büyük model reddedildi: her istekte saniyeler, maliyet.
    - *LLM yargıç* (sonra, isteğe bağlı): bağlam isteyen kurum politikaları ("hukuki tavsiye verme", konu
@@ -904,7 +904,7 @@ aday değerlendirilir. Gizli talimat saldırısı ayrıca ölçülür.
    kiracı takımına bağlı politikayla (ADR-019 düzeni) her model çağrısını kapsar. Girdi `during_call`
    (asıl çağrıyla paralel; ENGEL cevabı iptal eder), cevap `post_call`. Akışta cevap taraması parça parça
    (Qwen3Guard akış sürümü) ya da akış sonunda — ölçülecek. Doküman parçaları araç mesajı olarak taranır.
-4. **İşaret kaydı.** Kategori + taraf + asistan + zaman; **metin yazılmaz** (kural 4). Kurum yöneticisi
+4. **İşaret kaydı.** Kategori + taraf + asistan + zaman; **metin yazılmaz** (ANAYASA §7.7). Kurum yöneticisi
    koruma ekranında sayıları görür; kendine zarar ve tehdit için kurum isterse anlık bildirim.
 5. **Ayarlar kurum başına** (`tenant_guardrails` genişler, göçle): kategori başına eylem (politika
    tablosunun izin verdiği aralıkta), açık/kapalı. Platform varsayılanı tablodaki gibi.
@@ -959,7 +959,7 @@ model dışarıya kendi adımızla (`bp-`) sunulmalı.
   bu adı kullanır (rol adı `strong` müşteriye kapalı). Tek kaynak `infra/models.toml`: önek, rol → model,
   vLLM bayrakları, port, bellek payı, müşteriye açık mı. `make models` `compose.gpu.models.yml`'i üretir;
   LiteLLM model listesi LiteLLM veritabanına eşitlenir (ADR-030 eki; önceden üretilen `include` dosyasıydı); kod
-  rolü `hisar_core.models` ile ada çevirir (kural 3); portal `GET /playground/models`. Kurum takımları
+  rolü `hisar_core.models` ile ada çevirir (ANAYASA §7.5); portal `GET /playground/models`. Kurum takımları
   yalnızca `customer = true` modelleri çağırır; `make models-sync` mevcut takımları ve indeksleme anahtarını
   yeni adlara çeker. Parçaya yazılan gömme modeli önekten bağımsız anahtardır (`bge-m3`): önek değişince
   yeniden indeksleme yok. Ad değişikliği müşterinin kodunu değiştirir; önceden duyurulur.
@@ -1154,7 +1154,7 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
    agent-service her asistan koşusunda `assistant_runs`'a (göç 0020, RLS + FORCE) bir satır yazar: süre, sonuç
    (`answered` / `not_found` / `error`), hata kodu ve kategorisi, koruma kuralı etiketi, araç adımlarının adı +
    sonucu + başarısızlık nedeni, istek kimliği, token. Yazılamazsa cevap etkilenmez.
-2. **İçerik yok (kural 4, KVKK).** Soru, cevap, araç girdisi/çıktısı ve kullanıcı kimliği tutulmaz — kurum
+2. **İçerik yok (ANAYASA §7.7, KVKK).** Soru, cevap, araç girdisi/çıktısı ve kullanıcı kimliği tutulmaz — kurum
    yöneticisi çalışanının ne sorduğunu buradan göremez. Koruma kelime listesinde yalnızca `word` (kelime asla);
    bağlı sistemin ham hata metni ve HTTP durumu tutulmaz/gösterilmez (LiteLLM MCP geçidi durumu zaten iletmiyor,
    metin müşteri verisi içerebilir) — yalnızca neden: `unreachable` | `tool_error` | `timeout`.
@@ -1436,7 +1436,7 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
 ## ADR-040 — Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde)
 
 **Sorun.** Kurumlar asistanın bağlı sistemlerde iş yapmasını istiyor (Jira'da kayıt açmak, yorum yazmak, izin
-talebi oluşturmak). Kural 5 ve ADR-021 madde 5 yazma araçlarını "onay akışı gelene kadar" kapalı tutuyordu.
+talebi oluşturmak). ANAYASA §7.8 ve ADR-021 madde 5 yazma araçlarını "onay akışı gelene kadar" kapalı tutuyordu.
 Modelin kendi kararıyla dış sistemde değişiklik yapması kabul edilemez: yanlış alan, yanlış kayıt, ya da istem
 enjeksiyonuyla (doküman ya da araç çıktısındaki talimat) istenmeyen işlem.
 
@@ -1461,7 +1461,7 @@ enjeksiyonuyla (doküman ya da araç çıktısındaki talimat) istenmeyen işlem
    araç türü reddedilir: LiteLLM'in `mcp` araç türü bağlı sistemleri müşteri anahtarıyla onaysız çalıştırırdı.
    Kiracı takımının LiteLLM izni yazma araçlarını içerir (ajan çalıştırabilsin); kapı agent-service'te.
 6. **Denetim ve log.** `mcp.write_tools_changed`, `mcp.action_proposed`, `mcp.action_approved`,
-   `mcp.action_rejected`: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (kural 4). Araç girdisi ve
+   `mcp.action_rejected`: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (ANAYASA §7.7). Araç girdisi ve
    çıktısı loglanmaz. `mcp_pending_actions` RLS + FORCE, hisar_ro okuyamaz.
 7. **Kimlik türü `basic`** (Atlassian Cloud): sır `kullanıcı:anahtar`, LiteLLM base64'ler ve kendi şifrelemesiyle
    saklar. Atlassian Cloud kartı bu türle bağlanabilir (`https://mcp.atlassian.com/v2/mcp`, "Atlassian MCP 2"
@@ -1492,6 +1492,8 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
   Yapıştırılan anahtar ve e-posta kırpılır.
 
 ## ADR-041 — Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de
+
+> **Kısmen geçersiz — ANAYASA §14, ADR-055.** Deep Agents'ın araçlarını ve ara katmanlarını kapatıp kendi yürütücüsünü yazma kısmı geçersizdir (§6.1 Ç2); harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşınır.
 
 **Sorun.** Ajan katmanı doküman asistanı için yazıldı; MCP ve onaylı yazma üstüne eklendi. Kaynak koruması, biçim
 skill'leri, düzeltmesiz döngü, bağlamı dolduran araç şemaları ve yalnızca portalda onay, Jira gibi işlem
@@ -1592,7 +1594,7 @@ kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazma
    önizleme ve değerlendirme → dry_run, API ve gömülü pencere → deny (H6'da asistan / kurum ayarıyla açılır),
    asistanda onaylı yazma kapalıysa deny. Kurum kuralları için kanca noktası (`PolicyHook`, yalnızca daraltır).
 2. **Kesintili çalıştırma**: onay gereken araçta LangGraph `interrupt`; durum **kendi checkpointer'ımızda**
-   (`PgCheckpointSaver`, göç 0035 — `langgraph-checkpoint-postgres` psycopg ister ve RLS'siz tablo açar, kural 8).
+   (`PgCheckpointSaver`, göç 0035 — `langgraph-checkpoint-postgres` psycopg ister ve RLS'siz tablo açar, ANAYASA §7.2).
    Tablolar RLS + FORCE, hisar_ro kapalı (konuşma ve araç çıktısı). Karar gelince **aynı thread**
    `Command(resume=…)` ile sürer; araç bir kez çalışır, model devam eder. Bekleyen işlem (thread, çağrı) ile tekil
    (devamda düğüm baştan çalışır). Checkpointer yalnızca onaylı yazma aracı verilen çalıştırmada; kesintisiz biten
@@ -1613,6 +1615,8 @@ tekrar 409.
 değerlendirilir; `deny` aracı çalıştırmaz, `approve` onay akışını zorunlu kılar. Yalnızca daraltır.
 
 ## ADR-045 — Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i
+
+> **Kısmen geçersiz — ANAYASA §14, ADR-055.** Madde 3'teki "çerçeve araçlarını izin listesiyle kapalı tut, `SkillsMiddleware` yerine kendi aracımız" kısmı §6.1 Ç1–Ç2 ile geçersizdir; harness taşınırken çerçevenin skill ara katmanı değerlendirilir.
 
 **Sorun.** Skill'ler kısa biçim yönergeleriydi (YAML, ≤ 1500 karakter) ve hepsi her turda talimata ekleniyordu.
 Doküman dışı işler (Jira, sözleşme, yazışma) için gereken görev bilgisi taşınamıyor, kurum kendi bilgisini
@@ -1667,7 +1671,7 @@ tek istek–tek yanıt olduğundan "onay bekliyor" durumunu taşıyamıyordu. G�
 3. **API'de yazma kipleri** (asistan tanımı, sürümlenir — ADR-043): `api_write = off` (varsayılan; yazma aracı
    modele verilmez) · `approve` (çağıran uygulama onaylar) · `auto` (`api_auto_tools` listesindekiler onaysız,
    diğerleri onaylı). Liste yalnızca seçili bağlantıların yazma araçlarından olabilir, en çok 20. Otomatik yazma
-   kural 5'in **yöneticinin açıkça seçtiği** istisnasıdır: her çağrı onaylanmış bekleyen işlem satırı ve
+   ANAYASA §7.8'in **yöneticinin açıkça seçtiği** istisnasıdır: her çağrı onaylanmış bekleyen işlem satırı ve
    `mcp.auto_write` denetim kaydı bırakır (araç, anahtar adı; argüman yok).
 4. **Onaylayan özne** kanala göre türetilir (ADR-040/044 eki): portal `user:<sub>` (bugünkü),
    API `api:<anahtar izi>`, gömülü pencere `embed:<ziyaretçi>`. Karar yalnızca aynı özneden.
@@ -1693,6 +1697,8 @@ bildirimi geldi.
 
 ## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
 
+> **Kısmen geçersiz — ANAYASA §14, ADR-055.** Alt asistanın elle iç içe çalıştırılması ve onayı geçici çözümdür; §6.1 Ç1'e göre alt çizge / ajan araç olarak taşınır.
+
 **Sorun.** Değerlendirme (ADR-024) yalnızca cevap kalitesini ölçüyordu: bağlı sistem kullanan asistanda doğru araç
 doğru girdiyle mi çağrıldı, yazmada onay istendi mi, kaç adım / token harcandı görünmüyordu; koşu okuma araçlarında
 canlı sisteme gidiyordu (tekrarlanamaz, kurumun verisi değişince skor oynar). Asistanlar birbirini kullanamıyordu.
@@ -1717,7 +1723,7 @@ Yayın tek kademeydi: yeni sürüm doğrudan bütün kanallara geçiyor, API / g
    adım girdisini göstermez (ADR-044), kayıt yöneticinin kendi sorusuyla daha açık.
 4. **Alt asistan (asistan araç olarak)**: asistan tanımında `delegates: [{assistant, when}]` (sınır
    `delegates_per_assistant`, varsayılan 3; sürümlenir). Model `asistana_sor(asistan, soru)` aracını alır.
-   Alt çalıştırma aynı `AgentRunner`, **aynı müşteri anahtarı** (kural 7), aynı kanal; alt asistanın **yayın**
+   Alt çalıştırma aynı `AgentRunner`, **aynı müşteri anahtarı** (ANAYASA §7.6), aynı kanal; alt asistanın **yayın**
    sürümü (taslak hiçbir zaman; test ortamında test etiketi, yoksa üretim). Sınırlar: **derinlik 1** (alt asistan
    başka asistana soramaz), **yazma yok** (onay iç içe geçmez), koleksiyonlar çağıranın erişimiyle, kullanım üst
    çalıştırmaya eklenir, süre `delegate_timeout_s`. Döngü (A ↔ B) kayıtta reddedilir (`delegate_cycle`).
@@ -1768,7 +1774,7 @@ arka plan çalıştırmaları süreç içindeydi (tek kopya), müşteri sonucu y
    aşınca `interrupted`. Kiracı eşzamanlılık kapısı Redis'te ortak (`gate:<kiracı>`, Lua ile atomik).
 5. **Webhook**: kurum (owner/admin) en çok `webhooks_per_tenant` adres, olay seçimi (`run.requires_action`,
    `run.completed`, `run.failed`), imza sırrı bir kez gösterilir. Gövde **içeriksiz** (çalıştırma kimliği, durum, model,
-   bekleyen aracın adı; kural 4). `X-Hisar-Signature: t=…,v1=HMAC-SHA256(t + "." + gövde)`, `Idempotency-Key`.
+   bekleyen aracın adı; ANAYASA §7.7). `X-Hisar-Signature: t=…,v1=HMAC-SHA256(t + "." + gövde)`, `Idempotency-Key`.
    Teslim `webhook-worker` ile ve **ayrı çıkış vekilinden** (`webhook-egress`, mcp-egress kuralları); üstel geri
    çekilmeli `webhook_retries` deneme, son denemesi de düşen art arda teslimlerde adres askıya alınır (denetim kaydı).
    Portalda deneme gönderimi ve son teslimler.
@@ -1813,7 +1819,7 @@ söylemeden eksik çalışıyordu.
    hâle getir ya da yapılamadığını söyle"), adımda `error: policy_denied` + kural adı ve mesajı (gömülü pencerede mesaj
    yok); `approve` → onay akışı (portal kartı, API'de `requires_action`, pencerede kart) — API `auto` kipinde de.
    Kuru çalıştırma (önizleme, değerlendirme) aynı kuralları uygular. Denetim kaydı `tool_rule.applied` (kural, araç,
-   sonuç; argüman yok — kural 4). Kural değişikliği `tool_rule.created/updated/deleted/reordered`.
+   sonuç; argüman yok — ANAYASA §7.7). Kural değişikliği `tool_rule.created/updated/deleted/reordered`.
 4. **Portal.** `/mcp/rules` (owner/admin): liste, ekle, düzenle, sil, sırala, **dene** (örnek girdi + kayıtlı kurallar
    + düzenlenen taslak; hiçbir şey kaydedilmez, araç çalışmaz). Doğrulama: araç katalogda var mı, `approve` yazma
    aracında mı, asistan kısa adı kurumda mı; koşul alanı aracın girdi şemasında yoksa **uyarı** (engel değil: şema
@@ -1853,7 +1859,7 @@ Tek bir koşunun adımlarını gösteren ekran yoktu; elde yalnızca istek kimli
    Geçersiz çağrı yürütülmez (`from_openai` → `invalid_tool_calls`). Yeniden denemelerin token'ı kullanıma sayılır.
 2. **Yedek rol** (`models.toml` `[<arka uç>.fallbacks]`, ör. yerelde `strong → medium`; sunucuda iki rol aynı
    model olduğu için yok — aynı modele giden yedek yok sayılır): denemeler tükenince ya da model geçidi
-   `gateway_unavailable` / `model_timeout` verince **bir kez** denenir. Kod rol adı kullanır (kural 3).
+   `gateway_unavailable` / `model_timeout` verince **bir kez** denenir. Kod rol adı kullanır (ANAYASA §7.5).
    `agent_fallback_enabled` (1) ile kurum başına kapatılabilir.
 3. **Dürüst sonuç:** yine de boşsa `empty_answer` (502, kategori `model`). Portalda "Asistan şu an cevap
    üretemedi…", `/v1/runs` `failed`; sessiz boş "tamamlandı" biter. Onay bekleyen işlem ya da üretilen dosya varsa
@@ -1879,7 +1885,7 @@ Tek bir koşunun adımlarını gösteren ekran yoktu; elde yalnızca istek kimli
 **Reddedilenler.** Boş cevapta kullanıcıya sabit metni "cevap" olarak vermek (hata sayılmaz, alarm ve analitik
 görmez); akışta yeniden denemeyi istemciye bırakmak (her kanal ayrı uygulamak zorunda kalır); her model çağrısını
 ajan katmanında da yeniden denemek (LiteLLM zaten deniyor, gecikme katlanır); koşu izine araç girdisi / çıktısı
-koymak (kural 4); harici izleme ürünü (ADR-016).
+koymak (ANAYASA §7.7); harici izleme ürünü (ADR-016).
 
 **Sonuç.** Göç 0043; yeni kısıtlar `agent_empty_retries`, `agent_fallback_enabled`; yeni hata kodu `empty_answer`;
 `models.toml` `fallbacks`; yeni alarm; yeni ölçüm `make eval-harness`. İlk ölçüm (2026-10-12, yerel 14B, 40 × 3 × 2):
@@ -2014,6 +2020,8 @@ izin değişikliği (belirteç oturumla biter, en çok `sandbox_session_ttl_s`);
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 
+> **Kısmen geçersiz — ANAYASA §14, ADR-055.** `ApprovalScope` + `uuid5` ile elle iç içe onay geçici çözümdür; §6.1 Ç1'e göre LangGraph alt çizge ad alanlarına taşınır.
+
 **Sorun.** Alt asistan (ADR-047) yalnızca okuyabiliyordu, kendi alt asistanı yoktu ve aynı turda birden çok alt
 asistana sorulsa da kiracı kapısı ve süre ayrı ayrı düşünülmemişti. "Proje asistanı, Jira asistanına kayıt
 açtırsın" gibi iş bölümü kurulamıyordu.
@@ -2046,4 +2054,87 @@ asistan adıyla kaydetmek (karar kökte, kökün adıyla doğrulanır).
 
 **Sonuç.** Göç yok. Kısıtlar `delegate_depth_max`, `delegate_parallel_max`; `pending_action.via`; adım çıktısı
 özyinelemeli; `hisar_core/patterns.step_matches`.
+
+## ADR-055 — Mimari anayasa: modüler monolit, çerçeve önce, bağımsız denetmen
+
+**Sorun.** Aşama aşama büyüyen kod, belgelenmiş ilkelerden koptu. Ölçüm (2026-10-12):
+- ajan servisi başka modüllere ait yaklaşık 20 tabloyu doğrudan okuyordu;
+- bilgi katmanının yazma yolu ve ajanın doküman okuması vektör deposuna doğrudan bağlıydı (Qdrant geçişi üç yerde
+  değişiklik demekti);
+- portalın tek Unit of Work'ü bütün tabloları taşıyordu;
+- ajan çalıştırıcısı (1.327 satır) çerçevenin özelliklerini kapatıp paralelini yazıyordu.
+
+Kurallar belgedeydi ama yalnızca katman import'ları testle denetleniyordu; süreç (servis) birim alınmıştı, modül
+sınırı yoktu.
+
+**Karar.**
+1. `docs/ANAYASA.md` projenin tek bağlayıcı mimari ve süreç kaynağıdır. `docs/12`, `docs/13`, `docs/14` kaldırıldı.
+2. Mimari **modüler monolittir**: sekiz modül (platform, inference, knowledge, studio, harness, connections,
+   sandbox, conversations), her tablonun tek sahibi (§2). Modüller yalnızca birbirinin `contract`'ını kullanır, durum
+   değişikliğini **transactional outbox** ile yayar (eski "Outbox kullanılmaz" kararı geçersiz). Altyapı port
+   arkasındadır. Mikroservis yapılmaz.
+3. **Çerçeve önce** (§6): ajan katmanında LangGraph + LangChain v1 bileşenleri kullanılır; kendi kodumuz yalnızca
+   çerçevenin bilmediği alanda. ADR-041'in ilgili kısmı geçersiz.
+4. Kurallar test olur: `tests/test_modules.py`. Tablo sahipliğini anayasadan okur ve şunları taban listeleriyle
+   denetler:
+   - modüller arası tablo erişimi;
+   - dosya boyutu;
+   - paylaşılan çekirdekteki iş kavramları;
+   - modül import'ları;
+   - dinamik SQL.
+
+   Bugünkü ihlaller taban listesindedir ve yalnızca küçülebilir.
+5. **Bağımsız denetmen** (`.claude/agents/denetmen.md`): tasarım ve teslim kapısı, düzenli sapma denetimi.
+   UYGUN DEĞİL kararı işi durdurur; TL karar verir.
+6. Desenler ilk gerçek tüketiciyle gelir. Outbox altyapısı ilk süreçler arası olayla, HTTP taşıması modül ayrı
+   süreçte koşunca kurulur.
+
+**Reddedilenler.**
+- Mikroservis: ayrı depo, ayrı veritabanı ve ağ maliyeti; iki kişilik ekipte işletme yükü.
+- Süreç başına katman modelini sürdürmek: modül sınırı olmadığı için borç büyüyordu.
+- Kuralları yalnızca belgede tutmak: kopuşun nedeni buydu.
+- LangGraph Agent Server'ı lisanslamak ve Aegra'yı çatallamak; ayrıntısı H15 tartışmasında. Çalıştırma API'si Agent
+  Protocol biçimini izler ki bu seçenekler açık kalsın.
+
+**Ek kararlar (aynı gün, TL isteğiyle).**
+7. **Az kod, önce hazır çözüm** (§1.4, §6): önce yığının yeteneği, sonra olgun ve lisansı uygun kütüphane, en son
+   kendi kodumuz. Tasarım kapısında "hazır çözüm notu" var. Temiz kod ilkeleri (§4.2).
+8. **Teknoloji yığını üç sınıftır** (§8):
+   - **Çekirdek:** nadiren değişir.
+   - **Port arkasında:** adaptörle değişir.
+   - **Çerçeve:** sürümle yükselir, sarmalanmaz.
+
+   Tespitler: Arq bakım kipinde, dayanıklı iş ve zamanlanmış iş için DBOS Transact değerlendirilecek. `deepagents`
+   kaldırılacak. `minio` istemcisi ve `simpleeval` için değerlendirme yapılacak.
+9. **inference modülü** (Model Hub): `model_prices` platform'dan inference'a geçti. Model kataloğu
+   (`hisar_core/models.py`) bu modülün sözleşmesine taşınacak.
+10. **Dış (frontier) model politikası** (§7.13):
+    - varsayılan kapalı, kurum açar;
+    - zorunlu maskeleme;
+    - yerel modelin yedeği dış model olamaz;
+    - ayrı çıkış yolu;
+    - çağrı başına harcama kaydı.
+
+    Ön koşullar (§15 madde 10 a–g) tamamlanmadan dış model eklenmez.
+11. **Tedarik zinciri** (§7.14): imaj özetle, bağımlılık kilit dosyasıyla, yeni bağımlılık lisans ve güvenlik
+    geçmişi kontrolüyle eklenir. LiteLLM'in PyPI paketi kullanılmaz; Mart 2026'da paket tedarik zinciri saldırısına
+    uğradı.
+12. **Global tekil durum yok** (§7.15) ve **büyüme yolu** (§16): yeni sınırlı bağlam = yeni modül, mevcut yetenek =
+    genişleme noktası. Harness girdi/çıktısı çerçevenin olay modeliyle olay akışıdır (Ç7). Kullanım ölçümünün biçimi
+    ortaktır (`usage.recorded`); altyapısı faturalamayla gelir.
+
+**Reddedilenler (ek).**
+- Dış modeli bugünkü açık çıkış vekiliyle ve `customer = true` ile eklemek: kiracılara varsayılan açık olur, çıkış
+  denetlenemez.
+- Gelecek modüller için şimdiden kod iskeleti: erken mühendislik.
+- Yığını mutlak bir liste olarak yazmak: değişim yolu olmayan liste esnekliği öldürür.
+
+**Geri dönüş koşulu (ek).** Bir yığın bileşeni bakım dışı kalırsa ya da güvenlik olayı yaşarsa §8'deki değişim yolu
+ADR ile işletilir.
+
+**Açık soru.** Webhook dağıtımı (`tenant_webhooks`) bugün harness'ta. knowledge tek başına sunulup
+`document.ready` bildirimi gerekince platform modülüne taşınması değerlendirilir.
+
+**Geri dönüş koşulu.** Modül sınırları bir yıl içinde iki kez büyük taşıma gerektirirse (yanlış kesilmiş sınır)
+modül haritası yeniden tasarlanır. Denetmen kapıları ortalama aşama süresini iki katına çıkarırsa kapsamı daraltılır.
 

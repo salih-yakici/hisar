@@ -1,5 +1,5 @@
 /**
- * Frontend katman kuralı (docs/14 › Frontend) — backend'deki tests/test_architecture.py'nin karşılığı.
+ * Frontend katman kuralı (ANAYASA §4.1) — backend'deki tests/test_architecture.py'nin karşılığı.
  *
  * 1. Özellikler birbirini import etmez; ortak olan components/shared veya lib'e taşınır.
  * 2. Bileşen veri çekmez, hook çağırır: features/<x>/components ve components/ altında

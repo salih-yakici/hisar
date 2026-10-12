@@ -1,4 +1,4 @@
-"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+"""Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from uuid import UUID
 
 from fastapi import Depends, Request

@@ -3,7 +3,7 @@
 EvaluationService web isteğinde (set yönetimi, koşu başlatma, sonuç okuma); EvalRunner işçide (soru soru
 asistanı çağırır, yargıca sorar, kesin kontrolleri uygular, sonucu hemen yazar — işçi yeniden başlarsa
 kaldığı yerden devam eder). Asistan çağrısı ve yargıç ChatService üzerinden: harcama kiracının takımına
-(ADR-009), dakikalık asistan sınırı ortak. Sorular, cevaplar ve gerekçeler loglanmaz (kural 4).
+(ADR-009), dakikalık asistan sınırı ortak. Sorular, cevaplar ve gerekçeler loglanmaz (ANAYASA §7.7).
 """
 from __future__ import annotations
 

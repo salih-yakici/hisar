@@ -1,5 +1,5 @@
 /**
- * portal-api'ye TEK giriş noktası (docs/14 › Frontend kural 4).
+ * portal-api'ye TEK giriş noktası (ANAYASA §4.1 kural 4).
  *
  * - Aynı köken: /api/* → portal-api (Vite proxy yerelde, ters proxy sunucuda); çerez otomatik.
  * - GET dışı her istekte X-Hisar-CSRF (docs/03 › Oturum ve CSRF).

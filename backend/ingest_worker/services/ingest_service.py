@@ -1,6 +1,6 @@
 """Alma hattı (docs/06): oku → ayrıştır → normalize/parçala → gömme → indeksle → ready.
 
-Saga-lite (docs/14): durum alanı + idempotent adımlar + Arq yeniden denemesi. Parçalar ve
+Saga / süreç yöneticisi (ANAYASA §5): durum alanı + idempotent adımlar + Arq yeniden denemesi. Parçalar ve
 durum tek işlemde yazılır: yarım indeks olmaz. Gömme platform maliyetidir (ADR-009 istisnası).
 """
 from __future__ import annotations

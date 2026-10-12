@@ -1,4 +1,4 @@
-"""Kısıt anahtarları ve kapsamları. Değerler burada DEĞİL (kural 9): infra/limits.toml."""
+"""Kısıt anahtarları ve kapsamları. Değerler burada DEĞİL (ANAYASA §7.10): infra/limits.toml."""
 from enum import StrEnum
 
 

@@ -313,7 +313,7 @@ async def test_webhook_notify_sign_retry_and_final():
                                                              "output": {"text": "gizli cevap"}})
     await WebhookNotifier(hooks, queue).run_changed(tenant, {"id": "r1", "status": "running", "model": "m"})
     (did,) = hooks.deliveries
-    assert "gizli cevap" not in json.dumps(hooks.deliveries[did]["payload"])              # içeriksiz (kural 4)
+    assert "gizli cevap" not in json.dumps(hooks.deliveries[did]["payload"])              # içeriksiz (ANAYASA §7.7)
     sender = Sender(ok=False)
     deliverer = WebhookDeliverer(hooks, queue, sender, type("L", (), {"get": staticmethod(_two)})())
     assert await deliverer.deliver(tenant, did) == "retry" and queue.hooks[-1][2] == webhook.backoff_s(1)

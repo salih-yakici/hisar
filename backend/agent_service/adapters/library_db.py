@@ -1,4 +1,4 @@
-"""DocumentLibrary'nin Postgres uygulaması: tenant_session (RLS) + her sorguda açık tenant_id (kural 1)."""
+"""DocumentLibrary'nin Postgres uygulaması: tenant_session (RLS) + her sorguda açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 from uuid import UUID

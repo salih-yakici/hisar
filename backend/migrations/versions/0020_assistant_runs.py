@@ -6,7 +6,7 @@ Revises: 0019
 assistant_runs: asistan çağrısı başına bir satır — süre, sonuç (answered / not_found / error), hata kodu ve
 kategorisi, koruma kuralının etiketi (TCKN, IBAN… ya da "word"; kelime asla), araç adımlarının adı + sonucu,
 istek kimliği (kullanıcının gördüğü referans kodu). Soru, cevap, araç girdisi/çıktısı ve kullanıcı kimliği YOK
-(kural 4, KVKK: kurum yöneticisi çalışanın ne sorduğunu buradan göremez).
+(ANAYASA §7.7, KVKK: kurum yöneticisi çalışanın ne sorduğunu buradan göremez).
 - RLS + FORCE; agent-service (hisar_app) yazar, portal (hisar_app) kendi kurumununkini okur.
 - Saklama: ingest-worker süpürücüsü kurum kurum (RLS bağlamında) eskiyenleri siler
   (ASSISTANT_RUN_RETENTION_DAYS, varsayılan 90 gün). Satırlar değiştirilmez (UPDATE yok).

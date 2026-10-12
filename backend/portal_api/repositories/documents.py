@@ -26,7 +26,7 @@ def _document(r) -> Document:
 
 
 class PgDocumentRepository:
-    """RLS + her sorguda açık tenant_id (kural 1)."""
+    """RLS + her sorguda açık tenant_id (ANAYASA §7.1)."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id

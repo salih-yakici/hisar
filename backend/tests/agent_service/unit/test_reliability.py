@@ -42,7 +42,7 @@ async def test_empty_answer_is_retried_and_trace_is_contentless():
     assert kinds.count("model") == 3 and "retry" in kinds and "tool" in kinds
     tool = next(e for e in run.timeline if e["k"] == "tool" and e["tool"] == "search_documents")
     assert tool["ok"] and tool["ms"] >= 0
-    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # kural 4
+    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # ANAYASA §7.7
 
 
 async def test_fallback_role_is_tried_once_then_empty_answer_error_is_recorded():

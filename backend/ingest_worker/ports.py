@@ -1,4 +1,4 @@
-"""ingest-worker'ın dış bağımlılıkları (docs/14). Servisler yalnızca bunları bilir."""
+"""ingest-worker'ın dış bağımlılıkları (ANAYASA §4). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
 from collections.abc import Mapping

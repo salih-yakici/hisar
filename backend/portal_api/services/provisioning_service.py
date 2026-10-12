@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 
 class ProvisioningService:
-    """Kiracı onayı ve kurulumu — saga-lite (docs/14, ADR-014).
+    """Kiracı onayı ve kurulumu — saga / süreç yöneticisi (ANAYASA §5, ADR-014).
 
     pending_approval → provisioning → [Keycloak org + üyelik, LiteLLM takımı] → active.
     Her dış adım idempotent; yarıda kalan `resume` ile kaldığı yerden tamamlanır.

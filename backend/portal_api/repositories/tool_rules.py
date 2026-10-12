@@ -1,4 +1,4 @@
-"""Bağlı sistem araçları için kurum kuralları (göç 0042, ADR-049): RLS + açık tenant_id (kural 1)."""
+"""Bağlı sistem araçları için kurum kuralları (göç 0042, ADR-049): RLS + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json

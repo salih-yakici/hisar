@@ -11,7 +11,7 @@ const seconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).forma
 
 /**
  * Tek koşunun zaman çizelgesi (ADR-050): model turları, araç adımları, yeniden deneme ve yedek model olayları.
- * Soru, cevap, araç girdisi / çıktısı yok (kural 4) — yalnızca ad, süre, sonuç, sayı. Veri çekmez.
+ * Soru, cevap, araç girdisi / çıktısı yok (ANAYASA §7.7) — yalnızca ad, süre, sonuç, sayı. Veri çekmez.
  */
 export function RunTimeline({ run }: { run: RunDetail }) {
   const { t } = useTranslation()

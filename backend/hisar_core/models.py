@@ -1,4 +1,4 @@
-"""Model kataloğu (ADR-026, kural 3): `infra/models.toml` model adlarının tek kaynağı.
+"""Model kataloğu (ADR-026, ANAYASA §7.5): `infra/models.toml` model adlarının tek kaynağı.
 
 Kod yalnızca ROL adını bilir (`strong`, `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna
 (MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı döner — önek + model anahtarı, ör. `bp-qwen3.8-27b`.

@@ -1,4 +1,4 @@
-"""Kurumun sandbox ağ izin listesi (göç 0046): RLS + açık tenant_id (kural 1)."""
+"""Kurumun sandbox ağ izin listesi (göç 0046): RLS + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 from uuid import UUID

@@ -1,4 +1,4 @@
-"""Kurum SSO'su (göç 0025, ADR-034): RLS + açık tenant_id (kural 1). İstemci sırrı yalnızca onay beklerken durur."""
+"""Kurum SSO'su (göç 0025, ADR-034): RLS + açık tenant_id (ANAYASA §7.1). İstemci sırrı yalnız onay beklerken."""
 from __future__ import annotations
 
 import json

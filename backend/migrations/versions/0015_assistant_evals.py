@@ -10,7 +10,7 @@ Revises: 0014
   taslak tanımı, başlatanın yetki anlık görüntüsü (işçi aynı gruplarla çağırır).
 - eval_results: soru başına sonuç; vaka sonradan silinse de soru/beklenen anlık görüntü olarak kalır.
 - Hepsi kiracı RLS'i + bileşik FK (başka kiracının asistanına/koşusuna satır yazılamaz). Müşteri verisi:
-  loglanmaz (kural 4), kiracı silinince düşer.
+  loglanmaz (ANAYASA §7.7), kiracı silinince düşer.
 """
 from alembic import op
 

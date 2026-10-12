@@ -1,4 +1,4 @@
-"""api-bridge port'ları (docs/14): servis yalnızca bunları bilir."""
+"""api-bridge port'ları (ANAYASA §4): servis yalnızca bunları bilir."""
 from __future__ import annotations
 
 from dataclasses import dataclass

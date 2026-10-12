@@ -21,7 +21,7 @@ def _row(r) -> McpConnection:
 
 
 class PgMcpRepository:
-    """Kiracının MCP bağlantıları (göç 0014): RLS + açık tenant_id (kural 1)."""
+    """Kiracının MCP bağlantıları (göç 0014): RLS + açık tenant_id (ANAYASA §7.1)."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id

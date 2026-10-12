@@ -1,4 +1,5 @@
-"""Süpürücü (docs/14: outbox yerine süpürücü; docs/02 › Silme davranışı). Periyodik, idempotent.
+"""Süpürücü (docs/02 › Silme davranışı). Periyodik, idempotent. Geçiş — ANAYASA §15 madde 3: başka modüllerin
+tablosuna dokunan süpürme olay / outbox'a taşınacak.
 
 Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunur (göç 0009).
 - processing'de takılı (işçi çöktü) → yeniden kuyruğa ya da deneme bitti → failed

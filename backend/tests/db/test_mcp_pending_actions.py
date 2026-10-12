@@ -51,7 +51,7 @@ async def test_propose_then_approve_once(app_engine, tenants):
         audit = (await s.execute(text("SELECT action, detail::text AS d FROM audit_log WHERE tenant_id = :t "
                                       "AND resource = :r ORDER BY id"), {"t": acme, "r": str(action.id)})).all()
     assert [a.action for a in audit] == ["mcp.action_proposed", "mcp.action_approved"]
-    assert all("Gizli müşteri" not in a.d for a in audit)                       # kural 4: argüman yok
+    assert all("Gizli müşteri" not in a.d for a in audit)                       # ANAYASA §7.7: argüman yok
 
 
 async def test_reject_expired_and_other_tenant(app_engine, tenants):

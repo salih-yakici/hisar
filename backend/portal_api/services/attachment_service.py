@@ -1,6 +1,6 @@
 """Sohbete dosya ekleme (ADR-038): dosya tanınır (uzantı + imza), zip bombası denetlenir, metin çıkarılır (OCR yok)
 ve konuşma toplamı sınırında kırpılır. Ham dosya saklanmaz — yalnızca kod çalıştırması açık asistan için istenirse
-kısa süre (ADR-042); metin içeriği loglanmaz (kural 4)."""
+kısa süre (ADR-042); metin içeriği loglanmaz (ANAYASA §7.7)."""
 from __future__ import annotations
 
 import asyncio

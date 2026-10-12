@@ -20,7 +20,7 @@ class Source:
 
 @dataclass(frozen=True)
 class Step:
-    """Ajanın attığı bir araç adımı. Çıktı burada YOK (kural 4: müşteri verisi)."""
+    """Ajanın attığı bir araç adımı. Çıktı burada YOK (ANAYASA §7.7: müşteri verisi)."""
 
     tool: str
     arguments: dict
@@ -44,7 +44,7 @@ class ProposedAction:
     id: UUID
     connection: str               # bağlantının görünen adı
     tool: str
-    arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (kural 4)
+    arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (ANAYASA §7.7)
     expires_at: str               # ISO 8601
     via: tuple[str, ...] = ()     # alt asistan zinciri (ADR-054): öneriyi yapan alt asistan(lar), üstten alta
 

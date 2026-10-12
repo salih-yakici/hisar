@@ -1,6 +1,6 @@
 """Koşu izi (ADR-050, owner/admin): asistan koşularının listesi ve tek koşunun zaman çizelgesi — içeriksiz.
 
-Soru, cevap, araç girdisi ve çıktısı burada YOK (kural 4, ADR-031): model turları (süre, token), araç adımları
+Soru, cevap, araç girdisi ve çıktısı burada YOK (ANAYASA §7.7, ADR-031): model turları (süre, token), araç adımları
 (ad, süre, sonuç, kayıt sayısı), yeniden deneme / yedek model olayları, hata kategorisi ve istek kimliği.
 """
 from __future__ import annotations

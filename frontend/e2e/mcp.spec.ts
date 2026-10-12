@@ -50,7 +50,7 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
   await expect(write).toContainText("Yazma · onaylı")
   await expect(tools.getByRole("group", { name: "Onaylı yazma araçları" })).toContainText("kendiliğinden çalıştırmaz")
   await read.getByRole("checkbox").check()
-  await write.getByRole("checkbox").check() // kural 5: her çağrı kullanıcı onayıyla (ADR-040)
+  await write.getByRole("checkbox").check() // ANAYASA §7.8: her çağrı kullanıcı onayıyla (ADR-040)
   await snap(page, info, "91-mcp-araclar")
   await tools.getByRole("button", { name: "Araçları kaydet" }).click()
   await expect(page.getByText("Araçlar güncellendi.")).toBeVisible()

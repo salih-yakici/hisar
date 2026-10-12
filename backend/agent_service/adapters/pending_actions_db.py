@@ -1,7 +1,7 @@
-"""PendingActions'ın Postgres uygulaması (göç 0032, ADR-040): tenant_session (RLS) + açık tenant_id (kural 1).
+"""PendingActions'ın Postgres uygulaması (göç 0032, ADR-040): tenant_session (RLS) + açık tenant_id (ANAYASA §7.1).
 
 Karar satır kilidiyle verilir (aynı işlem iki kez onaylanamaz). Argümanlar karar anında silinir; denetim
-kaydına yalnızca bağlantı ve araç adı yazılır (kural 4).
+kaydına yalnızca bağlantı ve araç adı yazılır (ANAYASA §7.7).
 """
 from __future__ import annotations
 
@@ -101,6 +101,6 @@ class DbPendingActions:
 
 
 def _detail(user: str, assistant: str, connection: str, tool: str) -> str:
-    """İçeriksiz: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (kural 4)."""
+    """İçeriksiz: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (ANAYASA §7.7)."""
     return json.dumps({"by": user, "assistant": assistant, "connection": connection, "tool": tool[:120]},
                       ensure_ascii=False)

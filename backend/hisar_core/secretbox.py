@@ -1,4 +1,4 @@
-"""Kuyruğa giren sırrın şifrelenmesi (ADR-048): AES-GCM, anahtar ortamdan (`RUNS_KEY_SECRET`, kural 2).
+"""Kuyruğa giren sırrın şifrelenmesi (ADR-048): AES-GCM, anahtar ortamdan (`RUNS_KEY_SECRET`, ANAYASA §7.4).
 
 Arka plan çalıştırması müşterinin anahtarıyla yürür (ADR-009); anahtar Redis'teki iş yükünde yalnızca şifreli
 durur, iş bitince iş kaydıyla silinir. Şifreli metin `v1.<nonce>.<şifreli>` (base64url). Bağlam (`aad`) iş

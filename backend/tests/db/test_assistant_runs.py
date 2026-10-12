@@ -136,4 +136,4 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
         assert recent[0]["id"] == only[0]["id"]
         run_id = only[0]["id"]
     async with tenant_session(async_sessionmaker(app_engine), globex) as s:
-        assert await PgAssistantRunRepository(s, globex).get_run(run_id) is None               # RLS + kural 1
+        assert await PgAssistantRunRepository(s, globex).get_run(run_id) is None               # RLS + ANAYASA §7.1

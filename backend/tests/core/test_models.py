@@ -1,4 +1,4 @@
-"""Model kataloğu (ADR-026, kural 3): models.toml tek kaynak; doğrulama, rol → ad, üretilen dosyaların eşitliği."""
+"""Model kataloğu (ADR-026, ANAYASA §7.5): models.toml tek kaynak; doğrulama, rol → ad, üretilen dosyaların eşitliği."""
 import tomllib
 from copy import deepcopy
 

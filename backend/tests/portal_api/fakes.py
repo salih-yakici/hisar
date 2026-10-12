@@ -1,4 +1,4 @@
-"""portal_api port'larının bellek içi sahteleri (docs/14: port sözleşmesine uyar)."""
+"""portal_api port'larının bellek içi sahteleri (ANAYASA §9: port sözleşmesine uyar)."""
 from __future__ import annotations
 
 import secrets

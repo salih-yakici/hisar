@@ -340,7 +340,7 @@ POST /playground/chat {model: strong|medium, system_prompt?, temperature 0–1, 
 - Düz model: doküman ve araç yok. Portal sohbet anahtarı **boş grup kümesiyle** (hiçbir koleksiyonu
   görmez); harcama kiracı takımına (ADR-009), dakikalık sınır asistan sohbetiyle ortak
   (`agent_calls_per_minute`). Herkes kullanabilir.
-- `system_prompt` ≤ 8000, boşsa gönderilmez. `embedding` ve gerçek model adları reddedilir (kural 3).
+- `system_prompt` ≤ 8000, boşsa gönderilmez. `embedding` ve gerçek model adları reddedilir (ANAYASA §7.5).
 - Asistan denemesi ayrı uç değil: `POST /assistants/{id}/chat` (yönetici kaydetmeden model, sıcaklık ve
   koleksiyon daraltmayı `draft` ile dener). Tüm sohbet yanıtları artık `usage` ve `duration_ms` taşır.
 
@@ -778,7 +778,7 @@ GET /activity                                 (owner/admin) → [{action, at}]  
   (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
   artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").
 - **Ham yanıt aktarılmaz:** model kırılımı yalnızca API adlarıyla (`model_groups`: `bp-…`, models.toml) — iç model
-  adı (`models` kırılımı) okunmaz (kural 3). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
+  adı (`models` kırılımı) okunmaz (ANAYASA §7.5). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
   sohbet anahtarları "Portal sohbeti" tek satırında. Asistan kırılımı agent-service'in her model çağrısına
   koyduğu kiracıya özgü etiketten: `t:<tenant_id>:assistant:<slug>` — portal yalnızca kendi etiketlerini sorgular.
 - `/status` yalnızca çalışıyor/çalışmıyor ve işleme kuyruğu uzunluğu döner (hata metni, adres yok).
@@ -862,7 +862,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |
 | `mcp_connection_exists` | 409 | Kurumda aynı kısa adlı bağlantı var |
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
-| `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (kural 5) |
+| `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (ANAYASA §7.8) |
 | `mcp_auth_failed` | 502 | Bağlı sistem kimlik bilgisini reddetti (401/403); kimlik bilgisini güncelle |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
@@ -1039,7 +1039,7 @@ Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 ```
 
 `usage` ajanın tüm model çağrılarının toplamıdır. Araç girdileri yanıtta döner ama araç
-çıktıları ve içerik loglanmaz (kural 4).
+çıktıları ve içerik loglanmaz (ANAYASA §7.7).
 
 ```
 GET  /health                → {"status": "ok"}

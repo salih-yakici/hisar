@@ -3,7 +3,7 @@
 Kullanıcı yalnızca KENDİ konuşmasındaki asistan cevabına geri bildirim verir (başkasınınki 404 — kurum yöneticisi
 dahil, ADR-032). Paylaşırsa soru + cevap kişisel veri desenleriyle maskelenerek saklanır ve yöneticinin aday
 listesine düşer; paylaşmazsa yöneticiye yalnızca sayı gider. Aday, yöneticinin düzeltmesiyle asistanın
-değerlendirme setine eklenir (ADR-024). İçerik loglanmaz (kural 4); denetim kaydı içeriksiz.
+değerlendirme setine eklenir (ADR-024). İçerik loglanmaz (ANAYASA §7.7); denetim kaydı içeriksiz.
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
   Yerelden (tünel):   make gpu-smoke host=127.0.0.1      (make gpu-tunnel açıkken)
   Tek model:          make gpu-smoke m=bge-m3
 
-Modeller, adlar, portlar ve roller models.toml'dan; burada model adı yok (kural 3).
+Modeller, adlar, portlar ve roller models.toml'dan; burada model adı yok (ANAYASA §7.5).
 """
 from __future__ import annotations
 

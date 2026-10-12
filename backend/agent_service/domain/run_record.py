@@ -1,6 +1,6 @@
 """Asistan koşu özeti (ADR-031): asistan sağlığı ve hata kategorisi için, İÇERİKSİZ.
 
-Soru, cevap, araç girdisi ve çıktısı burada YOK (kural 4, KVKK): yalnızca süre, sonuç, hata kodu/kategorisi,
+Soru, cevap, araç girdisi ve çıktısı burada YOK (ANAYASA §7.7, KVKK): yalnızca süre, sonuç, hata kodu/kategorisi,
 koruma kuralının etiketi (TCKN, IBAN… ya da "word"; kelimenin kendisi asla) ve araç adımlarının adı + sonucu.
 """
 from __future__ import annotations

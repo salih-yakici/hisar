@@ -1,4 +1,4 @@
-"""Katman kuralı (docs/14-kod-mimarisi.md) — otomatik denetim.
+"""Mimari kurallar (docs/ANAYASA.md §3, §4, §15) — otomatik denetim.
 
 Her servis paketinde:
 - domain/ ve services/ framework/IO kütüphanesi import edemez

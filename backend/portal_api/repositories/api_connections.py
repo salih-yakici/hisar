@@ -1,4 +1,4 @@
-"""REST API bağlantıları (göç 0044, ADR-051): RLS + açık tenant_id (kural 1). Sır yalnızca şifreli yazılır."""
+"""REST API bağlantıları (göç 0044, ADR-051): RLS + açık tenant_id (ANAYASA §7.1). Sır yalnızca şifreli yazılır."""
 from __future__ import annotations
 
 import json

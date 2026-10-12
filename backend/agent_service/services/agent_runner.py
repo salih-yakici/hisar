@@ -202,7 +202,7 @@ class AgentRunner:
                  sandbox_domains: SandboxDomains | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
-        """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
+        """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._model_name = model_name
         self._store, self._skills = store, skills or {}
@@ -634,7 +634,7 @@ class AgentRunner:
         serial = asyncio.Lock()           # kiracı kapısı doluysa alt asistanlar sırayla (üstün yerinde)
 
         async def timed_tool(name: str, args: dict, call_id: str = "") -> str:
-            """Koşu izi (ADR-050): adımın adı, süresi, sonucu ve kayıt sayısı — girdi / çıktı yok (kural 4)."""
+            """Koşu izi (ADR-050): adımın adı, süresi, sonucu ve kayıt sayısı — girdi / çıktı yok (ANAYASA §7.7)."""
             before, started_at = len(result.steps), time.monotonic()
             try:
                 return await run_tool(name, args, call_id)
@@ -658,7 +658,7 @@ class AgentRunner:
 
         async def run_tool(name: str, args: dict, call_id: str = "") -> str:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
-            kaydı (kural 4: içerik loglanmaz)."""
+            kaydı (ANAYASA §7.7: içerik loglanmaz)."""
             if name == DELEGATE_TOOL and delegates:
                 return await ask_delegate(args, call_id)
             if name == SEARCH_TOOLS and spare:
@@ -1125,7 +1125,7 @@ def _safe_name(name: str) -> str:
 
 def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
-    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (kural 4)."""
+    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7)."""
     if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
         return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
