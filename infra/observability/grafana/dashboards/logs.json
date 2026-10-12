@@ -98,6 +98,52 @@
     },
     {
       "type": "timeseries",
+      "title": "Olaya göre hata ve uyarı (uygulama)",
+      "description": "Uygulama servislerinin olay adına göre hata ve uyarı sayısı (ANAYASA §4.3).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "topk(15, sum by (service, event) (count_over_time({service=~\"$service\", level=~\"error|warn|warning\"} | json | __error__=\"\" [$__auto])))",
+          "refId": "A",
+          "legendFormat": "{{service}} · {{event}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Keycloak olayları (giriş hatası, yönetim)",
       "description": "",
       "datasource": {
@@ -143,10 +189,10 @@
           "mode": "multi"
         }
       },
-      "id": 4,
+      "id": 5,
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 24,
         "h": 7
       }

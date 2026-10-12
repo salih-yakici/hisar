@@ -42,7 +42,7 @@ c.delete(f"/v1/sessions/{sid}", params={"tenant_id": T})
 print("belirteçsiz  :", httpx.post("http://127.0.0.1:8400/v1/sessions", json={}).status_code)
 # Vekilin doğrudan kötüye kullanımı
 d = httpx.Client(base_url="http://sandbox-docker-api:2375", timeout=20)
-good = {"Image": "hisar-sandbox:1", "Cmd": ["sleep","5"], "User": "10001:10001", "Labels": {"hisar-sandbox": "1"}, "NetworkDisabled": True,
+good = {"Image": "hisar-sandbox:2", "Cmd": ["sleep","5"], "User": "10001:10001", "Labels": {"hisar-sandbox": "1"}, "NetworkDisabled": True,
         "HostConfig": {"Runtime": "runc", "NetworkMode": "none", "Privileged": False, "CapDrop": ["ALL"], "ReadonlyRootfs": True,
                        "SecurityOpt": ["no-new-privileges"], "Tmpfs": {"/workspace": "rw,noexec,size=10m"}, "Memory": 64*1024*1024,
                        "NanoCpus": 500000000, "PidsLimit": 16, "AutoRemove": True}}

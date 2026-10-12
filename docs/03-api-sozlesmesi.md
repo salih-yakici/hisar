@@ -936,6 +936,36 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
+| `api_bridge_unavailable` | 503 | REST API bağlantısı bu kurulumda kapalı (`API_BRIDGE_SECRET` yok) |
+| `api_call_invalid` | 422 | REST aracına giden argüman şemaya uymuyor (api-bridge) |
+| `api_operation_limit_reached` | 409 | Bağlantıdaki işlem sayısı sınırı (`api_operations_per_connection`) |
+| `api_secret_unreadable` | 500 | Bağlantının kimlik bilgisi çözülemedi (anahtar değişti); bağlantı yeniden kaydedilir |
+| `api_spec_fetch_failed` | 422 | OpenAPI adresi alınamadı (https değil, ulaşılamadı, boyut sınırı) |
+| `api_spec_invalid` | 422 | OpenAPI / elle uç tanımı geçersiz |
+| `api_timeout` | 504 | Bağlı REST API süre içinde yanıt vermedi (api-bridge) |
+| `api_unreachable` | 502 | Bağlı REST API'ye ulaşılamadı (api-bridge) |
+| `assistant_conflict` | 409 | Aynı anda aynı adla asistan oluşturuldu; tekrar dene |
+| `capacity_full` | 409 | Platform kiracı kapasitesi dolu; onay kapasite açılınca yapılır (operatör) |
+| `change_request_closed` | 409 | Değişiklik isteği zaten sonuçlanmış (ADR-052) |
+| `change_request_exists` | 409 | Aynı hedef için bekleyen istek var |
+| `change_request_stale` | 409 | Hedef istekten sonra değişti; istek geçersiz, yeniden istenir |
+| `delegate_cycle` | 422 | Alt asistan zinciri döngü kuruyor (ADR-054) |
+| `delegate_invalid` | 422 | Geçersiz alt asistan tanımı |
+| `embedding_unavailable` | 502 | Gömme modeli yanıt vermedi (arama, rag-service) |
+| `environment_empty` | 409 | Test ortamında sürüm yok; önce teste yayınlanır |
+| `four_eyes_needs_two_admins` | 409 | Dört göz açılamaz: kurumda en az iki owner/admin yok |
+| `four_eyes_self` | 403 | İsteyen kendi isteğini onaylayamaz |
+| `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu |
+| `sandbox_domain_exists` | 409 | Alan adı izin listesinde zaten var |
+| `sandbox_domain_invalid` | 422 | Alan adı biçimi geçersiz (ADR-053) |
+| `sandbox_domain_limit_reached` | 409 | İzin listesi sınırı (`sandbox_domains_per_tenant`) |
+| `sandbox_file_not_found` | 404 | Sandbox'ta dosya yok |
+| `sandbox_file_too_large` | 413 | Sandbox dosya sınırı aşıldı |
+| `sandbox_session_not_found` | 404 | Sandbox oturumu yok ya da süresi doldu |
+| `sandbox_unavailable` | 503 | Kod çalıştırma ortamına ulaşılamadı |
+| `sandbox_write_failed` | 422 | Sandbox'a dosya yazılamadı (alan dolu olabilir) |
+| `tool_rule_invalid` | 422 | Araç kuralı geçersiz (ADR-049) |
+| `tool_rule_limit_reached` | 409 | Araç kuralı sınırı doldu |
 
 ## rag-service (8200)
 

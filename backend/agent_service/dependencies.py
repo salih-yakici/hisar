@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from agent_service.adapters.arq_runs import ArqRunQueue
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.checkpoint_db import PgCheckpointSaver
+from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import MinioFileStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
@@ -79,6 +80,7 @@ def build_runner(state) -> AgentRunner:
                        state.skills, DbMcpDirectory(state.sessions), LiteLLMMcpClient(state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
+                       calculator=SimpleEvalCalculator(),
                        run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions),
                        checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
@@ -107,6 +109,7 @@ def get_agent_runner(
                        DbMcpDirectory(request.app.state.sessions), LiteLLMMcpClient(request.app.state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
+                       calculator=SimpleEvalCalculator(),
                        run_log=DbRunLog(request.app.state.sessions),
                        pending=DbPendingActions(request.app.state.sessions),
                        checkpoints=lambda tenant: PgCheckpointSaver(request.app.state.sessions, tenant),

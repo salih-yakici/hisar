@@ -46,6 +46,12 @@ class Gate(Protocol):
     async def leave(self, tenant_id: UUID) -> None: ...
 
 
+class Calculator(Protocol):
+    """calculate aracı (docs/07): ifadeyi değerlendirir; hatada `domain.calculator.CalculationError`."""
+
+    def calculate(self, expression: str) -> str: ...
+
+
 class TenantLimits(Protocol):
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
         """Kiracının etkin kısıt değeri (kiracı değeri ?? platform varsayılanı)."""

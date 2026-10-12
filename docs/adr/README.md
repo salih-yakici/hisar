@@ -2208,3 +2208,30 @@ modül haritası yeniden tasarlanır. Denetmen kapıları ortalama aşama süres
 **Geri dönüş koşulu.** Kapı süresi işi fiilen tıkarsa TL küçük işleri toplu tek plan altında denetletme biçimini
 değiştirebilir. Kapının kendisi kaldırılmaz; ADR-055'in "kapı kapsamı daraltılabilir" geri dönüş koşulu bu ekle
 kalkmıştır.
+
+### ADR-055 eki 2 — P0: log standardı, mandal testleri, tedarik zinciri (2026-10-12)
+
+**Karar (TL onaylı P0 planı; dönüşüm döneminde tek onaycı TL, §10 notu).**
+1. **Sistem logları standardı (§4.3)** ve tek "ele alma" tanımı (§4.2.6): olay adı sabit `alan.olay`, geniş yakalama
+   ya yeniden yükseltir ya `exc_info` ile loglar, `extra=` içerik anahtarı taşımaz, `print` yalnızca CLI'da.
+   `tests/test_logging.py` AST ile denetler; 22 ihlal ve 3 serbest metin olay adı düzeltildi. Formatter `job_id`
+   alanını tanır (H17'de DBOS doldurur). "Hisar — Loglar" panosuna olaya göre hata/uyarı paneli; yeni alarm yazılmadı
+   (`ErrorLogBurst` var).
+2. **Mandal testleri:** `FRAMEWORKS` tek kaynakta (`tests/arch_rules.py`) ve genişledi (redis, arq, minio,
+   simpleeval, yaml, PIL); domain'deki `simpleeval` `Calculator` portu + adaptörüne
+   taşındı (tek uygulamalı port: §4 katman kuralı servisin adaptör import etmesini yasaklıyor). Süreç kökü kuralı,
+   `evals/` iç import tabanı, ön yüz 400 satır cırcırı, hata kodu sözleşmesi (`tests/test_error_codes.py`; 30 kod
+   docs/03'e, 12 Türkçe mesaj ön yüze), healthcheck kapsamı.
+3. **Tedarik zinciri:** Dockerfile taban imajları sürüm + özet (backend, frontend, sandbox); sandbox paketleri
+   `--require-hashes` ile kilitli, imaj `hisar-sandbox:2`; squid kanal etiketi gerekçeli istisna; `simpleeval`
+   değerlendirildi; npm `cn` shadcn'in kendi paketi, kalır.
+4. **Altyapı:** `langfuse-worker`, GPU `docker-api` ve `node-exporter` healthcheck; kabuksuz imajlar (loki,
+   redis-exporter, alloy, dcgm-exporter) Prometheus `up` + `ServiceDown` ile izlenir.
+5. **Anayasa:** §7.6 sistem anahtarı istisnası (üç iş), §7.10 kısıt ölçütü, §8 maskeleme (Presidio park), §10 TL
+   ulaşılamazken, §13 altyapı / log / hata kodu; §15.11–12 kapandı, §15.16–19 eklendi; §17.2–5 ve 8 kapandı.
+
+**Reddedilenler.** structlog (mevcut formatter yeterli); kabuksuz imajlara araç eklemek (saldırı yüzeyi); squid için
+kendi imajımız (bakım yükü); yerel `cn` kopyası (ikinci kod yolu).
+
+**Geri dönüş koşulu.** Log testi meşru bir kalıbı yanlış yakalarsa kural daraltılmaz; kalıp §4.3'e tanımlanarak
+eklenir.

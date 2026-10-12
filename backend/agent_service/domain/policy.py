@@ -2,13 +2,13 @@
 
 Karar: `allow` (çalışır) · `approve` (kullanıcı onayına kadar durur) · `dry_run` (dış sisteme gitmez, kuru sonuç) ·
 `deny` (araç modele verilmez). Girdiler: aracın türü, kanal, asistanın onaylı yazma ayarı, kurumun izni (aracın
-kurumda yazma için açık olması — bağlamada zaten süzülür), çağıranın kimliği. Kurum kuralları için kanca noktası
-(`PolicyHook`) vardır; H2'de kayıtlı kanca yok.
+kurumda yazma için açık olması — bağlamada zaten süzülür), çağıranın kimliği. Kurum kuralları (ADR-049)
+`hisar_core.tool_rules` ile ayrıca değerlendirilir ve bu kararı yalnızca daraltır.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal
 
 Decision = Literal["allow", "approve", "dry_run", "deny"]
 ToolKind = Literal["read", "write"]
@@ -33,12 +33,6 @@ class PolicyInput:
     approvals_available: bool    # onay deposu ve checkpointer bağlı mı
     api_write: str = "off"       # API kanalında asistanın kipi: off | approve | auto (ADR-046)
     embed_write: bool = False    # gömülü pencerede kurum yazmaya izin verdi mi
-
-
-class PolicyHook(Protocol):
-    """Kurum kuralı (ör. "SCRUM dışına yazma yok"): karar döner ya da None (karışmaz). Sonraki adımda bağlanır."""
-
-    def __call__(self, tool: str, arguments: dict, current: Decision) -> Decision | None: ...
 
 
 def decide(request: PolicyInput) -> Decision:
@@ -76,12 +70,3 @@ def code_tools_allowed(channel: str, assistant_code_exec: bool) -> bool:
     ADR-046 ile)."""
     return assistant_code_exec and channel in CODE_CHANNELS
 
-
-def apply_hooks(hooks: tuple[PolicyHook, ...], tool: str, arguments: dict, decision: Decision) -> Decision:
-    """Kancalar yalnızca daraltabilir: allow → approve / deny, approve → deny; genişletemez."""
-    order = {"allow": 0, "dry_run": 1, "approve": 1, "deny": 2}
-    for hook in hooks:
-        verdict = hook(tool, arguments, decision)
-        if verdict is not None and order[verdict] >= order[decision]:
-            decision = verdict
-    return decision

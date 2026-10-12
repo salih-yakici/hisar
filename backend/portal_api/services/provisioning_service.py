@@ -125,7 +125,7 @@ class ProvisioningService:
             try:
                 await self._notifier.tenant_approved(owner.email, tenant.name)
             except Exception:  # noqa: BLE001 — SMTP hatası, kiracı yine de etkin
-                log.warning("onay bildirimi gönderilemedi: tenant=%s", tenant_id)
+                log.warning("tenant.approval_notice_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         return tenant
 
     async def sync_team_limits(self, tenant_id: UUID) -> bool:

@@ -319,7 +319,7 @@ class AssistantsService:
                 try:
                     await self._notifier.restore_notice(to, tenant.name if tenant else "", restored.name, version)
                 except Exception:  # noqa: BLE001 — e-posta gitmedi diye geri dönüş geri alınmaz
-                    log.warning("assistant.restore_notice_failed")
+                    log.warning("assistant.restore_notice_failed", exc_info=True)
         return restored
 
     async def publish_rules(self, actor: Principal) -> PublishRules:

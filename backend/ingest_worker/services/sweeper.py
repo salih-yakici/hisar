@@ -61,7 +61,7 @@ class Sweeper:
                 await self._sweep_tenant(tenant_id, report)
             except Exception as exc:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
                 report.errors.append(type(exc).__name__)
-                log.warning("sweeper.tenant_failed", extra={"tenant_id": str(tenant_id), "error": type(exc).__name__})
+                log.warning("sweeper.tenant_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         log.info("sweeper.done", extra={"requeued": report.requeued, "timed_out": report.timed_out,
                                         "orphan_objects": report.orphan_objects,
                                         "idempotency_purged": report.idempotency_purged,

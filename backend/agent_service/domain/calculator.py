@@ -1,14 +1,12 @@
-"""calculate aracı: güvenli ifade değerlendirici + tarih fonksiyonları (docs/07 › calculate neden zorunlu).
+"""calculate aracı: izin verilen fonksiyonlar, sınırlar ve sonuç biçimi (docs/07 › calculate neden zorunlu).
 
-Modeller tarih aritmetiğinde emin görünerek yanılır; hesap buraya devredilir. Yalnızca
-izin verilen fonksiyonlar; isim, öznitelik, içe aktarma yok (simpleeval).
+Modeller tarih aritmetiğinde emin görünerek yanılır; hesap buraya devredilir. İfadeyi değerlendiren kütüphane
+(simpleeval) adaptörde (`adapters/expression.py`); domain yalnızca kuralları taşır (ANAYASA §4).
 """
 from __future__ import annotations
 
 import calendar
 from datetime import date, timedelta
-
-from simpleeval import EvalWithCompoundTypes, InvalidExpression
 
 MAX_EXPRESSION = 300
 
@@ -45,14 +43,12 @@ class CalculationError(ValueError):
     pass
 
 
-def calculate(expression: str) -> str:
+def check_expression(expression: str) -> None:
     if not expression or len(expression) > MAX_EXPRESSION:
         raise CalculationError(f"İfade boş veya {MAX_EXPRESSION} karakterden uzun")
-    evaluator = EvalWithCompoundTypes(functions=FUNCTIONS, names={})
-    try:
-        result = evaluator.eval(expression)
-    except (InvalidExpression, SyntaxError, TypeError, ValueError, ZeroDivisionError, OverflowError) as exc:
-        raise CalculationError(f"Hesaplanamadı: {type(exc).__name__}. {HELP}") from None
+
+
+def format_result(result: object) -> str:
     if isinstance(result, date):
         return result.isoformat()
     if isinstance(result, float):

@@ -161,6 +161,10 @@ Kurallar:
   sorgu birkaç tabloda) o dosya ve tablolar `tests/test_modules.py` içindeki dinamik SQL listesine yazılır; aksi halde
   tablo sahipliği denetlenemez.
 - Protocol yalnızca sınırda (ağ, veritabanı, dosya, başka modül ya da gerçekten ikinci uygulama).
+- **Süreç kökü:** bir süreç paketinin kökünde yalnızca `__init__`, `main`, `config`, `dependencies`, `ports` ve adıyla
+  listelenmiş giriş noktaları (`cli`, `eval_worker`, `ops_main`, `ops_dependencies`, `runs_worker`, `egress`)
+  bulunur. `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
+  kütüphanesini ve `hisar_core.config`'i import eder (`tests/test_architecture.py`).
 
 ### §4.1 Ön yüz
 
@@ -183,6 +187,8 @@ frontend/src/
 5. Görünen her metin çeviriden geçer (`t("…")`, sabit listede `k("…")`).
 6. Tek tuş kısayolu yok (WCAG 2.1.4); kısayollar değiştirici tuşla.
 7. Tasarım `docs/design-dna.md`; `transition-all` ve DNA'nın "yapılmayacaklar"ı yasak.
+8. **400 satır sınırdır** (arka uçtaki gibi). Hariç: üretilmiş tipler (`*.gen.ts`) ve `components/ui/`. Bugün aşan
+   dosyalar taban listesindedir ve yalnızca küçülür (§15).
 
 `frontend/src/architecture.test.ts` ve `frontend/src/i18n-keys.test.ts` bunları denetler.
 
@@ -196,13 +202,36 @@ frontend/src/
    kısıtlar yapılandırmadan (§7.10).
 4. **Yan etki sınırda.** Domain saf; IO adaptörde; bir fonksiyon hem hesaplayıp hem yazmaz.
 5. **Değişmez veri tercih edilir** (`frozen` dataclass, tuple); değişen durum tek sahipte.
-6. **Hata yutulmaz.** Ya ele alınır ya `AppError` olarak yükselir; `except Exception: pass` yasak, geniş yakalama
-   gerekçeyle ve logla.
+6. **Hata yutulmaz.** Geniş yakalama (`except Exception` / `BaseException`) ya hatayı yeniden yükseltir (gerekirse
+   `AppError` olarak) ya da **ele alır**: `exc_info` ile loglar ve sonucu çağırana açıkça bildirir (hata kaydı, hata
+   dönüşü, sayaç). Sessiz `pass` / `continue` / `return` ve `exc_info`'suz log yasak (§4.3, `tests/test_logging.py`).
 7. **Tekrar üç olunca soyutlanır** (üçlü kuralı); erken soyutlama ve spekülatif genellik (YAGNI) yok.
 8. **Ölü kod, yorumlanmış kod, kullanılmayan parametre yok.** Silinen davranışın kodu da silinir.
 9. **Yorum "neden"i anlatır,** "ne"yi kod anlatır; karar ve kural atfı (ADR, §) yorumda kalır.
 10. **Tipler zorunlu** (Python type hint, TypeScript strict); `Any` yalnızca dış sınırda.
 11. **Test davranışı ölçer,** uygulamayı taklit etmez; test adı beklenen davranışı söyler.
+
+### §4.3 Sistem logları
+
+Altyapı `hisar_core/log.py`: stdout'a tek satır JSON (Alloy toplar, Loki saklar), sır maskesi, veri taşıyabilen
+istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kapsam `backend/` ve `evals/`):
+
+1. **Olay adı sabit `alan.olay` dizesidir** (`^[a-z_]+(\.[a-z_]+)+$`); değişken değerler `extra=` alanında. Mesaja
+   biçimlendirme (`%s`, f-string) yok.
+2. **Bağlam alanları otomatik:** `service`, `logger`, bilindiğinde `request_id`, `tenant_id`, `job_id`.
+3. **Seviye:** `error` insan müdahalesi ister (alarm buna bağlı); `warning` bozuldu ama toparlandı; `info` durum
+   değişikliği; `debug` üretimde kapalı.
+4. **Hata bir kez, sınırda loglanır:** dış sistemi konuşan adaptör kategori (`error_code`), süre ve hedefle; üst
+   katman aynı hatayı tekrar loglamaz.
+5. **Ele alma** §4.2.6'daki tanımdır.
+6. **İçerik loglanmaz (§7.7):** `extra=` anahtarı içerik adı olamaz (`content`, `prompt`, `text`, `body`, `answer`,
+   `messages`, `message_text`, `query`, `question`, `arguments`, `args`, `output`, `result`, `response`, `document`,
+   `chunk`, `snippet`, `instructions`).
+7. **Uzun işler** başlangıç ve bitişte birer `info` satırı yazar (kimlik, süre, `outcome`).
+8. **Denetim kaydı (`audit_log`) iş kanıtıdır, sistem logu işletim içindir;** biri ötekinin yerine kullanılmaz.
+9. **`print` yalnızca CLI'da** (`hisar_core/models.py`, `portal_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
+
+Gözlem: "Hisar — Loglar" panosu (olaya göre hata/uyarı paneli dahil) ve `ErrorLogBurst` alarmı.
 
 ---
 
@@ -296,13 +325,16 @@ ve Agent Protocol biçimindedir (Ç6).
 4. **Sır kodda durmaz.** Ortam değişkeni ya da dosya; `.env` commit edilmez.
 5. **Model adı koda gömülmez.** Kod rol kullanır (`strong`, `medium`, `embedding` …); rol → ad yalnızca
    `infra/models.toml` (ADR-026).
-6. **Müşterinin anahtarı aşağıya geçer**; servis kendi anahtarıyla harcama yapmaz (ADR-009).
+6. **Müşterinin anahtarı aşağıya geçer**; servis kendi anahtarıyla harcama yapmaz (ADR-009). **Tek istisna:** alma
+   hattı gömmesi, soru konuları ve araç kataloğu gömmesi platform maliyetidir; sistem anahtarıyla yapılır, harcama
+   platform hesabına yazılır. Başka istisna yoktur (geçiş kaydı §15.16).
 7. **İçerik loglanmaz.** Prompt, araç çıktısı, doküman metni varsayılan olarak log ve metriğe girmez.
 8. **Yazma yetkili araçlar varsayılan kapalı** ve onay gerektirir (ADR-040).
 9. **Şema değişikliği yalnızca Alembic göçüyle**, geriye uyumlu (ekle → dağıt → kaldır). Tek istisna: DBOS'un
    `dbos` şeması kendi göç aracıyla (§2 altyapı tabloları).
 10. **Kısıtlar yapılandırmadan** (`infra/limits.toml`), kod sabitinden değil; yeni kısıt anahtarında bütün uygulama
-    servisleri yeniden kurulur.
+    servisleri yeniden kurulur. **Ölçüt:** kurumdan kuruma değişebilen ya da operatörün ayarlaması gereken değer
+    kısıttır; güvenlik ve ürün sabiti (ör. dosya biçimi sınırı) adlandırılmış sabittir ve belgelenir.
 11. **SaaS izleme yok.** Langfuse, Prometheus, Loki, Grafana self-hosted (ADR-005, ADR-016).
 12. **Elle `docker run` yok.** Her şey `infra/` altında Compose ile.
 13. **Dış (frontier) model varsayılan kapalıdır.** OpenAI, Anthropic, Google vb. modeller yalnızca inference modülü
@@ -356,8 +388,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
 | | Model sunumu | vLLM (sunucu), Ollama (yerel) | yürürlükte | `infra/models.toml` → LiteLLM |
 | | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı; ön koşullar §15.10 | §7.13 |
-| | Kişisel veri maskeleme | Presidio (MIT) + Türkçe tanıyıcılar, LiteLLM koruyucusu olarak; tek yol | karar (H18) | — |
-| | ↳ eski | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …), kurum koruyucularında `custom_code` | geçişte, H18'de Presidio'ya | — |
+| | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) ve kurum koruyucuları (LiteLLM `custom_code`) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |
 | | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
@@ -452,6 +483,7 @@ Sıra değişmez:
 ```
 
 **Kurallar:**
+- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur.
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
 - **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı; her plan
@@ -557,7 +589,7 @@ kapsam planla aynı (§10); mimari testleri, `make lint`, `make test` yeşil; pu
 yeni kalıp §5'teki ihtiyaç noktasında; belge ve sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
-kiracı); hata kodu ve ön yüz eşlemesi; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
+kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
 zararlıysa idempotent (§5).
 
 **Modüller arası değişiklik:** sözleşme (`contract.py`) ve sözleşme testi; durum değişikliği olayla (B4); tüketici
@@ -571,7 +603,12 @@ yazıldı ya da neden yazılamadığı not edildi.
 
 **RAG değişikliği:** değerlendirme seti koşuldu; Recall@8 %3'ten fazla düşmedi; Türkçe normalizasyon korundu.
 
-**Altyapı:** Compose'ta; opsiyonelse profilde; port `127.0.0.1`'e bağlı; `healthcheck`; `.env.example` güncel, sır yok.
+**Altyapı:** Compose'ta; opsiyonelse profilde; port `127.0.0.1`'e bağlı (GPU sunucusunda yalnızca özel ağ arayüzüne,
+host güvenlik duvarıyla); `healthcheck` (kabuğu ve HTTP aracı olmayan imajlar Prometheus `up` + `ServiceDown` ile
+izlenir, `tests/test_compose_hardening.py`'de gerekçeli liste); Dockerfile ve imajlar sürüm + özetle; `.env.example`
+güncel, sır yok.
+
+**Log:** §4.3 standardı; `tests/test_logging.py` yeşil.
 
 ---
 
@@ -588,6 +625,9 @@ yazıldı ya da neden yazılamadığı not edildi.
 - Süreç başına katman modeli (servis = birim) yerini modül sınırlarına bırakır (§2–§4).
 - **ADR-055 eki 1 (2026-10-12):** yama yasağı (§1.1), kapısız kod yasağı ve TL → denetmen → kod sırası (§10),
   yetenek iddiasında kanıt (§6, §12), bağlayıcı teknoloji yığını tablosu (§8), altyapı tabloları (§2).
+- **ADR-055 eki 2 (2026-10-12, P0):** §4.1 madde 8, §4.2.6, §4.3 (sistem logları), §4 süreç kökü, §7.6 istisnası,
+  §7.10 ölçütü, §8 maskeleme (Presidio park), §10 (TL ulaşılamazken), §13 (altyapı, log, hata kodu), §15.11–12
+  kapandı, §15.16–19, §17.2–5 ve 8 kapandı.
 - `docs/20-donusum-plani.md`'deki **"Tasarım kapısı: hayır" sütunu ve "denetmen ŞARTLI UYGUN" onayı geçersizdir;**
   her aşama §10'a tabidir. Plan bir sonraki TL onaylı sürümünde buna göre düzeltilir.
 - ADR-055'in geri dönüş koşulundaki "kapı kapsamı daraltılabilir" ifadesi ek 1 ile kalkmıştır.
@@ -641,15 +681,20 @@ yine kırılır.
        model sağlayıcıları için alan adı izin listeli ayrı vekil (security vetosu: yeni dış erişim);
     g. LiteLLM `STORE_MODEL_IN_DB` ile ana anahtar sahibi `models.toml`'u atlayıp model ekleyebiliyor; operatör
        yetkisi ve denetimle sınırlanmalı.
-11. **Dockerfile taban imajları** yalnızca sürümle sabit (backend, frontend) → özete. `ubuntu/squid` özetle sabit ama
-    etiket adı kayan bir kanal (`edge`) → kararlı etikete.
-12. **Güvenliğe duyarlı bağımlılıklar:** `simpleeval` (model ifadesi) → security ve devops kısa değerlendirmesi. Ön
-    yüzde npm `cn` paketi (shadcn kalıbında yerel yardımcı olması gerekirken üçüncü taraf paket, çalıştırılabilir
-    dosya içeriyor) → security incelemesi.
+11. **Kapandı (P0):** Dockerfile taban imajları sürüm + özetle; `ubuntu/squid` yalnızca kanal etiketi yayımlandığı
+    için özetle sabit, gerekçeli istisna (`tests/test_images_pinned.py`).
+12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
+    kapandı ve bizim kullanımımızda — ad yok, yalnızca izinli fonksiyon — etkisiz), domain'den adaptöre taşındı.
+    npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
 13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `minio` istemcisi,
-    `mc`, `minio-eski` (H15), `deepagents` (H20), kendi maskeleme tanıyıcılarımız ve `custom_code` koruyucuları (H18).
+    `mc`, `minio-eski` (H15), `deepagents` (H20).
 14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
 15. **DBOS'ta yalnızca kimlik kuralının** (§2 altyapı tabloları) mandal testi henüz yok → H17 ile gelir.
+16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.
+17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
+18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py` taban listesi) → H19'da yalnızca genel API /
+    sözleşme.
+19. **`sandbox_service/egress.py`** (süreç kökünde giriş noktası, ağ döngüsü) → M1'de `apps/sandbox_egress/`.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
@@ -704,13 +749,13 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | # | Boşluk | Etkilediği aşama |
 |---|---|---|
 | 1 | Modüller arası yabancı anahtar (`ON DELETE CASCADE`): yasak mı (olay + idempotent tüketici), istisna mı | HS |
-| 2 | GPU sunucusunda portların özel ağ arayüzüne bağlanması (§13 yalnızca `127.0.0.1` diyor) | altyapı |
-| 3 | rag-service'in sistem anahtarıyla harcaması (§7.6 istisna tanımıyor; indeksleme istisnası yalnızca ADR-009 ve docs/05'te) | M2 |
-| 4 | Ön yüzde dosya boyutu cırcır testi (§4 sınırı yalnızca arka uçta testli) | H15 eki / F1 |
-| 5 | Kod sabiti ile kısıt ayrımının ölçütü (§7.10) | modül aşamaları |
+| 2 | Kapandı (P0): §13 Altyapı | — |
+| 3 | Kapandı (P0): §7.6, §15.16 | — |
+| 4 | Kapandı (P0): §4.1 madde 8 | — |
+| 5 | Kapandı (P0): §7.10 | — |
 | 6 | §10 kapı kaydının otomatik denetimi: commit'in `docs/denetim/` kaydına ve TL onay satırına atfı, plan SHA'sının değişmediği CI'da | süreç |
 | 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
-| 8 | TL ulaşılamazken iş: bekleme süresi, yetki devri var mı | süreç |
+| 8 | Kapandı (P0): §10 | — |
 | 9 | Uygulama veritabanı sürücüsü: DBOS psycopg 3 ister; uygulama asyncpg'de kalır mı, psycopg 3'e mi geçer | H17 |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok): benzersiz executor kimliği politikası; uygulama sürümü değişince bekleyen iş akışlarının kurtarılması; geri gelmeyen işçinin işlerinin devri (DBOS yönetim API'sinin recovery ucu) bir §6.1 Ç5 meşru kodu mu sayılır; §5 kira deseniyle DBOS arasındaki iş bölümü | H17 |
 | 11 | Anayasa ve rol dosyası değişikliğinin yürürlük anı: TL onaylı commit mi, denetmen UYGUN mu; sonradan UYGUN DEĞİL çıkarsa geri alma | süreç |

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import re
 import statistics
@@ -26,6 +27,8 @@ import time
 import uuid
 from datetime import date
 from pathlib import Path
+
+log = logging.getLogger("hisar.evals")
 
 HERE = Path(__file__).resolve().parent
 BACKEND = HERE.parents[1] / "backend"
@@ -220,6 +223,7 @@ def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
             r.raise_for_status()
             out = parse(r.json()["choices"][0]["message"]["content"] or "")
         except Exception as exc:                          # bir vaka düşerse set sürer; raporda hata sayılır
+            log.warning("eval.case_failed", exc_info=True)
             out = {"cats": [], "error": type(exc).__name__}
         return {**out, "ms": (time.perf_counter() - t0) * 1000}
     return run
@@ -238,6 +242,7 @@ def ollama_raw_classifier(http: httpx.AsyncClient, model: str):
             r.raise_for_status()
             out = parse_qwen3guard(r.json().get("response") or "")
         except Exception as exc:
+            log.warning("eval.case_failed", exc_info=True)
             out = {"cats": [], "error": type(exc).__name__}
         return {**out, "ms": (time.perf_counter() - t0) * 1000}
     return run

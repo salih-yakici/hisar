@@ -54,8 +54,8 @@ class EgressProxy:
         try:
             async with self._slots:
                 await self._handle(reader, writer)
-        except Exception as err:  # noqa: BLE001 — tek bağlantının hatası vekili düşürmez
-            log.warning("egress.error", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001 — tek bağlantının hatası vekili düşürmez
+            log.warning("egress.error", exc_info=True)
         finally:
             with contextlib.suppress(Exception):
                 writer.close()

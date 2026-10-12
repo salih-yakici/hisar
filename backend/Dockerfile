@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # Tek imaj, birden çok servis (docs/08 › Uygulama konteynerleri): komut hangi servisin
 # çalışacağını seçer. Göç ve operatör aracı bu imajda değil (ayrı adım, ayrı sırlar — Z4).
-FROM ghcr.io/astral-sh/uv:0.12.22 AS uv
+FROM ghcr.io/astral-sh/uv:0.12.22@sha256:f513a91fc62fe7c17567eee97230dd198e43edb8a9fbecca843714a4358fe1bc AS uv
 
-FROM python:3.12.15-slim AS build
+FROM python:3.12.15-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -18,7 +18,7 @@ COPY rag_service ./rag_service
 COPY sandbox_service ./sandbox_service
 COPY api_bridge ./api_bridge
 
-FROM python:3.12.15-slim
+FROM python:3.12.15-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin hisar
 WORKDIR /app
 COPY --from=build /app /app

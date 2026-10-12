@@ -146,16 +146,6 @@ def parse_skill_md(text: str) -> tuple[dict, str]:
     return front, text[match.end():].strip()
 
 
-def render_skill_md(skill: Skill) -> str:
-    """Kurum skill'inin dışa görünümü (Agent Skills biçimi): ön bilgi + gövde."""
-    front: dict = {"name": skill.slug, "description": skill.description,
-                   "metadata": {"title": skill.name, "kind": skill.kind, "category": skill.category,
-                                "version": str(skill.version)}}
-    if skill.allowed_tools:
-        front["allowed-tools"] = " ".join(skill.allowed_tools)
-    return "---\n" + yaml.safe_dump(front, allow_unicode=True, sort_keys=False) + "---\n\n" + skill.instruction + "\n"
-
-
 def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, source: str = "platform",
                   body_max: int = PLATFORM_BODY_MAX, max_files: int = 20, max_bytes: int = 256 * 1024) -> Skill:
     front, body = parse_skill_md(text)

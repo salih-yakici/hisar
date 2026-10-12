@@ -9,6 +9,8 @@ Tespit yöntemi: SQL büyük harfle yazılır (§4); `FROM|JOIN|INTO|UPDATE <tab
 import re
 from pathlib import Path
 
+from tests.arch_rules import FRAMEWORKS
+
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
 ANAYASA = ROOT / "docs" / "ANAYASA.md"
@@ -73,7 +75,6 @@ LOWER_SQL = re.compile(r"\b(?:from|join|into|update)\s+([a-z_]+)\b")
 PY_IMPORT = re.compile(r"^\s*(?:from\s+\S+\s+import|import\s)")
 CONCAT_SQL = re.compile(r"""(?:FROM|JOIN|INTO|UPDATE)\s*["']\s*\+|(?:FROM|JOIN|INTO|UPDATE)\s+%s""")
 RELATIVE_UP = re.compile(r"^\s*from\s+\.\.", re.MULTILINE)
-FRAMEWORKS = {"fastapi", "starlette", "httpx", "sqlalchemy", "asyncpg", "alembic"}
 
 
 def table_owners() -> dict[str, str]:

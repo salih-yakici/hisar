@@ -62,10 +62,12 @@ from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, 
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
     AssistantStore,
+    Calculator,
     CatalogTool,
     DocumentLibrary,
     DocumentSearch,
     FileStore,
+    Gate,
     McpDirectory,
     McpTools,
     ModelGateway,
@@ -153,7 +155,7 @@ class GateLease:
     slot sızıyordu (2026-10-12 e2e). Akış `grace_s` içinde hiç başlamazsa da kendiliğinden bırakılır (üreteç
     çalışmazsa `finally` de çalışmaz)."""
 
-    def __init__(self, gate, tenant_id: uuid.UUID, grace_s: float | None = None) -> None:
+    def __init__(self, gate: Gate, tenant_id: uuid.UUID, grace_s: float | None = None) -> None:
         self._gate, self._tenant = gate, tenant_id
         self._task: asyncio.Task | None = None
         self._timer = (asyncio.get_running_loop().call_later(grace_s, self._expire)
@@ -189,7 +191,7 @@ class EmptyAnswer(AppError):
 
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
-                 library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
+                 library: DocumentLibrary, gate: Gate, store: AssistantStore,
                  skills: dict | None = None, mcp_directory: McpDirectory | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
@@ -200,7 +202,8 @@ class AgentRunner:
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  sandbox_domains: SandboxDomains | None = None,
-                 model_fallback: Callable[[str], str | None] = lambda role: None) -> None:
+                 model_fallback: Callable[[str], str | None] = lambda role: None,
+                 calculator: Calculator | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -218,6 +221,7 @@ class AgentRunner:
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
+        self._calculator = calculator          # calculate aracı (adapters/expression.py); yoksa araç hata döner
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None) -> ChatOutcome:
@@ -458,8 +462,8 @@ class AgentRunner:
             return
         try:
             await self._run_log.record(caller.tenant_id, record)
-        except Exception as err:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez
-            log.warning("agent.run_record_failed", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez
+            log.warning("agent.run_record_failed", exc_info=True)
 
     async def _stream_events(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
@@ -482,6 +486,7 @@ class AgentRunner:
                                         attachments=attachments, write=write, action=action,
                                         channel=channel)
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
+                log.warning("agent.stream_failed", exc_info=True)
                 await self._record(caller, assistant, channel, begun, None, exc)
                 await queue.put(("error", exc))
                 return
@@ -555,7 +560,8 @@ class AgentRunner:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         code = await self._code_tools(caller, assistant, channel, attachments or [], depth)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
-                          getattr(self, "_mcp_port", None) or self._mcp_tools, assistant.skills, code)
+                          getattr(self, "_mcp_port", None) or self._mcp_tools, assistant.skills, code,
+                          calculator=self._calculator)
         delegates = await self._delegates(tenant, assistant, depth, chain)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
@@ -970,7 +976,7 @@ class AgentRunner:
                 try:
                     result.searched_collections = await self._library.collection_names(tenant, collections)
                 except Exception:  # noqa: BLE001 — ad yoksa cevap yine gider
-                    log.warning("agent.collection_names_failed")
+                    log.warning("agent.collection_names_failed", exc_info=True)
             log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
         if not result.answer.strip() and result.pending_action is None and not result.files:
             # Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050): sessiz boş "tamamlandı" yerine dürüst hata

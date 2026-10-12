@@ -14,7 +14,7 @@ function env(name, fallback) {
 
 function cfg() {
   return {
-    image: env('SANDBOX_IMAGE', 'hisar-sandbox:1'),
+    image: env('SANDBOX_IMAGE', 'hisar-sandbox:2'),
     // Sunucuda yalnızca runsc. runc yalnızca geliştirme bayrağıyla (SANDBOX_DEV_RUNC=1, make check-env sunucuda yasaklar)
     runtimes: env('SANDBOX_DEV_RUNC', '') === '1' ? ['runsc', 'runc'] : ['runsc'],
     maxMemory: Number(env('SANDBOX_MAX_MEMORY_BYTES', String(2048 * 1024 * 1024))),

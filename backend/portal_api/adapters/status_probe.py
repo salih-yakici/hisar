@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import httpx
 from arq.connections import ArqRedis
 
 from hisar_core.documents.jobs import QUEUE_KEY
+
+log = logging.getLogger("hisar.status")
 
 
 class HttpServiceProbe:
@@ -23,7 +26,8 @@ class HttpServiceProbe:
     async def _queue(self) -> tuple[bool, int | None]:
         try:
             return True, int(await self._arq.zcard(QUEUE_KEY))
-        except Exception:                              # Redis yoksa durum "çalışmıyor"; ayrıntı loglanmaz
+        except Exception:                              # Redis yoksa durum "çalışmıyor"
+            log.warning("status.queue_probe_failed", exc_info=True)
             return False, None
 
     async def check(self) -> dict[str, tuple[bool, int | None]]:

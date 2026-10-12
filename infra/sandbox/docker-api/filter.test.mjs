@@ -2,11 +2,11 @@
 import assert from "node:assert/strict"
 
 globalThis.ngx = {}
-process.env.SANDBOX_IMAGE = "hisar-sandbox:1"
+process.env.SANDBOX_IMAGE = "hisar-sandbox:2"
 const { default: f } = await import("./filter.js")
-const cfg = { image: "hisar-sandbox:1", runtimes: ["runsc"], maxMemory: 2 ** 31, maxNanoCpus: 2e9, maxPids: 256, maxTmpfsMb: 1024 }
+const cfg = { image: "hisar-sandbox:2", runtimes: ["runsc"], maxMemory: 2 ** 31, maxNanoCpus: 2e9, maxPids: 256, maxTmpfsMb: 1024 }
 const good = () => ({
-  Image: "hisar-sandbox:1", Cmd: ["sleep", "60"], User: "10001:10001", WorkingDir: "/workspace", Env: ["HOME=/tmp"],
+  Image: "hisar-sandbox:2", Cmd: ["sleep", "60"], User: "10001:10001", WorkingDir: "/workspace", Env: ["HOME=/tmp"],
   Labels: { "hisar-sandbox": "1" }, NetworkDisabled: true,
   HostConfig: { Runtime: "runsc", NetworkMode: "none", Privileged: false, CapDrop: ["ALL"], ReadonlyRootfs: true,
     SecurityOpt: ["no-new-privileges"], Tmpfs: { "/workspace": "rw,noexec,size=100m", "/tmp": "rw,noexec,size=20m" },

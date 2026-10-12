@@ -1,6 +1,6 @@
 """Yapılandırılmış log (ADR-016): stdout'a tek satır JSON, Alloy toplar, Loki saklar.
 
-Her satırda `request_id` ve bilindiğinde `tenant_id` (bağlam değişkenlerinden). ASLA:
+Her satırda bilindiğinde `request_id`, `tenant_id` ve `job_id` (bağlam değişkenlerinden). Standart: ANAYASA §4.3. ASLA:
 istek/yanıt gövdesi, prompt, araç çıktısı (ANAYASA §7.7), anahtar, token, parola,
 çerez. Birinci savunma çağıranın dikkati; ikincisi aşağıdaki maskeleme (Alloy'da üçüncüsü).
 """
@@ -18,6 +18,7 @@ from types import TracebackType
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 tenant_id_var: ContextVar[str | None] = ContextVar("tenant_id", default=None)
+job_id_var: ContextVar[str | None] = ContextVar("job_id", default=None)       # kuyruk işi / iş akışı (H17: DBOS)
 
 # Sızmaması gerekenlerin biçimleri. Değer gizlenir, iz (ne olduğu) kalır. (3. tur Y6 ile genişledi)
 _SECRET_NAMES = r"(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)"
@@ -98,6 +99,8 @@ class JsonFormatter(logging.Formatter):
             entry["request_id"] = rid
         if tid := tenant_id_var.get():
             entry["tenant_id"] = tid
+        if jid := job_id_var.get():
+            entry["job_id"] = jid
         for key, value in vars(record).items():
             if key not in _RESERVED and not key.startswith("_"):
                 entry[key] = value

@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from hisar_core.log import JsonFormatter, redact, request_id_var, tenant_id_var
+from hisar_core.log import JsonFormatter, job_id_var, redact, request_id_var, tenant_id_var
 
 
 @pytest.mark.parametrize(
@@ -36,14 +36,15 @@ def _format(msg: str, **extra) -> dict:
 
 
 def test_line_carries_context_and_structured_fields():
-    r_tok, t_tok = request_id_var.set("rid-1"), tenant_id_var.set("tid-1")
+    r_tok, t_tok, j_tok = request_id_var.set("rid-1"), tenant_id_var.set("tid-1"), job_id_var.set("job-1")
     try:
         line = _format("http.request", status=200, path="/tenants/me")
     finally:
         request_id_var.reset(r_tok)
         tenant_id_var.reset(t_tok)
+        job_id_var.reset(j_tok)
     assert line["service"] == "portal-api" and line["level"] == "info" and line["event"] == "http.request"
-    assert line["request_id"] == "rid-1" and line["tenant_id"] == "tid-1"
+    assert line["request_id"] == "rid-1" and line["tenant_id"] == "tid-1" and line["job_id"] == "job-1"
     assert line["status"] == 200 and line["path"] == "/tenants/me"
 
 

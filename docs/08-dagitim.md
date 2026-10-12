@@ -129,7 +129,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `sandbox-service` | `hisar-backend` | `uvicorn sandbox_service.main:app` (8400); kod çalıştırma (ADR-042). Yalnızca `sandbox` (agent-service) ve `sandboxdocker` (vekil) iç ağlarında; Docker soketini görmez; açılışta deneme konteyneri açamazsa başlamaz |
 | `sandbox-docker-api` | nginx-unprivileged + njs | Docker soketine erişen TEK uygulama konteyneri: yalnızca kısıtları taşıyan `hisar-sandbox` konteyneri oluşturur, yalnızca o etiketlilerde başlat / exec / sil (`infra/sandbox/docker-api`); dışarı portu yok |
 | `sandbox-egress` | `hisar-backend` | `python -m sandbox_service.egress` (3128); ağlı sandbox'ların TEK çıkışı (ADR-053): yalnızca `CONNECT ad:443`, imzalı oturum belirteci, izinli alan, genel adres. Yalnızca `sandboxnet` (sabit 172.30.244.250) ve `outbound`; metrik portu yok |
-| (sandbox konteynerleri) | `hisar-sandbox:1` (`make sandbox-image`) | kısa ömürlü; gVisor (`runsc`), ağ yok, kök değil, salt okunur kök, tmpfs çalışma alanı, CPU / bellek / süreç sınırı, `sleep <ttl>` + AutoRemove |
+| (sandbox konteynerleri) | `hisar-sandbox:2` (`make sandbox-image`) | kısa ömürlü; gVisor (`runsc`), ağ yok, kök değil, salt okunur kök, tmpfs çalışma alanı, CPU / bellek / süreç sınırı, `sleep <ttl>` + AutoRemove |
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
 üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.

@@ -401,6 +401,10 @@ services:
       <<: *langfuse-env
       NODE_OPTIONS: --max-old-space-size=${LANGFUSE_WORKER_HEAP_MB:-512}   # Node yığını sınırı (yerelde bellek)
     mem_limit: ${LANGFUSE_WORKER_MEM_LIMIT:-1g}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname):3030/api/health || exit 1"]
+      interval: 15s
+      start_period: 60s
 
   langfuse:
     <<: *restart
@@ -779,7 +783,7 @@ services:
     group_add: ["${DOCKER_GID:-0}"]    # soketin grubu; kök değil
     mem_limit: 64m
     environment:
-      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:2}
       SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}           # yalnızca yerel geliştirme: runc (yalıtım zayıf)
       SANDBOX_MAX_MEMORY_BYTES: "2147483648"             # platform tavanları: kiracı kısıtı bunları aşamaz
       SANDBOX_MAX_NANO_CPUS: "2000000000"
@@ -803,7 +807,7 @@ services:
     command: ["uvicorn", "sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
     environment:
       DOCKER_API_URL: http://sandbox-docker-api:2375
-      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:2}
       SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       # Ağ çıkışı (ADR-053): izin listesi olan oturum sandboxnet'e bağlanır, yalnızca sandbox-egress'ten çıkar
@@ -848,7 +852,7 @@ services:
   # Sandbox imajı (yalnızca derleme): make sandbox-image. Konteyneri sandbox-service açar, compose değil.
   sandbox-image:
     profiles: [build]
-    image: ${SANDBOX_IMAGE:-hisar-sandbox:1}
+    image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
     build: ./sandbox
 
   ingest-worker:

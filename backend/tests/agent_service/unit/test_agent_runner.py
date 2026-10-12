@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.domain import assistant as assistants
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
@@ -146,7 +147,7 @@ class Store:
 
 def runner(model, limits=None, search=None, library=None, gate=None, store=None):
     return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate(),
-                       store or Store())
+                       store or Store(), calculator=SimpleEvalCalculator())
 
 
 def task(system: str) -> str:
@@ -309,7 +310,8 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
 
 
 def test_calculator_dates_and_safety():
-    from agent_service.domain.calculator import CalculationError, calculate
+    from agent_service.domain.calculator import CalculationError
+    calculate = SimpleEvalCalculator().calculate
 
     assert calculate("gun_ekle(ay_ekle(tarih('2024-03-14'), 36), -90)") == "2026-12-14"
     assert calculate("ay_ekle(tarih('2024-01-31'), 1)") == "2024-02-29"

@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from agent_service.domain.agent import Source
-from agent_service.domain.calculator import HELP, CalculationError, calculate
+from agent_service.domain.calculator import HELP, CalculationError
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.prompt import SKILL_TOOL
-from agent_service.ports import DocumentLibrary, DocumentSearch, McpTools
+from agent_service.ports import Calculator, DocumentLibrary, DocumentSearch, McpTools
 from agent_service.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from hisar_core.skills import Skill
 
@@ -90,8 +90,10 @@ class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
                  search: DocumentSearch, library: DocumentLibrary,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
-                 skills: tuple[Skill, ...] = (), code: CodeTools | None = None) -> None:
+                 skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
+                 calculator: Calculator | None = None) -> None:
         self._caller, self._names, self._collections = caller, tools, collection_ids
+        self._calculator = calculator
         self._code = code
         self.last_exec = None             # son kod çalıştırmasının sonucu (adım çıktısı, yalnızca portal)
         self._skills = {k.slug: k for k in skills}
@@ -149,8 +151,10 @@ class Toolbox:
             case "get_document":
                 return await self._get_document(args)
             case "calculate":
+                if self._calculator is None:
+                    raise ToolError("Hesap aracı bu kurulumda yapılandırılmamış")
                 try:
-                    return calculate(str(args.get("expression", "")))
+                    return self._calculator.calculate(str(args.get("expression", "")))
                 except CalculationError as exc:
                     raise ToolError(str(exc)) from None
         raise ToolError(name)  # pragma: no cover

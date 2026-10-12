@@ -58,12 +58,12 @@ class SignupService:
         """Operatöre e-posta: başvuru kaydedildikten SONRA; posta hatası başvuruyu düşürmez (konsol listesi
         ve audit_log yine gösterir)."""
         if self._notifier is None or not self._ops_email:
-            log.warning("başvuru bildirimi kapalı (OPS_NOTIFY_EMAIL yok): tenant=%s", tenant_id)
+            log.warning("signup.notice_disabled", extra={"tenant_id": str(tenant_id)})   # OPS_NOTIFY_EMAIL yok
             return
         try:
             await self._notifier.signup_received(self._ops_email, name, slug, email.rsplit("@", 1)[-1])
         except Exception:  # noqa: BLE001 — SMTP hatası, başvuru yine kayıtlı
-            log.warning("başvuru bildirimi gönderilemedi: tenant=%s", tenant_id)
+            log.warning("signup.notice_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
             return
         async with self._scope(tenant_id) as uow:
             await uow.audit.append("tenant.signup_notified", resource=slug, detail={"channel": "email"})

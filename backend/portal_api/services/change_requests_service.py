@@ -89,7 +89,7 @@ class ChangeRequestsService:
             await self._notifier.change_decided(request.requester_email, "", KIND_LABELS[request.kind],
                                                 request.target_label, approved, note)
         except Exception:  # noqa: BLE001 — e-posta gitmedi diye karar geri alınmaz
-            log.warning("change.notify_failed")
+            log.warning("change.notify_failed", exc_info=True)
 
 
 def _found(request: ChangeRequest | None) -> ChangeRequest:

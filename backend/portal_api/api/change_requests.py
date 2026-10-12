@@ -36,7 +36,7 @@ async def pending_approval_handler(request: Request, exc: Exception) -> JSONResp
             await notifier.change_requested(to, exc.tenant_name, KIND_LABELS[exc.request.kind],
                                             exc.request.target_label, exc.request.requester_email or "Bir yönetici")
         except Exception:  # noqa: BLE001 — e-posta gitmedi diye istek düşmez; portalda görünür
-            log.warning("change.notify_failed")
+            log.warning("change.notify_failed", exc_info=True)
     out = change_out(exc.request, exc.request.requested_by)
     return JSONResponse({"change_request": out.model_dump(mode="json")}, status_code=202)
 

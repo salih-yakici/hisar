@@ -30,8 +30,8 @@ async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
     try:
         added, updated, deleted = await build_pricing(http, ops_engine).sync()
         log.info("models.synced", extra={"added": added, "updated": updated, "deleted": deleted})
-    except Exception as exc:          # noqa: BLE001 — açılışı düşürmemek bilinçli
-        log.warning("models.sync_failed", extra={"error": type(exc).__name__})
+    except Exception:          # noqa: BLE001 — açılışı düşürmemek bilinçli
+        log.warning("models.sync_failed", exc_info=True)
 
 
 def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:

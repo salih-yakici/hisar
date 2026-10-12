@@ -12,7 +12,6 @@ from hisar_core.skills import (
     from_snapshot,
     load_skills,
     parse_skill_md,
-    render_skill_md,
     select,
     skill_from_md,
 )
@@ -53,12 +52,11 @@ def test_format_skill_prompt_is_unchanged_by_the_move():
         "\"Harika soru\" gibi girişler yapma.\nAyrıntı istenirse ayrıca ver.")        # görev skill'i talimata girmez
 
 
-def test_skill_md_parses_frontmatter_and_round_trips():
+def test_skill_md_parses_frontmatter():
     skill = skill_from_md("jql-yazimi", MD, {"references/a.md": "A"})
     assert (skill.name, skill.kind, skill.category, skill.version) == ("JQL yazımı", "gorev", "Jira", 2)
     assert skill.instruction.startswith("# Kurallar") and skill.allowed_tools == ("mcp_search",)
-    again = skill_from_md("jql-yazimi", render_skill_md(skill), {"references/a.md": "A"})
-    assert again.content_hash() == skill.content_hash()
+    assert skill_from_md("jql-yazimi", MD, {"references/a.md": "A"}).content_hash() == skill.content_hash()
 
 
 @pytest.mark.parametrize("text, error", [

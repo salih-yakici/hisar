@@ -184,8 +184,8 @@ class CodeTools:
             await self._sandbox.put_files(self._t, session, {ARCHIVE: data})
             r = await self._sandbox.exec(self._t, session, ["bash", "-c", RESTORE_SCRIPT], 60)
             return r.exit_code == 0
-        except Exception as err:  # noqa: BLE001
-            log.warning("agent.workspace_restore_failed", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001
+            log.warning("agent.workspace_restore_failed", exc_info=True)
             return False
 
     async def _persist(self, session: str) -> None:
@@ -200,8 +200,8 @@ class CodeTools:
                 log.warning("agent.workspace_too_large", extra={"bytes": len(data)})
                 return
             await self._workspace.save(data)
-        except Exception as err:  # noqa: BLE001 — saklanamayan alan cevabı düşürmez
-            log.warning("agent.workspace_save_failed", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001 — saklanamayan alan cevabı düşürmez
+            log.warning("agent.workspace_save_failed", exc_info=True)
 
     async def finish(self, save: Callable[[str, bytes, str], Awaitable[GeneratedFile]] | None,
                      files_max: int, file_max_bytes: int) -> list[GeneratedFile]:
@@ -220,8 +220,8 @@ class CodeTools:
                         continue
                     name = posixpath.basename(path)
                     saved.append(await save(name, data, content_type(name)))
-        except Exception as err:  # noqa: BLE001 — teslim edilemeyen dosya cevabı düşürmez
-            log.warning("agent.sandbox_outputs_failed", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001 — teslim edilemeyen dosya cevabı düşürmez
+            log.warning("agent.sandbox_outputs_failed", exc_info=True)
         finally:
             await self._persist(session)
             await self._sandbox.close(self._t, session)

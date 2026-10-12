@@ -7,7 +7,7 @@ from hisar_core.config import CoreSettings
 
 class SandboxSettings(CoreSettings):
     docker_api_url: str = "http://sandbox-docker-api:2375"
-    sandbox_image: str = "hisar-sandbox:1"
+    sandbox_image: str = "hisar-sandbox:2"
     # Yalnızca yerel geliştirme (macOS'ta gVisor yok): runc + aynı kısıtlar; sunucuda boş (make check-env)
     sandbox_dev_runc: bool = False
     sandbox_service_token: str | None = None

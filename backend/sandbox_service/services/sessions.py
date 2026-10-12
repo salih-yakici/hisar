@@ -199,8 +199,8 @@ class SessionService:
         self._per_tenant[session.tenant_id] = max(0, self._per_tenant[session.tenant_id] - 1)
         try:
             await self._docker.remove(session.container_id)
-        except Exception as err:  # noqa: BLE001 — konteyner süre dolunca kendiliğinden biter (sleep + AutoRemove)
-            log.warning("sandbox.remove_failed", extra={"error": type(err).__name__})
+        except Exception:  # noqa: BLE001 — konteyner süre dolunca kendiliğinden biter (sleep + AutoRemove)
+            log.warning("sandbox.remove_failed", exc_info=True)
 
     def _expire(self) -> None:
         """Süresi dolan oturumlar sayımdan düşer (konteyner sleep bitince kendiliğinden silinir)."""
@@ -216,7 +216,8 @@ class SessionService:
         for cid in stale:
             try:
                 await self._docker.remove(cid)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 — biri silinemezse diğerleri denenir; kalan görünür olsun
+                log.warning("sandbox.stale_remove_failed", extra={"container": cid[:12]}, exc_info=True)
                 continue
         return len(stale)
 

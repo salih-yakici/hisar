@@ -138,4 +138,4 @@ class IngestService:
             if keys:
                 await self._store.delete(keys)
         except Exception:  # noqa: BLE001 — temizlik işi ana sonucu bozmaz
-            log.warning("storage.cleanup_deferred", extra={"document_id": str(doc.id)})
+            log.warning("storage.cleanup_deferred", extra={"document_id": str(doc.id)}, exc_info=True)

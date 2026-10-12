@@ -2,7 +2,7 @@
 
 Kural = araç (ya da bağlantının bütün araçları) + koşullar (hepsi sağlanmalı) + sonuç. Sıraya göre **ilk eşleşen**
 karar verir: `allow` istisnadır (sonrakiler atlanır, karar değişmez — onayı kaldırmaz), `approve` onay ister
-(yalnızca yazma aracında), `deny` engeller. Kurallar izin katmanının kararını yalnızca daraltır (policy.apply_hooks).
+(yalnızca yazma aracında), `deny` engeller. Kurallar izin katmanının kararını yalnızca daraltır.
 """
 from __future__ import annotations
 

@@ -7,14 +7,16 @@ Her servis paketinde:
 - çöplük modül (utils/helpers/common) yok
 """
 import ast
+import sys
 from pathlib import Path
 
 import pytest
 
+from tests.arch_rules import FRAMEWORKS
+
 BACKEND = Path(__file__).resolve().parents[1]
 # Servis = kendi main.py'si olan paket (agent_service, portal_api, ...)
 SERVICES = sorted(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file())
-FRAMEWORKS = {"fastapi", "starlette", "httpx", "sqlalchemy", "asyncpg", "alembic"}
 JUNK_NAMES = {"utils.py", "helpers.py", "common.py", "misc.py"}
 
 
@@ -141,3 +143,101 @@ def test_rag_settings_have_no_foreign_secrets():
     from rag_service.config import RagSettings
 
     assert _SECRETS_FORBIDDEN_IN_AGENT.isdisjoint(RagSettings.model_fields)
+
+
+# --- Süreç kökü (ANAYASA §4): kökte yalnızca bağlama ve giriş noktası dosyaları ---------------------------------
+
+ROOT_FILES = {"__init__", "main", "config", "dependencies", "ports",
+              "cli", "eval_worker", "ops_main", "ops_dependencies", "runs_worker", "egress"}   # son satır: giriş noktaları
+_STDLIB = set(sys.stdlib_module_names) | {"__future__"}
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_process_root_holds_only_wiring_and_entry_points(service):
+    extra = sorted(p.name for p in (BACKEND / service).glob("*.py") if p.stem not in ROOT_FILES)
+    assert extra == [], f"{service} kökünde izinsiz dosya; katmanına taşı (ANAYASA §4)"
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_ports_import_only_domain_core_and_stdlib(service):
+    allowed = (f"{service}.domain", "hisar_core", "modules.")
+    bad = _violations([BACKEND / service / "ports.py"],
+                      lambda n: n.split(".")[0] not in _STDLIB and not n.startswith(allowed))
+    assert bad == []
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_config_imports_only_settings(service):
+    allowed = ("hisar_core.config", "pydantic", "pydantic_settings")
+    bad = _violations([BACKEND / service / "config.py"],
+                      lambda n: n.split(".")[0] not in _STDLIB and not n.startswith(allowed))
+    assert bad == []
+
+
+# --- evals/ (ANAYASA §15): bugünkü iç import'lar taban listesi, H19'da kalkar; yeni iç import yasak ---------------
+
+EVALS = BACKEND.parent / "evals"
+_INTERNAL = tuple(SERVICES) + ("hisar_core",)
+BASELINE_EVALS_IMPORTS = {
+    ("assistants/run_eval.py", "agent_service.adapters.library_db"),
+    ("assistants/run_eval.py", "agent_service.adapters.litellm"),
+    ("assistants/run_eval.py", "agent_service.domain.assistant"),
+    ("assistants/run_eval.py", "agent_service.domain.caller"),
+    ("assistants/run_eval.py", "agent_service.ports"),
+    ("assistants/run_eval.py", "agent_service.services.agent_runner"),
+    ("assistants/run_eval.py", "hisar_core.assistants"),
+    ("assistants/run_eval.py", "hisar_core.config"),
+    ("assistants/run_eval.py", "hisar_core.db"),
+    ("assistants/run_eval.py", "hisar_core.limits"),
+    ("assistants/run_eval.py", "hisar_core.models"),
+    ("assistants/run_eval.py", "rag_service.adapters.embedder"),
+    ("assistants/run_eval.py", "rag_service.adapters.pg_index"),
+    ("assistants/run_eval.py", "rag_service.adapters.rerankers"),
+    ("assistants/run_eval.py", "rag_service.config"),
+    ("assistants/run_eval.py", "rag_service.domain.search"),
+    ("assistants/run_eval.py", "rag_service.services.search_service"),
+    ("guardrails/run_eval.py", "hisar_core.config"),
+    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),
+    ("harness.py", "hisar_core.config"),
+    ("harness.py", "hisar_core.db"),
+    ("harness.py", "hisar_core.documents.parsers"),
+    ("harness.py", "hisar_core.documents.types"),
+    ("harness.py", "hisar_core.embeddings"),
+    ("harness.py", "hisar_core.models"),
+    ("harness.py", "ingest_worker.domain.chunking"),
+    ("harness.py", "rag_service.adapters.pg_index"),
+    ("harness/run_eval.py", "agent_service.adapters.litellm"),
+    ("harness/run_eval.py", "agent_service.domain.caller"),
+    ("harness/run_eval.py", "agent_service.services.gateway_model"),
+    ("harness/run_eval.py", "agent_service.services.harness"),
+    ("harness/run_eval.py", "hisar_core.config"),
+    ("harness/run_eval.py", "hisar_core.errors"),
+    ("harness/run_eval.py", "hisar_core.models"),
+    ("search/run_eval.py", "hisar_core.db"),
+    ("search/run_eval.py", "rag_service.adapters.embedder"),
+    ("search/run_eval.py", "rag_service.adapters.pg_index"),
+    ("search/run_eval.py", "rag_service.adapters.rerankers"),
+    ("search/run_eval.py", "rag_service.config"),
+    ("search/run_eval.py", "rag_service.domain.search"),
+    ("search/run_eval.py", "rag_service.services.search_service"),
+    ("search/run_long.py", "hisar_core.db"),
+    ("search/run_long.py", "hisar_core.documents.parsers"),
+    ("search/run_long.py", "hisar_core.documents.types"),
+    ("search/run_long.py", "ingest_worker.domain.chunking"),
+    ("search/run_long.py", "rag_service.adapters.embedder"),
+    ("search/run_long.py", "rag_service.adapters.pg_index"),
+    ("search/run_long.py", "rag_service.adapters.rerankers"),
+    ("search/run_long.py", "rag_service.config"),
+    ("search/run_long.py", "rag_service.domain.search"),
+    ("search/run_long.py", "rag_service.services.search_service"),
+    ("tools/run_eval.py", "hisar_core.embeddings"),
+    ("tools/run_eval.py", "ingest_worker.adapters.pg_jobs"),
+    ("tools/run_eval.py", "rag_service.config"),
+}
+
+
+def test_evals_add_no_new_internal_imports():
+    found = {(str(f.relative_to(EVALS)), name) for f in sorted(EVALS.rglob("*.py")) for name in _imports(f)
+             if name.split(".")[0] in _INTERNAL}
+    assert found - BASELINE_EVALS_IMPORTS == set(), "evals/ yalnızca genel API ya da sözleşme kullanır (H19)"
+    assert BASELINE_EVALS_IMPORTS - found == set(), "giderilen satırı taban listesinden sil (cırcır)"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import re
 import sys
 import time
@@ -18,6 +19,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+
+log = logging.getLogger("hisar.evals")
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -249,6 +252,7 @@ async def main() -> int:
                         sources = [{"n": x.n, "heading_path": list(x.heading_path)} for x in res.sources]
                         steps = [{"tool": x.tool, "ok": x.ok} for x in res.steps]
                     except Exception as exc:                      # bir senaryo düşerse set sürer
+                        log.warning("eval.case_failed", exc_info=True)
                         answer, sources, steps = f"HATA: {type(exc).__name__}", [], []
                     sc = score(s, answer, sources, steps)
                     secs = time.perf_counter() - t0

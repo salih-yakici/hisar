@@ -145,6 +145,11 @@ def logs():
            "targets": [target(f'{sel} |~ "(?i)$ara" | json | request_id=~"${{request_id:regex}}.*"', ds=LOKI)],
            "options": {"showTime": True, "wrapLogMessage": True, "sortOrder": "Descending",
                        "enableLogDetails": True, "prettifyLogMessage": False, "dedupStrategy": "none"}}, 24, 18)
+    # ANAYASA §4.3: olay adı sabit `alan.olay` alanı; hangi olayın hata/uyarı ürettiği tek bakışta (içerik yok)
+    L.add(timeseries("Olaya göre hata ve uyarı (uygulama)",
+                     [('topk(15, sum by (service, event) (count_over_time({service=~"$service", level=~"error|warn|warning"}'
+                       ' | json | __error__="" [$__auto])))', "{{service}} · {{event}}")],
+                     ds=LOKI, desc="Uygulama servislerinin olay adına göre hata ve uyarı sayısı (ANAYASA §4.3)."), 24, 8)
     L.add(timeseries("Keycloak olayları (giriş hatası, yönetim)",
                      [('sum(count_over_time({service="keycloak"} |= `type=\\"LOGIN_ERROR\\"` [$__auto]))', "LOGIN_ERROR"),
                       ('sum(count_over_time({service="keycloak"} |= "operationType=" [$__auto]))', "yönetim olayı")],

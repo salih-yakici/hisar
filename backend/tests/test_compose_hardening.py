@@ -156,3 +156,27 @@ def test_sandbox_network_reaches_only_the_egress_proxy():
     svc_env, proxy_env = services["sandbox-service"]["environment"], services["sandbox-docker-api"]["environment"]
     assert svc_env["SANDBOX_NETWORK"] == proxy_env["SANDBOX_NETWORK"] == net["name"]
     assert svc_env["SANDBOX_EGRESS_ADDR"].startswith("172.30.244.250:")
+
+
+# ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
+GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
+ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "minio-eski",
+            "gpu-test", "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
+NO_SHELL_SCRAPED = {"loki", "redis-exporter", "alloy", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
+                                                                          # + ServiceDown alarmı izler (P0 T3)
+
+
+@pytest.mark.parametrize("name", sorted({**SERVICES, **GPU, **GPU_MODELS}))
+def test_long_running_services_have_healthcheck(name):
+    svc = {**SERVICES, **GPU, **GPU_MODELS}[name]
+    if name in ONE_SHOT or name in NO_SHELL_SCRAPED:
+        return
+    assert "healthcheck" in svc, f"{name}: healthcheck yok (ANAYASA §13)"
+
+
+def test_no_shell_services_are_scraped_by_prometheus():
+    prom = (INFRA_DIR / "observability/prometheus/prometheus.yml").read_text(encoding="utf-8")
+    for name, port in {"loki": 3100, "alloy": 12345, "redis-exporter": 9121}.items():
+        assert f"{name}:{port}" in prom, f"{name} Prometheus'ta taranmıyor; healthcheck istisnası geçersiz"
+    gpu = (INFRA_DIR / "observability/prometheus/targets/gpu.yml").read_text(encoding="utf-8")
+    assert ":9400" in gpu and "dcgm" in gpu          # GPU kurulumunda hedef doldurulur (docs/15)

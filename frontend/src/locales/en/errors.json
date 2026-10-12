@@ -134,5 +134,17 @@
   "Seçtiğin asistan zaten bu asistana soruyor; iki yönlü bağ kurulamaz.": "The agent you chose already asks this agent; a two-way link is not allowed.",
   "Bu ortamda sürüm yok; önce teste yayınla.": "No version in this environment; publish to test first.",
   "Webhook adresi sınırına ulaştın; birini sil.": "You reached the webhook limit; delete one.",
-  "Adres askıda; önce etkinleştir.": "The address is suspended; activate it first."
+  "Adres askıda; önce etkinleştir.": "The address is suspended; activate it first.",
+  "Bağlantının kimlik bilgisi okunamadı. Bağlantıyı açıp kimlik bilgisini yeniden kaydet.": "The connection's credentials could not be read. Open the connection and save the credentials again.",
+  "Bağlı API zamanında yanıt vermedi. Biraz sonra tekrar dene; sürerse API sahibine haber ver.": "The connected API did not respond in time. Try again shortly; if it continues, tell the API owner.",
+  "Bağlı API'ye ulaşılamadı. Adresi ve API'nin açık olduğunu kontrol et.": "The connected API could not be reached. Check the address and that the API is up.",
+  "Aynı anda aynı adla bir asistan oluşturuldu. Sayfayı yenileyip tekrar dene.": "An agent with the same name was created at the same time. Refresh the page and try again.",
+  "Platform kapasitesi şu an dolu. Kapasite açılınca onay verilebilir.": "Platform capacity is currently full. Approval can be given once capacity opens up.",
+  "Arama şu an yapılamıyor. Birkaç dakika sonra tekrar dene.": "Search is unavailable right now. Try again in a few minutes.",
+  "Kod çalıştırma şu an meşgul. Biraz bekleyip tekrar dene.": "Code execution is busy right now. Wait a moment and try again.",
+  "Dosya bulunamadı. Kodu yeniden çalıştırıp dosyayı tekrar üret.": "File not found. Run the code again to regenerate the file.",
+  "Dosya izin verilen boyutu aşıyor. Daha küçük bir dosyayla tekrar dene.": "The file exceeds the allowed size. Try again with a smaller file.",
+  "Kod çalıştırma oturumunun süresi doldu. Soruyu yeniden sor.": "The code execution session expired. Ask the question again.",
+  "Kod çalıştırma ortamına şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "The code execution environment is unreachable right now. Try again in a few minutes.",
+  "Dosya yazılamadı; çalışma alanı dolu olabilir. Daha küçük bir dosyayla tekrar dene.": "The file could not be written; the workspace may be full. Try again with a smaller file."
 }
