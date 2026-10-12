@@ -21,6 +21,8 @@ function cfg() {
     maxNanoCpus: Number(env('SANDBOX_MAX_NANO_CPUS', String(2 * 1e9))),
     maxPids: Number(env('SANDBOX_MAX_PIDS', '256')),
     maxTmpfsMb: Number(env('SANDBOX_MAX_TMPFS_MB', '1024')),
+    // ADR-053: kurumun izin listesi olan oturum yalnızca bu iç ağa bağlanabilir (boşsa ağ hiç açılmaz)
+    network: env('SANDBOX_NETWORK', ''),
   };
 }
 
@@ -28,7 +30,7 @@ function cfg() {
 var TOP_KEYS = ['Image', 'Cmd', 'User', 'WorkingDir', 'Env', 'Labels', 'HostConfig', 'NetworkDisabled',
   'AttachStdin', 'AttachStdout', 'AttachStderr', 'Tty', 'OpenStdin', 'StopTimeout'];
 var HOST_KEYS = ['Runtime', 'NetworkMode', 'Privileged', 'CapDrop', 'ReadonlyRootfs', 'SecurityOpt', 'Tmpfs',
-  'Memory', 'MemorySwap', 'NanoCpus', 'PidsLimit', 'AutoRemove', 'Init'];
+  'Memory', 'MemorySwap', 'NanoCpus', 'PidsLimit', 'AutoRemove', 'Init', 'Dns'];
 
 function onlyKeys(obj, allowed) {
   for (var k in obj) {
@@ -60,13 +62,21 @@ function checkCreate(body, c) {
   if (!body.Labels || body.Labels[LABEL] !== '1') return 'etiket eksik';
   if (!body.User || /^(0|root)(:|$)/.test(String(body.User))) return 'kök kullanıcı yasak';
   if (body.Tty || body.OpenStdin || body.AttachStdin) return 'etkileşimli konteyner yasak';
-  if (body.NetworkDisabled !== true) return 'ağ kapalı olmalı';
   var h = body.HostConfig;
   if (!h || typeof h !== 'object') return 'HostConfig gerekli';
   extra = onlyKeys(h, HOST_KEYS);
   if (extra) return 'izinsiz HostConfig alanı: ' + extra;
   if (c.runtimes.indexOf(h.Runtime) < 0) return 'izinsiz çalışma zamanı';
-  if (h.NetworkMode !== 'none') return 'ağ kipi none olmalı';
+  // Ağ: ya hiç yok (none + NetworkDisabled) ya da YALNIZCA sandbox iç ağı, DNS kapalı (ad çözümü vekilde)
+  if (h.NetworkMode === 'none') {
+    if (body.NetworkDisabled !== true) return 'ağ kapalı olmalı';
+    if (h.Dns !== undefined) return 'ağsız konteynerde Dns yok';
+  } else if (c.network && h.NetworkMode === c.network) {
+    if (body.NetworkDisabled !== false) return 'ağlı konteynerde NetworkDisabled false olmalı';
+    if (!Array.isArray(h.Dns) || h.Dns.length !== 1 || h.Dns[0] !== '127.0.0.1') return 'Dns yalnızca 127.0.0.1';
+  } else {
+    return 'ağ kipi none ya da sandbox ağı olmalı';
+  }
   if (h.Privileged !== false) return 'ayrıcalıklı konteyner yasak';
   if (!Array.isArray(h.CapDrop) || h.CapDrop.length !== 1 || h.CapDrop[0] !== 'ALL') return 'CapDrop=ALL zorunlu';
   if (h.ReadonlyRootfs !== true) return 'kök salt okunur olmalı';
@@ -78,7 +88,7 @@ function checkCreate(body, c) {
   if (!(h.NanoCpus > 0 && h.NanoCpus <= c.maxNanoCpus)) return 'CPU sınırı zorunlu';
   if (!(h.PidsLimit > 0 && h.PidsLimit <= c.maxPids)) return 'süreç sınırı zorunlu';
   if (h.Init !== undefined && h.Init !== true) return 'Init yalnızca true';
-  if (body.Env !== undefined && (!Array.isArray(body.Env) || body.Env.length > 10)) return 'ortam değişkeni sınırı';
+  if (body.Env !== undefined && (!Array.isArray(body.Env) || body.Env.length > 12)) return 'ortam değişkeni sınırı';
   return null;
 }
 

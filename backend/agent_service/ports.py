@@ -248,8 +248,9 @@ class ExecOutcome:
 class Sandbox(Protocol):
     """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, ağsız, yalıtılmış konteyner."""
 
-    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int) -> tuple[str, str]:
-        """(oturum kimliği, yalıtım: gvisor | runc-dev)."""
+    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
+                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
+        """(oturum kimliği, yalıtım: gvisor | runc-dev). `domains`: ağ izin listesi (ADR-053); boş = ağsız."""
         ...
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
@@ -281,6 +282,18 @@ class FileStore(Protocol):
                              content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile: ...
 
     async def read_generated(self, key: str) -> bytes | None: ...
+
+    async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:
+        """Konuşmanın kalıcı çalışma alanı (ADR-053): son kayıt `max_age_s`'den yeniyse arşiv, yoksa None."""
+        ...
+
+    async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None: ...
+
+
+class SandboxDomains(Protocol):
+    """Kurumun sandbox ağ izin listesi (göç 0046, RLS)."""
+
+    async def list(self, tenant_id: UUID) -> tuple[str, ...]: ...
 
 
 # --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------

@@ -146,3 +146,29 @@ async def test_session_lifecycle_files_and_tenant_isolation():
     assert docker.removed == ["c1"]
     await svc.open(T1, Limits(500, 256, 32, 64, 10, 300), concurrency=1)  # kapı boşaldı
     assert await svc.sweep() == 1 and docker.removed[-1] == "eski"
+
+
+async def test_network_only_with_domains_and_egress_config():
+    """ADR-053: izin listesi + çıkış yapılandırması → iç ağ, DNS kapalı, vekil adresi ortamda, imzalı belirteç."""
+    from sandbox_service.domain.egress import verify
+    from sandbox_service.services.sessions import EgressConfig
+    docker = FakeDocker()
+    egress = EgressConfig("hisar_sandboxnet", "172.30.244.250:3128", "s" * 32)
+    svc = SessionService(docker, "hisar-sandbox:1", "runsc", CAPS, 1000, 1024, egress, clock=lambda: 1000)
+    s = await svc.open(T1, Limits(500, 256, 32, 64, 10, 300), 3, ["pypi.org"])
+    spec = docker.created[-1]
+    h = spec["HostConfig"]
+    assert s.network and spec["NetworkDisabled"] is False and h["NetworkMode"] == "hisar_sandboxnet"
+    assert h["Dns"] == ["127.0.0.1"] and spec["Labels"]["hisar-sandbox.net"] == "1"
+    proxy = next(e for e in spec["Env"] if e.startswith("HTTPS_PROXY="))
+    token = proxy.split("hisar:", 1)[1].split("@", 1)[0]
+    assert proxy.endswith("@172.30.244.250:3128")
+    grant = verify("s" * 32, token, 1000)
+    assert grant is not None and grant.domains == ("pypi.org",) and grant.expires == 1000 + 300 + 60
+    # Liste boş ya da çıkış yapılandırılmamış: ağsız
+    s2 = await svc.open(T1, Limits(500, 256, 32, 64, 10, 300), 3, [])
+    assert not s2.network and docker.created[-1]["HostConfig"]["NetworkMode"] == "none"
+    plain = SessionService(docker, "hisar-sandbox:1", "runsc", CAPS, 1000, 1024)
+    s3 = await plain.open(T2, Limits(500, 256, 32, 64, 10, 300), 3, ["pypi.org"])
+    assert not s3.network and docker.created[-1]["NetworkDisabled"] is True
+    assert not any(e.startswith("HTTPS_PROXY") for e in docker.created[-1]["Env"])

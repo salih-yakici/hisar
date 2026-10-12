@@ -67,11 +67,17 @@ class Definition:
     api_write: str = "off"
     api_auto_tools: tuple[str, ...] = ()
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
+    # Sandbox ağ çıkışı (ADR-053): kod çalıştırma açıkken kurumun izin listesindeki alanlara HTTPS. Kapalıyken
+    # sözlükte yer almaz (eski tanımların parmak izi değişmesin)
+    code_network: bool = False
 
     def to_dict(self) -> dict:
-        return {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
-                "api_auto_tools": list(self.api_auto_tools),
-                "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
+        d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
+             "api_auto_tools": list(self.api_auto_tools),
+             "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
+        if not self.code_network:
+            d.pop("code_network")
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> Definition:
@@ -84,7 +90,8 @@ class Definition:
                    code_exec=bool(d.get("code_exec", False)), api_write=str(d.get("api_write") or "off"),
                    api_auto_tools=tuple(d.get("api_auto_tools") or ()),
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
-                                   for x in d.get("delegates") or () if isinstance(x, dict)))
+                                   for x in d.get("delegates") or () if isinstance(x, dict)),
+                   code_network=bool(d.get("code_network", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP) -> Definition:
@@ -137,7 +144,8 @@ class Definition:
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
-                          api_write, auto if api_write == "auto" else (), tuple(delegates.values()))
+                          api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
+                          code_network=bool(self.code_network) and bool(self.code_exec))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

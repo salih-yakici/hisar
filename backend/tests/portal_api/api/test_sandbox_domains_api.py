@@ -1,0 +1,49 @@
+"""H13 (ADR-053) HTTP sözleşmesi: sandbox ağ izin listesi — biçim, tekillik, sınır, denetim, yalnızca owner/admin,
+kiracı ayrımı."""
+from hisar_core.identity import Role
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _setup
+
+URL = "/tenants/me/sandbox-domains"
+
+
+async def test_add_validates_normalizes_and_audits(client, idp, world):
+    t = await _setup(client, idp, world)
+    for bad in ("10.0.0.5", "localhost", "db.internal", "https://a.com/x", "a.*.com", "api.firma.com:8443"):
+        r = await client.post(URL, json={"domain": bad}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "sandbox_domain_invalid"), bad
+    r = await client.post(URL, json={"domain": " HTTPS://PyPI.org/ ", "note": "paket indeksi"}, headers=CSRF)
+    assert r.status_code == 201 and r.json()["domain"] == "pypi.org" and r.json()["note"] == "paket indeksi"
+    r = await client.post(URL, json={"domain": "pypi.org"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "sandbox_domain_exists")
+    assert (await client.post(URL, json={"domain": "*.firma.com.tr"}, headers=CSRF)).status_code == 201
+    listed = (await client.get(URL)).json()
+    assert [d["domain"] for d in listed] == ["*.firma.com.tr", "pypi.org"]
+    assert (await client.delete(f"{URL}/{listed[1]['id']}", headers=CSRF)).status_code == 204
+    assert [d["domain"] for d in (await client.get(URL)).json()] == ["*.firma.com.tr"]
+    actions = [(act, d.get("domain")) for tid, act, _, d in world.audit if tid == t.id and "sandbox_domain" in act]
+    assert actions == [("sandbox_domain.added", "pypi.org"), ("sandbox_domain.added", "*.firma.com.tr"),
+                       ("sandbox_domain.removed", "pypi.org")]
+
+
+async def test_limit(client, idp, world):
+    await _setup(client, idp, world)
+    world.sandbox_domains_max = 2
+    for d in ("a.com", "b.com"):
+        assert (await client.post(URL, json={"domain": d}, headers=CSRF)).status_code == 201
+    r = await client.post(URL, json={"domain": "c.com"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "sandbox_domain_limit_reached")
+
+
+async def test_member_and_other_tenant_cannot_see(client, idp, world):
+    t = await _setup(client, idp, world)
+    domain_id = (await client.post(URL, json={"domain": "pypi.org"}, headers=CSRF)).json()["id"]
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(URL)).json()["error"]["code"] == "forbidden"
+    assert (await client.post(URL, json={"domain": "a.com"}, headers=CSRF)).json()["error"]["code"] == "forbidden"
+    await _setup(client, idp, world, slug="globex")
+    assert (await client.get(URL)).json() == []
+    assert (await client.delete(f"{URL}/{domain_id}", headers=CSRF)).status_code == 404

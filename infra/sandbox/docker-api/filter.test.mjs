@@ -52,4 +52,32 @@ for (const [name, mutate] of Object.entries(cases)) {
   assert.notEqual(f.checkCreate(b, cfg), null, `reddedilmeliydi: ${name}`)
 }
 assert.equal(f.checkCreate(good(), { ...cfg, runtimes: ["runsc", "runc"] }), null)
-console.log(`vekil süzgeci: ${Object.keys(cases).length} yasak durum reddedildi, izinli gövde geçti`)
+
+// ADR-053: ağlı oturum yalnızca yapılandırılmış iç ağa, DNS kapalı; ağ yapılandırılmamışsa hiç
+const net = { ...cfg, network: "hisar_sandboxnet" }
+const networked = () => {
+  const b = good()
+  b.NetworkDisabled = false
+  b.HostConfig.NetworkMode = "hisar_sandboxnet"
+  b.HostConfig.Dns = ["127.0.0.1"]
+  return b
+}
+assert.equal(f.checkCreate(networked(), net), null)
+assert.notEqual(f.checkCreate(networked(), cfg), null, "ağ yapılandırılmamışken ağlı oturum")
+const netCases = {
+  "başka ağ": (b) => { b.HostConfig.NetworkMode = "bridge" },
+  "host ağı": (b) => { b.HostConfig.NetworkMode = "host" },
+  "konteyner ağı": (b) => { b.HostConfig.NetworkMode = "container:abc" },
+  "dns açık": (b) => { b.HostConfig.Dns = ["8.8.8.8"] },
+  "dns yok": (b) => { delete b.HostConfig.Dns },
+  "NetworkDisabled true": (b) => { b.NetworkDisabled = true },
+}
+for (const [name, mutate] of Object.entries(netCases)) {
+  const b = networked()
+  mutate(b)
+  assert.notEqual(f.checkCreate(b, net), null, `reddedilmeliydi: ${name}`)
+}
+const dnsOnNone = good()
+dnsOnNone.HostConfig.Dns = ["8.8.8.8"]
+assert.notEqual(f.checkCreate(dnsOnNone, net), null, "ağsızda Dns")
+console.log(`vekil süzgeci: ${Object.keys(cases).length + Object.keys(netCases).length + 2} yasak durum reddedildi, izinli gövde geçti`)

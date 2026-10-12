@@ -140,3 +140,16 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
     replies = [m for m in detail["messages"] if m["role"] == "assistant"]
     assert replies[0]["pending_action"]["arguments"] == {"summary": "Hisar deneme"}
     assert replies[1]["action"]["status"] == "approved" and replies[1]["pending_action"] is None
+
+
+async def test_assistant_conversation_id_is_the_sandbox_workspace(client, idp, world, assistants):
+    """ADR-053: asistan konuşmasının kimliği agent-service'e çalışma alanı anahtarı olarak gider; yeni konuşmada kimlik
+    önceden seçilir ve konuşma o kimlikle kaydedilir."""
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    path = f"/assistants/{a['id']}/chat"
+    first = await _ask(client, path, "Rapor üret")
+    assert assistants.calls[-1]["metadata"]["hisar_workspace"] == first["conversation_id"]
+    await _ask(client, path, "Devam et", first["conversation_id"])
+    assert assistants.calls[-1]["metadata"]["hisar_workspace"] == first["conversation_id"]

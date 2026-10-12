@@ -16,7 +16,7 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   await page.getByRole("switch", { name: "Koruma kuralları" }).click()
   await page.getByLabel("Etiket", { exact: true }).fill("Gizli proje")
   await page.getByLabel("Kelime ya da ifade").fill("Proje Kartal")
-  await page.getByRole("button", { name: "Ekle" }).click()
+  await page.getByRole("button", { name: "Ekle", exact: true }).click()
   await expect(page.getByRole("list", { name: "Kurallar" })).toContainText("Proje Kartal")
 
   // Metni dene: formdaki (kaydedilmemiş) ayarlarla

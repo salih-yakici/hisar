@@ -76,7 +76,7 @@ class ChatService:
                             draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False,
                             attachments: list[dict] | None = None, action: dict | None = None,
                             version: int | None = None, eval_data: dict | None = None,
-                            record: bool = False) -> ChatAnswer:
+                            record: bool = False, workspace: UUID | None = None) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `evaluation`:
         değerlendirme koşusu — asistan sağlığı ölçülerine girmez (ADR-031). Değerlendirmede (ADR-047) `version`
@@ -84,6 +84,7 @@ class ChatService:
         sisteme gitmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner — senaryoya eklemek için)."""
         call = _act(_attach(await self._assistant_call(actor, assistant_id, messages, draft,
                                                        published_only=not evaluation), attachments), action)
+        _workspace(call, workspace)
         if evaluation:
             call.metadata["hisar_channel"] = "eval"
             if version is not None and draft is None:
@@ -131,9 +132,11 @@ class ChatService:
     async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                                draft: tuple[Definition, list[UUID]] | None = None,
                                attachments: list[dict] | None = None,
-                               action: dict | None = None) -> AsyncIterator[ChatEvent]:
-        return await self._open(_act(_attach(await self._assistant_call(actor, assistant_id, messages, draft),
-                                             attachments), action))
+                               action: dict | None = None,
+                               workspace: UUID | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._open(_workspace(_act(_attach(await self._assistant_call(actor, assistant_id, messages,
+                                                                                   draft), attachments), action),
+                                           workspace))
 
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
@@ -321,6 +324,13 @@ def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[
 async def _approved_mcp(uow) -> frozenset[str]:
     """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
     return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")
+
+
+def _workspace(call: _Call, workspace: UUID | None) -> _Call:
+    """Konuşmanın kalıcı sandbox çalışma alanı (ADR-053): konuşma kimliği; yalnızca portal sohbet anahtarından."""
+    if workspace is not None:
+        call.metadata["hisar_workspace"] = str(workspace)
+    return call
 
 
 def _act(call: _Call, action: dict | None) -> _Call:

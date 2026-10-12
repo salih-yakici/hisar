@@ -72,6 +72,9 @@ class Limit(StrEnum):
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
+    SANDBOX_DOMAINS_PER_TENANT = "sandbox_domains_per_tenant"   # ADR-053: sandbox ağ izin listesi
+    SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: konuşmanın kalıcı çalışma alanı (sıkıştırılmış)
+    SANDBOX_WORKSPACE_TTL_MIN = "sandbox_workspace_ttl_min"   # ADR-053: son kullanımdan sonra saklama
     WEBHOOK_RETRIES = "webhook_retries"
     WEBHOOK_RETENTION_DAYS = "webhook_retention_days"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü

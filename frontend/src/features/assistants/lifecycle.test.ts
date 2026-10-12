@@ -10,6 +10,7 @@ const base: Definition = {
   stream: true,
   mcp_write: false,
   code_exec: false,
+  code_network: false,
   api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",
@@ -50,5 +51,22 @@ describe("diffDefinitions", () => {
 describe("lineDiff", () => {
   it("baştan ve sondan eklemeyi bulur", () => {
     expect(lineDiff("b", "a\nb\nc").map((l) => l.kind)).toEqual(["added", "same", "added"])
+  })
+})
+
+describe("diffDefinitions › internet erişimi (ADR-053)", () => {
+  it("eski tanımda olmayan bayrak kapalı sayılır; açılınca fark olur", () => {
+    const old = { ...base } as Partial<Definition>
+    delete old.code_network
+    const same = diffDefinitions(
+      { definition: old as Definition, collection_ids: [] },
+      { definition: base, collection_ids: [] }
+    )
+    expect(same.empty).toBe(true)
+    const on = diffDefinitions(
+      { definition: base, collection_ids: [] },
+      { definition: { ...base, code_exec: true, code_network: true }, collection_ids: [] }
+    )
+    expect(on.settings.map((s) => s.field)).toEqual(["code_exec", "code_network"])
   })
 })

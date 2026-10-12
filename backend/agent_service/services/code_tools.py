@@ -5,6 +5,10 @@
   saklanmış ham sohbet ekleri (`girdi/<ad>`).
 - `finish`: `cikti/` altındaki dosyalar (sayı ve boyut sınırıyla) kurumun nesne deposuna kaydedilir ve
   kullanıcıya indirme olarak döner. Kod ve çıktı loglanmaz (kural 4).
+- Ağ (ADR-053): kurumun izin listesi verilmişse oturum yalnızca o alanlara HTTPS ile çıkabilir (vekil üzerinden).
+- Kalıcı çalışma alanı (ADR-053, yalnızca portal sohbeti): açılışta konuşmanın önceki arşivi geri yüklenir
+  (önceki turların `cikti/` dosyaları `onceki/` altına taşınır — yeniden teslim edilmez); kapanışta `girdi/`,
+  `skills/` ve `.hisar/` dışındaki her şey sıkıştırılıp saklanır (boyut sınırıyla).
 """
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ import mimetypes
 import posixpath
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from uuid import UUID
 
 from agent_service.ports import ExecOutcome, GeneratedFile, Sandbox
@@ -62,25 +67,56 @@ class CodeToolError(Exception):
     """Modele [hata] olarak gider; döngü sürer."""
 
 
+ARCHIVE = ".hisar/ws.tgz"
+RESTORE_SCRIPT = (f"tar xzf {ARCHIVE} -C /workspace && rm -f {ARCHIVE} && "
+                  "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi")
+SAVE_ARGV = ["tar", "czf", ARCHIVE, "--exclude=./.hisar", "--exclude=./skills", "--exclude=./girdi",
+             "-C", "/workspace", "."]
+NETWORK_HINT = (" Ağ: yalnızca kurumun izin verdiği alanlara HTTPS (urllib.request ile; vekil ortamda hazır): {}. "
+                "Başka adres ve düz HTTP kapalı.")
+WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları onceki/ altında.")
+
+
+@dataclass(frozen=True)
+class Workspace:
+    """Konuşmanın kalıcı çalışma alanı (ADR-053)."""
+    load: Callable[[], Awaitable[bytes | None]]
+    save: Callable[[bytes], Awaitable[None]]
+    max_bytes: int
+
+
 class CodeTools:
     def __init__(self, sandbox: Sandbox, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                 inputs: Callable[[], Awaitable[dict[str, bytes]]], exec_timeout_s: int) -> None:
+                 inputs: Callable[[], Awaitable[dict[str, bytes]]], exec_timeout_s: int,
+                 domains: tuple[str, ...] = (), workspace: Workspace | None = None) -> None:
         self._sandbox, self._t, self._limits, self._concurrency = sandbox, tenant_id, limits, concurrency
         self._inputs, self._timeout = inputs, exec_timeout_s
+        self._domains, self._workspace = domains, workspace
         self._session: str | None = None
         self.isolation: str | None = None
+        self.network = bool(domains)
         self._runs = 0
 
     def schemas(self) -> list[dict]:
-        return [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
+        out = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
+        desc = SCHEMAS["kod_calistir"]["description"]
+        if self._domains:
+            desc = desc.replace("Ağ yok, paket", "Paket") + NETWORK_HINT.format(", ".join(self._domains[:20]))
+        if self._workspace:
+            desc += WORKSPACE_HINT
+        out[0]["function"] = {**out[0]["function"], "description": desc}
+        return out
 
     async def _ensure(self) -> str:
         if self._session is None:
-            self._session, self.isolation = await self._sandbox.open(self._t, self._limits, self._concurrency)
+            self._session, self.isolation = await self._sandbox.open(self._t, self._limits, self._concurrency,
+                                                                     self._domains)
             files = await self._inputs()
             if files:
                 await self._sandbox.put_files(self._t, self._session, files)
-            log.info("agent.sandbox_opened", extra={"isolation": self.isolation, "inputs": len(files)})
+            restored = await self._restore(self._session)
+            log.info("agent.sandbox_opened", extra={"isolation": self.isolation, "inputs": len(files),
+                                                    "network": self.network, "restored": restored})
         return self._session
 
     async def run(self, name: str, args: dict) -> tuple[str, ExecOutcome | None]:
@@ -137,6 +173,36 @@ class CodeTools:
             raise CodeToolError(text)
         return text if (r.stdout.strip() or r.stderr.strip()) else text + "\n(çıktı yok)", r
 
+    async def _restore(self, session: str) -> bool:
+        """Konuşmanın önceki çalışma alanı (varsa). Hata cevabı bozmaz: boş alanla sürer."""
+        if self._workspace is None:
+            return False
+        try:
+            data = await self._workspace.load()
+            if not data:
+                return False
+            await self._sandbox.put_files(self._t, session, {ARCHIVE: data})
+            r = await self._sandbox.exec(self._t, session, ["bash", "-c", RESTORE_SCRIPT], 60)
+            return r.exit_code == 0
+        except Exception as err:  # noqa: BLE001
+            log.warning("agent.workspace_restore_failed", extra={"error": type(err).__name__})
+            return False
+
+    async def _persist(self, session: str) -> None:
+        if self._workspace is None:
+            return
+        try:
+            r = await self._sandbox.exec(self._t, session, SAVE_ARGV, 60)
+            data = await self._sandbox.get_file(self._t, session, ARCHIVE) if r.exit_code == 0 else None
+            if data is None:
+                return
+            if len(data) > self._workspace.max_bytes:
+                log.warning("agent.workspace_too_large", extra={"bytes": len(data)})
+                return
+            await self._workspace.save(data)
+        except Exception as err:  # noqa: BLE001 — saklanamayan alan cevabı düşürmez
+            log.warning("agent.workspace_save_failed", extra={"error": type(err).__name__})
+
     async def finish(self, save: Callable[[str, bytes, str], Awaitable[GeneratedFile]] | None,
                      files_max: int, file_max_bytes: int) -> list[GeneratedFile]:
         """cikti/ altındakileri teslim et (save verilmişse) ve oturumu kapat. Hata cevabı bozmaz."""
@@ -157,6 +223,7 @@ class CodeTools:
         except Exception as err:  # noqa: BLE001 — teslim edilemeyen dosya cevabı düşürmez
             log.warning("agent.sandbox_outputs_failed", extra={"error": type(err).__name__})
         finally:
+            await self._persist(session)
             await self._sandbox.close(self._t, session)
         return saved
 

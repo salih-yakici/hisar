@@ -102,6 +102,7 @@ function fromAssistant(a: Assistant): WizardValues {
     mcp: d.mcp ?? [],
     mcp_write: d.mcp_write ?? false,
     code_exec: d.code_exec ?? false,
+    code_network: d.code_network ?? false,
     api_write: d.api_write ?? "off",
     api_auto_tools: d.api_auto_tools ?? [],
     delegates: d.delegates ?? [],
@@ -123,6 +124,7 @@ function definitionOf(v: WizardValues, base?: Definition): Definition {
     mcp: v.mcp,
     mcp_write: v.mcp.length > 0 && v.mcp_write,
     code_exec: v.code_exec,
+    code_network: v.code_exec && v.code_network,
     api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
     api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
     delegates: v.delegates,
@@ -195,6 +197,7 @@ function WizardBody({
         mcp: [],
         mcp_write: false,
         code_exec: false,
+        code_network: false,
         api_write: "off",
         api_auto_tools: [],
         delegates: [],
@@ -942,6 +945,7 @@ function CodeExecCard({ form }: { form: Form }) {
               onCheckedChange={field.onChange}
             />
           </div>
+          {enabled && <NetworkSwitch form={form} />}
           {!enabled && scripted.length > 0 && (
             <p role="alert" className="text-[13px] text-warning">
               {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
@@ -949,6 +953,37 @@ function CodeExecCard({ form }: { form: Form }) {
               })}
             </p>
           )}
+        </div>
+      )}
+    />
+  )
+}
+
+/** Sandbox ağ çıkışı (ADR-053): kurumun izin listesindeki alanlara HTTPS; liste Koruma sayfasında. */
+function NetworkSwitch({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  return (
+    <Controller
+      control={form.control}
+      name="code_network"
+      render={({ field }) => (
+        <div className="mt-1 flex items-start justify-between gap-4 border-t pt-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor="wz-kod-ag" className="text-sm font-medium">
+              {t("İnternete çıkabilir")}
+            </label>
+            <p id="wz-kod-ag-aciklama" className="text-[13px] break-words text-muted-foreground">
+              {t(
+                "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Koruma › Kod çalıştırmada internet erişimi). Liste boşsa bu ayar etkisizdir."
+              )}
+            </p>
+          </div>
+          <Switch
+            id="wz-kod-ag"
+            aria-describedby="wz-kod-ag-aciklama"
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
         </div>
       )}
     />
@@ -1452,6 +1487,9 @@ function Summary({
             ))}
             {values.mcp.length > 0 && values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
             {values.code_exec && <StatusBadge tone="neutral">{t("Kod çalıştırma")}</StatusBadge>}
+            {values.code_exec && values.code_network && (
+              <StatusBadge tone="neutral">{t("İnternete çıkabilir")}</StatusBadge>
+            )}
             {values.delegates.length > 0 && (
               <StatusBadge tone="neutral">{t("{{count}} alt asistan", { count: values.delegates.length })}</StatusBadge>
             )}

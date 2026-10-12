@@ -20,6 +20,15 @@ class SandboxSettings(CoreSettings):
     max_session_ttl_s: int = 1800
     max_output_bytes: int = 64_000          # komut başına stdout+stderr (modele ve kullanıcıya kısaltılmış gider)
     max_file_bytes: int = 25 * 1024 * 1024  # tek dosya okuma / yazma
+    # Ağ çıkışı (ADR-053): üçü de tanımlıysa izin listesi olan oturum bu ağa bağlanır ve yalnızca vekilden çıkar.
+    # Biri eksikse ağ hiç açılmaz (oturum ağsız kalır).
+    sandbox_network: str | None = None       # Docker ağı (internal; compose: sandboxnet)
+    sandbox_egress_addr: str | None = None   # vekilin bu ağdaki sabit adresi (IP:port — konteynerde DNS yok)
+    sandbox_egress_secret: str | None = None
+
+    @property
+    def egress_enabled(self) -> bool:
+        return bool(self.sandbox_network and self.sandbox_egress_addr and self.sandbox_egress_secret)
 
 
 @lru_cache

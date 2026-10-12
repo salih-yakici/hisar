@@ -2750,6 +2750,11 @@
             "title": "Code Exec",
             "type": "boolean"
           },
+          "code_network": {
+            "default": false,
+            "title": "Code Network",
+            "type": "boolean"
+          },
           "delegates": {
             "items": {
               "$ref": "#/components/schemas/DelegateIO"
@@ -6741,6 +6746,83 @@
           "ok"
         ],
         "title": "RunToolOut",
+        "type": "object"
+      },
+      "SandboxDomainIn": {
+        "description": "Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).",
+        "properties": {
+          "domain": {
+            "maxLength": 260,
+            "minLength": 3,
+            "title": "Domain",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "SandboxDomainIn",
+        "type": "object"
+      },
+      "SandboxDomainOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "note",
+          "created_by",
+          "created_at"
+        ],
+        "title": "SandboxDomainOut",
         "type": "object"
       },
       "SatisfactionOut": {
@@ -14297,6 +14379,97 @@
           }
         },
         "summary": "Set Question Insights"
+      }
+    },
+    "/tenants/me/sandbox-domains": {
+      "get": {
+        "operationId": "list_domains_tenants_me_sandbox_domains_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SandboxDomainOut"
+                  },
+                  "title": "Response List Domains Tenants Me Sandbox Domains Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Domains"
+      },
+      "post": {
+        "operationId": "add_tenants_me_sandbox_domains_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxDomainIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxDomainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add"
+      }
+    },
+    "/tenants/me/sandbox-domains/{domain_id}": {
+      "delete": {
+        "operationId": "delete_tenants_me_sandbox_domains__domain_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete"
       }
     },
     "/tenants/me/sso": {

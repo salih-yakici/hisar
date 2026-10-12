@@ -124,7 +124,8 @@ async def test_conversations_are_purged_with_each_tenants_retention():
     class Limits:
         async def effective(self, tenant_id):
             return {Limit.CONVERSATION_RETENTION_DAYS: 30, Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
-                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7, Limit.API_RUN_RETENTION_DAYS: 30}
+                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7, Limit.API_RUN_RETENTION_DAYS: 30,
+                    Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
 
     jobs = Jobs([], {})
 
@@ -138,5 +139,6 @@ async def test_conversations_are_purged_with_each_tenants_retention():
     # Sandbox dosyaları (ADR-042): ham ek 24 sa, üretilen dosya 7 gün; kayıtlar da temizlenir
     assert ("attachments", timedelta(hours=24)) in store.sandbox_asked
     assert ("generated", timedelta(days=7)) in store.sandbox_asked
+    assert ("workspaces", timedelta(minutes=1440)) in store.sandbox_asked      # ADR-053
     assert report.sandbox_purged == len(store.sandbox_deleted) > 0 and jobs.sandbox_rows >= 1
     assert jobs.api_run_ttls == [timedelta(days=30)]

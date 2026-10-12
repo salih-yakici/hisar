@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -75,13 +75,16 @@ class ConversationService:
         question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
                                                                   attachment_ids or [])
         messages = history_for_model(history, question)
+        # Kalıcı sandbox çalışma alanı (ADR-053) konuşma kimliğine bağlı: yeni konuşmanın kimliği şimdi seçilir
+        planned = conversation_id or uuid4()
         if target.kind == "general":
             answer = await self._chat.ask_general(actor, messages, attachments)
         elif target.kind == "assistant":
-            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments, action=action)
+            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments, action=action,
+                                                    workspace=planned)
         else:
             answer = await self._chat.ask(actor, target.id, messages, attachments)
-        saved, seq = await self._save(actor, target, conversation_id, question, answer, new)
+        saved, seq = await self._save(actor, target, conversation_id, question, answer, new, planned)
         return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
@@ -91,18 +94,19 @@ class ConversationService:
         question, history, attachments, new = await self._prepare(actor, target, conversation_id, message,
                                                                   attachment_ids or [])
         messages = history_for_model(history, question)
+        planned = conversation_id or uuid4()
         if target.kind == "general":
             events = await self._chat.stream_general(actor, messages, attachments)
         elif target.kind == "assistant":
             events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments,
-                                                       action=action)
+                                                       action=action, workspace=planned)
         else:
             events = await self._chat.stream(actor, target.id, messages, attachments)
 
         async def relay() -> AsyncIterator[ChatEvent]:
             async for event in events:
                 if isinstance(event, ChatAnswer):
-                    saved, seq = await self._save(actor, target, conversation_id, question, event, new)
+                    saved, seq = await self._save(actor, target, conversation_id, question, event, new, planned)
                     event = replace(event, conversation_id=saved, message_seq=seq)
                 yield event
         return relay()
@@ -148,7 +152,7 @@ class ConversationService:
         return question, history, everything, new
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
-                    answer: ChatAnswer, new: list[Attachment] = ()) -> tuple[UUID, int]:
+                    answer: ChatAnswer, new: list[Attachment] = (), planned: UUID | None = None) -> tuple[UUID, int]:
         """(konuşma, kaydedilen cevabın sırası)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
@@ -166,7 +170,7 @@ class ConversationService:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if conversation_id is None:
-                conversation = await uow.conversations.create(user_id, target, title_of(question))
+                conversation = await uow.conversations.create(user_id, target, title_of(question), planned)
             else:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır

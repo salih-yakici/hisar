@@ -357,6 +357,7 @@ class DefinitionIO(BaseModel):
     api_write: Literal["off", "approve", "auto"] = "off"           # API'de yazma (ADR-046)
     api_auto_tools: list[str] = Field(default_factory=list)       # auto: onaysız çalışan yazma araçları
     delegates: list["DelegateIO"] = Field(default_factory=list, max_length=5)   # alt asistanlar (ADR-047)
+    code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
 
 
 class DelegateIO(BaseModel):
@@ -1662,3 +1663,17 @@ class OpsSsoNoteIn(BaseModel):
 
 AssistantInsightsOut.model_rebuild()
 ConversationMessageOut.model_rebuild()
+
+
+class SandboxDomainIn(BaseModel):
+    """Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`)."""
+    domain: str = Field(min_length=3, max_length=260)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class SandboxDomainOut(BaseModel):
+    id: UUID
+    domain: str
+    note: str | None
+    created_by: str | None
+    created_at: datetime

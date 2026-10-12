@@ -62,11 +62,13 @@ class PgConversationRepository:
                               r.files if isinstance(r.files, list) else json.loads(r.files or "[]"))
                 for r in rows]
 
-    async def create(self, user_id: UUID, target: Target, title: str) -> Conversation:
+    async def create(self, user_id: UUID, target: Target, title: str,
+                     conversation_id: UUID | None = None) -> Conversation:
         row = (await self._s.execute(text(f"""
-            INSERT INTO conversations (tenant_id, user_id, target_kind, assistant_id, collection_id, title)
-            VALUES (:t, :u, :k, :a, :c, :title) RETURNING {_COLUMNS}"""), {
-            "t": self._t, "u": user_id, "k": target.kind, "title": title,
+            INSERT INTO conversations (tenant_id, id, user_id, target_kind, assistant_id, collection_id, title)
+            VALUES (:t, COALESCE(CAST(:id AS uuid), gen_random_uuid()), :u, :k, :a, :c, :title)
+            RETURNING {_COLUMNS}"""), {
+            "t": self._t, "id": conversation_id, "u": user_id, "k": target.kind, "title": title,
             "a": target.id if target.kind == "assistant" else None,
             "c": target.id if target.kind == "collection" else None})).one()
         return _conversation(row)

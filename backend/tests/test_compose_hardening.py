@@ -139,3 +139,20 @@ def test_bucket_listing_policies_allow_bucket_location():
             actions = set(statement["Action"])
             if "s3:ListBucket" in actions:
                 assert "s3:GetBucketLocation" in actions, path.name
+
+
+def test_sandbox_network_reaches_only_the_egress_proxy():
+    """ADR-053: ağlı sandbox konteynerleri sandboxnet'te; ağ iç (dışarı rota yok), üyesi yalnızca sandbox-egress
+    (sabit adres). Vekil sertleştirilmiş, portu yayınlanmamış; sandbox-service ve Docker süzgeci aynı ağ adını bilir."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    net = networks["sandboxnet"]
+    assert net["internal"] is True and net["name"].endswith("_sandboxnet")
+    members = {k for k, s in services.items() if "sandboxnet" in (s.get("networks") or [])}
+    assert members == {"sandbox-egress"}
+    egress = services["sandbox-egress"]
+    assert egress["networks"]["sandboxnet"]["ipv4_address"] == "172.30.244.250" and "ports" not in egress
+    assert egress["cap_drop"] == ["ALL"] and egress["read_only"] is True
+    assert set(egress["networks"]) == {"sandboxnet", "outbound"}      # metrik / iç ağ yok: sandbox'tan erişilemez
+    svc_env, proxy_env = services["sandbox-service"]["environment"], services["sandbox-docker-api"]["environment"]
+    assert svc_env["SANDBOX_NETWORK"] == proxy_env["SANDBOX_NETWORK"] == net["name"]
+    assert svc_env["SANDBOX_EGRESS_ADDR"].startswith("172.30.244.250:")

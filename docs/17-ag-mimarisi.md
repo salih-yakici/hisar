@@ -69,13 +69,16 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 | Ç6 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |
 | Ç7 | 172.16.225.10 | Yedek hedefi (karar bekliyor) | — | Şifreli yedeğin sunucu dışına kopyası | Günlük | Karar bekliyor |
 | Ç8 | 172.16.225.10 | Kurumların webhook adresleri | 443/TCP | Çalıştırma API'si bildirimleri (ADR-048); yalnızca sunucu içindeki ayrı vekil (webhook-egress, squid) üzerinden, iç / özel adresler reddedilir | Çalıştırma durumu değiştikçe | Koddan |
+| Ç9 | 172.16.225.10 | Kurumların sandbox izin listesindeki alan adları | 443/TCP | Kod çalıştırmada internet erişimi (ADR-053); yalnızca sunucu içindeki ayrı vekil (sandbox-egress) üzerinden, iç / özel adresler reddedilir | Kod çalıştıkça | Koddan |
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 
 ### 4.3 Sandbox (ADR-042)
 
-Kod çalıştırma konteynerleri **ağsızdır** (`NetworkMode=none`): ne iç servislere (Postgres, Redis, LiteLLM) ne
-internete erişir; ağ ekibinden kural gerekmez. sandbox-service ile Docker vekili dışarıya port açmaz; yalnızca
+Kod çalıştırma konteynerleri varsayılan olarak **ağsızdır** (`NetworkMode=none`): ne iç servislere (Postgres, Redis,
+LiteLLM) ne internete erişir. Kurum izin listesi tanımlarsa (ADR-053) ağlı oturum yalnızca iç `sandboxnet` ağına
+bağlanır; tek çıkış `sandbox-egress` vekilidir ve yalnızca listedeki alan adlarına 443/TCP açar (iç / özel adresler
+reddedilir, konteynerde DNS yok) — ağ ekibi için Ç9. sandbox-service ile Docker vekili dışarıya port açmaz; yalnızca
 uygulama sunucusundaki iç Docker ağlarında konuşur.
 
 ## 5. Sunucularda dinleyen portlar (ölçüm, 2026-10-09)

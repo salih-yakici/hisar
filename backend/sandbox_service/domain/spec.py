@@ -1,8 +1,9 @@
 """Sandbox konteynerinin tanımı ve saf yardımcılar (ADR-042). IO yok: test edilebilir.
 
 Konteyner: kök değil (10001), kök dosya sistemi salt okunur, yazılabilir yalnızca /workspace ve /tmp (tmpfs, boyutlu,
-noexec), ağ yok, bütün yetenekler düşük, no-new-privileges, bellek / CPU / süreç sınırı, süre dolunca kendiliğinden
-biter (`sleep <ttl>`) ve silinir (AutoRemove). Vekil (sandbox-docker-api) aynı kuralları ayrıca zorlar.
+noexec), ağ yok (ADR-053: kurumun izin listesi varsa yalnızca iç sandbox ağı + vekil, DNS yok), bütün yetenekler
+düşük, no-new-privileges, bellek / CPU / süreç sınırı, süre dolunca kendiliğinden biter (`sleep <ttl>`) ve silinir
+(AutoRemove). Vekil (sandbox-docker-api) aynı kuralları ayrıca zorlar.
 """
 from __future__ import annotations
 
@@ -33,7 +34,24 @@ class Limits:
             strict=True)))
 
 
-def container_spec(image: str, runtime: str, limits: Limits, tenant_hint: str) -> dict:
+@dataclass(frozen=True)
+class Network:
+    """Ağ çıkışı (ADR-053): iç Docker ağı + vekil adresi (IP:port) + oturum belirteci (vekil parolası)."""
+    name: str
+    proxy_addr: str
+    token: str
+
+    def env(self) -> list[str]:
+        url = f"http://hisar:{self.token}@{self.proxy_addr}"
+        return [f"HTTPS_PROXY={url}", f"https_proxy={url}", f"HTTP_PROXY={url}", f"http_proxy={url}",
+                "NO_PROXY="]
+
+
+BASE_ENV = ["HOME=/tmp", "MPLCONFIGDIR=/tmp/mpl", "PYTHONDONTWRITEBYTECODE=1"]
+
+
+def container_spec(image: str, runtime: str, limits: Limits, tenant_hint: str,
+                   network: Network | None = None) -> dict:
     """Docker `containers/create` gövdesi. `tenant_hint`: kiracının kısa izi (etikette; kimlik değil)."""
     workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))
     tmp = max(1, limits.disk_mb - workspace)
@@ -43,12 +61,14 @@ def container_spec(image: str, runtime: str, limits: Limits, tenant_hint: str) -
         "Cmd": ["sleep", str(limits.ttl_s)],
         "User": USER,
         "WorkingDir": WORKSPACE,
-        "Env": ["HOME=/tmp", "MPLCONFIGDIR=/tmp/mpl", "PYTHONDONTWRITEBYTECODE=1"],
-        "Labels": {LABEL: "1", f"{LABEL}.tenant": tenant_hint},
-        "NetworkDisabled": True,
+        "Env": BASE_ENV + (network.env() if network else []),
+        "Labels": {LABEL: "1", f"{LABEL}.tenant": tenant_hint, **({f"{LABEL}.net": "1"} if network else {})},
+        "NetworkDisabled": network is None,
         "HostConfig": {
             "Runtime": runtime,
-            "NetworkMode": "none",
+            "NetworkMode": network.name if network else "none",
+            # Ağda DNS yok: ad çözümü yalnızca vekilde (DNS ile veri sızdırma kapalı); vekile IP ile gidilir
+            **({"Dns": ["127.0.0.1"]} if network else {}),
             "Privileged": False,
             "CapDrop": ["ALL"],
             "ReadonlyRootfs": True,
@@ -66,7 +86,7 @@ def container_spec(image: str, runtime: str, limits: Limits, tenant_hint: str) -
 
 
 def exec_body(argv: list[str], timeout_s: int, env: dict[str, str] | None = None) -> dict:
-    """Komut süre sınırıyla (KILL) ve kök olmayan kullanıcıyla."""
+    """Komut süre sınırıyla (KILL) ve kök olmayan kullanıcıyla. Ortam konteynerinkine eklenir (vekil ayarı korunur)."""
     extra = [f"{k}={v}" for k, v in (env or {}).items()]
     return {"Cmd": ["timeout", "-s", "KILL", str(timeout_s), *argv], "AttachStdout": True, "AttachStderr": True,
             "User": USER, "WorkingDir": WORKSPACE, "Env": ["HOME=/tmp", "MPLCONFIGDIR=/tmp/mpl", *extra]}

@@ -128,6 +128,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-service` | `hisar-backend` | `uvicorn sandbox_service.main:app` (8400); kod çalıştırma (ADR-042). Yalnızca `sandbox` (agent-service) ve `sandboxdocker` (vekil) iç ağlarında; Docker soketini görmez; açılışta deneme konteyneri açamazsa başlamaz |
 | `sandbox-docker-api` | nginx-unprivileged + njs | Docker soketine erişen TEK uygulama konteyneri: yalnızca kısıtları taşıyan `hisar-sandbox` konteyneri oluşturur, yalnızca o etiketlilerde başlat / exec / sil (`infra/sandbox/docker-api`); dışarı portu yok |
+| `sandbox-egress` | `hisar-backend` | `python -m sandbox_service.egress` (3128); ağlı sandbox'ların TEK çıkışı (ADR-053): yalnızca `CONNECT ad:443`, imzalı oturum belirteci, izinli alan, genel adres. Yalnızca `sandboxnet` (sabit 172.30.244.250) ve `outbound`; metrik portu yok |
 | (sandbox konteynerleri) | `hisar-sandbox:1` (`make sandbox-image`) | kısa ömürlü; gVisor (`runsc`), ağ yok, kök değil, salt okunur kök, tmpfs çalışma alanı, CPU / bellek / süreç sınırı, `sleep <ttl>` + AutoRemove |
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
@@ -176,7 +177,11 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Kaçış denetimi**: `make sandbox-check` (ağ, soket, kök yazma, fork bombası, bellek, süre, yetkiler, yol kaçışı,
   kiracı ayrımı, vekilin yasak oluşturma istekleri). Sunucu kurulumunda runsc ile koşulur ve çıktı gözden geçirilir.
 - **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
-  (7 gün); süpürücü nesne yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
+  (7 gün), `workspaces/<kiracı>/` konuşmanın çalışma alanı (`sandbox_workspace_ttl_min`, ADR-053); süpürücü nesne
+  yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
+- **Ağ (ADR-053)**: `sandboxnet` (iç, 172.30.244.0/24, adı `<proje>_sandboxnet` — vekil süzgeci ve sandbox-service
+  aynı adı bilir). Kaçış denetimi ağ denemelerini de yapar (izinli alan 200; izinsiz alan, düz HTTP, IP, belirteçsiz
+  istek reddedilir; vekili atlama, DNS, iç port kapalı) — internet gerektirir (example.com).
 
 ### REST API köprüsü: api-bridge (ADR-051)
 

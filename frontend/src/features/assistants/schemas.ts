@@ -35,6 +35,7 @@ export const wizardSchema = z.object({
   mcp: z.array(z.string()).max(100, k("En fazla 100 bağlı sistem.")), // kurumun sınırı sunucuda (mcp_per_assistant)
   mcp_write: z.boolean(), // onaylı yazma (ADR-040)
   code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
+  code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
   // Alt asistanlar (ADR-047): kurumun yayınlanmış başka asistanları; derinlik 1, yazma yok
@@ -60,7 +61,17 @@ export const WIZARD_STEPS = [
   {
     id: "yetenek",
     label: k("Yetenekler"),
-    fields: ["tools", "skills", "mcp", "mcp_write", "code_exec", "api_write", "api_auto_tools", "delegates"],
+    fields: [
+      "tools",
+      "skills",
+      "mcp",
+      "mcp_write",
+      "code_exec",
+      "code_network",
+      "api_write",
+      "api_auto_tools",
+      "delegates",
+    ],
   },
   {
     id: "davranis",

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { GuardrailsPanel } from "@/features/guardrails/components/guardrails-panel"
+import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
 
 export const Route = createFileRoute("/_app/koruma")({
   component: GuardrailsPage,
@@ -22,6 +23,11 @@ function GuardrailsPage() {
         )}
       />
       <GuardrailsPanel canManage={canManage} />
+      {canManage && (
+        <div className="mt-8">
+          <SandboxDomainsPanel />
+        </div>
+      )}
     </>
   )
 }

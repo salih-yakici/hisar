@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from sandbox_service.domain.egress import sign
 from sandbox_service.domain.spec import (
     READ_CHUNK_BYTES,
     READ_SCRIPT,
@@ -22,6 +23,7 @@ from sandbox_service.domain.spec import (
     WORKSPACE,
     WRITE_SCRIPT,
     Limits,
+    Network,
     PathError,
     clip,
     container_spec,
@@ -42,6 +44,7 @@ class Session:
     container_id: str
     limits: Limits
     started: float = field(default_factory=time.monotonic)
+    network: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,11 +57,20 @@ class ExecResult:
     truncated: bool
 
 
+@dataclass(frozen=True)
+class EgressConfig:
+    """Ağ çıkışı (ADR-053): iç Docker ağı, vekilin o ağdaki adresi, belirteç anahtarı."""
+    network: str
+    proxy_addr: str
+    secret: str
+
+
 class SessionService:
     def __init__(self, docker: Docker, image: str, runtime: str, caps: Limits, max_output: int,
-                 max_file: int) -> None:
+                 max_file: int, egress: EgressConfig | None = None, clock=time.time) -> None:
         self._docker, self._image, self._runtime, self._caps = docker, image, runtime, caps
         self._max_output, self._max_file = max_output, max_file
+        self._egress, self._clock = egress, clock
         self._sessions: dict[str, Session] = {}
         self._per_tenant: dict[UUID, int] = defaultdict(int)
 
@@ -66,21 +78,34 @@ class SessionService:
     def runtime(self) -> str:
         return self._runtime
 
-    async def open(self, tenant_id: UUID, limits: Limits, concurrency: int) -> Session:
+    @property
+    def egress_available(self) -> bool:
+        return self._egress is not None
+
+    async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
+                   domains: list[str] | None = None) -> Session:
+        """`domains`: kurumun izin listesi (asistanda ağ açıksa). Boşsa ya da çıkış yapılandırılmamışsa ağsız."""
         self._expire()
         if self._per_tenant[tenant_id] >= max(1, concurrency):
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
         clamped = limits.clamped(self._caps)
+        hint = tenant_id.hex[:8]
+        network = None
+        if domains and self._egress is not None:
+            # Belirteç oturumla biter (+ süpürme payı); izin listesi içinde, imzalı
+            token = sign(self._egress.secret, domains, int(self._clock()) + clamped.ttl_s + 60, hint)
+            network = Network(self._egress.network, self._egress.proxy_addr, token)
         self._per_tenant[tenant_id] += 1
         try:
-            cid = await self._docker.create(container_spec(self._image, self._runtime, clamped, tenant_id.hex[:8]))
+            cid = await self._docker.create(container_spec(self._image, self._runtime, clamped, hint, network))
             await self._docker.start(cid)
         except Exception:
             self._per_tenant[tenant_id] -= 1
             raise
-        session = Session(secrets.token_urlsafe(18), tenant_id, cid, clamped)
+        session = Session(secrets.token_urlsafe(18), tenant_id, cid, clamped, network=network is not None)
         self._sessions[session.id] = session
-        log.info("sandbox.opened", extra={"runtime": self._runtime, "memory_mb": clamped.memory_mb})
+        log.info("sandbox.opened", extra={"runtime": self._runtime, "memory_mb": clamped.memory_mb,
+                                          "network": session.network, "domains": len(domains or [])})
         return session
 
     def _get(self, tenant_id: UUID, session_id: str) -> Session:

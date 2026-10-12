@@ -71,9 +71,10 @@ from agent_service.ports import (
     PendingActions,
     RunLog,
     Sandbox,
+    SandboxDomains,
     TenantLimits,
 )
-from agent_service.services.code_tools import CodeTools
+from agent_service.services.code_tools import CodeTools, Workspace
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from agent_service.services.recorded_mcp import RecordedMcpTools
@@ -186,6 +187,7 @@ class AgentRunner:
                  mcp_hints: dict[str, dict[str, str]] | None = None,
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
+                 sandbox_domains: SandboxDomains | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
@@ -202,6 +204,7 @@ class AgentRunner:
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._today = today
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
+        self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
@@ -228,6 +231,8 @@ class AgentRunner:
         self._owner = caller.user or _embed_session(caller, body)      # üretilen dosyanın sahibi
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []
+        # Kalıcı çalışma alanı (ADR-053): yalnızca portal sohbeti; anahtar konuşma kimliği (gövdeyi portal-api kurar)
+        self._workspace_id = _workspace(caller, body) if channel == "portal" else None
         tenant = caller.tenant_id
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
@@ -359,8 +364,18 @@ class AgentRunner:
                 out[f"girdi/{_safe_name(name)}"] = data
             return out
 
+        domains: tuple[str, ...] = ()
+        if assistant.code_network and self._sandbox_domains is not None:
+            domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
+        workspace = None
+        workspace_id = getattr(self, "_workspace_id", None)
+        if workspace_id is not None and files is not None:
+            ttl_s = 60 * await get(tenant, Limit.SANDBOX_WORKSPACE_TTL_MIN)
+            workspace = Workspace(load=lambda: files.load_workspace(tenant, workspace_id, ttl_s),
+                                  save=lambda data: files.save_workspace(tenant, workspace_id, data),
+                                  max_bytes=await get(tenant, Limit.SANDBOX_WORKSPACE_MB) * 1024 * 1024)
         return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
-                         limits["exec_timeout_s"])
+                         limits["exec_timeout_s"], domains, workspace)
 
     def _saver(self, caller: CallerKey, assistant: AssistantDefinition, channel: str):
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);
@@ -1170,6 +1185,17 @@ def _embed_session(caller: CallerKey, body: dict) -> str | None:
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     sid = meta.get("hisar_embed_session")
     return f"embedsess:{sid}"[:200] if caller.is_embed and isinstance(sid, str) and sid else None
+
+
+def _workspace(caller: CallerKey, body: dict) -> uuid.UUID | None:
+    """metadata.hisar_workspace: portal sohbetinde konuşma kimliği (ADR-053). Yalnızca portal sohbet anahtarından."""
+    if not caller.is_portal_chat:
+        return None
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    try:
+        return uuid.UUID(str(meta.get("hisar_workspace"))) if meta.get("hisar_workspace") else None
+    except ValueError:
+        return None
 
 
 def _action(body: dict) -> tuple[uuid.UUID, bool] | None:

@@ -16,6 +16,7 @@ from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.redis_gate import RedisGate
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.runs_db import DbRunStore
+from agent_service.adapters.sandbox_domains_db import DbSandboxDomains
 from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.tenant_guard_db import DbTenantGuard
 from agent_service.adapters.webhook_http import HttpWebhookSender
@@ -81,7 +82,7 @@ def build_runner(state) -> AgentRunner:
                        run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions),
                        checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
-                       files=getattr(state, "file_store", None))
+                       files=getattr(state, "file_store", None), sandbox_domains=DbSandboxDomains(state.sessions))
 
 
 def build_run_service(state, handle) -> RunService:
@@ -112,7 +113,8 @@ def get_agent_runner(
                        harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
-                       files=getattr(request.app.state, "file_store", None))
+                       files=getattr(request.app.state, "file_store", None),
+                       sandbox_domains=DbSandboxDomains(request.app.state.sessions))
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),

@@ -20,6 +20,11 @@ def attachment_prefix(tenant_id: UUID) -> str:
     return f"attachments/{tenant_id}/"
 
 
+def workspace_key(tenant_id: UUID, workspace: UUID) -> str:
+    """Kalıcı çalışma alanı (ADR-053): kiracı önekli; süpürücü yaşına göre siler."""
+    return f"workspaces/{tenant_id}/{workspace}.tgz"
+
+
 class MinioFileStore:
     def __init__(self, client: Minio, bucket: str, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._c, self._bucket, self._sessions = client, bucket, sessions
@@ -59,6 +64,29 @@ class MinioFileStore:
                 {"t": tenant_id, "r": str(file_id),
                  "d": json.dumps({"size": len(data), "assistant": assistant_slug, "by": user})})
         return GeneratedFile(file_id, name, len(data), content_type)
+
+    async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:
+        key = workspace_key(tenant_id, workspace)
+
+        def _read() -> bytes | None:
+            try:
+                stat = self._c.stat_object(self._bucket, key)
+                if stat.last_modified is None or datetime.now(UTC) - stat.last_modified > timedelta(
+                        seconds=max_age_s):
+                    return None                          # süresi doldu: süpürücü siler
+                r = self._c.get_object(self._bucket, key)
+            except S3Error:
+                return None
+            try:
+                return r.read()
+            finally:
+                r.close()
+                r.release_conn()
+        return await asyncio.to_thread(_read)
+
+    async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None:
+        await asyncio.to_thread(self._c.put_object, self._bucket, workspace_key(tenant_id, workspace),
+                                io.BytesIO(data), len(data), content_type="application/gzip")
 
     async def read_generated(self, key: str) -> bytes | None:
         """Çalıştırma API'sinde indirme (ADR-046): yalnızca generated/ öneki (agent-files politikası)."""

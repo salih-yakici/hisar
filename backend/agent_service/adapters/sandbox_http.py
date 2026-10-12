@@ -30,9 +30,10 @@ class HttpSandbox:
             raise AppError(err.get("code", "sandbox_unavailable"), r.status_code, err.get("message", ""))
         return r
 
-    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int) -> tuple[str, str]:
+    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
+                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
         r = await self._call("POST", "/v1/sessions", json={"tenant_id": str(tenant_id), "limits": limits,
-                                                            "concurrency": concurrency})
+                                                            "concurrency": concurrency, "domains": list(domains)})
         body = r.json()
         return body["id"], body["isolation"]
 

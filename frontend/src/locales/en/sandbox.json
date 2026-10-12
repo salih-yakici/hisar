@@ -1,0 +1,18 @@
+{
+  "Kod çalıştırmada internet erişimi": "Internet access for code execution",
+  "Kod çalıştırma varsayılan olarak ağsızdır. Buraya eklediğin alan adlarına yalnızca HTTPS ile çıkabilir; başka adres, düz HTTP ve iç ağ kapalıdır. Asistanda \"İnternete çıkabilir\" ayrıca açık olmalı. Değişiklik bir sonraki çalıştırmadan geçerlidir.": "Code execution has no network by default. It can reach only the domains you add here, over HTTPS only; every other address, plain HTTP and the internal network stay closed. \"Can access the internet\" must also be on in the assistant. Changes apply from the next run.",
+  "İzinli alan adları": "Allowed domains",
+  "Liste boş: kod çalıştırma hiçbir yere bağlanamaz.": "The list is empty: code execution cannot connect anywhere.",
+  "{{domain}} eklendi.": "{{domain}} added.",
+  "Alt alanların hepsi için *.firma.com.tr yaz (firma.com.tr'nin kendisini ayrıca ekle).": "For all subdomains write *.company.com (add company.com itself separately).",
+  "ör. kur bilgisi servisi": "e.g. exchange rate service",
+  "Alan adı ekle": "Add domain",
+  "Kaldırılsın mı?": "Remove it?",
+  "{{domain}} kaldırıldı.": "{{domain}} removed.",
+  "{{domain}} alan adını kaldır": "Remove domain {{domain}}",
+  "İnternete çıkabilir": "Can access the internet",
+  "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Koruma › Kod çalıştırmada internet erişimi). Liste boşsa bu ayar etkisizdir.": "Code can connect only to the domains your organization allows, over HTTPS (Protection › Internet access for code execution). If the list is empty this setting has no effect.",
+  "Alan adı geçersiz. Yalnızca alan adı yaz (ör. api.firma.com.tr ya da *.firma.com.tr); IP, port, yol ve iç ağ adları eklenemez.": "Invalid domain. Enter just a domain (e.g. api.company.com or *.company.com); IPs, ports, paths and internal names are not allowed.",
+  "Bu alan adı listede zaten var.": "This domain is already on the list.",
+  "İzin listesi sınırı doldu. Kullanılmayan bir alan adını kaldır.": "The allow list is full. Remove a domain you no longer need."
+}

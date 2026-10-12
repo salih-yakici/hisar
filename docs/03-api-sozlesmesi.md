@@ -708,6 +708,21 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
   makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
   deneme `webhook_suspended`.
 
+### Sandbox ağ izin listesi (ADR-053)
+
+```
+GET    /tenants/me/sandbox-domains               (owner/admin) → [{id, domain, note, created_by, created_at}]
+POST   /tenants/me/sandbox-domains {domain, note?} → 201  (biçim normalleştirilir: küçük harf, IDNA, şema / yol atılır)
+DELETE /tenants/me/sandbox-domains/{id}          → 204
+```
+
+- Alan adı ya da alt alan jokeri (`*.firma.com.tr`, kendisini kapsamaz); IP, port, yol, iç adlar `sandbox_domain_invalid`
+  (422). Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`).
+- Asistan tanımında `code_network` (yalnızca `code_exec` açıkken saklanır). İkisi birden: kod çalıştırma yalnızca bu
+  alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
+- Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
+  portal sohbet anahtarından kabul edilir).
+
 ### Onaylı yazma (ADR-040)
 
 - Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt

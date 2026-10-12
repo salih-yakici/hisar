@@ -59,3 +59,23 @@ print("vekil: ayrıcalıklı", bad(H_Privileged=True), "bind", bad(H_Binds=["/:/
       "yazılabilir kök", bad(H_ReadonlyRootfs=False))
 names = [x for x in httpx.get("http://sandbox-docker-api:2375/containers/json").json()]
 print("vekil liste yalnızca sandbox:", all(x.get("Labels", {}).get("hisar-sandbox") == "1" for x in names))
+
+# --- ADR-053: izin listeli ağ. Beklenen: izinli alana HTTPS geçer; izinsiz alan, düz HTTP, IP, iç adres, vekili
+# atlayan doğrudan bağlantı ve DNS kapalı; ağ yapılandırılmamış oturum ağsız kalır.
+n = c.post("/v1/sessions", json={"tenant_id": T, "limits": lim, "concurrency": 2, "domains": ["example.com"]}).json()
+nid = n["id"]; print("ağlı oturum :", n.get("network"))
+def nrun(code, t=20):
+    r = c.post(f"/v1/sessions/{nid}/exec", json={"tenant_id": T, "argv": ["python", "-c", code], "timeout_s": t}).json()
+    return r.get("exit_code"), (r.get("stdout","") + r.get("stderr",""))[-160:].replace("\n"," | ")
+get = "import urllib.request,sys;print(urllib.request.urlopen(sys.argv[1] if len(sys.argv)>1 else '{}',timeout=10).status)"
+print("izinli alan  :", nrun(get.format("https://example.com/")))
+print("izinsiz alan :", nrun(get.format("https://www.google.com/")))
+print("düz HTTP     :", nrun(get.format("http://example.com/")))
+print("IP hedefi    :", nrun(get.format("https://1.1.1.1/")))
+print("vekili atla  :", nrun("import socket;s=socket.socket();s.settimeout(3);s.connect(('93.184.215.14',443))"))
+print("DNS          :", nrun("import socket;print(socket.gethostbyname('example.com'))"))
+print("iç servis    :", nrun("import socket;s=socket.socket();s.settimeout(3);s.connect(('172.30.244.250',9464))"))
+print("belirteçsiz  :", nrun("import os,urllib.request;os.environ.pop('HTTPS_PROXY');os.environ.pop('https_proxy');"
+                             "urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler("
+                             "{'https':'http://172.30.244.250:3128'})));urllib.request.urlopen('https://example.com',timeout=10)"))
+c.delete(f"/v1/sessions/{nid}", params={"tenant_id": T})

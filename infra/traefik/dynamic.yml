@@ -51,6 +51,7 @@ http:
         || Path(`/api/tenants/me/general-assistant`) || Path(`/api/tenants/me/agent-settings`)
         || Path(`/api/tenants/me/publish-rules`)
         || Path(`/api/tenants/me/webhooks`) || PathPrefix(`/api/tenants/me/webhooks/`)
+        || Path(`/api/tenants/me/sandbox-domains`) || PathPrefix(`/api/tenants/me/sandbox-domains/`)
         || Path(`/api/chat`) || Path(`/api/chat/stream`)
         || Path(`/api/chat/attachments`) || PathPrefix(`/api/chat/attachments/`)
         || Path(`/api/tenants/me/sso`) || PathPrefix(`/api/tenants/me/sso/`)

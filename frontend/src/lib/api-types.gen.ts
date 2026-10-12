@@ -1984,6 +1984,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/sandbox-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Domains */
+        get: operations["list_domains_tenants_me_sandbox_domains_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_tenants_me_sandbox_domains_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/sandbox-domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_tenants_me_sandbox_domains__domain_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/sso": {
         parameters: {
             query?: never;
@@ -3318,6 +3353,11 @@ export interface components {
              * @default false
              */
             code_exec: boolean;
+            /**
+             * Code Network
+             * @default false
+             */
+            code_network: boolean;
             /** Delegates */
             delegates?: components["schemas"]["DelegateIO"][];
             /**
@@ -4761,6 +4801,35 @@ export interface components {
             ok: boolean;
             /** Tool */
             tool: string;
+        };
+        /**
+         * SandboxDomainIn
+         * @description Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).
+         */
+        SandboxDomainIn: {
+            /** Domain */
+            domain: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** SandboxDomainOut */
+        SandboxDomainOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Domain */
+            domain: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
         };
         /** SatisfactionOut */
         SatisfactionOut: {
@@ -9566,6 +9635,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestionInsightsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_domains_tenants_me_sandbox_domains_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxDomainOut"][];
+                };
+            };
+        };
+    };
+    add_tenants_me_sandbox_domains_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxDomainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxDomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tenants_me_sandbox_domains__domain_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

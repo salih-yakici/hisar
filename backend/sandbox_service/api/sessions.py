@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
+from hisar_core.sandbox_net import DomainError, clean_domain
 from sandbox_service.api.auth import require_service
 from sandbox_service.dependencies import get_sessions
 from sandbox_service.domain.spec import Limits
@@ -27,11 +28,14 @@ class OpenIn(BaseModel):
     tenant_id: UUID
     limits: LimitsIn
     concurrency: int = Field(ge=1, le=50)
+    # Ağ çıkışı (ADR-053): kurumun izin listesi; boş = ağsız
+    domains: list[str] = Field(default_factory=list, max_length=200)
 
 
 class OpenOut(BaseModel):
     id: str
     isolation: str             # gvisor | runc-dev
+    network: bool = False      # oturum vekil üzerinden ağa çıkabiliyor mu
 
 
 class ExecIn(BaseModel):
@@ -75,8 +79,12 @@ def _isolation(svc: SessionService) -> str:
 
 @router.post("/sessions", response_model=OpenOut, status_code=201)
 async def open_session(body: OpenIn, svc: SessionService = Depends(get_sessions)):
-    session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency)
-    return OpenOut(id=session.id, isolation=_isolation(svc))
+    try:
+        domains = [clean_domain(d) for d in body.domains]
+    except DomainError as exc:
+        raise AppError("validation_error", 422, str(exc)) from None
+    session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains)
+    return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network)
 
 
 @router.post("/sessions/{session_id}/exec", response_model=ExecOut)

@@ -942,12 +942,19 @@ class FakeSandbox:
     def __init__(self, exit_code=0):
         self.opened, self.closed, self.files, self.execs, self.exit_code = [], [], {}, [], exit_code
 
-    async def open(self, tenant_id, limits, concurrency):
+    async def open(self, tenant_id, limits, concurrency, domains=()):
         self.opened.append((tenant_id, limits, concurrency))
+        self.domains = domains
         return "s1", "runc-dev"
 
     async def exec(self, tenant_id, session_id, argv, timeout_s=None):
         self.execs.append((argv, timeout_s))
+        if argv[0] == "tar":                                   # çalışma alanı arşivi (ADR-053)
+            self.files[".hisar/ws.tgz"] = b"ARSIV"
+            return ExecOutcome(0, "", "", 5, False, False)
+        if argv[:2] == ["bash", "-c"] and "tar xzf" in argv[2]:
+            self.restored = self.files.pop(".hisar/ws.tgz")
+            return ExecOutcome(0, "", "", 5, False, False)
         if self.exit_code:
             return ExecOutcome(self.exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
         self.files["cikti/rapor.xlsx"] = b"XLSX"
@@ -978,21 +985,37 @@ class FakeFiles:
         self.run_ids = getattr(self, "run_ids", []) + [run_id]
         return GeneratedFile(uuid.uuid4(), name, len(data), content_type)
 
+    async def load_workspace(self, tenant_id, workspace, max_age_s):
+        self.loaded = (tenant_id, workspace, max_age_s)
+        return getattr(self, "workspaces", {}).get((tenant_id, workspace))
+
+    async def save_workspace(self, tenant_id, workspace, data):
+        self.workspaces = getattr(self, "workspaces", {}) | {(tenant_id, workspace): data}
+
 
 def code_limits():
     return Limits(sandbox_cpu_millis=1000, sandbox_memory_mb=512, sandbox_pids=64, sandbox_disk_mb=128,
                   sandbox_exec_timeout_s=30, sandbox_session_ttl_s=300, sandbox_concurrency=2,
-                  sandbox_output_files_max=5, sandbox_output_max_bytes=1000, sandbox_output_retention_days=7)
+                  sandbox_output_files_max=5, sandbox_output_max_bytes=1000, sandbox_output_retention_days=7,
+                  sandbox_domains_per_tenant=50, sandbox_workspace_mb=1, sandbox_workspace_ttl_min=60)
 
 
-def code_runner(model, sandbox, files, skills=None):
+class FakeDomains:
+    def __init__(self, *domains):
+        self.domains = domains
+
+    async def list(self, tenant_id):
+        return self.domains
+
+
+def code_runner(model, sandbox, files, skills=None, network=False, domains=None):
     from hisar_core.skills import Skill
     skill = Skill("excel-raporu", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="gorev",
                   files=(("scripts/rapor.py", "print(1)"),))
     stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",),
-                                                        code_exec=True), ())
+                                                        code_exec=True, code_network=network), ())
     return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                       skills or {"excel-raporu": skill}, sandbox=sandbox, files=files)
+                       skills or {"excel-raporu": skill}, sandbox=sandbox, files=files, sandbox_domains=domains)
 
 
 PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")
@@ -1022,6 +1045,43 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
     assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == ["s1"]
     assert out.body["metadata"]["sandbox"] == {"isolation": "runc-dev"}
+
+
+async def test_network_domains_only_when_assistant_allows():
+    """ADR-053: asistanda ağ açık + kurum listesi → oturum izin listesiyle açılır, araç açıklaması alanları söyler."""
+    sandbox = FakeSandbox()
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    await code_runner(model, sandbox, FakeFiles(), network=True, domains=FakeDomains("pypi.org", "*.firma.com.tr")
+                      ).handle(PORTAL_USER, body(model="assistant:veri"))
+    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "kod_calistir")["function"]
+    assert sandbox.domains == ("pypi.org", "*.firma.com.tr")
+    assert "pypi.org" in run["description"] and "Ağ yok" not in run["description"]
+    sandbox, model = FakeSandbox(), ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    await code_runner(model, sandbox, FakeFiles(), network=False, domains=FakeDomains("pypi.org")).handle(
+        PORTAL_USER, body(model="assistant:veri"))
+    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "kod_calistir")["function"]
+    assert sandbox.domains == () and "Ağ yok" in run["description"]
+
+
+async def test_workspace_persists_across_turns_only_in_portal_chat():
+    """ADR-053: portal sohbetinde konuşmanın çalışma alanı saklanır ve sonraki turda geri yüklenir; API'de yok."""
+    conv = uuid.uuid4()
+    files = FakeFiles()
+    meta = {"hisar_workspace": str(conv)}
+    sandbox = FakeSandbox()
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
+    assert files.workspaces == {(TENANT, conv): b"ARSIV"} and files.loaded == (TENANT, conv, 3600)
+    assert not hasattr(sandbox, "restored")                         # ilk tur: geri yüklenecek arşiv yok
+    sandbox = FakeSandbox()
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(2)"}), answer("Tamam."))
+    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
+    assert sandbox.restored == b"ARSIV"
+    assert any("onceki" in a[0][2] for a in sandbox.execs if a[0][:2] == ["bash", "-c"])
+    api_files, sandbox = FakeFiles(), FakeSandbox()
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    await code_runner(model, sandbox, api_files).handle(CALLER, body(model="assistant:veri", metadata=meta))
+    assert not hasattr(api_files, "loaded") and not hasattr(api_files, "workspaces")
 
 
 async def test_failing_code_reports_error_and_session_still_closes():

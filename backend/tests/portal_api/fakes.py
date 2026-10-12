@@ -233,6 +233,7 @@ class _FakeUoW:
         self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
+        self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
         self.api_connections = _FakeApiConnections(world, tenant_id)
         self.change_requests = _FakeChangeRequests(world, tenant_id)
@@ -259,7 +260,7 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
-                Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3,
+                Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3, Limit.SANDBOX_DOMAINS_PER_TENANT: getattr(self._w, "sandbox_domains_max", 50),
                 Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
                 Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
                 Limit.AGENT_EMPTY_RETRIES: 2, Limit.AGENT_FALLBACK_ENABLED: 1,
@@ -671,12 +672,12 @@ class _FakeConversations:
         msgs = e["messages"] if e and e["tenant"] == self._t else []
         return msgs[-last:] if last else list(msgs)
 
-    async def create(self, user_id, target, title):
+    async def create(self, user_id, target, title, conversation_id=None):
         from datetime import UTC, datetime
 
         from portal_api.domain.conversation import Conversation
         now = datetime.now(UTC)
-        conv = Conversation(uuid4(), target, title, 0, now, now)
+        conv = Conversation(conversation_id or uuid4(), target, title, 0, now, now)
         self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": []}
         return conv
 
@@ -1528,6 +1529,33 @@ class _FakeToolRules:
         for i, rule_id in enumerate(ids):
             t, cid, r = self._w.tool_rules[rule_id]
             self._w.tool_rules[rule_id] = (t, cid, replace(r, position=i))
+
+
+class _FakeSandboxDomains:
+    def __init__(self, world, tenant_id):
+        self._w, self._t = world, tenant_id
+        if not hasattr(world, "sandbox_domains"):
+            world.sandbox_domains = {}
+
+    async def list(self):
+        return sorted((d for t, d in self._w.sandbox_domains.values() if t == self._t), key=lambda d: d.domain)
+
+    async def add(self, domain, note, actor):
+        from datetime import UTC, datetime
+
+        from portal_api.domain.sandbox_domains import SandboxDomain
+        if any(d.domain == domain for d in await self.list()):
+            raise AppError("sandbox_domain_exists", 409, "Bu alan adı listede zaten var")
+        d = SandboxDomain(uuid4(), domain, note, actor, datetime.now(UTC))
+        self._w.sandbox_domains[d.id] = (self._t, d)
+        return d
+
+    async def delete(self, domain_id):
+        entry = self._w.sandbox_domains.get(domain_id)
+        if entry is None or entry[0] != self._t:
+            return None
+        del self._w.sandbox_domains[domain_id]
+        return entry[1].domain
 
 
 class _FakeWebhooks:

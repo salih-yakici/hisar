@@ -752,6 +752,18 @@ ALTER TABLE assistant_runs ADD
 CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, started_at DESC);
 ```
 
+## Sandbox ağ izin listesi (göç 0046, ADR-053)
+
+```sql
+CREATE TABLE tenant_sandbox_domains (                  -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, domain (api.firma.com.tr | *.firma.com.tr; hisar_core/sandbox_net.clean_domain), note,
+  created_by, created_at, UNIQUE (tenant_id, domain)
+);
+```
+
+Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, nesne deposunda: `sandbox/workspaces/<kiracı>/<konuşma>.tgz`
+(süpürücü `sandbox_workspace_ttl_min` sonra siler). `conversations.id` artık portal-api'de önceden seçilebilir.
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

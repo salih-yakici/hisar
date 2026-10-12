@@ -169,7 +169,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | `ingest` | `MINIO_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
 | `portal-files` | `MINIO_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
-| `agent-files` | `MINIO_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz — ADR-042 |
+| `agent-files` | `MINIO_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz, `sandbox/workspaces/*` oku / yaz — ADR-042, ADR-053 |
 | `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 
 (Değişken adlarındaki `MINIO_` geçmişten kalma; depo RustFS'tir.)
@@ -202,6 +202,7 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 |---|---|---|
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
 | `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
+| `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | LiteLLM → köprü bağlantı belirtecinin anahtarı (HMAC) ve portal → köprü servis belirteci (ADR-051) |
 | `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
@@ -229,6 +230,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
 | `SANDBOX_SERVICE_TOKEN` | **komut yok, elle:** `.env` → agent-service ve sandbox-service birlikte yeniden başlatılır |
+| `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → sandbox-service ve sandbox-egress birlikte yeniden başlatılır; açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
 | `RUNS_KEY_SECRET` | **elle:** kuyruk boşken değiştir (`arq:runs` boş); agent-service, runs-worker, webhook-worker birlikte yeniden başlatılır. Kuyruktaki işler yeni anahtarla açılamaz → `failed` |

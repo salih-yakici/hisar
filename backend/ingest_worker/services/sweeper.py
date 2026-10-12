@@ -10,7 +10,8 @@ Kiracı kiracı çalışır; her kiracının verisi kendi RLS bağlamında okunu
 - gönderilmemiş sohbet ekleri (ADR-038, 24 sa) → sil
 - çalıştırma API'si kayıtları (ADR-046, api_run_retention_days) → sil
 - sandbox dosyaları (ADR-042): süresi dolan ham ek (chat_attachment_raw_ttl_h) ve üretilen dosya
-  (sandbox_output_retention_days) → nesne + kayıt sil. Nesne yaşına göre: konuşma silinmiş olsa da yetim kalmaz
+  (sandbox_output_retention_days), konuşmanın çalışma alanı (sandbox_workspace_ttl_min, ADR-053) → nesne +
+  kayıt sil. Nesne yaşına göre: konuşma silinmiş olsa da yetim kalmaz
 """
 from __future__ import annotations
 
@@ -90,7 +91,10 @@ class Sweeper:
             doomed = [*await self._store.sandbox_expired(f"attachments/{tenant_id}/",
                                                          timedelta(hours=limits[Limit.CHAT_ATTACHMENT_RAW_TTL_H])),
                       *await self._store.sandbox_expired(
-                          f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS]))]
+                          f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS])),
+                      # Kalıcı çalışma alanı (ADR-053): son kullanımdan sonra
+                      *await self._store.sandbox_expired(
+                          f"workspaces/{tenant_id}/", timedelta(minutes=limits[Limit.SANDBOX_WORKSPACE_TTL_MIN]))]
             await self._store.delete_sandbox(doomed)
             report.sandbox_purged += len(doomed)
         for c in candidates:

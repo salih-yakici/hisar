@@ -473,6 +473,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     stream: t("Akış"),
     mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
+    code_network: t("İnternete çıkabilir"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
   }

@@ -58,3 +58,15 @@ def test_unknown_skill_rejected_on_validation():
 
     with pytest.raises(AppError):
         Definition("strong", "x", (), skills=("yok",)).validated(6, frozenset({"kisa-cevap"}))
+
+
+def test_code_network_needs_code_exec_and_keeps_old_fingerprints():
+    """ADR-053: ağ yalnızca kod çalıştırma açıkken; kapalıyken sözlükte yok (eski tanımların parmak izi aynı)."""
+    from hisar_core.assistants import Definition, fingerprint
+    base = Definition("strong", "Kısa cevap ver.", ())
+    assert "code_network" not in base.to_dict()
+    assert Definition("strong", "Kısa cevap ver.", (), code_network=True).validated(6).code_network is False
+    on = Definition("strong", "Kısa cevap ver.", (), code_exec=True, code_network=True).validated(6)
+    assert on.code_network is True and Definition.from_dict(on.to_dict()) == on
+    assert fingerprint(base, []) == fingerprint(Definition.from_dict(base.to_dict()), [])
+    assert fingerprint(on, []) != fingerprint(Definition("strong", "Kısa cevap ver.", (), code_exec=True), [])

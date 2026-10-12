@@ -175,6 +175,11 @@ dosyaları `skills/<slug>/`, ham sohbet ekleri `girdi/<ad>` (yalnızca kiracın�
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
 
+**Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
+listeyle açılır; `kod_calistir` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
+Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
+`cikti/` → `onceki/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
+
 ## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)
 
 İzin katmanı (`domain/policy.py`) yazma aracına kanala göre karar verir: portal → onaylı (kullanıcı); API →

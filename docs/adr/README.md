@@ -1548,6 +1548,9 @@ denetlenir. Ayrı makine gelince yalnızca adres değişir.
 - **Doğrulama** (yerel, runc): ağ / DNS yok, Docker soketi yok, kök salt okunur, /tmp'de çalıştırma yok, fork bombası
   sınırda ve oturum toparlanıyor (Init), bellek taşması öldürülüyor, süre doluyor, yetki kümesi boş, başka kiracı
   oturumu göremiyor; vekil 10 yasak oluşturmayı canlıda, 31'ini birim testte reddetti. Sunucuda runsc ile tekrar.
+**Ek (H13, ADR-053).** "Ağ yok" artık varsayılan: kurumun alan adı izin listesi ve asistanda "internete çıkabilir"
+birlikte açıksa oturum yalnızca iç `sandboxnet` ağına bağlanır ve tek çıkışı `sandbox-egress` vekilidir (HTTPS,
+izinli alanlar). Portal sohbetinde çalışma alanı konuşma boyunca korunur.
 
 ## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
 
@@ -1962,4 +1965,48 @@ istekleri kuyrukta otomatik uygulamak (onay bir insan kararıdır).
 approve, reject, withdraw), dört gözlü işlemlerde 202; yeni hata kodları `four_eyes_needs_two_admins`,
 `four_eyes_self`, `change_request_exists`, `change_request_stale`, `change_request_closed`; Notifier'a
 `change_requested`, `change_decided`, `restore_notice`.
+
+## ADR-053 — Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı
+
+**Sorun.** Kod çalıştırma (ADR-042) tamamen ağsız: kurumun kendi kur / stok servisinden veri çeken ya da genel bir
+API'den bilgi alan analiz yapılamıyor. Ayrıca oturum bir çalıştırmayla bitiyor: aynı konuşmada ikinci soruda önceki
+turun ürettiği dosya yok, her şey baştan.
+
+**Karar.**
+1. **Ağ varsayılan kapalı, iki anahtar birden.** Kurum yöneticisi alan adı izin listesi tutar
+   (`tenant_sandbox_domains`, göç 0046, en çok `sandbox_domains_per_tenant`); asistanda `code_network`
+   ("İnternete çıkabilir", yalnızca `code_exec` açıkken). Biri yoksa oturum eskisi gibi ağsız. Alan adı biçimi tek
+   yerde (`hisar_core/sandbox_net.py`): IDNA, IP / port / yol yok, iç adlar (`localhost`, `.local`, `.internal`, …)
+   yok; joker yalnızca en solda ve yalnızca alt alanlar için (`*.firma.com.tr` kendisini kapsamaz).
+2. **Ağ yolu.** Ağlı oturum yalnızca iç Docker ağına (`<proje>_sandboxnet`, `internal: true`, sabit alt ağ) bağlanır;
+   konteynerde DNS yok (`Dns=127.0.0.1`), tek erişilebilir şey `sandbox-egress` (sabit adres :3128). Docker vekili
+   (`filter.js`) yalnızca `none` ya da bu ağa izin verir; ağlıda `Dns` tam olarak `127.0.0.1` olmalı.
+3. **Vekil (`sandbox-egress`, `python -m sandbox_service.egress`).** Yalnızca `CONNECT ad:443`; düz HTTP, başka port,
+   IP hedefi yok. Her istek oturum belirteci taşır (`HTTPS_PROXY=http://hisar:<belirteç>@…`): belirteç = izin listesi
+   + bitiş + kiracı izi, `SANDBOX_EGRESS_SECRET` ile HMAC. sandbox-service oturum açarken üretir; vekil durum tutmaz,
+   kimseye sormaz, yalnızca imzayı ve süreyi denetler. Konteyner belirtecini okuyabilir ama başka izin üretemez. Ad
+   vekilde çözülür; çözülen adreslerden biri bile genel değilse (özel, döngü, metadata, CGNAT, IPv4 gömen IPv6)
+   reddedilir, bağlantı çözülen adrese yapılır (DNS hilesi kapalı). İçerik görülmez (TLS); log: sonuç, kiracı izi,
+   ad. Vekilin metrik portu yok — sandbox ağında açılan her port sandbox'lardan erişilebilir olurdu.
+4. **Kalıcı çalışma alanı (yalnızca portal sohbeti).** Anahtar konuşma kimliği: portal-api yeni konuşmanın kimliğini
+   cevaptan önce seçer, `metadata.hisar_workspace` ile geçirir (yalnızca portal sohbet anahtarından okunur). Kapanışta
+   `/workspace` (girdi/, skills/, .hisar/ hariç) sıkıştırılıp `sandbox/workspaces/<kiracı>/<konuşma>.tgz`'ye yazılır
+   (`sandbox_workspace_mb` üstü saklanmaz); açılışta son kayıt `sandbox_workspace_ttl_min`'den yeniyse geri yüklenir,
+   önceki turun `cikti/` dosyaları `onceki/` altına taşınır (yeniden teslim edilmez). Süpürücü yaşına göre siler.
+   API ve gömülü pencerede yok (sonra açılabilir).
+5. **runsc.** Sunucu kurulumunda `make sandbox-init` + `make sandbox-check` (ağ denemeleri eklendi) koşulur; runsc
+   yoksa servis açılmaz (ADR-042). Yerelde runc uyarısıyla doğrulandı.
+
+**Bilinen sınır.** Ağlı oturumlar aynı iç ağda: bir sandbox başka bir sandbox'ın dinlediği porta bağlanabilir
+(sandbox'lar port dinlemek için tasarlanmadı; gVisor + kısa ömür). Kiracı başına ağ sonraya (vekile ağ oluşturma ve
+bağlama izni gerektirir).
+
+**Reddedilenler.** squid + `external_acl` yardımcısı (kiracı → izin listesi eşlemesi için IP takibi ve sandbox-service'e
+geri çağrı; belirteç daha basit ve durumsuz); konteynerde DNS (veri sızdırma kanalı); düz HTTP; açık oturuma canlı
+izin değişikliği (belirteç oturumla biter, en çok `sandbox_session_ttl_s`); kurumun kendi vekili.
+
+**Sonuç.** Göç 0046; `/tenants/me/sandbox-domains` (GET, POST, DELETE), hata kodları `sandbox_domain_invalid`,
+`sandbox_domain_exists`, `sandbox_domain_limit_reached`; tanımda `code_network`; kısıtlar `sandbox_domains_per_tenant`,
+`sandbox_workspace_mb`, `sandbox_workspace_ttl_min`; yeni servis `sandbox-egress`, yeni ağ `sandboxnet`, yeni sır
+`SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi ve Yetenekler › İnternete çıkabilir.
 

@@ -92,6 +92,7 @@ from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
+from portal_api.services.sandbox_domains_service import SandboxDomainsService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
@@ -559,3 +560,7 @@ def get_change_requests_service(scope: TenantScope = Depends(get_scope),
             {k: v for k, v in cr.payload.items() if k.startswith("four_eyes_")}, approved=cr),
     }
     return ChangeRequestsService(scope, appliers, notifier)
+
+
+def get_sandbox_domains_service(scope: TenantScope = Depends(get_scope)) -> SandboxDomainsService:
+    return SandboxDomainsService(scope)

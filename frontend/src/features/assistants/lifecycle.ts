@@ -8,7 +8,15 @@ export { lineDiff, type PromptLine }
 export type ListChange = { added: string[]; removed: string[] }
 export type SettingChange = {
   field:
-    "model" | "temperature" | "output_format" | "stream" | "mcp_write" | "code_exec" | "api_write" | "max_tool_calls"
+    | "model"
+    | "temperature"
+    | "output_format"
+    | "stream"
+    | "mcp_write"
+    | "code_exec"
+    | "code_network"
+    | "api_write"
+    | "max_tool_calls"
   from: string
   to: string
 }
@@ -37,6 +45,7 @@ const SETTINGS: SettingChange["field"][] = [
   "stream",
   "mcp_write",
   "code_exec",
+  "code_network",
   "api_write",
   "max_tool_calls",
 ]
@@ -49,8 +58,10 @@ export function diffDefinitions(
   const b = after.definition
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
-    const from = String(a[field] ?? "")
-    const to = String(b[field] ?? "")
+    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053)
+    const fallback = field === "code_network" ? false : ""
+    const from = String(a[field] ?? fallback)
+    const to = String(b[field] ?? fallback)
     return from === to ? [] : [{ field, from, to }]
   })
   const diff = {

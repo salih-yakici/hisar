@@ -84,6 +84,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   change_request_exists: k("Bu hedef için bekleyen bir onay isteği var. Önce o sonuçlansın ya da geri çek."),
   change_request_stale: k("Hedef istekten sonra değişti; istek geçersiz oldu. Güncel hâliyle yeniden gönder."),
   change_request_closed: k("Bu istek zaten sonuçlanmış. Listeyi yenile."),
+  // Sandbox ağ izin listesi (ADR-053)
+  sandbox_domain_invalid: k(
+    "Alan adı geçersiz. Yalnızca alan adı yaz (ör. api.firma.com.tr ya da *.firma.com.tr); IP, port, yol ve iç ağ adları eklenemez."
+  ),
+  sandbox_domain_exists: k("Bu alan adı listede zaten var."),
+  sandbox_domain_limit_reached: k("İzin listesi sınırı doldu. Kullanılmayan bir alan adını kaldır."),
   // REST API bağlantısı (ADR-051)
   api_spec_invalid: k(
     "API tanımı okunamadı ya da geçersiz. OpenAPI 3 / Swagger 2 belgesini ve uç açıklamalarını kontrol et."

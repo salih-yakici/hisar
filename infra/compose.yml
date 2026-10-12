@@ -785,6 +785,7 @@ services:
       SANDBOX_MAX_NANO_CPUS: "2000000000"
       SANDBOX_MAX_PIDS: "256"
       SANDBOX_MAX_TMPFS_MB: "1024"
+      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet   # ADR-053: ağlı oturumun tek izinli ağı
     networks: [sandboxdocker]
     volumes:
       - ./sandbox/docker-api/nginx.conf:/etc/nginx/sandbox.conf:ro
@@ -805,6 +806,10 @@ services:
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:1}
       SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      # Ağ çıkışı (ADR-053): izin listesi olan oturum sandboxnet'e bağlanır, yalnızca sandbox-egress'ten çıkar
+      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet
+      SANDBOX_EGRESS_ADDR: 172.30.244.250:3128
+      SANDBOX_EGRESS_SECRET: ${SANDBOX_EGRESS_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -816,6 +821,29 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
       interval: 15s
       start_period: 15s
+
+  # Sandbox ağ çıkışı (ADR-053): ağlı sandbox konteynerlerinin TEK çıkışı. Yalnızca HTTPS tüneli (CONNECT :443),
+  # oturum belirteci (imzalı izin listesi) zorunlu, ad burada çözülür, yalnızca genel adreslere bağlanılır.
+  # sandboxnet'te sabit adres (konteynerde DNS yok); dışarı outbound'dan.
+  sandbox-egress:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${SANDBOX_EGRESS_MEM_LIMIT:-128m}
+    image: hisar-backend:local
+    command: ["python", "-m", "sandbox_service.egress"]
+    environment:
+      SANDBOX_EGRESS_SECRET: ${SANDBOX_EGRESS_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # Metrik portu yok (sandbox ağından erişilebilir olurdu); kararlar logda
+    networks:
+      sandboxnet: {ipv4_address: 172.30.244.250}
+      outbound: {}
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 3)"]
+      interval: 15s
+      start_period: 10s
 
   # Sandbox imajı (yalnızca derleme): make sandbox-image. Konteyneri sandbox-service açar, compose değil.
   sandbox-image:
@@ -1100,6 +1128,13 @@ networks:
     internal: true
   sandboxdocker:       # ADR-042: yalnızca sandbox-service ↔ sandbox-docker-api (Docker soketi)
     internal: true
+  # ADR-053: ağlı sandbox konteynerleri ↔ sandbox-egress yalnızca. internal: dışarı rota yok; ad sabit (vekil
+  # süzgeci yalnızca bu ağa izin verir, compose dışında açılan konteynerler bu adla bağlanır)
+  sandboxnet:
+    name: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.244.0/24, ip_range: 172.30.244.0/25}]
 
 volumes:
   pgdata:
