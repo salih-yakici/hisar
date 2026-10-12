@@ -89,4 +89,6 @@ async def publish_rules(principal: Principal = Depends(current_principal),
 async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depends(current_principal),
                              svc: AssistantsService = Depends(get_assistants_service)):
     """owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu."""
-    return PublishRulesOut(**(await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval)).__dict__)
+    flags = {k: v for k, v in body.model_dump().items() if k.startswith("four_eyes_")}
+    return PublishRulesOut(**(await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval,
+                                                           flags)).__dict__)

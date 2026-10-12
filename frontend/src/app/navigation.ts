@@ -3,6 +3,7 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
+  CheckCheckIcon,
   Building2Icon,
   FlaskConicalIcon,
   InboxIcon,
@@ -39,6 +40,7 @@ export interface NavItem {
     | "/koruma"
     | "/kullanicilar"
     | "/kurumsal-giris"
+    | "/onaylar"
     | "/yonetim/sso"
     | "/yonetim/basvurular"
     | "/yonetim/kurumlar"
@@ -91,6 +93,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon },
       { to: "/kurumsal-giris", label: k("Kurumsal giriş"), icon: LogInIcon, managerOnly: true },
+      { to: "/onaylar", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
     ],
   },
 ]

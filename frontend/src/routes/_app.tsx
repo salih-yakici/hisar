@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router"
 
 import { AppShell } from "@/app/app-shell"
+import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { requireSession } from "@/features/auth/guard"
@@ -17,11 +18,16 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const me = useMe()
+  const canManage = me.role === "owner" || me.role === "admin"
+  // Dört göz (ADR-052): başkalarının onayımı bekleyen istekleri
+  const approvals = useApprovals(true, canManage)
+  const waiting = (approvals.data ?? []).filter((r) => !r.mine).length
   return (
     <AppShell
       headerEnd={<UserMenu />}
       tenantName={me.tenant?.name}
-      canManage={me.role === "owner" || me.role === "admin"}
+      canManage={canManage}
+      badges={{ "/onaylar": waiting }}
     >
       <CurrencyProvider currency={me.currency}>
         <Outlet />

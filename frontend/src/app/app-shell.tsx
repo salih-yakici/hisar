@@ -16,6 +16,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -32,11 +33,14 @@ export function AppShell({
   groups = NAV_GROUPS,
   homeTo = "/",
   footer,
+  badges = {},
 }: {
   children: ReactNode
   headerEnd?: ReactNode
   tenantName?: string
   canManage?: boolean
+  /** Öğe yolu → sayı (ör. bekleyen onay istekleri); 0 ise görünmez */
+  badges?: Partial<Record<string, number>>
   /** Operatör konsolu kendi menüsünü verir (ADR-029); varsayılan müşteri portalı */
   groups?: NavGroup[]
   homeTo?: "/" | "/yonetim/basvurular"
@@ -95,6 +99,11 @@ export function AppShell({
                               <span>{t(item.label)}</span>
                             </Link>
                           </SidebarMenuButton>
+                          {(badges[item.to] ?? 0) > 0 && (
+                            <SidebarMenuBadge aria-label={t("{{count}} bekleyen", { count: badges[item.to] })}>
+                              {badges[item.to]}
+                            </SidebarMenuBadge>
+                          )}
                         </SidebarMenuItem>
                       )
                     })}

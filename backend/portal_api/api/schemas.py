@@ -541,16 +541,52 @@ class PublishCheckOut(BaseModel):
     rules: list[RuleResultOut]
     can_publish: bool
     skill_updates: list[SkillUpdateOut] = []   # tanım aynı, seçili skill'in yeni sürümü var (ADR-045)
+    needs_approval: bool = False               # dört göz (ADR-052): "Onaya gönder"
 
 
 class PublishRulesIn(BaseModel):
     min_eval_score: int | None = Field(default=None, ge=0, le=100)
     require_eval: bool = False
+    # Dört göz (ADR-052): açmak için en az iki yönetici; açıkken bu kurallar da onayla değişir
+    four_eyes_publish: bool = False
+    four_eyes_write: bool = False
+    four_eyes_skills: bool = False
+    four_eyes_rules: bool = False
 
 
 class PublishRulesOut(PublishRulesIn):
     changed_by: str | None
     changed_at: datetime | None
+
+
+class ChangeItemOut(BaseModel):
+    field: str
+    before: str
+    after: str
+
+
+class ChangeRequestOut(BaseModel):
+    """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner."""
+    id: UUID
+    kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
+                  "publish_rules"]
+    target: str
+    target_label: str
+    summary: list[ChangeItemOut]
+    note: str | None
+    requested_by: str
+    requester_email: str | None
+    status: Literal["pending", "approved", "rejected", "stale", "withdrawn", "expired"]
+    decided_by: str | None
+    decision_note: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    expires_at: datetime
+    mine: bool = False
+
+
+class ChangeDecisionIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
 
 
 class AvatarPresetIn(BaseModel):

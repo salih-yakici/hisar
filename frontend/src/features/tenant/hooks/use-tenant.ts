@@ -1,3 +1,4 @@
+import { isPendingApproval } from "@/lib/change-request"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
@@ -97,6 +98,9 @@ export function useSavePublishRules() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: savePublishRules,
-    onSuccess: (data) => queryClient.setQueryData(publishRulesQueryOptions.queryKey, data),
+    onSuccess: (data) => {
+      if (!isPendingApproval(data)) queryClient.setQueryData(publishRulesQueryOptions.queryKey, data)
+      else void queryClient.invalidateQueries({ queryKey: ["change-requests"] })
+    },
   })
 }

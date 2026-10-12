@@ -13,6 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.skills import NAME_PATTERN, Skill
+from portal_api.domain.change_requests import ChangeRequest, Proposal, change
 from portal_api.domain.publish import clean_note
 from portal_api.domain.skill import (
     ScanWarning,
@@ -25,6 +26,7 @@ from portal_api.domain.skill import (
     scan,
 )
 from portal_api.ports import TenantScope
+from portal_api.services.four_eyes import decided_audit, propose
 
 
 async def available_skills(uow: Any, platform: dict[str, Skill]) -> dict[str, Skill]:
@@ -110,18 +112,36 @@ class SkillsService:
         async with self._scope(actor.tenant_id) as uow:
             return scan(_found(await uow.skills.get(slug)).content)
 
-    async def publish(self, actor: Principal, slug: str, note: str | None) -> TenantSkill:
+    async def publish(self, actor: Principal, slug: str, note: str | None,
+                      approved: ChangeRequest | None = None) -> TenantSkill:
+        """Dört göz (ADR-052): `four_eyes_skills` açıksa istek olur; taslak istekten sonra değiştiyse geçersiz."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         note = clean_note(note)
+        pending = None
         async with self._scope(actor.tenant_id) as uow:
             skill = _found(await uow.skills.get(slug))
             if not skill.has_unpublished_changes:
                 raise AppError("nothing_to_publish", 409, "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
             warnings = len(scan(skill.content))
-            version = await uow.skills.add_version(slug, skill.content, note, warnings, actor.subject)
-            await uow.audit.append("skill.published", resource=slug, actor_type="user",
-                                   detail={"by": actor.subject, "version": version, "warnings": warnings})
-            return _found(await uow.skills.get(slug))
+            draft_hash = skill.content.content_hash()
+            if approved is not None:
+                if approved.fingerprint != draft_hash:
+                    raise AppError("change_request_stale", 409, "Skill istekten sonra değişti; isteği yeniden gönder")
+            elif (await uow.publish_rules.get()).four_eyes_skills:
+                before = await uow.skills.version(slug, skill.published_version) if skill.published_version else None
+                pending = await propose(uow, actor, Proposal(
+                    "skill_publish", slug, skill.content.title, {"slug": slug, "note": note}, draft_hash,
+                    _skill_changes(before.content if before else None, skill.content, warnings), note))
+            if pending is None:
+                version = await uow.skills.add_version(slug, skill.content, note, warnings, actor.subject)
+                await uow.audit.append("skill.published", resource=slug, actor_type="user",
+                                       detail={"version": version, "warnings": warnings,
+                                               **(decided_audit(actor, approved) if approved
+                                                  else {"by": actor.subject})})
+                result = _found(await uow.skills.get(slug))
+        if pending is not None:
+            raise pending
+        return result
 
     async def versions(self, actor: Principal, slug: str) -> tuple[TenantSkill, list[SkillVersion]]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -170,3 +190,18 @@ def _found(skill: TenantSkill | None) -> TenantSkill:
     if skill is None:
         raise AppError("skill_not_found", 404, "Skill bulunamadı")
     return skill
+
+
+def _skill_changes(before, after, warnings: int) -> list[dict]:
+    """Skill farkı (ADR-052): başlık / açıklama / tür değişti mi, gövde ve dosya sayısı; içerik kısaltılmış."""
+    out = [change(f, getattr(before, f) if before else "—", getattr(after, f))
+           for f in ("title", "description", "kind", "category") if before is None or getattr(before, f) != getattr(
+               after, f)]
+    if before is None or before.body != after.body:
+        out.append(change("body", f"{len(before.body.splitlines())} satır" if before else "—",
+                          f"{len(after.body.splitlines())} satır"))
+    if before is None or before.files != after.files:
+        out.append(change("files", len(before.files) if before else 0, len(after.files)))
+    if warnings:
+        out.append(change("scan_warnings", "", warnings))
+    return out

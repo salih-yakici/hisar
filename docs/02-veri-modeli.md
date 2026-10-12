@@ -752,6 +752,21 @@ ALTER TABLE assistant_runs ADD
 CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, started_at DESC);
 ```
 
+## Dört göz (göç 0045, ADR-052)
+
+```sql
+ALTER TABLE tenant_publish_rules ADD four_eyes_publish, four_eyes_write, four_eyes_skills, four_eyes_rules boolean;
+CREATE TABLE change_requests (                        -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, kind (assistant_publish | assistant_promote | mcp_write_tools | skill_publish | tool_rules |
+                       publish_rules), target, target_label, payload jsonb (dondurulmuş işlem), fingerprint (hedefin
+  istek anındaki parmak izi), summary jsonb [{field, before, after}], note, requested_by, requester_email,
+  status (pending | approved | rejected | stale | withdrawn | expired), decided_by, decision_note, created_at,
+  decided_at, expires_at,
+  CHECK (status <> 'approved' OR decided_by <> requested_by)
+);
+CREATE UNIQUE INDEX … ON change_requests (tenant_id, kind, target) WHERE status = 'pending';
+```
+
 ## REST API bağlantısı (göç 0044, ADR-051)
 
 ```sql

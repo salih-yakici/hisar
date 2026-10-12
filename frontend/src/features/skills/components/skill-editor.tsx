@@ -44,6 +44,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { applyServerError } from "@/lib/form-errors"
 import { formatDateTime } from "@/lib/format"
@@ -449,6 +450,12 @@ function PublishSkillDialog({
   async function onPublish() {
     try {
       const saved = await publish.mutateAsync({ slug: skill.slug, note: note.trim() })
+      if (isPendingApproval(saved)) {
+        toast.info(pendingApprovalMessage())
+        setNote("")
+        onOpenChange(false)
+        return
+      }
       toast.success(
         t("“{{name}}” v{{version}} yayında. Bu skill'i kullanan asistanlar yeniden yayınlanınca bu sürüme geçer.", {
           name: saved.title,

@@ -843,6 +843,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requests */
+        get: operations["list_requests_change_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Request */
+        get: operations["get_request_change_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Onay: işlem istekteki hâlle uygulanır; isteyen onaylayamaz; hedef değiştiyse `change_request_stale`.
+         */
+        post: operations["approve_change_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_change_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/change-requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_change_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat": {
         parameters: {
             query?: never;
@@ -2852,6 +2940,74 @@ export interface components {
             /** Preset */
             preset: string;
         };
+        /** ChangeDecisionIn */
+        ChangeDecisionIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /** ChangeItemOut */
+        ChangeItemOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Field */
+            field: string;
+        };
+        /**
+         * ChangeRequestOut
+         * @description Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner.
+         */
+        ChangeRequestOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules";
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /** Note */
+            note: string | null;
+            /** Requested By */
+            requested_by: string;
+            /** Requester Email */
+            requester_email: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected" | "stale" | "withdrawn" | "expired";
+            /** Summary */
+            summary: components["schemas"]["ChangeItemOut"][];
+            /** Target */
+            target: string;
+            /** Target Label */
+            target_label: string;
+        };
         /** ChatActionIn */
         ChatActionIn: {
             /**
@@ -4286,6 +4442,11 @@ export interface components {
             /** Has Changes */
             has_changes: boolean;
             last_eval: components["schemas"]["LastEvalOut"] | null;
+            /**
+             * Needs Approval
+             * @default false
+             */
+            needs_approval: boolean;
             /** Rules */
             rules: components["schemas"]["RuleResultOut"][];
             /**
@@ -4307,6 +4468,26 @@ export interface components {
         };
         /** PublishRulesIn */
         PublishRulesIn: {
+            /**
+             * Four Eyes Publish
+             * @default false
+             */
+            four_eyes_publish: boolean;
+            /**
+             * Four Eyes Rules
+             * @default false
+             */
+            four_eyes_rules: boolean;
+            /**
+             * Four Eyes Skills
+             * @default false
+             */
+            four_eyes_skills: boolean;
+            /**
+             * Four Eyes Write
+             * @default false
+             */
+            four_eyes_write: boolean;
             /** Min Eval Score */
             min_eval_score?: number | null;
             /**
@@ -4321,6 +4502,26 @@ export interface components {
             changed_at: string | null;
             /** Changed By */
             changed_by: string | null;
+            /**
+             * Four Eyes Publish
+             * @default false
+             */
+            four_eyes_publish: boolean;
+            /**
+             * Four Eyes Rules
+             * @default false
+             */
+            four_eyes_rules: boolean;
+            /**
+             * Four Eyes Skills
+             * @default false
+             */
+            four_eyes_skills: boolean;
+            /**
+             * Four Eyes Write
+             * @default false
+             */
+            four_eyes_write: boolean;
             /** Min Eval Score */
             min_eval_score?: number | null;
             /**
@@ -6953,6 +7154,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformSkillOut"][];
+                };
+            };
+        };
+    };
+    list_requests_change_requests_get: {
+        parameters: {
+            query?: {
+                pending?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request_change_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_change_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_change_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_change_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

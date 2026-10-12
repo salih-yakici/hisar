@@ -14,6 +14,7 @@ from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.audit import PgAuditLog
 from portal_api.repositories.billing import PgBillingRepository
+from portal_api.repositories.change_requests import PgChangeRequestRepository
 from portal_api.repositories.collections import PgCollectionRepository
 from portal_api.repositories.conversations import PgConversationRepository
 from portal_api.repositories.documents import PgDocumentRepository
@@ -64,6 +65,7 @@ class PgTenantUnitOfWork:
         self.webhooks = PgWebhookRepository(session, tenant_id)
         self.tool_rules = PgToolRuleRepository(session, tenant_id)
         self.api_connections = PgApiConnectionRepository(session, tenant_id)
+        self.change_requests = PgChangeRequestRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

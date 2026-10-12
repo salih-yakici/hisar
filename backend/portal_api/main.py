@@ -22,6 +22,7 @@ from portal_api.api import (
     assistant_dependencies,
     assistants,
     auth,
+    change_requests,
     collections,
     conversations,
     documents,
@@ -45,6 +46,7 @@ from portal_api.api import (
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_catalog_refresher, build_eval_recovery, build_eval_runner
+from portal_api.domain.change_requests import PendingApproval
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -91,6 +93,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
                   **docs_urls(settings.expose_api_docs))
     errors.install(app, "portal-api", settings.metrics_port)
+    app.add_exception_handler(PendingApproval, change_requests.pending_approval_handler)   # dört göz: 202
     # Akışlı uçlar Traefik'te tamponsuz (buffering yanıtı da tutar): gövde sınırı burada
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
                        applies=lambda path: path.endswith("/stream") or path.startswith(("/embed/v1/", "/v1/embed/")))
@@ -117,6 +120,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(embed.router)
     app.include_router(mcp.router)
     app.include_router(webhooks.router)
+    app.include_router(change_requests.router)
     return app
 
 

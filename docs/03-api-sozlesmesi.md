@@ -436,8 +436,9 @@ POST /assistants/{id}/promote                            (owner/admin) → Assis
 GET  /assistants/{id}/versions                           (owner/admin) → [{version, note, published_by, published_at, fingerprint, active}]
 GET  /assistants/{id}/versions/{v}                       (owner/admin) → {…, definition, collection_ids}
 POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
-GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, changed_by, changed_at}
-PUT  /tenants/me/publish-rules {min_eval_score?, require_eval} (owner/admin)
+GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
+                                                           four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
+PUT  /tenants/me/publish-rules {min_eval_score?, require_eval, four_eyes_*} (owner/admin)  dört göz açıkken 202
 ```
 
 - `PUT /assistants/{id}` ve oluşturma **taslağı** yazar. Sohbet, asistan sohbeti, API (`assistant:<slug>`) ve gömülü
@@ -452,6 +453,23 @@ PUT  /tenants/me/publish-rules {min_eval_score?, require_eval} (owner/admin)
 - Yayın kuralları kurumun isteğine bağlı (varsayılan yok): `require_eval` son değişiklikten sonra (bu taslakla) en az
   bir değerlendirme; `min_eval_score` (0–100) bu taslakla koşan son değerlendirmenin skoru ≥ eşik. Geçmeyen yayın
   `publish_rule_failed` (ayrıntıda kural adları).
+- **Dört göz (H12, ADR-052)**: bayrak açıkken yayın, üretime alma, bağlantıya yazma aracı ekleme, skill yayını,
+  kurum kuralı işlemleri ve (herhangi bir bayrak açıkken) yayın kuralları değişikliği **202**
+  `{change_request: ChangeRequest}` döner, işlem uygulanmaz. `publish-check` / `promote-check` `needs_approval`.
+
+```
+GET  /change-requests?pending=true|false        (owner/admin) → [ChangeRequest]
+GET  /change-requests/{id}                      → ChangeRequest
+POST /change-requests/{id}/approve              → ChangeRequest {status: approved}  istekteki hâl uygulanır
+POST /change-requests/{id}/reject {note}        → ChangeRequest {status: rejected}  gerekçe zorunlu
+POST /change-requests/{id}/withdraw             → ChangeRequest {status: withdrawn} yalnızca isteyen
+
+ChangeRequest = {id, kind, target, target_label, summary[{field, before, after}], note, requested_by, requester_email,
+                 status, decided_by, decision_note, created_at, decided_at, expires_at, mine}
+```
+
+  Hata kodları: `four_eyes_needs_two_admins` (409), `four_eyes_self` (403), `change_request_exists` (409),
+  `change_request_stale` (409, istek "stale" olur), `change_request_closed` (409).
 - Hiç yayınlanmamış asistan: üyenin listesinde yok, asistan sohbeti `assistant_not_published`, gömme açılamaz
   (`assistant_not_published`), API `assistant_not_found`.
 - **Test / üretim (H7, ADR-047)**: `AssistantOut.test_version`, sürüm listesinde `test`. `target: test` yeni sürümü

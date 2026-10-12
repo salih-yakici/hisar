@@ -14,7 +14,9 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.tool_rules import ToolRule, Verdict
+from portal_api.domain.change_requests import ChangeRequest, Proposal, change, digest
 from portal_api.ports import TenantScope
+from portal_api.services.four_eyes import decided_audit, propose
 
 
 @dataclass(frozen=True)
@@ -45,50 +47,111 @@ class ToolRulesService:
         schema = catalog[clean.tool].input_schema if clean.tool in catalog else None
         return clean, connection.id, tool_rules.schema_warnings(clean, schema)
 
-    async def create(self, actor: Principal, rule: ToolRule) -> SavedRule:
+    async def _gate(self, uow, actor: Principal, approved: ChangeRequest | None, op: str, target: str,
+                    label: str, payload: dict, summary: list[dict]):
+        """Dört göz (ADR-052): `four_eyes_rules` açıksa istek; onaylı istekte kurallar istekten sonra değiştiyse
+        geçersiz (parmak izi bütün kural listesi)."""
+        state = digest([rule_to_dict(r) | {"id": str(r.id), "position": r.position}
+                        for r in await uow.tool_rules.list()])
+        if approved is not None:
+            if approved.fingerprint != state:
+                raise AppError("change_request_stale", 409, "Kurallar istekten sonra değişti; isteği yeniden gönder")
+            return None
+        if not (await uow.publish_rules.get()).four_eyes_rules:
+            return None
+        return await propose(uow, actor, Proposal("tool_rules", target, label, {"op": op, **payload}, state,
+                                                  summary))
+
+    def _by(self, actor: Principal, approved: ChangeRequest | None) -> dict:
+        return decided_audit(actor, approved) if approved else {"by": actor.subject}
+
+    async def create(self, actor: Principal, rule: ToolRule, approved: ChangeRequest | None = None) -> SavedRule:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.tool_rules.list()) >= (await uow.effective_limits())[Limit.TOOL_RULES_PER_TENANT]:
                 raise AppError("tool_rule_limit_reached", 409, "Kural sınırı doldu")
             clean, connection_id, warnings = await self._resolve(uow, rule)
-            rule_id = await uow.tool_rules.create(clean, connection_id, actor.subject)
-            await uow.audit.append("tool_rule.created", resource=str(rule_id), actor_type="user",
-                                   detail={"by": actor.subject, "name": clean.name, "effect": clean.effect})
-            saved = await uow.tool_rules.get(rule_id)
+            pending = await self._gate(uow, actor, approved, "create", f"new:{clean.name}"[:120],
+                                       f"Yeni kural: {clean.name}", {"rule": rule_to_dict(clean)},
+                                       _rule_changes(None, clean))
+            if pending is None:
+                rule_id = await uow.tool_rules.create(clean, connection_id, actor.subject)
+                await uow.audit.append("tool_rule.created", resource=str(rule_id), actor_type="user",
+                                       detail={"name": clean.name, "effect": clean.effect, **self._by(actor, approved)})
+                saved = await uow.tool_rules.get(rule_id)
+        if pending is not None:
+            raise pending
         assert saved is not None
         return SavedRule(saved, warnings)
 
-    async def update(self, actor: Principal, rule_id: UUID, rule: ToolRule) -> SavedRule:
+    async def update(self, actor: Principal, rule_id: UUID, rule: ToolRule,
+                     approved: ChangeRequest | None = None) -> SavedRule:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
-            _found(await uow.tool_rules.get(rule_id))
+            before = _found(await uow.tool_rules.get(rule_id))
             clean, connection_id, warnings = await self._resolve(uow, rule)
-            await uow.tool_rules.update(rule_id, clean, connection_id)
-            await uow.audit.append("tool_rule.updated", resource=str(rule_id), actor_type="user",
-                                   detail={"by": actor.subject, "name": clean.name, "effect": clean.effect,
-                                           "enabled": clean.enabled})
-            saved = await uow.tool_rules.get(rule_id)
+            pending = await self._gate(uow, actor, approved, "update", str(rule_id), before.name,
+                                       {"rule_id": str(rule_id), "rule": rule_to_dict(clean)},
+                                       _rule_changes(before, clean))
+            if pending is None:
+                await uow.tool_rules.update(rule_id, clean, connection_id)
+                await uow.audit.append("tool_rule.updated", resource=str(rule_id), actor_type="user",
+                                       detail={"name": clean.name, "effect": clean.effect, "enabled": clean.enabled,
+                                               **self._by(actor, approved)})
+                saved = await uow.tool_rules.get(rule_id)
+        if pending is not None:
+            raise pending
         assert saved is not None
         return SavedRule(saved, warnings)
 
-    async def delete(self, actor: Principal, rule_id: UUID) -> None:
+    async def delete(self, actor: Principal, rule_id: UUID, approved: ChangeRequest | None = None) -> None:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             rule = _found(await uow.tool_rules.get(rule_id))
-            await uow.tool_rules.delete(rule_id)
-            await uow.audit.append("tool_rule.deleted", resource=str(rule_id), actor_type="user",
-                                   detail={"by": actor.subject, "name": rule.name})
+            pending = await self._gate(uow, actor, approved, "delete", str(rule_id), rule.name,
+                                       {"rule_id": str(rule_id)}, [change("rule", rule.name, "silinir")])
+            if pending is None:
+                await uow.tool_rules.delete(rule_id)
+                await uow.audit.append("tool_rule.deleted", resource=str(rule_id), actor_type="user",
+                                       detail={"name": rule.name, **self._by(actor, approved)})
+        if pending is not None:
+            raise pending
 
-    async def reorder(self, actor: Principal, ids: list[UUID]) -> list[ToolRule]:
+    async def reorder(self, actor: Principal, ids: list[UUID],
+                      approved: ChangeRequest | None = None) -> list[ToolRule]:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
-            current = {r.id for r in await uow.tool_rules.list()}
+            rules = await uow.tool_rules.list()
+            current = {r.id for r in rules}
             if set(ids) != current or len(ids) != len(current):
                 raise AppError("tool_rule_invalid", 422, "Sıra bütün kuralları bir kez içermeli")
-            await uow.tool_rules.reorder(ids)
-            await uow.audit.append("tool_rule.reordered", resource=None, actor_type="user",
-                                   detail={"by": actor.subject, "count": len(ids)})
-            return await uow.tool_rules.list()
+            names = {r.id: r.name for r in rules}
+            pending = await self._gate(uow, actor, approved, "reorder", "order", "Kural sırası",
+                                       {"ids": [str(i) for i in ids]},
+                                       [change("order", [r.name for r in rules], [names[i] for i in ids])])
+            if pending is None:
+                await uow.tool_rules.reorder(ids)
+                await uow.audit.append("tool_rule.reordered", resource=None, actor_type="user",
+                                       detail={"count": len(ids), **self._by(actor, approved)})
+                result = await uow.tool_rules.list()
+        if pending is not None:
+            raise pending
+        return result
+
+    async def apply_change(self, actor: Principal, request: ChangeRequest) -> object:
+        """Onaylanan kural isteği (ADR-052): istekteki işlem, dondurulmuş kural gövdesiyle."""
+        p = request.payload
+        match p.get("op"):
+            case "create":
+                return await self.create(actor, rule_from_dict(p["rule"]), approved=request)
+            case "update":
+                rid = UUID(p["rule_id"])
+                return await self.update(actor, rid, rule_from_dict(p["rule"], rid), approved=request)
+            case "delete":
+                return await self.delete(actor, UUID(p["rule_id"]), approved=request)
+            case "reorder":
+                return await self.reorder(actor, [UUID(i) for i in p["ids"]], approved=request)
+        raise AppError("validation_error", 422, "Bilinmeyen kural işlemi")
 
     async def test(self, actor: Principal, connection: str, tool: str, arguments: dict,
                    assistant: str = "", channel: str = "portal", draft: ToolRule | None = None) -> Verdict:
@@ -111,3 +174,23 @@ def _found(rule: ToolRule | None) -> ToolRule:
     if rule is None:
         raise AppError("not_found", 404, "Kural bulunamadı")
     return rule
+
+
+def rule_to_dict(rule: ToolRule) -> dict:
+    return {"name": rule.name, "connection": rule.connection, "tool": rule.tool,
+            "conditions": [{"field": c.field, "op": c.op, "value": c.value} for c in rule.conditions],
+            "effect": rule.effect, "message": rule.message, "assistants": list(rule.assistants),
+            "channels": list(rule.channels), "enabled": rule.enabled}
+
+
+def rule_from_dict(d: dict, rule_id: UUID | None = None) -> ToolRule:
+    return ToolRule(rule_id, d["name"], d["connection"], d["tool"],
+                    tuple(tool_rules.Condition(c["field"], c["op"], c.get("value")) for c in d["conditions"]),
+                    d["effect"], d.get("message", ""), tuple(d.get("assistants") or ()),
+                    tuple(d.get("channels") or ()), bool(d.get("enabled", True)))
+
+
+def _rule_changes(before: ToolRule | None, after: ToolRule) -> list[dict]:
+    old = rule_to_dict(before) if before else {}
+    new = rule_to_dict(after)
+    return [change(k, old.get(k, "—"), v) for k, v in new.items() if old.get(k) != v]

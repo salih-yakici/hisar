@@ -261,7 +261,8 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
                               matches_draft=c.eval_matches_draft) if c.last_eval else None,
         rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
         skill_updates=[SkillUpdateOut(slug=u.slug, name=u.name, published_version=u.published_version,
-                                      current_version=u.current_version) for u in c.skill_updates])
+                                      current_version=u.current_version) for u in c.skill_updates],
+        needs_approval=c.needs_approval)
 
 
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
@@ -282,7 +283,7 @@ async def promote_check(assistant_id: UUID, principal: Principal = Depends(curre
         last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
                               matches_draft=c.eval_matches_draft) if c.last_eval else None,
         rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
-        skill_updates=[])
+        skill_updates=[], needs_approval=c.needs_approval)
 
 
 @router.post("/assistants/{assistant_id}/promote", response_model=AssistantOut)

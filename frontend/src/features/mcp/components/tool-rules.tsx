@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import {
@@ -98,7 +99,10 @@ export function ToolRulesPanel() {
   const move = (index: number, by: -1 | 1) => {
     const ids = rules.data.map((r) => r.id)
     ;[ids[index], ids[index + by]] = [ids[index + by], ids[index]]
-    reorder.mutate(ids, { onError: (e) => toast.error(errorMessage(e)) })
+    reorder.mutate(ids, {
+      onError: (e) => toast.error(errorMessage(e)),
+      onSuccess: (out) => isPendingApproval(out) && toast.info(pendingApprovalMessage()),
+    })
   }
 
   return (
@@ -197,7 +201,13 @@ function RuleRow({
       channels: rule.channels,
       enabled,
     }
-    update.mutate({ id: rule.id, body }, { onError: (e) => toast.error(errorMessage(e)) })
+    update.mutate(
+      { id: rule.id, body },
+      {
+        onError: (e) => toast.error(errorMessage(e)),
+        onSuccess: (out) => isPendingApproval(out) && toast.info(pendingApprovalMessage()),
+      }
+    )
   }
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
@@ -262,12 +272,14 @@ function DeleteRule({ rule }: { rule: ToolRule }) {
   const remove = useDeleteRule()
   const { t } = useTranslation()
   const confirm = async () => {
+    let out: unknown
     try {
-      await remove.mutateAsync(rule.id)
+      out = await remove.mutateAsync(rule.id)
     } catch {
       return
     }
-    toast.success(t("Kural silindi."))
+    if (isPendingApproval(out)) toast.info(pendingApprovalMessage())
+    else toast.success(t("Kural silindi."))
     setOpen(false)
   }
   return (
@@ -379,6 +391,11 @@ function RuleEditor({
     try {
       saved = rule ? await update.mutateAsync({ id: rule.id, body: body() }) : await create.mutateAsync(body())
     } catch {
+      return
+    }
+    if (isPendingApproval(saved)) {
+      toast.info(pendingApprovalMessage())
+      onDone()
       return
     }
     if (saved.warnings?.length) toast.warning(saved.warnings.join(" · "))

@@ -215,7 +215,13 @@ son değerlendirme (bu taslakla mı, skor), kurumun kuralları (geçti / geçmed
 **Sürümler** sekmesi: solda sürüm listesi (not, kim, ne zaman, "Yayında" rozeti), sağda seçilen sürüm → şimdiki
 taslak farkı ve "Bu sürüme dön" (satır içi onay). Asistan kartlarında "v3" / "v3 · değişiklik var" / "Yayınlanmadı";
 Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Asistanlar sayfasında Kurum talimatı kartının
-yanında **Yayın kuralları** (değerlendirme zorunlu, asgari skor eşiği; ikisi de isteğe bağlı).
+yanında **Yayın kuralları** (değerlendirme zorunlu, asgari skor eşiği; ikisi de isteğe bağlı) ve **Dört göz**
+bölümü (H12, ADR-052: yayın / üretime alma, onaylı yazmayı açma, kurum skill'i, kurum kuralları anahtarları; açıklama:
+en az iki yönetici, açıkken bu ayar da onaya gider, acil geri dönüş muaf). Bayrak açıkken yayın ve üretime alma
+düğmesi "Onaya gönder"; işlemler 202 dönünce "Onaya gönderildi…" bildirimi. Kenar çubuğunda Kurum › **Onay istekleri**
+(başkalarının bekleyen isteği sayısı rozetle): Bekleyen / Geçmiş; kart: tür · hedef, durum rozeti, "Senin isteğin",
+isteyen ve tarih, son gün, not, değişiklik tablosu (alan, önce, sonra), gerekçe; Onayla ve uygula / Reddet (gerekçe
+alanı) / kendi isteğinde Geri çek.
 
 **Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,
 izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,

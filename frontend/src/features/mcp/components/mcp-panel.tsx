@@ -36,6 +36,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { formatDate, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -562,7 +563,12 @@ function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: 
       if ((context.trim() || null) !== (connection.context ?? null)) {
         await saveContext.mutateAsync({ id: connection.id, context: context.trim() || null })
       }
-      await save.mutateAsync({ id: connection.id, tools: selected, write_tools: writes })
+      const out = await save.mutateAsync({ id: connection.id, tools: selected, write_tools: writes })
+      if (isPendingApproval(out)) {
+        toast.info(pendingApprovalMessage())
+        onDone()
+        return
+      }
     } catch {
       return
     }

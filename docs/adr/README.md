@@ -1572,6 +1572,8 @@ Kanal seçimi agent-service'te: `preview` / `eval` → taslak; diğerleri → et
 yayınlanmamış asistan: API'de `assistant_not_found`, portal sohbetinde `assistant_not_published`, gömme açılamaz,
 üyenin listesinde yok. H3'teki kural türleri: `min_eval_score`, `require_eval` (değerlendirme koşusu `eval_runs.fingerprint`
 ile taslağa bağlanır). Dört göz ve onaylı yazmada ek onay "yayın isteği" akışı ister; sonraki adım.
+**Ek (H12, ADR-052).** Dört göz geldi: yayın kurallarına dört bayrak (yayın / üretime alma, onaylı yazmayı açma, kurum
+skill'i, kurum kuralları); açıkken işlem değişiklik isteği olur, başka bir yönetici onaylar. Geri dönüş muaf kalır.
 **Ek (H7, ADR-047).** Test ve üretim ortamı: test etiketi ayrı sürüme bağlanır (`assistant:<ad>@test`, gömmede
 ortam); "Üretime al" test sürümünü üretime geçirir ve yayın kuralları orada denetlenir.
 
@@ -1922,4 +1924,42 @@ sırlar `API_BRIDGE_SECRET`, `API_SECRETS_KEY`; yeni kısıtlar `api_operations_
 `api_response_max_bytes`, `api_call_timeout_s`; yeni hata kodları `api_spec_invalid`, `api_spec_fetch_failed`,
 `api_operation_limit_reached`, `api_call_invalid`, `api_bridge_unavailable`. Demo REST uçları (mcp-demo `/rest`)
 ve e2e: OpenAPI'den bağla → onay → dene → asistan aracı köprüden çağırır.
+
+## ADR-052 — Dört göz: değişiklik istekleri
+
+**Sorun.** Kurumdaki her owner/admin tek başına asistan yayınlayabiliyor, bağlantıya yazma aracı açabiliyor, kurum
+skill'i ve araç kuralı değiştirebiliyordu. Düzenlemeye tabi kurumlar (banka, sigorta, kamu) üretimdeki davranışı
+değiştiren işlemlerde ikinci bir onay ister. ADR-043 bunu "yayın isteği" olarak sonraya bırakmıştı.
+
+**Karar.**
+1. **Kurumun seçimi:** yayın kurallarına (`tenant_publish_rules`) dört bağımsız bayrak: `four_eyes_publish` (asistan
+   yayını, üretime alma), `four_eyes_write` (bağlantıya yeni yazma aracı eklemek; yazma iznini genişleten yayın —
+   onaylı yazma açılıyor, API yazma kipi büyüyor ya da otomatik yazma listesine araç ekleniyor), `four_eyes_skills`
+   (kurum skill'i yayını), `four_eyes_rules` (kurum araç kuralı ekleme / değiştirme / silme / sıralama). Açmak için
+   kurumda en az iki owner/admin olmalı (`four_eyes_needs_two_admins`). Herhangi bir bayrak açıkken yayın
+   kurallarının kendisini değiştirmek de onaya gider — tek yönetici bayrağı kapatıp dört gözü atlayamaz.
+2. **İstek akışı** (göç 0045 `change_requests`, RLS + FORCE, hisar_ro kapalı): bayrak açıksa işlem uygulanmaz; uç
+   **202** `{change_request}` döner. İstek dondurulmuş içeriği (payload), hedefin o anki **parmak izini** (taslak
+   parmak izi / test–üretim işaretçisi / skill içerik özeti / bağlantının araç listeleri / bütün kural listesi /
+   yayın kuralları) ve alan bazında değişiklik özetini (önce → sonra, kısaltılmış) taşır. Hedef başına tek bekleyen
+   istek (`change_request_exists`). Süre 7 gün; okurken süresi dolan "expired" olur.
+3. **Onay:** başka bir owner/admin onaylar (isteyen onaylayamaz: `four_eyes_self`; veritabanında da CHECK). Onay
+   işlemi **işlemin sahibi servise** döndürür (`approved=` ile; kapı atlanır), istekteki hâlle uygular; hedef bu
+   arada değiştiyse istek "stale" olur (`change_request_stale`) ve yeniden istenmelidir. Kurumun diğer yayın kuralları
+   (asgari skor vb.) onayda yeniden denetlenir. Uygulanan işlemin denetim kaydında isteyen ve onaylayan birlikte
+   (`requested_by`, `change_request`). Ret gerekçe ister; isteyen geri çekebilir.
+4. **Acil geri dönüş** (`restore`) muaf kalır (ADR-043), ama dört göz açıkken denetimde `four_eyes_bypass` ile
+   işaretlenir ve diğer yöneticilere e-posta gider.
+5. **Bildirim:** istek diğer owner/admin'lere, karar isteyene e-postayla (içeriksiz: işlem türü, hedef adı, portal
+   bağlantısı). Portalda Kurum › **Onay istekleri** (bekleyen / geçmiş, değişiklik tablosu, Onayla ve uygula / Reddet
+   gerekçeyle / Geri çek) ve kenar çubuğunda bekleyen sayısı; yayın ve üretime alma düğmesi "Onaya gönder" olur.
+
+**Reddedilenler.** Rol bazlı onaylayıcı (ayrı "onaylayan" rolü — küçük kurumda yönetici sayısını artırır; sonra
+gerekirse); onayda güncel taslağı uygulamak (onaylayan gördüğünden farklı bir şeyi yayına alırdı); üçüncü onaylayan;
+istekleri kuyrukta otomatik uygulamak (onay bir insan kararıdır).
+
+**Sonuç.** Göç 0045 (`tenant_publish_rules.four_eyes_*`, `change_requests`); uçlar `/change-requests` (liste, ayrıntı,
+approve, reject, withdraw), dört gözlü işlemlerde 202; yeni hata kodları `four_eyes_needs_two_admins`,
+`four_eyes_self`, `change_request_exists`, `change_request_stale`, `change_request_closed`; Notifier'a
+`change_requested`, `change_decided`, `restore_notice`.
 

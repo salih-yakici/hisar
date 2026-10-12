@@ -1731,6 +1731,189 @@
         "title": "AvatarPresetIn",
         "type": "object"
       },
+      "ChangeDecisionIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ChangeDecisionIn",
+        "type": "object"
+      },
+      "ChangeItemOut": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "ChangeItemOut",
+        "type": "object"
+      },
+      "ChangeRequestOut": {
+        "description": "Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assistant_publish",
+              "assistant_promote",
+              "mcp_write_tools",
+              "skill_publish",
+              "tool_rules",
+              "publish_rules"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "requester_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Email"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "stale",
+              "withdrawn",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeItemOut"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "target_label": {
+            "title": "Target Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "target_label",
+          "summary",
+          "note",
+          "requested_by",
+          "requester_email",
+          "status",
+          "decided_by",
+          "decision_note",
+          "created_at",
+          "decided_at",
+          "expires_at"
+        ],
+        "title": "ChangeRequestOut",
+        "type": "object"
+      },
       "ChatActionIn": {
         "properties": {
           "decision": {
@@ -5652,6 +5835,11 @@
               }
             ]
           },
+          "needs_approval": {
+            "default": false,
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
           "rules": {
             "items": {
               "$ref": "#/components/schemas/RuleResultOut"
@@ -5703,6 +5891,26 @@
       },
       "PublishRulesIn": {
         "properties": {
+          "four_eyes_publish": {
+            "default": false,
+            "title": "Four Eyes Publish",
+            "type": "boolean"
+          },
+          "four_eyes_rules": {
+            "default": false,
+            "title": "Four Eyes Rules",
+            "type": "boolean"
+          },
+          "four_eyes_skills": {
+            "default": false,
+            "title": "Four Eyes Skills",
+            "type": "boolean"
+          },
+          "four_eyes_write": {
+            "default": false,
+            "title": "Four Eyes Write",
+            "type": "boolean"
+          },
           "min_eval_score": {
             "anyOf": [
               {
@@ -5749,6 +5957,26 @@
               }
             ],
             "title": "Changed By"
+          },
+          "four_eyes_publish": {
+            "default": false,
+            "title": "Four Eyes Publish",
+            "type": "boolean"
+          },
+          "four_eyes_rules": {
+            "default": false,
+            "title": "Four Eyes Rules",
+            "type": "boolean"
+          },
+          "four_eyes_skills": {
+            "default": false,
+            "title": "Four Eyes Skills",
+            "type": "boolean"
+          },
+          "four_eyes_write": {
+            "default": false,
+            "title": "Four Eyes Write",
+            "type": "boolean"
           },
           "min_eval_score": {
             "anyOf": [
@@ -10925,6 +11153,221 @@
         "tags": [
           "skills"
         ]
+      }
+    },
+    "/change-requests": {
+      "get": {
+        "operationId": "list_requests_change_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pending",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Pending",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChangeRequestOut"
+                  },
+                  "title": "Response List Requests Change Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests"
+      }
+    },
+    "/change-requests/{request_id}": {
+      "get": {
+        "operationId": "get_request_change_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Request"
+      }
+    },
+    "/change-requests/{request_id}/approve": {
+      "post": {
+        "description": "Onay: işlem istekteki hâlle uygulanır; isteyen onaylayamaz; hedef değiştiyse `change_request_stale`.",
+        "operationId": "approve_change_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve"
+      }
+    },
+    "/change-requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_change_requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject"
+      }
+    },
+    "/change-requests/{request_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_change_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw"
       }
     },
     "/chat": {

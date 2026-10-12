@@ -76,6 +76,14 @@ export const ERROR_MESSAGES: Record<string, string> = {
   empty_answer: k(
     "Asistan şu an cevap üretemedi. Biraz sonra tekrar dene; sürerse istek kimliğiyle destekle iletişime geç."
   ),
+  // dört göz (ADR-052)
+  four_eyes_needs_two_admins: k(
+    "Dört göz için kurumda en az iki yönetici (owner/admin) olmalı. Önce bir yönetici davet et."
+  ),
+  four_eyes_self: k("Kendi isteğini onaylayamazsın; başka bir yönetici onaylamalı."),
+  change_request_exists: k("Bu hedef için bekleyen bir onay isteği var. Önce o sonuçlansın ya da geri çek."),
+  change_request_stale: k("Hedef istekten sonra değişti; istek geçersiz oldu. Güncel hâliyle yeniden gönder."),
+  change_request_closed: k("Bu istek zaten sonuçlanmış. Listeyi yenile."),
   // REST API bağlantısı (ADR-051)
   api_spec_invalid: k(
     "API tanımı okunamadı ya da geçersiz. OpenAPI 3 / Swagger 2 belgesini ve uç açıklamalarını kontrol et."

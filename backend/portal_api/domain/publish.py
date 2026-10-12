@@ -67,6 +67,15 @@ class PublishRules:
     require_eval: bool = False            # son değişiklikten sonra en az bir değerlendirme
     changed_by: str | None = None
     changed_at: datetime | None = None
+    # Dört göz (ADR-052): açıksa işlem istek olur, başka bir yönetici onaylar
+    four_eyes_publish: bool = False       # asistan yayını / üretime alma
+    four_eyes_write: bool = False         # onaylı yazmayı açma / genişletme
+    four_eyes_skills: bool = False        # kurum skill'i yayını
+    four_eyes_rules: bool = False         # kurum araç kuralları
+
+    @property
+    def four_eyes_any(self) -> bool:
+        return self.four_eyes_publish or self.four_eyes_write or self.four_eyes_skills or self.four_eyes_rules
 
 
 @dataclass(frozen=True)

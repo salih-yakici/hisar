@@ -1,4 +1,6 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (docs/14)."""
+from uuid import UUID
+
 from fastapi import Depends, Request
 from minio import Minio
 
@@ -74,6 +76,7 @@ from portal_api.services.assistant_insights_service import AssistantInsightsServ
 from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.attachment_service import AttachmentService
 from portal_api.services.auth_service import AuthService
+from portal_api.services.change_requests_service import ChangeRequestsService
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.conversation_service import ConversationService
@@ -361,8 +364,9 @@ def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)
     return SkillsService(scope, request.app.state.skills)
 
 
-def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar)
+def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope),
+                           notifier: Notifier = Depends(get_notifier)) -> AssistantsService:
+    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar, notifier)
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:
@@ -531,3 +535,27 @@ def get_service_probe(request: Request) -> ServiceProbe:
         "search": f"{s.rag_service_url.rstrip('/')}/health",
         "agent": f"{s.agent_service_url.rstrip('/')}/health",
     }, request.app.state.arq)
+
+
+def get_change_requests_service(scope: TenantScope = Depends(get_scope),
+                                assistants: AssistantsService = Depends(get_assistants_service),
+                                skills: SkillsService = Depends(get_skills_service),
+                                mcp: McpService = Depends(get_mcp_service),
+                                rules: ToolRulesService = Depends(get_tool_rules_service),
+                                notifier: Notifier = Depends(get_notifier)) -> ChangeRequestsService:
+    """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
+    def payload_id(cr, key):
+        return UUID(cr.payload[key])
+    appliers = {
+        "assistant_publish": lambda a, cr: assistants.publish(a, payload_id(cr, "assistant_id"), cr.payload.get("note"),
+                                                              cr.payload.get("target", "all"), approved=cr),
+        "assistant_promote": lambda a, cr: assistants.promote(a, payload_id(cr, "assistant_id"), approved=cr),
+        "skill_publish": lambda a, cr: skills.publish(a, cr.payload["slug"], cr.payload.get("note"), approved=cr),
+        "mcp_write_tools": lambda a, cr: mcp.set_tools(a, payload_id(cr, "connection_id"), cr.payload["tools"],
+                                                       cr.payload["write_tools"], approved=cr),
+        "tool_rules": rules.apply_change,
+        "publish_rules": lambda a, cr: assistants.save_publish_rules(
+            a, cr.payload["min_eval_score"], cr.payload["require_eval"],
+            {k: v for k, v in cr.payload.items() if k.startswith("four_eyes_")}, approved=cr),
+    }
+    return ChangeRequestsService(scope, appliers, notifier)

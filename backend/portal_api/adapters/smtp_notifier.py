@@ -43,6 +43,40 @@ class SmtpNotifier:
         )
         await asyncio.to_thread(self._send, msg)
 
+    async def change_requested(self, to: str, tenant_name: str, kind_label: str, target_label: str,
+                               requester: str) -> None:
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        msg["Subject"] = f"{tenant_name}: onay isteği — {kind_label}"
+        msg.set_content(
+            f"{requester} bir değişiklik için onayını istiyor (dört göz).\n\n"
+            f"İşlem: {kind_label}\nHedef: {target_label}\n\n"
+            f"İncele, onayla ya da reddet:\n{self._portal_url}/onaylar\n"
+        )
+        await asyncio.to_thread(self._send, msg)
+
+    async def change_decided(self, to: str, tenant_name: str, kind_label: str, target_label: str,
+                             approved: bool, note: str | None) -> None:
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        verdict = "onaylandı ve uygulandı" if approved else "reddedildi"
+        msg["Subject"] = f"{tenant_name}: onay isteğin {verdict}"
+        msg.set_content(
+            f"İşlem: {kind_label}\nHedef: {target_label}\nSonuç: {verdict}\n"
+            + (f"Gerekçe: {note}\n" if note else "") + f"\n{self._portal_url}/onaylar\n"
+        )
+        await asyncio.to_thread(self._send, msg)
+
+    async def restore_notice(self, to: str, tenant_name: str, assistant_name: str, version: int) -> None:
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        msg["Subject"] = f"{tenant_name}: {assistant_name} acil geri dönüşle v{version} içeriğine alındı"
+        msg.set_content(
+            f"{assistant_name} asistanı v{version} sürümünün içeriğine geri döndürüldü. Acil geri dönüş dört gözden "
+            f"muaftır; denetim kaydında işaretlidir.\n\n{self._portal_url}/asistanlar\n"
+        )
+        await asyncio.to_thread(self._send, msg)
+
     def _send(self, msg: EmailMessage) -> None:
         sec, context = self._security, ssl.create_default_context()      # sertifika ve ana makine adı doğrulanır
         if sec.ssl:

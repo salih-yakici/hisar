@@ -706,6 +706,18 @@ class ApiConnectionRepository(Protocol):
                          secret_enc: str | None) -> None: ...
 
 
+class ChangeRequestRepository(Protocol):
+    """Dört göz değişiklik istekleri (göç 0045, ADR-052)."""
+
+    async def create(self, proposal, requested_by: str, requester_email: str | None, expires_at): ...
+
+    async def get(self, request_id: UUID): ...
+
+    async def list(self, pending: bool, limit: int = 100) -> list: ...
+
+    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -736,6 +748,7 @@ class TenantUnitOfWork(Protocol):
     webhooks: WebhookRepository
     tool_rules: ToolRuleRepository
     api_connections: ApiConnectionRepository
+    change_requests: ChangeRequestRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
@@ -823,6 +836,18 @@ class ApiKeyGateway(Protocol):
 
 class Notifier(Protocol):
     async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
+
+    async def change_requested(self, to: str, tenant_name: str, kind_label: str, target_label: str,
+                               requester: str) -> None:
+        """Dört göz (ADR-052): diğer yöneticilere onay isteği; içerik yok, bağlantı portala."""
+        ...
+
+    async def change_decided(self, to: str, tenant_name: str, kind_label: str, target_label: str,
+                             approved: bool, note: str | None) -> None: ...
+
+    async def restore_notice(self, to: str, tenant_name: str, assistant_name: str, version: int) -> None:
+        """Dört göz açıkken acil geri dönüş (onaysız) bildirimi."""
+        ...
 
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         """Operatöre yeni başvuru bildirimi (yalnızca alan adı; tam adres konsolda)."""

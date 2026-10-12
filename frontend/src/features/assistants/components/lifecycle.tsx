@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { PublishCheck } from "../api"
@@ -158,6 +159,12 @@ function PublishDialog({
   async function onPublish() {
     try {
       const saved = await publish.mutateAsync({ id: assistant.id, note: trimmed, target })
+      if (isPendingApproval(saved)) {
+        toast.info(pendingApprovalMessage())
+        setNote("")
+        onOpenChange(false)
+        return
+      }
       toast.success(
         target === "test"
           ? t("“{{name}}” v{{version}} test ortamında: assistant:{{slug}}@test ve testteki gömme bu sürümü kullanır.", {
@@ -261,7 +268,13 @@ function PublishDialog({
             onClick={() => void onPublish()}
           >
             {target === "test" ? <FlaskConicalIcon aria-hidden /> : <RocketIcon aria-hidden />}
-            {publish.isPending ? t("Yayınlanıyor…") : target === "test" ? t("Teste yayınla") : t("Yayınla")}
+            {publish.isPending
+              ? t("Yayınlanıyor…")
+              : check.data?.needs_approval
+                ? t("Onaya gönder")
+                : target === "test"
+                  ? t("Teste yayınla")
+                  : t("Yayınla")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -288,6 +301,11 @@ function PromoteDialog({
   async function onPromote() {
     try {
       const saved = await promote.mutateAsync({ id: assistant.id })
+      if (isPendingApproval(saved)) {
+        toast.info(pendingApprovalMessage())
+        onOpenChange(false)
+        return
+      }
       toast.success(
         t("“{{name}}” v{{version}} üretimde; Sohbet, API ve gömülü pencere artık bu sürümü kullanır.", {
           name: saved.name,
@@ -350,7 +368,8 @@ function PromoteDialog({
             disabled={promote.isPending || !check.data?.can_publish}
             onClick={() => void onPromote()}
           >
-            <ArrowUpRightIcon aria-hidden /> {promote.isPending ? t("Alınıyor…") : t("Üretime al")}
+            <ArrowUpRightIcon aria-hidden />{" "}
+            {promote.isPending ? t("Alınıyor…") : check.data?.needs_approval ? t("Onaya gönder") : t("Üretime al")}
           </Button>
         </DialogFooter>
       </DialogContent>

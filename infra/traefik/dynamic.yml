@@ -66,7 +66,7 @@ http:
         || Path(`/api/usage`) || Path(`/api/usage/assistant-health`) || PathPrefix(`/api/usage/assistants/`) || Path(`/api/usage/runs`) || PathPrefix(`/api/usage/runs/`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/chat`) || Path(`/api/playground/chat/stream`) || Path(`/api/playground/models`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
-        || PathPrefix(`/api/mcp/`)
+        || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [body-limit, strip-api]

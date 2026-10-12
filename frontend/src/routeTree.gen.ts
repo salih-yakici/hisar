@@ -20,6 +20,7 @@ import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
 import { Route as AppKurumsalGirisRouteImport } from './routes/_app/kurumsal-giris'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
+import { Route as AppOnaylarRouteImport } from './routes/_app/onaylar'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppSohbetRouteImport } from './routes/_app/sohbet'
 import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
@@ -97,6 +98,11 @@ const AppKurumsalGirisRoute = AppKurumsalGirisRouteImport.update({
 const AppMcpRoute = AppMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOnaylarRoute = AppOnaylarRouteImport.update({
+  id: '/onaylar',
+  path: '/onaylar',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
@@ -234,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
+  '/onaylar': typeof AppOnaylarRoute
   '/playground': typeof AppPlaygroundRoute
   '/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/kullanicilar': typeof AppKullanicilarRoute
   '/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/mcp': typeof AppMcpRoute
+  '/onaylar': typeof AppOnaylarRoute
   '/playground': typeof AppPlaygroundRoute
   '/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -306,6 +314,7 @@ export interface FileRoutesById {
   '/_app/kullanicilar': typeof AppKullanicilarRoute
   '/_app/kurumsal-giris': typeof AppKurumsalGirisRoute
   '/_app/mcp': typeof AppMcpRoute
+  '/_app/onaylar': typeof AppOnaylarRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/_app/sohbet': typeof AppSohbetRoute
   '/yonetim/araclar': typeof YonetimAraclarRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/kurumsal-giris'
     | '/mcp'
+    | '/onaylar'
     | '/playground'
     | '/sohbet'
     | '/yonetim/araclar'
@@ -379,6 +389,7 @@ export interface FileRouteTypes {
     | '/kullanicilar'
     | '/kurumsal-giris'
     | '/mcp'
+    | '/onaylar'
     | '/playground'
     | '/sohbet'
     | '/yonetim/araclar'
@@ -416,6 +427,7 @@ export interface FileRouteTypes {
     | '/_app/kullanicilar'
     | '/_app/kurumsal-giris'
     | '/_app/mcp'
+    | '/_app/onaylar'
     | '/_app/playground'
     | '/_app/sohbet'
     | '/yonetim/araclar'
@@ -528,6 +540,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof AppMcpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/onaylar': {
+      id: '/_app/onaylar'
+      path: '/onaylar'
+      fullPath: '/onaylar'
+      preLoaderRoute: typeof AppOnaylarRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/playground': {
@@ -708,6 +727,7 @@ interface AppRouteChildren {
   AppKullanicilarRoute: typeof AppKullanicilarRoute
   AppKurumsalGirisRoute: typeof AppKurumsalGirisRoute
   AppMcpRoute: typeof AppMcpRoute
+  AppOnaylarRoute: typeof AppOnaylarRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppSohbetRoute: typeof AppSohbetRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -732,6 +752,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppKullanicilarRoute: AppKullanicilarRoute,
   AppKurumsalGirisRoute: AppKurumsalGirisRoute,
   AppMcpRoute: AppMcpRoute,
+  AppOnaylarRoute: AppOnaylarRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppSohbetRoute: AppSohbetRoute,
   AppIndexRoute: AppIndexRoute,

@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import type { components } from "@/lib/api-types.gen"
+import type { PendingApproval } from "@/lib/change-request"
 import type {
   AgentSettings,
   PublishRules,
@@ -63,5 +65,5 @@ export const publishRulesQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<PublishRules>("/tenants/me/publish-rules", { signal }),
 })
 
-export const savePublishRules = (body: { min_eval_score: number | null; require_eval: boolean }) =>
-  api.put<PublishRules>("/tenants/me/publish-rules", body)
+export const savePublishRules = (body: components["schemas"]["PublishRulesIn"]) =>
+  api.put<PublishRules | PendingApproval>("/tenants/me/publish-rules", body)
