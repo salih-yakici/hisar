@@ -337,7 +337,7 @@ TL onayı, lisans ve bakım kontrolü. Sürümler kilit dosyalarında ve özetli
 koşullarla açılır; *yok* — ihtiyaç doğunca ADR ile seçilir.
 
 Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasındakiler adaptörle değişir, kütüphaneler ve
-çerçeveler sürümle yükselir.
+çerçeveler sürümle yükselir, platform / altyapı servisleri ADR ile değişir; test ve kalite araçları sürümle.
 
 | Sınıf | Alan | Seçim | Durum | Değişim yolu |
 |---|---|---|---|---|
@@ -349,7 +349,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu; adaptörü DBOS (`DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | karar (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
 | | ↳ eski | Redis + Arq | geçişte, H17'de kalkar | — |
 | | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
-| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (AWS SDK'nın async sürümü); yönetim `rc` (rustfs/cli) | karar (H15) | `ObjectStore` → başka S3 |
+| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir); yönetim `rc` (rustfs/cli) | karar (H15) | `ObjectStore` → başka S3 |
 | | ↳ eski | `minio` Python istemcisi, `mc`, `minio-eski` servisi | geçişte, H15'te kalkar; MinIO hiçbir biçimde kullanılmaz | — |
 | | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
@@ -360,13 +360,6 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | ↳ eski | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …), kurum koruyucularında `custom_code` | geçişte, H18'de Presidio'ya | — |
 | | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
-| | Giriş vekili | Traefik | yürürlükte | — |
-| | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
-| | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
-| | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
-| | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |
-| | Sandbox yalıtımı | Docker + gVisor (`runsc`) | yürürlükte | — |
-| | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
@@ -377,7 +370,14 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Gözlem | Langfuse (self-hosted; v4'e H16'da; bağımlılıkları ClickHouse ve ayrı Redis `redis-langfuse`), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
-| **CI** | Sürekli tümleştirme | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
+| **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
+| | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
+| | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
+| | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
+| | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |
+| | Sandbox yalıtımı | Docker + gVisor (`runsc`) | yürürlükte | — |
+| | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
+| | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
 | **Kuruma açılan araçlar** (yol haritası) | Katalog | Qdrant, Neo4j, JupyterLab, Langflow … | yok | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
@@ -394,15 +394,17 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
 - **DBOS** bir çerçevedir: iş akışları ve DBOS transaction'ları modülün `workflows/` katmanında durur (§4). Üretici
   taraf (API, servis) DBOS'u bilmez; işi `Jobs` portuyla, veriyle aynı transaction'da kuyruklar. Veritabanı işi DBOS
   transaction'ıyla yapılır (adım sonucu veriyle aynı transaction'da kaydedilir); düz DBOS adımı yalnızca veritabanı
-  dışı, idempotent çağrılar içindir. İş akışı girdisi ve adım çıktısı yalnızca kimlik taşır (§2 altyapı tabloları);
-  müşteri anahtarı DBOS'a girmez (ADR-048'deki şifreli yol ya da kimlikten çözülür).
+  dışı, idempotent çağrılar içindir. DBOS'ta saklanan her şeyde yalnızca kimlik bulunur (kural ve kapsamı §2 altyapı
+  tabloları); müşteri anahtarı DBOS'a girmez (ADR-048'deki şifreli yol ya da kimlikten çözülür).
 - **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz (H17'den
   sonra).
 - **LiteLLM** modele ve anahtara tek kapıdır; sağlayıcı değişimi LiteLLM yapılandırmasıdır.
 - **Nesne deposu** (RustFS) `ObjectStore` portu arkasındadır.
 - **Ölçek:** süreçler yatay çoğaltılır. DBOS, Conductor olmadan yalnızca aynı executor kimliğiyle yeniden başlayan
-  işçinin bekleyen iş akışlarını kurtarır; bu yüzden çoğaltma her kopyaya sabit executor kimliği verilmesi koşuluyla
-  güvenlidir. Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
+  işçinin bekleyen iş akışlarını kurtarır (ve yalnızca aynı uygulama sürümününkileri). Varsayılan kimlik (`local`)
+  bütün kopyalarda aynıdır ve çakışır; bu yüzden çoğaltma yalnızca her kopyaya **benzersiz ve kalıcı** executor
+  kimliği (`DBOS__VMID`) ve dağıtımlar arasında bir **uygulama sürümü politikası** koşuluyla güvenlidir. Geri gelmeyen
+  işçinin işlerinin devri ve sürüm değişince bekleyen işlerin kurtarılması §17'de açıktır; bilgi katmanında kiracı
   başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
@@ -704,6 +706,6 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
 | 8 | TL ulaşılamazken iş: bekleme süresi, yetki devri var mı | süreç |
 | 9 | Uygulama veritabanı sürücüsü: DBOS psycopg 3 ister; uygulama asyncpg'de kalır mı, psycopg 3'e mi geçer | H17 |
-| 10 | DBOS çoklu işçide kurtarma (Conductor yok): executor kimliği politikası; geri gelmeyen işçinin işlerinin devri (DBOS yönetim API'sinin recovery ucu) bir §6.1 Ç5 meşru kodu mu sayılır; §5 kira deseniyle DBOS arasındaki iş bölümü | H17 |
+| 10 | DBOS çoklu işçide kurtarma (Conductor yok): benzersiz executor kimliği politikası; uygulama sürümü değişince bekleyen iş akışlarının kurtarılması; geri gelmeyen işçinin işlerinin devri (DBOS yönetim API'sinin recovery ucu) bir §6.1 Ç5 meşru kodu mu sayılır; §5 kira deseniyle DBOS arasındaki iş bölümü | H17 |
 | 11 | Anayasa ve rol dosyası değişikliğinin yürürlük anı: TL onaylı commit mi, denetmen UYGUN mu; sonradan UYGUN DEĞİL çıkarsa geri alma | süreç |
 

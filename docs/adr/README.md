@@ -2178,6 +2178,28 @@ modül haritası yeniden tasarlanır. Denetmen kapıları ortalama aşama süres
    - MinIO'nun tamamen yasaklanması;
    - Langfuse v4.
 5. **Açık anayasa boşlukları** (§17) listelendi. Uygulayan ajan bunları varsayımla doldurmaz.
+6. **İkinci tur (denetmen şartları, `4d27b9b` ve sonrası):**
+   - **TL onayının tek kanıtı** plan commit'indeki onay satırıdır. "TL'nin kendi commit'i" seçeneği kalktı: ajan
+     commit'leri TL'nin git kimliğiyle atıldığı için ayırt edilemiyordu.
+   - **Kapı kapsamı genişledi:** `.github/` (CI), `docs/` alan belgeleri, `.claude/` altındaki her şey ve kök
+     `CLAUDE.md`. Muaf olan yalnızca yazım hatası ve kırık bağlantı.
+   - **Acil durum kısa yolu kaldırıldı;** karar verilene kadar (§17) acil durumda da tam sıra geçerli.
+   - **Altyapı tablosu istisnası yalnızca DBOS'un `dbos` şemasıdır.** LangGraph checkpoint tabloları içerik taşır,
+     harness'ın kiracı tablolarıdır, RLS + FORCE'a tabidir. DBOS'ta saklanan her şeyde (girdi, adım çıktısı, hata,
+     olay, ileti, akış) yalnızca kimlik bulunur.
+   - **§7.9'a tek istisna:** `dbos` şeması Alembic yerine DBOS'un kendi göç aracıyla (`dbos migrate`, sahip
+     `hisar_owner`, `--app-role hisar_app`; uygulamada `run_migrations=False`) kurulur. Gerekçe: DBOS şemasını
+     Alembic'te yeniden yazmak seçilen bileşenin mekanizmasını atlamak olurdu (§1.1 madde 1). Reddedilen: Alembic'te
+     DBOS göçlerinin kopyası. Geri dönüş koşulu: DBOS göç aracı kendi rol modelimizle (sahip / uygulama rolü ayrımı)
+     çalışamazsa konu yeniden ADR'ye gelir.
+   - **Kira (§5, §6.1 Ç5) yalnızca DBOS'un karşılamadığı canlı istek kapılarındadır** (sohbet eşzamanlılığı); kuyruk
+     ve iş kurtarma DBOS'undur. İş bölümünün ayrıntısı §17'de açık.
+   - **DBOS ölçek koşulu (§8):** DBOS, Conductor olmadan yalnızca aynı executor kimliği ve aynı uygulama sürümüyle
+     yeniden başlayan işçinin bekleyen iş akışlarını kurtarır; varsayılan kimlik (`local`) bütün kopyalarda
+     aynıdır. Çoğaltma, benzersiz ve kalıcı executor kimliği ve uygulama sürümü politikası koşuluyla güvenlidir;
+     geri gelmeyen işçi ve sürüm değişimi §17'de açık.
+   - **§8 sınıfları:** portu olmayan çalışan servisler ve araçlar "Platform / altyapı" sınıfına alındı (Traefik,
+     Docker API süzgeci, Mailpit, `mcp-demo`, çıkış vekilleri, gVisor, Compose, CI).
 
 **Reddedilenler.**
 - Küçük işleri kapıdan muaf tutmak: muafiyet sınırı tam olarak bu açığı yarattı.

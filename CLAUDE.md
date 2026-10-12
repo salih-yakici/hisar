@@ -17,7 +17,7 @@ söyle.
 - **Altyapı port arkasında:** vektör indeksi, nesne deposu, kuyruk, kira, model geçidi (LiteLLM).
 - **Az kod, doğru mimari; önce hazır çözüm (§6):** önce kullandığımız yığının yeteneği, sonra olgun ve lisansı
   uygun kütüphane, ancak ikisi de yoksa kendi kodumuz. Ajan katmanı LangGraph + LangChain v1 (§6.1). Yama yok.
-- **Temiz kod (§4.2)** ve **teknoloji yığını üç sınıf (§8):** çekirdek, port arkasında, çerçeve.
+- **Temiz kod (§4.2)** ve **teknoloji yığını bağlayıcı tablo (§8):** çekirdek, port arkasında, kütüphane, çerçeve, platform / altyapı, test ve kalite.
 - **Değişmezler:** kiracı süzgeci + RLS, `hisar_app` rolü, sır kodda değil, model rolü (ad değil), müşteri anahtarı
   aşağıya geçer, içerik loglanmaz, yazma araçları onaylı, göçsüz şema yok, kısıtlar yapılandırmadan.
 - **Yama yasak (§1.1).** Yalnızca TL yazılı izin verirse. Seçilen bileşen kendi mekanizmasıyla kullanılır.
