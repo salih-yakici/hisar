@@ -2,9 +2,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
+from hisar_core.api_tools import Operation
 from hisar_core.identity import Principal
 from hisar_core.tool_rules import Condition, ToolRule
 from portal_api.api.schemas import (
+    ApiConnectIn,
+    ApiCredentialsIn,
+    ApiDetailOut,
+    ApiOperationOut,
+    ApiPreviewOut,
+    ApiSourceIn,
+    ApiTryIn,
+    ApiTryOut,
     McpCatalogOut,
     McpConnectIn,
     McpConnectionOut,
@@ -21,8 +30,9 @@ from portal_api.api.schemas import (
     ToolRuleTestOut,
 )
 from portal_api.api.security import current_principal
-from portal_api.dependencies import get_mcp_service, get_tool_rules_service
+from portal_api.dependencies import get_api_connections_service, get_mcp_service, get_tool_rules_service
 from portal_api.domain.mcp import McpConnection
+from portal_api.services.api_connections_service import ApiConnectionsService, ApiSource
 from portal_api.services.mcp_service import McpService
 from portal_api.services.tool_rules_service import ToolRulesService
 
@@ -33,7 +43,8 @@ def _out(c: McpConnection) -> McpConnectionOut:
     return McpConnectionOut(id=c.id, slug=c.slug, name=c.name, catalog_slug=c.catalog_slug, url=c.url,
                             hosting=c.hosting, status=c.status, review_note=c.review_note,
                             enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
-                            context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at)
+                            context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at,
+                            kind=c.kind)  # type: ignore[arg-type]
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -152,3 +163,58 @@ async def delete_rule(rule_id: UUID, principal: Principal = Depends(current_prin
                       svc: ToolRulesService = Depends(get_tool_rules_service)):
     await svc.delete(principal, rule_id)
     return Response(status_code=204)
+
+
+# --- REST API bağlantısı (ADR-051) -----------------------------------------------------------------------------
+def _source(body: ApiSourceIn) -> ApiSource:
+    return ApiSource(body.kind, body.spec_text, body.spec_url,
+                     tuple({**op.model_dump(exclude={"params"}),
+                            "params": [p.model_dump(by_alias=True) for p in op.params]} for op in body.operations))
+
+
+def _op_out(op: Operation) -> ApiOperationOut:
+    return ApiOperationOut(name=op.name, method=op.method, path=op.path, description=op.description,
+                           kind=op.kind, params=[p.name for p in op.params],  # type: ignore[arg-type]
+                           has_body=op.body is not None)
+
+
+@router.post("/api/preview", response_model=ApiPreviewOut)
+async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_principal),
+                      svc: ApiConnectionsService = Depends(get_api_connections_service)):
+    """Kaydetmeden: spec ya da elle uçlardan çıkan işlemler, sınıfları ve uyarılar."""
+    r = await svc.preview(principal, _source(body))
+    return ApiPreviewOut(title=r.title, version=r.version, servers=r.servers[:5], warnings=r.warnings[:50],
+                         operations=[_op_out(o) for o in r.operations])
+
+
+@router.post("/api/connections", response_model=McpConnectionOut, status_code=201)
+async def api_connect(body: ApiConnectIn, principal: Principal = Depends(current_principal),
+                      svc: ApiConnectionsService = Depends(get_api_connections_service)):
+    return _out(await svc.connect(principal, name=body.name, base_url=body.base_url, auth=body.auth,
+                                  auth_name=body.auth_name, secret=body.secret, source=_source(body.source),
+                                  selected=body.selected, kinds=dict(body.kinds), context=body.context,
+                                  user_id=None))
+
+
+@router.get("/api/connections/{connection_id}", response_model=ApiDetailOut)
+async def api_detail(connection_id: UUID, principal: Principal = Depends(current_principal),
+                     svc: ApiConnectionsService = Depends(get_api_connections_service)):
+    d = await svc.detail(principal, connection_id)
+    return ApiDetailOut(connection=_out(d.connection), auth=d.auth, auth_name=d.auth_name,  # type: ignore[arg-type]
+                        source=d.source, spec_title=d.spec_title, spec_version=d.spec_version,  # type: ignore[arg-type]
+                        operations=[_op_out(o) for o in d.operations])
+
+
+@router.put("/api/connections/{connection_id}/credentials", response_model=McpConnectionOut)
+async def api_credentials(connection_id: UUID, body: ApiCredentialsIn,
+                          principal: Principal = Depends(current_principal),
+                          svc: ApiConnectionsService = Depends(get_api_connections_service)):
+    return _out(await svc.update_credentials(principal, connection_id, body.auth, body.auth_name, body.secret))
+
+
+@router.post("/api/connections/{connection_id}/try", response_model=ApiTryOut)
+async def api_try(connection_id: UUID, body: ApiTryIn, principal: Principal = Depends(current_principal),
+                  svc: ApiConnectionsService = Depends(get_api_connections_service)):
+    """Okuma işlemini örnek girdiyle dene (gerçek sistem; yanıt loglanmaz)."""
+    text, error = await svc.try_operation(principal, connection_id, body.name, body.arguments)
+    return ApiTryOut(text=text[:4000], is_error=error)

@@ -8,6 +8,7 @@ from hisar_core.db import tenant_session
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
+from portal_api.repositories.api_connections import PgApiConnectionRepository
 from portal_api.repositories.assistant_runs import PgAssistantRunRepository
 from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.attachments import PgAttachmentRepository
@@ -62,6 +63,7 @@ class PgTenantUnitOfWork:
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self.webhooks = PgWebhookRepository(session, tenant_id)
         self.tool_rules = PgToolRuleRepository(session, tenant_id)
+        self.api_connections = PgApiConnectionRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)

@@ -1,0 +1,22 @@
+"""api-bridge ayarları (ADR-051): müşterinin REST API'sini MCP sunucusu olarak sunar.
+
+Veritabanına uygulama rolüyle (hisar_app, RLS) bağlanır, yalnızca api_connections / api_operations okur. Dış istek
+yalnızca çıkış vekilinden (mcp-egress; iç / özel adresleri o reddeder) — istemci ortamdaki vekil ayarına güvenmez,
+vekili açıkça kullanır.
+"""
+from functools import lru_cache
+
+from hisar_core.config import CoreSettings
+
+
+class BridgeSettings(CoreSettings):
+    api_bridge_secret: str | None = None      # LiteLLM → köprü bağlantı belirteci ve portal → köprü servis belirteci
+    api_secrets_key: str | None = None        # müşterinin API sırrı (AES-GCM; portal şifreler, köprü çözer)
+    egress_proxy: str | None = None           # http://mcp-egress:3128 — sunucuda zorunlu (make check-env)
+    mcp_dev_hosts: str = ""                   # geliştirme: düz http'ye izinli ana makineler (mcp-demo)
+    spec_fetch_max_bytes: int = 2_000_000
+
+
+@lru_cache
+def get_bridge_settings() -> BridgeSettings:
+    return BridgeSettings()

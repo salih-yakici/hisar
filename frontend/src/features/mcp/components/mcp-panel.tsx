@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import {
+  BracesIcon,
   CloudIcon,
+  FlaskConicalIcon,
   KeyRoundIcon,
   LockIcon,
   PencilLineIcon,
@@ -50,6 +52,7 @@ import {
 } from "../hooks/use-mcp"
 import type { McpCard, McpConnection } from "../types"
 import { AffectedAssistants } from "./affected-assistants"
+import { ApiConnectForm, ApiCredentialsForm, ApiTryForm } from "./api-connection"
 import { ToolRulesPanel } from "./tool-rules"
 
 export type McpTab = "marketplace" | "baglantilar" | "kurallar"
@@ -62,7 +65,7 @@ const STATUS: Record<McpConnection["status"], { label: string; tone: "warning" |
 
 /** MCP (docs/10, ADR-021): marketplace kartları + kurumun bağlantıları ve araçları. */
 export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
-  const [connecting, setConnecting] = useState<McpCard | "ozel" | null>(null)
+  const [connecting, setConnecting] = useState<McpCard | "ozel" | "api" | null>(null)
   const connections = useMcpConnections()
   const { t } = useTranslation()
   const pending = (connections.data ?? []).filter((c) => c.status === "pending").length
@@ -123,7 +126,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
   )
 }
 
-function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }) {
+function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel" | "api") => void }) {
   const catalog = useMcpCatalog()
   const { t } = useTranslation()
   if (catalog.isPending) return <LoadingSkeleton rows={4} />
@@ -153,6 +156,23 @@ function Marketplace({ onConnect }: { onConnect: (c: McpCard | "ozel") => void }
                   <span className="font-medium">{t("Özel MCP sunucusu ekle")}</span>
                   <span className="text-[13px] text-muted-foreground">
                     {t("Adresini ve belirtecini gir; HTTPS üzerinden çalışan her MCP sunucusu.")}
+                  </span>
+                </button>
+              </li>
+            )}
+            {g.hosting === "kurum-ici" && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onConnect("api")}
+                  className="flex h-full w-full flex-col items-start gap-2 rounded-xl border border-dashed bg-card p-4 text-left transition-[border-color,background-color] duration-150 outline-none hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <BracesIcon aria-hidden className="size-5" />
+                  </span>
+                  <span className="font-medium">{t("REST API bağla")}</span>
+                  <span className="text-[13px] text-muted-foreground">
+                    {t("MCP sunucun yoksa: OpenAPI (Swagger) belgesini ver ya da uçlarını elle tanımla.")}
                   </span>
                 </button>
               </li>
@@ -214,15 +234,19 @@ function ConnectDialog({
   onClose,
   onDone,
 }: {
-  target: McpCard | "ozel" | null
+  target: McpCard | "ozel" | "api" | null
   onClose: () => void
   onDone: () => void
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
-        {target !== null && (
-          <ConnectForm key={target === "ozel" ? "ozel" : target.slug} target={target} onDone={onDone} />
+      <DialogContent className={cn("max-h-[90svh] overflow-y-auto", target === "api" && "sm:max-w-2xl")}>
+        {target === "api" ? (
+          <ApiConnectForm onDone={onDone} />
+        ) : (
+          target !== null && (
+            <ConnectForm key={target === "ozel" ? "ozel" : target.slug} target={target} onDone={onDone} />
+          )
         )}
       </DialogContent>
     </Dialog>
@@ -401,6 +425,7 @@ function Connections({ onAdd }: { onAdd: () => void }) {
   const connections = useMcpConnections()
   const [toolsFor, setToolsFor] = useState<McpConnection | null>(null)
   const [credentialsFor, setCredentialsFor] = useState<McpConnection | null>(null)
+  const [tryFor, setTryFor] = useState<McpConnection | null>(null)
   const { t } = useTranslation()
   if (connections.isPending) return <LoadingSkeleton rows={3} />
   if (connections.isError) return <ErrorState error={connections.error} onRetry={() => connections.refetch()} />
@@ -422,6 +447,7 @@ function Connections({ onAdd }: { onAdd: () => void }) {
                 <span className="font-medium">{c.name}</span>
                 <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
                 {c.hosting === "bulut" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
+                {c.kind === "api" && <StatusBadge tone="neutral">{t("REST API")}</StatusBadge>}
               </span>
               <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                 {c.url}
@@ -459,6 +485,16 @@ function Connections({ onAdd }: { onAdd: () => void }) {
                   <WrenchIcon aria-hidden /> {t("Araçlar")}
                 </Button>
               )}
+              {c.kind === "api" && c.status === "approved" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setTryFor(c)}
+                  aria-label={t("{{name}} bağlantısını dene", { name: c.name })}
+                >
+                  <FlaskConicalIcon aria-hidden /> {t("Dene")}
+                </Button>
+              )}
               {c.status !== "rejected" && (
                 <Button
                   size="sm"
@@ -476,13 +512,25 @@ function Connections({ onAdd }: { onAdd: () => void }) {
       </ul>
       <Dialog open={credentialsFor !== null} onOpenChange={(open) => !open && setCredentialsFor(null)}>
         <DialogContent className="max-h-[90svh] overflow-y-auto">
-          {credentialsFor && (
-            <CredentialsForm
-              key={credentialsFor.id}
-              connection={credentialsFor}
-              onDone={() => setCredentialsFor(null)}
-            />
-          )}
+          {credentialsFor &&
+            (credentialsFor.kind === "api" ? (
+              <ApiCredentialsForm
+                key={credentialsFor.id}
+                connection={credentialsFor}
+                onDone={() => setCredentialsFor(null)}
+              />
+            ) : (
+              <CredentialsForm
+                key={credentialsFor.id}
+                connection={credentialsFor}
+                onDone={() => setCredentialsFor(null)}
+              />
+            ))}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={tryFor !== null} onOpenChange={(open) => !open && setTryFor(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+          {tryFor && <ApiTryForm key={tryFor.id} connection={tryFor} />}
         </DialogContent>
       </Dialog>
       <Dialog open={toolsFor !== null} onOpenChange={(open) => !open && setToolsFor(null)}>

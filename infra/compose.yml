@@ -234,7 +234,7 @@ services:
       # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
       HTTP_PROXY: http://mcp-egress:3128
       HTTPS_PROXY: http://mcp-egress:3128
-      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server,api-bridge
     volumes:
       - ./litellm:/app/config:ro
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
@@ -463,6 +463,10 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}         # yalnızca portal-api (Z4)
+      # REST API bağlantısı (ADR-051): köprü adresi, servis belirteci, müşterinin API sırrını şifreleyen anahtar
+      API_BRIDGE_URL: http://api-bridge:8500
+      API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
+      API_SECRETS_KEY: ${API_SECRETS_KEY}
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
@@ -689,6 +693,34 @@ services:
       test: ["CMD", "arq", "--check", "agent_service.runs_worker.WebhookWorkerSettings"]
       interval: 30s
       start_period: 30s
+
+  # REST API köprüsü (ADR-051): müşterinin REST API'sini MCP sunucusu olarak sunar. LiteLLM egress ağından gelir
+  # (NO_PROXY'de); dışarı yalnızca mcp-egress vekilinden (istemci vekili açıkça kullanır). DB: hisar_app (RLS).
+  api-bridge:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${API_BRIDGE_MEM_LIMIT:-384m}
+    image: hisar-backend:local
+    command: ["uvicorn", "api_bridge.main:app", "--host", "0.0.0.0", "--port", "8500"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
+      API_SECRETS_KEY: ${API_SECRETS_KEY}
+      EGRESS_PROXY: http://mcp-egress:3128
+      MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}
+      METRICS_PORT: "9100"
+      EXPOSE_API_DOCS: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    networks: [default, egress, metrics]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mcp-egress: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8500/health', timeout=3)"]
+      interval: 15s
+      start_period: 20s
 
   # Webhook çıkış vekili (ADR-048): mcp-egress kalıbı — iç / özel adresler ağ düzeyinde reddedilir, yalnızca TLS
   webhook-egress:

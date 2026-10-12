@@ -24,7 +24,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
                  "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
-                 "tool_rules"]
+                 "tool_rules", "api_connections", "api_operations"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -175,6 +175,15 @@ async def _seed_tenant(sessions, slug: str) -> dict:
         await s.execute(text("INSERT INTO mcp_tools (tenant_id, connection_id, name, description, input_schema, "
                              "schema_hash) SELECT :t, id, 'izin_bakiyesi', 'Kalan izin', '{}'::jsonb, 'h' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
+        api_conn = (await s.execute(text(
+            "INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name, kind) "
+            "VALUES (:t, 'ik-rest', 'İK REST', :u, 'kurum-ici', :sn, 'api') RETURNING id"),
+            {"t": ids["tenant"], "u": f"https://api.{slug}.example.com/v1", "sn": f"h{slug}_ik_rest"})).scalar_one()
+        await s.execute(text("INSERT INTO api_connections (tenant_id, connection_id, auth, source) "
+                             "VALUES (:t, :c, 'none', 'manual')"), {"t": ids["tenant"], "c": api_conn})
+        await s.execute(text("INSERT INTO api_operations (tenant_id, connection_id, name, method, path, description, "
+                             "kind) VALUES (:t, :c, 'stok', 'get', '/stok', 'Stok miktarını getirir', 'read')"),
+                        {"t": ids["tenant"], "c": api_conn})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
                              "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})

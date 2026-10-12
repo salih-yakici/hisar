@@ -4,6 +4,9 @@ MCP Streamable HTTP taşımasının asgari hali (JSON-RPC 2.0, application/json 
 Bir okuma aracı (readOnlyHint) ve bir yazma aracı var: yazma araçlarının varsayılan kapalı ve onaysız
 çalışmadığını göstermek için (CLAUDE.md kural 5).
 
+REST demo (ADR-051, yalnızca geliştirme): /rest/openapi.json (kimliksiz), GET /rest/izin/{no}, POST /rest/talepler,
+DELETE /rest/talepler/{id} — `X-API-Key: demo-anahtar`. API bağlantısı köprüsünün (api-bridge) canlı denemesi için.
+
 Webhook alıcısı (ADR-048, yalnızca geliştirme): POST /webhook gelen olayları bellekte tutar (son 50; gövde, olay,
 imza başlığı); GET /webhook/log listeler. /webhook/fail?n=K ilk K isteği 500 ile reddeder (yeniden deneme denemesi).
 """
@@ -46,6 +49,29 @@ GENIS = [  # /genis: çok araçlı kurum (ADR-048 canlı denemesi), salt okunur 
 GENIS_TOOLS = [{"name": n, "description": d, "annotations": {"title": n, "readOnlyHint": True},
                 "inputSchema": {"type": "object", "properties": {"sorgu": {"type": "string"}}}} for n, d in GENIS]
 HOOKS: list[dict] = []
+TALEPLER: list[dict] = []
+REST_SPEC = {
+    "openapi": "3.0.3", "info": {"title": "Kurum İK REST (demo)", "version": "1.0"},
+    "servers": [{"url": "http://mcp-demo:8000/rest"}],
+    "paths": {
+        "/izin/{personel_no}": {"get": {
+            "operationId": "izinBakiyesi",
+            "summary": "Personel numarasına göre kalan yıllık izin gününü getirir",
+            "parameters": [{"name": "personel_no", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "responses": {"200": {"description": "Bakiye"}}}},
+        "/talepler": {"post": {
+            "operationId": "izinTalebiOlustur",
+            "summary": "Personel adına izin talebi oluşturur; personel numarası ve gün sayısıyla",
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["personel_no", "gun"],
+                "properties": {"personel_no": {"type": "string"}, "gun": {"type": "integer"}}}}}},
+            "responses": {"201": {"description": "Oluşturuldu"}}}},
+        "/talepler/{id}": {"delete": {
+            "operationId": "talepSil", "summary": "İzin talebini siler",
+            "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "responses": {"204": {"description": "Silindi"}}}},
+    },
+}
 FAIL = {"left": 0}
 TOOLS = [
     {"name": "izin_bakiyesi", "description": "Personel numarasına göre kalan yıllık izin gününü getirir.",
@@ -94,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if self.path.startswith("/webhook"):
             return self._webhook(raw)
+        if self.path.startswith("/rest/"):
+            return self._rest("POST", raw)
         body = json.loads(raw or b"{}")
         if self.headers.get("Authorization") != "Bearer demo-anahtar":
             return self._send(401, {"error": "yetkisiz"})
@@ -108,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):                                    # SSE akışı sunulmaz
         if self.path == "/webhook/log":
             return self._send(200, HOOKS)
+        if self.path.startswith("/rest/"):
+            return self._rest("GET", b"")
         self.send_response(405)
         self.end_headers()
 
@@ -124,8 +154,33 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
     def do_DELETE(self):
+        if self.path.startswith("/rest/"):
+            return self._rest("DELETE", b"")
         self.send_response(200)
         self.end_headers()
+
+    def _rest(self, method: str, raw: bytes):
+        path = self.path.split("?", 1)[0]
+        if method == "GET" and path == "/rest/openapi.json":
+            return self._send(200, REST_SPEC)
+        if self.headers.get("X-API-Key") != "demo-anahtar":
+            return self._send(401, {"hata": "geçersiz anahtar"})
+        parts = path.strip("/").split("/")
+        if method == "GET" and len(parts) == 3 and parts[1] == "izin":
+            gun = BAKIYE.get(parts[2])
+            if gun is None:
+                return self._send(404, {"hata": "personel bulunamadı"})
+            return self._send(200, {"personel_no": parts[2], "kalan_gun": gun})
+        if method == "POST" and path == "/rest/talepler":
+            body = json.loads(raw or b"{}")
+            if not isinstance(body.get("gun"), int) or not body.get("personel_no"):
+                return self._send(400, {"hata": "personel_no ve gun gerekli"})
+            talep = {"id": str(len(TALEPLER) + 1), "durum": "onay bekliyor", **body}
+            TALEPLER.append(talep)
+            return self._send(201, talep)
+        if method == "DELETE" and len(parts) == 3 and parts[1] == "talepler":
+            return self._send(200, {"silindi": parts[2]})
+        return self._send(404, {"hata": "yok"})
 
     def _send(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode()

@@ -76,6 +76,18 @@ export const ERROR_MESSAGES: Record<string, string> = {
   empty_answer: k(
     "Asistan şu an cevap üretemedi. Biraz sonra tekrar dene; sürerse istek kimliğiyle destekle iletişime geç."
   ),
+  // REST API bağlantısı (ADR-051)
+  api_spec_invalid: k(
+    "API tanımı okunamadı ya da geçersiz. OpenAPI 3 / Swagger 2 belgesini ve uç açıklamalarını kontrol et."
+  ),
+  api_spec_fetch_failed: k(
+    "OpenAPI adresine ulaşılamadı. Adresin https olduğunu ve dışarıdan erişilebildiğini kontrol et; olmuyorsa dosyayı yükle."
+  ),
+  api_operation_limit_reached: k("Bu bağlantı için işlem sınırını aştın. Gereken işlemleri seçip tekrar dene."),
+  api_call_invalid: k("Bu işlem burada denenemez; yalnızca okuma işlemleri denenebilir ve girdi şemaya uymalı."),
+  api_bridge_unavailable: k(
+    "REST API köprüsüne şu an ulaşılamıyor. Biraz sonra tekrar dene; sürerse destekle iletişime geç."
+  ),
   // kurum araç kuralları (ADR-049)
   tool_rule_invalid: k(
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."

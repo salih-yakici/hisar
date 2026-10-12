@@ -303,6 +303,14 @@ yalnızca ilgili araçları görür" notu. Sohbet adımında "Araç aradı: “�
 (owner/admin) **Webhook bildirimleri**: adres + olaylar, sır bir kez (Kopyala, "Kaydettim"), satırda durum rozeti,
 son teslim, Deneme gönder / Sırrı yenile / Son teslimler / Sil, askıdaysa Etkinleştir.
 
+**REST API (H11, ADR-051):** Marketplace'te "Kurumunun sunucularında" grubunda "REST API bağla" kartı. Pencere:
+ad → kaynak (OpenAPI adresi / dosyası / metni ya da "Uçları elle tanımla": yöntem, yol — yoldaki `{parametre}`
+otomatik eklenir —, açıklama ≥ 40, sorgu parametreleri, "JSON gövde alır") → "İşlemleri göster" (işlem kartı:
+ad, yöntem + yol, açıklama, sınıf rozeti Okuma / Yazma · onaylı / Yıkıcı · açılamaz, yalnızca daraltan sınıf seçimi;
+yıkıcılar seçilmez; uyarılar) → temel adres (spec'ten önerilir) → kimlik (yok / bearer / başlıkta ya da sorguda API
+anahtarı / basic) → bağlantı bilgisi → Bağla ("operatör onayından sonra araçlarını açabilirsin"). Bağlantılarım'da
+"REST API" rozeti, onaylıysa **Dene** (okuma işlemi seç, JSON girdi, Çalıştır; yanıtın başı), kimlik yenileme.
+
 **Yönetişim (H9, ADR-049):** MCP sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,
 ilk eşleşen karar verir; yalnızca daraltır" notu ve "Kural ekle"; sıralı liste (numara, ad, sonuç rozeti — Engelle /
 Onay iste / İzin ver (istisna), kapalıysa "Kapalı"; bağlantı / araç; koşul özeti ve kapsam), satırda yukarı / aşağı,

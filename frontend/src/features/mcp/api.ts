@@ -3,6 +3,11 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type {
   AffectedAssistant,
+  ApiConnectInput,
+  ApiDetail,
+  ApiPreview,
+  ApiSourceInput,
+  ApiTryResult,
   AssistantSummary,
   McpCard,
   McpConnectInput,
@@ -21,7 +26,28 @@ export const mcpKeys = {
   rules: ["mcp", "rules"] as const,
   impact: (connection: string) => ["assistants", "dependency-impact", connection] as const,
   assistants: ["assistants"] as const,
+  api: (id: string) => ["mcp", "connections", id, "api"] as const,
 }
+
+// --- REST API bağlantısı (ADR-051) ---
+export const previewApi = (body: ApiSourceInput) => api.post<ApiPreview>("/mcp/api/preview", body)
+export const connectApi = (body: ApiConnectInput) => api.post<McpConnection>("/mcp/api/connections", body)
+export const apiDetailQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: mcpKeys.api(id),
+    queryFn: ({ signal }) => api.get<ApiDetail>(`/mcp/api/connections/${encodeURIComponent(id)}`, { signal }),
+  })
+export const saveApiCredentials = ({
+  id,
+  ...body
+}: {
+  id: string
+  auth: ApiConnectInput["auth"]
+  auth_name: string | null
+  secret: string | null
+}) => api.put<McpConnection>(`/mcp/api/connections/${encodeURIComponent(id)}/credentials`, body)
+export const tryApi = ({ id, name, args }: { id: string; name: string; args: Record<string, unknown> }) =>
+  api.post<ApiTryResult>(`/mcp/api/connections/${encodeURIComponent(id)}/try`, { name, arguments: args })
 
 export const catalogQueryOptions = queryOptions({
   queryKey: mcpKeys.catalog,

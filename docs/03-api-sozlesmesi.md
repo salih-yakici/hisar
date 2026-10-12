@@ -579,6 +579,29 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya
   `files` ile döner. Pencerede dosya ekleme yok.
 
+### REST API bağlantısı (H11, ADR-051, owner/admin)
+
+```
+POST /mcp/api/preview {kind: openapi|manual, spec_text?, spec_url?, operations?[{method, path, name?, description,
+                       params[{name, in: path|query, type, required, description}], body?, body_required, kind?}]}
+                                                → {title, version, servers[], warnings[], operations[{name, method,
+                                                   path, description, kind: read|write|destructive, params[], has_body}]}
+POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_key_query|basic, auth_name?, secret?,
+                           source{…}, selected?[], kinds?{ad: sınıf}, context?}
+                                                → 201 McpConnection {kind: "api", status: pending}  (operatör onayı)
+GET  /mcp/api/connections/{id}                  → {connection, auth, auth_name, source, spec_title, spec_version,
+                                                   operations[]}   (sır yok)
+PUT  /mcp/api/connections/{id}/credentials {auth, auth_name?, secret?}  → McpConnection
+POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yalnızca okuma işlemi; yanıt loglanmaz
+```
+
+- `spec_url` ve `base_url` `clean_url` kuralları (https, genel ad; geliştirmede `MCP_DEV_HOSTS`). Spec'teki sunucu
+  adresi kullanılmaz (`servers` yalnızca öneri). `kinds` yalnızca daraltır; genişletme `api_spec_invalid`.
+- Hata kodları: `api_spec_invalid` (422), `api_spec_fetch_failed` (422), `api_operation_limit_reached` (409),
+  `api_call_invalid` (422), `api_bridge_unavailable` (502/503). API bağlantısının kimliği
+  `PUT /mcp/connections/{id}/credentials` ile değişmez (409).
+- Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan.
+
 ### MCP bağlantıları (1.10.8, ADR-021)
 
 ```

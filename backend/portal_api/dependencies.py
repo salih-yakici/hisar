@@ -3,8 +3,11 @@ from fastapi import Depends, Request
 from minio import Minio
 
 from hisar_core.documents.archive import bounds_from
+from hisar_core.errors import AppError
 from hisar_core.models import ModelCatalog, catalog
+from hisar_core.secretbox import SecretBox
 from portal_api.adapters.agent_client import AgentServiceClient
+from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.arq_eval_queue import ArqEvalQueue
 from portal_api.adapters.arq_queue import ArqIngestQueue
 from portal_api.adapters.arq_webhook_queue import ArqWebhookQueue
@@ -34,6 +37,7 @@ from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
 from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
+    ApiBridge,
     ApiKeyGateway,
     AssistantGateway,
     ChatKeyStore,
@@ -63,6 +67,7 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.agent_settings_service import AgentSettingsService
+from portal_api.services.api_connections_service import ApiConnectionsService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
@@ -398,6 +403,30 @@ def get_mcp_gateway(request: Request) -> McpGateway:
 
 def get_host_resolver() -> HostResolver:
     return SystemResolver()
+
+
+def get_api_bridge(request: Request) -> ApiBridge:
+    s = get_portal_settings()
+    if not s.api_bridge_secret:
+        raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_BRIDGE_SECRET)")
+    return HttpApiBridge(request.app.state.http, s.api_bridge_url, s.api_bridge_secret)
+
+
+def get_api_secret_box() -> SecretBox:
+    key = get_portal_settings().api_secrets_key
+    if not key:
+        raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_SECRETS_KEY)")
+    return SecretBox(key)
+
+
+def get_api_connections_service(request: Request, scope: TenantScope = Depends(get_scope),
+                                gateway: McpGateway = Depends(get_mcp_gateway),
+                                bridge: ApiBridge = Depends(get_api_bridge),
+                                resolver: HostResolver = Depends(get_host_resolver),
+                                box: SecretBox = Depends(get_api_secret_box)) -> ApiConnectionsService:
+    s = get_portal_settings()
+    service = McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set)
+    return ApiConnectionsService(scope, gateway, bridge, resolver, box, service.probe, s.mcp_dev_host_set)
 
 
 def get_mcp_service(request: Request, scope: TenantScope = Depends(get_scope),

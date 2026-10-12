@@ -1281,6 +1281,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Connect */
+        post: operations["api_connect_mcp_api_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Detail */
+        get: operations["api_detail_mcp_api_connections__connection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/connections/{connection_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Api Credentials */
+        put: operations["api_credentials_mcp_api_connections__connection_id__credentials_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/connections/{connection_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Try
+         * @description Okuma işlemini örnek girdiyle dene (gerçek sistem; yanıt loglanmaz).
+         */
+        post: operations["api_try_mcp_api_connections__connection_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Preview
+         * @description Kaydetmeden: spec ya da elle uçlardan çıkan işlemler, sınıfları ve uyarılar.
+         */
+        post: operations["api_preview_mcp_api_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/catalog": {
         parameters: {
             query?: never;
@@ -2216,6 +2307,66 @@ export interface components {
             /** Instructions */
             instructions: string;
         };
+        /** ApiConnectIn */
+        ApiConnectIn: {
+            /**
+             * Auth
+             * @default none
+             * @enum {string}
+             */
+            auth: "none" | "bearer" | "api_key_header" | "api_key_query" | "basic";
+            /** Auth Name */
+            auth_name?: string | null;
+            /** Base Url */
+            base_url: string;
+            /** Context */
+            context?: string | null;
+            /** Kinds */
+            kinds?: {
+                [key: string]: "read" | "write" | "destructive";
+            };
+            /** Name */
+            name: string;
+            /** Secret */
+            secret?: string | null;
+            /** Selected */
+            selected?: string[] | null;
+            source: components["schemas"]["ApiSourceIn"];
+        };
+        /** ApiCredentialsIn */
+        ApiCredentialsIn: {
+            /**
+             * Auth
+             * @enum {string}
+             */
+            auth: "none" | "bearer" | "api_key_header" | "api_key_query" | "basic";
+            /** Auth Name */
+            auth_name?: string | null;
+            /** Secret */
+            secret?: string | null;
+        };
+        /** ApiDetailOut */
+        ApiDetailOut: {
+            /**
+             * Auth
+             * @enum {string}
+             */
+            auth: "none" | "bearer" | "api_key_header" | "api_key_query" | "basic";
+            /** Auth Name */
+            auth_name: string | null;
+            connection: components["schemas"]["McpConnectionOut"];
+            /** Operations */
+            operations: components["schemas"]["ApiOperationOut"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "openapi" | "manual";
+            /** Spec Title */
+            spec_title: string | null;
+            /** Spec Version */
+            spec_version: string | null;
+        };
         /** ApiKeyCreateIn */
         ApiKeyCreateIn: {
             /** Max Budget */
@@ -2266,6 +2417,125 @@ export interface components {
             spend: number;
             /** Status */
             status: string;
+        };
+        /**
+         * ApiManualOperationIn
+         * @description Elle uç: model aracı açıklamadan seçer (≥ 40 karakter, docs/07).
+         */
+        ApiManualOperationIn: {
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Body Required
+             * @default false
+             */
+            body_required: boolean;
+            /** Description */
+            description: string;
+            /** Kind */
+            kind?: ("read" | "write" | "destructive") | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "get" | "head" | "post" | "put" | "patch" | "delete";
+            /** Name */
+            name?: string | null;
+            /** Params */
+            params?: components["schemas"]["ApiParamIn"][];
+            /** Path */
+            path: string;
+        };
+        /** ApiOperationOut */
+        ApiOperationOut: {
+            /** Description */
+            description: string;
+            /** Has Body */
+            has_body: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "read" | "write" | "destructive";
+            /** Method */
+            method: string;
+            /** Name */
+            name: string;
+            /** Params */
+            params: string[];
+            /** Path */
+            path: string;
+        };
+        /** ApiParamIn */
+        ApiParamIn: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * In
+             * @enum {string}
+             */
+            in: "path" | "query";
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Type
+             * @default string
+             * @enum {string}
+             */
+            type: "string" | "integer" | "number" | "boolean";
+        };
+        /** ApiPreviewOut */
+        ApiPreviewOut: {
+            /** Operations */
+            operations: components["schemas"]["ApiOperationOut"][];
+            /** Servers */
+            servers: string[];
+            /** Title */
+            title: string | null;
+            /** Version */
+            version: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** ApiSourceIn */
+        ApiSourceIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "openapi" | "manual";
+            /** Operations */
+            operations?: components["schemas"]["ApiManualOperationIn"][];
+            /** Spec Text */
+            spec_text?: string | null;
+            /** Spec Url */
+            spec_url?: string | null;
+        };
+        /** ApiTryIn */
+        ApiTryIn: {
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+        };
+        /** ApiTryOut */
+        ApiTryOut: {
+            /** Is Error */
+            is_error: boolean;
+            /** Text */
+            text: string;
         };
         /** AssistantChatIn */
         AssistantChatIn: {
@@ -3780,6 +4050,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @default mcp
+             * @enum {string}
+             */
+            kind: "mcp" | "api";
             /** Name */
             name: string;
             /** Review Note */
@@ -7615,6 +7891,173 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    api_connect_mcp_api_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiConnectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_detail_mcp_api_connections__connection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_credentials_mcp_api_connections__connection_id__credentials_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiCredentialsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_try_mcp_api_connections__connection_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_preview_mcp_api_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

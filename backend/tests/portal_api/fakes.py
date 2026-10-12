@@ -234,6 +234,7 @@ class _FakeUoW:
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
+        self.api_connections = _FakeApiConnections(world, tenant_id)
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -261,6 +262,8 @@ class _FakeUoW:
                 Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
                 Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
                 Limit.AGENT_EMPTY_RETRIES: 2, Limit.AGENT_FALLBACK_ENABLED: 1,
+                Limit.API_OPERATIONS_PER_CONNECTION: getattr(self._w, "api_ops_max", 200),
+                Limit.API_RESPONSE_MAX_BYTES: 262144, Limit.API_CALL_TIMEOUT_S: 20,
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
@@ -310,12 +313,13 @@ class _FakeMcp:
     async def get(self, connection_id):
         return self._mine().get(connection_id)
 
-    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None):
+    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None,
+                     kind="mcp"):
         from portal_api.domain.mcp import McpConnection
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
         c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
-                          (), _now(), None, (), context)
+                          (), _now(), None, (), context, kind)
         self._w.mcp[c.id] = (self._t, c)
         return c.id
 
@@ -323,6 +327,11 @@ class _FakeMcp:
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
+
+    async def set_server_id(self, connection_id, server_id):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, server_id=server_id))
 
     async def set_note(self, connection_id, note):
         from dataclasses import replace
@@ -1419,6 +1428,57 @@ class _FakeEvals:
         store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
         for t in tools:
             store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
+
+
+class _FakeApiConnections:
+    """ApiConnectionRepository: kiracıya süzülü; bağlantı silinince gider (FK CASCADE gibi)."""
+
+    def __init__(self, world, tenant_id):
+        self._w, self._t = world, tenant_id
+        self._w.__dict__.setdefault("api_connections", {})
+
+    def _mine(self, connection_id):
+        row = self._w.api_connections.get(connection_id)
+        return row if row and row["tenant"] == self._t and connection_id in self._w.mcp else None
+
+    async def create(self, connection_id, auth, auth_name, secret_enc, source, title, version, operations):
+        self._w.api_connections[connection_id] = {"tenant": self._t, "auth": auth, "auth_name": auth_name,
+                                                  "secret_enc": secret_enc, "source": source, "title": title,
+                                                  "version": version, "ops": list(operations)}
+
+    async def get(self, connection_id):
+        from portal_api.repositories.api_connections import ApiConnectionInfo
+        row = self._mine(connection_id)
+        return ApiConnectionInfo(connection_id, row["auth"], row["auth_name"], row["secret_enc"] is not None,
+                                 row["source"], row["title"], row["version"]) if row else None
+
+    async def operations(self, connection_id):
+        row = self._mine(connection_id)
+        return list(row["ops"]) if row else []
+
+    async def set_secret(self, connection_id, auth, auth_name, secret_enc):
+        self._w.api_connections[connection_id] |= {"auth": auth, "auth_name": auth_name, "secret_enc": secret_enc}
+
+
+class FakeApiBridge:
+    def __init__(self) -> None:
+        self.specs: dict[str, str] = {}
+        self.tries: list = []
+
+    def connection_url(self, tenant_id, connection_id):
+        return f"http://api-bridge:8500/t/{tenant_id}/c/{connection_id}/mcp"
+
+    def connection_token(self, tenant_id, connection_id):
+        return f"tok-{connection_id}"
+
+    async def fetch_spec(self, url):
+        if url not in self.specs:
+            raise AppError("api_spec_fetch_failed", 422, "x")
+        return self.specs[url]
+
+    async def try_operation(self, tenant_id, connection_id, name, arguments):
+        self.tries.append((tenant_id, connection_id, name, arguments))
+        return '{"kalan": 14}', False
 
 
 class _FakeToolRules:

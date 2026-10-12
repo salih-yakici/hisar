@@ -105,6 +105,10 @@ class McpService:
         assert created is not None
         return await self._probe(actor, created, auto_approvable(card))
 
+    async def probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:
+        """API bağlantısı da aynı denemeden geçer (ADR-051)."""
+        return await self._probe(actor, connection, auto)
+
     async def _probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:
         """Bağlanırken sunucu hemen denenir (yalnızca araç listesi; kurum verisi gitmez):
         - kimlik reddedildi → bağlantı oluşturulmaz, hata kullanıcıya döner (yanlış anahtar sessizce kalmasın)
@@ -193,6 +197,8 @@ class McpService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
+        if connection.kind == "api":
+            raise AppError("validation_error", 409, "REST API bağlantısının kimliği API bağlantısı ekranından değişir")
         card = self._catalog.get(connection.catalog_slug or "")
         kind = card.auth if card is not None else (auth or "bearer")
         if kind not in ("none", "bearer", "api_key", "basic"):

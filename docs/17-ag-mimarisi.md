@@ -63,7 +63,7 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 |---|---|---|---|---|---|---|
 | Ç1 | 172.16.225.10 | Kurum SMTP sunucusu | 587 (STARTTLS) ya da 465 (SSL)/TCP | Davet, onay, şifre sıfırlama, alarm e-postaları | Olay başına | Koddan |
 | Ç2 | 172.16.225.10 | Let's Encrypt (`acme-v02.api.letsencrypt.org`) | 443/TCP | Sertifika alma / yenileme | ~60 günde bir | Koddan |
-| Ç3 | 172.16.225.10 | Onaylı harici araç sunucuları (MCP) | 443/TCP | Kurumların bağladığı sistemler; yalnızca sunucu içindeki vekil (squid) üzerinden, onaylı adreslere | Kullanıldıkça | Koddan |
+| Ç3 | 172.16.225.10 | Onaylı harici araç sunucuları (MCP) ve REST API'ler | 443/TCP | Kurumların bağladığı sistemler; yalnızca sunucu içindeki vekil (squid) üzerinden, onaylı adreslere. REST API'ler api-bridge'den aynı vekille (ADR-051) | Kullanıldıkça | Koddan |
 | Ç4 | İki sunucu | GitHub, Docker imaj depoları (docker.io, ghcr.io, quay.io, registry.access.redhat.com), PyPI, npm | 443/TCP | Güncelleme ve kurulum | Bakım sırasında | Ölçüldü (deneme bağlantısı) |
 | Ç5 | 172.16.225.20 | `huggingface.co` ve CDN'i | 443/TCP | Model indirme | Yalnızca model kurulumunda | Koddan; modeller çalışırken çevrimdışı (`HF_HUB_OFFLINE`) |
 | Ç6 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |

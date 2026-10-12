@@ -104,7 +104,7 @@ Arayüzü sandbox'a bağlanabilecek şekilde tasarla; asistan tanımları deği�
 | Kaynak | Ne zaman | Durum |
 |---|---|---|
 | `builtin` | Faz 2 | Yerleşik altı araç |
-| `http` | Faz 3 | Formdan tanımlanan REST çağrısı |
+| `http` | **H11 — yapıldı (ADR-051)** | REST API: OpenAPI ya da formdan uç; `api-bridge` MCP sunucusu olarak sunar, ajan için `mcp` aracından farkı yok |
 | `mcp` | Faz 3 | Müşterinin MCP sunucusu, konnektör üzerinden |
 
 Araç tanımında `description` ZORUNLU ve asgari 40 karakter. `GET /api/v2/inv/qry`

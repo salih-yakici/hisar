@@ -288,6 +288,20 @@ class McpRepository(Protocol):
     async def delete(self, connection_id: UUID) -> None: ...
 
 
+class ApiBridge(Protocol):
+    """api-bridge (ADR-051): REST API'yi MCP sunucusu olarak sunan iç servis. LiteLLM'e kaydedilecek adres ve
+    bağlantı belirteci; çıkış vekilinden spec indirme ve okuma işlemini deneme."""
+
+    def connection_url(self, tenant_id: UUID, connection_id: UUID) -> str: ...
+
+    def connection_token(self, tenant_id: UUID, connection_id: UUID) -> str: ...
+
+    async def fetch_spec(self, url: str) -> str: ...
+
+    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict
+                            ) -> tuple[str, bool]: ...
+
+
 class McpGateway(Protocol):
     """LiteLLM MCP geçidi (ADR-021), master key ile. Sunucu etkisiz kurulur: izni takım nesnesi verir."""
 
@@ -678,6 +692,20 @@ class ToolRuleRepository(Protocol):
     async def reorder(self, ids: list[UUID]) -> None: ...
 
 
+class ApiConnectionRepository(Protocol):
+    """REST API bağlantıları (göç 0044, ADR-051)."""
+
+    async def create(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None,
+                     source: str, title: str | None, version: str | None, operations: list) -> None: ...
+
+    async def get(self, connection_id: UUID): ...
+
+    async def operations(self, connection_id: UUID) -> list: ...
+
+    async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,
+                         secret_enc: str | None) -> None: ...
+
+
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -707,6 +735,7 @@ class TenantUnitOfWork(Protocol):
     attachments: AttachmentRepository
     webhooks: WebhookRepository
     tool_rules: ToolRuleRepository
+    api_connections: ApiConnectionRepository
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

@@ -16,6 +16,7 @@ COPY agent_service ./agent_service
 COPY ingest_worker ./ingest_worker
 COPY rag_service ./rag_service
 COPY sandbox_service ./sandbox_service
+COPY api_bridge ./api_bridge
 
 FROM python:3.12.15-slim
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin hisar

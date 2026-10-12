@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from hisar_core.secretbox import SecretBox
 from portal_api import dependencies as deps
 from portal_api.main import create_app
 
@@ -121,6 +122,12 @@ def mcp_gw():
 
 
 @pytest.fixture
+def api_bridge():
+    from ..fakes import FakeApiBridge
+    return FakeApiBridge()
+
+
+@pytest.fixture
 def resolver():
     return FakeResolver()
 
@@ -144,7 +151,7 @@ def notifier():
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
                  guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
-                 webhook_queue):
+                 webhook_queue, api_bridge):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -172,6 +179,8 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_notifier: lambda: notifier,
         deps.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,
+        deps.get_api_bridge: lambda: api_bridge,
+        deps.get_api_secret_box: lambda: SecretBox("t" * 40),
     })
     async with (
         app.router.lifespan_context(app),

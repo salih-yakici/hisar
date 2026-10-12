@@ -714,6 +714,8 @@ tam zorlama LiteLLM'in yalnızca internal ağlarda olmasını ister (model sunuc
 Kurumun VPN arkasındaki iç adresleri şimdilik bağlanamaz (genel HTTPS gerekir); kiracıya özgü onaylı iç
 aralıklar sonra. OAuth'lu bulut MCP'leri ve "bizim barındırdığımız" tek tık MCP sunucuları ertelendi.
 Küçük yerel model (7B) araç seçiminde zayıf; 14B aracı doğru çağırıyor (ölçüldü).
+**Ek (H11, ADR-051).** MCP sunucusu olmayan sistemler REST API olarak bağlanır: iç köprü (`api-bridge`) OpenAPI ya
+da elle tanımlanan uçları MCP aracı olarak sunar; LiteLLM'e sıradan MCP sunucusu gibi kaydedilir, onay akışı aynı.
 
 ## ADR-022 — Sohbet akışı: gerçek token akışı, tamponsuz yönlendirme, gövde sınırı uygulamada
 
@@ -1876,4 +1878,48 @@ koymak (kural 4); harici izleme ürünü (ADR-016).
 `models.toml` `fallbacks`; yeni alarm; yeni ölçüm `make eval-harness`. İlk ölçüm (2026-10-12, yerel 14B, 40 × 3 × 2):
 boş cevap kontrollü koşuda tekrarlanmadı (iki kipte 0/120); koruma maliyetsiz (süre ve doğru araç oranı aynı).
 Koruma bir güvenlik ağıdır; davranışı birim testleri doğrular, saha sıklığını koşu izi ve alarm gösterir.
+
+## ADR-051 — REST API bağlantısı: OpenAPI ya da elle uç, iç köprü (api-bridge) üzerinden MCP
+
+**Sorun.** Kurum yalnızca **MCP sunucusu** bağlayabiliyordu (marketplace kartı ya da kendi sunucusu). Çoğu kurum
+sisteminin MCP sunucusu yok ama REST API'si (çoğunlukla OpenAPI / Swagger belgesiyle) var. docs/07 "http —
+formdan tanımlanan REST çağrısı" araç kaynağını planlamıştı, yapılmamıştı.
+
+**Karar.**
+1. **Köprü:** yeni iç servis `api-bridge` müşterinin REST API'sini bağlantı başına bir **MCP sunucusu** olarak sunar
+   (`/t/<kiracı>/c/<bağlantı>/mcp`, JSON-RPC: initialize, tools/list, tools/call). LiteLLM'e sıradan bir MCP
+   sunucusu gibi kaydedilir (`NO_PROXY: api-bridge`). Böylece araç kataloğu (ADR-048), anlamsal seçim, `arac_ara`,
+   kurum kuralları (ADR-049), onaylı yazma (ADR-040/044), bağımlılık uyarıları, değerlendirme kaydı (ADR-047),
+   operatör onayı (ADR-021) ve koşu izi (ADR-050) **değişmeden** çalışır. Bağlantı bir `mcp_connections` satırıdır
+   (`kind = api`; `url` = kurumun temel adresi).
+2. **Kaynak:** OpenAPI 3.x / Swagger 2.0 (adres — köprü indirir, çıkış vekiliyle —, dosya ya da metin) ya da
+   **elle uç** (yöntem, yol, yol / sorgu parametreleri, açıklama ≥ 40 karakter, isteğe bağlı JSON gövde). Saf
+   dönüşüm `hisar_core/api_tools.py`: belge içi `$ref` (zincir 6, yapı 30 derinlik, döngü kırılır), ad
+   `operationId` ya da `yöntem_yol`, girdi şeması parametreler + `body`; başlık parametresi ve JSON olmayan gövde
+   atlanır (uyarı). Önizlemede seçim; bağlantı başına `api_operations_per_connection` (200).
+3. **Sınıf yöntemden:** GET/HEAD okuma (`readOnlyHint`), POST/PUT/PATCH yazma, DELETE yıkıcı (`destructiveHint`,
+   açılamaz; köprü de çalıştırmaz). Yönetici yalnızca **daraltabilir** (okuma → yazma); genişletme 422.
+4. **Güvenlik:** temel adres `clean_url` + çözümleme denetimi; spec'teki sunucu adresi **kullanılmaz** (öneri olarak
+   döner). Köprünün bütün dış istekleri **mcp-egress** vekilinden (`trust_env=False`, vekil açık; iç / özel adres,
+   DNS hilesi, düz http reddi); yönlendirme izlenmez; yanıt `api_response_max_bytes`, süre `api_call_timeout_s`;
+   modele 8000 karakter. Yol parametreleri tek parça kodlanır (`../` kaçışı yok). Kimlik: yok / bearer / başlıkta ya
+   da sorguda API anahtarı / basic; sır **AES-GCM** ile şifreli (`API_SECRETS_KEY`, bağlam bağlantı kimliği; portal
+   şifreler, yalnızca köprü çözer), yanıtta ve denetim kaydında yok. LiteLLM → köprü belirteci bağlantıya özgü
+   (`HMAC(API_BRIDGE_SECRET, kiracı:bağlantı)`); portal → köprü servis belirteciyle. Özel bağlantı operatör onayı
+   bekler (ADR-021).
+5. **Portal:** MCP › Marketplace "REST API bağla": kaynak (OpenAPI adresi / dosyası / metni ya da elle uçlar) →
+   "İşlemleri göster" (ad, yöntem, yol, sınıf rozeti, sınıf seçimi, uyarılar; temel adres spec'ten önerilir) →
+   kimlik → Bağla. Bağlantılarım'da "REST API" rozeti, kimlik yenileme ve **Dene** (okuma işlemini örnek girdiyle
+   çalıştırır; yanıtın başı görünür, kaydedilmez).
+
+**Reddedilenler.** LiteLLM'in kendi OpenAPI → MCP özelliği (kullandığımız sürümde doğrulanmadı; spec'teki sunucu
+adresine gider, işlem sınıflandırması ve elle uç yok); her REST çağrısını agent-service'te ayrı araç türü olarak
+yürütmek (katalog, kurallar, onay, değerlendirme kaydı ikinci kez yazılırdı); spec'teki sunucu adresine güvenmek
+(SSRF ve beklenmeyen hedef); OAuth istemci kimliği (sonra); GraphQL / SOAP.
+
+**Sonuç.** Göç 0044 (`mcp_connections.kind`, `api_connections`, `api_operations`); yeni servis `api-bridge`; yeni
+sırlar `API_BRIDGE_SECRET`, `API_SECRETS_KEY`; yeni kısıtlar `api_operations_per_connection`,
+`api_response_max_bytes`, `api_call_timeout_s`; yeni hata kodları `api_spec_invalid`, `api_spec_fetch_failed`,
+`api_operation_limit_reached`, `api_call_invalid`, `api_bridge_unavailable`. Demo REST uçları (mcp-demo `/rest`)
+ve e2e: OpenAPI'den bağla → onay → dene → asistan aracı köprüden çağırır.
 

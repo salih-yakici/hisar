@@ -178,6 +178,14 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
   (7 gün); süpürücü nesne yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
 
+### REST API köprüsü: api-bridge (ADR-051)
+
+- **api-bridge** (8500, backend imajı): müşterinin REST API'sini bağlantı başına MCP sunucusu olarak sunar. Ağlar
+  `default` (Postgres, portal-api), `egress` (LiteLLM buradan gelir; `NO_PROXY: api-bridge`) ve `metrics`. Dış
+  istekler yalnızca **mcp-egress** vekilinden (`EGRESS_PROXY`). DB: `hisar_app` (RLS). Sırlar `API_BRIDGE_SECRET`
+  (LiteLLM bağlantı belirteci + portal servis belirteci) ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).
+- Geliştirmede demo REST uçları: `http://mcp-demo:8000/rest` (OpenAPI `/rest/openapi.json`, `X-API-Key: demo-anahtar`).
+
 ### Ölçek: runs-worker, webhook-worker, webhook-egress (ADR-048)
 
 - **runs-worker**: `/v1/runs` arka plan çalıştırmaları (Arq, `arq:runs`), agent-service imajı ve ağları (sandbox

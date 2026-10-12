@@ -73,6 +73,10 @@ class PortalSettings(CoreSettings):
 
     # MCP (ADR-021): yalnızca geliştirmede, vekilin izin verdiği demo sunucu adları (virgülle)
     mcp_dev_hosts: str = ""
+    # REST API bağlantısı (ADR-051): iç köprü; sır anahtarı müşterinin API sırrını şifreler (köprü çözer)
+    api_bridge_url: str = "http://api-bridge:8500"
+    api_bridge_secret: str | None = None
+    api_secrets_key: str | None = None
 
     @property
     def mcp_dev_host_set(self) -> frozenset[str]:

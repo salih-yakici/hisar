@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   catalogQueryOptions,
   connect,
+  apiDetailQueryOptions,
   assistantsQueryOptions,
+  connectApi,
+  previewApi,
+  saveApiCredentials,
+  tryApi,
   connectionsQueryOptions,
   createRule,
   deleteConnection,
@@ -33,6 +38,12 @@ function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
 }
 
 export const useConnect = () => useInvalidating(connect)
+// REST API bağlantısı (ADR-051)
+export const usePreviewApi = () => useMutation({ mutationFn: previewApi })
+export const useConnectApi = () => useInvalidating(connectApi)
+export const useApiDetail = (id: string, enabled = true) => useQuery({ ...apiDetailQueryOptions(id), enabled })
+export const useSaveApiCredentials = () => useMutation({ mutationFn: saveApiCredentials })
+export const useTryApi = () => useMutation({ mutationFn: tryApi })
 export const useSaveTools = () => useInvalidating(saveTools)
 export const useSaveContext = () => useInvalidating(saveContext)
 export function useSaveCredentials() {

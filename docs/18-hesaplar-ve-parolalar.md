@@ -203,6 +203,8 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
 | `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
+| `API_BRIDGE_SECRET` | portal-api, api-bridge | LiteLLM → köprü bağlantı belirtecinin anahtarı (HMAC) ve portal → köprü servis belirteci (ADR-051) |
+| `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
 | `SANDBOX_DEV_RUNC` | sandbox-service, sandbox-docker-api | sır değil; **yalnızca yerel** (gVisor yok). Sunucuda boş — `make check-env` denetler |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
@@ -227,6 +229,8 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
 | `SANDBOX_SERVICE_TOKEN` | **komut yok, elle:** `.env` → agent-service ve sandbox-service birlikte yeniden başlatılır |
+| `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
+| `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
 | `RUNS_KEY_SECRET` | **elle:** kuyruk boşken değiştir (`arq:runs` boş); agent-service, runs-worker, webhook-worker birlikte yeniden başlatılır. Kuyruktaki işler yeni anahtarla açılamaz → `failed` |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".

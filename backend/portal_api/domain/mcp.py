@@ -67,6 +67,7 @@ class McpConnection:
     reviewed_at: datetime | None
     write_tools: tuple[str, ...] = ()      # onaylı yazma (ADR-040)
     context: str | None = None             # asistanlara verilen bağlantı bilgisi (site, proje…)
+    kind: str = "mcp"                      # mcp | api (REST API, köprü üzerinden; ADR-051)
 
 
 @dataclass(frozen=True)

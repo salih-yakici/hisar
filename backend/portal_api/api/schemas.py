@@ -962,6 +962,97 @@ class McpConnectionOut(BaseModel):
     context: str | None = None                             # asistanlara verilen bağlantı bilgisi
     created_at: datetime
     reviewed_at: datetime | None
+    kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
+
+
+# --- REST API bağlantısı (ADR-051) ---
+ApiAuth = Literal["none", "bearer", "api_key_header", "api_key_query", "basic"]
+ApiKind = Literal["read", "write", "destructive"]
+
+
+class ApiParamIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    location: Literal["path", "query"] = Field(alias="in")
+    type: Literal["string", "integer", "number", "boolean"] = "string"
+    required: bool = False
+    description: str = Field(default="", max_length=300)
+
+    model_config = {"populate_by_name": True}
+
+
+class ApiManualOperationIn(BaseModel):
+    """Elle uç: model aracı açıklamadan seçer (≥ 40 karakter, docs/07)."""
+    method: Literal["get", "head", "post", "put", "patch", "delete"]
+    path: str = Field(min_length=1, max_length=300)
+    name: str | None = Field(default=None, max_length=64)
+    description: str = Field(min_length=1, max_length=1000)
+    params: list[ApiParamIn] = Field(default_factory=list, max_length=30)
+    body: dict | None = None
+    body_required: bool = False
+    kind: ApiKind | None = None
+
+
+class ApiSourceIn(BaseModel):
+    kind: Literal["openapi", "manual"]
+    spec_text: str | None = Field(default=None, max_length=2_000_000)
+    spec_url: str | None = Field(default=None, max_length=500)
+    operations: list[ApiManualOperationIn] = Field(default_factory=list, max_length=200)
+
+
+class ApiOperationOut(BaseModel):
+    name: str
+    method: str
+    path: str
+    description: str
+    kind: ApiKind
+    params: list[str]
+    has_body: bool
+
+
+class ApiPreviewOut(BaseModel):
+    title: str | None
+    version: str | None
+    servers: list[str]
+    warnings: list[str]
+    operations: list[ApiOperationOut]
+
+
+class ApiConnectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    base_url: str = Field(min_length=8, max_length=300)
+    auth: ApiAuth = "none"
+    auth_name: str | None = Field(default=None, max_length=64)
+    secret: str | None = Field(default=None, max_length=4000)
+    source: ApiSourceIn
+    selected: list[str] | None = Field(default=None, max_length=500)
+    kinds: dict[str, ApiKind] = Field(default_factory=dict)       # yalnızca daraltma
+    context: str | None = Field(default=None, max_length=1000)
+
+
+class ApiDetailOut(BaseModel):
+    connection: McpConnectionOut
+    auth: ApiAuth
+    auth_name: str | None
+    source: Literal["openapi", "manual"]
+    spec_title: str | None
+    spec_version: str | None
+    operations: list[ApiOperationOut]
+
+
+class ApiCredentialsIn(BaseModel):
+    auth: ApiAuth
+    auth_name: str | None = Field(default=None, max_length=64)
+    secret: str | None = Field(default=None, max_length=4000)
+
+
+class ApiTryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    arguments: dict = Field(default_factory=dict)
+
+
+class ApiTryOut(BaseModel):
+    text: str                   # yanıtın ilk kısmı (loglanmaz)
+    is_error: bool
 
 
 class McpToolOut(BaseModel):

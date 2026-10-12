@@ -752,6 +752,23 @@ ALTER TABLE assistant_runs ADD
 CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, started_at DESC);
 ```
 
+## REST API bağlantısı (göç 0044, ADR-051)
+
+```sql
+ALTER TABLE mcp_connections ADD kind text NOT NULL DEFAULT 'mcp' CHECK (kind IN ('mcp', 'api'));
+CREATE TABLE api_connections (                        -- RLS + FORCE, hisar_ro kapalı; bağlantıya 1-1
+  tenant_id, connection_id (FK mcp_connections ON DELETE CASCADE),
+  auth (none | bearer | api_key_header | api_key_query | basic), auth_name (başlık / sorgu adı),
+  secret_enc (AES-GCM, API_SECRETS_KEY; bağlam bağlantı kimliği), source (openapi | manual), spec_title, spec_version,
+  PRIMARY KEY (tenant_id, connection_id)
+);
+CREATE TABLE api_operations (                         -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, connection_id (FK api_connections ON DELETE CASCADE), name (araç adı), method, path, description,
+  params jsonb [{name, in: path|query, required, schema, description}], body jsonb NULL, body_required,
+  kind (read | write | destructive), position, PRIMARY KEY (tenant_id, connection_id, name)
+);
+```
+
 ## Kurum araç kuralları (göç 0042, ADR-049)
 
 ```sql
