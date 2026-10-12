@@ -426,6 +426,12 @@ Sahteler port'u uygular; iç fonksiyonlar mock'lanmaz. Yeni modül sözleşmesi,
 
 ## §10 Çalışma süreci
 
+> **Dönüşüm dönemi (TL kararı, 2026-10-12; `docs/20-donusum-plani.md` bitene kadar geçerli).** Denetmen katmanı
+> pasiftir; tasarım ve teslim kapıları, `docs/denetim/` kaydı ve reviewer turu uygulanmaz. **Tek onaycı TL'dir.**
+> Sıra: plan → TL'ye sunulur → TL onayı → kod → yalnızca yapılan kısmın testleri ve E2E'si → TL onayıyla commit.
+> Anayasanın diğer bütün kuralları (yama yasağı §1.1, sınırlar, katmanlar, değişmezler, §8 yığını) aynen geçerlidir.
+> Dönüşüm bitince kapsamlı test, review ve denetmen sapma denetimi yapılır; ardından bu not kalkar.
+
 **Kapısız kod yok.** Kod, test, yapılandırma, göç, altyapı ve bağımlılık değişikliği — boyutu ne olursa olsun, bir
 satırlık düzeltme dahil — **TL'nin onayladığı plan** ve o planın **denetmen kararı UYGUN** kaydı olmadan yazılmaz.
 Sıra değişmez:
