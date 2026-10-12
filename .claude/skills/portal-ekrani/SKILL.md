@@ -5,7 +5,8 @@ description: Portal'a yeni ekran, bileşen veya form eklerken kullan. Tasarım D
 
 # Portal ekranı yazma
 
-Dört aşama. Hiçbiri atlanmaz; özellikle üçüncüsü.
+Dört aşama. Hiçbiri atlanmaz; özellikle üçüncüsü. Başlamadan önce: plan → TL onayı → denetmen UYGUN
+(`docs/denetim/`, anayasa §10).
 
 ## 1. Bağlamı yükle
 

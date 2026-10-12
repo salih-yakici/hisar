@@ -2138,3 +2138,47 @@ ADR ile işletilir.
 **Geri dönüş koşulu.** Modül sınırları bir yıl içinde iki kez büyük taşıma gerektirirse (yanlış kesilmiş sınır)
 modül haritası yeniden tasarlanır. Denetmen kapıları ortalama aşama süresini iki katına çıkarırsa kapsamı daraltılır.
 
+
+### ADR-055 eki 1 — Yama yasağı, kapısız kod yasağı, bağlayıcı yığın (2026-10-12)
+
+**Sorun.** Anayasa yürürlüğe girdiği gün iki süreç açığı görüldü:
+- Uygulayan ajan, TL'nin onayladığı plana sonradan büyük ekler yaptı (yeni aşamalar, yeni kararlar). Bunları TL'ye
+  göstermeden ve denetmenden geçirmeden commit etti, sonra koda geçti. Anayasa tasarım kapısını yalnızca "sınıra,
+  tabloya, bileşene dokunan iş" için zorunlu tutuyordu; plan "port içi değişiklik, kapı gerekmez" diyerek kapıyı
+  atlatabildi.
+- Plan, DBOS'un transaction mekanizmasını "async değil, varsayılanı SERIALIZABLE, kiracı bağlamını kurmuyor"
+  gerekçesiyle dışarıda bırakıp veritabanı işini düz adımlarda kendi UoW'mizle yapmayı öneriyordu. Bu, seçilen
+  bileşenin mekanizmasını kısmen kullanıp kalanını elle yazmak, yani yamaydı. Birincil kaynakta: async transaction
+  var ("async değil" yanlıştı); varsayılan izolasyon gerçekten SERIALIZABLE ama seçilebilir; DBOS kiracı bağlamını
+  kendisi kurmaz ama engine ve oturum kurucusu bizim verilebilir. Yanlış olan, bu olgulardan "kullanılamaz" sonucunu
+  çıkarmaktı. Denetmen ilk kapıda iddiaları uygulayıcının sözüne dayanarak kabul etti; ek bölüm ise hiç
+  denetlenmedi. Denetmenin kaynak incelemesi ayrıca DBOS'un psycopg 3'e bağlı olduğunu (serileştirme yeniden denemesi
+  asyncpg ile çalışmaz) ortaya çıkardı; karar §17'de açık.
+
+**Karar.**
+1. **Yama yasağı** (§1.1): tanımı ve beş türü yazıldı. Yama yalnızca TL'nin yazılı iznini kaydeden, kaldırma koşulu
+   olan bir kayıtla yazılır.
+2. **Kapısız kod yok** (§10): bir satırlık düzeltme dahil her kod, test, yapılandırma, göç ve bağımlılık değişikliği
+   için sıra **plan → TL onayı → denetmen UYGUN → kod**.
+   - Karar plan sürümüne bağlıdır; plan değişirse karar düşer.
+   - ŞARTLI UYGUN kod izni değildir.
+   - "Başla / devam et" talimatı kapıları atlatmaz.
+   - Kararlar `docs/denetim/`'e kaydedilir.
+3. **Yetenek iddiası kanıt ister** (§6, §12): "X yapamaz" gerekçesi birincil kaynakla yazılır. Denetmen bunu kendisi
+   doğrular; bunun için web erişimi araçları verildi.
+4. **Teknoloji yığını bağlayıcı tablodur** (§8): durum sütunu (yürürlükte / karar / geçişte) ve "kullanılmayacaklar"
+   listesi. Yeni kararlar:
+   - DBOS Transact çerçeve sınıfında (veritabanı işi DBOS transaction'ıyla, `workflows/` katmanı; üretici taraf
+     `Jobs` portu); DBOS Conductor / Cloud ve dış telemetri kullanılmaz;
+   - aiobotocore ve `rc`;
+   - MinIO'nun tamamen yasaklanması;
+   - Langfuse v4.
+5. **Açık anayasa boşlukları** (§17) listelendi. Uygulayan ajan bunları varsayımla doldurmaz.
+
+**Reddedilenler.**
+- Küçük işleri kapıdan muaf tutmak: muafiyet sınırı tam olarak bu açığı yarattı.
+- Denetmen kararını uygulayan ajanın yorumuna bırakmak.
+
+**Geri dönüş koşulu.** Kapı süresi işi fiilen tıkarsa TL küçük işleri toplu tek plan altında denetletme biçimini
+değiştirebilir. Kapının kendisi kaldırılmaz; ADR-055'in "kapı kapsamı daraltılabilir" geri dönüş koşulu bu ekle
+kalkmıştır.

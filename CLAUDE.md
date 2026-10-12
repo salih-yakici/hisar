@@ -20,7 +20,11 @@ söyle.
 - **Temiz kod (§4.2)** ve **teknoloji yığını üç sınıf (§8):** çekirdek, port arkasında, çerçeve.
 - **Değişmezler:** kiracı süzgeci + RLS, `hisar_app` rolü, sır kodda değil, model rolü (ad değil), müşteri anahtarı
   aşağıya geçer, içerik loglanmaz, yazma araçları onaylı, göçsüz şema yok, kısıtlar yapılandırmadan.
-- **Denetmen kapıları:** sınıra dokunan işte tasarım kapısı, her aşama sonunda teslim kapısı (`.claude/agents/denetmen.md`).
+- **Yama yasak (§1.1).** Yalnızca TL yazılı izin verirse. Seçilen bileşen kendi mekanizmasıyla kullanılır.
+- **Kapısız kod yok (§10).** Sıra her işte, bir satır dahil: **plan → TL onayı → denetmen UYGUN → kod** →
+  teslim kapısı → TL onayıyla commit. ŞARTLI UYGUN kod izni değildir; plan değişirse karar düşer; "başla" kapı
+  atlatmaz. Kararlar `docs/denetim/`'de.
+- **Teknoloji yığını bağlayıcı (§8):** tabloda olmayan teknoloji kullanılmaz; "geçişte" olanın yeni kullanımı yasak.
 - **E2E yalnızca TL isterse** ya da çok büyük değişiklikte.
 
 ## Dizin düzeni

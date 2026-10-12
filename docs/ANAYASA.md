@@ -27,7 +27,38 @@ Dört hedef her kararı tartar:
    değiştirmek yeni adaptör yazmaktır, uygulama kodunu değiştirmek değildir.
 4. **Az kod, doğru mimari.** Yazılmayan kod hatasız ve bakımsızdır. Önce hazır çözüm (§6), sonra en küçük doğru
    değişiklik. Yamalı bohça kabul edilmez: bir özellik mevcut yapıya oturmuyorsa yapı düzeltilir, yanına yama
-   eklenmez.
+   eklenmez (§1.1).
+
+### §1.1 Yama yasağı
+
+**Yama yazmak yasaktır.** Yalnızca TL gerek gördüğünde, açıkça ve tek bir iş için izin verirse yazılır; izin ADR +
+`docs/denetim/` izin kaydıyla olur (tek yol).
+Uygulayan ajan yama önermez; kök nedeni çözen yapısal çözümü önerir. Yapısal çözüm mümkün değilse durur ve TL'ye
+sorar.
+
+Yama sayılanlar:
+1. **Hazır yeteneği atlamak.** Kullandığımız bir bileşenin (§8) yeteneği varken aynı işi kendi kodumuzla yapmak; bir
+   bileşeni seçip mekanizmasının bir kısmını kullanıp kalanını kendimiz yazmak; çerçeve özelliğini kapatıp
+   paralelini yazmak (§6.1 Ç2).
+2. **Eksiği telafi etmek.** Bir bileşenin eksiğini ya da yanlış kullanımının sonucunu kendi kodumuzla örtmek (ör. iki
+   ayrı sisteme yazmanın tutarsızlığını süpürücüyle kapatmak). Kök neden çözülür.
+3. **Yapının yanına eklemek.** Mevcut yapıya oturmayan özelliği özel durum dalıyla (`if tür == …`), bayrak
+   parametresiyle, kopyala-yapıştırla ya da "geçici" etiketli kodla eklemek.
+4. **Belirtiyi bastırmak.** Kök neden anlaşılmadan hatayı yutmak, testi gevşetmek / atlamak, zaman aşımını büyütmek ya
+   da yeniden denemeyle örtmek. (Bileşenin kendi yeniden deneme mekanizmasını belgelendiği gibi kullanmak — LiteLLM,
+   DBOS — yama değildir.)
+5. **Kuralı görünmez kılmak.** Mimari testin taban listesine (§15) satır eklemek ya da kuralı daraltıp ihlali gizlemek.
+   (§4'teki dinamik SQL listesi taban listesi değildir; kuralın kendisidir.)
+
+**Geçiş kodu yama değildir** yalnızca şu koşulla: §15'te aşaması, kaldırma koşulu yazılı olsun ve yeni kullanımı
+yasaklansın (ör. H17'ye kadar Arq, H15'e kadar `minio` istemcisi). §15'te yazılı olmayan "geçici" kod yamadır.
+
+Yama şüphesi taşıyan her çözüm planda **"Yama değildir, çünkü …"** gerekçesiyle yazılır; denetmen doğrular (§12).
+TL izniyle yazılan yama: izin kaydı (`docs/denetim/`), kaldırma koşulu ve tarihi, kodda yerinde
+`YAMA(TL izni: <kayıt>)` işareti; §15'e eklenir ve kaldırılana kadar izlenir.
+
+**Kapısız yazılmış kod** (§10 sırasına uyulmadan yazılmış) yamayla aynı muameleyi görür: commit edilmez, üzerine iş
+kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 
 ---
 
@@ -46,9 +77,15 @@ Dört hedef her kararı tartar:
 
 Yeni tablo, bir modüle atanmadan eklenmez (§13 bitti tanımı; tablo sahipliği testi yeni tabloyu da ister).
 
+**Altyapı tabloları** (TL kararı, 2026-10-12): çerçevenin kendi tabloları (DBOS `dbos` şeması; LangGraph checkpoint
+tabloları harness'ındır) modül iş verisi değildir. `dbos` şemasının sahibi **platform**dur; göçle kurulur, sahibi
+`hisar_owner`, `hisar_app` yalnızca DML yapar. Kiracı verisi taşımadıkları için RLS yerine kural: **iş akışı
+girdisi ve adım çıktısında içerik ve müşteri anahtarı yoktur, yalnızca kimlikler** (§7.2 istisnası, §7.6, §7.7);
+mandal testiyle denetlenir.
+
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
-kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` (harness), `rag-service` + `ingest-worker`
+kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
 (knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
 ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) bugün portal paketinde kendi SQL'iyle duruyor; bu geçiş
@@ -66,10 +103,11 @@ ihlalidir (§15), hedefte o modülün paketindeki router olarak portala bağlan�
   HTTP istemcisi kullanılır. Çağıran farkı bilmez.
 - **B4 — Durum değişikliği olayla.** Bir modülün değişikliği başka modülü ilgilendiriyorsa (ör. `document.ready`,
   `assistant.published`, `run.completed`, `connection.approved`) olay yayımlanır: **transactional outbox** (olay,
-  veriyle aynı işlemde Postgres'e yazılır) → dağıtıcı (Redis/Arq) → **idempotent tüketici** (olay kimliğiyle
-  tekilleştirme). Başka modülün tablosuna yazarak ya da süpürücüyle "haber verme" yasaktır.
-- **B5 — Altyapı port arkasında.** Vektör indeksi, nesne deposu, kuyruk, kilit/kira, model geçidi, sır kutusu,
-  e-posta yalnızca port üzerinden. Satıcı tipi (pgvector, Qdrant, MinIO/RustFS istemcisi, Redis istemcisi) port
+  veriyle aynı transaction'da Postgres'e yazılır; DBOS ile veriyle aynı transaction'da kuyruklanan iş akışı, §8) →
+  **idempotent tüketici** (olay kimliğiyle tekilleştirme). Başka modülün tablosuna yazarak ya da süpürücüyle "haber verme" yasaktır.
+- **B5 — Altyapı port arkasında.** Vektör indeksi, nesne deposu, iş kuyruklama (üretici tarafı; yürütme çerçevesi
+  DBOS, §8), kilit/kira, model geçidi, sır kutusu,
+  e-posta yalnızca port üzerinden. Satıcı tipi (pgvector, Qdrant, S3 istemcisi, DBOS, Redis istemcisi) port
   imzasına sızmaz.
 - **B6 — Paylaşılan çekirdek iş kavramı taşımaz.** `hisar_core` yalnızca altyapı yardımcılarıdır: yapılandırma,
   veritabanı oturumu ve kiracı bağlamı, hata biçimi, kimlik ilkelleri (Principal), log, metrik, kısıt okuyucu, sır
@@ -95,6 +133,7 @@ backend/
     repositories/               modülün kendi tabloları; modül başına Unit of Work
     api/                        HTTP uçları (ince) + şemalar
     events.py                   yayımladığı ve tükettiği olaylar
+    workflows/                  dayanıklı iş akışları ve DB transaction'ları (DBOS, §8); yalnızca gerekince
   apps/<süreç>/                 yalnızca bileşim: hangi modüllerin router'ı / işçisi bu süreçte
 ```
 
@@ -106,6 +145,7 @@ Katman yönü (modül içi):
 | `services/` | domain, ports, contract'lar, `hisar_core` | fastapi, httpx, sqlalchemy, adaptör |
 | `api/` | services, domain, şemalar | adaptör, repository |
 | `adapters/`, `repositories/` | ports, domain, dış kütüphaneler | api, services |
+| `workflows/` | services, domain, repositories, ports, DBOS | api; başka modülün iç paketi |
 | bağlama (`dependencies.py` / `apps/`) | hepsi | — |
 
 Kurallar:
@@ -185,8 +225,8 @@ somut sınıf yalnızca bağlamada.
 | **Kira (lease) + heartbeat** | Uzun iş tek işçide; kira düşerse başka işçi devralır; aynı işi iki işçi sürdüremez | çalıştırmalar, alma işleri |
 | **Middleware zinciri** | Kesişen kaygılar tek sorumlu ara katmanlarda, sıra açık | harness (§6.1), HTTP |
 
-**Kullanılmayanlar** (eklemek ADR ister): mikroservis, CQRS / event sourcing, genel mediator/komut veri yolu, genel
-workflow çatısı (Temporal yalnızca tetikleyicisi oluşunca: görevler saatleri aşarsa ve kira yetmezse), circuit breaker
+**Kullanılmayanlar** (eklemek ADR ister): mikroservis, CQRS / event sourcing, genel mediator/komut veri yolu, ikinci bir
+iş akışı çatısı (dayanıklı iş akışı DBOS ile, §8; Temporal vb. eklenmez), circuit breaker
 çatısı (zaman aşımı + LiteLLM yeniden denemesi yeterli).
 
 ---
@@ -195,9 +235,10 @@ workflow çatısı (Temporal yalnızca tetikleyicisi oluşunca: görevler saatle
 
 **Kod yazmadan önce, sırayla** (her modülde, özellikle yeni modül ve modül genişlemesinde):
 
-1. **Kullandığımız yığın bunu zaten çözüyor mu?** LangGraph / LangChain, LiteLLM, PostgreSQL (RLS, tam metin,
-   pgvector, bölümleme, `LISTEN/NOTIFY`), Redis / Arq, FastAPI / Pydantic, Keycloak, TanStack, shadcn/ui,
-   Langfuse … Belgesi okunur, yeteneği kullanılır.
+1. **Kullandığımız yığın bunu zaten çözüyor mu?** §8'deki her bileşen: LangGraph / LangChain, LiteLLM, PostgreSQL
+   (RLS, tam metin, pgvector, bölümleme, `LISTEN/NOTIFY`), DBOS Transact, Redis, FastAPI / Pydantic, Keycloak,
+   TanStack, shadcn/ui, Langfuse … Belgesi okunur, yeteneği kullanılır. **Seçilen bileşen kendi mekanizmasıyla
+   kullanılır;** bir kısmını kullanıp kalanını kendimiz yazmak yamadır (§1.1 madde 1).
 2. **Olgun, lisansı uygun bir kütüphane var mı?** Ölçüt: lisans ticari SaaS'a uygun (MIT, Apache 2.0, BSD,
    PostgreSQL), bakımı sürüyor, yaygın kullanılıyor, güvenlik geçmişi temiz, kiracı izolasyonu ve veri
    yerleşikliğiyle çelişmiyor. Yeni bağımlılık TL onayıyla eklenir.
@@ -205,7 +246,11 @@ workflow çatısı (Temporal yalnızca tetikleyicisi oluşunca: görevler saatle
    biçimde.
 
 Tasarım kapısında (§10, §12) plan bir **"hazır çözüm notu"** içerir: hangi seçeneklere bakıldı, neden seçildi /
-reddedildi. Not yoksa ya da yığında karşılığı olan bir şey yeniden yazılıyorsa denetmen bulgusudur. Tek kullanımlık
+reddedildi. Not yoksa ya da yığında karşılığı olan bir şey yeniden yazılıyorsa denetmen bulgusudur.
+
+**Yetenek iddiası kanıt ister.** "X bunu yapamaz / desteklemiyor / uymuyor" gerekçesi birincil kaynaktan (resmî
+belge, kaynak kodu, sürüm notu) bağlantı, sürüm ve alıntıyla yazılır. Kanıtsız ret geçersizdir. Denetmen bu
+iddiaları birincil kaynaktan kendisi doğrular; uygulayıcının özetine dayanmaz. Tek kullanımlık
 küçük bir yardımcı için yeni bağımlılık da eklenmez; ölçü, bakım yüküdür.
 
 ### §6.1 Harness: çerçeve kullanımı (bağlayıcı)
@@ -219,7 +264,8 @@ ve Agent Protocol biçimindedir (Ç6).
   alt çizge / ajan araç olarak. Tipli çıktı → `response_format`. Uzun süreli bellek → `Store`. Kalıcılık →
   checkpointer. Model → LangChain `BaseChatModel`; bizim `GatewayChatModel`'imiz yalnızca çerçevenin bilmediği iki
   şeyi ekler: müşterinin anahtarını LiteLLM'e geçirmek (§7.6) ve geçit hatalarını `AppError`'a eşlemek.
-- **Ç2 — Çerçeve özelliğini kapatıp paralelini yazmak yasaktır.** Bir özellik uymuyorsa ADR'de nedeni yazılır.
+- **Ç2 — Çerçeve özelliğini kapatıp paralelini yazmak yasaktır.** Bir özellik uymuyorsa yalnızca §1.1'deki TL izni
+  (ADR + izin kaydı) ile.
 - **Ç3 — Açık bağlam.** Çalıştırma bağlamı tipli ve değişmezdir (`context_schema` → `runtime.context`); nesne
   alanlarında istek durumu tutulmaz.
 - **Ç4 — Tek giriş yolu.** Portal, API, gömme, değerlendirme, önizleme, alt asistan ve ileride tetikleyici aynı motoru
@@ -240,6 +286,7 @@ ve Agent Protocol biçimindedir (Ç6).
 
 1. **Her sorgu kiracı süzgeçli.** `tenant_id` olmadan SELECT yazılmaz; RLS açık olsa da uygulama süzgeci ayrıca.
 2. **Uygulama `hisar_app` rolüyle bağlanır**, tablo sahibi değil; her kiracı tablosunda RLS + FORCE (ADR-010).
+   İstisna yalnızca §2'deki altyapı tablolarıdır.
 3. **Başka kiracının ya da görme yetkisi olmayan kaynak 404** döner (403 varlığı sızdırır); kendi kiracısında rolü
    yetersiz işlem 403.
 4. **Sır kodda durmaz.** Ortam değişkeni ya da dosya; `.env` commit edilmez.
@@ -274,43 +321,80 @@ ve Agent Protocol biçimindedir (Ç6).
 
 ## §8 Teknoloji yığını, değiştirilebilirlik ve ölçek
 
-Yığın üç ana sınıf ve bir kütüphane sınıfıdır. **Esneklik sınıfa göre sağlanır:** çekirdek nadiren değişir, port arkasındakiler adaptörle
-değişir, çerçeveler sürümle yükselir. Yığına yeni teknoloji eklemek ya da birini değiştirmek ADR ister (§10);
-ADR "değişim yolu"nu ve geri dönüş koşulunu yazar. Bu tablo karar kaydıdır, kafes değil: bir teknoloji ihtiyacı
-karşılamıyorsa değişim yolu bellidir.
+**Bu tablo bağlayıcıdır.** Ayrıntı düzeyi: **bileşen, çerçeve ve çalışan servis** (Compose servisi dahil). Projede
+bu düzeyde yalnızca burada yazanlar kullanılır; ekleme, çıkarma ya da değiştirme ADR + TL onayı + denetmen
+incelemesiyle yapılır (§10), ADR "değişim yolu"nu ve geri dönüş koşulunu yazar. Bileşen düzeyinin altındaki tekil
+kütüphaneler (ör. uvicorn, pydantic-settings, lucide-react) bu tabloya yazılmaz ama §7.14'e tabidir: kilit dosyası,
+TL onayı, lisans ve bakım kontrolü. Sürümler kilit dosyalarında ve özetli imaj etiketlerinde sabittir.
 
-| Sınıf | Alan | Bugünkü seçim | Değişim yolu |
-|---|---|---|---|
-| **Çekirdek** (değişimi pahalı; ADR + göç planı) | Backend dili ve web | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 async | — |
-| | Ana veritabanı | PostgreSQL + RLS | — (tek doğruluk kaynağı) |
-| | Ön yüz | React + TypeScript + Vite | — |
-| **Port arkasında** (adaptörle değişir) | Vektör indeksi | pgvector | `VectorIndex` → Qdrant / Milvus |
-| | Graf indeksi (GraphRAG) | henüz yok | `GraphIndex` → Neo4j vb. |
-| | Kuyruk, kira, hız sınırı | Redis + Arq | `Queue`, `Lease`. **Arq yalnızca bakım kipinde** (2026); dayanıklı iş akışı, outbox ve zamanlanmış iş için Postgres tabanlı DBOS Transact (MIT) değerlendirilir (ADR ile) |
-| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci `minio` Python paketi (sunucu projesi 2026'da arşivlendi; istemci S3 uyumlu) | `ObjectStore` → başka S3; istemci boto3 / aiobotocore'a geçebilir |
-| | Model geçidi | LiteLLM (imaj, özetle sabit; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | `ModelGateway`; yerel ve dış sağlayıcılar LiteLLM yapılandırmasında, `infra/models.toml`'dan üretilir |
-| | Dış (frontier) modeller | henüz yok | LiteLLM sağlayıcısı (OpenAI, Anthropic, Google …) + §7.13 politikası |
-| | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) | Presidio (MIT) çatısı + Türkçe tanıyıcılar; LiteLLM koruyucusu olarak |
-| | Model sunumu | vLLM (sunucu), Ollama (yerel) | `infra/models.toml` → LiteLLM |
-| | Ses (ASR / TTS) | henüz yok | model geçidi üzerinden `Speech` portu |
-| | Kimlik sağlayıcı | Keycloak | OIDC (standart) |
-| | Dağıtım / orkestrasyon | Docker Compose | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
-| | E-posta, sır kutusu | SMTP, AES-GCM | `Notifier`, `SecretBox` |
-| **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır ya da değiştirilir) | Hesap aracı | `simpleeval` (modelin ürettiği ifadeyi değerlendirir; güvenliğe duyarlı, değerlendirme §15 madde 12) | gerekirse kısıtlı kendi değerlendiricimiz |
-| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Ajan çalışma zamanı | LangGraph + LangChain v1; `deepagents` geçişte, harness taşınınca kaldırılır (§14) | §6.1 |
-| | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui, react-hook-form + zod | §4.1 |
-| | Gözlem | Langfuse, Prometheus, Loki, Alloy, Grafana (self-hosted); **yeni** izleme kodu OpenTelemetry ile | §7.11 |
-| | Kuruma açılan araçlar (katalog) | Qdrant, Neo4j, JupyterLab, Langflow … (yol haritası) | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
+**Durum** sözlüğü: *yürürlükte* — kullanılır; *karar* — seçildi, yeni kod bununla yazılır, geçiş aşaması belirtilir;
+*geçişte* — eski, yeni kullanımı yasak, kaldırılacağı aşama §15'te; *kapalı* — mimari hazır, kullanım TL kararı ve ön
+koşullarla açılır; *yok* — ihtiyaç doğunca ADR ile seçilir.
 
-- **Postgres** iş verisinin, outbox'ın ve checkpoint'lerin tek doğruluk kaynağıdır.
+Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasındakiler adaptörle değişir, kütüphaneler ve
+çerçeveler sürümle yükselir.
+
+| Sınıf | Alan | Seçim | Durum | Değişim yolu |
+|---|---|---|---|---|
+| **Çekirdek** (ADR + göç planı) | Backend dili ve web | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 async + asyncpg | yürürlükte | — |
+| | Şema göçü | Alembic | yürürlükte | — |
+| | Ana veritabanı | PostgreSQL 16 + RLS (+ pgvector eklentisi) | yürürlükte | — (tek doğruluk kaynağı) |
+| | Ön yüz | React + TypeScript + Vite, Tailwind | yürürlükte | — |
+| | Paket ve kilit | uv (`uv.lock`), npm (`package-lock.json`) | yürürlükte | — |
+| **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu; adaptörü DBOS (`DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | karar (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
+| | ↳ eski | Redis + Arq | geçişte, H17'de kalkar | — |
+| | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
+| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (AWS SDK'nın async sürümü); yönetim `rc` (rustfs/cli) | karar (H15) | `ObjectStore` → başka S3 |
+| | ↳ eski | `minio` Python istemcisi, `mc`, `minio-eski` servisi | geçişte, H15'te kalkar; MinIO hiçbir biçimde kullanılmaz | — |
+| | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
+| | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
+| | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
+| | Model sunumu | vLLM (sunucu), Ollama (yerel) | yürürlükte | `infra/models.toml` → LiteLLM |
+| | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı; ön koşullar §15.10 | §7.13 |
+| | Kişisel veri maskeleme | Presidio (MIT) + Türkçe tanıyıcılar, LiteLLM koruyucusu olarak; tek yol | karar (H18) | — |
+| | ↳ eski | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …), kurum koruyucularında `custom_code` | geçişte, H18'de Presidio'ya | — |
+| | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
+| | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
+| | Giriş vekili | Traefik | yürürlükte | — |
+| | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
+| | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
+| | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |
+| | Sandbox yalıtımı | Docker + gVisor (`runsc`) | yürürlükte | — |
+| | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
+| **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
+| | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
+| | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
+| | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
+| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsünün buna göre seçimi H17 kararıdır | karar (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
+| | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
+| | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
+| | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
+| | Gözlem | Langfuse (self-hosted; v4'e H16'da; bağımlılıkları ClickHouse ve ayrı Redis `redis-langfuse`), Prometheus (+ postgres-exporter, redis-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
+| **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
+| | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
+| **Kuruma açılan araçlar** (yol haritası) | Katalog | Qdrant, Neo4j, JupyterLab, Langflow … | yok | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
+
+**Kullanılmayacaklar** (geri almak ADR ister): MinIO (sunucu ve istemci); Langfuse Cloud, DBOS Conductor / DBOS Cloud,
+DBOS ve diğer bileşenlerin dışarı telemetrisi ve her türlü SaaS izleme ya da yönetim (§7.11); LiteLLM'in PyPI
+paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroservis çatıları (§5 "Kullanılmayanlar").
+
+- **Postgres** iş verisinin, kuyruk ve iş akışı durumunun (DBOS), outbox'ın ve checkpoint'lerin tek doğruluk
+  kaynağıdır.
 - **Vektör indeksi** `VectorIndex` portunun (yazma + arama + silme, kiracı/koleksiyon/ACL süzgeci zorunlu)
   arkasındadır. Bugün pgvector; Qdrant / Milvus yeni adaptör + arka plan yeniden indeksleme işidir. Parça metni
   Postgres'te kalır. Hibrit arama port düzeyinde "sıralı listeler" olarak soyutlanır.
-- **Redis** kuyruk, kira ve hız sınırı içindir; `Queue` ve `Lease` portları arkasındadır.
+- **DBOS** bir çerçevedir: iş akışları ve DBOS transaction'ları modülün `workflows/` katmanında durur (§4). Üretici
+  taraf (API, servis) DBOS'u bilmez; işi `Jobs` portuyla, veriyle aynı transaction'da kuyruklar. Veritabanı işi DBOS
+  transaction'ıyla yapılır (adım sonucu veriyle aynı transaction'da kaydedilir); düz DBOS adımı yalnızca veritabanı
+  dışı, idempotent çağrılar içindir. İş akışı girdisi ve adım çıktısı yalnızca kimlik taşır (§2 altyapı tabloları);
+  müşteri anahtarı DBOS'a girmez (ADR-048'deki şifreli yol ya da kimlikten çözülür).
+- **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz (H17'den
+  sonra).
 - **LiteLLM** modele ve anahtara tek kapıdır; sağlayıcı değişimi LiteLLM yapılandırmasıdır.
 - **Nesne deposu** (RustFS) `ObjectStore` portu arkasındadır.
-- **Ölçek:** süreçler yatay çoğaltılır (kira + idempotency bunu güvenli kılar); bilgi katmanında kiracı başına iş
-  kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
+- **Ölçek:** süreçler yatay çoğaltılır (DBOS kurtarması + idempotency bunu güvenli kılar); bilgi katmanında kiracı
+  başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
 
@@ -331,25 +415,61 @@ Sahteler port'u uygular; iç fonksiyonlar mock'lanmaz. Yeni modül sözleşmesi,
 
 ## §10 Çalışma süreci
 
+**Kapısız kod yok.** Kod, test, yapılandırma, göç, altyapı ve bağımlılık değişikliği — boyutu ne olursa olsun, bir
+satırlık düzeltme dahil — **TL'nin onayladığı plan** ve o planın **denetmen kararı UYGUN** kaydı olmadan yazılmaz.
+Sıra değişmez:
+
 ```
-1. Görev       → hangi modül(ler), kabul ölçütü
-2. Sözleşme    → API, şema, olay, tablo değişikliği önce yazılır (docs/03, docs/02, contract.py)
-3. Tasarım kapısı (denetmen)  → modül sınırına, yeni tabloya, yeni bileşene, çerçeveye dokunan işte zorunlu;
-                                 plan "hazır çözüm notu" içerir (§6)
-4. Uygulama    → küçük, geri alınabilir adımlar; her adımda testler yeşil
-5. Öz-kontrol  → bitti tanımı (§13)
-6. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
-7. Teslim kapısı (denetmen)   → aşama sonunda, commit'ten önce zorunlu
-8. TL onayı    → commit / push
+1. Görev        (TL)        → kapsam ve kabul ölçütü
+2. Plan         (uygulayan) → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), hazır çözüm notu (§6),
+                              yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test planı (§9). docs/ altında.
+   ── DUR: planı TL'ye sun, cevabı bekle ──
+3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
+4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
+   ── DUR: karar UYGUN değilse kod yok ──
+5. Uygulama     (uygulayan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil
+6. Öz-kontrol   (uygulayan) → bitti tanımı (§13)
+7. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
+8. Teslim kapısı (denetmen) → aşama sonunda, commit'ten önce
+9. TL onayı     (TL)        → commit / push
 ```
 
-- Denetmen kararı **UYGUN DEĞİL** ise iş birleştirilmez; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmenin
-  kararını kendi başına geçersiz sayamaz ve kararı TL'ye değiştirmeden aktarır.
-- **ADR gerekenler:** yeni altyapı bileşeni; vektör deposu, çalışma zamanı ya da geçit değişimi; yetki modeli
-  değişikliği; yazma yetkili araç; gömme modeli değişimi; kısıt gevşetme; §5 "kullanılmayanlar"a ekleme; bu
-  anayasanın değişmesi. Biçim: karar, gerekçe, reddedilenler, **geri dönüş koşulu**.
-- **Yapay zekâ asistanlarına özel:** belgeyi kaynak kabul et; çelişkide sessizce koda uyma, söyle. Yeni bağımlılığı
-  sormadan ekleme. Bulduğun boşluğu varsayımla doldurma. E2E'yi TL istemeden koşma.
+**Kurallar:**
+- **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
+  teslim kapısı her plan için yapılır.
+- **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı (ya da
+  TL'nin kendi commit'i). Bu satır olmadan denetmen tasarım kapısını açmaz.
+- **Karar plan sürümüne bağlıdır.** Plan sürümü = TL onaylı plan commit'inin SHA'sı; kayda yazılır. Teslim kapısında
+  `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan değişirse: TL'ye gösterilir → yeni onay
+  commit'i → denetmen yeniden denetler.
+- **ŞARTLI UYGUN kod izni değildir.** Şartlar plana işlenir, değişen plan TL'ye gösterilir, denetmen şartların
+  karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır.
+- **UYGUN DEĞİL** ise iş durur; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmen kararını kendi başına geçersiz
+  sayamaz, yorumlayamaz, değiştirmeden TL'ye aktarır.
+- **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve 2.
+  adıma dönülür. "Küçük olduğu için" kapı atlanmaz.
+- **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
+  başla" diye okur. Kapı atlatma yetkisi kimsede yoktur. Üretim kesintisinde TL "acil" der; denetmen kısa kapı yapar
+  (aynı gün, yalnızca bulgu listesi), yine atlanmaz.
+- **Kayıt:** her denetmen kararı `docs/denetim/<tarih>-<konu>.md` dosyasına yazılır: plan sürümü (commit SHA'sı),
+  karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı uygulayan ajan, denetmen çıktısını
+  **değiştirmeden** yazar. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
+  kapsamın kayıtla aynı olduğunu denetler.
+- **Kapsam:** kapı `backend/`, `frontend/`, `infra/` (`*.toml` dahil), `catalog/` (istem, skill, şablon), `evals/`
+  (setler dahil), ön yüz çeviri dosyaları ve bağımlılık değişikliğinin hepsi içindir. `.claude/agents/` ve
+  `.claude/skills/` değişikliği anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi). Plan belgesi ve
+  bu anayasa TL onayı olmadan commit edilmez; anayasa değişikliği ayrıca ADR ister.
+- **Kapıdan muaf olan yalnızca** belgedeki yazım hatası ve kırık bağlantı düzeltmesidir; başka istisna yoktur.
+- **Kanıt için deneme:** bir yetenek iddiasını (§6) doğrulamak için depo dışında, oturumun geçici dizininde,
+  commit edilmeyen ve depoya kopyalanmayan deneme yapılabilir. Deneme kodu üretim koduna taşınmaz; sonucu plana kanıt
+  olarak yazılır.
+- **ADR gerekenler:** yeni altyapı bileşeni ya da §8 tablosunda her değişiklik; vektör deposu, çalışma zamanı ya da
+  geçit değişimi; yetki modeli değişikliği; yazma yetkili araç; gömme modeli değişimi; kısıt gevşetme; §5
+  "kullanılmayanlar"a ekleme; TL yama izni (§1.1); bu anayasanın değişmesi. Biçim: karar, gerekçe, reddedilenler,
+  **geri dönüş koşulu**.
+- **Yapay zekâ asistanlarına özel:** bu belgeyi kaynak kabul et; çelişkide sessizce koda uyma, söyle. Dur
+  noktalarında dur ve bekle; onay varsayma. Yeni bağımlılığı sormadan ekleme. Bulduğun boşluğu varsayımla doldurma.
+  Yetenek iddiasını birincil kaynakla yaz (§6). Yama yazma (§1.1). E2E'yi TL istemeden koşma.
 
 ---
 
@@ -380,26 +500,41 @@ Sahteler port'u uygular; iç fonksiyonlar mock'lanmaz. Yeni modül sözleşmesi,
 
 ## §12 Denetmen
 
-Bağımsız mimar ve denetçi (`.claude/agents/denetmen.md`). Kod yazmaz; okur, ölçer, karar verir.
+Bağımsız mimar ve denetçi (`.claude/agents/denetmen.md`). Kod yazmaz; okur, ölçer, birincil kaynakları kontrol eder,
+karar verir. Her çağrıda temiz bağlamla başlar; uygulayıcının özetine ve kendi önceki kararlarına dayanmaz.
+**Girdisini kendisi okur:** planı çağrı metninden değil, TL onaylı plan commit'inden (SHA) okur; çağrı metni yalnızca
+nereye bakacağını söyler.
 
 **Ne zaman çağrılır (zorunlu):**
-- **Tasarım kapısı:** modül sınırına, yeni tabloya, yeni bileşene, çerçeve kullanımına ya da çok dosyalı yeniden
-  yapılandırmaya dokunan her işin planı, koddan önce.
+- **Tasarım kapısı:** her kod değişikliğinin, TL'nin onayladığı planı üzerinde, koddan önce (§10 adım 4).
+  ŞARTLI UYGUN sonrası şartların doğrulanması da tasarım kapısıdır.
 - **Teslim kapısı:** her aşamanın sonunda, commit'ten önce.
+- **Anayasa ve §8 değişikliği:** ADR ile birlikte inceleme.
 - **Düzenli denetim:** her üç aşamada bir ya da TL istediğinde, bütün kod tabanında sapma taraması.
 
-**Neye bakar:** §2 modül ve tablo sahipliği, §3 sınır kuralları, §4 katman ve boyut, §5 desenlerin doğru yerde ve
-doğru kullanımı (idempotency, outbox, saga, kira), §6 önce hazır çözüm ve §6.1 çerçeve kullanımı, §7 değişmezler, §8 değiştirilebilirlik, §16 büyüme yoluna uyum, §9 test
-seviyeleri, planlanan amaçtan sapma, gereksiz karmaşıklık ve teknik borç.
+**Neye bakar:** §1.1 yama yasağı, §2 modül ve tablo sahipliği, §3 sınır kuralları, §4 katman ve boyut, §5 desenlerin
+doğru yerde ve doğru kullanımı (idempotency, outbox, saga, kira), §6 önce hazır çözüm ve §6.1 çerçeve kullanımı, §7
+değişmezler, §8 yığın tablosuna uyum ve değiştirilebilirlik, §9 test seviyeleri, §16 büyüme yolu, planlanan amaçtan
+sapma, gereksiz karmaşıklık ve teknik borç.
+
+**Kanıt yükümlülüğü:** plandaki her yetenek iddiasını ("X yapamaz", "X'in varsayılanı Y", "X async değil") birincil
+kaynaktan kendisi doğrular; doğrulayamadığı iddiaya dayanan planı UYGUN saymaz. Hazır yeteneğin atlandığını ya da
+seçilen bileşenin mekanizmasının kısmen kullanıldığını yakalamak denetmenin birinci işidir.
 
 **Çıktı:** `UYGUN` / `ŞARTLI UYGUN` (düzeltme listesi) / `UYGUN DEĞİL` (gerekçe), her bulgu `dosya:satır`, kanıt ve
-önerilen düzeltmeyle. Bulgular önem sırasıyla.
+önerilen düzeltmeyle; bulgular önem sırasıyla. Hangi plan sürümünü (SHA) denetlediği yazılır. Karar `docs/denetim/`'e
+kaydedilir (§10).
+
+**Denetmenin kendi hatası:** önceki bir kararın yanlış olduğu (sonraki denetimde, TL'nin ya da başka rolün
+bulgusuyla) anlaşılırsa denetmen yeni kayıtta kararı düşürür ve gerekçesini yazar; o karara dayanan iş durur, TL
+karar verir. Eski kayıt değiştirilmez.
 
 ---
 
 ## §13 Bitti tanımı
 
-**Her değişiklik:** mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış;
+**Her değişiklik:** TL onaylı plan commit'i ve denetmen UYGUN kaydı var, uygulama commit'i kayda atıf veriyor ve
+kapsam planla aynı (§10); mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış;
 yeni kalıp §5'teki ihtiyaç noktasında; belge ve sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
@@ -432,6 +567,11 @@ yazıldı ya da neden yazılamadığı not edildi.
 - **ADR-047 / ADR-054**'teki elle iç içe onay (`ApprovalScope`) geçici çözümdür; §6.1 Ç1'e göre alt çizge ad alanlarına
   taşınır.
 - Süreç başına katman modeli (servis = birim) yerini modül sınırlarına bırakır (§2–§4).
+- **ADR-055 eki 1 (2026-10-12):** yama yasağı (§1.1), kapısız kod yasağı ve TL → denetmen → kod sırası (§10),
+  yetenek iddiasında kanıt (§6, §12), bağlayıcı teknoloji yığını tablosu (§8), altyapı tabloları (§2).
+- `docs/20-donusum-plani.md`'deki **"Tasarım kapısı: hayır" sütunu ve "denetmen ŞARTLI UYGUN" onayı geçersizdir;**
+  her aşama §10'a tabidir. Plan bir sonraki TL onaylı sürümünde buna göre düzeltilir.
+- ADR-055'in geri dönüş koşulundaki "kapı kapsamı daraltılabilir" ifadesi ek 1 ile kalkmıştır.
 - Diğer ADR'ler bu belgeyle çelişmedikçe geçerlidir.
 
 ---
@@ -484,8 +624,12 @@ yine kırılır.
        yetkisi ve denetimle sınırlanmalı.
 11. **Dockerfile taban imajları** yalnızca sürümle sabit (backend, frontend) → özete. `ubuntu/squid` özetle sabit ama
     etiket adı kayan bir kanal (`edge`) → kararlı etikete.
-12. **Güvenliğe duyarlı bağımlılıklar:** `simpleeval` (model ifadesi) ve `minio` istemcisinin bakım durumu → security
-    ve devops kısa değerlendirmesi.
+12. **Güvenliğe duyarlı bağımlılıklar:** `simpleeval` (model ifadesi) → security ve devops kısa değerlendirmesi. Ön
+    yüzde npm `cn` paketi (shadcn kalıbında yerel yardımcı olması gerekirken üçüncü taraf paket, çalıştırılabilir
+    dosya içeriyor) → security incelemesi.
+13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `minio` istemcisi,
+    `mc`, `minio-eski` (H15), `deepagents` (H20), kendi maskeleme tanıyıcılarımız ve `custom_code` koruyucuları (H18).
+14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
 
 Yeni kod hedef yapıya (§4) yazılır; mevcut kod plandaki aşamasında ya da dokunulduğunda taşınır. Her taşıma, davranışı
 koruyan testlerle ve denetmen teslim kapısıyla yapılır.
@@ -503,7 +647,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
    noktası. Yeni modül mevcutlara yalnızca sözleşme ve olayla bağlanır. Açılış ölçütü: yol haritası tarihi ya da
    kurum talebi + TL kararı.
 2. **Genişleme önce genişleme noktasından yapılır** (aşağıdaki tablo). Noktası olmayan bir genişleme gerekiyorsa
-   önce nokta tasarlanır (tasarım kapısı), sonra özellik eklenir. Yama yok (§1.4).
+   önce nokta tasarlanır (tasarım kapısı), sonra özellik eklenir. Yama yok (§1.1).
 3. **Kullanım ölçümünün biçimi ortaktır.** Token harcaması LiteLLM'den gelir. Token dışı tüketim (depolama, gömme,
    sandbox süresi, ses dakikası, araç barındırma) `usage.recorded` olayı biçiminde tasarlanır (kurum, modül, ölçü
    birimi, miktar, kaynak kimliği; içerik yok). Olay altyapısı §5'e göre ilk gerçek tüketiciyle, faturalama açılınca
@@ -520,9 +664,29 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Voice | voice (yeni) | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | yok | 2027 1Ç |
 | Araç kataloğu (kuruma açılan araçlar) | catalog (yeni) | `Provisioner` portu (Compose → Kubernetes), kurulum sagası, SSO, ölçüm | yok | 2027 1Y |
 | FineTune Lab | finetune (yeni) | Veri knowledge sözleşmesinden, iş GPU zamanlayıcı portundan, model inference kataloğuna | yok | 2028 |
+| Çok dilli / ayrı dağıtım birimli olay yayını | platform | `Jobs` portuna RabbitMQ adaptörü + outbox aktarıcısı (§8) | yok | farklı dilde tüketici ya da ölçülen sınır (iş/s, bekleme p95, DB yükü; değerler H17 ADR'sinde) |
 | Faturalama | platform | `usage.recorded` olayı + fiyat (inference) | LiteLLM bütçesi | 2027 1Y |
 | Çok bölge, kurum içi kurulum | dağıtım (modül değil) | Bölge başına tam yığın, kiracı bir bölgeye sabit (`tenant_directory`), §7.15 | tek bölge | 2029 |
 
 Gelecekteki modüller (voice, catalog, finetune) açıldıklarında §2 tablosuna tablolarıyla eklenir; o güne kadar
 koda iskelet olarak bile girmez.
+
+---
+
+## §17 Açık anayasa boşlukları
+
+Anayasanın henüz hüküm vermediği konular. Uygulayan ajan bunları varsayımla doldurmaz; ilgili aşamanın planında TL'ye
+sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
+
+| # | Boşluk | Etkilediği aşama |
+|---|---|---|
+| 1 | Modüller arası yabancı anahtar (`ON DELETE CASCADE`): yasak mı (olay + idempotent tüketici), istisna mı | HS |
+| 2 | GPU sunucusunda portların özel ağ arayüzüne bağlanması (§13 yalnızca `127.0.0.1` diyor) | altyapı |
+| 3 | rag-service'in sistem anahtarıyla harcaması (§7.6 yalnızca indeksleme istisnasını yazıyor) | M2 |
+| 4 | Ön yüzde dosya boyutu cırcır testi (§4 sınırı yalnızca arka uçta testli) | H15 eki / F1 |
+| 5 | Kod sabiti ile kısıt ayrımının ölçütü (§7.10) | modül aşamaları |
+| 6 | §10 kapı kaydının otomatik denetimi: commit'in `docs/denetim/` kaydına ve TL onay satırına atfı, plan SHA'sının değişmediği CI'da | süreç |
+| 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
+| 8 | TL ulaşılamazken iş: bekleme süresi, yetki devri var mı | süreç |
+| 9 | Uygulama veritabanı sürücüsü: DBOS psycopg 3 ister; uygulama asyncpg'de kalır mı, psycopg 3'e mi geçer | H17 |
 

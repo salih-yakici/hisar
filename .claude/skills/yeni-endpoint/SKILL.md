@@ -10,6 +10,7 @@ kalıbı gösterir.
 
 ## Sıra
 
+0. Kod yazmadan önce: plan → TL onayı → denetmen UYGUN, kayıt `docs/denetim/` (§10). Kayıt yoksa başlama.
 1. Ucun **hangi modüle** ait olduğunu belirle (§2). Başka modülün verisi gerekiyorsa onun `contract`'ı (B1–B3).
 2. Sözleşmeyi `docs/03-api-sozlesmesi.md`'ye yaz (önce sözleşme, sonra kod).
 3. Pydantic istek/yanıt şemaları (`api/schemas.py`).

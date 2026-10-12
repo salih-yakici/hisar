@@ -7,7 +7,7 @@ Rol dosyaları anayasayı tekrar etmez, geçersiz kılamaz; yalnızca role özg�
 
 | Rol | Sahip olduğu | Ne zaman çağrılır |
 |---|---|---|
-| `denetmen` | — (bağımsız, kod yazmaz) | Tasarım kapısı (sınıra / tabloya / bileşene / çerçeveye dokunan işin planı), teslim kapısı (aşama sonu, commit öncesi), düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
+| `denetmen` | — (bağımsız, kod yazmaz) | Tasarım kapısı (her kod değişikliğinin TL onaylı planı; UYGUN olmadan kod yok), teslim kapısı (aşama sonu, commit öncesi), anayasa / yığın değişikliği, düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
 | `backend` | platform, inference (portal tarafı), studio, conversations; göçler; `hisar_core` | Kiracı, kullanıcı, anahtar, asistan tanımı/sürüm/yayın, değerlendirme, sohbet uçları |
 | `ai-engineer` | harness, connections, sandbox kodu; `catalog/` şablonları | Ajan çalışma zamanı, araç sağlayıcıları, ara katmanlar, onay, alt asistan, bağlantılar, sandbox |
 | `rag-engineer` | knowledge (`hisar_core/documents` dahil, taşınana kadar) | Alma hattı, parçalama, gömme, vektör indeksi, arama, kaynak senkronu |
@@ -18,6 +18,9 @@ Rol dosyaları anayasayı tekrar etmez, geçersiz kılamaz; yalnızca role özg�
 | `reviewer` | çapraz | Kod düzeyi inceleme (doğruluk, güvenlik, test) |
 
 Kodu yazan ajan kendi işini denetlemez (denetmen, reviewer, ai-quality ayrı bağlamla çağrılır).
+
+**Her rol için sıra (anayasa §10):** plan → TL onayı → denetmen UYGUN (`docs/denetim/` kaydı) → kod → teslim kapısı →
+TL onayıyla commit. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
 
 ## skills/
 
