@@ -2170,6 +2170,10 @@ modül haritası yeniden tasarlanır. Denetmen kapıları ortalama aşama süres
    listesi. Yeni kararlar:
    - DBOS Transact çerçeve sınıfında (veritabanı işi DBOS transaction'ıyla, `workflows/` katmanı; üretici taraf
      `Jobs` portu); DBOS Conductor / Cloud ve dış telemetri kullanılmaz;
+   - `Jobs` portu (üretici taraf; önceki adı `Queue`);
+   - Presidio "karar (H18)", kendi Türkçe tanıyıcılarımız ve `custom_code` koruyucuları "geçişte";
+   - mevcut durumu kayda geçen satırlar: Traefik, nginx Docker API süzgeci, squid, gVisor, Mailpit, `mcp-demo`,
+     Compose, GitHub Actions, GPU exporter'ları;
    - aiobotocore ve `rc`;
    - MinIO'nun tamamen yasaklanması;
    - Langfuse v4.

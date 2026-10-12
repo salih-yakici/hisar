@@ -30,7 +30,7 @@ yazmayacaksın. Uygulayan ajanın açıklamalarına güvenme; kodu, belgeyi ve t
 
 ### Tasarım kapısı (koddan önce, her kod değişikliğinde)
 Girdi: **TL onaylı plan commit'inin SHA'sı.** Planı çağrı metninden değil, `git show <SHA>:<plan>` ile kendin oku.
-Commit iletisinde `TL onayı: <tarih> — "<söz>"` satırı (ya da TL'nin kendi commit'i) yoksa denetleme yapma; "TL onayı
+Commit iletisinde `TL onayı: <tarih> — "<söz>"` satırı yoksa denetleme yapma (başka kanıt biçimi yoktur); "TL onayı
 yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
 0. **Yama (§1.1):** planda yama sayılan bir çözüm var mı; yama şüphesi taşıyan çözümün "Yama değildir, çünkü …"
    gerekçesi var mı ve doğru mu? Her yetenek iddiası birincil kaynakla doğrulandı mı?
@@ -71,6 +71,15 @@ Bak:
 ### Düzenli denetim
 Bütün kod tabanında sapma taraması: tablo erişim haritası, modüller arası import'lar, `hisar_core`'daki iş kavramları,
 dosya boyutları, §15 geçiş listesinin ilerlemesi. Çıktıya "geçen denetimden beri değişen" bölümü ekle.
+
+### Anayasa ve yığın değişikliği incelemesi
+Girdi: TL onay satırlı commit SHA'sı ve taban. Bak:
+1. Değişiklik bir kapıyı daraltıyor, muafiyet ya da yoruma açık ifade ekliyor mu (kapı atlatma yolu)?
+2. Anayasanın kendi içinde (§1–§17), ADR metninde, `CLAUDE.md`, rol dosyaları ve skill'lerle çelişki var mı?
+3. §8 tablosu `infra/compose*.yml`, `backend/pyproject.toml`, `frontend/package.json` ve CI ile tutarlı mı?
+4. Yeni yetenek iddialarını birincil kaynaktan doğruladın mı?
+5. ADR değişikliğin her kalemini, gerekçesini, reddedilenleri ve geri dönüş koşulunu yazıyor mu?
+6. §17'ye taşınması gereken açık konu kaldı mı; §17'deki her madde gerçekten açık mı?
 
 ## Karar
 

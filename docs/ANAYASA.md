@@ -43,7 +43,8 @@ Yama sayılanlar:
 2. **Eksiği telafi etmek.** Bir bileşenin eksiğini ya da yanlış kullanımının sonucunu kendi kodumuzla örtmek (ör. iki
    ayrı sisteme yazmanın tutarsızlığını süpürücüyle kapatmak). Kök neden çözülür.
 3. **Yapının yanına eklemek.** Mevcut yapıya oturmayan özelliği özel durum dalıyla (`if tür == …`), bayrak
-   parametresiyle, kopyala-yapıştırla ya da "geçici" etiketli kodla eklemek.
+   parametresiyle, kopyala-yapıştırla ya da "geçici" etiketli kodla eklemek. (Kopya ölçüsü §4.2.7: aynı mantık ikinci
+   kez yazılıyorsa gerekçesi planda; üçüncüde ortak yere taşınır.)
 4. **Belirtiyi bastırmak.** Kök neden anlaşılmadan hatayı yutmak, testi gevşetmek / atlamak, zaman aşımını büyütmek ya
    da yeniden denemeyle örtmek. (Bileşenin kendi yeniden deneme mekanizmasını belgelendiği gibi kullanmak — LiteLLM,
    DBOS — yama değildir.)
@@ -77,11 +78,13 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 
 Yeni tablo, bir modüle atanmadan eklenmez (§13 bitti tanımı; tablo sahipliği testi yeni tabloyu da ister).
 
-**Altyapı tabloları** (TL kararı, 2026-10-12): çerçevenin kendi tabloları (DBOS `dbos` şeması; LangGraph checkpoint
-tabloları harness'ındır) modül iş verisi değildir. `dbos` şemasının sahibi **platform**dur; göçle kurulur, sahibi
-`hisar_owner`, `hisar_app` yalnızca DML yapar. Kiracı verisi taşımadıkları için RLS yerine kural: **iş akışı
-girdisi ve adım çıktısında içerik ve müşteri anahtarı yoktur, yalnızca kimlikler** (§7.2 istisnası, §7.6, §7.7);
-mandal testiyle denetlenir.
+**Altyapı tabloları** (TL kararı, 2026-10-12): istisna **yalnızca DBOS'un `dbos` şemasıdır**. Sahibi **platform**dur.
+DBOS'un kendi göç aracıyla kurulur (`dbos migrate`, sahip `hisar_owner`, `--app-role hisar_app`); uygulamada
+`run_migrations=False`; `hisar_app` yalnızca DML yapar (§7.9 istisnası). Kiracı verisi taşımadığı için RLS yerine
+kural: DBOS'un sakladığı hiçbir şeyde — iş akışı girdisi, adım çıktısı, hata metni, olay (`set_event`), ileti ve
+akış — **içerik ve müşteri anahtarı yoktur, yalnızca kimlikler** (§7.2 istisnası, §7.6, §7.7); denetimi §15'te.
+LangGraph checkpoint tabloları bu istisnaya girmez: harness'ın kiracı tablolarıdır, içerik taşır, RLS + FORCE'a
+tabidir.
 
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
@@ -222,7 +225,7 @@ somut sınıf yalnızca bağlamada.
 | **Idempotency** | Dış sistemde kaynak yaratan ya da tekrarı zararlı olan (çift kayıt, çift harcama, çift bildirim) API işlemleri `Idempotency-Key` alır; kuyruk işleri deterministik kimlikle; yazma araçları onay kimliğiyle tekil; olay tüketicileri olay kimliğiyle | platform altyapısı, her modül |
 | **Transactional outbox + inbox** | Modüller arası olaylar (B4); tüketici tekilleştirir, sırası bozulabilir varsayılır | modüller arası |
 | **Saga / süreç yöneticisi** | Birden çok sisteme dokunan iş: durum alanı + idempotent adımlar + zaman aşımı + kayıt; telafi adımı yalnızca geri alınması gereken yan etkide | kiracı açma (DB + Keycloak + LiteLLM), kaynak senkronu, ajan çalıştırması |
-| **Kira (lease) + heartbeat** | Uzun iş tek işçide; kira düşerse başka işçi devralır; aynı işi iki işçi sürdüremez | çalıştırmalar, alma işleri |
+| **Kira (lease) + heartbeat** | Uzun iş tek işçide; kira düşerse başka işçi devralır; aynı işi iki işçi sürdüremez | yalnızca DBOS'un karşılamadığı yerde (canlı sohbet eşzamanlılık kapısı); kuyruktaki işlerde DBOS (iş bölümü §17) |
 | **Middleware zinciri** | Kesişen kaygılar tek sorumlu ara katmanlarda, sıra açık | harness (§6.1), HTTP |
 
 **Kullanılmayanlar** (eklemek ADR ister): mikroservis, CQRS / event sourcing, genel mediator/komut veri yolu, ikinci bir
@@ -271,7 +274,8 @@ ve Agent Protocol biçimindedir (Ç6).
 - **Ç4 — Tek giriş yolu.** Portal, API, gömme, değerlendirme, önizleme, alt asistan ve ileride tetikleyici aynı motoru
   kullanır. Farklar `RunContext` ve ara katman yapılandırmasındadır, ayrı kod yollarında değil.
 - **Ç5 — Kendi kodumuz yalnızca çerçevenin bilmediği alanda:** kiracı izolasyonu, müşteri anahtarının geçirilmesi,
-  politika ve kurum kuralı içeriği, veri yerleşikliği, Türkçe ürün davranışı, kira ve kuyruk.
+  politika ve kurum kuralı içeriği, veri yerleşikliği, Türkçe ürün davranışı, DBOS'un karşılamadığı canlı istek
+  kapıları (ör. sohbet eşzamanlılığı). Kuyruk ve iş kurtarma DBOS'undur (§8).
 - **Ç6 — Dış API biçimi:** OpenAI uyumlu sohbet (LiteLLM üzerinden) korunur; çalıştırma API'si Agent Protocol
   biçimini (asistan / thread / çalıştırma) izler ki ileride lisanslı ya da açık kaynak sunucuya geçiş ön yüzü bozmasın.
 - **Ç7 — Girdi ve çıktı tipli olay akışıdır.** Harness metin değil olay alır ve verir: kullanıcı iletisi, ses / dosya
@@ -295,7 +299,8 @@ ve Agent Protocol biçimindedir (Ç6).
 6. **Müşterinin anahtarı aşağıya geçer**; servis kendi anahtarıyla harcama yapmaz (ADR-009).
 7. **İçerik loglanmaz.** Prompt, araç çıktısı, doküman metni varsayılan olarak log ve metriğe girmez.
 8. **Yazma yetkili araçlar varsayılan kapalı** ve onay gerektirir (ADR-040).
-9. **Şema değişikliği yalnızca Alembic göçüyle**, geriye uyumlu (ekle → dağıt → kaldır).
+9. **Şema değişikliği yalnızca Alembic göçüyle**, geriye uyumlu (ekle → dağıt → kaldır). Tek istisna: DBOS'un
+   `dbos` şeması kendi göç aracıyla (§2 altyapı tabloları).
 10. **Kısıtlar yapılandırmadan** (`infra/limits.toml`), kod sabitinden değil; yeni kısıt anahtarında bütün uygulama
     servisleri yeniden kurulur.
 11. **SaaS izleme yok.** Langfuse, Prometheus, Loki, Grafana self-hosted (ADR-005, ADR-016).
@@ -358,6 +363,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Giriş vekili | Traefik | yürürlükte | — |
 | | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
 | | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
+| | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
 | | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |
 | | Sandbox yalıtımı | Docker + gVisor (`runsc`) | yürürlükte | — |
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
@@ -370,7 +376,8 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
 | | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
-| | Gözlem | Langfuse (self-hosted; v4'e H16'da; bağımlılıkları ClickHouse ve ayrı Redis `redis-langfuse`), Prometheus (+ postgres-exporter, redis-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
+| | Gözlem | Langfuse (self-hosted; v4'e H16'da; bağımlılıkları ClickHouse ve ayrı Redis `redis-langfuse`), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
+| **CI** | Sürekli tümleştirme | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
 | **Kuruma açılan araçlar** (yol haritası) | Katalog | Qdrant, Neo4j, JupyterLab, Langflow … | yok | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
@@ -393,7 +400,9 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
   sonra).
 - **LiteLLM** modele ve anahtara tek kapıdır; sağlayıcı değişimi LiteLLM yapılandırmasıdır.
 - **Nesne deposu** (RustFS) `ObjectStore` portu arkasındadır.
-- **Ölçek:** süreçler yatay çoğaltılır (DBOS kurtarması + idempotency bunu güvenli kılar); bilgi katmanında kiracı
+- **Ölçek:** süreçler yatay çoğaltılır. DBOS, Conductor olmadan yalnızca aynı executor kimliğiyle yeniden başlayan
+  işçinin bekleyen iş akışlarını kurtarır; bu yüzden çoğaltma her kopyaya sabit executor kimliği verilmesi koşuluyla
+  güvenlidir. Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
   başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
@@ -437,8 +446,8 @@ Sıra değişmez:
 **Kurallar:**
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
-- **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı (ya da
-  TL'nin kendi commit'i). Bu satır olmadan denetmen tasarım kapısını açmaz.
+- **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı; her plan
+  commit'inde zorunludur, başka kanıt biçimi yoktur. Bu satır olmadan denetmen tasarım kapısını açmaz.
 - **Karar plan sürümüne bağlıdır.** Plan sürümü = TL onaylı plan commit'inin SHA'sı; kayda yazılır. Teslim kapısında
   `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan değişirse: TL'ye gösterilir → yeni onay
   commit'i → denetmen yeniden denetler.
@@ -449,15 +458,17 @@ Sıra değişmez:
 - **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve 2.
   adıma dönülür. "Küçük olduğu için" kapı atlanmaz.
 - **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
-  başla" diye okur. Kapı atlatma yetkisi kimsede yoktur. Üretim kesintisinde TL "acil" der; denetmen kısa kapı yapar
-  (aynı gün, yalnızca bulgu listesi), yine atlanmaz.
-- **Kayıt:** her denetmen kararı `docs/denetim/<tarih>-<konu>.md` dosyasına yazılır: plan sürümü (commit SHA'sı),
+  başla" diye okur. Kapı atlatma yetkisi kimsede yoktur. Acil durum için kısa yol henüz
+  tanımlı değildir (§17); tanımlanana kadar acil durumda da tam sıra geçerlidir.
+- **Kayıt:** her denetmen kararı `docs/denetim/` altına bir dosya olarak yazılır (adlandırma `docs/denetim/README.md`): plan sürümü (commit SHA'sı),
   karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı uygulayan ajan, denetmen çıktısını
   **değiştirmeden** yazar. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
   kapsamın kayıtla aynı olduğunu denetler.
 - **Kapsam:** kapı `backend/`, `frontend/`, `infra/` (`*.toml` dahil), `catalog/` (istem, skill, şablon), `evals/`
-  (setler dahil), ön yüz çeviri dosyaları ve bağımlılık değişikliğinin hepsi içindir. `.claude/agents/` ve
-  `.claude/skills/` değişikliği anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi). Plan belgesi ve
+  (setler dahil), `.github/` (CI), ön yüz çeviri dosyaları, bağımlılık değişikliği ve `docs/` altındaki alan
+  belgelerinin (docs/02, 03, 06 …) içerik değişikliğinin hepsi içindir; alan belgesi değişikliği ilgili kod planının
+  parçası olarak ya da kendi planıyla yapılır. `.claude/` altındaki her şey (`agents/`, `skills/`, `README.md`) ve
+  kök `CLAUDE.md` anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi). Plan belgesi ve
   bu anayasa TL onayı olmadan commit edilmez; anayasa değişikliği ayrıca ADR ister.
 - **Kapıdan muaf olan yalnızca** belgedeki yazım hatası ve kırık bağlantı düzeltmesidir; başka istisna yoktur.
 - **Kanıt için deneme:** bir yetenek iddiasını (§6) doğrulamak için depo dışında, oturumun geçici dizininde,
@@ -630,6 +641,10 @@ yine kırılır.
 13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `minio` istemcisi,
     `mc`, `minio-eski` (H15), `deepagents` (H20), kendi maskeleme tanıyıcılarımız ve `custom_code` koruyucuları (H18).
 14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
+15. **DBOS'ta yalnızca kimlik kuralının** (§2 altyapı tabloları) mandal testi henüz yok → H17 ile gelir.
+
+Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
+madde 5).
 
 Yeni kod hedef yapıya (§4) yazılır; mevcut kod plandaki aşamasında ya da dokunulduğunda taşınır. Her taşıma, davranışı
 koruyan testlerle ve denetmen teslim kapısıyla yapılır.
@@ -682,11 +697,13 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 |---|---|---|
 | 1 | Modüller arası yabancı anahtar (`ON DELETE CASCADE`): yasak mı (olay + idempotent tüketici), istisna mı | HS |
 | 2 | GPU sunucusunda portların özel ağ arayüzüne bağlanması (§13 yalnızca `127.0.0.1` diyor) | altyapı |
-| 3 | rag-service'in sistem anahtarıyla harcaması (§7.6 yalnızca indeksleme istisnasını yazıyor) | M2 |
+| 3 | rag-service'in sistem anahtarıyla harcaması (§7.6 istisna tanımıyor; indeksleme istisnası yalnızca ADR-009 ve docs/05'te) | M2 |
 | 4 | Ön yüzde dosya boyutu cırcır testi (§4 sınırı yalnızca arka uçta testli) | H15 eki / F1 |
 | 5 | Kod sabiti ile kısıt ayrımının ölçütü (§7.10) | modül aşamaları |
 | 6 | §10 kapı kaydının otomatik denetimi: commit'in `docs/denetim/` kaydına ve TL onay satırına atfı, plan SHA'sının değişmediği CI'da | süreç |
 | 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
 | 8 | TL ulaşılamazken iş: bekleme süresi, yetki devri var mı | süreç |
 | 9 | Uygulama veritabanı sürücüsü: DBOS psycopg 3 ister; uygulama asyncpg'de kalır mı, psycopg 3'e mi geçer | H17 |
+| 10 | DBOS çoklu işçide kurtarma (Conductor yok): executor kimliği politikası; geri gelmeyen işçinin işlerinin devri (DBOS yönetim API'sinin recovery ucu) bir §6.1 Ç5 meşru kodu mu sayılır; §5 kira deseniyle DBOS arasındaki iş bölümü | H17 |
+| 11 | Anayasa ve rol dosyası değişikliğinin yürürlük anı: TL onaylı commit mi, denetmen UYGUN mu; sonradan UYGUN DEĞİL çıkarsa geri alma | süreç |
 
