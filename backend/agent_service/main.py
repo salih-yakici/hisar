@@ -55,6 +55,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                     with metrics.serve(settings.metrics_port):
                         yield
         finally:
+            if app.state.file_store is not None:
+                await app.state.file_store.aclose()
             await engine.dispose()
             if getattr(app.state, "redis", None) is not None:
                 await app.state.redis.aclose()

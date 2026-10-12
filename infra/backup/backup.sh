@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hisar yedeği (docs/08 › Yedekleme): Postgres (roller + her veritabanı ayrı, pg_dump -Fc) + MinIO (tüm kovalar,
+# Hisar yedeği (docs/08 › Yedekleme): Postgres (roller + her veritabanı ayrı, pg_dump -Fc) + nesne deposu (tüm kovalar, rc ile;
 # dosya olarak) + manifest (sayılar, göç sürümü) + SHA256SUMS. BACKUP_PASSPHRASE varsa tek dosyada AES-256
 # şifreli (KVKK: yedekte müşteri verisi var; sunucuda zorunlu). Son BACKUP_KEEP (varsayılan 7) yedek tutulur.
 #
@@ -21,7 +21,7 @@ PASSPHRASE=${BACKUP_PASSPHRASE:-$(env_get BACKUP_PASSPHRASE)}
 KEEP=$(env_get BACKUP_KEEP); KEEP=${KEEP:-7}
 TS=$(date +%Y%m%d-%H%M%S)
 OUT="backups/$TS"
-mkdir -p "$OUT/postgres" "$OUT/minio"
+mkdir -p "$OUT/postgres" "$OUT/objectstore"
 chmod 700 backups                                          # eski kurulumlar 755 açmıştı
 BITTI=0
 trap '[ "$BITTI" = 1 ] || { log "HATA: yedek yarım kaldı ($OUT silindi)"; rm -rf "$OUT" "backups/$TS.tar.gz.enc"; }' EXIT
@@ -37,23 +37,24 @@ for db in $DBS; do
   $COMPOSE exec -T postgres pg_dump -U "$PGUSER" -Fc -d "$db" > "$OUT/postgres/$db.dump"
 done
 
-log "minio: tüm kovalar"
-# MinIO imajında awk/sed/grep/find yok: kova adı kabuk ifadesiyle (satır sonundaki "ad/")
+log "nesne deposu: tüm kovalar"
+# rc (RustFS CLI): kova listesi ve nesne sayısı JSON'dan (jq imajda); liste kesikse yedek BAŞARISIZ
 $COMPOSE --profile ops run --rm --no-deps --user "$(id -u):$(id -g)" backup-objectstore \
-  "set -e; mc alias set l http://objectstore:9000 \"\$MINIO_ROOT_USER\" \"\$MINIO_ROOT_PASSWORD\" >/dev/null
-   mc ls l > /tmp/kovalar
-   while read -r satir; do
-     b=\${satir##* }; b=\${b%/}
-     mkdir -p /backups/$TS/minio/\$b
-     mc mirror --quiet l/\$b /backups/$TS/minio/\$b
-     echo \"\$b \$(mc ls --recursive l/\$b | wc -l)\" >> /backups/$TS/minio.kaynak
+  "set -e; rc alias set k http://objectstore:9000 \"\$OBJECTSTORE_ROOT_USER\" \"\$OBJECTSTORE_ROOT_PASSWORD\" >/dev/null
+   rc bucket list k/ --json | jq -r '.items[].key' > /tmp/kovalar
+   while read -r b; do
+     mkdir -p /backups/$TS/objectstore/\$b
+     rc mirror --quiet k/\$b /backups/$TS/objectstore/\$b
+     rc object list -r k/\$b --json > /tmp/liste
+     [ \"\$(jq -r .truncated /tmp/liste)\" = false ] || { echo \"kesik liste: \$b\" >&2; exit 1; }
+     echo \"\$b \$(jq '[.items[] | select(.is_dir | not)] | length' /tmp/liste)\" >> /backups/$TS/objectstore.kaynak
    done < /tmp/kovalar" >/dev/null
 # Kaynaktaki nesne sayısı = kopyalanan dosya sayısı; sayaç yoksa ya da tutmazsa yedek BAŞARISIZ
-[ -s "$OUT/minio.kaynak" ] || { log "HATA: MinIO kova listesi alınamadı"; exit 1; }
+[ -s "$OUT/objectstore.kaynak" ] || { log "HATA: nesne deposu kova listesi alınamadı"; exit 1; }
 while read -r b n; do
-  got=$(find "$OUT/minio/$b" -type f | wc -l | tr -d ' ')
-  [ "$got" = "$n" ] || { log "HATA: minio/$b kaynakta $n nesne, yedekte $got"; exit 1; }
-done < "$OUT/minio.kaynak"
+  got=$(find "$OUT/objectstore/$b" -type f | wc -l | tr -d ' ')
+  [ "$got" = "$n" ] || { log "HATA: objectstore/$b kaynakta $n nesne, yedekte $got"; exit 1; }
+done < "$OUT/objectstore.kaynak"
 
 # Manifest: geri yükleme denemesi bu sayılarla karşılaştırır (süper kullanıcı RLS'e tabi değil: tüm kiracılar)
 {
@@ -65,7 +66,7 @@ done < "$OUT/minio.kaynak"
     echo "satir.hisar.$t=$(psql_at -d hisar -c "select count(*) from $t")"
   done
   echo "satir.keycloak.user_entity=$(psql_at -d keycloak -c 'select count(*) from user_entity')"
-  while read -r b n; do echo "nesne.$b=$n"; done < "$OUT/minio.kaynak"
+  while read -r b n; do echo "nesne.$b=$n"; done < "$OUT/objectstore.kaynak"
 } > "$OUT/manifest.txt"
 
 (cd "$OUT" && find . -type f ! -name SHA256SUMS | sort | while read -r f; do sha "$f"; done > SHA256SUMS)

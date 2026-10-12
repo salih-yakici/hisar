@@ -1,4 +1,4 @@
-/** 1.3 kabul ölçütü: durum `ready` oluyor — gerçek yığında (MinIO, Arq işçisi, LiteLLM gömme). */
+/** 1.3 kabul ölçütü: durum `ready` oluyor — gerçek yığında (nesne deposu, Arq işçisi, LiteLLM gömme). */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"

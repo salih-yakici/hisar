@@ -145,10 +145,10 @@ Servis rolleri süper kullanıcı değil, yalnızca kendi veritabanına bağlana
 `make db-service-roles` (idempotent, sahipliği devreder, veri kaybı yok);
 temiz kurulumda `postgres/init/02-service-roles.sh` otomatik.
 
-## Nesne deposu kullanıcıları (security Z7) — RustFS, MinIO arayüzüyle uyumlu (ADR-028)
+## Nesne deposu kullanıcıları (security Z7) — RustFS (ADR-028)
 
-Root kimliği (`MINIO_ROOT_*`) yalnızca `objectstore-init` ve bakım içindir. Servisler
-bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/`:
+Root kimliği (`OBJECTSTORE_ROOT_*`) yalnızca `objectstore-init` ve yedek içindir. Servisler
+kovaya kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/objectstore/`:
 
 | Kullanıcı | Bucket | Politika |
 |---|---|---|
@@ -156,7 +156,7 @@ bucket'a kısıtlı kullanıcıyla bağlanır; politika dosyaları `infra/minio/
 | `portal-docs` | `documents` | `documents-portal-policy.json` — yaz/sil (okuyamaz) |
 | `ingest` | `documents` | `documents-ingest-policy.json` — oku/sil (yazamaz) |
 
-`objectstore-init` (`mc admin`) idempotent: kullanıcı/politika yeniden çalıştırmada güncellenir.
+`objectstore-init` (`rc admin`, RustFS CLI) idempotent: kova, kullanıcı (parola dahil) ve politika yeniden çalıştırmada güncellenir. Python istemcisi aiobotocore (`hisar_core/objectstore.py`).
 
 ## Redis kullanıcıları (security Z6)
 
@@ -219,7 +219,7 @@ erken başlatır.
 | Langfuse'ta iz yok | `make up-obs` çalışmıyor veya `LANGFUSE_PUBLIC_KEY/SECRET_KEY` LiteLLM'e geçmemiş; başsız kurulum yalnızca boş DB'de anahtar oluşturur |
 | Langfuse/LiteLLM göç hatası | İkisi aynı DB'yi paylaşıyor; Langfuse `langfuse`, LiteLLM `litellm` DB'sinde olmalı |
 | Healthcheck `localhost`'ta "connection refused" | Konteynerde `localhost` → `::1`; `127.0.0.1` kullan |
-| `minio/minio` / `minio/mc` çekilemiyor | MinIO 2026-09'da Docker Hub'dan kalktı: depo RustFS (`objectstore`), `mc` `infra/mc-image`'dan derlenir (resmî ikili + özet, ADR-028) |
+| `rc` kullanıcı / kova oluşturmuyor | Ad 3–63 karakter olmalı (RustFS kuralı); `rc` 1.0 öncesi, imaj özetle sabit (ADR-028 eki) |
 | Keycloak teması görünmüyor | Realm'de `loginTheme`/`emailTheme` = hisar değil: `make kc-portal`; tema `keycloak/themes/hisar` (ADR-027) |
 | Keycloak realm değişikliği uygulanmadı | İçe aktarma `IGNORE_EXISTING`: realm varsa dosya okunmaz. Yerelde realm'i sil + yeniden başlat; sunucuda yönetim API'si |
 | Keycloak sağlık kontrolü hep başarısız | İmajda curl yok; kontrol bash `/dev/tcp` ile yönetim portu 9000'e |

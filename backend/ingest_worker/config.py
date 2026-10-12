@@ -8,12 +8,12 @@ from hisar_core.config import CoreSettings
 
 class IngestSettings(CoreSettings):
     redis_url: str = "redis://localhost:6379/0"          # ACL kullanıcısı: ingest (yalnızca arq:*)
-    minio_endpoint: str = "localhost:9000"
-    minio_access_key: str = "ingest"                       # doküman kovasını okur/siler, yazamaz
-    minio_secret_key: str | None = None
-    minio_bucket: str = "documents"
+    objectstore_endpoint: str = "localhost:9000"          # RustFS (ADR-028)
+    objectstore_secure: bool = False
+    documents_store_user: str = "ingest"                  # doküman kovasını okur/siler, yazamaz
+    documents_store_secret: str | None = None
+    documents_bucket: str = "documents"
     sandbox_bucket: str = "sandbox"                       # ADR-042: süresi dolan ham ek ve üretilen dosyalar silinir
-    minio_secure: bool = False
     # ADR-009 istisnası: indeksleme gömmesi platform maliyeti, sistem anahtarıyla (docs/05)
     system_ingest_key: str | None = None
     embedding_dimensions: int = 1024

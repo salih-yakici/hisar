@@ -24,6 +24,8 @@ async def shutdown(ctx: dict) -> None:
     wired = ctx.get("wired")
     if wired is not None:
         await wired.http.aclose()
+        for bucket in wired.buckets:
+            await bucket.aclose()
         await wired.engine.dispose()
 
 

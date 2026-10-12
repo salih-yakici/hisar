@@ -178,7 +178,7 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   kiracı ayrımı, vekilin yasak oluşturma istekleri). Sunucu kurulumunda runsc ile koşulur ve çıktı gözden geçirilir.
 - **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
   (7 gün), `workspaces/<kiracı>/` konuşmanın çalışma alanı (`sandbox_workspace_ttl_min`, ADR-053); süpürücü nesne
-  yaşına göre siler. Kullanıcılar ve politikalar `infra/minio/sandbox-*.json`.
+  yaşına göre siler. Kullanıcılar ve politikalar `infra/objectstore/sandbox-*.json`.
 - **Ağ (ADR-053)**: `sandboxnet` (iç, 172.30.244.0/24, adı `<proje>_sandboxnet` — vekil süzgeci ve sandbox-service
   aynı adı bilir). Kaçış denetimi ağ denemelerini de yapar (izinli alan 200; izinsiz alan, düz HTTP, IP, belirteçsiz
   istek reddedilir; vekili atlama, DNS, iç port kapalı) — internet gerektirir (example.com).
@@ -277,8 +277,8 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
 | `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker, rag-service (sorgu gömmesi) |
 | `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | ✅ (ajan araçları) | — | rag-service |
-| `MINIO_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
-| `MINIO_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
+| `OBJECTSTORE_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
+| `OBJECTSTORE_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
 | `REDIS_INGEST_PASSWORD` (ACL `ingest`: yalnızca `arq:*`) | ❌ | ❌ | — | ingest-worker |
 
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
@@ -486,7 +486,7 @@ for db in hisar keycloak litellm langfuse; do             # manifest.txt › ver
   docker compose exec -T postgres pg_restore -U hisar --create --exit-on-error -d postgres < backups/$Z/postgres/$db.dump
 done
 docker compose --profile ops run --rm backup-objectstore \
-  "mc alias set l http://objectstore:9000 \$MINIO_ROOT_USER \$MINIO_ROOT_PASSWORD && mc mirror --overwrite /backups/$Z/minio/documents l/documents"
+  "rc alias set k http://objectstore:9000 \$OBJECTSTORE_ROOT_USER \$OBJECTSTORE_ROOT_PASSWORD >/dev/null && rc mirror --overwrite /backups/$Z/objectstore/documents k/documents"
 make up && make test-live && make gpu-check
 ```
 Yeni sunucuda: aynı `.env` ile `make init && make up` (roller init betikleriyle oluşur), sonra yukarıdaki
@@ -497,12 +497,9 @@ döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postg
 Her dağıtım önceki imaj etiketiyle geri alınabilir olmalı. Göç geri alınamıyorsa
 ileri uyumlu yaz (eski kod yeni şemayla çalışabilsin).
 
-## Nesne deposu geçişi: MinIO → RustFS (ADR-028, 2026-10-05)
+## Nesne deposu (RustFS, ADR-028; H15)
 
-Yalnızca eski MinIO verisi olan ortamlarda (yerel geliştirme); sunucu sıfırdan RustFS ile kurulur. Yapılan:
-yazan servisler durduruldu, eski veri `minio-eski` (profil `goc`, `miniodata`) ile açıldı, `mc mirror` ile
-`objectstore`'a kopyalandı, **her nesnenin SHA-256 özeti iki tarafta karşılaştırıldı** (documents 19/19,
-langfuse 2858/2858, fark 0), servisler `objectstore:9000`'a bağlandı. Doğrulandıktan sonra eski veri silinir:
-```bash
-docker volume rm hisar_miniodata      # geri dönüş gerekmeyeceği kesinleşince
-```
+Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istemcisi aiobotocore
+(`hisar_core/objectstore.py`), kurulum ve yedek `rc` (RustFS CLI, `rustfs/rc`, özetle sabit). 2026-10-05'teki
+MinIO → RustFS veri taşıması (her nesnenin SHA-256 özeti karşılaştırıldı, fark 0) ve H15'te eski MinIO servisi,
+volume'u ve araçları kaldırıldı (ADR-028 eki).

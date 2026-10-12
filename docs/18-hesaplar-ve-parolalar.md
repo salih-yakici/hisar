@@ -164,15 +164,15 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 
 | Kullanıcı | Sır değişkeni | Kim | Erişim |
 |---|---|---|---|
-| root (`MINIO_ROOT_USER`) | `MINIO_ROOT_PASSWORD` | kurulum (`objectstore-init`), yedek | hepsi |
-| `portal-docs` | `MINIO_PORTAL_DOCS_SECRET` | portal-api | `documents` kovasına yükle / sil |
-| `ingest` | `MINIO_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
+| root (`OBJECTSTORE_ROOT_USER`) | `OBJECTSTORE_ROOT_PASSWORD` | kurulum (`objectstore-init`), yedek | hepsi |
+| `portal-docs` | `OBJECTSTORE_PORTAL_DOCS_SECRET` | portal-api | `documents` kovasına yükle / sil |
+| `ingest` | `OBJECTSTORE_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
-| `portal-files` | `MINIO_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
-| `agent-files` | `MINIO_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz, `sandbox/workspaces/*` oku / yaz — ADR-042, ADR-053 |
+| `portal-files` | `OBJECTSTORE_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
+| `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz, `sandbox/workspaces/*` oku / yaz — ADR-042, ADR-053 |
 | `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 
-(Değişken adlarındaki `MINIO_` geçmişten kalma; depo RustFS'tir.)
+(H15'te değişken adları `MINIO_*` → `OBJECTSTORE_*`, doküman kovası adı `DOCUMENTS_BUCKET` oldu.)
 
 ### Keycloak istemcileri (servislerin Keycloak'a kendini tanıtması)
 

@@ -2235,3 +2235,20 @@ kendi imajımız (bakım yükü); yerel `cn` kopyası (ikinci kod yolu).
 
 **Geri dönüş koşulu.** Log testi meşru bir kalıbı yanlış yakalarsa kural daraltılmaz; kalıp §4.3'e tanımlanarak
 eklenir.
+
+
+### ADR-028 eki — MinIO'nun tamamen kaldırılması (H15, 2026-10-12)
+
+**Karar.** Python istemcisi `minio` yerine aiobotocore (aio-libs, botocore üzerine async; Apache-2.0): bağlantı tek
+altyapı yardımcısında (`hisar_core/objectstore.py`, `S3Bucket`), dört adaptör (`portal_api` doküman ve sandbox
+dosyaları, `ingest_worker`, `agent_service` dosya deposu) onu kullanır; iş parçacığı sarmalayıcıları kalktı, istemci
+süreç kapanışında kapanır. Kurulum ve yedek `mc` yerine `rc` (RustFS CLI, `rustfs/rc:v0.1.36`, özetle sabit); `rc`
+kova / kullanıcı / politika işlemlerinde idempotent olduğu ölçüldü, `mc`'deki `|| true` kalktı. Ad değişiklikleri:
+`infra/minio` → `infra/objectstore`, `MINIO_*` → `OBJECTSTORE_*`, `MINIO_BUCKET` → `DOCUMENTS_BUCKET`, ayarlar
+`objectstore_*` / `documents_store_*`, yedek dizini `objectstore/`. `minio-eski` servisi, `infra/mc-image`, yerel
+MinIO imajları ve `miniodata` volume'u kaldırıldı. Politika adı `langfuse-only` → `langfuse` (dosya adıyla aynı).
+
+**Reddedilenler.** boto3 (eşzamanlı, iş parçacığı ister); RustFS yönetim API'si için kendi betiğimiz (resmî CLI var).
+
+**Geri dönüş koşulu.** `rc` 1.0 öncesi: kırıcı değişiklikte sürüm sabit kalır; sorun çözülemezse RustFS yönetim
+API'sinin belgelenmiş uçları ADR ile değerlendirilir.

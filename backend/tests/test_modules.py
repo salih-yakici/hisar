@@ -64,7 +64,7 @@ BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
     "api_tools.py", "assistants.py", "documents", "embeddings.py", "mcp_rpc.py", "models.py", "patterns.py",
     "sandbox_net.py", "skills.py", "tool_rules.py",
 }
-CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py",
+CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "objectstore.py",
               "limits", "log.py", "metrics.py", "secretbox.py", "__pycache__"}
 MAX_LINES = 400
 

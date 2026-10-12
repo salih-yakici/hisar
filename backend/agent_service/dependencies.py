@@ -6,7 +6,7 @@ from agent_service.adapters.arq_runs import ArqRunQueue
 from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.checkpoint_db import PgCheckpointSaver
 from agent_service.adapters.expression import SimpleEvalCalculator
-from agent_service.adapters.file_store import MinioFileStore
+from agent_service.adapters.file_store import S3FileStore
 from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -39,6 +39,7 @@ from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from hisar_core.models import catalog
+from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 
 
@@ -156,10 +157,9 @@ def build_file_store(settings, sessions):
     """Sandbox dosyaları: agent-files kullanıcısıyla (ham eki oku, üretileni yaz)."""
     if not settings.sandbox_files_secret:
         return None
-    from minio import Minio
-    return MinioFileStore(Minio(settings.minio_endpoint, access_key=settings.sandbox_files_user,
-                                secret_key=settings.sandbox_files_secret, secure=settings.minio_secure),
-                          settings.sandbox_bucket, sessions)
+    config = S3Config(settings.objectstore_endpoint, settings.sandbox_files_user, settings.sandbox_files_secret,
+                      settings.objectstore_secure)
+    return S3FileStore(S3Bucket(config, settings.sandbox_bucket), sessions)
 
 
 def get_chat_service(

@@ -200,7 +200,7 @@ class DocumentRepository(Protocol):
 
 
 class ObjectStore(Protocol):
-    """Ham dosyalar (MinIO, ADR: veri binadan çıkmaz). Anahtarlar hisar_core.documents.keys'ten."""
+    """Ham dosyalar (nesne deposu, RustFS; veri binadan çıkmaz). Anahtarlar hisar_core.documents.keys'ten."""
 
     async def put(self, key: str, file: BinaryIO, size: int, content_type: str) -> None: ...
 

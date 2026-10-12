@@ -28,7 +28,7 @@ x-langfuse-env: &langfuse-env
   LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
   LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://objectstore:9000
-  # Yalnızca langfuse bucket'ı (security Z7); MinIO root kimliği Langfuse'ta YOK
+  # Yalnızca langfuse kovası (security Z7); nesne deposu yönetici kimliği Langfuse'ta YOK
   LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_KEY}
   LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
@@ -119,14 +119,14 @@ services:
       test: ["CMD", "redis-cli", "--no-auth-warning", "--user", "health", "--pass", "x", "ping"]
       interval: 10s
 
-  # S3 uyumlu nesne deposu (ADR-028): RustFS — Apache-2.0, MinIO arayüzüyle uyumlu (mc admin, IAM politikaları;
-  # en az yetki matrisi ölçüldü). Yönetici kimliği .env'deki MINIO_ROOT_* adlarıyla (geriye uyum); boşsa açılmaz.
+  # S3 uyumlu nesne deposu (ADR-028): RustFS — Apache-2.0, IAM politikaları (en az yetki matrisi ölçüldü).
+  # Yönetici kimliği yalnızca objectstore-init ve yedek içindir; servisler kısıtlı kullanıcıyla bağlanır.
   objectstore:
     <<: *restart
     image: rustfs/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
     environment:
-      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER gerekli}
-      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD gerekli}
+      RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ROOT_USER:?OBJECTSTORE_ROOT_USER gerekli}
+      RUSTFS_SECRET_KEY: ${OBJECTSTORE_ROOT_PASSWORD:?OBJECTSTORE_ROOT_PASSWORD gerekli}
       RUSTFS_VOLUMES: /data
       RUSTFS_CONSOLE_ENABLE: ${OBJECTSTORE_CONSOLE:-false}   # yönetim arayüzü varsayılan kapalı
       RUSTFS_OBS_LOG_DIRECTORY: ""                            # günlük dosyaya değil stdout'a (Loki)
@@ -136,28 +136,17 @@ services:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
       interval: 15s
 
-  # Yalnızca yerel, tek seferlik: eski MinIO verisi (miniodata) → objectstore kopyası için (make objectstore-migrate)
-  minio-eski:
-    profiles: ["goc"]
-    image: hisar-minio:RELEASE.2025-09-07T16-13-09Z   # yerelde var; sunucuda eski veri yok
-    command: server /data
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    volumes: [miniodata:/data]
-
   # ---------- Yedekleme (docs/08 › Yedekleme): yalnızca make backup / backup-verify çağırır (ops profili) ----------
-  # Nesne deposunun kovalarını dosya olarak infra/backups/<zaman>/minio altına kopyalar; çağıranın kullanıcısıyla yazar
+  # Nesne deposunun kovalarını dosya olarak infra/backups/<zaman>/objectstore altına kopyalar; çağıranın kullanıcısıyla
   backup-objectstore:
     profiles: ["ops"]
-    image: &mc-image hisar-mc:RELEASE.2025-08-13T08-35-41Z
-    build: &mc-build ./mc-image   # mc: resmî ikili, özetle doğrulanmış (ADR-028)
+    image: &rc-image rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699  # RustFS CLI (ADR-028)
     depends_on:
       objectstore: {condition: service_healthy}
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MC_CONFIG_DIR: /tmp/mc
+      OBJECTSTORE_ROOT_USER: ${OBJECTSTORE_ROOT_USER}
+      OBJECTSTORE_ROOT_PASSWORD: ${OBJECTSTORE_ROOT_PASSWORD}
+      HOME: /tmp                                # rc yapılandırması (alias) yazılabilir yere
     volumes:
       - ./backups:/backups
     entrypoint: ["/bin/sh", "-c"]
@@ -172,45 +161,41 @@ services:
       POSTGRES_DB: geri_yukleme_denemesi    # kullanıcı adıyla aynı DB oluşmasın: yedekteki "hisar" çakışır
     tmpfs: [/var/lib/postgresql/data]
 
-  # Tek seferlik, idempotent: bucket'lar + servis başına kısıtlı kullanıcı (security Z7), sonra çıkar
+  # Tek seferlik, idempotent (rc: var olan kova / kullanıcı / politika güncellenir): kovalar + servis başına kısıtlı
+  # kullanıcı (security Z7), sonra çıkar
   objectstore-init:
-    image: *mc-image
-    build: *mc-build
+    image: *rc-image
     depends_on:
       objectstore: {condition: service_healthy}
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_BUCKET: ${MINIO_BUCKET}
+      OBJECTSTORE_ROOT_USER: ${OBJECTSTORE_ROOT_USER}
+      OBJECTSTORE_ROOT_PASSWORD: ${OBJECTSTORE_ROOT_PASSWORD}
+      DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       LANGFUSE_S3_SECRET_KEY: ${LANGFUSE_S3_SECRET_KEY}
-      MINIO_PORTAL_DOCS_SECRET: ${MINIO_PORTAL_DOCS_SECRET}
-      MINIO_INGEST_SECRET: ${MINIO_INGEST_SECRET}
-      MINIO_PORTAL_FILES_SECRET: ${MINIO_PORTAL_FILES_SECRET}
-      MINIO_AGENT_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
+      OBJECTSTORE_PORTAL_DOCS_SECRET: ${OBJECTSTORE_PORTAL_DOCS_SECRET}
+      OBJECTSTORE_INGEST_SECRET: ${OBJECTSTORE_INGEST_SECRET}
+      OBJECTSTORE_PORTAL_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}
+      OBJECTSTORE_AGENT_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
+      HOME: /tmp
     volumes:
-      - ./minio:/policies:ro
+      - ./objectstore:/policies:ro
     entrypoint: >
       /bin/sh -c "
       set -e;
-      mc alias set local http://objectstore:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
-      mc mb -p local/$$MINIO_BUCKET local/langfuse local/sandbox;
-      mc admin user add local langfuse $$LANGFUSE_S3_SECRET_KEY;
-      mc admin policy create local langfuse-only /policies/langfuse-policy.json;
-      mc admin policy attach local langfuse-only --user langfuse || true;
-      mc admin user add local portal-docs $$MINIO_PORTAL_DOCS_SECRET;
-      mc admin policy create local documents-portal /policies/documents-portal-policy.json;
-      mc admin policy attach local documents-portal --user portal-docs || true;
-      mc admin user add local ingest $$MINIO_INGEST_SECRET;
-      mc admin policy create local documents-ingest /policies/documents-ingest-policy.json;
-      mc admin policy attach local documents-ingest --user ingest || true;
-      mc admin user add local portal-files $$MINIO_PORTAL_FILES_SECRET;
-      mc admin policy create local sandbox-portal /policies/sandbox-portal-policy.json;
-      mc admin policy attach local sandbox-portal --user portal-files || true;
-      mc admin user add local agent-files $$MINIO_AGENT_FILES_SECRET;
-      mc admin policy create local sandbox-agent /policies/sandbox-agent-policy.json;
-      mc admin policy attach local sandbox-agent --user agent-files || true;
-      mc admin policy create local sandbox-sweep /policies/sandbox-sweep-policy.json;
-      mc admin policy attach local sandbox-sweep --user ingest || true"
+      rc alias set yerel http://objectstore:9000 $$OBJECTSTORE_ROOT_USER $$OBJECTSTORE_ROOT_PASSWORD >/dev/null;
+      for b in $$DOCUMENTS_BUCKET langfuse sandbox; do rc bucket create -p yerel/$$b; done;
+      rc admin user add yerel langfuse $$LANGFUSE_S3_SECRET_KEY;
+      rc admin user add yerel portal-docs $$OBJECTSTORE_PORTAL_DOCS_SECRET;
+      rc admin user add yerel ingest $$OBJECTSTORE_INGEST_SECRET;
+      rc admin user add yerel portal-files $$OBJECTSTORE_PORTAL_FILES_SECRET;
+      rc admin user add yerel agent-files $$OBJECTSTORE_AGENT_FILES_SECRET;
+      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep; do
+        rc admin policy create yerel $$p /policies/$$p-policy.json; done;
+      rc admin policy attach yerel langfuse --user langfuse;
+      rc admin policy attach yerel documents-portal --user portal-docs;
+      rc admin policy attach yerel documents-ingest,sandbox-sweep --user ingest;
+      rc admin policy attach yerel sandbox-portal --user portal-files;
+      rc admin policy attach yerel sandbox-agent --user agent-files"
     restart: "no"
 
   litellm:
@@ -498,11 +483,11 @@ services:
       METRICS_PORT: "9464"          # /metrics ana uygulamada yok (3. tur Z1, ikinci hat)
       EXPOSE_API_DOCS: "false"
       # Doküman kovası: yalnızca yaz/sil (Z7 kalıbı); okumak ingest-worker'ın işi
-      MINIO_ENDPOINT: objectstore:9000
-      MINIO_ACCESS_KEY: portal-docs
-      MINIO_SECRET_KEY: ${MINIO_PORTAL_DOCS_SECRET}
-      MINIO_BUCKET: ${MINIO_BUCKET}
-      SANDBOX_FILES_SECRET: ${MINIO_PORTAL_FILES_SECRET}  # portal-files: ham ek yaz, üretilen dosyayı oku (ADR-042)
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      DOCUMENTS_STORE_USER: portal-docs
+      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_PORTAL_DOCS_SECRET}
+      DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
+      SANDBOX_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}  # portal-files: ham ek yaz, üretilen dosyayı oku (ADR-042)
       RAG_SERVICE_URL: http://rag-service:8200
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
@@ -604,8 +589,8 @@ services:
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
       SANDBOX_SERVICE_URL: http://sandbox-service:8400   # kod çalıştırma (ADR-042)
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
-      MINIO_ENDPOINT: objectstore:9000                   # agent-files: ham eki oku, üretilen dosyayı yaz
-      SANDBOX_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
+      OBJECTSTORE_ENDPOINT: objectstore:9000             # agent-files: ham eki oku, üretilen dosyayı yaz
+      SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       # Çok kopya (ADR-048): ortak eşzamanlılık kapısı ve /v1/runs arka plan kuyruğu; anahtar kuyrukta şifreli
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
@@ -647,8 +632,8 @@ services:
       CATALOG_DIR: /etc/hisar/catalog
       SANDBOX_SERVICE_URL: http://sandbox-service:8400
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
-      MINIO_ENDPOINT: objectstore:9000
-      SANDBOX_FILES_SECRET: ${MINIO_AGENT_FILES_SECRET}
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -867,10 +852,10 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
-      MINIO_ENDPOINT: objectstore:9000
-      MINIO_ACCESS_KEY: ingest
-      MINIO_SECRET_KEY: ${MINIO_INGEST_SECRET}
-      MINIO_BUCKET: ${MINIO_BUCKET}
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      DOCUMENTS_STORE_USER: ingest
+      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_INGEST_SECRET}
+      DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       VLLM_METRICS_URL: ${VLLM_METRICS_URL:-}            # sunucuda vLLM /metrics (kuyruk eşiği); yerelde boş
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
@@ -1146,7 +1131,6 @@ volumes:
   langfuseredisdata:
   objectdata:
   traefikacme:         # Let's Encrypt (ADR-035)
-  miniodata:          # eski MinIO verisi: geçiş doğrulandıktan sonra silinir (docs/08 › Nesne deposu geçişi)
   chdata:
   promdata:
   grafanadata:

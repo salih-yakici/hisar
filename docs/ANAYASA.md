@@ -381,8 +381,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu; adaptörü DBOS (`DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | karar (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
 | | ↳ eski | Redis + Arq | geçişte, H17'de kalkar | — |
 | | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
-| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir); yönetim `rc` (rustfs/cli) | karar (H15) | `ObjectStore` → başka S3 |
-| | ↳ eski | `minio` Python istemcisi, `mc`, `minio-eski` servisi | geçişte, H15'te kalkar; MinIO hiçbir biçimde kullanılmaz | — |
+| | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir; `hisar_core/objectstore.py`); yönetim `rc` (rustfs/cli, 1.0 öncesi, özetle sabit) | yürürlükte | `ObjectStore` → başka S3 |
 | | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
 | | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
@@ -686,8 +685,8 @@ yine kırılır.
 12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
     kapandı ve bizim kullanımımızda — ad yok, yalnızca izinli fonksiyon — etkisiz), domain'den adaptöre taşındı.
     npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
-13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `minio` istemcisi,
-    `mc`, `minio-eski` (H15), `deepagents` (H20).
+13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `deepagents`
+    (H20). (MinIO istemcisi, `mc` ve `minio-eski` H15'te kalktı.)
 14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
 15. **DBOS'ta yalnızca kimlik kuralının** (§2 altyapı tabloları) mandal testi henüz yok → H17 ile gelir.
 16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.

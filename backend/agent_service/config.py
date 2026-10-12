@@ -24,8 +24,8 @@ class AgentSettings(CoreSettings):
     sandbox_service_url: str | None = None
     sandbox_service_token: str | None = None
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
-    minio_endpoint: str = "localhost:9000"
-    minio_secure: bool = False
+    objectstore_endpoint: str = "localhost:9000"
+    objectstore_secure: bool = False
     sandbox_files_user: str = "agent-files"
     sandbox_files_secret: str | None = None
     sandbox_bucket: str = "sandbox"

@@ -31,12 +31,12 @@ class PortalSettings(CoreSettings):
     # LiteLLM yönetimi (05-litellm-gateway kural 3: master key YALNIZCA portal-api).
     litellm_master_key: str | None = None
 
-    # Doküman deposu (MinIO, docs/02). Kullanıcı yalnızca doküman kovasına yazar/siler (Z7 kalıbı).
-    minio_endpoint: str = "localhost:9000"
-    minio_access_key: str = "portal-docs"
-    minio_secret_key: str | None = None
-    minio_bucket: str = "documents"
-    minio_secure: bool = False
+    # Nesne deposu (RustFS, ADR-028). Doküman kovası: portal-docs kullanıcısı yalnızca yazar/siler (Z7 kalıbı).
+    objectstore_endpoint: str = "localhost:9000"
+    objectstore_secure: bool = False
+    documents_store_user: str = "portal-docs"
+    documents_store_secret: str | None = None
+    documents_bucket: str = "documents"
     # Sandbox dosyaları (ADR-042): portal-files kullanıcısı (ham eki yaz / sil, üretilen dosyayı oku)
     sandbox_files_user: str = "portal-files"
     sandbox_files_secret: str | None = None

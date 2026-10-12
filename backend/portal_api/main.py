@@ -73,7 +73,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
         # Arq ayrı bağlantı (ikili kodlama, decode_responses yok); from_url bağlanmayı ilk kullanıma bırakır
         app.state.arq = ArqRedis.from_url(settings.redis_url)
-        app.state.minio = None         # ilk kullanımda kurulur (dependencies.get_object_store)
+        app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
+        app.state.sandbox_bucket = None
         try:
             async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client:
                 app.state.http = client
@@ -87,6 +88,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                     else:
                         yield
         finally:
+            for bucket in (app.state.documents_bucket, app.state.sandbox_bucket):
+                if bucket is not None:
+                    await bucket.aclose()
             await app.state.redis.aclose()
             await app.state.arq.aclose()
             await engine.dispose()

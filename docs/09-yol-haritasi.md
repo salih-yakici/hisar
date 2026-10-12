@@ -7,7 +7,7 @@
 
 | # | Kilometre taşı | Biterse |
 |---|---|---|
-| 0.1 | Compose yığını ayakta (postgres, redis, minio, litellm, langfuse) | `make up` sorunsuz |
+| 0.1 | Compose yığını ayakta (postgres, redis, nesne deposu, litellm, langfuse) | `make up` sorunsuz |
 | 0.2 | **Rol ayrımı ve RLS** (ADR-010) | `app` rolüyle tenant_id'siz SELECT sıfır satır |
 | 0.3 | **Anahtar devri sözleşmesi** (ADR-009) | agent-service iskeleti anahtarı geçiriyor |
 | 0.4 | Limits tablosu ve uygulama noktaları | Kısıt yapılandırmadan okunuyor |

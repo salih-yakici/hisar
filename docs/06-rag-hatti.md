@@ -3,7 +3,7 @@
 ## Alma akışı
 
 ```
-Yükleme → MinIO + iş kaydı → kuyruk → işçi:
+Yükleme → nesne deposu (RustFS) + iş kaydı → kuyruk → işçi:
   ayrıştır → normalize → parçala → gömme → indeksle → durum: ready
 ```
 

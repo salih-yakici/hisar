@@ -1,4 +1,4 @@
-"""MinIO nesne anahtarları (docs/02 › Göç 0008). Dosya adı anahtarda YOK: kullanıcı girdisi yol olmasın."""
+"""Nesne deposu (RustFS) anahtarları (docs/02 › Göç 0008). Dosya adı anahtarda YOK: kullanıcı girdisi yol olmasın."""
 from uuid import UUID
 
 

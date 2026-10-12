@@ -13,7 +13,7 @@ init: ## .env oluştur (sırlar rastgele, izin 600), imajları çek (kendi derle
 check-env: ## .env'de 'degistir' yer tutucusu kaldıysa dur (make up* önce bunu koşar); izni 600 yapar
 	@python3 env_secrets.py check
 
-up: check-env ## Çekirdek servisler (postgres, redis, minio, litellm)
+up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
 	$(COMPOSE) up -d
 
 up-obs: check-env ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
@@ -189,7 +189,7 @@ log-forget: ## KVKK silme talebi: Loki'den bir değeri (userId, e-posta, IP) iç
 
 log-forget-status: ## Loki silme isteklerinin durumu (received | processed)
 	@curl -fsS http://127.0.0.1:3100/loki/api/v1/delete | python3 -c 'import sys,json; [print(r["status"], r["start_time"], r["end_time"], "(sorgu gizli)") for r in json.load(sys.stdin)]'
-backup: ## Yedek: Postgres (roller + her DB) + MinIO + manifest; BACKUP_PASSPHRASE varsa şifreli (docs/08 › Yedekleme)
+backup: ## Yedek: Postgres (roller + her DB) + nesne deposu + manifest; BACKUP_PASSPHRASE varsa şifreli (docs/08 › Yedekleme)
 	bash backup/backup.sh
 
 backup-verify: ## Yedeği geçici Postgres'e geri yükleyip sayıları karşılaştır; canlıya dokunmaz (make backup-verify [b=<zaman>])

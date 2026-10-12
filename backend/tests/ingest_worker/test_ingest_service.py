@@ -1,4 +1,4 @@
-"""Alma hattı servis kuralları — sahte port'larla (DB, MinIO, LiteLLM yok)."""
+"""Alma hattı servis kuralları — sahte port'larla (DB, nesne deposu, LiteLLM yok)."""
 import uuid
 from contextlib import asynccontextmanager
 

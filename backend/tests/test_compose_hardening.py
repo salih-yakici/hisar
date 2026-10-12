@@ -131,10 +131,10 @@ def test_published_ports_bind_loopback_unless_designated(name):
 
 
 def test_bucket_listing_policies_allow_bucket_location():
-    """minio istemcisi listelemeden önce kovanın bölgesini sorar: ListBucket veren her politika GetBucketLocation da
-    vermeli (yoksa AccessDenied; H8'de sandbox süpürücüsünde bulundu)."""
+    """S3 istemcileri listelemeden önce kovanın bölgesini sorabilir: ListBucket veren her politika GetBucketLocation da
+    verir (yoksa AccessDenied; H8'de sandbox süpürücüsünde bulundu)."""
     import json
-    for path in sorted((INFRA_DIR / "minio").glob("*-policy.json")):
+    for path in sorted((INFRA_DIR / "objectstore").glob("*-policy.json")):
         for statement in json.loads(path.read_text())["Statement"]:
             actions = set(statement["Action"])
             if "s3:ListBucket" in actions:
@@ -160,8 +160,7 @@ def test_sandbox_network_reaches_only_the_egress_proxy():
 
 # ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
-ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "minio-eski",
-            "gpu-test", "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
+ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "gpu-test", "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
 NO_SHELL_SCRAPED = {"loki", "redis-exporter", "alloy", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
                                                                           # + ServiceDown alarmı izler (P0 T3)
 
@@ -180,3 +179,9 @@ def test_no_shell_services_are_scraped_by_prometheus():
         assert f"{name}:{port}" in prom, f"{name} Prometheus'ta taranmıyor; healthcheck istisnası geçersiz"
     gpu = (INFRA_DIR / "observability/prometheus/targets/gpu.yml").read_text(encoding="utf-8")
     assert ":9400" in gpu and "dcgm" in gpu          # GPU kurulumunda hedef doldurulur (docs/15)
+
+
+def test_no_minio_left_in_infra():
+    """H15 (ADR-028 eki): MinIO hiçbir biçimde kullanılmaz (§8); ad compose ve örnek ortamda geçmez."""
+    for name in ("compose.yml", "compose.gpu.yml", ".env.example", "Makefile"):
+        assert "minio" not in (INFRA_DIR / name).read_text(encoding="utf-8").lower(), name

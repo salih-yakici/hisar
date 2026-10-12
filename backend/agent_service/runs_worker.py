@@ -66,6 +66,8 @@ async def shutdown(ctx: dict) -> None:
     await state.sandbox_http.aclose()
     await state.webhooks._sender.aclose()
     await state.redis.aclose()
+    if state.file_store is not None:
+        await state.file_store.aclose()
     await state.engine.dispose()
 
 

@@ -1,19 +1,16 @@
 """FileStore: nesne deposu (agent-files kullanıcısı) + generated_files tablosu (RLS, ANAYASA §7.1). Göç 0038."""
 from __future__ import annotations
 
-import asyncio
-import io
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from minio import Minio
-from minio.error import S3Error
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_service.ports import GeneratedFile
 from hisar_core.db import tenant_session
+from hisar_core.objectstore import S3Bucket
 
 
 def attachment_prefix(tenant_id: UUID) -> str:
@@ -25,32 +22,23 @@ def workspace_key(tenant_id: UUID, workspace: UUID) -> str:
     return f"workspaces/{tenant_id}/{workspace}.tgz"
 
 
-class MinioFileStore:
-    def __init__(self, client: Minio, bucket: str, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._c, self._bucket, self._sessions = client, bucket, sessions
+class S3FileStore:
+    def __init__(self, bucket: S3Bucket, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._b, self._sessions = bucket, sessions
+
+    async def aclose(self) -> None:
+        await self._b.aclose()
 
     async def read_attachment(self, tenant_id: UUID, key: str) -> bytes | None:
         if not key.startswith(attachment_prefix(tenant_id)) or ".." in key:
             return None                                  # başka kiracının öneki: hiç sorulmaz
-
-        def _read() -> bytes | None:
-            try:
-                r = self._c.get_object(self._bucket, key)
-            except S3Error:
-                return None
-            try:
-                return r.read()
-            finally:
-                r.close()
-                r.release_conn()
-        return await asyncio.to_thread(_read)
+        return await self._b.get(key)
 
     async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
                              content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile:
         file_id = uuid4()
         key = f"generated/{tenant_id}/{file_id}"
-        await asyncio.to_thread(self._c.put_object, self._bucket, key, io.BytesIO(data), len(data),
-                                content_type=content_type)
+        await self._b.put(key, data, content_type)
         async with tenant_session(self._sessions, tenant_id) as s:
             await s.execute(text("""
                 INSERT INTO generated_files (tenant_id, id, user_subject, assistant_slug, name, size, content_type,
@@ -67,40 +55,16 @@ class MinioFileStore:
 
     async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:
         key = workspace_key(tenant_id, workspace)
-
-        def _read() -> bytes | None:
-            try:
-                stat = self._c.stat_object(self._bucket, key)
-                if stat.last_modified is None or datetime.now(UTC) - stat.last_modified > timedelta(
-                        seconds=max_age_s):
-                    return None                          # süresi doldu: süpürücü siler
-                r = self._c.get_object(self._bucket, key)
-            except S3Error:
-                return None
-            try:
-                return r.read()
-            finally:
-                r.close()
-                r.release_conn()
-        return await asyncio.to_thread(_read)
+        modified = await self._b.modified(key)
+        if modified is None or datetime.now(UTC) - modified > timedelta(seconds=max_age_s):
+            return None                                  # yok ya da süresi doldu: süpürücü siler
+        return await self._b.get(key)
 
     async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None:
-        await asyncio.to_thread(self._c.put_object, self._bucket, workspace_key(tenant_id, workspace),
-                                io.BytesIO(data), len(data), content_type="application/gzip")
+        await self._b.put(workspace_key(tenant_id, workspace), data, "application/gzip")
 
     async def read_generated(self, key: str) -> bytes | None:
         """Çalıştırma API'sinde indirme (ADR-046): yalnızca generated/ öneki (agent-files politikası)."""
         if not key.startswith("generated/") or ".." in key:
             return None
-
-        def _read() -> bytes | None:
-            try:
-                r = self._c.get_object(self._bucket, key)
-            except S3Error:
-                return None
-            try:
-                return r.read()
-            finally:
-                r.close()
-                r.release_conn()
-        return await asyncio.to_thread(_read)
+        return await self._b.get(key)

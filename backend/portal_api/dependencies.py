@@ -2,11 +2,11 @@
 from uuid import UUID
 
 from fastapi import Depends, Request
-from minio import Minio
 
 from hisar_core.documents.archive import bounds_from
 from hisar_core.errors import AppError
 from hisar_core.models import ModelCatalog, catalog
+from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.api_bridge import HttpApiBridge
@@ -24,7 +24,6 @@ from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.litellm_usage import LiteLLMUsage
-from portal_api.adapters.minio_store import MinioObjectStore
 from portal_api.adapters.rag_client import RagServiceClient
 from portal_api.adapters.redis_stores import (
     RedisChatKeyStore,
@@ -33,7 +32,8 @@ from portal_api.adapters.redis_stores import (
     RedisRateLimiter,
     RedisSessionStore,
 )
-from portal_api.adapters.sandbox_files import MinioSandboxFiles
+from portal_api.adapters.s3_store import S3ObjectStore
+from portal_api.adapters.sandbox_files import S3SandboxFiles
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
@@ -232,12 +232,13 @@ def get_api_keys_service(
 
 def get_object_store(request: Request) -> ObjectStore:
     s = get_portal_settings()
-    if getattr(request.app.state, "minio", None) is None:
-        if not s.minio_secret_key:
-            raise RuntimeError("MINIO_SECRET_KEY tanımlı değil (portal-docs kullanıcısı, infra/.env)")
-        request.app.state.minio = Minio(s.minio_endpoint, access_key=s.minio_access_key,
-                                        secret_key=s.minio_secret_key, secure=s.minio_secure)
-    return MinioObjectStore(request.app.state.minio, s.minio_bucket)
+    if getattr(request.app.state, "documents_bucket", None) is None:
+        if not s.documents_store_secret:
+            raise RuntimeError("DOCUMENTS_STORE_SECRET tanımlı değil (portal-docs kullanıcısı, infra/.env)")
+        request.app.state.documents_bucket = S3Bucket(
+            S3Config(s.objectstore_endpoint, s.documents_store_user, s.documents_store_secret, s.objectstore_secure),
+            s.documents_bucket)
+    return S3ObjectStore(request.app.state.documents_bucket)
 
 
 def get_ingest_queue(request: Request) -> IngestQueue:
@@ -379,10 +380,11 @@ def get_sandbox_files(request: Request) -> SandboxFiles | None:
     s = get_portal_settings()
     if not s.sandbox_files_secret:
         return None
-    if getattr(request.app.state, "sandbox_minio", None) is None:
-        request.app.state.sandbox_minio = Minio(s.minio_endpoint, access_key=s.sandbox_files_user,
-                                                secret_key=s.sandbox_files_secret, secure=s.minio_secure)
-    return MinioSandboxFiles(request.app.state.sandbox_minio, s.sandbox_bucket)
+    if getattr(request.app.state, "sandbox_bucket", None) is None:
+        request.app.state.sandbox_bucket = S3Bucket(
+            S3Config(s.objectstore_endpoint, s.sandbox_files_user, s.sandbox_files_secret, s.objectstore_secure),
+            s.sandbox_bucket)
+    return S3SandboxFiles(request.app.state.sandbox_bucket)
 
 
 def get_embed_service(

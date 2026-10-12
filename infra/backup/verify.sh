@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Yedek doğrulama (docs/08 › Yedekleme): canlı veritabanına DOKUNMADAN, bellekteki geçici Postgres'e
-# (restore-test-db) roller + her veritabanı geri yüklenir; satır sayıları ve göç sürümü manifestle, MinIO nesne
+# (restore-test-db) roller + her veritabanı geri yüklenir; satır sayıları ve göç sürümü manifestle, nesne deposu nesne
 # sayıları ve tüm dosyaların SHA-256 özetleri karşılaştırılır. Sonunda geçici veritabanı silinir.
 #
 #   cd infra && make backup-verify            # en yeni yedek
@@ -79,7 +79,7 @@ for key in $(sed -n 's/^\(satir\.[^=]*\)=.*/\1/p' "$M"); do
 done
 for key in $(sed -n 's/^\(nesne\.[^=]*\)=.*/\1/p' "$M"); do
   b=${key#nesne.}
-  check "minio/$b" "$(man "$key")" "$(find "$DIR/minio/$b" -type f | wc -l | tr -d ' ')"
+  check "objectstore/$b" "$(man "$key")" "$(find "$DIR/objectstore/$b" -type f | wc -l | tr -d ' ')"
 done
 
 [ "$ERR" = 0 ] || fail "sayılar tutmuyor"

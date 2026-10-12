@@ -13,8 +13,6 @@ EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
     "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
-    "hisar-mc:RELEASE.2025-08-13T08-35-41Z": "kendi derlememiz (infra/mc-image, resmî ikili + özet, ADR-028)",
-    "hisar-minio:RELEASE.2025-09-07T16-13-09Z": "yalnızca yerel, tek seferlik eski veri geçişi (minio-eski, goc profili)",
     "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",
 }
 IMAGE = re.compile(r"^\s*image:\s*(?:&\S+\s+)?(?!\*)(\S+)", re.M)   # YAML çapası atlanır, takma ad (*) sayılmaz
@@ -45,8 +43,7 @@ def test_floating_pattern_catches_channel_suffixes():
     assert not FLOATING.search("x/y:1.2.3@sha256:" + "0" * 64)
 
 
-@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/mc-image/Dockerfile",
-                                        "infra/sandbox/Dockerfile"])
+@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile"])
 def test_dockerfile_bases_use_exact_version_and_digest(dockerfile):
     """ANAYASA §7.14: Dockerfile taban imajı da sürüm + özet."""
     text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8")

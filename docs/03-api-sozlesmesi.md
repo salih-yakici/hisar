@@ -184,7 +184,7 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   docs/10). `queue_position`: `pending` iken küresel sıradaki yeri (1 = sıradaki), aksi halde null
   — yalnızca sayı; başka kiracının dokümanına dair bilgi taşımaz.
 - **Silme:** parçalar ve doküman satırı aynı işlemde **hemen** silinir (aramadan çıkar);
-  MinIO nesneleri ardından silinir, başarısız olursa süpürücü toplar (docs/02 › Silme davranışı).
+  Nesne deposundaki dosyalar ardından silinir, başarısız olursa süpürücü toplar (docs/02 › Silme davranışı).
   Koleksiyon silme tüm dokümanlarıyla aynı kural.
 
 - **Arama denemesi (1.4):** koleksiyonu görebilen herkes arar (görünürlük kuralı aynı, görmediği
@@ -919,7 +919,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
-| `storage_unavailable` | 502 | MinIO'ya ulaşılamıyor |
+| `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |

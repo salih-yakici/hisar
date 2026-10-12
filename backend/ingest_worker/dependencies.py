@@ -6,18 +6,18 @@ from datetime import timedelta
 
 import httpx
 from arq.connections import ArqRedis
-from minio import Minio
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.models import catalog
+from hisar_core.objectstore import S3Bucket, S3Config
 from ingest_worker.adapters.arq_queue import ArqQueue
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
-from ingest_worker.adapters.minio_store import MinioObjectStore
 from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantDirectory, PgTenantJobScope
 from ingest_worker.adapters.pg_questions import PgQuestionScope
+from ingest_worker.adapters.s3_store import S3ObjectStore
 from ingest_worker.config import IngestSettings
 from ingest_worker.services.ingest_service import IngestService, Throttle
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
@@ -33,21 +33,23 @@ class Wired:
     sweeper: Sweeper
     question_topics: QuestionTopicsJob
     tool_catalog: ToolCatalogJob
+    buckets: tuple[S3Bucket, ...]
 
 
 def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     if not settings.system_ingest_key:
         raise RuntimeError("SYSTEM_INGEST_KEY tanımlı değil (make ingest-key, docs/05)")
-    if not settings.minio_secret_key:
-        raise RuntimeError("MINIO_SECRET_KEY tanımlı değil (ingest kullanıcısı)")
+    if not settings.documents_store_secret:
+        raise RuntimeError("DOCUMENTS_STORE_SECRET tanımlı değil (ingest kullanıcısı, infra/.env)")
     defaults = load_defaults(settings.limits_file)
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     scope = PgTenantJobScope(sessions)
-    store = MinioObjectStore(Minio(settings.minio_endpoint, access_key=settings.minio_access_key,
-                                   secret_key=settings.minio_secret_key, secure=settings.minio_secure),
-                             settings.minio_bucket, settings.sandbox_bucket)
+    s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
+                  settings.objectstore_secure)
+    buckets = (S3Bucket(s3, settings.documents_bucket), S3Bucket(s3, settings.sandbox_bucket))
+    store = S3ObjectStore(*buckets)
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
@@ -62,7 +64,7 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity))
     tools = ToolCatalogJob(PgTenantDirectory(sessions), scope, embedder)
-    return Wired(engine, http, ingest, sweeper, topics, tools)
+    return Wired(engine, http, ingest, sweeper, topics, tools, buckets)
 
 
 def max_jobs(settings: IngestSettings) -> int:
