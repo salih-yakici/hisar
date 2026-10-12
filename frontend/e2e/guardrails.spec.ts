@@ -55,7 +55,9 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   await page.getByRole("button", { name: "Kaydet ve uygula" }).click()
   await expect(page.getByText("Koruma kuralları uygulandı.")).toBeVisible()
   await ask("Kimlik numaram 10000000146")
-  await expect(page.getByRole("alert")).toContainText("koruma kurallarına takıldı", { timeout: 60_000 })
+  await expect(page.getByRole("alert")).toContainText("koruma kuralına takıldı: TC kimlik numarası", {
+    timeout: 60_000,
+  })
 
   // Temizlik: başlangıç durumu (masaüstü ve mobil aynı kiracıyı sırayla kullanır); bağ kalkar
   await page.goto("/koruma")

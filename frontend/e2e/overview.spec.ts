@@ -11,11 +11,20 @@ test.describe("Panel", () => {
     await expect(page.getByText("İstek (30 gün)")).toBeVisible() // LiteLLM kullanımı (yönetici)
     await expect(page.getByRole("heading", { name: "Hızlı erişim" })).toBeVisible()
     await expect(page.getByText(run.slug, { exact: true })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Başlarken" })).toBeVisible()
+    // Başlarken üç adım tamamlanınca kendiliğinden gizlenir: koşunun önceki senaryoları (anahtar, koleksiyon,
+    // asistan) bitirmiş olabilir. Görünüyorsa kılavuz, görünmüyorsa adımların gerçekten bittiği denetlenir.
+    const onboarding = page.getByRole("heading", { name: "Başlarken" })
+    await page.waitForLoadState("networkidle") // sayılar yüklenmeden kart "yakında" adımlarıyla görünür
+    const guided = await onboarding.isVisible()
+    if (!guided) {
+      const assistants = (await (await page.request.get("/api/assistants")).json()) as unknown[]
+      const keys = (await (await page.request.get("/api/api-keys")).json()) as unknown[]
+      expect(assistants.length > 0 && keys.length > 0).toBe(true)
+    }
     await expect(page.getByRole("heading", { name: "Kısıtlar" })).toBeVisible()
     await expect(page).toHaveTitle("Panel · Hisar")
     await expectNoHorizontalScroll(page)
-    if (info.project.name === "mobile") {
+    if (guided && info.project.name === "mobile") {
       // DNA › Boyutlar: mobilde dokunma hedefi 44px
       const box = await page.getByRole("button", { name: "Kılavuzu gizle" }).boundingBox()
       expect(box?.height).toBeGreaterThanOrEqual(44)

@@ -44,6 +44,6 @@ test("landing: İngilizceye geçiş, yenilemede kalır, giriş sayfası da İngi
   await expect(page.getByRole("main").getByRole("link", { name: "Create account" })).toHaveAttribute("href", /lang=en/)
   await expectNoHorizontalScroll(page)
   await page.reload()
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your AI assistants")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your AI agents")
   await expect(page).toHaveTitle("Enterprise AI, without your data leaving the building · Hisar")
 })
