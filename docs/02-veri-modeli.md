@@ -740,6 +740,18 @@ CREATE TABLE webhook_deliveries (                     -- RLS + FORCE; içeriksiz
 );
 ```
 
+## Koşu izi (göç 0043, ADR-050)
+
+```sql
+ALTER TABLE assistant_runs ADD
+  model_role (strong / medium…; ad değil), turns (model çağrısı), retries, fallback_used,
+  finish (answered | not_found | empty | turn_limit | approval | error),
+  timeline jsonb ≤ 200 olay [{k: model|tool|retry|fallback, ms, tokens?, tools?, problem?, reason?, tool?, ok?,
+                              error?, count?, pending?}],   -- soru, cevap, araç girdisi / çıktısı YOK (kural 4)
+  api_run_id uuid NULL;                                      -- /v1/runs'tan geldiyse
+CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, started_at DESC);
+```
+
 ## Kurum araç kuralları (göç 0042, ADR-049)
 
 ```sql

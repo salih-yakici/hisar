@@ -59,6 +59,7 @@ class AssistantHealthService:
                               {k: int(c[k]) for k in ("unreachable", "tool_error", "timeout") if c[k]})
              for c in connections],
             [RecentError(e["started_at"], e["assistant_slug"], name_of(e["assistant_slug"], names), e["error_code"],
-                         e["error_category"] or "internal", e["guard_rule"], e["request_id"]) for e in recent],
+                         e["error_category"] or "internal", e["guard_rule"], e["request_id"], e.get("id"))
+             for e in recent],
             self._retention, daily, pending,
         )

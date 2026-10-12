@@ -67,6 +67,8 @@ class Limit(StrEnum):
     MCP_CATALOG_REFRESH_H = "mcp_catalog_refresh_h"
     WEBHOOKS_PER_TENANT = "webhooks_per_tenant"
     TOOL_RULES_PER_TENANT = "tool_rules_per_tenant"       # ADR-049: bağlı sistem araç kuralları
+    AGENT_EMPTY_RETRIES = "agent_empty_retries"           # ADR-050: boş / geçersiz cevapta yeniden deneme
+    AGENT_FALLBACK_ENABLED = "agent_fallback_enabled"     # ADR-050: 1 → yedek model denenir
     WEBHOOK_RETRIES = "webhook_retries"
     WEBHOOK_RETENTION_DAYS = "webhook_retention_days"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü

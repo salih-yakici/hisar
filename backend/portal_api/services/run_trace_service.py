@@ -1,0 +1,47 @@
+"""Koşu izi (ADR-050, owner/admin): asistan koşularının listesi ve tek koşunun zaman çizelgesi — içeriksiz.
+
+Soru, cevap, araç girdisi ve çıktısı burada YOK (kural 4, ADR-031): model turları (süre, token), araç adımları
+(ad, süre, sonuç, kayıt sayısı), yeniden deneme / yedek model olayları, hata kategorisi ve istek kimliği.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal, Role
+from portal_api.domain.assistant_health import name_of
+from portal_api.domain.usage import clean_range
+from portal_api.ports import TenantScope
+
+PAGE = 50
+CHANNELS = ("portal", "api", "embed", "eval", "preview")
+FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error")
+
+
+class RunTraceService:
+    def __init__(self, scope: TenantScope, retention_days: int) -> None:
+        self._scope, self._retention = scope, retention_days
+
+    async def list(self, actor: Principal, start: date | None, end: date | None, today: date,
+                   slug: str | None = None, channel: str | None = None, finish: str | None = None,
+                   before: datetime | None = None) -> list[dict]:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        if channel is not None and channel not in CHANNELS or finish is not None and finish not in FINISHES:
+            raise AppError("validation_error", 422, "Kanal ya da sonuç süzgeci geçersiz")
+        start, end = clean_range(start, end, today)
+        start = max(start, today - timedelta(days=self._retention - 1))
+        end = max(end, start)
+        async with self._scope(actor.tenant_id) as uow:
+            names = {a.slug: a.name for a in await uow.assistants.list()}
+            rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before)
+        return [{**r, "assistant_name": name_of(r["assistant_slug"], names)} for r in rows]
+
+    async def get(self, actor: Principal, run_id: UUID) -> dict:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            row = await uow.runs.get_run(run_id)
+            if row is None:
+                raise AppError("not_found", 404, "Koşu bulunamadı (saklama süresi dolmuş olabilir)")
+            names = {a.slug: a.name for a in await uow.assistants.list()}
+        return {**row, "assistant_name": name_of(row["assistant_slug"], names)}

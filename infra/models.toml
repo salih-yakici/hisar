@@ -100,6 +100,9 @@ embedding = "bge-m3"            # sunucuyla aynı model: vektörler aynı uzayda
 [ollama.aliases]
 judge = "judge"                 # bp-judge (sunucuyla aynı)
 
+[ollama.fallbacks]              # ADR-050: rol cevap üretemezse ajan bir kez yedeğini dener (sunucuda tek model: yok)
+strong = "medium"
+
 [ollama.models."qwen2.5-14b"]
 kind = "chat"
 customer = true

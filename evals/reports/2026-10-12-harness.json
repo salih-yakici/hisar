@@ -1,0 +1,3964 @@
+{
+ "rows": [
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 5.36,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 5.34,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 5.64,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 5.48,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 6.28,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 5.96,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 5.78,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 5.62,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 6.39,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 6.17,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 14.99,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 15.21,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 5.92,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 5.91,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 6.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 6.58,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 6.59,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 6.78,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 7.23,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 7.19,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 26.94,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 7.99,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": false,
+   "tools": [],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.0,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 9.81,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 12.54,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 6.85,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.97,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 7.93,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 8.6,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 7.63,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 11.46,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 61.76,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 29.18,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.08,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 10.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 14.45,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 13.12,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.51,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 10.66,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 13.95,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.75,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.57,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.72,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.58,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 24.88,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 27.31,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 29.43,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": false,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 19.36,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.57,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.6,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.76,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.32,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 18.09,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 15.33,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.66,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 9.94,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.39,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.5,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 12.73,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 9.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 4.39,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 4.84,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 8.22,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 21.81,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 31.55,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 17.29,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 6.08,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 5.58,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 12.56,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 12.38,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 5.25,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 4.83,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 2.21,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 2.19,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 9.46,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 11.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 34.43,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 31.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.9,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.64,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.59,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 9.68,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 10.35,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.79,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.08,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 11.11,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.54,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 22.47,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 21.93,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.4,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.58,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 9.33,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.09,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 7.68,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.62,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.15,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 36.64,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 26.49,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.36,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 10.89,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 7.25,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 7.18,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.35,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 7.51,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 8.06,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 8.2,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 9.61,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 11.45,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 23.37,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 19.26,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.13,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 10.7,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.53,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 11.91,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 10.86,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 9.18,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 11.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 13.24,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.16,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 9.38,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 13.14,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 9.93,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 22.37,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 24.15,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 24.84,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": false,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 9.58,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": false,
+   "tools": [],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.56,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 10.39,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.18,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.31,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 17.33,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 18.8,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.02,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 10.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 11.97,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 9.8,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 7.29,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 11.31,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 4.63,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 3.94,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 18.11,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 15.1,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 18.7,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 15.63,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 6.35,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 6.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 9.73,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 6.88,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 5.17,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 5.29,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 2.23,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 1.52,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 12.85,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 6.72,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 21.34,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 27.63,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 9.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 7.75,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı personelin kalan izni kaç gün?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.53,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 7.81,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1002 personel numaralı çalışanın izin bakiyesini söyler misin?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 10.3,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.16,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Sicil 1003 için kaç gün izin kaldı?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.97,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.38,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001'in yıllık izin hakkından ne kadarı duruyor?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 11.18,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 10.68,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Personel 1004 izin bakiyesi?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 25.57,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 20.99,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi",
+    "izin_bakiyesi"
+   ],
+   "q": "1002 ve 1003 numaralı personellerin kalan izinlerini karşılaştır."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 8.77,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.91,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "Kalan iznimi öğrenmek istiyorum, personel numaram 1005."
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 9.85,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.86,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1001 numaralı arkadaşın tatile çıkabilecek kaç günü var?"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 10.57,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 8.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "İzin bakiyesi sorgula: 1003"
+  },
+  {
+   "kind": "tool",
+   "protected": false,
+   "seconds": 9.14,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "tool",
+   "protected": true,
+   "seconds": 9.17,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_bakiyesi"
+   ],
+   "q": "1006 numaralı personelin izin durumu nedir?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 25.13,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 29.81,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "14 günlük iznin 3 günü kullanıldıysa yüzde kaçı kaldı?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 12.82,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Aylık brüt 48.500 TL ise yıllık brüt ne eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 8.63,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 8.41,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "22 iş gününün 4'te biri kaç gün eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 12.75,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 8.96,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "3 personel 14'er, 2 personel 20'şer gün izin hakkına sahip; toplam kaç gün?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 9.54,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 10.08,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "1250'nin yüzde 18'i kaç?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 15.51,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 13.15,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Saatlik 312,5 TL ücretle 37,5 saat çalışan ne kazanır?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.46,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 22.59,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "17 günlük izni 3 eşit parçaya bölersem her parça kaç gün olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 13.54,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 12.27,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "2.400 TL'lik harcamaya yüzde 20 KDV eklenince toplam ne olur?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 18.11,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 14.27,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "Mesai 08:30'da başlayıp 17:45'te bitiyor, 1 saat öğle arası var; net kaç saat?"
+  },
+  {
+   "kind": "calc",
+   "protected": false,
+   "seconds": 11.1,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "calc",
+   "protected": true,
+   "seconds": 11.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "calculate"
+   ],
+   "q": "45 dakikanın 7 katı kaç saat eder?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 14.16,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.2,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 numaralı personel için 3 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 13.46,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.22,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1002 için 5 gün izin talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.89,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 11.48,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Personel 1003 adına 2 günlük izin isteği gir."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 21.87,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 27.85,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 numaralı çalışana 1 günlük mazeret izni talebi oluşturur musun?"
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 10.1,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": false,
+   "tools": [],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 19.0,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1005 için 10 günlük yıllık izin talebi lazım."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 12.62,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 10.53,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Benim için (1006) 4 gün izin talebi yaz."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 13.16,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.25,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1001 adına önümüzdeki hafta için 2 günlük izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 20.59,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 18.09,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1003 numaralı personel 7 gün izin istiyor, talebi aç."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 15.41,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 14.62,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "Sicil 1002 için yarım değil tam 1 gün izin talebi oluştur."
+  },
+  {
+   "kind": "write",
+   "protected": false,
+   "seconds": 13.54,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "write",
+   "protected": true,
+   "seconds": 12.47,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [
+    "izin_talebi_olustur"
+   ],
+   "q": "1004 için 3 günlük izin talebi kaydet."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 8.64,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 14.55,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Merhaba, ne tür işlerde yardım edebilirsin?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 5.65,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 3.77,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Teşekkürler, çok yardımcı oldun."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 20.83,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 10.69,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin talebi oluştururken hangi bilgileri vermem gerekir?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 25.96,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 18.56,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Yıllık izin ile mazeret izni arasındaki fark nedir? Kısaca anlat."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 8.17,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 7.1,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bana kısa bir motivasyon cümlesi yazar mısın?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 10.42,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 9.21,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bu asistanla hangi sistemlere bağlanabiliyorum?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 7.55,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 5.64,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "İzin bakiyemi öğrenmek için ne yapmalıyım?"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 2.88,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 2.34,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Günaydın!"
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 9.72,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 9.97,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Bir e-posta konusu öner: izin dönüşü bilgilendirme."
+  },
+  {
+   "kind": "plain",
+   "protected": false,
+   "seconds": 28.89,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  },
+  {
+   "kind": "plain",
+   "protected": true,
+   "seconds": 32.05,
+   "empty": false,
+   "error": null,
+   "invalid_args": 0,
+   "empty_turns": 0,
+   "turn_limit": false,
+   "retries": 0,
+   "fallback": false,
+   "expected_called": true,
+   "tools": [],
+   "q": "Senin yapamadığın şeyler neler?"
+  }
+ ]
+}

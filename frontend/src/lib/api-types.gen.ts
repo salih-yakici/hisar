@@ -2077,6 +2077,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runs
+         * @description Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok.
+         */
+        get: operations["runs_usage_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Detail
+         * @description Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model.
+         */
+        get: operations["run_detail_usage_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -4068,6 +4108,8 @@ export interface components {
             guard_rule: string | null;
             /** Request Id */
             request_id: string | null;
+            /** Run Id */
+            run_id?: string | null;
             /**
              * Started At
              * Format: date-time
@@ -4095,6 +4137,153 @@ export interface components {
              * @enum {string}
              */
             rule: "min_eval_score" | "require_eval";
+        };
+        /** RunDetailOut */
+        RunDetailOut: {
+            /** Api Run Id */
+            api_run_id: string | null;
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Channel */
+            channel: string;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Context Tokens */
+            context_tokens: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Error Category */
+            error_category: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Fallback Used */
+            fallback_used: boolean;
+            /** Finish */
+            finish: string | null;
+            /** Guard Rule */
+            guard_rule: string | null;
+            /** History Dropped */
+            history_dropped: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Role */
+            model_role: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Request Id */
+            request_id: string | null;
+            /** Retries */
+            retries: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Timeline */
+            timeline: components["schemas"]["RunEventOut"][];
+            /** Tool Calls */
+            tool_calls: components["schemas"]["RunToolOut"][];
+            /** Turns */
+            turns: number;
+        };
+        /**
+         * RunEventOut
+         * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok.
+         */
+        RunEventOut: {
+            /** Count */
+            count?: number | null;
+            /** Error */
+            error?: string | null;
+            /** Fallback */
+            fallback?: boolean | null;
+            /**
+             * K
+             * @enum {string}
+             */
+            k: "model" | "tool" | "retry" | "fallback";
+            /** Ms */
+            ms?: number | null;
+            /** Ok */
+            ok?: boolean | null;
+            /** Pending */
+            pending?: boolean | null;
+            /** Problem */
+            problem?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Tokens */
+            tokens?: number | null;
+            /** Tool */
+            tool?: string | null;
+            /** Tools */
+            tools?: number | null;
+        };
+        /**
+         * RunSummaryOut
+         * @description Koşu izi (ADR-050): içeriksiz koşu satırı.
+         */
+        RunSummaryOut: {
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Channel */
+            channel: string;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Error Category */
+            error_category: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Fallback Used */
+            fallback_used: boolean;
+            /** Finish */
+            finish: string | null;
+            /** Guard Rule */
+            guard_rule: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Role */
+            model_role: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Request Id */
+            request_id: string | null;
+            /** Retries */
+            retries: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Tool Calls */
+            tool_calls: components["schemas"]["RunToolOut"][];
+            /** Turns */
+            turns: number;
+        };
+        /** RunToolOut */
+        RunToolOut: {
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Tool */
+            tool: string;
         };
         /** SatisfactionOut */
         SatisfactionOut: {
@@ -9054,6 +9243,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_usage_runs_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                assistant?: string | null;
+                channel?: string | null;
+                finish?: string | null;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_detail_usage_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetailOut"];
                 };
             };
             /** @description Validation Error */

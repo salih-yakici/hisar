@@ -63,6 +63,8 @@ def test_prefix_change_renames_every_layer():
     (lambda r: r["vllm"]["aliases"].update(yok="x"), "rol tanımlı değil"),
     (lambda r: r["vllm"]["models"]["bge-m3"].pop("context"), "context"),
     (lambda r: r["vllm"]["models"]["bge-m3"]["args"].extend(["--max-model-len", "512"]), "tek kaynak"),
+    (lambda r: r["vllm"].update(fallbacks={"strong": "yok"}), "iki rol de tanımlı"),
+    (lambda r: r["vllm"].update(fallbacks={"strong": "embedding"}), "sohbet rolü"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)
@@ -124,3 +126,12 @@ def test_context_is_single_source_for_vllm_and_ollama():
     strong = local.model("strong")
     assert entries[strong.name]["litellm_params"]["num_ctx"] == strong.context
     assert "num_ctx" not in entries[local.model("embedding").name]["litellm_params"]
+
+
+def test_fallback_role_only_when_it_is_another_model():
+    """ADR-050: yerelde güçlü rolün yedeği orta model; sunucuda ikisi aynı model → yedek yok."""
+    assert parse(RAW, "ollama").fallback("strong") == "bp-qwen2.5-7b"
+    assert parse(RAW, "ollama").fallback("medium") is None
+    raw = deepcopy(RAW)
+    raw["vllm"]["fallbacks"] = {"strong": "medium"}
+    assert parse(raw, "vllm").fallback("strong") is None                     # tek GPU: aynı model

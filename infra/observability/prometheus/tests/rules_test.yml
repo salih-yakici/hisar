@@ -243,6 +243,37 @@ tests:
         alertname: AssistantErrorRateHigh
         exp_alerts: []
 
+  # --- AssistantEmptyAnswerRateHigh: dakikada 20 koşudan 2'si boş (%10) → alarm
+  - interval: 1m
+    input_series:
+      - series: 'hisar_assistant_runs_total{outcome="answered", category="", channel="portal"}'
+        values: "0+18x40"
+      - series: 'hisar_assistant_runs_total{outcome="error", category="model", channel="portal"}'
+        values: "0+2x40"
+      - series: 'hisar_assistant_empty_answers_total'
+        values: "0+2x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: AssistantEmptyAnswerRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asistan boş cevap oranı 10%"
+              description: "Son 15 dakikada asistan koşularının %5'inden fazlası denemelere ve yedek modele rağmen cevapsız kaldı (empty_answer). Model sunucusunun durumunu ve son değişen araç tanımlarını incele; koşu ayrıntısı: Analitik › Koşular (sonuç: Boş cevap)."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- AssistantEmptyAnswerRateHigh: %2 → alarm yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_assistant_runs_total{outcome="answered", category="", channel="portal"}'
+        values: "0+49x40"
+      - series: 'hisar_assistant_empty_answers_total'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: AssistantEmptyAnswerRateHigh
+        exp_alerts: []
+
   # --- AssistantLatencyHigh: koşuların çoğu 45–60 sn → alarm
   - interval: 1m
     input_series:

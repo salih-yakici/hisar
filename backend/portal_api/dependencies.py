@@ -83,6 +83,7 @@ from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
 from portal_api.services.question_insights_service import QuestionInsightsService
+from portal_api.services.run_trace_service import RunTraceService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
@@ -481,6 +482,10 @@ def get_assistant_insights_service(scope: TenantScope = Depends(get_scope),
 
 def get_assistant_health_service(scope: TenantScope = Depends(get_scope)) -> AssistantHealthService:
     return AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days)
+
+
+def get_run_trace_service(scope: TenantScope = Depends(get_scope)) -> RunTraceService:
+    return RunTraceService(scope, get_portal_settings().assistant_run_retention_days)
 
 
 def usage_model_label(catalog: ModelCatalog):

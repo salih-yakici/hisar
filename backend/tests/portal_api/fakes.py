@@ -260,6 +260,7 @@ class _FakeUoW:
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3,
                 Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
                 Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
+                Limit.AGENT_EMPTY_RETRIES: 2, Limit.AGENT_FALLBACK_ENABLED: 1,
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
@@ -715,6 +716,15 @@ class _FakeRuns:
 
     async def recent_errors(self, start, end, limit, slug=None):
         return [r for r in self._rows.get("recent", []) if slug is None or r["assistant_slug"] == slug][:limit]
+
+    async def list_runs(self, start, end, slug, channel, finish, limit, before=None):
+        rows = [r for r in self._rows.get("runs", []) if (slug is None or r["assistant_slug"] == slug)
+                and (channel is None or r["channel"] == channel) and (finish is None or r["finish"] == finish)
+                and (before is None or r["started_at"] < before)]
+        return sorted(rows, key=lambda r: r["started_at"], reverse=True)[:limit]
+
+    async def get_run(self, run_id):
+        return next((r for r in self._rows.get("runs", []) if r["id"] == run_id), None)
 
 
 class _FakeBilling:

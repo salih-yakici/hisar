@@ -41,6 +41,8 @@ import { Route as AppSkillerSlugRouteImport } from './routes/_app/skiller/$slug'
 import { Route as AppSkillerYeniRouteImport } from './routes/_app/skiller/yeni'
 import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
 import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
+import { Route as AppAnalitikKosularIndexRouteImport } from './routes/_app/analitik_.kosular.index'
+import { Route as AppAnalitikKosularRunIdRouteImport } from './routes/_app/analitik_.kosular.$runId'
 import { Route as AppAsistanlarAssistantIdIstatistikRouteImport } from './routes/_app/asistanlar/$assistantId_.istatistik'
 
 const AppRoute = AppRouteImport.update({
@@ -204,6 +206,16 @@ const YonetimKurumlarSlugRoute = YonetimKurumlarSlugRouteImport.update({
   path: '/kurumlar/$slug',
   getParentRoute: () => YonetimRoute,
 } as any)
+const AppAnalitikKosularIndexRoute = AppAnalitikKosularIndexRouteImport.update({
+  id: '/analitik_/kosular/',
+  path: '/analitik/kosular/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnalitikKosularRunIdRoute = AppAnalitikKosularRunIdRouteImport.update({
+  id: '/analitik_/kosular/$runId',
+  path: '/analitik/kosular/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAsistanlarAssistantIdIstatistikRoute =
   AppAsistanlarAssistantIdIstatistikRouteImport.update({
     id: '/asistanlar/$assistantId_/istatistik',
@@ -243,7 +255,9 @@ export interface FileRoutesByFullPath {
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
+  '/analitik/kosular/': typeof AppAnalitikKosularIndexRoute
 }
 export interface FileRoutesByTo {
   '/baslangic': typeof BaslangicRoute
@@ -276,7 +290,9 @@ export interface FileRoutesByTo {
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
   '/skiller': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
+  '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
+  '/analitik/kosular': typeof AppAnalitikKosularIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -312,7 +328,9 @@ export interface FileRoutesById {
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/_app/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/_app/analitik_/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/_app/asistanlar/$assistantId_/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
+  '/_app/analitik_/kosular/': typeof AppAnalitikKosularIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -348,7 +366,9 @@ export interface FileRouteTypes {
     | '/koleksiyonlar/'
     | '/skiller/'
     | '/yonetim/kurumlar/'
+    | '/analitik/kosular/$runId'
     | '/asistanlar/$assistantId/istatistik'
+    | '/analitik/kosular/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/baslangic'
@@ -381,7 +401,9 @@ export interface FileRouteTypes {
     | '/koleksiyonlar'
     | '/skiller'
     | '/yonetim/kurumlar'
+    | '/analitik/kosular/$runId'
     | '/asistanlar/$assistantId/istatistik'
+    | '/analitik/kosular'
   id:
     | '__root__'
     | '/_app'
@@ -416,7 +438,9 @@ export interface FileRouteTypes {
     | '/_app/koleksiyonlar/'
     | '/_app/skiller/'
     | '/yonetim/kurumlar/'
+    | '/_app/analitik_/kosular/$runId'
     | '/_app/asistanlar/$assistantId_/istatistik'
+    | '/_app/analitik_/kosular/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -653,6 +677,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YonetimKurumlarSlugRouteImport
       parentRoute: typeof YonetimRoute
     }
+    '/_app/analitik_/kosular/': {
+      id: '/_app/analitik_/kosular/'
+      path: '/analitik/kosular'
+      fullPath: '/analitik/kosular/'
+      preLoaderRoute: typeof AppAnalitikKosularIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/analitik_/kosular/$runId': {
+      id: '/_app/analitik_/kosular/$runId'
+      path: '/analitik/kosular/$runId'
+      fullPath: '/analitik/kosular/$runId'
+      preLoaderRoute: typeof AppAnalitikKosularRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/asistanlar/$assistantId_/istatistik': {
       id: '/_app/asistanlar/$assistantId_/istatistik'
       path: '/asistanlar/$assistantId/istatistik'
@@ -682,7 +720,9 @@ interface AppRouteChildren {
   AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
   AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
   AppSkillerIndexRoute: typeof AppSkillerIndexRoute
+  AppAnalitikKosularRunIdRoute: typeof AppAnalitikKosularRunIdRoute
   AppAsistanlarAssistantIdIstatistikRoute: typeof AppAsistanlarAssistantIdIstatistikRoute
+  AppAnalitikKosularIndexRoute: typeof AppAnalitikKosularIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -704,8 +744,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
   AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
   AppSkillerIndexRoute: AppSkillerIndexRoute,
+  AppAnalitikKosularRunIdRoute: AppAnalitikKosularRunIdRoute,
   AppAsistanlarAssistantIdIstatistikRoute:
     AppAsistanlarAssistantIdIstatistikRoute,
+  AppAnalitikKosularIndexRoute: AppAnalitikKosularIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

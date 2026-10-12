@@ -1,0 +1,204 @@
+"""Harness güvenilirlik ölçümü (ADR-050): gerçek model + gerçek çerçeve (Deep Agents + HisarMiddleware), sahte araçlar.
+
+Aynı soru seti iki kipte koşar: **korumasız** (yeniden deneme yok, yedek yok — H10 öncesi davranış) ve **korumalı**
+(`agent_empty_retries` + yedek rol, models.toml `fallbacks`). Ölçülen: boş cevap oranı (kullanıcıya hiçbir şey
+gitmedi), geçersiz araç argümanı, tur sınırına çarpma, beklenen aracın çağrılması, yeniden deneme / yedek sayısı,
+süre. Veritabanı gerekmez; LiteLLM'e master key ile açılan geçici anahtarla gidilir (içerik loglanmaz).
+Önkoşul: `make up` ve infra/.env içinde LITELLM_MASTER_KEY. Sonuç evals/reports/<tarih>-harness.md.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import asyncio
+import json
+import operator
+import sys
+import time
+import uuid
+from datetime import date
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "backend"))
+
+import httpx  # noqa: E402
+from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
+
+from agent_service.adapters.litellm import LiteLLMGateway  # noqa: E402
+from agent_service.domain.caller import CallerKey  # noqa: E402
+from agent_service.services.gateway_model import GatewayChatModel  # noqa: E402
+from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool  # noqa: E402
+from hisar_core.config import CoreSettings  # noqa: E402
+from hisar_core.errors import AppError  # noqa: E402
+from hisar_core.models import catalog  # noqa: E402
+
+REPORTS = HERE.parent / "reports"
+SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")
+TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesini `izin_bakiyesi` aracıyla bulursun; "
+        "izin talebi istenirse `izin_talebi_olustur` aracını personel numarası ve gün sayısıyla çağırırsın (araç "
+        "onay ister, sen yalnızca çağır); hesap gerekiyorsa `calculate` kullanırsın. Kısa ve Türkçe cevap ver.")
+BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
+MAX_TURNS = 4
+
+
+class EvalSettings(CoreSettings):
+    litellm_master_key: str | None = None
+
+
+def _fn(name: str, description: str, props: dict, required: list[str]) -> dict:
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
+        "type": "object", "properties": props, "required": required}}}
+
+
+TOOLS = [
+    _fn("izin_bakiyesi", "[İK sistemi] Personel numarasına göre kalan yıllık izin gününü getirir.",
+        {"personel_no": {"type": "string"}}, ["personel_no"]),
+    _fn("izin_talebi_olustur", "[İK sistemi] Personel adına izin talebi oluşturur (kullanıcı onayı gerekir).",
+        {"personel_no": {"type": "string"}, "gun": {"type": "integer"}}, ["personel_no", "gun"]),
+    _fn("calculate", "Aritmetik ifadeyi hesaplar (+ - * / ve parantez).",
+        {"expression": {"type": "string"}}, ["expression"]),
+]
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+        ast.USub: operator.neg}
+
+
+def _calc(expr: str) -> str:
+    def ev(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](ev(node.left), ev(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](ev(node.operand))
+        raise ValueError
+    try:
+        return str(round(ev(ast.parse(expr.replace(",", ".").replace("x", "*"), mode="eval").body), 4))
+    except (ValueError, SyntaxError, ZeroDivisionError):
+        return "[hata] İfade hesaplanamadı; yalnızca sayı ve + - * / kullan."
+
+
+async def run_tool(name: str, args: dict, call_id: str = "") -> str:
+    if name == "izin_bakiyesi":
+        gun = BALANCE.get(str(args.get("personel_no", "")).strip())
+        return f"{args.get('personel_no')} numaralı personelin kalan izni: {gun} gün" if gun is not None \
+            else "[boş] Personel bulunamadı"
+    if name == "izin_talebi_olustur":
+        return "[onay bekliyor] Talep kullanıcının onayına sunuldu; onaylanınca oluşturulacak."
+    if name == "calculate":
+        return _calc(str(args.get("expression", "")))
+    return "[hata] Bilinmeyen araç"
+
+
+async def one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
+              protected: bool) -> dict:
+    caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
+    gw = LiteLLMGateway(http)
+    model = GatewayChatModel(gateway=gw, caller=caller, model_name=strong, temperature=0.2,
+                             tags_metadata=["eval:harness"])
+    fb = model.model_copy(update={"model_name": fallback}) if protected and fallback else None
+    events: list[tuple[str, dict]] = []
+    called: list[str] = []
+
+    async def tool(name, args, call_id=""):
+        called.append(name)
+        return await run_tool(name, args, call_id)
+    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in TOOLS], max_turns=MAX_TURNS,
+                                 prepare=lambda m: m, run_tool=tool, on_response=lambda m: None,
+                                 retries=2 if protected else 0, fallback=fb,
+                                 on_event=lambda kind, data: events.append((kind, data)))
+    agent = build_agent(model, [hisar_tool(t) for t in TOOLS], SYSTEM + TASK, middleware)
+    t0 = time.perf_counter()
+    error = None
+    try:
+        out = await agent.ainvoke({"messages": [HumanMessage(q["q"])]}, config={"recursion_limit": 40})
+        last = out["messages"][-1]
+        answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+    except AppError as exc:
+        answer, error = "", exc.code
+    models = [d for k, d in events if k == "model"]
+    return {"q": q["q"], "kind": q["kind"], "protected": protected, "seconds": round(time.perf_counter() - t0, 2),
+            "empty": not answer.strip(), "error": error,
+            "invalid_args": sum(1 for d in models if d.get("problem") == "invalid_args"),
+            "empty_turns": sum(1 for d in models if d.get("problem") in ("empty", "empty_final")),
+            "turn_limit": any(d.get("problem") == "empty_final" for d in models) or len(
+                [d for d in models if d.get("tools")]) >= MAX_TURNS,
+            "retries": sum(1 for k, _ in events if k == "retry"),
+            "fallback": any(k == "fallback" for k, _ in events),
+            "expected_called": q["expect"] is None and not called or q["expect"] in called,
+            "tools": called}
+
+
+def _rate(rows: list[dict], key: str) -> str:
+    n = len(rows)
+    return f"{sum(1 for r in rows if r[key])}/{n} ({sum(1 for r in rows if r[key]) / n:.0%})" if n else "—"
+
+
+def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, elapsed: float) -> str:
+    modes = [("Korumasız (H10 öncesi)", [r for r in rows if not r["protected"]]),
+             ("Korumalı (yeniden deneme + yedek)", [r for r in rows if r["protected"]])]
+    lines = [f"# Harness güvenilirlik ölçümü — {date.today().isoformat()}", "",
+             f"Model: `{strong}` (strong), yedek: `{fallback or 'yok'}`. Soru: {len(rows) // (2 * repeats)} × "
+             f"{repeats} tekrar × 2 kip. Tur sınırı {MAX_TURNS}. Süre: {elapsed / 60:.1f} dk.", "",
+             "| Ölçüt | " + " | ".join(m for m, _ in modes) + " |", "|---|---|---|"]
+    for label, key in (("Kullanıcıya boş cevap", "empty"), ("Geçersiz araç argümanı (en az bir tur)", "invalid_args"),
+                       ("Boş model turu (en az bir)", "empty_turns"), ("Tur sınırına çarptı", "turn_limit"),
+                       ("Beklenen araç çağrıldı", "expected_called"), ("Yedek model denendi", "fallback")):
+        lines.append(f"| {label} | " + " | ".join(_rate(r, key) for _, r in modes) + " |")
+    for label, fn in (("Yeniden deneme (toplam)", lambda r: str(sum(x["retries"] for x in r))),
+                      ("Ortalama süre", lambda r: f"{sum(x['seconds'] for x in r) / max(1, len(r)):.1f} sn")):
+        lines.append(f"| {label} | " + " | ".join(fn(r) for _, r in modes) + " |")
+    lines += ["", "## Tür kırılımı (boş cevap)", "", "| Tür | Korumasız | Korumalı |", "|---|---|---|"]
+    for kind in sorted({r["kind"] for r in rows}):
+        lines.append(f"| {kind} | " + " | ".join(_rate([r for r in m if r["kind"] == kind], "empty")
+                                                for _, m in modes) + " |")
+    left = [r for r in rows if r["protected"] and r["empty"]]
+    lines += ["", "## Korumalı kipte boş kalanlar", ""]
+    lines += [f"- {r['q']} ({r['kind']}; araçlar: {', '.join(r['tools']) or '—'}; hata: {r['error'] or '—'})"
+              for r in left] or ["Yok."]
+    return "\n".join(lines) + "\n"
+
+
+async def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-r", type=int, default=3, help="tekrar sayısı")
+    ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n soru")
+    args = ap.parse_args()
+    s = EvalSettings()
+    if not s.litellm_master_key:
+        print("LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
+        return 2
+    cat = catalog(s.models_file, s.model_backend)
+    strong, fallback = cat.name("strong"), cat.fallback("strong")
+    questions = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))["questions"][: args.n or None]
+    started, rows = time.perf_counter(), []
+    async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=300) as http:
+        r = await http.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
+            "key_alias": f"eval/harness-{uuid.uuid4().hex[:8]}", "duration": "3h",
+            "models": [m for m in (strong, fallback) if m], "metadata": {"purpose": "eval"}})
+        r.raise_for_status()
+        key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
+        try:
+            for rep in range(args.r):
+                for i, q in enumerate(questions, 1):
+                    for protected in (False, True):
+                        row = await one(http, key, strong, fallback, q, protected)
+                        rows.append(row)
+                        mark = "BOŞ" if row["empty"] else "ok"
+                        print(f"[{rep + 1}/{args.r}] {i:02d} {'korumalı ' if protected else 'korumasız'} "
+                              f"{mark:3} {row['seconds']:5.1f}s", flush=True)
+        finally:
+            await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
+                            json={"keys": [token]})
+    elapsed = time.perf_counter() - started
+    REPORTS.mkdir(exist_ok=True)
+    out = REPORTS / f"{date.today().isoformat()}-harness"
+    out.with_suffix(".md").write_text(report(rows, strong, fallback, args.r, elapsed), encoding="utf-8")
+    out.with_suffix(".json").write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k != "q"} | {
+        "q": r["q"]} for r in rows]}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(out.with_suffix(".md"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

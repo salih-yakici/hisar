@@ -79,7 +79,8 @@ class Limits:
                        Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
                        Limit.CHAT_HISTORY_TOKENS: 12000,
                        Limit.TOOLS_PER_ASSISTANT: 6, Limit.TOOLS_SELECTED_PER_RUN: 8,
-                       Limit.TOOL_SELECT_MIN_SCORE: 30} | {
+                       Limit.TOOL_SELECT_MIN_SCORE: 30,
+                       Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -184,7 +185,8 @@ async def test_client_system_and_tool_messages_are_dropped():
 
 
 async def test_turn_limit_forces_answer_without_tools():
-    model = ScriptedModel(*[tool_call("calculate", {"expression": "1+1"}, f"c{i}") for i in range(10)])
+    model = ScriptedModel(tool_call("calculate", {"expression": "1+1"}, "c0"),
+                          tool_call("calculate", {"expression": "1+1"}, "c1"), answer("2 [1]"))
     out = await runner(model, Limits(agent_max_turns=2)).handle(CALLER, body())
     tools_offered = ["tools" in b for _, b in model.calls]
     assert tools_offered == [True, True, False]                             # 2 tur, sonra araçsız son çağrı
@@ -225,6 +227,7 @@ async def test_concurrency_gate_rejects_when_full():
     assert e.value.code == "agent_busy"
     await gate.leave(TENANT)
     await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1), gate=gate).handle(CALLER, body())
+    await asyncio.sleep(0)                          # bırakma ayrı görevde (iptale dayanıklı, ADR-050)
     assert await gate.try_enter(TENANT, 1)                                        # çalıştırma sonrası yer boşaldı
 
 
@@ -256,6 +259,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     final = events[-1]
     assert final["choices"][0]["finish_reason"] == "stop" and final["metadata"]["answer"].startswith("Yıllık izin")
     assert final["metadata"]["sources"][0]["filename"] == "izin.md" and final["usage"]["total_tokens"] == 30
+    await asyncio.sleep(0)
     assert raw.endswith(b"data: [DONE]\n\n") and await gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
 
 
@@ -299,6 +303,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
         CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
     assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı", "request_id": ""}}
+    await asyncio.sleep(0)
     assert await gate.try_enter(TENANT, 1)
 
 
@@ -418,7 +423,9 @@ async def test_unknown_tenant_assistant_is_404():
 async def test_model_calls_carry_tenant_scoped_assistant_tag():
     model = ScriptedModel(answer("ok"))
     await runner(model).handle(CALLER, body())
-    assert model.calls[0][1]["metadata"] == {"tags": [f"t:{TENANT}:assistant:dokuman-asistani"]}
+    meta = model.calls[0][1]["metadata"]
+    assert meta["tags"] == [f"t:{TENANT}:assistant:dokuman-asistani"]
+    assert uuid.UUID(meta["session_id"])                       # ADR-050: Langfuse izleri koşuya göre
 
 
 async def test_skills_are_appended_to_system_prompt():

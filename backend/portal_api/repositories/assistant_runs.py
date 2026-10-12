@@ -2,7 +2,7 @@
 Değerlendirme ve önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -10,6 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 _RANGE = ("tenant_id = :t AND channel NOT IN ('eval', 'preview') AND started_at >= :s AND started_at < :e"
           " AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)")
+
+
+_RUN_COLS = ("id, assistant_slug, channel, started_at, duration_ms, outcome, error_code, error_category, guard_rule, "
+             "request_id, prompt_tokens, completion_tokens, model_role, turns, retries, fallback_used, finish, "
+             "tool_calls")
 
 
 class PgAssistantRunRepository:
@@ -73,7 +78,29 @@ class PgAssistantRunRepository:
 
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
-            SELECT started_at, assistant_slug, error_code, error_category, guard_rule, request_id
+            SELECT id, started_at, assistant_slug, error_code, error_category, guard_rule, request_id
               FROM assistant_runs WHERE {_RANGE} AND outcome = 'error'
              ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, n=limit))
         return [dict(r._mapping) for r in rows]
+
+    # --- koşu izi (ADR-050) ---------------------------------------------------------------------------------
+    async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
+                        limit: int, before: datetime | None = None) -> list[dict]:
+        """Koşu listesi (değerlendirme ve önizleme dahil; kanal süzgeciyle). İçerik yok."""
+        rows = await self._s.execute(text(f"""
+            SELECT {_RUN_COLS} FROM assistant_runs
+             WHERE tenant_id = :t AND started_at >= :s AND started_at < :e
+               AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)
+               AND (CAST(:c AS text) IS NULL OR channel = :c)
+               AND (CAST(:f AS text) IS NULL OR coalesce(finish, CASE outcome WHEN 'error' THEN 'error'
+                                                                ELSE outcome END) = :f)
+               AND (CAST(:b AS timestamptz) IS NULL OR started_at < :b)
+             ORDER BY started_at DESC LIMIT :n"""),
+            self._p(start, end, slug, c=channel, f=finish, b=before, n=limit))
+        return [dict(r._mapping) for r in rows]
+
+    async def get_run(self, run_id: UUID) -> dict | None:
+        row = (await self._s.execute(text(f"""
+            SELECT {_RUN_COLS}, timeline, context_tokens, history_dropped, api_run_id
+              FROM assistant_runs WHERE tenant_id = :t AND id = :id"""), {"t": self._t, "id": run_id})).first()
+        return dict(row._mapping) if row else None

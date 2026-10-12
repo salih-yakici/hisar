@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
@@ -351,6 +352,15 @@ function RecentErrors({ rows }: { rows: RecentError[] }) {
                 <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                   {t("Referans: {{id}}", { id: e.request_id })}
                 </span>
+              )}
+              {e.run_id && (
+                <Link
+                  to="/analitik/kosular/$runId"
+                  params={{ runId: e.run_id }}
+                  className="shrink-0 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {t("Adımları gör")}
+                </Link>
               )}
             </li>
           ))}

@@ -56,6 +56,22 @@ groups:
           description: "Son 10 dakikada asistan koşularının %5'inden fazlası bizim tarafımızdaki bir hatayla bitti (model, zaman aşımı, iç hata, arama). Hangi kurum ve asistan: operatör konsolu › Asistan sağlığı."
           runbook: docs/08-dagitim.md#izleme-adr-016
 
+      # ADR-050: model yeniden denemelere ve yedek modele rağmen cevap üretemedi (empty_answer). Yerel küçük modelde
+      # ara sıra olur; oran yükseliyorsa model sunucusu ya da araç tanımları sorunlu.
+      - alert: AssistantEmptyAnswerRateHigh
+        expr: |
+          (
+            sum(rate(hisar_assistant_empty_answers_total[15m]))
+            / sum(rate(hisar_assistant_runs_total[15m]))
+          ) > 0.05
+          and sum(rate(hisar_assistant_runs_total[15m])) > 0.02
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Asistan boş cevap oranı {{ $value | humanizePercentage }}"
+          description: "Son 15 dakikada asistan koşularının %5'inden fazlası denemelere ve yedek modele rağmen cevapsız kaldı (empty_answer). Model sunucusunun durumunu ve son değişen araç tanımlarını incele; koşu ayrıntısı: Analitik › Koşular (sonuç: Boş cevap)."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
       - alert: AssistantLatencyHigh
         expr: |
           histogram_quantile(0.95, sum by (le) (rate(hisar_assistant_run_seconds_bucket{channel!="eval"}[10m]))) > 30

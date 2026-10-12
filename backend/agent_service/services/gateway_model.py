@@ -44,6 +44,7 @@ class GatewayChatModel(BaseChatModel):
     temperature: float = 0.2
     max_tokens: int | None = None
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
+    session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
     on_body: Callable[[dict], None] | None = None   # gövdeyi görmek isteyen (bağlam ölçümü)
 
     @property
@@ -64,6 +65,8 @@ class GatewayChatModel(BaseChatModel):
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
         body["metadata"] = {"tags": list(self.tags_metadata)}
+        if self.session_id:
+            body["metadata"]["session_id"] = self.session_id
         if tools:
             body["tools"] = tools
         if self.on_body is not None:
@@ -123,17 +126,23 @@ def to_openai(m: BaseMessage) -> dict:
 
 
 def from_openai(message: dict) -> AIMessage:
-    calls = []
+    """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
+    modelden düzeltmesini ister (ADR-050)."""
+    calls, invalid = [], []
     for i, c in enumerate(message.get("tool_calls") or []):
         fn = c.get("function") or {}
         raw = fn.get("arguments")
+        call_id = c.get("id") or f"call_{i}"
         try:
             args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
         except json.JSONDecodeError:
-            args = {}
-        calls.append({"name": fn.get("name", ""), "args": args if isinstance(args, dict) else {},
-                      "id": c.get("id") or f"call_{i}", "type": "tool_call"})
-    return AIMessage(content=message.get("content") or "", tool_calls=calls)
+            args = None
+        if not isinstance(args, dict):
+            invalid.append({"name": fn.get("name", ""), "args": str(raw)[:2000], "id": call_id,
+                            "error": "argüman geçerli bir JSON nesnesi değil", "type": "invalid_tool_call"})
+            continue
+        calls.append({"name": fn.get("name", ""), "args": args, "id": call_id, "type": "tool_call"})
+    return AIMessage(content=message.get("content") or "", tool_calls=calls, invalid_tool_calls=invalid)
 
 
 def to_langchain(messages: list[dict]) -> list[BaseMessage]:

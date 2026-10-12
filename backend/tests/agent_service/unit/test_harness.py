@@ -47,14 +47,18 @@ def _call(args):
         {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]}
 
 
-def _agent(gateway, ran, max_turns=8):
+def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None):
     model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="bp-x", tags_metadata=["t:x"])
+    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=CALLER, model_name="bp-yedek")
+                if fallback_gateway is not None else None)
 
     async def run_tool(name, args, call_id=""):
         ran.append((name, args))
         return "2"
     middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, prepare=lambda m: m,
-                                 run_tool=run_tool, on_response=lambda m: None)
+                                 run_tool=run_tool, on_response=lambda m: None, retries=retries, fallback=fallback,
+                                 on_event=lambda kind, data: (events if events is not None else []).append(
+                                     (kind, data.get("reason") or data.get("problem"))))
     return build_agent(model, [hisar_tool(SCHEMA)], "SİSTEM", middleware)
 
 
@@ -104,5 +108,49 @@ def test_message_conversions_round_trip():
     assert [to_openai(m) for m in lc] == [convo[0], {**convo[1], "tool_calls": [
         {"id": "a", "type": "function", "function": {"name": "f", "arguments": '{"q": "ş"}'}}]}, convo[2]]
     assert to_openai(SystemMessage("s")) == {"role": "system", "content": "s"}
-    assert from_openai({"content": None, "tool_calls": [{"function": {"name": "f", "arguments": "bozuk{"}}]}
-                       ).tool_calls[0]["args"] == {}                             # bozuk argüman düşmez
+    bad = from_openai({"content": None, "tool_calls": [{"function": {"name": "f", "arguments": "bozuk{"}}]})
+    assert bad.tool_calls == [] and bad.invalid_tool_calls[0]["name"] == "f"     # ADR-050: sessizce {} olmaz
+
+
+EMPTY = {"role": "assistant", "content": ""}
+
+
+async def test_empty_answer_is_retried_with_a_hint():
+    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez."""
+    gw, ran, events = Gateway(EMPTY, {"role": "assistant", "content": "Cevap"}), [], []
+    out = await _agent(gw, ran, retries=2, events=events).ainvoke({"messages": [HumanMessage("soru")]})
+    assert out["messages"][-1].content == "Cevap"
+    assert "boştu" in gw.bodies[1][1]["messages"][-1]["content"]
+    assert ("retry", "empty") in events
+    assert not any("boştu" in str(m.content) for m in out["messages"])
+
+
+async def test_invalid_tool_arguments_are_not_executed_but_retried():
+    bad = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": "{bozuk"}}]}
+    gw, ran, events = Gateway(bad, _call({"expression": "1+1"}), {"role": "assistant", "content": "2"}), [], []
+    out = await _agent(gw, ran, retries=1, events=events).ainvoke({"messages": [HumanMessage("1+1?")]})
+    assert ran == [("calculate", {"expression": "1+1"})]                         # bozuk çağrı yürütülmedi
+    assert ("retry", "invalid_args") in events and out["messages"][-1].content == "2"
+
+
+async def test_fallback_model_after_retries_and_on_gateway_error():
+    gw, fb, events = Gateway(EMPTY, EMPTY), Gateway({"role": "assistant", "content": "Yedekten"}), []
+    out = await _agent(gw, [], retries=1, fallback_gateway=fb, events=events).ainvoke(
+        {"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "Yedekten" and fb.bodies[0][1]["model"] == "bp-yedek"
+    assert ("fallback", "empty") in events
+
+    class Down(Gateway):
+        async def complete(self, caller, body):
+            from hisar_core.errors import AppError
+            raise AppError("gateway_unavailable", 502, "x")
+    fb2, events2 = Gateway({"role": "assistant", "content": "Yedek"}), []
+    out = await _agent(Down(), [], fallback_gateway=fb2, events=events2).ainvoke({"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "Yedek" and ("fallback", "gateway_unavailable") in events2
+
+
+async def test_exhausted_empty_answer_is_left_empty_for_the_caller():
+    gw = Gateway(EMPTY, EMPTY, EMPTY)
+    out = await _agent(gw, [], retries=2).ainvoke({"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "" and len(gw.bodies) == 3

@@ -1,0 +1,135 @@
+"""ADR-050: güvenilirlik — boş cevap ve geçersiz araç argümanı aynı turda yeniden istenir, tükenince yedek rol,
+kurtarılamazsa sessiz "tamamlandı" yerine `empty_answer`; koşu izi içeriksiz (araç adı, süre, sonuç)."""
+import pytest
+
+from agent_service.domain import assistant as assistants
+from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from hisar_core.errors import AppError
+from tests.agent_service.unit.test_agent_runner import (
+    CALLER,
+    Library,
+    Limits,
+    RunLog,
+    ScriptedModel,
+    Search,
+    Store,
+    answer,
+    body,
+    tool_call,
+)
+
+EMPTY = {"role": "assistant", "content": ""}
+
+
+def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "bp-yedek" if role == "strong" else None):
+    return AgentRunner(model, Limits(agent_empty_retries=retries, agent_fallback_enabled=fallback), Search(),
+                       Library(), ConcurrencyGate(), Store(), run_log=log, model_fallback=fallback_name)
+
+
+@pytest.fixture(autouse=True)
+def builtin(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+
+
+async def test_empty_answer_is_retried_and_trace_is_contentless():
+    log = RunLog()
+    model = ScriptedModel(EMPTY, tool_call("search_documents", {"query": "gizli soru"}), answer("On dört [1]."))
+    out = await runner(model, log).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == "On dört [1]."
+    run = log.records[-1][1]
+    assert run.retries == 1 and run.finish == "answered" and run.turns == 3 and not run.fallback_used
+    kinds = [e["k"] for e in run.timeline]
+    assert kinds.count("model") == 3 and "retry" in kinds and "tool" in kinds
+    tool = next(e for e in run.timeline if e["k"] == "tool" and e["tool"] == "search_documents")
+    assert tool["ok"] and tool["ms"] >= 0
+    assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # kural 4
+
+
+async def test_fallback_role_is_tried_once_then_empty_answer_error_is_recorded():
+    log = RunLog()
+    model = ScriptedModel(EMPTY, EMPTY, EMPTY, answer("Yedekten [1]."))
+    out = await runner(model, log, retries=2).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == "Yedekten [1]."
+    assert model.calls[-1][1]["model"] == "bp-yedek" and log.records[-1][1].fallback_used
+
+    with pytest.raises(AppError) as e:
+        await runner(ScriptedModel(EMPTY, EMPTY, EMPTY, EMPTY), log, retries=2).handle(CALLER, body())
+    assert e.value.code == "empty_answer"
+    run = log.records[-1][1]
+    assert run.outcome == "error" and run.finish == "empty" and run.error_category == "model"
+    assert run.retries == 2 and run.fallback_used and run.turns == 4                # iz hatada da kayıtlı
+
+
+async def test_no_fallback_when_disabled_or_role_has_none():
+    log = RunLog()
+    with pytest.raises(AppError):
+        await runner(ScriptedModel(EMPTY, EMPTY), log, retries=1, fallback=0).handle(CALLER, body())
+    assert not log.records[-1][1].fallback_used
+    with pytest.raises(AppError):
+        await runner(ScriptedModel(EMPTY), log, retries=0, fallback_name=lambda role: None).handle(CALLER, body())
+
+
+async def test_invalid_tool_arguments_are_retried_not_run_with_empty_args():
+    log = RunLog()
+    bad = {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {
+        "name": "search_documents", "arguments": "{query: bozuk"}}]}
+    model = ScriptedModel(bad, tool_call("search_documents", {"query": "izin"}), answer("On dört [1]."))
+    out = await runner(model, log).handle(CALLER, body())
+    steps = out.body["metadata"]["steps"]
+    assert all(s["arguments"] != {} for s in steps if s["tool"] == "search_documents")
+    assert any(e.get("reason") == "invalid_args" for e in log.records[-1][1].timeline)
+
+
+async def test_stream_never_started_releases_gate_after_grace(monkeypatch):
+    """ADR-050: akış hiç başlatılmazsa (istek kesildi) kapı slotu süreyle bırakılır; başlarsa bir kez bırakılır."""
+    import asyncio
+
+    from agent_service.services import agent_runner as mod
+    from agent_service.services.agent_runner import ConcurrencyGate, GateLease
+    from tests.agent_service.unit.test_agent_runner import TENANT
+
+    gate = ConcurrencyGate()
+    assert await gate.try_enter(TENANT, 1)
+    lease = GateLease(gate, TENANT, 0.01)
+    await asyncio.sleep(0.05)
+    assert await gate.try_enter(TENANT, 1)                               # bırakıldı
+    lease2 = GateLease(gate, TENANT, 0.01)
+    lease2.started()
+    await asyncio.sleep(0.05)
+    assert not await gate.try_enter(TENANT, 1)                           # başladı: süreyle bırakılmaz
+    await lease2.release()
+    await lease2.release()                                               # ikinci bırakış aynı görev, etkisiz
+    assert await gate.try_enter(TENANT, 1) and not await gate.try_enter(TENANT, 1)
+    assert lease is not None and mod.STREAM_START_GRACE_S == 30
+
+
+async def test_release_survives_cancellation_of_the_request():
+    """ADR-050: istek iptal edilip `finally` içindeki await'ler de iptal edilse bırakma tamamlanır."""
+    import asyncio
+
+    from agent_service.services.agent_runner import GateLease
+    from tests.agent_service.unit.test_agent_runner import TENANT
+
+    class SlowGate:
+        def __init__(self):
+            self.left = 0
+
+        async def leave(self, tenant_id):
+            await asyncio.sleep(0.02)                    # Redis gidiş-dönüşü
+            self.left += 1
+
+    gate = SlowGate()
+
+    async def request():
+        try:
+            await asyncio.sleep(10)
+        finally:
+            GateLease(gate, TENANT).release()
+            await asyncio.sleep(10)                      # iptal edilmiş kapsamda kalan await'ler de kesilir
+    task = asyncio.create_task(request())
+    await asyncio.sleep(0.01)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    assert gate.left == 1

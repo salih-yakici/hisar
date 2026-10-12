@@ -198,6 +198,15 @@ onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak 
   adım `asistan:<ad>`, alt adımlar `steps[]`.
 - **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.
 
+## Cevap denetimi ve koşu izi (H10, ADR-050)
+
+`HisarMiddleware` her model cevabını denetler: boş (metin ve araç çağrısı yok), tur sınırında metinsiz ya da
+geçersiz araç argümanı → aynı tur düzeltme ipucuyla yeniden (`agent_empty_retries`); tükenince ya da model geçidi
+düşünce yedek rol bir kez (`models.toml` `fallbacks`, `agent_fallback_enabled`). Yine boşsa `empty_answer`.
+Geçersiz argümanlı çağrı yürütülmez. Olaylar (`on_event`: model turu, yeniden deneme, yedek) ve araç adımlarının
+süresi `AgentResult.trace`'e, oradan koşu özetinin `timeline` sütununa gider (içeriksiz). Model çağrısı
+`metadata.session_id` = koşu kimliği taşır (Langfuse gruplaması).
+
 ## Araç kataloğu ve anlamsal seçim (H8, ADR-048)
 
 agent-service bağlı sistem araçlarını **canlı listelemez**: portal-api'nin yazdığı katalogdan okur (`McpDirectory.tools`,

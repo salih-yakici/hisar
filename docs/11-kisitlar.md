@@ -87,6 +87,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `webhook_retries` | tenant | 6 | Başarısız teslimde üstel geri çekilmeli deneme; sonra adres askıya alınır | **H8 — uygulanıyor** |
 | `webhook_retention_days` | tenant | 30 | Teslim kaydı saklama (süpürücü) | **H8 — uygulanıyor** |
 | `tool_rules_per_tenant` | tenant | 100 | Bağlı sistem araçları için kurum kuralı (`tool_rule_limit_reached`, ADR-049) | **H9 — uygulanıyor** |
+| `agent_empty_retries` | tenant | 2 | Boş cevap / geçersiz araç argümanında aynı turun düzeltme ipucuyla yeniden istenmesi (ADR-050) | **H10 — uygulanıyor** |
+| `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

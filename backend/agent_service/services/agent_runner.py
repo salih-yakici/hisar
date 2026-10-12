@@ -126,6 +126,54 @@ class ConcurrencyGate:
         self._active[tenant_id] = max(0, self._active[tenant_id] - 1)
 
 
+STREAM_START_GRACE_S = 30
+
+
+_RELEASES: set[asyncio.Task] = set()     # bırakma görevleri: çöp toplayıcı yarıda kesmesin
+
+
+class GateLease:
+    """Eşzamanlılık kapısındaki tek giriş (ADR-050): bir kez bırakılır.
+
+    Bırakma **ayrı bir görevde** çalışır: istemci koptuğunda Starlette isteği anyio ile iptal eder ve iptal edilmiş
+    kapsamda `finally` içindeki her `await` yeniden iptal edilir — Redis kapısına giden `leave` hiç tamamlanmıyor,
+    slot sızıyordu (2026-10-12 e2e). Akış `grace_s` içinde hiç başlamazsa da kendiliğinden bırakılır (üreteç
+    çalışmazsa `finally` de çalışmaz)."""
+
+    def __init__(self, gate, tenant_id: uuid.UUID, grace_s: float | None = None) -> None:
+        self._gate, self._tenant = gate, tenant_id
+        self._task: asyncio.Task | None = None
+        self._timer = (asyncio.get_running_loop().call_later(grace_s, self._expire)
+                       if grace_s is not None else None)
+
+    def started(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+
+    def _expire(self) -> None:
+        if self._task is None:
+            log.warning("agent.stream_not_started")
+            self.release()
+
+    def release(self) -> asyncio.Task:
+        """İptalden etkilenmeyen bırakma; beklemek gerekmez (test için beklenebilir). İkinci çağrı aynı görevi döner."""
+        if self._task is None:
+            if self._timer is not None:
+                self._timer.cancel()
+            self._task = asyncio.get_running_loop().create_task(self._gate.leave(self._tenant))
+            _RELEASES.add(self._task)
+            self._task.add_done_callback(_RELEASES.discard)
+        return self._task
+
+
+class EmptyAnswer(AppError):
+    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
+
+    def __init__(self, result: AgentResult) -> None:
+        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.")
+        self.result = result
+
+
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
                  library: DocumentLibrary, gate: ConcurrencyGate, store: AssistantStore,
@@ -137,7 +185,8 @@ class AgentRunner:
                  checkpoints: Callable[[uuid.UUID], Any] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
-                 sandbox: Sandbox | None = None, files: FileStore | None = None) -> None:
+                 sandbox: Sandbox | None = None, files: FileStore | None = None,
+                 model_fallback: Callable[[str], str | None] = lambda role: None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, kural 3)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -153,6 +202,7 @@ class AgentRunner:
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._today = today
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
+        self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None) -> ChatOutcome:
@@ -192,9 +242,11 @@ class AgentRunner:
             await self._record(caller, assistant, channel, started, None, exc)
             raise exc
         if body.get("stream") and self._streaming and assistant.stream:
-            # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally)
+            # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally). Akış hiç
+            # başlatılmazsa (yanıt akmadan istek kesildi) `finally` çalışmaz: kira süreyle bırakılır (ADR-050)
+            lease = GateLease(self._gate, tenant, STREAM_START_GRACE_S)
             return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens"),
-                                              channel, started, attachments, write, action))
+                                              channel, started, attachments, write, action, lease))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"),
                                     attachments=attachments, write=write, action=action,
@@ -203,7 +255,7 @@ class AgentRunner:
             await self._record(caller, assistant, channel, started, None, exc)
             raise
         finally:
-            await self._gate.leave(tenant)
+            GateLease(self._gate, tenant).release()     # istek iptal edilse de bırakılır (ADR-050)
         await self._record(caller, assistant, channel, started, result, None)
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
         return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
@@ -334,6 +386,7 @@ class AgentRunner:
         """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
         if assistant.slug == DRAFT_SLUG:
             return
+        result = result if result is not None else getattr(exc, "result", None)
         steps = result.steps if result is not None else []
         code = category = rule = None
         if exc is not None:
@@ -347,7 +400,14 @@ class AgentRunner:
             tuple(ToolCall(s.tool, s.ok, s.error) for s in steps),
             rid if rid and re.fullmatch(r"[0-9a-f]{32}", rid) else None,
             int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
-            result.context_tokens if result else 0, result.history_dropped if result else 0)
+            result.context_tokens if result else 0, result.history_dropped if result else 0,
+            assistant.model if re.fullmatch(r"[a-z]{1,16}", assistant.model or "") else None,
+            sum(1 for e in result.trace if e.get("k") == "model") if result else 0,
+            result.retries if result else 0, bool(result and result.fallback_used),
+            _finish(exc, result), tuple(result.trace) if result else (),
+            str(self._run_id) if getattr(self, "_run_id", None) else None)
+        if record.retries or record.fallback_used:
+            metrics.observe_recovery(record.retries, record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,
                                       record.duration_ms / 1000)
         if self._run_log is None:
@@ -361,7 +421,8 @@ class AgentRunner:
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              channel: str = "api", started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
-                             action: tuple[uuid.UUID, bool] | None = None) -> AsyncIterator[bytes]:
+                             action: tuple[uuid.UUID, bool] | None = None,
+                             lease: GateLease | None = None) -> AsyncIterator[bytes]:
         """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
         `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
         queue: asyncio.Queue = asyncio.Queue()
@@ -386,6 +447,8 @@ class AgentRunner:
         def sse(payload: dict) -> bytes:
             return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
+        if lease is not None:
+            lease.started()
         task = asyncio.create_task(work())
         try:
             yield sse(base | {"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]})
@@ -417,7 +480,7 @@ class AgentRunner:
         finally:
             if not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır
-            await self._gate.leave(caller.tenant_id)
+            (lease or GateLease(self._gate, caller.tenant_id)).release()   # iptalde de bırakılır (ADR-050)
 
     async def run(self, caller: CallerKey, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
@@ -514,6 +577,29 @@ class AgentRunner:
             write == "approve" and self._checkpoints is not None and any(b.write for b in mcp.values())) else None
         thread: str | None = str(uuid.uuid4()) if saver is not None else None
         claimed: list[str] = []          # bu çalıştırmada öneri hakkını alan çağrı (paralel çağrılarda tek öneri)
+
+        async def timed_tool(name: str, args: dict, call_id: str = "") -> str:
+            """Koşu izi (ADR-050): adımın adı, süresi, sonucu ve kayıt sayısı — girdi / çıktı yok (kural 4)."""
+            before, started_at = len(result.steps), time.monotonic()
+            try:
+                return await run_tool(name, args, call_id)
+            finally:
+                ms = int((time.monotonic() - started_at) * 1000)
+                for s in result.steps[before:] or [Step(name, {}, False, "failed")]:
+                    result.trace.append({"k": "tool", "tool": s.tool[:120], "ok": s.ok, "ms": ms,
+                                         **({"error": s.error} if s.error else {}),
+                                         **({"count": s.count} if s.count is not None else {}),
+                                         **({"pending": True} if s.pending else {})})
+
+        def on_event(kind: str, data: dict) -> None:
+            if kind == "retry":
+                result.retries += 1
+            elif kind == "fallback":
+                result.fallback_used = True
+            elif kind == "model" and data.get("problem") == "empty_final":
+                result.turn_limited = True
+            if len(result.trace) < 190:
+                result.trace.append({"k": kind, **data})
 
         async def run_tool(name: str, args: dict, call_id: str = "") -> str:
             """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
@@ -728,16 +814,23 @@ class AgentRunner:
 
         # Harness (ADR-041): Deep Agents döngüsü + Hisar middleware'i
         history = to_langchain(messages)
+        session = str(getattr(self, "_run_id", None) or uuid.uuid4())     # Langfuse: izler koşuya göre (ADR-050)
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
                                  temperature=assistant.temperature, max_tokens=max_tokens,
-                                 tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"])   # ADR-018 etiketi
+                                 tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"],   # ADR-018 etiketi
+                                 session_id=session)
+        fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
+            tenant, Limit.AGENT_FALLBACK_ENABLED) else None
+        fallback = model.model_copy(update={"model_name": fallback_name}) if fallback_name else None
         schemas = tool_schemas
         # Yedekteki araçlar çerçeveye kayıtlı (arac_ara açınca çağrılabilsin) ama izin listesinde değil: model görmez
         hidden = [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in spare.items()]
         middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
-                                     prepare=prepare, run_tool=run_tool, on_response=on_response)
+                                     prepare=prepare, run_tool=timed_tool, on_response=on_response,
+                                     retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
+                                     fallback=fallback, on_event=on_event)
         agent = build_agent(model, [hisar_tool(x) for x in schemas + hidden], system_prompt, middleware,
                             checkpointer=saver)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
@@ -787,6 +880,11 @@ class AgentRunner:
                 except Exception:  # noqa: BLE001 — ad yoksa cevap yine gider
                     log.warning("agent.collection_names_failed")
             log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
+        if not result.answer.strip() and result.pending_action is None and not result.files:
+            # Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050): sessiz boş "tamamlandı" yerine dürüst hata
+            metrics.observe_empty_answer()
+            log.warning("agent.empty_answer", extra={"retries": result.retries, "fallback": result.fallback_used})
+            raise EmptyAnswer(result)
         return result
 
 
@@ -1107,3 +1205,16 @@ def _channel(caller: CallerKey, body: dict) -> str:
 def _short(text: str) -> str:
     """Kullanıcıya gösterilecek kısa hata metni (tek satır, ≤ 300 karakter)."""
     return " ".join(text.split())[:300]
+
+
+def _finish(exc: BaseException | None, result: AgentResult | None) -> str:
+    """Koşunun nasıl bittiği (ADR-050): boş cevap ve tur sınırı hatadan ve olağan cevaptan ayrı görünür."""
+    if exc is not None:
+        return "empty" if isinstance(exc, AppError) and exc.code == "empty_answer" else "error"
+    if result is None:
+        return "error"
+    if result.pending_action is not None:
+        return "approval"
+    if result.not_found:
+        return "not_found"
+    return "turn_limit" if result.turn_limited else "answered"

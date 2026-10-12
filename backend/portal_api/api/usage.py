@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
@@ -16,6 +17,9 @@ from portal_api.api.schemas import (
     QuestionTopicOut,
     RatingDayOut,
     RecentErrorOut,
+    RunDetailOut,
+    RunEventOut,
+    RunSummaryOut,
     SatisfactionOut,
     UsageDayOut,
     UsageOut,
@@ -25,11 +29,13 @@ from portal_api.config import get_portal_settings
 from portal_api.dependencies import (
     get_assistant_health_service,
     get_assistant_insights_service,
+    get_run_trace_service,
     get_usage_service,
 )
 from portal_api.domain.usage import Metrics
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
+from portal_api.services.run_trace_service import RunTraceService
 from portal_api.services.usage_service import UsageService
 
 router = APIRouter()
@@ -58,6 +64,24 @@ async def usage(start: date | None = None, end: date | None = None,
                       for u in r.by_assistant],
         monthly_budget=r.monthly_budget, month_spend=round(r.month_spend, 4),
     )
+
+
+@router.get("/usage/runs", response_model=list[RunSummaryOut])
+async def runs(start: date | None = None, end: date | None = None, assistant: str | None = None,
+               channel: str | None = None, finish: str | None = None, before: datetime | None = None,
+               principal: Principal = Depends(current_principal),
+               svc: RunTraceService = Depends(get_run_trace_service)):
+    """Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok."""
+    return [RunSummaryOut(**r) for r in await svc.list(principal, start, end, date.today(), assistant, channel,
+                                                       finish, before)]
+
+
+@router.get("/usage/runs/{run_id}", response_model=RunDetailOut)
+async def run_detail(run_id: UUID, principal: Principal = Depends(current_principal),
+                     svc: RunTraceService = Depends(get_run_trace_service)):
+    """Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model."""
+    r = await svc.get(principal, run_id)
+    return RunDetailOut(**{**r, "timeline": [RunEventOut(**e) for e in r["timeline"] or []]})
 
 
 @router.get("/usage/assistant-health", response_model=AssistantHealthReportOut)

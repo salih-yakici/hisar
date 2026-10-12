@@ -999,6 +999,8 @@ export interface components {
             guard_rule: string | null;
             /** Request Id */
             request_id: string | null;
+            /** Run Id */
+            run_id?: string | null;
             /**
              * Started At
              * Format: date-time

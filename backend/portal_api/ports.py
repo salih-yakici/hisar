@@ -565,6 +565,11 @@ class AssistantRunRepository(Protocol):
 
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
 
+    async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
+                        limit: int, before: datetime | None = None) -> list[dict]: ...
+
+    async def get_run(self, run_id: UUID) -> dict | None: ...
+
 
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""

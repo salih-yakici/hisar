@@ -73,6 +73,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   environment_empty: k("Bu ortamda sürüm yok; önce teste yayınla."),
   webhook_limit_reached: k("Webhook adresi sınırına ulaştın; birini sil."),
   webhook_suspended: k("Adres askıda; önce etkinleştir."),
+  empty_answer: k(
+    "Asistan şu an cevap üretemedi. Biraz sonra tekrar dene; sürerse istek kimliğiyle destekle iletişime geç."
+  ),
   // kurum araç kuralları (ADR-049)
   tool_rule_invalid: k(
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."

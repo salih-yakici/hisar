@@ -78,6 +78,11 @@ class AgentResult:
     sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
     # Kayıt kipi (ADR-047, yalnızca portal sohbet anahtarı + değerlendirme): okunan bağlı sistem yanıtları
     recorded: list[dict] = field(default_factory=list)
+    # Koşu izi (ADR-050): model turları, araç adımları, yeniden deneme / yedek olayları — içeriksiz
+    trace: list[dict] = field(default_factory=list)
+    retries: int = 0
+    fallback_used: bool = False
+    turn_limited: bool = False
 
 
 def conversation(messages: object) -> list[dict]:

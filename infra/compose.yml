@@ -105,7 +105,7 @@ services:
         +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
         +ping +hello +auth "+client|setinfo"
         --user agent on ">$${REDIS_AGENT_PASSWORD}" "~arq:*" "~gate:*"
-        -@all +get +set +del +exists +incr +incrby +decr +expire +pexpire +psetex +setex +zadd +zrem
+        -@all +get +set +del +exists +incr +incrby +decr +expire +pexpire +psetex +setex +zadd +zrem +zpopmin
         +zrangebyscore +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
         +eval +evalsha "+script|load" +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*"

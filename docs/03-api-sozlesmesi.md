@@ -693,8 +693,18 @@ GET /usage/assistant-health?start&end         (owner/admin) → {start, end, ret
                                               liked, disliked}],   (👍/👎: genel → genel-asistan, koleksiyon → dokuman-asistani)
                                               guard_blocks[{rule, count}], connections[{connection, calls, failed,
                                               failures_by_reason}], recent_errors[{started_at, assistant_slug,
-                                              assistant_name, error_code, error_category, guard_rule, request_id}],
+                                              assistant_name, error_code, error_category, guard_rule, request_id,
+                                              run_id}],
                                               daily[{slug, day, runs, errors, not_found, p95_ms}], pending_candidates}
+GET /usage/runs?start&end&assistant&channel&finish&before
+                                              (owner/admin) → koşu izi (ADR-050), en yeni önce, 50'lik sayfa:
+                                              [{id, assistant_slug, assistant_name, channel, started_at, duration_ms,
+                                              outcome, finish, error_code, error_category, guard_rule, request_id,
+                                              prompt_tokens, completion_tokens, model_role, turns, retries,
+                                              fallback_used, tool_calls[{tool, ok, error?}]}]
+GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback, ms, tokens,
+                                              tools, problem, reason, tool, ok, error, count, pending}],
+                                              context_tokens, history_dropped, api_run_id   (içerik yok)
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)
 ```
@@ -1053,6 +1063,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor veya 5xx |
 | `model_timeout` | 504 | Model zamanında yanıt vermedi (LiteLLM 408/504 ya da bağlantı zaman aşımı; ADR-031) |
 | `context_too_long` | 400 | Konuşma + okunan dokümanlar modelin bağlam sınırını aşıyor (ham metin aktarılmaz; ADR-031) |
+| `empty_answer` | 502 | Model yeniden denemelere ve yedek role rağmen cevap üretmedi (ADR-050); `/v1/runs` `failed` |
 
 `content_blocked` hatası kural etiketini `details: [{field: "rule", issue: "TCKN"}]` ile taşır (katalog etiketi
 ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Hata gövdesindeki

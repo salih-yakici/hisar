@@ -17,7 +17,7 @@ _CATEGORIES = {
     "content_blocked": "guard",
     "context_too_long": "context",
     "model_timeout": "timeout",
-    "gateway_unavailable": "model", "gateway_rejected": "model",
+    "gateway_unavailable": "model", "gateway_rejected": "model", "empty_answer": "model",
     "search_unavailable": "search",
 }
 CHANNELS = ("portal", "api", "embed", "eval", "preview")
@@ -46,6 +46,14 @@ class RunRecord:
     completion_tokens: int = 0
     context_tokens: int = 0          # modele giden en büyük tahmini bağlam (ADR-032)
     history_dropped: int = 0
+    # Koşu izi (ADR-050): içeriksiz zaman çizelgesi ve güvenilirlik sayıları
+    model_role: str | None = None
+    turns: int = 0
+    retries: int = 0
+    fallback_used: bool = False
+    finish: str | None = None            # answered | not_found | empty | turn_limit | approval | error
+    timeline: tuple[dict, ...] = ()
+    api_run_id: str | None = None
 
 
 def classify(exc: BaseException) -> tuple[str, str, str | None]:

@@ -1280,6 +1280,18 @@
             ],
             "title": "Request Id"
           },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",

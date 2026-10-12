@@ -57,6 +57,8 @@ class ModelCatalog:
     # Rolün kendi adı (ör. judge → "bp-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
     aliases: dict[str, str] = field(default_factory=dict)
     currency: str = "TRY"       # fiyat, bütçe ve harcama birimi (tek platform para birimi, ADR-030)
+    # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
+    fallbacks: dict[str, str] = field(default_factory=dict)
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
@@ -65,6 +67,13 @@ class ModelCatalog:
         except KeyError:
             raise ModelCatalogError(f"'{role}' rolü {self.backend} için tanımlı değil (models.toml)") from None
         return self.aliases.get(role, model.name)
+
+    def fallback(self, role: str) -> str | None:
+        """Rolün yedeğinin dışarıya görünen adı; tanımsız ya da aynı modele gidiyorsa None."""
+        other = self.fallbacks.get(role)
+        if other is None or self.roles[other].key == self.roles[role].key:
+            return None
+        return self.name(other)
 
     def model(self, role: str) -> Model:
         self.name(role)                 # tanımsızsa aynı hata
@@ -133,6 +142,15 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         if name in {m.name for m in models.values()} or name in aliases.values():
             raise ModelCatalogError(f"{backend}.aliases.{role}: '{name}' başka bir adla çakışıyor")
         aliases[role] = name
+    fallbacks: dict[str, str] = {}
+    for role, other in (section.get("fallbacks") or {}).items():
+        if role not in roles or other not in roles:
+            raise ModelCatalogError(f"{backend}.fallbacks.{role} → '{other}': iki rol de tanımlı olmalı")
+        if role == other or roles[role].kind != "chat" or roles[other].kind != "chat":
+            raise ModelCatalogError(f"{backend}.fallbacks.{role}: yedek başka bir sohbet rolü olmalı")
+        if roles[role].customer and not roles[other].customer:
+            raise ModelCatalogError(f"{backend}.fallbacks.{role}: kurum rolünün yedeği de kurum modeli olmalı")
+        fallbacks[role] = other
     missing = [r for r in REQUIRED_ROLES if r not in roles]
     if missing:
         raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
@@ -150,7 +168,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
         if share > 0.92:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
-    return ModelCatalog(prefix, backend, models, roles, aliases, currency)
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks)
 
 
 def load(path: Path, backend: str) -> ModelCatalog:

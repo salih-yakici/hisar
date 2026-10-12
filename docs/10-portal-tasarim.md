@@ -56,7 +56,15 @@ kalır. Gömülü pencerenin başlığında da asistanın avatarı.
 ### Analitik
 `/analitik?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.
 "Görünüm" seçici: **Tüm kurum** (kümülatif) ya da tek asistan (yerleşik genel ve doküman asistanı dahil).
-Eski `/asistanlar/$id/istatistik` buraya yönlenir.
+Eski `/asistanlar/$id/istatistik` buraya yönlenir. Başlıkta **Koşular** düğmesi (seçili asistanla).
+
+**Koşular (H10, ADR-050):** `/analitik/kosular?aralik&asistan&kanal&sonuc` — süzgeçler (asistan, kanal, sonuç:
+Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
+rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
+`/analitik/kosular/$runId`: özet (süre, tur, araç adımı, token, yeniden deneme, yedek, hata kodu, referans) ve
+**zaman çizelgesi** (model turu: istenen araç sayısı ya da sorun; araç adımı: ad, sonuç, kayıt sayısı; yeniden
+istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / araç girdisi yok. Sağlıktaki son hatalarda
+"Adımları gör". Boş cevapta sohbette "Asistan şu an cevap üretemedi…" hatası (`empty_answer`).
 - **Tüm kurum:**
   - dikkat şeridi (harcama ya da hata sıçraması, bütçe aşım tahmini, eşik aşan asistan);
   - KPI: İstek, Token, Harcama + ay sonu tahmini, Hatalı istek %, Memnuniyet;

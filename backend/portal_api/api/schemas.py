@@ -1312,6 +1312,59 @@ class RecentErrorOut(BaseModel):
     error_category: str
     guard_rule: str | None
     request_id: str | None            # destek referansı (kullanıcının gördüğü istek kimliği)
+    run_id: UUID | None = None        # koşu izi (ADR-050)
+
+
+class RunToolOut(BaseModel):
+    tool: str
+    ok: bool
+    error: str | None = None
+
+
+class RunSummaryOut(BaseModel):
+    """Koşu izi (ADR-050): içeriksiz koşu satırı."""
+    id: UUID
+    assistant_slug: str
+    assistant_name: str
+    channel: str
+    started_at: datetime
+    duration_ms: int
+    outcome: str
+    finish: str | None
+    error_code: str | None
+    error_category: str | None
+    guard_rule: str | None
+    request_id: str | None
+    prompt_tokens: int
+    completion_tokens: int
+    model_role: str | None
+    turns: int
+    retries: int
+    fallback_used: bool
+    tool_calls: list[RunToolOut]
+
+
+class RunEventOut(BaseModel):
+    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok."""
+    k: Literal["model", "tool", "retry", "fallback"]
+    ms: int | None = None
+    tokens: int | None = None
+    tools: int | None = None          # model turunda istenen araç çağrısı sayısı
+    fallback: bool | None = None
+    problem: str | None = None        # empty | invalid_args | empty_final
+    reason: str | None = None
+    tool: str | None = None
+    ok: bool | None = None
+    error: str | None = None
+    count: int | None = None
+    pending: bool | None = None
+
+
+class RunDetailOut(RunSummaryOut):
+    timeline: list[RunEventOut]
+    context_tokens: int
+    history_dropped: int
+    api_run_id: UUID | None
 
 
 class HealthDayOut(BaseModel):

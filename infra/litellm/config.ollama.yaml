@@ -13,3 +13,7 @@ litellm_settings:
   turn_off_message_logging: true     # müşteri verisi geliştirici aracında birikmesin
   success_callback: ["langfuse"]
   failure_callback: ["langfuse"]
+
+# Geçici bağlantı / 5xx hatasında yeniden deneme (ADR-050): ajan boş cevabı kendisi ele alır, bu yalnızca taşıma hatası
+router_settings:
+  num_retries: 1

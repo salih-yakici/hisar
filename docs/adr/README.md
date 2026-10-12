@@ -1176,6 +1176,9 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
 sayısı Analitik'te LiteLLM'den. Gömülü pencere ve API anahtarı aranan koleksiyonların adını almaz (ziyaretçi ya
 da uygulama kurum çalışanı değil); koruma kuralı etiketi hata gövdesinde onlara da gider (kişi kendi yazdığı veriyi
 öğrenir, kurumun kelime listesi yine gitmez). Çok örnekli agent-service'te kayıt her örnekten bağımsız yazılır, ek koordinasyon gerekmez.
+**Ek (H10, ADR-050).** Satıra içeriksiz zaman çizelgesi eklendi (göç 0043: model turu süresi / token, araç adımının
+adı, süresi, sonucu ve kayıt sayısı; yeniden deneme / yedek model olayları; `finish`, `turns`, `retries`,
+`fallback_used`, `model_role`, `api_run_id`). İçerik yine yok; portalda Analitik › Koşular.
 
 ## ADR-032 — Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları
 
@@ -1825,3 +1828,52 @@ Okuma aracının sonucunu süzen kurallar (çıktı maskeleme koruma kuralların
 kodları `tool_rule_invalid`, `tool_rule_limit_reached`; yeni adım hatası `policy_denied`. Uçlar `/mcp/rules*`,
 `/assistants/{id}/dependencies`, `/assistants/dependency-issues`, `/assistants/dependency-impact`. Kural sürümleme
 yok (değişiklik denetim kaydında); bağımlılık uyarısı e-postayla gitmez.
+
+## ADR-050 — Güvenilirlik ve gözlem: boş cevap koruması, yedek model, içeriksiz koşu izi
+
+**Sorun.** Yerel küçük modelde ajan ara sıra **adımsız boş cevap** döndürüyordu; çalıştırma yine `answered` /
+`/v1/runs` `completed` sayılıyor, kullanıcıya boş balon gidiyordu (2026-10-11 canlı denemede 8/8, sonra kendiliğinden
+düzeldi). Geçersiz araç argümanı (JSON değil) sessizce `{}` olup araç boş girdiyle çalışıyordu. Ajan katmanında
+yeniden deneme ve yedek model yoktu (yalnızca sunucu LiteLLM yapılandırmasında taşıma hatası için `num_retries`).
+Tek bir koşunun adımlarını gösteren ekran yoktu; elde yalnızca istek kimliği vardı (→ Loki).
+
+**Karar.**
+1. **Cevap denetimi çerçevede** (`HisarMiddleware.awrap_model_call`): model cevabı boşsa (metin yok, araç çağrısı
+   yok), tur sınırında metinsizse ya da araç argümanı geçerli JSON nesnesi değilse aynı tur **düzeltme ipucuyla**
+   en çok `agent_empty_retries` (2) kez yeniden istenir. İpucu yalnızca o istekte; konuşma geçmişine girmez.
+   Geçersiz çağrı yürütülmez (`from_openai` → `invalid_tool_calls`). Yeniden denemelerin token'ı kullanıma sayılır.
+2. **Yedek rol** (`models.toml` `[<arka uç>.fallbacks]`, ör. yerelde `strong → medium`; sunucuda iki rol aynı
+   model olduğu için yok — aynı modele giden yedek yok sayılır): denemeler tükenince ya da model geçidi
+   `gateway_unavailable` / `model_timeout` verince **bir kez** denenir. Kod rol adı kullanır (kural 3).
+   `agent_fallback_enabled` (1) ile kurum başına kapatılabilir.
+3. **Dürüst sonuç:** yine de boşsa `empty_answer` (502, kategori `model`). Portalda "Asistan şu an cevap
+   üretemedi…", `/v1/runs` `failed`; sessiz boş "tamamlandı" biter. Onay bekleyen işlem ya da üretilen dosya varsa
+   boş metin hata değildir.
+4. **Koşu izi** (göç 0043): koşu özetine içeriksiz zaman çizelgesi. Uçlar `GET /usage/runs` (süzgeç: asistan, kanal,
+   sonuç; sayfa 50, `before`) ve `GET /usage/runs/{id}`; portalda Analitik › Koşular ve tek koşu ekranı; sağlıktaki
+   son hatalar koşuya bağlanır. Model çağrıları `metadata.session_id` = koşu kimliği taşır: Langfuse açıksa izler
+   koşuya göre gruplanır (içerik zaten kapalı, ADR-005).
+5. **Metrik ve alarm:** `hisar_assistant_retries_total`, `hisar_assistant_fallback_total`,
+   `hisar_assistant_empty_answers_total`; `AssistantEmptyAnswerRateHigh` (> %5, 15 dk). Taşıma hatası yeniden
+   denemesi LiteLLM yönlendiricisinde (yerel yapılandırmaya da `num_retries: 1`), ajan ikinci kez denemez.
+6. **Eşzamanlılık kapısı sızıntısı** (e2e'de bulundu, H8'den beri): istemci koptuğunda Starlette isteği anyio ile
+   iptal ediyor; iptal edilmiş kapsamda `finally` içindeki her `await` yeniden iptal edildiği için Redis kapısına
+   giden `leave` tamamlanmıyor, slot sızıyordu (süreç içi kapının `leave`'i beklemediği için H8 öncesi görünmedi).
+   Redis sayacı her girişte süresini yenilediği için sızıntı trafik sürdükçe hiç düşmüyor, kiracı `agent_busy`'de
+   kalıyordu. Bırakma artık **ayrı görevde** (`GateLease.release`, iptalden etkilenmez); akış hiç başlatılmazsa da
+   30 sn sonra bırakılır. Kapı artık **kira kümesi** (`gate:l:<kiracı>`, sıralı
+   küme; ikinci savunma: kira `LEASE_S` = 30 dk sonra kendiliğinden düşer; ajan Redis kullanıcısına `zpopmin`).
+   Canlı test `tests/live/test_agent_gate_live.py`.
+7. **Ölçüm:** `make eval-harness` (evals/harness): gerçek model ve çerçeve, sahte araçlar, 40 soru × 3 tekrar, korumasız
+   ve korumalı kip. Rapor `evals/reports/<tarih>-harness.md`.
+
+**Reddedilenler.** Boş cevapta kullanıcıya sabit metni "cevap" olarak vermek (hata sayılmaz, alarm ve analitik
+görmez); akışta yeniden denemeyi istemciye bırakmak (her kanal ayrı uygulamak zorunda kalır); her model çağrısını
+ajan katmanında da yeniden denemek (LiteLLM zaten deniyor, gecikme katlanır); koşu izine araç girdisi / çıktısı
+koymak (kural 4); harici izleme ürünü (ADR-016).
+
+**Sonuç.** Göç 0043; yeni kısıtlar `agent_empty_retries`, `agent_fallback_enabled`; yeni hata kodu `empty_answer`;
+`models.toml` `fallbacks`; yeni alarm; yeni ölçüm `make eval-harness`. İlk ölçüm (2026-10-12, yerel 14B, 40 × 3 × 2):
+boş cevap kontrollü koşuda tekrarlanmadı (iki kipte 0/120); koruma maliyetsiz (süre ve doğru araç oranı aynı).
+Koruma bir güvenlik ağıdır; davranışı birim testleri doğrular, saha sıklığını koşu izi ve alarm gösterir.
+

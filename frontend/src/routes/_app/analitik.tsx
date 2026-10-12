@@ -122,7 +122,16 @@ function AnalyticsPage() {
       <PageHeader
         title={t("Analitik")}
         description={t("Kurumunun yapay zekâ kullanımı, kalitesi ve memnuniyeti; tüm kurum ya da asistan asistan.")}
-        actions={<RangeTabs value={range} onChange={(aralik) => go({ aralik })} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/analitik/kosular" search={search.asistan ? { asistan: search.asistan } : {}}>
+                {t("Koşular")}
+              </Link>
+            </Button>
+            <RangeTabs value={range} onChange={(aralik) => go({ aralik })} />
+          </div>
+        }
       />
       <div id="analitik-gorunum" className="flex scroll-mt-20 flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-80">

@@ -107,3 +107,33 @@ async def test_ops_health_counts_across_tenants_only_for_ops(app_engine, ops_eng
     with pytest.raises(DBAPIError, match="permission denied"):
         async with app_engine.connect() as conn:
             await conn.execute(text("SELECT * FROM assistant_ops_health(now())"))
+
+
+async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
+    """ADR-050 (göç 0043): içeriksiz zaman çizelgesi yazılır; liste süzgeçleri ve tek koşu; kiracı ayrımı."""
+    from dataclasses import replace
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    timeline = ({"k": "model", "ms": 900, "tokens": 300, "tools": 1},
+                {"k": "tool", "tool": "mcp:İK/izin", "ok": True, "ms": 120, "count": 2},
+                {"k": "model", "ms": 700, "tokens": 0, "problem": "empty"}, {"k": "retry", "reason": "empty"})
+    empty = replace(_run(slug="iz", outcome="error", code="empty_answer", category="model"), model_role="strong",
+                    turns=4, retries=2, fallback_used=True, finish="empty", timeline=timeline)
+    await log.record(acme, empty)
+    await log.record(acme, replace(_run(slug="iz", started=NOW - timedelta(minutes=5)), finish="answered",
+                                   turns=1, timeline=({"k": "model", "ms": 400, "tokens": 50},)))
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        repo = PgAssistantRunRepository(s, acme)
+        rows = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, None, 50)
+        assert [r["finish"] for r in rows] == ["empty", "answered"]
+        only = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "empty", 50)
+        assert len(only) == 1 and only[0]["retries"] == 2 and only[0]["fallback_used"]
+        detail = await repo.get_run(only[0]["id"])
+        assert [e["k"] for e in detail["timeline"]] == ["model", "tool", "model", "retry"]
+        assert detail["model_role"] == "strong" and detail["turns"] == 4
+        recent = await repo.recent_errors(TODAY - timedelta(days=1), TODAY, 10, "iz")
+        assert recent[0]["id"] == only[0]["id"]
+        run_id = only[0]["id"]
+    async with tenant_session(async_sessionmaker(app_engine), globex) as s:
+        assert await PgAssistantRunRepository(s, globex).get_run(run_id) is None               # RLS + kural 1

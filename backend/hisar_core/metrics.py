@@ -41,6 +41,23 @@ def observe_assistant_run(outcome: str, category: str | None, channel: str, seco
     ASSISTANT_RUN_SECONDS.labels(channel).observe(seconds)
 
 
+# Güvenilirlik (ADR-050): kullanılamaz cevapta yeniden deneme, yedek model, kurtarılamayan boş cevap
+ASSISTANT_RETRIES = Counter("hisar_assistant_retries_total", "Boş / geçersiz cevapta aynı turun yeniden istenmesi")
+ASSISTANT_FALLBACKS = Counter("hisar_assistant_fallback_total", "Yedek modelin denendiği koşular")
+ASSISTANT_EMPTY = Counter("hisar_assistant_empty_answers_total", "Denemelere rağmen cevap üretilemeyen koşular")
+
+
+def observe_recovery(retries: int, fallback_used: bool) -> None:
+    if retries:
+        ASSISTANT_RETRIES.inc(retries)
+    if fallback_used:
+        ASSISTANT_FALLBACKS.inc()
+
+
+def observe_empty_answer() -> None:
+    ASSISTANT_EMPTY.inc()
+
+
 def route_template(request: Request) -> str:
     route = request.scope.get("route")
     return getattr(route, "path", None) or "unmatched"   # eşleşmeyen yol etiketi patlatmasın

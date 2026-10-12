@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from uuid import UUID
 
 RECENT_ERRORS = 20
 BUILTIN_NAMES = {"dokuman-asistani": "Doküman asistanı", "genel-asistan": "Genel asistan"}
@@ -53,6 +54,7 @@ class RecentError:
     error_category: str
     guard_rule: str | None
     request_id: str | None
+    run_id: UUID | None = None        # koşu izi ekranı (ADR-050)
 
 
 @dataclass(frozen=True)
