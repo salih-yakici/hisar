@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { McpPanel } from "@/features/mcp/components/mcp-panel"
 
-const searchSchema = z.object({ sekme: z.enum(["marketplace", "baglantilar", "kurallar"]).optional().catch(undefined) })
+// Eski bağlantılar (?sekme=marketplace) bağlantılarıma düşer: ekleme artık "Bağlantı ekle" akışında
+const searchSchema = z.object({ sekme: z.enum(["baglantilar", "kurallar"]).optional().catch(undefined) })
 
 export const Route = createFileRoute("/_app/mcp")({
   validateSearch: searchSchema,
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/_app/mcp")({
 
 function McpPage() {
   const { t } = useTranslation()
-  const { sekme = "marketplace" } = Route.useSearch()
+  const { sekme = "baglantilar" } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"

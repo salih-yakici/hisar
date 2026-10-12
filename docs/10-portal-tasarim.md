@@ -173,8 +173,21 @@ Dar ekranda tablo yerine kart listesi. Onboarding 2. adımı: hazır dokümanı 
 Üç tıkta çalışan asistan. Prompt düzenleme opsiyonel, varsayılan gizli.
 
 ### Asistanlar
+Sayfada iki sekme (yalnızca owner/admin; üye yalnızca listeyi görür): **Asistanlar** (liste) ve **Asistan ayarları**
+(`?sekme=ayarlar`): kurumdaki bütün asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel
+asistan kartları.
+
 Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
 (**doğrulanmış şablon** / **özel asistan**).
+
+**Yeni asistan** (`/asistanlar/yeni`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
+başla" (`?baslangic=sablon`) iki büyük kart. Şablon seçimi çok şablon için tasarlandı: arama, kategori çipleri
+(şablonun `category` alanı), solda kaydırılabilir kompakt liste, sağda seçilenin önizlemesi (doğrulanmış / önizleme,
+kategori, açıklama, araçlar, uygun dokümanlar, değerlendirme, örnek sorular) ve "Bu şablonla devam et" (`?sablon=`).
+Mobilde önizleme listenin altında; seçince oraya kaydırılır. Eşleşme yoksa "Süzgeci temizle" / "Sıfırdan başla".
+Sihirbazın ilk adımında başlangıç özeti ("<ad> şablonu" / "Sıfırdan") ve "Değiştir".
+**Katalog** (`/asistanlar/katalog`) aynı şablon tarayıcısını kullanır; önizlemede "Kullan" (ad + koleksiyonla hızlı
+oluştur) ve "Özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler.
 
 Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
 
@@ -214,7 +227,7 @@ son değerlendirme (bu taslakla mı, skor), kurumun kuralları (geçti / geçmed
 (araç / skill / bağlantı / koleksiyon rozetleri, ayar değişiklikleri, talimat satır farkı), zorunlu sürüm notu. ⑥'da
 **Sürümler** sekmesi: solda sürüm listesi (not, kim, ne zaman, "Yayında" rozeti), sağda seçilen sürüm → şimdiki
 taslak farkı ve "Bu sürüme dön" (satır içi onay). Asistan kartlarında "v3" / "v3 · değişiklik var" / "Yayınlanmadı";
-Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Asistanlar sayfasında Kurum talimatı kartının
+Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Asistan ayarları sekmesinde Kurum talimatı kartının
 yanında **Yayın kuralları** (değerlendirme zorunlu, asgari skor eşiği; ikisi de isteğe bağlı) ve **Dört göz**
 bölümü (H12, ADR-052: yayın / üretime alma, onaylı yazmayı açma, kurum skill'i, kurum kuralları anahtarları; açıklama:
 en az iki yönetici, açıkken bu ayar da onaya gider, acil geri dönüş muaf). Bayrak açıkken yayın ve üretime alma
@@ -277,8 +290,12 @@ Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altı
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
 ### MCP (1.10.8)
-`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Marketplace** (kurum içi / bulut grupları, "Özel MCP
-sunucusu ekle" kutusu, bulut kartlarında "veri dışarı çıkar" uyarısı, OAuth'lular "Yakında") ve
+`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Bağlantılarım** ve **Kurallar**; sağ üstte **Bağlantı ekle**
+(boş durumda da). Bağlantı ekle tek akış: önce kaynak türü — **Hazır sistemler** (Jira, Confluence, GitLab, GitHub…:
+adres ve ayarlar katalogdan), **Kendi MCP sunucun** (adres + belirteç), **REST API** (OpenAPI ya da elle uç); hazır
+sistemlerde arama ve Tümü / Kurum içi / Bulut süzgeci, kompakt satırlar (satıcı · kategori, barındırma rozeti, bulutta
+"veri dışarı çıkar" uyarısı, OAuth'lular "Yakında"), eşleşme yoksa kendi sunucun / REST API'ye geçiş; sonra hepsi
+için aynı form. Katalogdaki "kendi MCP sunucusu" kartı listede tekrar edilmez, "Kendi MCP sunucun" seçeneğidir.
 **Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
 araçları; Araçlar, Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
 `basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki
@@ -350,7 +367,7 @@ Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplar
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
 penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
 
-**Kurum talimatı (H1):** Asistanlar sayfasında, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
+**Kurum talimatı (H1):** Asistanlar › Asistan ayarları sekmesinde, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
 kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimat alanı
 "Genel asistana talimat" adını alır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
 sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.

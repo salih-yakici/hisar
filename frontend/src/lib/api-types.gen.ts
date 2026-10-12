@@ -5199,6 +5199,11 @@ export interface components {
         };
         /** TemplateOut */
         TemplateOut: {
+            /**
+             * Category
+             * @default Genel
+             */
+            category: string;
             definition: components["schemas"]["DefinitionIO"];
             /** Description */
             description: string;

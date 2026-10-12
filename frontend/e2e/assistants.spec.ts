@@ -16,17 +16,22 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
     await expect(dialog).toBeHidden()
   }
 
-  // Katalog: üç şablon, önizleme rozetiyle
+  // Katalog: şablon tarayıcısı — üç şablon listede, seçilenin önizlemesi rozetiyle
   await page.goto("/asistanlar/katalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
-  await expect(page.getByText("Önizleme")).toHaveCount(3)
+  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(3)
+  await page
+    .getByRole("list", { name: "Şablonlar" })
+    .getByRole("button", { name: /Doküman asistanı/ })
+    .click()
+  await expect(page.getByRole("article", { name: "Doküman asistanı önizlemesi" })).toContainText("Önizleme")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "50-katalog")
 
   // ① Temel: şablon önceden seçili, Enter bir sonraki adıma geçer
   await page.getByRole("link", { name: "Doküman asistanı şablonunu özelleştirerek oluştur" }).click()
   await expect(page.getByRole("heading", { name: "Yeni asistan", level: 1 })).toBeVisible()
-  await expect(page.getByRole("radio", { name: /Doküman asistanı/ })).toHaveAttribute("aria-checked", "true")
+  await expect(page.getByText("Doküman asistanı şablonu", { exact: true })).toBeVisible() // başlangıç özeti
   await page.getByLabel("Asistanın adı").fill(name)
   await page.getByLabel("Asistanın adı").press("Enter")
   await expect(page).toHaveURL(/adim=bilgi/)
@@ -115,4 +120,44 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await page.getByRole("alertdialog").getByRole("button", { name: "Asistanı sil" }).click()
   await expect(page).toHaveURL(/\/asistanlar$/)
   await expect(page.locator("main ul > li").filter({ hasText: name })).toHaveCount(0)
+})
+
+test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, önizleme) → sihirbaz; sıfırdan", async ({
+  page,
+}, info) => {
+  await page.goto("/asistanlar/yeni")
+  await expect(page.getByRole("heading", { name: "Nasıl başlamak istersin?" })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "48-yeni-baslangic")
+
+  await page.getByRole("button", { name: /Şablondan başla/ }).click()
+  await expect(page).toHaveURL(/baslangic=sablon/)
+  const list = page.getByRole("list", { name: "Şablonlar" })
+  await expect(list.getByRole("button")).toHaveCount(3)
+  await page.getByRole("radio", { name: "Hukuk" }).click()
+  await expect(list.getByRole("button")).toHaveCount(1)
+  await page.getByRole("radio", { name: "Tümü" }).click()
+  await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("izin")
+  await expect(list.getByRole("button")).toHaveCount(1)
+  const preview = page.getByRole("article", { name: "İK politika asistanı önizlemesi" })
+  await expect(preview).toContainText("Örnek sorular")
+  await expect(preview).toContainText("İnsan kaynakları")
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "49-sablon-sec")
+  await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("yokboylebirsablon")
+  await expect(page.getByText("Bu aramayla eşleşen şablon yok.", { exact: false })).toBeVisible()
+  await page.getByRole("button", { name: "Süzgeci temizle" }).click()
+  await page.getByRole("button", { name: "İK politika asistanı", exact: false }).first().click()
+  await page.getByRole("button", { name: "Bu şablonla devam et" }).click()
+  await expect(page).toHaveURL(/sablon=ik-politika/)
+  await expect(page.getByText("İK politika asistanı şablonu", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Asistanın adı")).toHaveValue("İK politika asistanı")
+
+  // Başlangıcı değiştir → sıfırdan
+  await page.getByRole("button", { name: "Değiştir" }).click()
+  await page.getByRole("button", { name: "Başlangıç seçimi" }).click()
+  await page.getByRole("button", { name: /Sıfırdan başla/ }).click()
+  await expect(page).toHaveURL(/baslangic=bos/)
+  await expect(page.getByText("Sıfırdan (boş asistan)", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Asistanın adı")).toHaveValue("")
 })

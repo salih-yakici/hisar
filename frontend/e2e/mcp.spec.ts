@@ -18,12 +18,21 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
 
   await page.goto("/mcp")
   await expect(page.getByRole("heading", { name: "MCP bağlantıları", level: 1 })).toBeVisible()
-  await expect(page.getByText("Veri dışarı çıkar: sorular ve araç sonuçları GitHub hizmetine gider.")).toBeVisible()
-  await expectNoHorizontalScroll(page)
-  await snap(page, info, "90-mcp-marketplace")
-
-  await page.getByRole("button", { name: "Kurum İK sistemi (demo) bağla" }).click()
+  // Tek akış: Bağlantı ekle → kaynak türü → hazır sistemler (arama, barındırma süzgeci) → ortak form
+  await page.getByRole("button", { name: "Bağlantı ekle" }).first().click()
   const dialog = page.getByRole("dialog")
+  await snap(page, info, "89-mcp-baglanti-ekle")
+  await dialog.getByRole("button", { name: /Hazır sistemler/ }).click()
+  await expect(dialog.getByText("Veri dışarı çıkar: sorular ve araç sonuçları GitHub hizmetine gider.")).toBeVisible()
+  await dialog.getByRole("radio", { name: "Bulut" }).click()
+  await expect(dialog.getByRole("button", { name: "GitHub bağla" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Jira Data Center bağla" })).toHaveCount(0)
+  await dialog.getByRole("radio", { name: "Tümü" }).click()
+  await dialog.getByRole("searchbox", { name: "Sistem ara" }).fill("İK")
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "90-mcp-hazir-sistemler")
+
+  await dialog.getByRole("button", { name: "Kurum İK sistemi (demo) bağla" }).click()
   await dialog.getByLabel("Bağlantı adı").fill(name)
   await dialog.getByLabel("Belirteç").fill("demo-anahtar") // demo sunucusunun sabit test belirteci (infra/mcp-demo)
   await dialog.getByRole("button", { name: "Bağlantı başvurusu yap" }).click()

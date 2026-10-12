@@ -75,7 +75,7 @@ def _definition_in(d: DefinitionIO) -> Definition:
 def _template_out(t: Template) -> TemplateOut:
     return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
                        document_types=list(t.document_types), example_questions=list(t.example_questions),
-                       verified=t.verified, definition=_definition_out(t.definition),
+                       verified=t.verified, definition=_definition_out(t.definition), category=t.category,
                        evaluation=EvaluationOut(passed=t.evaluation.passed, total=t.evaluation.total,
                                                 date=t.evaluation.date) if t.evaluation else None)
 

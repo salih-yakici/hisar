@@ -9,6 +9,10 @@ test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ pa
   test.setTimeout(240_000)
   const name = `E2E değerlendirme ${info.project.name} ${Date.now().toString(36)}`
   await page.goto("/asistanlar/katalog")
+  await page
+    .getByRole("list", { name: "Şablonlar" })
+    .getByRole("button", { name: /Doküman asistanı/ })
+    .click()
   await page.getByRole("button", { name: "Doküman asistanı şablonunu kullan" }).click()
   await page.getByLabel("Asistanın adı").fill(name)
   await page.getByRole("button", { name: "Asistanı oluştur" }).click()

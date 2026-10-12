@@ -8,6 +8,7 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
   verilir. 1.6'daki şablonlar önizlemedir.
 - Model takma adı (`strong` / `medium`), araçlar yerleşik havuzdan (docs/07), en fazla
   `tools_per_assistant`.
+- `category`: şablon seçim ekranındaki süzgeç (ör. İnsan kaynakları, Hukuk, Finans, Genel); yoksa "Genel".
 - portal-api açılışta okur ve doğrular; hatalı şablon servisi başlatmaz.
 
 ## Skill'ler (`skills/<slug>/`, ADR-045)

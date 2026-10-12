@@ -2,6 +2,7 @@ slug: ik-politika
 version: 2
 name: İK politika asistanı
 description: Çalışanların izin, mesai, yan hak ve disiplin sorularını şirket yönetmeliklerine göre cevaplar.
+category: İnsan kaynakları
 document_types: [İzin yönetmeliği, Personel yönetmeliği, Yan haklar politikası, Disiplin yönetmeliği]
 example_questions:
   - 8 yıldır çalışıyorum, yıllık kaç gün iznim var?

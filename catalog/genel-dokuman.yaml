@@ -2,6 +2,7 @@ slug: genel-dokuman
 version: 2
 name: Doküman asistanı
 description: Yüklediğin dokümanlarda arar, cevabını kaynak numarasıyla verir. Her tür kurum dokümanı için.
+category: Genel
 document_types: [Yönetmelik, Politika, Kılavuz, Rapor]
 example_questions:
   - Bu dokümanlarda hangi konular var?

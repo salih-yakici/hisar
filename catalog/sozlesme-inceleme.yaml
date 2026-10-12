@@ -2,6 +2,7 @@ slug: sozlesme-inceleme
 version: 2
 name: Sözleşme inceleme asistanı
 description: Sözleşmelerde süreleri, fesih ve ihbar koşullarını, cezai şartları ve riskli maddeleri çıkarır.
+category: Hukuk
 document_types: [Hizmet sözleşmesi, Çerçeve sözleşme, İş sözleşmesi, Gizlilik sözleşmesi]
 example_questions:
   - Fesih ve ihbar süreleri neler?

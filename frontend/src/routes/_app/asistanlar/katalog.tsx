@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/shared/page-header"
-import { CatalogGrid } from "@/features/assistants/components/catalog-grid"
+import { TemplateCatalog } from "@/features/assistants/components/template-catalog"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
@@ -28,11 +28,11 @@ function CatalogPage() {
         <PageHeader
           title={t("Katalog")}
           description={t(
-            "Hazır asistan şablonları. Birini seç, koleksiyonuna bağla; talimatı sonra özelleştirebilirsin."
+            "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir."
           )}
         />
       </div>
-      <CatalogGrid canManage={canManage} />
+      <TemplateCatalog canManage={canManage} />
     </div>
   )
 }

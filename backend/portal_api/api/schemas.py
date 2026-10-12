@@ -462,6 +462,7 @@ class TemplateOut(BaseModel):
     verified: bool
     evaluation: EvaluationOut | None
     definition: DefinitionIO
+    category: str = "Genel"         # şablon seçiminde süzgeç
 
 
 class AssistantOut(BaseModel):

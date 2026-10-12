@@ -8,7 +8,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   FlaskConicalIcon,
-  PlusIcon,
   MessageSquareIcon,
   PlugIcon,
   SparklesIcon,
@@ -148,6 +147,8 @@ type WizardProps = {
   guard?: ReactNode
   /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
+  /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
+  onChangeStart?: () => void
   /** Son adım değerlendirme sekmesiyle açılsın (istatistikten "Adaylara bak") */
   openEvaluation?: boolean
 }
@@ -169,6 +170,7 @@ function WizardBody({
   evaluation,
   openEvaluation,
   templates,
+  onChangeStart,
 }: WizardProps & { templates: Template[] }) {
   const editing = !!assistant
   const navigate = useNavigate()
@@ -331,6 +333,7 @@ function WizardBody({
               form={form}
               editing={editing}
               templates={templates}
+              onChangeStart={onChangeStart}
               avatar={
                 canManage ? (
                   <AvatarPicker
@@ -429,82 +432,37 @@ function StepBasics({
   editing,
   templates,
   avatar,
+  onChangeStart,
 }: {
   form: Form
   editing: boolean
   templates: Template[]
   avatar?: ReactNode
+  onChangeStart?: () => void
 }) {
   const { errors } = form.formState
   const selected = useWatch({ control: form.control, name: "template_slug" })
+  const template = templates.find((x) => x.slug === selected)
   const { t } = useTranslation()
   return (
     <>
-      <StepHead
-        title={t("Temel bilgiler")}
-        body={t("İstersen bir şablonla başla ya da boş asistanla kendin kur; adı ve açıklamayı sen belirle.")}
-      />
+      <StepHead title={t("Temel bilgiler")} body={t("Asistanın adını ve açıklamasını belirle.")} />
       {!editing && (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm leading-none font-medium">{t("Başlangıç (isteğe bağlı)")}</span>
-          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t("Başlangıç seçimi")}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selected === ""}
-              onClick={() => form.reset({ ...form.getValues(), ...BLANK }, { keepDirty: true })}
-              className={cn(
-                "flex flex-col overflow-hidden rounded-lg border border-dashed text-left transition-[border-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                selected === "" ? "border-primary shadow-md ring-1 ring-primary" : "hover:border-border-strong"
-              )}
-            >
-              <span className="flex h-14 items-center justify-center bg-secondary/60 text-muted-foreground">
-                <PlusIcon aria-hidden className="size-5" />
-              </span>
-              <span className="flex flex-col gap-0.5 p-3">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  {selected === "" && <CheckIcon aria-hidden className="size-4 text-primary" />}
-                  {t("Boş asistan")}
-                </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">
-                  {t("Şablonsuz başla: araçları, bağlı sistemleri ve talimatı sen seç.")}
-                </span>
-              </span>
-            </button>
-            {templates.map((tpl) => {
-              const active = selected === tpl.slug
-              return (
-                <button
-                  key={tpl.slug}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => {
-                    const name = form.getValues("name")
-                    form.reset(
-                      { ...form.getValues(), ...fromTemplate(tpl), name: name || tpl.name },
-                      { keepDirty: true }
-                    )
-                  }}
-                  className={cn(
-                    "flex flex-col overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    active ? "border-primary shadow-md ring-1 ring-primary" : "hover:border-border-strong"
-                  )}
-                >
-                  <span className="h-14">
-                    <AssistantArt seed={`sablon-${tpl.slug}`} />
-                  </span>
-                  <span className="flex flex-col gap-0.5 p-3">
-                    <span className="flex items-center gap-1.5 text-sm font-medium">
-                      {active && <CheckIcon aria-hidden className="size-4 text-primary" />}
-                      {tpl.name}
-                    </span>
-                    <span className="line-clamp-2 text-xs text-muted-foreground">{tpl.description}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-secondary/40 p-3">
+          <span className="h-9 w-12 shrink-0 overflow-hidden rounded-md">
+            <AssistantArt seed={template ? `sablon-${template.slug}` : "baslangic-bos"} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-xs text-muted-foreground">{t("Başlangıç")}</span>
+            <span className="truncate text-sm font-medium">
+              {template ? t("{{name}} şablonu", { name: template.name }) : t("Sıfırdan (boş asistan)")}
+            </span>
+          </span>
+          {onChangeStart && (
+            <Button type="button" variant="ghost" size="sm" onClick={onChangeStart}>
+              {t("Değiştir")}
+            </Button>
+          )}
         </div>
       )}
       <FormField id="wz-name" label={t("Asistanın adı")} error={errors.name?.message}>

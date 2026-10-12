@@ -11,7 +11,6 @@
   "Günlük": "Daily",
   "Harcama (30 gün)": "Spend (30 days)",
   "Hatalı istek": "Failed requests",
-  "Hazır asistan şablonları. Birini seç, koleksiyonuna bağla; talimatı sonra özelleştirebilirsin.": "Ready-made agent templates. Pick one and connect it to your collection; you can customize the instructions later.",
   "Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli.": "Personal data is masked before it reaches the model, or the request is blocked (KVKK). Rules apply to all agents and the API.",
   "Kullanım ve harcama bilgisini kurum yöneticileri görür.": "Usage and spend are visible to organization administrators.",
   "Kurumsal yapay zekâ, verin binadan çıkmadan": "Enterprise AI, without your data leaving the building",

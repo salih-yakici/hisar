@@ -7794,6 +7794,11 @@
       },
       "TemplateOut": {
         "properties": {
+          "category": {
+            "default": "Genel",
+            "title": "Category",
+            "type": "string"
+          },
           "definition": {
             "$ref": "#/components/schemas/DefinitionIO"
           },

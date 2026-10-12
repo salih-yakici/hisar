@@ -13,8 +13,9 @@ test("REST API: OpenAPI → bağla → onay → dene → asistan kullanır", asy
   const cleanup: (() => Promise<unknown>)[] = []
   try {
     await page.goto("/mcp")
-    await page.getByRole("button", { name: /REST API bağla/ }).click()
+    await page.getByRole("button", { name: "Bağlantı ekle" }).first().click()
     const dialog = page.getByRole("dialog")
+    await dialog.getByRole("button", { name: /^REST API/ }).click()
     await dialog.getByLabel("Bağlantı adı").fill(name)
     await dialog.getByRole("textbox", { name: "OpenAPI adresi" }).fill("http://mcp-demo:8000/rest/openapi.json")
     await dialog.getByRole("button", { name: "İşlemleri göster" }).click()

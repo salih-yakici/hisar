@@ -61,8 +61,11 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
     /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/
   )
 
-  // 1. Bayrak: Asistanlar › Yayın kuralları › Dört göz
-  await page.goto("/asistanlar")
+  // 1. Bayrak: Asistanlar › Asistan ayarları › Yayın kuralları › Dört göz
+  await page.goto("/asistanlar?sekme=ayarlar")
+  await expect(page.getByRole("tab", { name: "Asistan ayarları" })).toHaveAttribute("aria-selected", "true")
+  await expectNoHorizontalScroll(page)
+  await snap(page, info, "96-asistan-ayarlari")
   await page.getByRole("switch", { name: "Asistan yayını ve üretime alma" }).click()
   await page.getByRole("button", { name: "Kaydet" }).click()
   await expect(page.getByText("Yayın kuralları kaydedildi.")).toBeVisible()
