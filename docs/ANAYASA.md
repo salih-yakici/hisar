@@ -52,7 +52,7 @@ Yama sayılanlar:
    (§4'teki dinamik SQL listesi taban listesi değildir; kuralın kendisidir.)
 
 **Geçiş kodu yama değildir** yalnızca şu koşulla: §15'te aşaması, kaldırma koşulu yazılı olsun ve yeni kullanımı
-yasaklansın (ör. H17'ye kadar Arq, H15'e kadar `minio` istemcisi). §15'te yazılı olmayan "geçici" kod yamadır.
+yasaklansın (ör. H20'ye kadar `/v1/runs` kuyruğunda Arq, H15'e kadar `minio` istemcisi). §15'te yazılı olmayan "geçici" kod yamadır.
 
 Yama şüphesi taşıyan her çözüm planda **"Yama değildir, çünkü …"** gerekçesiyle yazılır; denetmen doğrular (§12).
 TL izniyle yazılan yama: izin kaydı (`docs/denetim/`), kaldırma koşulu ve tarihi, kodda yerinde
@@ -373,13 +373,13 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 
 | Sınıf | Alan | Seçim | Durum | Değişim yolu |
 |---|---|---|---|---|
-| **Çekirdek** (ADR + göç planı) | Backend dili ve web | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 async + asyncpg | yürürlükte | — |
+| **Çekirdek** (ADR + göç planı) | Backend dili ve web | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 async + psycopg 3 (H17; DBOS'un sürücüsüyle aynı) | yürürlükte | — |
 | | Şema göçü | Alembic | yürürlükte | — |
 | | Ana veritabanı | PostgreSQL 16 + RLS (+ pgvector eklentisi) | yürürlükte | — (tek doğruluk kaynağı) |
 | | Ön yüz | React + TypeScript + Vite, Tailwind | yürürlükte | — |
 | | Paket ve kilit | uv (`uv.lock`), npm (`package-lock.json`) | yürürlükte | — |
-| **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu; adaptörü DBOS (`DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | karar (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
-| | ↳ eski | Redis + Arq | geçişte, H17'de kalkar | — |
+| **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu (`hisar_core/jobs.py`); adaptörü DBOS (`hisar_core/durable.py`, `DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | yürürlükte (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
+| | ↳ eski | Redis + Arq — yalnızca `/v1/runs` kuyruğu (H17 K1: yükü içerik ve şifreli anahtar taşıyor) | geçişte, H20'de kalkar | — |
 | | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
 | | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir; `hisar_core/objectstore.py`); yönetim `rc` (rustfs/cli, 1.0 öncesi, özetle sabit) | yürürlükte | `ObjectStore` → başka S3 |
 | | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
@@ -395,7 +395,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
-| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsünün buna göre seçimi H17 kararıdır | karar (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
+| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
 | | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
@@ -424,17 +424,20 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
 - **DBOS** bir çerçevedir: iş akışları ve DBOS transaction'ları modülün `workflows/` katmanında durur (§4). Üretici
   taraf (API, servis) DBOS'u bilmez; işi `Jobs` portuyla, veriyle aynı transaction'da kuyruklar. Veritabanı işi DBOS
   transaction'ıyla yapılır (adım sonucu veriyle aynı transaction'da kaydedilir); düz DBOS adımı yalnızca veritabanı
-  dışı, idempotent çağrılar içindir. DBOS'ta saklanan her şeyde yalnızca kimlik bulunur (kural ve kapsamı §2 altyapı
+  dışı, idempotent çağrılar içindir. İstisna (TL kararı, 2026-10-13): içerik taşıyan işte (okuma → model → yazma)
+  yazım adımın içinde, tek transaction'da ve idempotent yapılır; adımın sonucu yalnızca durumdur (içerik DBOS'a
+  girmez). DBOS'ta saklanan her şeyde yalnızca kimlik bulunur (kural ve kapsamı §2 altyapı
   tabloları); müşteri anahtarı DBOS'a girmez (ADR-048'deki şifreli yol ya da kimlikten çözülür).
-- **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz (H17'den
-  sonra).
+- **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz (tek
+  istisna H20'ye kadar `/v1/runs` kuyruğu, §15.13).
 - **LiteLLM** modele ve anahtara tek kapıdır; sağlayıcı değişimi LiteLLM yapılandırmasıdır.
 - **Nesne deposu** (RustFS) `ObjectStore` portu arkasındadır.
 - **Ölçek:** süreçler yatay çoğaltılır. DBOS, Conductor olmadan yalnızca aynı executor kimliğiyle yeniden başlayan
   işçinin bekleyen iş akışlarını kurtarır (ve yalnızca aynı uygulama sürümününkileri). Varsayılan kimlik (`local`)
   bütün kopyalarda aynıdır ve çakışır; bu yüzden çoğaltma yalnızca her kopyaya **benzersiz ve kalıcı** executor
-  kimliği (`DBOS__VMID`) ve dağıtımlar arasında bir **uygulama sürümü politikası** koşuluyla güvenlidir. Geri gelmeyen
-  işçinin işlerinin devri ve sürüm değişince bekleyen işlerin kurtarılması §17'de açıktır; bilgi katmanında kiracı
+  kimliği (`DBOS__VMID`) ve dağıtımlar arasında bir **uygulama sürümü politikası** koşuluyla güvenlidir. Politika
+  (H17): sürüm adı uygulama başına sabit, iş akışı değişikliği `DBOS.patch_async` ile — yarım kalan iş yeni sürümde
+  eski dalında kurtarılır (`tests/db/test_recovery.py`). Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
   başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
@@ -646,11 +649,9 @@ yine kırılır.
    `tenant_general_assistant`), connections (`mcp_connections`, `mcp_tools`, `tool_rules`), knowledge
    (`collections`, `documents`, `chunks`), sandbox (`tenant_sandbox_domains`), platform (`tenants`, `audit_log`) →
    sözleşmeler üzerinden.
-2. **ingest-worker başka modüllerin tablolarında** — süpürücü (`conversations`, `conversation_attachments`,
-   `generated_files`, `api_runs`, `assistant_runs`, `agent_checkpoints` ve dinamik SQL ile
-   `agent_checkpoint_writes`, `agent_checkpoint_blobs`, `idempotency_keys`, `audit_log`), araç kataloğu yenileme
-   (`mcp_connections`, `mcp_tools`), soru içgörüleri (`assistant_questions`, `question_topics`,
-   `question_insights`) → her modül kendi süpürmesini / işini yapar ya da olay tüketir.
+2. **ingest-worker başka modülün tablosunda** — yalnızca doküman denetim kaydı (`audit_log`, platform) → platform
+   sözleşmesi ya da olay. (H17: süpürücü kalktı; saklama ve zamanlanmış işler sahip modülün `workflows/<modül>/`
+   dizininde, `PROCESS_MODULES` dizin düzeyinde denetler.)
 3. **portal-api harness ve sandbox tablolarında** (`assistant_runs`, `generated_files`, `tenant_webhooks`,
    `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
 4. **400 satırı aşan dosyalar** (`agent_runner.py` 1.327, `portal_api/api/schemas.py`, `portal_api/ports.py`,
@@ -685,10 +686,11 @@ yine kırılır.
 12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
     kapandı ve bizim kullanımımızda — ad yok, yalnızca izinli fonksiyon — etkisiz), domain'den adaptöre taşındı.
     npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
-13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq (H17), `deepagents`
-    (H20). (MinIO istemcisi, `mc` ve `minio-eski` H15'te kalktı.)
+13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq yalnızca `/v1/runs`
+    kuyruğunda (H20; H17 K1), `deepagents` (H20). (MinIO istemcisi, `mc` ve `minio-eski` H15'te kalktı.)
 14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
-15. **DBOS'ta yalnızca kimlik kuralının** (§2 altyapı tabloları) mandal testi henüz yok → H17 ile gelir.
+15. **Kapandı (H17):** DBOS'ta yalnızca kimlik — `tests/test_dbos_ids_only.py` (iş akışı / adım imzaları),
+    `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
 16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
 18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py` taban listesi) → H19'da yalnızca genel API /
@@ -755,7 +757,7 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 6 | §10 kapı kaydının otomatik denetimi: commit'in `docs/denetim/` kaydına ve TL onay satırına atfı, plan SHA'sının değişmediği CI'da | süreç |
 | 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
 | 8 | Kapandı (P0): §10 | — |
-| 9 | Uygulama veritabanı sürücüsü: DBOS psycopg 3 ister; uygulama asyncpg'de kalır mı, psycopg 3'e mi geçer | H17 |
-| 10 | DBOS çoklu işçide kurtarma (Conductor yok): benzersiz executor kimliği politikası; uygulama sürümü değişince bekleyen iş akışlarının kurtarılması; geri gelmeyen işçinin işlerinin devri (DBOS yönetim API'sinin recovery ucu) bir §6.1 Ç5 meşru kodu mu sayılır; §5 kira deseniyle DBOS arasındaki iş bölümü | H17 |
+| 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
+| 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
 | 11 | Anayasa ve rol dosyası değişikliğinin yürürlük anı: TL onaylı commit mi, denetmen UYGUN mu; sonradan UYGUN DEĞİL çıkarsa geri alma | süreç |
 

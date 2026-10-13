@@ -123,7 +123,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4) |
 | `rag-service` | `hisar-backend` | `uvicorn rag_service.main:app` (8200); yalnızca iç ağ, ters proxy'de yolu yok; servis belirteci |
-| `ingest-worker` | `hisar-backend` | `arq ingest_worker.main.WorkerSettings`; tek eşzamanlı iş; sağlık: `arq --check` |
+| `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-service` | `hisar-backend` | `uvicorn sandbox_service.main:app` (8400); kod çalıştırma (ADR-042). Yalnızca `sandbox` (agent-service) ve `sandboxdocker` (vekil) iç ağlarında; Docker soketini görmez; açılışta deneme konteyneri açamazsa başlamaz |
@@ -177,8 +177,8 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Kaçış denetimi**: `make sandbox-check` (ağ, soket, kök yazma, fork bombası, bellek, süre, yetkiler, yol kaçışı,
   kiracı ayrımı, vekilin yasak oluşturma istekleri). Sunucu kurulumunda runsc ile koşulur ve çıktı gözden geçirilir.
 - **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
-  (7 gün), `workspaces/<kiracı>/` konuşmanın çalışma alanı (`sandbox_workspace_ttl_min`, ADR-053); süpürücü nesne
-  yaşına göre siler. Kullanıcılar ve politikalar `infra/objectstore/sandbox-*.json`.
+  (7 gün), `workspaces/<kiracı>/` konuşmanın çalışma alanı (`sandbox_workspace_ttl_min`, ADR-053); ingest-worker'ın
+  `sandbox.sweep_objects` işi nesne yaşına göre siler (silme yetkisi yalnızca orada), kayıtları runs-worker siler. Kullanıcılar ve politikalar `infra/objectstore/sandbox-*.json`.
 - **Ağ (ADR-053)**: `sandboxnet` (iç, 172.30.244.0/24, adı `<proje>_sandboxnet` — vekil süzgeci ve sandbox-service
   aynı adı bilir). Kaçış denetimi ağ denemelerini de yapar (izinli alan 200; izinsiz alan, düz HTTP, IP, belirteçsiz
   istek reddedilir; vekili atlama, DNS, iç port kapalı) — internet gerektirir (example.com).
@@ -191,17 +191,36 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   (LiteLLM bağlantı belirteci + portal servis belirteci) ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).
 - Geliştirmede demo REST uçları: `http://mcp-demo:8000/rest` (OpenAPI `/rest/openapi.json`, `X-API-Key: demo-anahtar`).
 
-### Ölçek: runs-worker, webhook-worker, webhook-egress (ADR-048)
+### İş kuyruğu ve işçiler: DBOS (H17, ADR-056)
 
-- **runs-worker**: `/v1/runs` arka plan çalıştırmaları (Arq, `arq:runs`), agent-service imajı ve ağları (sandbox
-  dahil, edge yok). Kopya sayısı artırılabilir (`docker compose up -d --scale runs-worker=N`): çalıştırma atomik
-  alınır. Müşteri anahtarı kuyrukta `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki işler `failed`.
-- **webhook-worker**: teslim (`arq:webhooks`), yalnızca `hookegress` ağında ve **webhook-egress** vekilinden dışarı
-  (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi).
-- **Redis**: `agent` ACL kullanıcısı (`arq:*`, `gate:*`); agent-service ve iki işçi `AGENT_REDIS_URL` ile bağlanır
-  (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı (`agent_concurrency`) Redis'te ortak.
-- **Araç kataloğu**: portal-api süreç içi işçisi açılışta ve saatte bir süresi dolan bağlantıları
-  (`mcp_catalog_refresh_h`) listeler; ingest-worker dakikada bir gömmesi eksik araçları gömer.
+- **DBOS Transact**: kuyruk ve iş akışı durumu `hisar` veritabanında, `dbos` şemasında (sahibi `hisar_owner`;
+  `make migrate` DBOS'un kendi göç aracını da çalıştırır, `hisar_app` yalnızca DML). İş, verisiyle aynı
+  transaction'da kuyruğa girer. DBOS'ta yalnızca kimlik saklanır (ANAYASA §2). Conductor ve dışarı telemetri yok.
+- **Uygulamalar ve kuyruklar** (sürüm adı = uygulama adı, sabit; iş akışı değişikliği `DBOS.patch_async` ile):
+
+  | Uygulama | Süreç | Kuyruk / zamanlanmış iş |
+  |---|---|---|
+  | `hisar-ingest` | ingest-worker | `ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
+  | `hisar-portal` | portal-api (süreç içi) | `eval` (kiracı başına bölümlü), `notify` (e-posta, alıcı başına iş); `platform.idempotency_retention`, `platform.dbos_retention`, `connections.refresh_tools` |
+  | `hisar-webhook` | webhook-worker | `webhook` (yeniden deneme dayanıklı uykuyla) |
+  | `hisar-runs` | runs-worker | `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları) |
+
+- **Executor kimliği**: her kopyaya benzersiz ve kalıcı `DBOS__VMID` (compose'ta `<servis>-1`). Yarım kalan iş
+  yalnızca aynı kimlikle yeniden başlayan işçide kurtarılır; kopya eklerken her birine ayrı kimlik verilir.
+- **Saklama**: biten iş kayıtları `dbos_retention_days` (7) sonra silinir; `audit_log` ayrıdır, silinmez.
+- **Göstergeler**: `hisar_jobs_queued`, `hisar_jobs_wait_p95_seconds`, `hisar_jobs_failed_recent` (portal-api
+  kazınır); alarmlar `JobsWaitingTooLong`, `JobsFailing`.
+- **runs-worker**: `/v1/runs` arka plan çalıştırmaları H20'ye kadar Arq'ta (`arq:runs`, H17 K1), agent-service imajı
+  ve ağları (sandbox dahil, edge yok). Kopya sayısı artırılabilir (`docker compose up -d --scale runs-worker=N`):
+  çalıştırma atomik alınır. Müşteri anahtarı kuyrukta `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki işler
+  `failed`.
+- **webhook-worker**: `python -m agent_service.webhook_worker`; yalnızca `hookegress` ağında ve **webhook-egress**
+  vekilinden dışarı (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi). Redis yok.
+- **Redis**: `agent` ACL kullanıcısı (`arq:*` yalnızca runs kuyruğu, `gate:*`); agent-service ve runs-worker
+  `AGENT_REDIS_URL` ile bağlanır (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı (`agent_concurrency`)
+  Redis'te ortak. Portal kullanıcısında `arq:*` yok.
+- **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
+  dakikada bir gömmesi eksik araçları gömer.
 
 ### Ters proxy kuralları (security Z11, Ö12)
 
@@ -279,7 +298,6 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | ✅ (ajan araçları) | — | rag-service |
 | `OBJECTSTORE_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
 | `OBJECTSTORE_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
-| `REDIS_INGEST_PASSWORD` (ACL `ingest`: yalnızca `arq:*`) | ❌ | ❌ | — | ingest-worker |
 
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
 veya tek seferlik konteyner) çalışır.
@@ -374,7 +392,7 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api, agent-service, rag-service (ingest-worker: kuyruk metrikleri) | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, ingest-worker, webhook-worker | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
 | Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |

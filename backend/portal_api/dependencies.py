@@ -5,8 +5,10 @@ from uuid import UUID
 from fastapi import Depends, Request
 
 from hisar_core.documents.archive import bounds_from
+from hisar_core.durable import DbosRetention
 from hisar_core.errors import AppError
 from hisar_core.jobs import Schedule
+from hisar_core.limits import Limit
 from hisar_core.models import ModelCatalog, catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
@@ -336,7 +338,9 @@ def build_schedules(state) -> list[Schedule]:
     """portal-api'nin zamanlanmış işleri (DBOS, H17): idempotency saklama, araç kataloğu yenileme."""
     directory = PgTenantDirectory(state.sessions)
     scope = PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client)
+    retention = DbosRetention(state.jobs_client, state.limit_defaults[Limit.DBOS_RETENTION_DAYS])
     return [Schedule("platform.idempotency_retention", "*/5 * * * *", IdempotencyRetention(directory, scope).run),
+            Schedule("platform.dbos_retention", "17 3 * * *", retention.run),
             Schedule("connections.refresh_tools", "23 * * * *", _catalog_refresher(state))]
 
 

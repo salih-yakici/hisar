@@ -2268,3 +2268,46 @@ aktarıcımız (LiteLLM'in OTel geri çağrısı var).
 
 **Geri dönüş koşulu.** v3'e dönüş imaj değişimiyle olmaz: v4 web imajındaki `migrate` ile ClickHouse şeması 37'ye
 sarılır ya da H16 öncesi yedeklerden (`infra/backups/clickhouse-v3-*`, `make backup`) geri yüklenir.
+
+
+## ADR-056 — İş kuyruğu ve dayanıklı iş akışı: DBOS Transact (H17, 2026-10-13)
+
+**Karar.** Arq ve kendi süpürücü / yeniden kuyruklama / kurtarma kodumuz yerine DBOS Transact 3.2.0 (MIT), Postgres
+üzerinde. Uygulama sürücüsü asyncpg → psycopg 3 (DBOS'un sürücüsü; serileştirme yeniden denemesi yalnızca onunla).
+- **Üretici:** `Jobs` portu (`hisar_core/jobs.py`, stdlib) → adaptör `DbosJobs` (`DBOSClient.enqueue_in_transaction`):
+  iş, verisiyle aynı transaction'da kuyruğa girer; geri alınırsa iş de yoktur. İş kimliği deterministik.
+- **Yürütücü:** modülün `workflows/<modül>/` dizini; ingest-worker (`hisar-ingest`), portal-api süreç içi
+  (`hisar-portal`: değerlendirme, e-posta bildirimi), webhook-worker (`hisar-webhook`), runs-worker (`hisar-runs`:
+  harness saklama). İçeriksiz DB işi (sahiplenme, başarısız işaretleme) DBOS transaction'ı; kiracı bağlamı oturumun
+  `after_begin` olayında. İçerik okuyup yazan iş (indeksleme, değerlendirme, teslim) tek adım: yazım adımın içinde
+  tek transaction'da ve idempotent, adımın sonucu yalnızca durum.
+- **Yalnızca kimlik** (ANAYASA §2): `Job` argümanı kimlik türleriyle sınırlı, serileştirme düz JSON, adımlar hata
+  metnini kendileri yakalar (DBOS hata mesajını saklar), bildirim alıcı başına iş — adres gönderimde çözülür.
+- **İşletme:** şema `dbos` (sahibi `hisar_owner`, `dbos migrate` + datasource göçü `make migrate`'te, uygulamada
+  `run_migrations=False`); Conductor ve OTLP kapalı (DBOS kaynağında başka dış çağrı yok); executor kimliği kopya
+  başına `DBOS__VMID`; sürüm adı uygulama başına sabit + `enable_patching` (patching yalnız başına bütün uygulamalara
+  aynı adı verir ve şemayı paylaşan ikinci uygulama açılmaz); biten iş kayıtları `dbos_retention_days` (7) sonra
+  public `delete_workflows` ile silinir (DBOS'un kendi temizliği yalnızca Conductor'dan tetiklenir); `audit_log`
+  silinmez (TL). Göstergeler `hisar_jobs_queued`, `hisar_jobs_wait_p95_seconds`, `hisar_jobs_failed_recent`;
+  alarmlar `JobsWaitingTooLong`, `JobsFailing`. DBOS'un düz metin konsol logu yerine JSON handler (§4.3);
+  iş akışı içindeki log satırında `job_id`.
+- **İstisna (K1):** `/v1/runs` kuyruğu H20'ye kadar Arq'ta (yükü içerik ve şifreli anahtar taşıyor).
+
+**Ölçüm (yerel, 2026-10-13).**
+- Sentetik (K3): 10 kiracı × 1.000 iş (20 ms adım), kiracılar sırayla ve topluca kuyruğa girdi. Kuyruğa koyma
+  1.084 iş/s; 10.000/10.000 başarılı; işleme 17,5 iş/s; bekleme p50 282 s, p95 536 s; kiracıların bekleme ortancası
+  281,1–282,5 s (son giren kiracı ilkini beklemedi: bölümleme adil). İşleme tavanı kuyruk yoklama aralığı (1 s) ×
+  kiracı başına eşzamanlılık; gerçek indekslemede gömme süresi baskın.
+- Gerçek doküman: 100 doküman (8 madde), Ollama bge-m3, `concurrent_ingest_jobs = 1`: 100/100 hazır, 101 s,
+  59 doküman/dk, hazır olma p50 52,6 s, p95 96,5 s.
+- Kurtarma: işçi işlerken `docker kill` → yeniden başlayan işçi yarım işi kurtardı, 20/20 hazır. Süreç içi kurtarma
+  ve patching testi `tests/db/test_recovery.py`.
+
+**Reddedilenler.** Arq'ta kalıp outbox + süpürücü (iki sisteme yazma, kendi kurtarma kodumuz); Temporal (ayrı küme);
+RabbitMQ (yalnızca taşıma; dayanıklı iş akışı ve kurtarma yine bizim kodumuz olurdu — §16 tetikleyicisiyle üretici
+adaptörü olarak açık); DBOS Conductor (SaaS / dış bağlantı, §7.11); DBOS'un varsayılan pickle serileştiricisi
+(saklanan veri okunamaz, "yalnızca kimlik" denetlenemez).
+
+**Geri dönüş koşulu.** Ölçülen sınır aşılırsa (iş/s, bekleme p95, DB yükü) önce kuyruk yoklama aralığı ve
+eşzamanlılık; çok dilli tüketici ya da ayrı dağıtım birimi gerekirse `Jobs` portuna RabbitMQ adaptörü (ANAYASA §16).
+DBOS'un geri gelmeyen işçinin işlerini devralması (yönetim API'si) çoklu kopyaya geçişte ayrıca kararlaştırılır.

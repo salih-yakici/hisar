@@ -12,6 +12,7 @@ login_per_minute_per_ip = 10
 signup_per_hour_per_ip = 5           # ADR-014
 archive_max_unpacked_bytes = 268435456   # 256 MB: docx/xlsx/pptx açılmış toplamı (zip bombası)
 archive_max_members = 10000              # zip içindeki dosya sayısı
+dbos_retention_days = 7              # H17: biten iş kayıtları (DBOS) bundan sonra silinir; denetim kaydı ayrı, silinmez
 
 [tenant]
 collections_per_tenant = 10

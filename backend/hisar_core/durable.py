@@ -17,7 +17,7 @@ import logging
 from collections.abc import Callable, Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 from typing import Any, TypeVar
 from uuid import UUID
@@ -209,6 +209,70 @@ async def shutdown() -> None:
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor())
     for handler in logging.getLogger().handlers:
         handler.removeFilter(_workflow_id_filter)
+
+
+_TERMINAL = ["SUCCESS", "ERROR", "CANCELLED", "MAX_RECOVERY_ATTEMPTS_EXCEEDED"]
+_RETENTION_BATCH = 500
+
+
+class DbosRetention:
+    """Biten DBOS iş kayıtlarının saklaması (`dbos_retention_days`). DBOS'un kendi temizliği yalnızca Conductor'dan
+    tetiklenir; Conductor kullanılmadığı için (§7.11) public istemci API'siyle silinir. Süren işlere dokunulmaz."""
+
+    def __init__(self, client: DBOSClient, days: int) -> None:
+        self._client, self._days = client, days
+
+    async def run(self) -> int:
+        cutoff = (datetime.now(UTC) - timedelta(days=self._days)).isoformat()
+        deleted = 0
+        while batch := await self._client.list_workflows_async(
+                status=_TERMINAL, completed_before=cutoff, limit=_RETENTION_BATCH, load_input=False,
+                load_output=False):
+            await self._client.delete_workflows_async([w.workflow_id for w in batch], delete_children=True)
+            deleted += len(batch)
+        if deleted:
+            log.info("jobs.retention", extra={"workflows": deleted})
+        return deleted
+
+
+_SCAN = 10_000                         # gösterge başına okunan en çok iş (derinlik bu değerde kesilir)
+_FAILED_WINDOW_S = 3600
+
+
+class JobsCollector:
+    """Prometheus göstergeleri (H17): kuyruk derinliği, bekleyen işlerin yaşı (p95), son bir saatte başarısız biten
+    işler. Kazıma anında DBOS'un public istemcisiyle okunur (ayrı iş ya da tablo yok). Etiketler kuyruk ve iş akışı
+    adı: düşük kardinalite, kiracı yok."""
+
+    def __init__(self, client: DBOSClient, queues: Sequence[str]) -> None:
+        self._client, self._queues = client, list(queues)
+
+    def collect(self):  # prometheus_client Collector arayüzü (kazıma iş parçacığında, eşzamanlı)
+        from prometheus_client.core import GaugeMetricFamily
+
+        queued = GaugeMetricFamily("hisar_jobs_queued", "Kuyrukta bekleyen iş", labels=["queue"])
+        wait = GaugeMetricFamily("hisar_jobs_wait_p95_seconds", "Bekleyen işlerin yaşı (p95)", labels=["queue"])
+        failed = GaugeMetricFamily("hisar_jobs_failed_recent", "Son bir saatte başarısız biten iş",
+                                   labels=["workflow"])
+        now_ms = datetime.now(UTC).timestamp() * 1000
+        try:
+            for name in self._queues:
+                rows = self._client.list_queued_workflows(queue_name=name, status="ENQUEUED", limit=_SCAN,
+                                                          load_input=False, load_output=False)
+                ages = sorted((now_ms - (w.created_at or now_ms)) / 1000 for w in rows)
+                queued.add_metric([name], len(rows))
+                wait.add_metric([name], ages[int(0.95 * (len(ages) - 1))] if ages else 0.0)
+            since = datetime.fromtimestamp(now_ms / 1000 - _FAILED_WINDOW_S, UTC).isoformat()
+            counts: dict[str, int] = {}
+            for w in self._client.list_workflows(status=["ERROR", "MAX_RECOVERY_ATTEMPTS_EXCEEDED"],
+                                                 completed_after=since, limit=_SCAN, load_input=False,
+                                                 load_output=False):
+                counts[w.name] = counts.get(w.name, 0) + 1
+            for name, n in counts.items():
+                failed.add_metric([name], n)
+        except Exception:  # noqa: BLE001 — kazıma düşmez; gösterge eksik kalır, ayrıntı logda
+            log.warning("jobs.metrics_failed", exc_info=True)
+        yield from (queued, wait, failed)
 
 
 def _database_url() -> str:

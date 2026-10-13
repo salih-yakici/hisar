@@ -295,3 +295,37 @@ tests:
               description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
+
+  # --- JobsWaitingTooLong: 40 dk bekleyen iş → alarm; 5 dk → yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="ingest"}'
+        values: "2400x30"
+      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="eval"}'
+        values: "300x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: JobsWaitingTooLong
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: ingest}
+            exp_annotations:
+              summary: "ingest kuyruğunda işler 40m 0s bekliyor"
+              description: "Bekleyen işlerin %5'i 30 dakikadan eski. İşçinin ayakta olduğunu (ServiceDown, docker compose ps) ve loglarını incele; derinlik: hisar_jobs_queued."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- JobsFailing: 5 başarısız → alarm; 2 → yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_jobs_failed_recent{job="app", service="portal-api", workflow="knowledge.ingest"}'
+        values: "5x10"
+      - series: 'hisar_jobs_failed_recent{job="app", service="portal-api", workflow="platform.notify"}'
+        values: "2x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: JobsFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, workflow: knowledge.ingest}
+            exp_annotations:
+              summary: "knowledge.ingest: son bir saatte 5 iş başarısız"
+              description: "İş akışı denemelere rağmen hatayla bitiyor. Ayrıntı yalnızca logda (DBOS'a hata metni yazılmaz): Loki'de level=error ve job_id."
+              runbook: docs/08-dagitim.md#izleme-adr-016

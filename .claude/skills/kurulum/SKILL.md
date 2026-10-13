@@ -165,14 +165,25 @@ var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
 
 | Kullanıcı | Anahtarlar | Kim |
 |---|---|---|
-| `portal` | `sess:*` `login:*` `rl:*` `arq:*` — yalnızca kullandığı komutlar (açık liste, Y10; arq: kuyruğa atma + sıra) | portal-api |
+| `portal` | `sess:*` `login:*` `rl:*` `chatkey:*` `embedsess:*` — yalnızca kullandığı komutlar (açık liste, Y10) | portal-api |
 | `health` | — (yalnızca PING) | sağlık kontrolü |
-| `ingest` | `arq:*` — işçinin kullandığı komutlar (açık liste; INFO/DBSIZE Arq açılış logu için) | ingest-worker |
+| `agent` | `arq:*` (yalnızca `/v1/runs` kuyruğu, H20'ye kadar) `gate:*` | agent-service, runs-worker |
 | `monitor` | — (INFO, CONFIG GET, CLIENT LIST, SLOWLOG, LATENCY; anahtar okuyamaz) | redis-exporter (ADR-016) |
 | `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
 
-Yeni servis Redis kullanacaksa (Arq, 1.3): `compose.yml` redis komutuna kendi
-`--user` satırı + `.env.example`'a parolası; `-@dangerous` korunur. Langfuse ayrı
+Redis kuyruk için kullanılmaz (H17): iş kuyruğu DBOS'ta, Postgres'te (`dbos` şeması). Yeni servis Redis
+kullanacaksa (oturum, hız sınırı, kapı): `compose.yml` redis komutuna kendi `--user` satırı + `.env.example`'a
+parolası; `-@dangerous` korunur.
+
+## İş kuyruğu: DBOS (H17, ADR-056)
+
+- Tablolar `hisar` veritabanında `dbos` şemasında. Şemayı `02-service-roles.sh` açar (sahibi `hisar_owner`; var olan
+  kurulumda `make db-service-roles`), tabloları `make migrate` DBOS'un göç aracıyla kurar. Uygulama göç çalıştırmaz.
+- İşçiler: ingest-worker (`hisar-ingest`), portal-api süreç içi (`hisar-portal`), webhook-worker (`hisar-webhook`),
+  runs-worker (`hisar-runs`, yalnızca saklama işi). Her kopyaya ayrı `DBOS__VMID`.
+- Sağlık: işçilerde iç `/metrics` (9464); kuyruk göstergeleri portal-api'de (`hisar_jobs_*`).
+- Yük denemesi: `cd backend && uv run python -m scripts.load_jobs` (sentetik); gerçek doküman:
+  `docker compose exec -T portal-api python - < ../backend/scripts/load_documents.py`. Langfuse ayrı
 örnekte (`redis-langfuse`): ACL veritabanı numarasıyla ayrım yapamaz, anahtar
 deseninde dışlama yoktur.
 

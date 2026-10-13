@@ -6,5 +6,10 @@
   labels: {service: agent-service}
 - targets: ["rag-service:9464"]
   labels: {service: rag-service}
+# DBOS işçileri (H17): süreç göstergeleri; ölürse ServiceDown. İş kuyruğu göstergeleri portal-api'den.
+- targets: ["ingest-worker:9464"]
+  labels: {service: ingest-worker}
+- targets: ["webhook-worker:9464"]
+  labels: {service: webhook-worker}
 - targets: ["traefik:8082"]
   labels: {service: traefik}

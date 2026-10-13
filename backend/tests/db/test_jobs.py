@@ -1,5 +1,6 @@
 """DBOS altyapısı (H17 adım 2, ANAYASA §2 altyapı tabloları, §8): iş verisiyle aynı transaction'da kuyruğa girer,
 iş akışının veritabanı işi kiracı bağlamında koşar, DBOS'ta yalnızca kimlik saklanır."""
+import asyncio
 import json
 import logging
 import uuid
@@ -110,3 +111,32 @@ async def test_transaction_without_tenant_is_refused(app_engine):
     with pytest.raises(RuntimeError, match="kiracı bağlamı yok"):
         async with sessions() as s, s.begin():
             await s.execute(text("SELECT 1"))
+
+
+async def test_finished_workflows_older_than_retention_are_deleted(dbos, app_sessions, owner_engine, tenants):
+    """`dbos_retention_days` (H17): biten ve süresi dolan iş kaydı silinir, yenisi kalır."""
+    acme = tenants["acme"]["tenant"]
+    old, fresh = f"deneme:{uuid.uuid4()}", f"deneme:{uuid.uuid4()}"
+    for job_id in (old, fresh):
+        async with tenant_session(app_sessions, acme) as s:
+            await DbosJobs(s, dbos).enqueue(_job(acme, job_id))
+        await (await DBOS.retrieve_workflow_async(job_id)).get_result()
+    async with owner_engine.begin() as conn:
+        await conn.execute(text("UPDATE dbos.workflow_status SET completed_at = completed_at - 8 * 86400000 "
+                                "WHERE workflow_uuid = :id"), {"id": old})
+    assert await jobs.DbosRetention(dbos, 7).run() >= 1
+    assert await _status(owner_engine, old) is None and await _status(owner_engine, fresh) is not None
+
+
+async def test_jobs_collector_reports_depth_wait_and_failures(dbos, app_sessions, tenants):
+    """Prometheus göstergeleri (H17): bekleyen iş, yaşı ve başarısız işler; kiracı etiketi yok."""
+    acme = tenants["acme"]["tenant"]
+    async with tenant_session(app_sessions, acme) as s:            # dinlenmeyen kuyruk: iş bekler
+        await DbosJobs(s, dbos).enqueue(Job(app=APP, queue="beklemede", workflow="deneme.belge_say",
+                                            job_id=f"deneme:{uuid.uuid4()}", args=(acme,)))
+    families = {f.name: f for f in await asyncio.to_thread(
+        lambda: list(jobs.JobsCollector(dbos, ["beklemede", QUEUE]).collect()))}
+    queued = {s.labels["queue"]: s.value for s in families["hisar_jobs_queued"].samples}
+    assert queued["beklemede"] == 1 and queued[QUEUE] == 0
+    assert {s.labels["queue"] for s in families["hisar_jobs_wait_p95_seconds"].samples} == {"beklemede", QUEUE}
+    assert all("tenant" not in s.labels for f in families.values() for s in f.samples)

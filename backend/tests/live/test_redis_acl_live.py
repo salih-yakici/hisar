@@ -30,16 +30,15 @@ async def test_anonymous_access_denied():
 async def test_portal_limited_to_own_prefixes(portal_redis):
     await portal_redis.set("sess:acl-probe", "1", ex=5)
     assert await portal_redis.get("sess:acl-probe") == "1"
-    # arq:* izinli (doküman ve değerlendirme kuyruğuna iş yazar, 1.3.3b / ADR-024); başka önek yok
-    for key in ("bull:x", "langfuse:x", "ingest:x", "hisar:x"):
+    # Kuyruk Redis'te değil (DBOS, H17): arq:* artık portal'da da kapalı
+    for key in ("arq:x", "bull:x", "langfuse:x", "ingest:x", "hisar:x"):
         with pytest.raises(NoPermissionError):
             await portal_redis.get(key)
 
 
 @pytest.mark.parametrize("cmd", [("KEYS", "*"), ("FLUSHALL",), ("CONFIG", "GET", "*"), ("ACL", "LIST"),
                                  ("SCAN", "0"), ("RANDOMKEY",), ("SELECT", "1"), ("DUMP", "sess:x"),
-                                 ("MOVE", "sess:x", "1"), ("EVAL", "return 1", "0")])
-# DBSIZE izinli: süreç içi Arq işçisi açılışta çağırır (ADR-024); yalnızca anahtar sayısını verir
+                                 ("MOVE", "sess:x", "1"), ("EVAL", "return 1", "0"), ("DBSIZE",), ("ZCARD", "sess:x")])
 async def test_portal_cannot_run_dangerous_commands(portal_redis, cmd):
     with pytest.raises(NoPermissionError):
         await portal_redis.execute_command(*cmd)

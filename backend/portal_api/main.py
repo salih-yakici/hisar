@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI
+from prometheus_client import REGISTRY
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -11,6 +12,7 @@ from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
+from hisar_core.documents.jobs import INGEST_QUEUE
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
@@ -47,11 +49,13 @@ from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules
 from portal_api.domain.change_requests import PendingApproval
-from portal_api.ports import EVAL_QUEUE, NOTIFY_QUEUE, PORTAL_APP
+from portal_api.ports import EVAL_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
 from portal_api.workflows.platform import notify as notify_workflow
 from portal_api.workflows.studio import eval as eval_workflow
 
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
+# Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
+JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, WEBHOOK_QUEUE)
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -89,6 +93,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                         # yalnızca portal-api'de kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez.
                         eval_workflow.bind(build_eval_runner(app.state))
                         notify_workflow.bind(build_notifications(app.state))
+                        # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
+                        collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
+                        REGISTRY.register(collector)
                         await durable.launch(PORTAL_APP, engine,
                                              [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
                                                     partition_concurrency=1),
@@ -98,6 +105,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                             yield
                         finally:
                             await durable.shutdown()
+                            REGISTRY.unregister(collector)
                     else:
                         yield
         finally:

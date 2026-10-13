@@ -18,6 +18,7 @@ class Limit(StrEnum):
     SIGNUP_PER_HOUR_PER_IP = "signup_per_hour_per_ip"
     ARCHIVE_MAX_UNPACKED_BYTES = "archive_max_unpacked_bytes"
     ARCHIVE_MAX_MEMBERS = "archive_max_members"
+    DBOS_RETENTION_DAYS = "dbos_retention_days"                   # H17: biten DBOS iş kayıtlarının saklaması
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -109,6 +110,7 @@ _GLOBAL = {
     Limit.SIGNUP_PER_HOUR_PER_IP,
     Limit.ARCHIVE_MAX_UNPACKED_BYTES,
     Limit.ARCHIVE_MAX_MEMBERS,
+    Limit.DBOS_RETENTION_DAYS,
 }
 
 

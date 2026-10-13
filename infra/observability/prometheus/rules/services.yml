@@ -83,3 +83,23 @@ groups:
           description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
           runbook: docs/08-dagitim.md#izleme-adr-016
 
+
+      # H17: DBOS kuyrukları (portal-api kazınır). Bekleyen işlerin p95 yaşı 30 dakikayı aşıyorsa işçi durmuş ya da
+      # kuyruk taşıyor (indeksleme tek eşzamanlı; toplu yüklemede birkaç dakika olağan).
+      - alert: JobsWaitingTooLong
+        expr: max by (queue) (hisar_jobs_wait_p95_seconds) > 1800
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.queue }} kuyruğunda işler {{ $value | humanizeDuration }} bekliyor"
+          description: "Bekleyen işlerin %5'i 30 dakikadan eski. İşçinin ayakta olduğunu (ServiceDown, docker compose ps) ve loglarını incele; derinlik: hisar_jobs_queued."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      - alert: JobsFailing
+        expr: max by (workflow) (hisar_jobs_failed_recent) > 3
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.workflow }}: son bir saatte {{ $value }} iş başarısız"
+          description: "İş akışı denemelere rağmen hatayla bitiyor. Ayrıntı yalnızca logda (DBOS'a hata metni yazılmaz): Loki'de level=error ve job_id."
+          runbook: docs/08-dagitim.md#izleme-adr-016
