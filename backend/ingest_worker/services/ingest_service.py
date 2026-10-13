@@ -1,7 +1,10 @@
 """Alma hattı (docs/06): oku → ayrıştır → normalize/parçala → gömme → indeksle → ready.
 
-Saga / süreç yöneticisi (ANAYASA §5): durum alanı + idempotent adımlar + Arq yeniden denemesi. Parçalar ve
-durum tek işlemde yazılır: yarım indeks olmaz. Gömme platform maliyetidir (ADR-009 istisnası).
+İş akışının adımı (ingest_worker/workflows/knowledge): sahiplenme (pending → processing) iş akışında DBOS
+transaction'ıdır; bu servis sahiplenilmiş sürümü indeksler. İçerik (metin, gömme) DBOS'a girmez: okuma, gömme ve
+yazma tek adımda, adımın sonucu yalnızca `Outcome`. Gömme kesintisi `EmbeddingUnavailable` olarak yükselir; yeniden
+denemeyi DBOS adımı yapar. Parçalar ve durum tek işlemde yazılır: yarım indeks olmaz, adım tekrar koşarsa
+(kurtarma) sürüm ve durum denetimi ikinci yazımı engeller. Gömme platform maliyetidir (ADR-009 istisnası).
 """
 from __future__ import annotations
 
@@ -20,7 +23,6 @@ from ingest_worker.domain.chunking import chunk, embedding_input
 from ingest_worker.ports import (
     ClaimedDocument,
     Embedder,
-    EmbeddingUnavailable,
     Limits,
     LoadGauge,
     ObjectStore,
@@ -34,13 +36,6 @@ class Outcome(StrEnum):
     READY = "ready"
     FAILED = "failed"
     SKIPPED = "skipped"       # eski sürüm / silinmiş / başkası aldı
-    RETRY = "retry"
-
-
-class RetryLater(Exception):
-    def __init__(self, delay_s: int) -> None:
-        super().__init__(delay_s)
-        self.delay_s = delay_s
 
 
 @dataclass(frozen=True)
@@ -55,13 +50,14 @@ class Throttle:
 
 class IngestService:
     def __init__(self, scope: TenantJobScope, store: ObjectStore, embedder: Embedder, gauge: LoadGauge,
-                 limits: Limits, throttle: Throttle, max_attempts: int) -> None:
+                 limits: Limits, throttle: Throttle) -> None:
         self._scope, self._store, self._embedder, self._gauge = scope, store, embedder, gauge
-        self._limits, self._throttle, self._max_attempts = limits, throttle, max_attempts
+        self._limits, self._throttle = limits, throttle
 
-    async def process(self, tenant_id: UUID, document_id: UUID, version: int) -> Outcome:
+    async def index(self, tenant_id: UUID, document_id: UUID, version: int) -> Outcome:
+        """Sahiplenilmiş (processing) sürümü indeksler. Gömme yanıtsızsa `EmbeddingUnavailable` yükselir."""
         async with self._scope(tenant_id) as jobs:
-            doc = await jobs.claim(document_id, version)
+            doc = await jobs.claimed(document_id, version)
         if doc is None:
             log.info("ingest.skipped", extra={"document_id": str(document_id), "version": version})
             return Outcome.SKIPPED
@@ -70,14 +66,6 @@ class IngestService:
         except ParseError as exc:
             await self._fail(tenant_id, doc, exc.code, detail=exc.detail)
             return Outcome.FAILED
-        except EmbeddingUnavailable:
-            if doc.attempts >= self._max_attempts:
-                await self._fail(tenant_id, doc, "embedding_failed")
-                return Outcome.FAILED
-            async with self._scope(tenant_id) as jobs:
-                await jobs.back_to_pending(doc)
-            log.warning("ingest.retry", extra={"document_id": str(doc.id), "attempt": doc.attempts})
-            raise RetryLater(delay_s=min(300, 15 * 2 ** doc.attempts)) from None
 
     async def _run(self, tenant_id: UUID, doc: ClaimedDocument) -> Outcome:
         import io
@@ -127,7 +115,7 @@ class IngestService:
 
     async def _fail(self, tenant_id: UUID, doc: ClaimedDocument, code: str, detail: str = "") -> None:
         async with self._scope(tenant_id) as jobs:
-            await jobs.fail(doc, code)
+            await jobs.fail(doc.id, doc.version, code)
         log.warning("ingest.failed", extra={"document_id": str(doc.id), "code": code, "detail": detail})
 
     async def _drop_old_versions(self, tenant_id: UUID, doc: ClaimedDocument) -> None:

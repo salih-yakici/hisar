@@ -9,9 +9,10 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core import jobs
+from hisar_core import durable as jobs
 from hisar_core.db import tenant_session
-from hisar_core.jobs import DbosJobs, Job, Queue, datasource
+from hisar_core.durable import DbosJobs, datasource
+from hisar_core.jobs import Job, Queue
 
 APP = "hisar-deneme"
 QUEUE = "deneme"

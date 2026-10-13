@@ -55,11 +55,12 @@ class Proposal:
 
 
 class PendingApproval(Exception):  # noqa: N818 — hata değil: işlem onaya gitti (202)
-    """Bayrak açık: işlem uygulanmadı, istek kaydedildi. API 202 + istek döner; diğer yöneticilere e-posta."""
+    """Bayrak açık: işlem uygulanmadı, istek kaydedildi. API 202 + istek döner; diğer yöneticilerin e-postası istekle
+    aynı transaction'da kuyrukta (services.four_eyes)."""
 
-    def __init__(self, request: ChangeRequest, recipients: list[str], tenant_name: str) -> None:
+    def __init__(self, request: ChangeRequest) -> None:
         super().__init__(request.kind)
-        self.request, self.recipients, self.tenant_name = request, recipients, tenant_name
+        self.request = request
 
 
 def digest(value: object) -> str:

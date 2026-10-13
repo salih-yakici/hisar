@@ -1,0 +1,102 @@
+"""harness kayıtlarının saklaması (ADR-031, ADR-042, ADR-044, ADR-046, ADR-048), harness modülünün tabloları.
+
+Zamanlanmış iş (runs-worker), kiracı kiracı ve her biri kendi RLS bağlamında:
+- asistan koşu özetleri: ASSISTANT_RUN_RETENTION_DAYS;
+- çalıştırma API'si kayıtları: kurumun `api_run_retention_days` kısıtı;
+- karar verilmemiş kesintili çalıştırmaların checkpoint'leri: 24 saat (onay süresi çoktan geçmiş olur);
+- süresi dolan üretilen dosya kayıtları (nesneyi ingest-worker'ın sandbox süpürmesi siler);
+- webhook teslim kayıtları: kurumun `webhook_retention_days` kısıtı.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from agent_service.ports import TenantLimits
+from hisar_core.db import tenant_session
+from hisar_core.limits import Limit
+
+log = logging.getLogger("hisar.harness")
+AGENT_CHECKPOINT_TTL = timedelta(hours=24)
+_CHECKPOINT_TABLES = ("agent_checkpoint_writes", "agent_checkpoint_blobs", "agent_checkpoints")
+
+
+class PgHarnessRetention:
+    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
+        self._s, self._t = session, tenant_id
+
+    async def _delete(self, sql: str, **params) -> int:
+        result = await self._s.execute(text(sql), {"t": self._t, **params})
+        return result.rowcount or 0
+
+    async def purge_assistant_runs(self, older_than: timedelta) -> int:
+        return await self._delete(
+            "DELETE FROM assistant_runs WHERE tenant_id = :t AND started_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
+
+    async def purge_api_runs(self, older_than: timedelta) -> int:
+        return await self._delete(
+            "DELETE FROM api_runs WHERE tenant_id = :t AND updated_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
+
+    async def purge_generated_files(self) -> int:
+        return await self._delete("DELETE FROM generated_files WHERE tenant_id = :t AND expires_at < now()")
+
+    async def purge_webhook_deliveries(self, older_than: timedelta) -> int:
+        return await self._delete(
+            "DELETE FROM webhook_deliveries WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
+
+    async def purge_agent_checkpoints(self, older_than: timedelta = AGENT_CHECKPOINT_TTL) -> int:
+        """En yeni checkpoint'i eski thread'ler tümüyle silinir; bekleyen işlem kaydı denetim için kalır."""
+        stale = [r.thread_id for r in await self._s.execute(text("""
+            SELECT thread_id FROM agent_checkpoints WHERE tenant_id = :t
+             GROUP BY thread_id HAVING max(created_at) < now() - CAST(:ttl AS interval)"""),
+            {"t": self._t, "ttl": older_than})]
+        for table in _CHECKPOINT_TABLES:
+            await self._s.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t AND thread_id = ANY(:th)"),
+                                  {"t": self._t, "th": stale})
+        return len(stale)
+
+
+class PgHarnessRetentionScope:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    @asynccontextmanager
+    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgHarnessRetention]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            yield PgHarnessRetention(s, tenant_id)
+
+
+class HarnessRetention:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], limits: TenantLimits, run_retention_days: int,
+                 ) -> None:
+        self._sessions, self._scope = sessions, PgHarnessRetentionScope(sessions)
+        self._limits, self._runs = limits, timedelta(days=run_retention_days)
+
+    async def run(self) -> int:
+        purged = 0
+        async with self._sessions() as s:
+            tenants = list((await s.execute(text("SELECT tenant_ids()"))).scalars())
+        for tenant_id in tenants:
+            try:
+                api_runs = timedelta(days=await self._limits.get(tenant_id, Limit.API_RUN_RETENTION_DAYS))
+                webhooks = timedelta(days=await self._limits.get(tenant_id, Limit.WEBHOOK_RETENTION_DAYS))
+                async with self._scope(tenant_id) as store:
+                    purged += await store.purge_assistant_runs(self._runs)
+                    purged += await store.purge_api_runs(api_runs)
+                    purged += await store.purge_generated_files()
+                    purged += await store.purge_webhook_deliveries(webhooks)
+                    purged += await store.purge_agent_checkpoints()
+            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+                log.warning("harness.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
+        if purged:
+            log.info("harness.retention", extra={"purged": purged})
+        return purged

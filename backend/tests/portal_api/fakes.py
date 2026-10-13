@@ -128,6 +128,8 @@ class FakeWorld:
         self.team_ids: dict[UUID, str] = {}
         self.assistants: dict[UUID, tuple[UUID, Assistant]] = {}   # id → (tenant_id, asistan)
         self.assistants_per_tenant = 20
+        self.jobs: list = []                     # kuyruğa giren işler (Jobs portu, H17)
+        self.jobs_fail = False
         self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
@@ -191,20 +193,21 @@ class FakeWorld:
                     dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
                     {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()},
-                    dict(self.sso))
+                    dict(self.sso), list(self.jobs))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
-             self.conversations, self.sso) = snapshot
+             self.conversations, self.sso, self.jobs) = snapshot
             raise
 
 
 class _FakeUoW:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
         self._w, self._tenant_id = world, tenant_id
+        self.jobs = FakeJobs(world)
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)
@@ -1603,35 +1606,74 @@ class _FakeWebhooks:
         return [d for t, w, d, _ in self._w.webhook_deliveries.values() if t == self._t and w == webhook_id][:limit]
 
 
-class FakeWebhookQueue:
-    def __init__(self) -> None:
-        self.jobs: list[tuple[UUID, UUID]] = []
+class FakeJobs:
+    """`Jobs` portu (H17): iş, kapsamın (uow) işlemine bağlı — kapsam hatayla çıkarsa iş de geri alınır. Aynı kimlikli
+    iş ikinci kez girmez (DBOS'un deterministik iş kimliği)."""
 
-    async def enqueue(self, tenant_id, delivery_id):
-        self.jobs.append((tenant_id, delivery_id))
+    def __init__(self, world: FakeWorld) -> None:
+        self._w = world
+
+    async def enqueue(self, job) -> None:
+        if self._w.jobs_fail:
+            raise RuntimeError("kuyruk yazılamadı")
+        if all(j.job_id != job.job_id for j in self._w.jobs):
+            self._w.jobs.append(job)
+
+
+def _queued(world: FakeWorld, workflow: str, *kinds) -> list[tuple]:
+    """Kuyruğa giren işlerin argümanları; kimlikler UUID'ye, sayılar int'e döner."""
+    def conv(value, kind):
+        return UUID(value) if kind is UUID else value
+    return [tuple(conv(a, k) for a, k in zip(j.args, kinds, strict=True)) for j in world.jobs if j.workflow == workflow]
+
+
+def notices(world: FakeWorld) -> list[tuple[str, str, str]]:
+    """Kuyruğa giren bildirim işleri: (tür, kayıt, alıcı kullanıcı)."""
+    return [tuple(j.args[1:]) for j in world.jobs if j.workflow == "platform.notify"]
+
+
+async def deliver_notices(world: FakeWorld, notifier, ops_email: str = "") -> list[bool]:
+    """Bildirim işçisi gibi: kuyruktaki bildirim işlerini sırayla gönderir ve kuyruktan düşer."""
+    from portal_api.services.notification_service import NotificationService
+    service, sent = NotificationService(world, notifier, ops_email), []
+    for job in [j for j in world.jobs if j.workflow == "platform.notify"]:
+        tenant, kind, ref, user = job.args
+        sent.append(await service.send(UUID(tenant), kind, ref, UUID(user) if user else None))
+        world.jobs.remove(job)
+    return sent
+
+
+class FakeWebhookQueue:
+    """Webhook teslim işleri (`world.jobs` üzerinde görünüm)."""
+
+    def __init__(self, world: FakeWorld) -> None:
+        self._w = world
+
+    @property
+    def jobs(self) -> list[tuple[UUID, UUID]]:
+        return _queued(self._w, "harness.deliver_webhook", UUID, UUID)
 
 
 class FakeEvalQueue:
-    def __init__(self) -> None:
-        self.jobs: list[tuple[UUID, UUID]] = []
-        self.fail = False
+    """Değerlendirme işleri (`world.jobs` üzerinde görünüm)."""
 
-    async def enqueue(self, tenant_id, run_id):
-        if self.fail:
-            raise AppError("queue_unavailable", 502, "x")
-        self.jobs.append((tenant_id, run_id))
+    def __init__(self, world: FakeWorld) -> None:
+        self._w = world
+
+    @property
+    def jobs(self) -> list[tuple[UUID, UUID]]:
+        return _queued(self._w, "studio.eval", UUID, UUID)
 
 
 class FakeIngestQueue:
-    def __init__(self) -> None:
-        self.jobs: list[tuple[UUID, UUID, int]] = []
-        self.fail = False
+    """İndeksleme işleri (`world.jobs` üzerinde görünüm) ve sıradaki yerleri."""
 
-    async def enqueue(self, tenant_id, document_id, version):
-        if self.fail:
-            raise AppError("queue_unavailable", 502, "x")
-        if (tenant_id, document_id, version) not in self.jobs:      # deterministik iş kimliği
-            self.jobs.append((tenant_id, document_id, version))
+    def __init__(self, world: FakeWorld) -> None:
+        self._w = world
+
+    @property
+    def jobs(self) -> list[tuple[UUID, UUID, int]]:
+        return _queued(self._w, "knowledge.ingest", UUID, UUID, int)
 
     async def positions(self, jobs):
         order = [(d, v) for _, d, v in self.jobs]

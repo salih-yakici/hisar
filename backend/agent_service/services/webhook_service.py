@@ -1,8 +1,10 @@
 """Webhook bildirimi (ADR-048): çalıştırma durumu değişince kurumun adreslerine imzalı, içeriksiz POST.
 
-Notifier istek / işçi içinde teslim kaydı açar ve kuyruğa atar (gönderim beklenmez). Deliverer işçide gönderir;
-başarısızsa üstel geri çekilmeyle yeniden kuyruğa koyar (`webhook_retries`), son denemede de düşerse adresin art
-arda hata sayacı artar, eşikte adres askıya alınır. Bildirim hatası çalıştırmayı hiçbir zaman bozmaz.
+Notifier istek / işçi içinde teslim kaydını açar; teslim işi kayıtla aynı transaction'da kuyruğa girer (DBOS, H17;
+gönderim beklenmez). Deliverer webhook-worker'daki iş akışının adımıdır: bir deneme yapar, sonucu yazar ve tekrar
+gerekiyorsa bekleme süresini döner (`webhook_retries`, üstel geri çekilme; beklemeyi iş akışı dayanıklı uykuyla
+yapar). Son denemede de düşerse adresin art arda hata sayacı artar, eşikte adres askıya alınır. Bildirim hatası
+çalıştırmayı hiçbir zaman bozmaz.
 """
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ import logging
 from uuid import UUID
 
 from agent_service.domain import webhook
-from agent_service.ports import RunQueue, TenantLimits, Webhooks, WebhookSender
+from agent_service.ports import TenantLimits, Webhooks, WebhookSender
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
@@ -18,8 +20,8 @@ log = logging.getLogger("hisar.webhook")
 
 
 class WebhookNotifier:
-    def __init__(self, hooks: Webhooks, queue: RunQueue) -> None:
-        self._hooks, self._queue = hooks, queue
+    def __init__(self, hooks: Webhooks) -> None:
+        self._hooks = hooks
 
     async def run_changed(self, tenant_id: UUID, run: dict) -> None:
         event = webhook.event_for(run.get("status", ""))
@@ -27,24 +29,24 @@ class WebhookNotifier:
             return
         try:
             for webhook_id in await self._hooks.subscribers(tenant_id, event):
-                delivery = await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
-                await self._queue.enqueue_webhook(tenant_id, delivery)
+                await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
         except (AppError, OSError) as exc:      # bildirim çalıştırmayı bozmaz
             log.warning("webhook.enqueue_failed", extra={"error": type(exc).__name__})
 
 
 class WebhookDeliverer:
-    def __init__(self, hooks: Webhooks, queue: RunQueue, sender: WebhookSender, limits: TenantLimits) -> None:
-        self._hooks, self._queue, self._sender, self._limits = hooks, queue, sender, limits
+    def __init__(self, hooks: Webhooks, sender: WebhookSender, limits: TenantLimits) -> None:
+        self._hooks, self._sender, self._limits = hooks, sender, limits
 
-    async def deliver(self, tenant_id: UUID, delivery_id: UUID) -> str:
+    async def deliver(self, tenant_id: UUID, delivery_id: UUID) -> tuple[str, int]:
+        """Tek deneme → (sonuç, tekrar için bekleme sn; tekrar yoksa 0)."""
         d = await self._hooks.delivery(tenant_id, delivery_id)
         if d is None or d["status"] != "pending":
-            return "skipped"
+            return "skipped", 0
         if d["webhook_status"] != "active":
             await self._hooks.record(tenant_id, delivery_id, False, d["attempts"], "webhook_suspended", True,
                                      webhook.SUSPEND_AFTER)
-            return "suspended"
+            return "suspended", 0
         raw = webhook.body(d["payload"])
         attempt = d["attempts"] + 1
         ok, error = await self._sender.post(d["url"], raw, {
@@ -59,5 +61,8 @@ class WebhookDeliverer:
         if suspended:
             log.warning("webhook.suspended", extra={"webhook_id": str(d["webhook_id"])})
         if not final:
-            await self._queue.enqueue_webhook(tenant_id, delivery_id, webhook.backoff_s(attempt))
-        return "delivered" if ok else ("failed" if final else "retry")
+            return "retry", webhook.backoff_s(attempt)
+        return ("delivered" if ok else "failed"), 0
+
+    async def aclose(self) -> None:
+        await self._sender.aclose()

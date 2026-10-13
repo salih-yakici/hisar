@@ -8,7 +8,7 @@ from hisar_core.limits import Limit
 from portal_api.domain.client_ip import rate_bucket
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, TenantStatus, is_reserved_slug, normalize_company_name
-from portal_api.ports import Notifier, RateLimiter, TenantDirectory, TenantScope
+from portal_api.ports import Notice, RateLimiter, TenantDirectory, TenantScope, notify_job
 
 log = logging.getLogger(__name__)
 
@@ -19,10 +19,10 @@ class SignupService:
     """Kendi kendine başvuru (ADR-014). Kiracı pending_approval açılır; onay operatörde."""
 
     def __init__(self, directory: TenantDirectory, scope: TenantScope, limiter: RateLimiter,
-                 platform_limits: Mapping[Limit, int], notifier: Notifier | None = None, ops_email: str = "") -> None:
+                 platform_limits: Mapping[Limit, int], ops_email: str = "") -> None:
         self._directory, self._scope, self._limiter = directory, scope, limiter
         self._per_hour = platform_limits[Limit.SIGNUP_PER_HOUR_PER_IP]
-        self._notifier, self._ops_email = notifier, ops_email
+        self._ops_email = ops_email
 
     async def submit(self, session: SessionData, company_name: str, slug: str, client_ip: str) -> DirectoryEntry:
         if not await self._limiter.hit(f"signup:{rate_bucket(client_ip)}", self._per_hour, 3600):
@@ -51,22 +51,12 @@ class SignupService:
             owner = await uow.users.create(session.subject, session.email, Role.OWNER)
             await uow.audit.append("tenant.signup_requested", resource=slug, actor_type="user",
                                    user_id=owner.id, detail={"by": session.subject})
-        await self._notify(tenant.id, name, tenant.slug, session.email)
+            # Operatöre e-posta başvuruyla aynı transaction'da kuyrukta (H17); gönderilince tenant.signup_notified
+            if self._ops_email:
+                await uow.jobs.enqueue(notify_job(tenant.id, Notice.SIGNUP_RECEIVED, str(tenant.id)))
+            else:
+                log.warning("signup.notice_disabled", extra={"tenant_id": str(tenant.id)})   # OPS_NOTIFY_EMAIL yok
         return DirectoryEntry(tenant.id, tenant.slug, tenant.status)
-
-    async def _notify(self, tenant_id, name: str, slug: str, email: str) -> None:
-        """Operatöre e-posta: başvuru kaydedildikten SONRA; posta hatası başvuruyu düşürmez (konsol listesi
-        ve audit_log yine gösterir)."""
-        if self._notifier is None or not self._ops_email:
-            log.warning("signup.notice_disabled", extra={"tenant_id": str(tenant_id)})   # OPS_NOTIFY_EMAIL yok
-            return
-        try:
-            await self._notifier.signup_received(self._ops_email, name, slug, email.rsplit("@", 1)[-1])
-        except Exception:  # noqa: BLE001 — SMTP hatası, başvuru yine kayıtlı
-            log.warning("signup.notice_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
-            return
-        async with self._scope(tenant_id) as uow:
-            await uow.audit.append("tenant.signup_notified", resource=slug, detail={"channel": "email"})
 
     async def status(self, session: SessionData) -> DirectoryEntry:
         entry = await self._directory.signup_for_subject(session.subject)

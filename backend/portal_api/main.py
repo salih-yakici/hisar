@@ -2,19 +2,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from arq.connections import ArqRedis
 from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core import errors, metrics
+from hisar_core import durable, errors, metrics
 from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
+from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
-from portal_api import eval_worker
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.api import (
@@ -46,8 +45,13 @@ from portal_api.api import (
 )
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
-from portal_api.dependencies import build_catalog_refresher, build_eval_recovery, build_eval_runner
+from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules
 from portal_api.domain.change_requests import PendingApproval
+from portal_api.ports import EVAL_QUEUE, NOTIFY_QUEUE, PORTAL_APP
+from portal_api.workflows.platform import notify as notify_workflow
+from portal_api.workflows.studio import eval as eval_workflow
+
+NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -71,8 +75,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
-        # Arq ayrı bağlantı (ikili kodlama, decode_responses yok); from_url bağlanmayı ilk kullanıma bırakır
-        app.state.arq = ArqRedis.from_url(settings.redis_url)
+        # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
+        app.state.jobs_client = durable.make_client()
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
         app.state.sandbox_bucket = None
         try:
@@ -81,10 +85,19 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 with metrics.serve(settings.metrics_port):
                     if settings.eval_worker_enabled:
-                        async with eval_worker.running(build_eval_runner(app.state), build_eval_recovery(app.state),
-                                                       settings.redis_url, settings.eval_worker_jobs,
-                                                       build_catalog_refresher(app.state)):
+                        # Süreç içi DBOS işçisi (H17): değerlendirme kuyruğu ve zamanlanmış işler. Master key
+                        # yalnızca portal-api'de kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez.
+                        eval_workflow.bind(build_eval_runner(app.state))
+                        notify_workflow.bind(build_notifications(app.state))
+                        await durable.launch(PORTAL_APP, engine,
+                                             [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
+                                                    partition_concurrency=1),
+                                              Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS)],
+                                             build_schedules(app.state))
+                        try:
                             yield
+                        finally:
+                            await durable.shutdown()
                     else:
                         yield
         finally:
@@ -92,7 +105,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                 if bucket is not None:
                     await bucket.aclose()
             await app.state.redis.aclose()
-            await app.state.arq.aclose()
+            app.state.jobs_client.destroy()
             await engine.dispose()
 
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],

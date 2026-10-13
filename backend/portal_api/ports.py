@@ -9,6 +9,7 @@ from uuid import UUID
 
 from hisar_core.assistants import Definition
 from hisar_core.identity import Role
+from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit, LimitsService
 from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
@@ -160,6 +161,10 @@ class IdempotencyStore(Protocol):
     async def complete(self, scope: str, key: str, response: dict) -> None: ...
     async def release(self, scope: str, key: str) -> None: ...
 
+    async def purge_expired(self) -> int:
+        """Süresi dolmuş anahtarları siler; silinen sayısı."""
+        ...
+
 
 class CollectionRepository(Protocol):
     async def list(self) -> list[Collection]: ...
@@ -210,9 +215,7 @@ class ObjectStore(Protocol):
 
 
 class IngestQueue(Protocol):
-    """İndeksleme kuyruğu (Arq). İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez (ANAYASA §5)."""
-
-    async def enqueue(self, tenant_id: UUID, document_id: UUID, version: int) -> None: ...
+    """İndeksleme kuyruğunun okuma tarafı. İş `uow.jobs` ile doküman satırıyla aynı transaction'da kuyruğa girer."""
 
     async def positions(self, jobs: list[tuple[UUID, int]]) -> dict[tuple[UUID, int], int]:
         """Bekleyen işlerin küresel sıradaki yeri (1 = sıradaki). Yalnızca sayı döner."""
@@ -386,14 +389,39 @@ class CaseImporter(Protocol):
         ...
 
 
-class EvalQueue(Protocol):
-    async def enqueue(self, tenant_id: UUID, run_id: UUID) -> None: ...
+# İş tanımları (H17): servis `uow.jobs.enqueue(...)` ile verisiyle aynı transaction'da kuyruğa koyar.
+PORTAL_APP = "hisar-portal"                    # portal-api süreç içi işçisi (DBOS)
+EVAL_QUEUE, EVAL_WORKFLOW = "eval", "studio.eval"
+# Webhook teslimi agent-service'in webhook-worker'ında; sözleşme agent_service.ports ile aynı (servisler birbirini
+# import etmez)
+WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
 
 
-class WebhookQueue(Protocol):
-    """Webhook teslim kuyruğu (ADR-048): teslim agent-service işçisinde."""
+def eval_job(tenant_id: UUID, run_id: UUID) -> Job:
+    """Değerlendirme koşusu (ADR-024): kiracı başına bölümlü, indekslemeden ayrı kuyruk."""
+    return Job(PORTAL_APP, EVAL_QUEUE, EVAL_WORKFLOW, f"eval:{run_id}", (tenant_id, run_id), partition=str(tenant_id))
 
-    async def enqueue(self, tenant_id: UUID, delivery_id: UUID) -> None: ...
+
+NOTIFY_QUEUE, NOTIFY_WORKFLOW = "notify", "platform.notify"
+
+
+class Notice:
+    """Bildirim türleri (e-posta). İş yalnızca kimlik taşır; alıcı ve metin gönderimde çözülür (§2)."""
+    TENANT_APPROVED = "tenant_approved"        # ref: kiracı, user: sahip
+    SIGNUP_RECEIVED = "signup_received"        # ref: kiracı (başvuru), alıcı: operatör adresi
+    CHANGE_REQUESTED = "change_requested"      # ref: değişiklik isteği, user: diğer yönetici
+    CHANGE_DECIDED = "change_decided"          # ref: değişiklik isteği, alıcı: isteyen
+    RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
+
+
+def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None) -> Job:
+    """Alıcı başına bir iş: aynı bildirim aynı kişiye iki kez gitmez (deterministik kimlik)."""
+    user = str(user_id) if user_id else ""
+    return Job(PORTAL_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW, f"notify:{kind}:{ref}:{user}", (tenant_id, kind, ref, user))
+
+
+def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
+    return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
 
 
 class EmbedSessionStore(Protocol):
@@ -734,6 +762,7 @@ class ChangeRequestRepository(Protocol):
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
+    jobs: Jobs                   # iş kuyruğu: veriyle aynı transaction (H17)
     users: UserRepository
     tenants: TenantRepository
     audit: AuditLog

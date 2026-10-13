@@ -44,7 +44,7 @@ from portal_api.domain.evaluation import (
     suggest_prompt,
     suggest_record,
 )
-from portal_api.ports import CaseImporter, EvalQueue, TenantDirectory, TenantScope
+from portal_api.ports import CaseImporter, TenantScope, eval_job
 from portal_api.services.chat_service import ChatService
 
 log = logging.getLogger("hisar.eval")
@@ -87,9 +87,9 @@ def step_json(s: ChatStep) -> dict:
 
 
 class EvaluationService:
-    def __init__(self, scope: TenantScope, queue: EvalQueue, importer: CaseImporter, chat: ChatService | None = None,
+    def __init__(self, scope: TenantScope, importer: CaseImporter, chat: ChatService | None = None,
                  suggest_batch: int = 5) -> None:
-        self._scope, self._queue, self._importer = scope, queue, importer
+        self._scope, self._importer = scope, importer
         self._chat, self._suggest_batch = chat, suggest_batch
 
     async def cases(self, actor: Principal, assistant_id: UUID) -> list[EvalCase]:
@@ -174,13 +174,8 @@ class EvaluationService:
             await uow.audit.append("assistant.eval_started", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
                                            "draft": draft is not None, "target": target})
+            await uow.jobs.enqueue(eval_job(actor.tenant_id, run_id))     # koşuyla aynı transaction (H17)
             run = await uow.evals.run(run_id)
-        try:
-            await self._queue.enqueue(actor.tenant_id, run_id)
-        except AppError:
-            async with self._scope(actor.tenant_id) as uow:
-                await uow.evals.set_status(run_id, RunStatus.FAILED, "queue_unavailable")
-            raise
         assert run is not None
         return run
 
@@ -350,33 +345,15 @@ class EvalRunner:
             run = await uow.evals.run(run_id)
         return run.status if run else None
 
+    async def abort(self, tenant_id: UUID, run_id: UUID) -> None:
+        """Beklenmeyen hata: koşu failed (`internal_error`); ayrıntı logda."""
+        await self._finish(tenant_id, run_id, RunStatus.FAILED, "internal_error")
+
     async def _finish(self, tenant_id: UUID, run_id: UUID, status: RunStatus, error: str | None = None) -> None:
         async with self._scope(tenant_id) as uow:
             run = await uow.evals.run(run_id, lock=True)
             if run and run.status in ACTIVE:                 # iptal edildiyse iptal kalır
                 await uow.evals.set_status(run_id, status, error)
-
-
-class EvalRecovery:
-    """Kuyruktan düşmüş koşuları geri koyar (Redis yeniden başladı, işçi çöktü): kuyrukta ya da çalışır
-    görünen her koşu aynı iş kimliğiyle yeniden kuyruğa atılır — Arq aynı kimlikli iş varsa yenisini
-    oluşturmaz, çalıştırıcı yazılmış soruları atlar. Kiracı kiracı, her biri kendi RLS bağlamında."""
-
-    def __init__(self, directory: TenantDirectory, scope: TenantScope, queue: EvalQueue) -> None:
-        self._directory, self._scope, self._queue = directory, scope, queue
-
-    async def run(self) -> int:
-        requeued = 0
-        for tenant_id in await self._directory.tenant_ids():
-            async with self._scope(tenant_id) as uow:
-                runs = await uow.evals.active_runs()
-            for run in runs:
-                try:
-                    await self._queue.enqueue(tenant_id, run.id)
-                    requeued += 1
-                except AppError:
-                    log.warning("eval.requeue_deferred", extra={"run_id": str(run.id)})
-        return requeued
 
 
 def _error_result(position: int, case: EvalCase, reason: str) -> CaseResult:

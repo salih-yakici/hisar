@@ -72,18 +72,18 @@ def store():
 
 
 @pytest.fixture
-def queue():
-    return FakeIngestQueue()
+def queue(world):
+    return FakeIngestQueue(world)
 
 
 @pytest.fixture
-def eval_queue():
-    return FakeEvalQueue()
+def eval_queue(world):
+    return FakeEvalQueue(world)
 
 
 @pytest.fixture
-def webhook_queue():
-    return FakeWebhookQueue()
+def webhook_queue(world):
+    return FakeWebhookQueue(world)
 
 
 @pytest.fixture
@@ -174,8 +174,6 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_embed_session_store: lambda: embed_sessions,
         deps.get_mcp_gateway: lambda: mcp_gw,
         deps.get_host_resolver: lambda: resolver,
-        deps.get_eval_queue: lambda: eval_queue,
-        deps.get_webhook_queue: lambda: webhook_queue,
         deps.get_notifier: lambda: notifier,
         deps.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,

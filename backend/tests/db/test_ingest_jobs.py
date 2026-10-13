@@ -1,6 +1,5 @@
-"""ingest-worker SQL'i gerçek Postgres'te: talep, atomik sürüm değişimi, vektör, süpürücü sorguları."""
+"""ingest-worker SQL'i gerçek Postgres'te: sahiplenme, atomik sürüm değişimi, vektör, kiracı listesi."""
 import uuid
-from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
@@ -79,26 +78,23 @@ async def test_complete_after_delete_or_new_version_is_noop(jobs, app_engine, te
         assert await j.complete(doc, [Chunk("x", (), None, None)], [VEC], None, "bge-m3") is False
 
 
-async def test_fail_back_to_pending_and_sweep_queries(jobs, app_engine, tenants):
+async def test_claimed_fail_and_existing(jobs, app_engine, tenants):
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     _, did = await _doc(app_engine, acme)
     async with jobs(acme) as j:
+        assert await j.claimed(did, 1) is None                    # sahiplenilmeden indekslenmez
         doc = await j.claim(did, 1)
-        await j.back_to_pending(doc)
-        assert (await j.claim(did, 1)).attempts == 2
-        await j._s.execute(text("UPDATE documents SET processing_started_at = now() - interval '1 hour' "
-                                "WHERE tenant_id = :t AND id = :d"), {"t": acme, "d": did})
-        stuck = await j.sweep_candidates(timedelta(minutes=30), timedelta(minutes=2))
-        assert [(c.id, c.status) for c in stuck] == [(did, "processing")]
-        await j.fail(doc, "parse_failed")
+        assert (await j.claimed(did, 1)).object_key == doc.object_key
+        assert await j.claimed(did, 2) is None                    # başka sürüm
+        await j.fail(did, 1, "parse_failed")
+        assert await j.claimed(did, 1) is None
         assert await j.existing([did, uuid.uuid4()]) == {did: (1, "failed")}
     async with jobs(globex) as j:
         assert await j.existing([did]) == {}                      # başka kiracı görmez (RLS + filtre)
-        assert await j.sweep_candidates(timedelta(0), timedelta(0)) == [] or all(
-            c.id != did for c in await j.sweep_candidates(timedelta(0), timedelta(0)))
+        assert await j.claimed(did, 1) is None
 
 
-async def test_tenant_ids_and_idempotency_purge(jobs, app_engine, owner_engine, tenants):
+async def test_tenant_ids_and_idempotency_purge(app_engine, owner_engine, tenants):
     """Yalnızca onaylı kiracılar (verisi olabilecekler); başvuru bekleyen dönmez."""
     from hisar_core.db import tenant_session
 
@@ -107,9 +103,11 @@ async def test_tenant_ids_and_idempotency_purge(jobs, app_engine, owner_engine, 
         await s.execute(text("UPDATE tenants SET status = 'active' WHERE id = :t"), {"t": acme})
     ids = set(await PgTenantDirectory(async_sessionmaker(app_engine)).tenant_ids())
     assert acme in ids and globex not in ids
-    async with jobs(acme) as j:
-        await j._s.execute(text("""INSERT INTO idempotency_keys (tenant_id, scope, key, request_hash, created_at)
-                                   VALUES (:t, 'test', :k, 'h', now() - interval '2 days'),
-                                          (:t, 'test', :k2, 'h', now())"""),
-                           {"t": acme, "k": f"eski-{uuid.uuid4().hex}", "k2": f"yeni-{uuid.uuid4().hex}"})
-        assert await j.purge_idempotency(timedelta(hours=24)) == 1
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        await s.execute(text("""INSERT INTO idempotency_keys (tenant_id, scope, key, request_hash, created_at)
+                                VALUES (:t, 'test', :k, 'h', now() - interval '2 days'),
+                                       (:t, 'test', :k2, 'h', now())"""),
+                        {"t": acme, "k": f"eski-{uuid.uuid4().hex}", "k2": f"yeni-{uuid.uuid4().hex}"})
+    async with scope(acme) as uow:                                # platform modülü (workflows/platform)
+        assert await uow.idempotency.purge_expired() == 1

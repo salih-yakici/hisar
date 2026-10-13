@@ -237,9 +237,6 @@ class Queue:
     async def enqueue_run(self, job_id, payload):
         self.runs.append((job_id, payload))
 
-    async def enqueue_webhook(self, tenant_id, delivery_id, defer_s=0):
-        self.hooks.append((tenant_id, delivery_id, defer_s))
-
 
 class Hooks:
     def __init__(self, url="https://ornek.test/hook"):
@@ -307,21 +304,22 @@ async def test_cancelled_while_queued_is_not_executed():
 
 
 async def test_webhook_notify_sign_retry_and_final():
-    hooks, queue = Hooks(), Queue()
+    """Teslim işi kayıtla aynı transaction'da (adaptör, H17); her deneme bekleme süresini iş akışına döner."""
+    hooks = Hooks()
     tenant = uuid.uuid4()
-    await WebhookNotifier(hooks, queue).run_changed(tenant, {"id": "r1", "status": "completed", "model": "assistant:a",
-                                                             "output": {"text": "gizli cevap"}})
-    await WebhookNotifier(hooks, queue).run_changed(tenant, {"id": "r1", "status": "running", "model": "m"})
+    await WebhookNotifier(hooks).run_changed(tenant, {"id": "r1", "status": "completed", "model": "assistant:a",
+                                                      "output": {"text": "gizli cevap"}})
+    await WebhookNotifier(hooks).run_changed(tenant, {"id": "r1", "status": "running", "model": "m"})
     (did,) = hooks.deliveries
     assert "gizli cevap" not in json.dumps(hooks.deliveries[did]["payload"])              # içeriksiz (ANAYASA §7.7)
     sender = Sender(ok=False)
-    deliverer = WebhookDeliverer(hooks, queue, sender, type("L", (), {"get": staticmethod(_two)})())
-    assert await deliverer.deliver(tenant, did) == "retry" and queue.hooks[-1][2] == webhook.backoff_s(1)
+    deliverer = WebhookDeliverer(hooks, sender, type("L", (), {"get": staticmethod(_two)})())
+    assert await deliverer.deliver(tenant, did) == ("retry", webhook.backoff_s(1))
     url, raw, headers = sender.sent[0]
     assert webhook.verify("whsec_x" * 4, raw, headers["X-Hisar-Signature"])
     assert headers["X-Hisar-Event"] == "run.completed" and headers["Idempotency-Key"].startswith("evt_")
-    assert await deliverer.deliver(tenant, did) == "failed" and hooks.records[-1] == (False, 2, True)
-    assert await deliverer.deliver(tenant, did) == "skipped"
+    assert await deliverer.deliver(tenant, did) == ("failed", 0) and hooks.records[-1] == (False, 2, True)
+    assert await deliverer.deliver(tenant, did) == ("skipped", 0)
 
 
 async def _two(tenant_id, limit):

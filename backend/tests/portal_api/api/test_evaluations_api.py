@@ -1,11 +1,13 @@
 """HTTP sözleşmesi: asistan değerlendirmesi (ADR-024, docs/03 › Değerlendirme) + işçideki çalıştırıcı."""
 from uuid import UUID, uuid4
 
+import pytest
+
 from hisar_core.identity import Role
 from portal_api.dependencies import get_model_catalog
 from portal_api.domain.evaluation import Passage, RunStatus
 from portal_api.services.chat_service import ChatService
-from portal_api.services.evaluation_service import EvalRecovery, EvalRunner
+from portal_api.services.evaluation_service import EvalRunner
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -166,17 +168,14 @@ async def test_fatal_error_fails_run_and_empty_set_and_cross_tenant(client, idp,
         assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
 
 
-async def test_recovery_requeues_lost_runs_of_every_tenant(client, idp, world, gateway, assistants, chat_keys,
-                                                           limiter, eval_queue):
-    t, a = await _ready(client, idp, world)
-    run = (await client.post(f"/assistants/{a['id']}/eval/runs", json={}, headers=CSRF)).json()
-    eval_queue.jobs.clear()                                    # Redis yeniden başladı: iş kayboldu
-    recovery = EvalRecovery(world, world, eval_queue)
-    assert await recovery.run() == 1 and eval_queue.jobs == [(t.id, UUID(run["id"]))]
-    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
-    await runner.execute(t.id, UUID(run["id"]))
-    eval_queue.jobs.clear()
-    assert await recovery.run() == 0                           # biten koşu geri konmaz
+async def test_run_and_job_commit_together(client, idp, world, eval_queue):
+    """Koşu kaydı ve işi aynı transaction'da (H17): kuyruğa yazılamazsa koşu da yok; kurtarma DBOS'un."""
+    _, a = await _ready(client, idp, world)
+    world.jobs_fail = True
+    with pytest.raises(RuntimeError):
+        await client.post(f"/assistants/{a['id']}/eval/runs", json={}, headers=CSRF)
+    world.jobs_fail = False
+    assert eval_queue.jobs == [] and (await client.get(f"/assistants/{a['id']}/eval/runs")).json() == []
 
 
 async def test_suggestions_from_bound_documents_not_saved(client, idp, world, assistants):

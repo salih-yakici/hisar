@@ -89,9 +89,11 @@ def build_runner(state) -> AgentRunner:
 
 
 def build_run_service(state, handle) -> RunService:
-    """Kuyruk ve şifre kutusu varsa çok kopya kipi; webhook bildirimi kuyruk varken (teslimi işçi yapar)."""
+    """Kuyruk ve şifre kutusu varsa çok kopya kipi. Webhook bildirimi iş kuyruğu (DBOS) bağlıyken; teslimi
+    webhook-worker yapar."""
     queue = getattr(state, "run_queue", None)
-    notify = WebhookNotifier(DbWebhooks(state.sessions), queue).run_changed if queue is not None else None
+    jobs = getattr(state, "jobs_client", None)
+    notify = WebhookNotifier(DbWebhooks(state.sessions, jobs)).run_changed if jobs is not None else None
     return RunService(DbRunStore(state.sessions), handle, DbTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), state.run_tasks, state.booted_at, queue,
                       getattr(state, "secret_box", None), notify)
@@ -141,7 +143,7 @@ def build_scaling(state, settings) -> None:
 
 
 def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
-    return WebhookDeliverer(DbWebhooks(state.sessions), state.run_queue,
+    return WebhookDeliverer(DbWebhooks(state.sessions),
                             HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
                             DbTenantLimits(state.sessions, state.limit_defaults))
 

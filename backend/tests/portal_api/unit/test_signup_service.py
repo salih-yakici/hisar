@@ -7,9 +7,10 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import TenantStatus
+from portal_api.services.notification_service import NoticeUndelivered
 from portal_api.services.signup_service import SignupService
 
-from ..fakes import FakeNotifier, FakeRateLimiter, FakeWorld
+from ..fakes import FakeNotifier, FakeRateLimiter, FakeWorld, deliver_notices, notices
 
 LIMITS = {Limit.SIGNUP_PER_HOUR_PER_IP: 3}
 
@@ -123,17 +124,24 @@ async def test_company_name_normalized(svc, world):
 
 
 async def test_operator_is_notified_with_domain_only_and_audited(world):
-    notifier = FakeNotifier()
-    svc = SignupService(world, world, FakeRateLimiter(), LIMITS, notifier, "ops@hisar.test")
+    """Bildirim işi başvuruyla aynı transaction'da (H17); işçi gönderince tenant.signup_notified."""
+    svc = SignupService(world, world, FakeRateLimiter(), LIMITS, "ops@hisar.test")
     entry = await svc.submit(_session(), "Kurum AŞ", "kurum", "ip")
+    assert notices(world) == [("signup_received", str(entry.tenant_id), "")]
+    notifier = FakeNotifier()
+    assert await deliver_notices(world, notifier, "ops@hisar.test") == [True]
     assert notifier.signups == [("ops@hisar.test", "Kurum AŞ", "kurum", "kurum.test")]   # tam adres yok
     assert [a[1] for a in world.audit if a[0] == entry.tenant_id][-1] == "tenant.signup_notified"
 
 
 async def test_mail_failure_or_missing_address_does_not_lose_the_application(world):
-    broken = SignupService(world, world, FakeRateLimiter(), LIMITS, FakeNotifier(broken=True), "ops@hisar.test")
-    entry = await broken.submit(_session("kc-a"), "A AŞ", "kurum-a", "ip")
+    svc = SignupService(world, world, FakeRateLimiter(), LIMITS, "ops@hisar.test")
+    entry = await svc.submit(_session("kc-a"), "A AŞ", "kurum-a", "ip")
+    with pytest.raises(NoticeUndelivered):                  # iş akışı yeniden dener; başvuru kayıtlı kalır
+        await deliver_notices(world, FakeNotifier(broken=True), "ops@hisar.test")
     assert entry.status is TenantStatus.PENDING_APPROVAL
     assert "tenant.signup_notified" not in [a[1] for a in world.audit if a[0] == entry.tenant_id]
-    silent = SignupService(world, world, FakeRateLimiter(), LIMITS, FakeNotifier(), "")
+    world.jobs.clear()
+    silent = SignupService(world, world, FakeRateLimiter(), LIMITS, "")
     assert (await silent.submit(_session("kc-b"), "B AŞ", "kurum-b", "ip")).status is TenantStatus.PENDING_APPROVAL
+    assert notices(world) == []                              # operatör adresi yoksa iş de yok

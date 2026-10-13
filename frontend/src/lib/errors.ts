@@ -44,6 +44,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   chunk_limit_reached: k("Kurumunun doküman kapasitesi doldu. Eski dokümanları sil veya destekle iletişime geç."),
   processing_timeout: k("Doküman işlenirken zaman aşımı oldu. Tekrar yükle; sürerse destekle iletişime geç."),
   embedding_failed: k("Doküman işlenirken model yanıt vermedi. Tekrar yükle; sürerse destekle iletişime geç."),
+  processing_failed: k("Doküman işlenirken beklenmeyen bir hata oluştu. Tekrar yükle; sürerse destekle iletişime geç."),
   collection_name_taken: k("Bu adla bir koleksiyon zaten var. Başka bir ad seç."),
   collection_limit_reached: k("Koleksiyon sınırına ulaştın. Kullanmadığın bir koleksiyonu silip tekrar dene."),
   document_limit_reached: k("Bu koleksiyonun doküman sınırı doldu. Eski dokümanları silip tekrar dene."),

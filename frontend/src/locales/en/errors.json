@@ -35,6 +35,7 @@
   "Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet.": "You've reached the question limit for the evaluation set. Remove some questions and save again.",
   "Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene.": "The document changed at the same time. Try again in a few seconds.",
   "Doküman işlenirken model yanıt vermedi. Tekrar yükle; sürerse destekle iletişime geç.": "The model didn't respond while processing the document. Upload again; if it persists, contact support.",
+  "Doküman işlenirken beklenmeyen bir hata oluştu. Tekrar yükle; sürerse destekle iletişime geç.": "An unexpected error occurred while processing the document. Upload again; if it persists, contact support.",
   "Doküman işlenirken zaman aşımı oldu. Tekrar yükle; sürerse destekle iletişime geç.": "Processing the document timed out. Upload again; if it persists, contact support.",
   "Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "File storage is unreachable right now. Try again in a few minutes.",
   "Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin.": "The file couldn't be read. Upload Excel (.xlsx) or CSV; you can download and use the template.",

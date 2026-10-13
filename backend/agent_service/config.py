@@ -1,6 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
+
 from hisar_core.config import INFRA_DIR, CoreSettings
 
 
@@ -36,6 +38,8 @@ class AgentSettings(CoreSettings):
     # Webhook (ADR-048): teslim yalnızca çıkış vekilinden (webhook-egress); runs-worker kullanır
     webhook_proxy: str | None = None
     webhook_timeout_s: float = 10.0
+    # Asistan koşu özetlerinin saklama süresi (ADR-031): sağlık ekranı en çok bu kadar geriye bakar; runs-worker siler
+    assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
 
 
 @lru_cache

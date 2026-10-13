@@ -1,20 +1,22 @@
-"""ServiceProbe: iç sağlık uçları + Arq kuyruk uzunluğu. Ayrıntı (hata metni, adres) dönmez."""
+"""ServiceProbe: iç sağlık uçları + indeksleme kuyruğunda bekleyen iş sayısı (DBOS, H17). Ayrıntı (hata metni,
+adres) dönmez."""
 from __future__ import annotations
 
 import asyncio
 import logging
 
 import httpx
-from arq.connections import ArqRedis
+from dbos import DBOSClient
 
-from hisar_core.documents.jobs import QUEUE_KEY
+from hisar_core.documents.jobs import INGEST_QUEUE
 
 log = logging.getLogger("hisar.status")
+_SCAN = 10_000          # bekleyen iş sayısı bu değerde kesilir
 
 
 class HttpServiceProbe:
-    def __init__(self, http: httpx.AsyncClient, targets: dict[str, str], arq: ArqRedis) -> None:
-        self._http, self._targets, self._arq = http, targets, arq
+    def __init__(self, http: httpx.AsyncClient, targets: dict[str, str], jobs: DBOSClient) -> None:
+        self._http, self._targets, self._jobs = http, targets, jobs
 
     async def _ok(self, url: str) -> bool:
         try:
@@ -25,8 +27,10 @@ class HttpServiceProbe:
 
     async def _queue(self) -> tuple[bool, int | None]:
         try:
-            return True, int(await self._arq.zcard(QUEUE_KEY))
-        except Exception:                              # Redis yoksa durum "çalışmıyor"
+            queued = await self._jobs.list_queued_workflows_async(
+                queue_name=INGEST_QUEUE, status="ENQUEUED", limit=_SCAN, load_input=False, load_output=False)
+            return True, len(queued)
+        except Exception:                              # kuyruk okunamıyorsa durum "çalışmıyor"
             log.warning("status.queue_probe_failed", exc_info=True)
             return False, None
 

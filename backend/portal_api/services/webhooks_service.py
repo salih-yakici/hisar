@@ -1,7 +1,8 @@
 """Kurumun webhook ayarı (ADR-048, owner/admin): adres ekle / sil, sırrı yenile, askıdan çıkar, deneme gönder.
 
-İmza sırrı yalnızca oluşturma ve yenilemede bir kez döner. Teslim agent-service'in webhook işçisinde (Redis + Arq,
-`arq:webhooks`); deneme olayı aynı yoldan gider. Denetim kaydında adres ve olay sayısı, sır asla.
+İmza sırrı yalnızca oluşturma ve yenilemede bir kez döner. Teslim agent-service'in webhook işçisinde (DBOS,
+`webhook` kuyruğu; iş kayıtla aynı transaction'da kuyruğa girer); deneme olayı aynı yoldan gider. Denetim kaydında
+adres ve olay sayısı, sır asla.
 """
 from __future__ import annotations
 
@@ -13,14 +14,14 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from portal_api.domain.webhook import Delivery, Webhook, clean_events, clean_url, new_secret
-from portal_api.ports import TenantScope, WebhookQueue
+from portal_api.ports import TenantScope, webhook_job
 
 DELIVERY_HISTORY = 20
 
 
 class WebhooksService:
-    def __init__(self, scope: TenantScope, queue: WebhookQueue, dev_hosts: frozenset[str] = frozenset()) -> None:
-        self._scope, self._queue, self._dev_hosts = scope, queue, dev_hosts
+    def __init__(self, scope: TenantScope, dev_hosts: frozenset[str] = frozenset()) -> None:
+        self._scope, self._dev_hosts = scope, dev_hosts
 
     async def list(self, actor: Principal) -> list[Webhook]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -77,7 +78,7 @@ class WebhooksService:
             if webhook.status != "active":
                 raise AppError("webhook_suspended", 409, "Adres askıda; önce etkinleştir")
             delivery_id = await uow.webhooks.add_delivery(webhook_id, "run.completed", payload)
-        await self._queue.enqueue(actor.tenant_id, delivery_id)
+            await uow.jobs.enqueue(webhook_job(actor.tenant_id, delivery_id))   # kayıtla aynı transaction (H17)
         async with self._scope(actor.tenant_id) as uow:
             return next(d for d in await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY) if d.id == delivery_id)
 

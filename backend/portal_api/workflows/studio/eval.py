@@ -1,0 +1,42 @@
+"""Değerlendirme koşusu iş akışı (ADR-024; H17): portal-api süreç içi işçisinde, `eval` kuyruğu (kiracı başına
+bölümlü).
+
+Tek adım: çalıştırıcı her soruyu ayrı işlemde yazar ve yazılmış soruları atlar. İşçi yarıda kalırsa DBOS iş akışını
+kurtarır, adım kaldığı yerden sürer. İçerik (soru, cevap) DBOS'a girmez; adımın sonucu yalnızca koşu durumu.
+Beklenmeyen hata adımda yakalanır (hata metni DBOS'a yazılmaz), koşu `internal_error` ile biter.
+"""
+from __future__ import annotations
+
+import logging
+from uuid import UUID
+
+from dbos import DBOS
+
+from portal_api.ports import EVAL_WORKFLOW
+from portal_api.services.evaluation_service import EvalRunner
+
+log = logging.getLogger("hisar.eval")
+_runner: EvalRunner | None = None
+
+
+def bind(runner: EvalRunner) -> None:
+    """Süreç açılışında bağlanır (portal_api.main)."""
+    global _runner
+    _runner = runner
+
+
+@DBOS.step()
+async def _execute(tenant_id: str, run_id: str) -> str:
+    if _runner is None:
+        raise RuntimeError("değerlendirme iş akışı bağlanmadı (portal_api.main)")
+    try:
+        return (await _runner.execute(UUID(tenant_id), UUID(run_id))).value
+    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz (§2); ayrıntı logda
+        log.exception("eval.error", extra={"run_id": run_id})
+        await _runner.abort(UUID(tenant_id), UUID(run_id))
+        return "failed"
+
+
+@DBOS.workflow(name=EVAL_WORKFLOW)
+async def run_assistant_eval(tenant_id: str, run_id: str) -> str:
+    return await _execute(tenant_id, run_id)

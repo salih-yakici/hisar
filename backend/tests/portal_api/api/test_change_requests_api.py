@@ -5,7 +5,7 @@ from uuid import UUID
 
 from hisar_core.identity import Role
 
-from ..fakes import claims
+from ..fakes import claims, deliver_notices
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 from .test_mcp_api import _approve, _connect
@@ -36,6 +36,7 @@ async def test_flags_need_two_admins_and_then_changes_need_approval(client, idp,
     r = await client.put("/tenants/me/publish-rules", json={**FLAGS, "four_eyes_rules": False}, headers=CSRF)
     assert r.status_code == 202 and r.json()["change_request"]["kind"] == "publish_rules"
     assert (await client.get("/tenants/me/publish-rules")).json()["four_eyes_rules"] is True
+    await deliver_notices(world, notifier)          # bildirim işçisi (H17)
     assert ("requested", "u-ikinci@test", "Yayın kuralları", "Yayın kuralları") in notifier.changes
     cr = r.json()["change_request"]["id"]
     await _as(client, idp, "u-ikinci")
@@ -62,6 +63,7 @@ async def test_publish_request_self_approval_stale_and_apply(client, idp, world,
     r = await client.post(f"/change-requests/{cr['id']}/approve", headers=CSRF)
     assert r.status_code == 200 and r.json()["status"] == "approved" and r.json()["decided_by"] == "u-ikinci"
     assert (await client.get(f"/assistants/{a['id']}")).json()["published_version"] == 1
+    await deliver_notices(world, notifier)          # bildirim işçisi (H17)
     assert ("approved", "u-acme@test", "Asistan yayını", a["name"]) in notifier.changes
 
     # Taslak istekten sonra değişirse istek geçersiz olur
@@ -91,6 +93,7 @@ async def test_reject_needs_note_and_withdraw_only_by_requester(client, idp, wor
     assert (await client.post(f"/change-requests/{cid}/withdraw", headers=CSRF)).status_code == 403
     r = await client.post(f"/change-requests/{cid}/reject", json={"note": "Değerlendirme yok"}, headers=CSRF)
     assert r.json()["status"] == "rejected" and r.json()["decision_note"] == "Değerlendirme yok"
+    await deliver_notices(world, notifier)          # bildirim işçisi (H17)
     assert ("rejected", "u-acme@test", "Asistan yayını", a["name"]) in notifier.changes
     await _as(client, idp, "u-acme")
     cid = (await client.post(f"/assistants/{a['id']}/publish", json={"note": "y"}, headers=CSRF)).json()[
@@ -135,6 +138,7 @@ async def test_restore_is_exempt_but_notifies(client, idp, world, notifier):
     await client.put("/tenants/me/publish-rules", json=FLAGS, headers=CSRF)
     r = await client.post(f"/assistants/{a['id']}/versions/1/restore", json={"note": "acil"}, headers=CSRF)
     assert r.status_code == 200 and r.json()["published_version"] == 2
+    await deliver_notices(world, notifier)          # bildirim işçisi (H17)
     assert ("restore", "u-ikinci@test", a["name"], 1) in notifier.changes
 
 

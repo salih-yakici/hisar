@@ -1,0 +1,165 @@
+"""İş akışları gerçek DBOS ve Postgres'te (H17 adım 3): iş verisiyle aynı transaction'da kuyruğa girer, işçi
+yürütür; DBOS tablolarında içerik ve hata metni yoktur (ANAYASA §2)."""
+import uuid
+from contextlib import asynccontextmanager
+
+import pytest
+from dbos import DBOS
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from agent_service.adapters.limits_db import DbTenantLimits
+from agent_service.adapters.webhooks_db import DbWebhooks
+from agent_service.ports import WEBHOOK_APP, WEBHOOK_QUEUE
+from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
+from agent_service.workflows.harness import webhook as webhook_workflow
+from hisar_core import durable
+from hisar_core.config import get_settings
+from hisar_core.db import tenant_session
+from hisar_core.documents.jobs import INGEST_APP, INGEST_QUEUE, ingest_job, ingest_job_id
+from hisar_core.jobs import Queue
+from hisar_core.limits import load_defaults
+from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantJobScope
+from ingest_worker.services.ingest_service import IngestService, Throttle
+from ingest_worker.workflows.knowledge import ingest as ingest_workflow
+from portal_api.ports import NOTIFY_QUEUE, PORTAL_APP, Notice, notify_job
+from portal_api.repositories.uow import PgTenantScope
+from portal_api.services.notification_service import NotificationService
+from portal_api.workflows.platform import notify as notify_workflow
+from tests.portal_api.fakes import FakeNotifier
+
+DEFAULTS = load_defaults(get_settings().limits_file)
+SECRET_TEXT = "gizli sözleşme maddesi 4711"
+
+
+@asynccontextmanager
+async def running(app: str, engine, queue: str):
+    await durable.launch(app, engine, [Queue(queue, worker_concurrency=2)])
+    try:
+        yield
+    finally:
+        await durable.shutdown()
+
+
+@pytest.fixture
+def client(urls):
+    c = durable.make_client(urls["app"])
+    yield c
+    c.destroy()
+
+
+async def _result(job_id: str):
+    return await (await DBOS.retrieve_workflow_async(job_id)).get_result()
+
+
+async def _dbos_text(owner_engine, workflow_id: str) -> str:
+    """İş akışının DBOS'ta sakladığı her şey (girdi, çıktı, hata, adım sonuçları) tek metin."""
+    async with owner_engine.connect() as conn:
+        rows = await conn.execute(text("""
+            SELECT coalesce(s.output, '') || coalesce(s.error, '') || coalesce(i.inputs, '') FROM dbos.workflow_status s
+              LEFT JOIN dbos.workflow_input i USING (workflow_uuid) WHERE s.workflow_uuid = :id
+            UNION ALL SELECT coalesce(output, '') || coalesce(error, '') FROM dbos.operation_outputs
+             WHERE workflow_uuid = :id"""), {"id": workflow_id})
+        return " ".join(r[0] for r in rows)
+
+
+class _Store:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+
+    async def read(self, key):
+        if self.fail:
+            raise ValueError(f"okunamadı: {SECRET_TEXT}")          # içerik taşıyan beklenmeyen hata
+        return f"MADDE 1 Konu\n{SECRET_TEXT}.\n".encode()
+
+    async def document_objects(self, tenant_id):
+        return {}
+
+    async def delete(self, keys):
+        pass
+
+
+class _Embedder:
+    model = "bge-m3"
+
+    async def embed(self, texts, tenant_id, document_id):
+        return [[0.01] * 1024 for _ in texts]
+
+
+class _Gauge:
+    async def queue_depth(self):
+        return None
+
+
+async def _upload(sessions, client, tenant) -> uuid.UUID:
+    """Portal'ın yüklemesi gibi: doküman satırı ve iş aynı transaction'da."""
+    async with PgTenantScope(sessions, DEFAULTS, client)(tenant) as uow:
+        cid = await uow.collections.create(f"wf-{uuid.uuid4().hex[:6]}", None, ())
+        did = uuid.uuid4()
+        await uow.documents.create(did, cid, "s.txt", "text/plain", f"k/{did}/v1", 10, "h", None)
+        await uow.jobs.enqueue(ingest_job(tenant, did, 1))
+    return did
+
+
+async def _document(sessions, tenant, did):
+    async with tenant_session(sessions, tenant) as s:
+        return (await s.execute(text("SELECT status, error FROM documents WHERE tenant_id = :t AND id = :d"),
+                                {"t": tenant, "d": did})).one()
+
+
+@pytest.mark.parametrize("fail", [False, True])
+async def test_ingest_workflow_indexes_or_fails_without_content_in_dbos(app_engine, owner_engine, client, tenants,
+                                                                        fail):
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    ingest_workflow.bind(IngestService(PgTenantJobScope(sessions), _Store(fail), _Embedder(), _Gauge(),
+                                       PgLimits(sessions, DEFAULTS), Throttle(32, 0, 20)))
+    async with running(INGEST_APP, app_engine, INGEST_QUEUE):
+        did = await _upload(sessions, client, acme)
+        outcome = await _result(ingest_job_id(did, 1))
+    assert (outcome, tuple(await _document(sessions, acme, did))) == (
+        ("failed", ("failed", "processing_failed")) if fail else ("ready", ("ready", None)))
+    stored = await _dbos_text(owner_engine, ingest_job_id(did, 1))
+    assert str(did) in stored and SECRET_TEXT not in stored and "okunamadı" not in stored
+
+
+async def test_webhook_delivery_is_queued_with_its_record_and_delivered(app_engine, client, tenants):
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
+                        {"t": acme})
+
+    class Sender:
+        sent = 0
+
+        async def post(self, url, body, headers):
+            self.sent += 1
+            return True, None
+
+        async def aclose(self):
+            pass
+
+    sender = Sender()
+    webhook_workflow.bind(WebhookDeliverer(DbWebhooks(sessions), sender, DbTenantLimits(sessions, DEFAULTS)))
+    hooks = DbWebhooks(sessions, client)
+    async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE):
+        await WebhookNotifier(hooks).run_changed(acme, {"id": "r1", "status": "completed", "model": "assistant:a"})
+        async with tenant_session(sessions, acme) as s:
+            did = (await s.execute(text("SELECT id FROM webhook_deliveries WHERE tenant_id = :t "
+                                        "ORDER BY created_at DESC LIMIT 1"), {"t": acme})).scalar_one()
+        assert await _result(f"wh:{did}") == "delivered"
+    assert sender.sent == 1 and (await hooks.delivery(acme, did))["status"] == "delivered"
+
+
+async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, tenants):
+    acme, owner = tenants["acme"]["tenant"], tenants["acme"]["user"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    notifier = FakeNotifier()
+    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client), notifier, ""))
+    job = notify_job(acme, Notice.TENANT_APPROVED, str(acme), owner)
+    async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE):
+        async with PgTenantScope(sessions, DEFAULTS, client)(acme) as uow:
+            await uow.jobs.enqueue(job)
+        assert await _result(job.job_id) == "sent"
+    assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok

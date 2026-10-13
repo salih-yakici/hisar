@@ -9,6 +9,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import Run
 from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
+from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from hisar_core.skills import Skill
 from hisar_core.tool_rules import ToolRule
@@ -326,11 +327,18 @@ class RunStore(Protocol):
 
 
 class RunQueue(Protocol):
-    """Arka plan çalıştırma ve webhook kuyruğu (Redis + Arq, ADR-048)."""
+    """Arka plan çalıştırma kuyruğu (Redis + Arq, ADR-048). H20'ye kadar Arq'ta (H17 K1); webhook teslimi DBOS'ta."""
 
     async def enqueue_run(self, job_id: str, payload: dict) -> None: ...
 
-    async def enqueue_webhook(self, tenant_id: UUID, delivery_id: UUID, defer_s: int = 0) -> None: ...
+
+# Webhook teslim işi (H17): webhook-worker yürütür; sözleşme portal_api.ports ile aynı (servisler birbirini import
+# etmez)
+WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
+
+
+def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
+    return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
 
 
 class Webhooks(Protocol):
@@ -338,7 +346,9 @@ class Webhooks(Protocol):
 
     async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]: ...
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID: ...
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
+        """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz."""
+        ...
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
         """{url, secret, event, payload, attempts, status, webhook_id, webhook_status}"""
@@ -354,3 +364,5 @@ class WebhookSender(Protocol):
     async def post(self, url: str, body: bytes, headers: dict[str, str]) -> tuple[bool, str | None]:
         """(2xx mi, hata özeti). Çıkış vekilinden; yönlendirme izlenmez."""
         ...
+
+    async def aclose(self) -> None: ...

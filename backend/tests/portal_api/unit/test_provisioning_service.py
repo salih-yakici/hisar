@@ -6,7 +6,7 @@ from hisar_core.limits import Limit
 from portal_api.domain.tenant import TenantStatus
 from portal_api.services.provisioning_service import ProvisioningService
 
-from ..fakes import FakeLock, FakeNotifier, FakeOrgs, FakeTeams, FakeWorld
+from ..fakes import FakeLock, FakeOrgs, FakeTeams, FakeWorld, notices
 
 CAPACITY = {Limit.ACTIVE_TENANTS: 2}
 
@@ -18,13 +18,13 @@ def world():
 
 @pytest.fixture
 def parts():
-    return FakeOrgs(), FakeTeams(), FakeNotifier(), FakeLock()
+    return FakeOrgs(), FakeTeams(), FakeLock()
 
 
 @pytest.fixture
 def svc(world, parts):
-    orgs, teams, notifier, lock = parts
-    return ProvisioningService(world, world, orgs, teams, notifier, lock, CAPACITY)
+    orgs, teams, lock = parts
+    return ProvisioningService(world, world, orgs, teams, lock, CAPACITY)
 
 
 def _applicant(world, slug="kurum"):
@@ -34,13 +34,15 @@ def _applicant(world, slug="kurum"):
 
 
 async def test_approve_provisions_everything(svc, world, parts):
-    orgs, teams, notifier, _ = parts
+    orgs, teams, _ = parts
     t = _applicant(world)
     result = await svc.approve("kurum", "op")
     assert result.status is TenantStatus.ACTIVE
     assert world.org_ids[t.id] == "org-kurum" and "kc-kurum" in orgs.members["org-kurum"]
     assert world.team_ids[t.id] == "team-kurum"
-    assert notifier.sent == [("kc-kurum@test", "Kurum")]
+    owner = next(iter(world.users[t.id].values()))
+    # Onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17); gönderimi bildirim işi yapar
+    assert notices(world) == [("tenant_approved", str(t.id), str(owner.id))]
     assert [a[1] for a in world.audit] == ["tenant.approved", "tenant.activated"]
 
 
@@ -54,7 +56,7 @@ async def test_capacity_full_keeps_application_pending(svc, world):
 
 
 async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
-    orgs, teams, _, _ = parts
+    orgs, teams, _ = parts
     t = _applicant(world)
     teams.fail_next = True
     with pytest.raises(AppError):
@@ -68,18 +70,11 @@ async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
 
 
 async def test_approve_on_provisioning_also_resumes(svc, world, parts):
-    _, teams, _, _ = parts
+    _, teams, _ = parts
     _applicant(world)
     teams.fail_next = True
     with pytest.raises(AppError):
         await svc.approve("kurum", "op")
-    assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
-
-
-async def test_notification_failure_does_not_undo_activation(world):
-    orgs, teams, lock = FakeOrgs(), FakeTeams(), FakeLock()
-    svc = ProvisioningService(world, world, orgs, teams, FakeNotifier(broken=True), lock, CAPACITY)
-    _applicant(world)
     assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
 
 
@@ -123,7 +118,7 @@ async def test_unknown_slug(svc):
 
 
 async def test_suspend_blocks_keys_before_status_then_reactivate(svc, world, parts):
-    _, teams, _, _ = parts
+    _, teams, _ = parts
     t = _applicant(world)
     await svc.approve("kurum", "op")
     assert await svc.suspend("kurum", "op", "ödeme yok") == 2
@@ -134,7 +129,7 @@ async def test_suspend_blocks_keys_before_status_then_reactivate(svc, world, par
 
 
 async def test_suspend_failure_leaves_tenant_active_and_retryable(svc, world, parts):
-    _, teams, _, _ = parts
+    _, teams, _ = parts
     t = _applicant(world)
     await svc.approve("kurum", "op")
 
@@ -158,7 +153,7 @@ async def test_suspend_requires_active(svc, world):
 
 async def test_approval_applies_team_rate_limits(svc, world, parts):
     """Y12: onayda LiteLLM takımı kurumun etkin team_tpm / team_rpm kısıtlarıyla kurulur; sonradan eşitlenir."""
-    _, teams, _, _ = parts
+    _, teams, _ = parts
     t = _applicant(world)
     await svc.approve("kurum", "op")
     assert teams.rates[teams.teams[t.id]] == (200000, 300)
@@ -167,8 +162,8 @@ async def test_approval_applies_team_rate_limits(svc, world, parts):
 
 async def test_zero_capacity_means_unlimited(world, parts):
     """active_tenants = 0 → sınırsız (karar 2026-10-06); >0 tavan olarak kalır."""
-    orgs, teams, notifier, lock = parts
-    svc = ProvisioningService(world, world, orgs, teams, notifier, lock, {Limit.ACTIVE_TENANTS: 0})
+    orgs, teams, lock = parts
+    svc = ProvisioningService(world, world, orgs, teams, lock, {Limit.ACTIVE_TENANTS: 0})
     for i in range(5):
         _applicant(world, f"kurum-{i}")
         assert (await svc.approve(f"kurum-{i}", "op")).status is TenantStatus.ACTIVE

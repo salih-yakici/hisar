@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from portal_api.domain.change_requests import ChangeRequest, clean_decision_note
-from portal_api.ports import Notifier, TenantScope
+from portal_api.ports import Notice, TenantScope, notify_job
 
 log = logging.getLogger("hisar.change_requests")
 KIND_LABELS = {
@@ -25,8 +25,8 @@ Applier = Callable[[Principal, ChangeRequest], Awaitable[object]]
 
 
 class ChangeRequestsService:
-    def __init__(self, scope: TenantScope, appliers: dict[str, Applier], notifier: Notifier | None = None) -> None:
-        self._scope, self._appliers, self._notifier = scope, appliers, notifier
+    def __init__(self, scope: TenantScope, appliers: dict[str, Applier]) -> None:
+        self._scope, self._appliers = scope, appliers
 
     async def list(self, actor: Principal, pending: bool) -> list[ChangeRequest]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -48,17 +48,13 @@ class ChangeRequestsService:
             if exc.code in ("change_request_stale", "nothing_to_publish", "not_found"):
                 await self._decide(actor, request, "stale", exc.message)
             raise
-        decided = await self._decide(actor, request, "approved", None)
-        await self._tell(request, True, None)
-        return decided
+        return await self._decide(actor, request, "approved", None)
 
     async def reject(self, actor: Principal, request_id: UUID, note: str | None) -> ChangeRequest:
         request = await self._pending(actor, request_id)
         if request.requested_by == actor.subject:
             raise AppError("four_eyes_self", 403, "Kendi isteğini reddetmek yerine geri çek")
-        decided = await self._decide(actor, request, "rejected", clean_decision_note(note, required=True))
-        await self._tell(request, False, decided.decision_note)
-        return decided
+        return await self._decide(actor, request, "rejected", clean_decision_note(note, required=True))
 
     async def withdraw(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         request = await self._pending(actor, request_id)
@@ -80,16 +76,10 @@ class ChangeRequestsService:
             await uow.audit.append(f"change.{status}", resource=str(request.id), actor_type="user",
                                    detail={"by": actor.subject, "kind": request.kind,
                                            "requested_by": request.requested_by})
+            if status in ("approved", "rejected") and request.requester_email:
+                # İsteyene karar e-postası: kararla aynı transaction'da kuyrukta (H17); gitmedi diye karar geri alınmaz
+                await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.CHANGE_DECIDED, str(request.id)))
             return _found(await uow.change_requests.get(request.id))
-
-    async def _tell(self, request: ChangeRequest, approved: bool, note: str | None) -> None:
-        if self._notifier is None or not request.requester_email:
-            return
-        try:
-            await self._notifier.change_decided(request.requester_email, "", KIND_LABELS[request.kind],
-                                                request.target_label, approved, note)
-        except Exception:  # noqa: BLE001 — e-posta gitmedi diye karar geri alınmaz
-            log.warning("change.notify_failed", exc_info=True)
 
 
 def _found(request: ChangeRequest | None) -> ChangeRequest:

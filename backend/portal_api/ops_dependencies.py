@@ -5,10 +5,14 @@ operatör realm'i istemci sırrı. Müşteriye açık portal-api bu modülü iç
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import httpx
+from dbos import DBOSClient
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.models import catalog
 from portal_api.adapters.dns_resolver import SystemResolver
@@ -20,9 +24,8 @@ from portal_api.adapters.litellm_models import LiteLLMModels
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
-from portal_api.adapters.smtp_notifier import SmtpNotifier
 from portal_api.config import get_ops_settings
-from portal_api.dependencies import smtp_security, usage_model_label
+from portal_api.dependencies import usage_model_label
 from portal_api.domain.assistant_health import HealthThresholds
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgModelPriceLog, PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
@@ -40,19 +43,26 @@ from portal_api.services.provisioning_service import ProvisioningService
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
 
 
+@lru_cache
+def _jobs_client(database_url: str) -> DBOSClient:
+    """Süreç başına tek, tembel istemci: onay e-postası etkinleşmeyle aynı transaction'da kuyruğa girer (H17)."""
+    return durable.make_client(database_url)
+
+
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
-    """Onay sürecinin bağlaması — CLI, konsol ve canlı testler aynı kodu kullanır."""
+    """Onay sürecinin bağlaması — CLI, konsol ve canlı testler aynı kodu kullanır. E-postayı portal-api'nin
+    bildirim işi gönderir."""
     s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     defaults = load_defaults(s.limits_file)
+    jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))
     return ProvisioningService(
-        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults),
+        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults, jobs),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                      models=catalog(s.models_file, s.model_backend)),
-        SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, security=smtp_security(s)),
         PgProvisioningLock(app_engine), defaults,
     )
 

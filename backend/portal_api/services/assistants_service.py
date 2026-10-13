@@ -32,7 +32,7 @@ from portal_api.domain.publish import (
     skill_updates,
 )
 from portal_api.domain.publish import check as check_rules
-from portal_api.ports import Notifier, TenantScope
+from portal_api.ports import Notice, TenantScope, notify_job
 from portal_api.services.four_eyes import decided_audit, propose
 from portal_api.services.skills_service import available_skills
 
@@ -59,12 +59,10 @@ class AssistantsService:
 
     def __init__(self, scope: TenantScope, catalog: dict[str, Template],
                  skills: dict[str, Skill] | None = None,
-                 normalize_avatar: Callable[[bytes], tuple[bytes, str]] | None = None,
-                 notifier: Notifier | None = None) -> None:
+                 normalize_avatar: Callable[[bytes], tuple[bytes, str]] | None = None) -> None:
         """`normalize_avatar`: yüklenen görseli doğrulayıp 256×256 WebP'ye çeviren işlev (ADR-039, Pillow)."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
         self._normalize = normalize_avatar
-        self._notifier = notifier            # dört göz açıkken acil geri dönüş bildirimi (ADR-052)
 
     def catalog(self) -> list[Template]:
         return list(self._catalog.values())
@@ -309,17 +307,12 @@ class AssistantsService:
             await uow.audit.append("assistant.restored", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "from": version, "version": new,
                                            **({"four_eyes_bypass": True} if rules.four_eyes_any else {})})
-            others = [u.email for u in await uow.users.list()
-                      if u.role in (Role.OWNER, Role.ADMIN) and u.subject != actor.subject] \
-                if rules.four_eyes_any else []
-            tenant = await uow.tenants.get() if others else None
+            if rules.four_eyes_any:                # diğer yöneticilere e-posta, geri dönüşle aynı transaction'da
+                for u in await uow.users.list():
+                    if u.role in (Role.OWNER, Role.ADMIN) and u.subject != actor.subject:
+                        await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.RESTORE_NOTICE,
+                                                          f"{assistant_id}:{version}", u.id))
             restored = _found(await uow.assistants.get(assistant_id))
-        if others and self._notifier is not None:
-            for to in others:
-                try:
-                    await self._notifier.restore_notice(to, tenant.name if tenant else "", restored.name, version)
-                except Exception:  # noqa: BLE001 — e-posta gitmedi diye geri dönüş geri alınmaz
-                    log.warning("assistant.restore_notice_failed", exc_info=True)
         return restored
 
     async def publish_rules(self, actor: Principal) -> PublishRules:

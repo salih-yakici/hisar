@@ -148,7 +148,7 @@ def test_rag_settings_have_no_foreign_secrets():
 # --- Süreç kökü (ANAYASA §4): kökte yalnızca bağlama ve giriş noktası dosyaları ---------------------------------
 
 ROOT_FILES = {"__init__", "main", "config", "dependencies", "ports",
-              "cli", "eval_worker", "ops_main", "ops_dependencies", "runs_worker", "egress"}   # son satır: giriş noktaları
+              "cli", "ops_main", "ops_dependencies", "runs_worker", "webhook_worker", "egress"}   # son satır: giriş noktaları
 _STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 
 
@@ -231,7 +231,7 @@ BASELINE_EVALS_IMPORTS = {
     ("search/run_long.py", "rag_service.domain.search"),
     ("search/run_long.py", "rag_service.services.search_service"),
     ("tools/run_eval.py", "hisar_core.embeddings"),
-    ("tools/run_eval.py", "ingest_worker.adapters.pg_jobs"),
+    ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),   # H17: tool_text taşındı
     ("tools/run_eval.py", "rag_service.config"),
 }
 

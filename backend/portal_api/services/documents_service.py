@@ -7,6 +7,7 @@ from typing import BinaryIO
 from uuid import UUID, uuid4
 
 from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
+from hisar_core.documents.jobs import ingest_job
 from hisar_core.documents.keys import document_prefix, object_key
 from hisar_core.documents.types import MIME, detect
 from hisar_core.errors import AppError
@@ -50,9 +51,9 @@ def sha256_of(file: BinaryIO) -> str:
 
 
 class DocumentsService:
-    """Yükleme ve yaşam döngüsü (docs/03, docs/02). Sıra: nesne → DB (kilitli sürüm denetimi) → kuyruk.
-    Nesne yazılıp DB başarısız olursa yetim nesne, kuyruk başarısız olursa bekleyen doküman kalır:
-    ikisini de ingest-worker süpürücüsü toplar (geçiş — ANAYASA §15: outbox'a taşınacak)."""
+    """Yükleme ve yaşam döngüsü (docs/03, docs/02). Sıra: nesne → DB + iş (aynı transaction, kilitli sürüm
+    denetimi). İş doküman satırıyla birlikte kuyruğa girer (DBOS, H17): biri yazılıp diğeri kaybolamaz. Nesne
+    yazılıp DB başarısız olursa kalan yetim nesneyi ingest-worker'ın nesne süpürmesi toplar."""
 
     def __init__(self, scope: TenantScope, store: ObjectStore, queue: IngestQueue, limiter: RateLimiter,
                  view_max_sections: int = 2000) -> None:
@@ -132,16 +133,12 @@ class DocumentsService:
                 if idempotency_key:
                     await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key,
                                                    {"document_id": str(document_id), "replaced": existing is not None})
+                await uow.jobs.enqueue(ingest_job(actor.tenant_id, document_id, version))
                 document = await uow.documents.get(document_id)
         except Exception:
             await self._release(actor, idempotency_key)
             raise
         assert document is not None
-        try:
-            await self._queue.enqueue(actor.tenant_id, document_id, version)
-        except AppError:
-            # Doküman pending kalır; süpürücü yeniden kuyruğa atar (kullanıcıya hata dönmez)
-            log.warning("queue.enqueue_deferred", extra={"document_id": str(document_id), "version": version})
         return UploadResult(document, replaced=existing is not None, unchanged=False)
 
     async def content(self, actor: Principal, document_id: UUID) -> DocumentContent:

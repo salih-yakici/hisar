@@ -2,9 +2,12 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
+from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.durable import DbosJobs
+from hisar_core.jobs import Job
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
@@ -38,8 +41,18 @@ from portal_api.repositories.users import PgUserRepository
 from portal_api.repositories.webhooks import PgWebhookRepository
 
 
+class _NoJobs:
+    """İş kuyruğu bağlanmamış kapsam (ör. depo testleri): kuyruğa koymaya çalışmak hatadır, sessizce düşmez."""
+
+    async def enqueue(self, job: Job) -> None:
+        raise RuntimeError("iş kuyruğu bağlanmadı (PgTenantScope jobs_client)")
+
+
 class PgTenantUnitOfWork:
-    def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int]) -> None:
+    def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
+                 jobs_client: DBOSClient | None = None) -> None:
+        # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
+        self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         self.users = PgUserRepository(session, tenant_id)
         self.tenants = PgTenantRepository(session, tenant_id)
         self.audit = PgAuditLog(session, tenant_id)
@@ -80,10 +93,11 @@ class PgTenantUnitOfWork:
 class PgTenantScope:
     """TenantScope: tenant_session (RLS bağlamı + tek işlem) içinde repository'ler."""
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int]) -> None:
-        self._sessions, self._defaults = sessions, defaults
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
+                 jobs_client: DBOSClient | None = None) -> None:
+        self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
-            yield PgTenantUnitOfWork(s, tenant_id, self._defaults)
+            yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client)

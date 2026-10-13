@@ -17,20 +17,26 @@ ANAYASA = ROOT / "docs" / "ANAYASA.md"
 MODULES_DIR = BACKEND / "modules"     # hedef yapı (§4); modüller taşındıkça dolar
 APPS_DIR = BACKEND / "apps"
 
-# Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler")
+# Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Alt dizin anahtarı (H17): sürecin
+# `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
     "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference"},
     "agent_service": {"harness"},
     "rag_service": {"knowledge"},
     "ingest_worker": {"knowledge"},
+    "ingest_worker/workflows/connections": {"connections"},
+    "ingest_worker/workflows/conversations": {"conversations"},
+    "ingest_worker/workflows/sandbox": {"sandbox"},
     "api_bridge": {"connections"},
     "sandbox_service": {"sandbox"},
 }
+PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
 DYNAMIC_SQL = {
     "agent_service/adapters/checkpoint_db.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs",
                                                 "agent_checkpoints"},
-    "ingest_worker/adapters/pg_jobs.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs", "agent_checkpoints"},
+    "agent_service/workflows/harness/retention.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs",
+                                                     "agent_checkpoints"},
 }
 # Paylaşılan çekirdeğin (B6) bilinçli tablo erişimi: kısıt okuyucusu platform tablolarına
 CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/limits/pg_store.py", "audit_log")}
@@ -45,13 +51,8 @@ BASELINE_FOREIGN_TABLES = {
     ("agent_service", "tenant_general_assistant"), ("agent_service", "tenant_sandbox_domains"),
     ("agent_service", "tenant_skill_versions"), ("agent_service", "tenant_skills"), ("agent_service", "tenants"),
     ("agent_service", "tool_rules"),
-    # §15 madde 2: ingest-worker süpürücüsü, araç kataloğu, soru içgörüleri
-    ("ingest_worker", "agent_checkpoint_blobs"), ("ingest_worker", "agent_checkpoint_writes"),
-    ("ingest_worker", "agent_checkpoints"), ("ingest_worker", "api_runs"), ("ingest_worker", "assistant_questions"),
-    ("ingest_worker", "assistant_runs"), ("ingest_worker", "audit_log"), ("ingest_worker", "conversation_attachments"),
-    ("ingest_worker", "conversations"), ("ingest_worker", "generated_files"), ("ingest_worker", "idempotency_keys"),
-    ("ingest_worker", "mcp_connections"), ("ingest_worker", "mcp_tools"), ("ingest_worker", "question_insights"),
-    ("ingest_worker", "question_topics"),
+    # §15 madde 2: ingest-worker doküman denetim kaydı (H17'de saklama işleri modüllerin workflows/'una taşındı)
+    ("ingest_worker", "audit_log"),
     # §15 madde 3: portal → harness ve sandbox yönetim uçları
     ("portal_api", "assistant_runs"), ("portal_api", "generated_files"), ("portal_api", "tenant_webhooks"),
     ("portal_api", "webhook_deliveries"), ("portal_api", "tenant_sandbox_domains"),
@@ -64,7 +65,7 @@ BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
     "api_tools.py", "assistants.py", "documents", "embeddings.py", "mcp_rpc.py", "models.py", "patterns.py",
     "sandbox_net.py", "skills.py", "tool_rules.py",
 }
-CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py",
+CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "objectstore.py",
               "limits", "log.py", "metrics.py", "secretbox.py", "__pycache__"}
 MAX_LINES = 400
@@ -116,6 +117,12 @@ def tables_in(f: Path, owners: dict[str, str]) -> set[str]:
     return found
 
 
+def _process_of(f: Path) -> str:
+    """Dosyanın en özel süreç / iş akışı dizini anahtarı."""
+    rel = _rel(f)
+    return max((p for p in PROCESS_MODULES if rel.startswith(p + "/")), key=len)
+
+
 def module_dirs() -> list[Path]:
     if not MODULES_DIR.exists():
         return []
@@ -123,7 +130,7 @@ def module_dirs() -> list[Path]:
 
 
 def code_roots() -> list[Path]:
-    roots = [*(BACKEND / p for p in PROCESS_MODULES), BACKEND / "hisar_core", *module_dirs()]
+    roots = [*(BACKEND / p for p in PROCESSES), BACKEND / "hisar_core", *module_dirs()]
     return roots + ([APPS_DIR] if APPS_DIR.exists() else [])
 
 
@@ -137,7 +144,8 @@ def test_every_table_has_exactly_one_owner_module():
 
 def test_processes_touch_only_their_modules_tables():
     owners = table_owners()
-    access = {(p, t) for p in PROCESS_MODULES for f in (BACKEND / p).rglob("*.py") for t in tables_in(f, owners)}
+    access = {(_process_of(f), t) for p in PROCESSES for f in (BACKEND / p).rglob("*.py")
+              for t in tables_in(f, owners)}
     foreign = {(p, t) for p, t in access if owners[t] not in PROCESS_MODULES[p]}
     new, fixed = foreign - BASELINE_FOREIGN_TABLES, BASELINE_FOREIGN_TABLES - foreign
     assert not new, f"Yeni modül sınırı ihlali (B1) — başka modülün tablosu: {sorted(new)}"

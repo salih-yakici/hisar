@@ -6,12 +6,11 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from hisar_core.identity import Principal
-from portal_api import dependencies as deps
 from portal_api.api.schemas import ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_change_requests_service
 from portal_api.domain.change_requests import ChangeRequest, PendingApproval
-from portal_api.services.change_requests_service import KIND_LABELS, ChangeRequestsService
+from portal_api.services.change_requests_service import ChangeRequestsService
 
 log = logging.getLogger("hisar.change_requests")
 router = APIRouter(prefix="/change-requests")
@@ -27,16 +26,9 @@ def change_out(r: ChangeRequest, me: str | None = None) -> ChangeRequestOut:
 
 
 async def pending_approval_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Bayrak açık: işlem uygulanmadı, istek kaydedildi (202). Diğer yöneticilere içeriksiz e-posta."""
+    """Bayrak açık: işlem uygulanmadı, istek kaydedildi (202). Diğer yöneticilerin içeriksiz e-postası istekle aynı
+    transaction'da kuyruğa girdi (H17)."""
     assert isinstance(exc, PendingApproval)
-    factory = request.app.dependency_overrides.get(deps.get_notifier, deps.get_notifier)
-    notifier = factory()
-    for to in exc.recipients:
-        try:
-            await notifier.change_requested(to, exc.tenant_name, KIND_LABELS[exc.request.kind],
-                                            exc.request.target_label, exc.request.requester_email or "Bir yönetici")
-        except Exception:  # noqa: BLE001 — e-posta gitmedi diye istek düşmez; portalda görünür
-            log.warning("change.notify_failed", exc_info=True)
     out = change_out(exc.request, exc.request.requested_by)
     return JSONResponse({"change_request": out.model_dump(mode="json")}, status_code=202)
 

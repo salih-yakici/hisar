@@ -7,12 +7,13 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from portal_api.domain.tenant import Tenant, TenantStatus
 from portal_api.ports import (
-    Notifier,
+    Notice,
     OrganizationAdmin,
     ProvisioningLock,
     TeamAdmin,
     TenantDirectory,
     TenantScope,
+    notify_job,
 )
 
 log = logging.getLogger(__name__)
@@ -27,10 +28,9 @@ class ProvisioningService:
     """
 
     def __init__(self, directory: TenantDirectory, scope: TenantScope, orgs: OrganizationAdmin,
-                 teams: TeamAdmin, notifier: Notifier, lock: ProvisioningLock,
-                 platform_limits: Mapping[Limit, int]) -> None:
+                 teams: TeamAdmin, lock: ProvisioningLock, platform_limits: Mapping[Limit, int]) -> None:
         self._directory, self._scope, self._orgs, self._teams = directory, scope, orgs, teams
-        self._notifier, self._lock = notifier, lock
+        self._lock = lock
         self._capacity = platform_limits[Limit.ACTIVE_TENANTS]
 
     async def approve(self, slug: str, actor: str) -> Tenant:
@@ -119,13 +119,9 @@ class ProvisioningService:
                 raise AppError("invalid_tenant_status", 409, "Kurulum sırasında kiracı durumu değişti")
             await uow.audit.append("tenant.activated", resource=tenant.slug,
                                    detail={"by": actor, "idp_org_id": org_id, "litellm_team_id": team_id})
+            for owner in owners:   # onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17)
+                await uow.jobs.enqueue(notify_job(tenant_id, Notice.TENANT_APPROVED, str(tenant_id), owner.id))
             tenant = await uow.tenants.get()
-
-        for owner in owners:   # bildirim başarısızlığı kurulumu geri almaz
-            try:
-                await self._notifier.tenant_approved(owner.email, tenant.name)
-            except Exception:  # noqa: BLE001 — SMTP hatası, kiracı yine de etkin
-                log.warning("tenant.approval_notice_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         return tenant
 
     async def sync_team_limits(self, tenant_id: UUID) -> bool:

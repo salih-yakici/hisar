@@ -21,7 +21,6 @@ from ..fakes import (
     FakeIdP,
     FakeLock,
     FakeLoginStateStore,
-    FakeNotifier,
     FakeOrgs,
     FakeRateLimiter,
     FakeResolver,
@@ -123,7 +122,7 @@ async def client(parts, monkeypatch):
     world, teams, idp, sessions = parts
     app = create_ops_app(sync_models=False)
     auth = OpsAuthService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), 10)
-    provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeNotifier(), FakeLock(),
+    provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeLock(),
                                        {Limit.ACTIVE_TENANTS: 50})
     keys = FakeApiKeyGateway()
     keys.month_spend = 10.0

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 
 from hisar_core.embeddings import EmbeddingUnavailable
-from ingest_worker.ports import TenantDirectory, TenantJobScope, ToolEmbedder
+from ingest_worker.ports import TenantDirectory, ToolCatalogScope, ToolEmbedder
 
 log = logging.getLogger("hisar.tool_catalog")
 BATCH = 32
@@ -16,7 +16,7 @@ PER_TENANT = 256          # bir turda kiracı başına en çok (kalan sonraki tu
 
 
 class ToolCatalogJob:
-    def __init__(self, directory: TenantDirectory, scope: TenantJobScope, embedder: ToolEmbedder) -> None:
+    def __init__(self, directory: TenantDirectory, scope: ToolCatalogScope, embedder: ToolEmbedder) -> None:
         self._dir, self._scope, self._embedder = directory, scope, embedder
 
     async def run(self) -> int:

@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.domain.run_record import RunRecord, ToolCall
+from agent_service.workflows.harness.retention import PgHarnessRetentionScope
 from hisar_core.db import tenant_session
-from ingest_worker.adapters.pg_jobs import PgTenantJobScope
 from portal_api.repositories.assistant_runs import PgAssistantRunRepository
 
 NOW = datetime.now(UTC)
@@ -66,8 +66,8 @@ async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, tenants
             await s.execute(text("UPDATE assistant_runs SET outcome = 'answered' WHERE tenant_id = :t"), {"t": acme})
     with pytest.raises(DBAPIError):                                                       # içerik alanı yok, biçim
         await log.record(acme, _run(rule="kötü kelime var"))
-    async with PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme) as jobs:
-        assert await jobs.purge_assistant_runs(timedelta(days=90)) >= 1
+    async with PgHarnessRetentionScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme) as store:
+        assert await store.purge_assistant_runs(timedelta(days=90)) >= 1
     per = (await _stats(app_engine, acme, start=date(2020, 1, 1)))[0]
     assert "eski" not in {p["assistant_slug"] for p in per} and "yeni" in {p["assistant_slug"] for p in per}
 

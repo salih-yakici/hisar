@@ -7,7 +7,6 @@ from hisar_core.config import CoreSettings
 
 
 class IngestSettings(CoreSettings):
-    redis_url: str = "redis://localhost:6379/0"          # ACL kullanıcısı: ingest (yalnızca arq:*)
     objectstore_endpoint: str = "localhost:9000"          # RustFS (ADR-028)
     objectstore_secure: bool = False
     documents_store_user: str = "ingest"                  # doküman kovasını okur/siler, yazamaz
@@ -19,9 +18,7 @@ class IngestSettings(CoreSettings):
     embedding_dimensions: int = 1024
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.
     vllm_metrics_url: str | None = None
-    max_attempts: int = 5
-    # Asistan koşu özetlerinin saklama süresi (ADR-031): sağlık ekranı en çok bu kadar geriye bakar
-    assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
+    max_attempts: int = 5                                 # gömme kesintisinde DBOS adımının deneme sayısı
     # Soru konuları (ADR-033): portal ile aynı değerler (QUESTION_RETENTION_DAYS, QUESTION_TOPIC_MIN_PEOPLE)
     question_retention_days: int = Field(default=30, ge=1, le=365)
     question_topic_min_people: int = Field(default=5, ge=2, le=100)

@@ -5,24 +5,26 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 import httpx
-from arq.connections import ArqRedis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core.db import make_engine
+from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
-from ingest_worker.adapters.arq_queue import ArqQueue
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
 from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantDirectory, PgTenantJobScope
-from ingest_worker.adapters.pg_questions import PgQuestionScope
 from ingest_worker.adapters.s3_store import S3ObjectStore
 from ingest_worker.config import IngestSettings
 from ingest_worker.services.ingest_service import IngestService, Throttle
+from ingest_worker.services.object_sweep import DocumentObjectSweep
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
-from ingest_worker.services.sweeper import Sweeper
 from ingest_worker.services.tool_catalog import ToolCatalogJob
+from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
+from ingest_worker.workflows.conversations.questions import PgQuestionScope
+from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
+from ingest_worker.workflows.sandbox.objects import SandboxObjectSweep
 
 
 @dataclass
@@ -30,13 +32,11 @@ class Wired:
     engine: AsyncEngine
     http: httpx.AsyncClient
     ingest: IngestService
-    sweeper: Sweeper
-    question_topics: QuestionTopicsJob
-    tool_catalog: ToolCatalogJob
+    schedules: list[Schedule]
     buckets: tuple[S3Bucket, ...]
 
 
-def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
+def wire(settings: IngestSettings) -> Wired:
     if not settings.system_ingest_key:
         raise RuntimeError("SYSTEM_INGEST_KEY tanımlı değil (make ingest-key, docs/05)")
     if not settings.documents_store_secret:
@@ -45,7 +45,6 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
-    scope = PgTenantJobScope(sessions)
     s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
                   settings.objectstore_secure)
     buckets = (S3Bucket(s3, settings.documents_bucket), S3Bucket(s3, settings.sandbox_bucket))
@@ -56,15 +55,30 @@ def wire(settings: IngestSettings, redis: ArqRedis) -> Wired:
     embedder = LiteLLMEmbedder(http, settings.system_ingest_key,
                                catalog(settings.models_file, settings.model_backend).model("embedding"),
                                settings.embedding_dimensions)
-    ingest = IngestService(scope, store, embedder, gauge, PgLimits(sessions, defaults), throttle,
-                           settings.max_attempts)
-    sweeper = Sweeper(PgTenantDirectory(sessions), scope, store, ArqQueue(redis), settings.max_attempts,
-                      timedelta(days=settings.assistant_run_retention_days), PgLimits(sessions, defaults))
-    topics = QuestionTopicsJob(PgTenantDirectory(sessions), PgQuestionScope(sessions), embedder, TopicSettings(
+    directory, limits = PgTenantDirectory(sessions), PgLimits(sessions, defaults)
+    ingest = IngestService(PgTenantJobScope(sessions), store, embedder, gauge, limits, throttle)
+    topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity))
-    tools = ToolCatalogJob(PgTenantDirectory(sessions), scope, embedder)
-    return Wired(engine, http, ingest, sweeper, topics, tools, buckets)
+    schedules = [
+        Schedule("knowledge.sweep_objects", "*/5 * * * *",
+                 DocumentObjectSweep(directory, PgTenantJobScope(sessions), store).run),
+        Schedule("connections.embed_tools", "* * * * *",
+                 ToolCatalogJob(directory, PgToolCatalogScope(sessions), embedder).run),
+        Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),
+        Schedule("conversations.retention", "*/5 * * * *",
+                 ConversationRetention(directory, PgConversationRetentionScope(sessions), limits).run),
+        Schedule("sandbox.sweep_objects", "*/5 * * * *", SandboxObjectSweep(directory, store, limits).run),
+    ]
+    return Wired(engine, http, ingest, schedules, buckets)
+
+
+def _count(run):
+    """Rapor döndüren işi sayı döndürene çevirir: DBOS'a yalnızca sayı yazılır (§2)."""
+    async def counted() -> int:
+        report = await run()
+        return report.topics
+    return counted
 
 
 def max_jobs(settings: IngestSettings) -> int:

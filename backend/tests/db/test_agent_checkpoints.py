@@ -75,7 +75,7 @@ async def test_sweeper_purges_stale_threads_only(app_engine, tenants):
     """Karar verilmemiş eski çalıştırma durumu süpürülür; yenisi kalır (ADR-044)."""
     from datetime import timedelta
 
-    from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+    from agent_service.workflows.harness.retention import PgHarnessRetentionScope
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old, fresh = str(uuid.uuid4()), str(uuid.uuid4())
@@ -85,8 +85,8 @@ async def test_sweeper_purges_stale_threads_only(app_engine, tenants):
     async with tenant_session(sessions, acme) as s:
         await s.execute(text("UPDATE agent_checkpoints SET created_at = now() - interval '2 days' "
                              "WHERE tenant_id = :t AND thread_id = :th"), {"t": acme, "th": old})
-    async with PgTenantJobScope(sessions)(acme) as jobs:
-        assert await jobs.purge_agent_checkpoints(timedelta(hours=24)) == 1
+    async with PgHarnessRetentionScope(sessions)(acme) as store:
+        assert await store.purge_agent_checkpoints(timedelta(hours=24)) == 1
     saver = PgCheckpointSaver(sessions, acme)
     assert await saver.aget_tuple({"configurable": {"thread_id": old}}) is None
     assert await saver.aget_tuple({"configurable": {"thread_id": fresh}}) is not None

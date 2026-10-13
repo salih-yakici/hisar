@@ -24,8 +24,8 @@ def store():
 
 
 @pytest.fixture
-def queue():
-    return FakeIngestQueue()
+def queue(world):
+    return FakeIngestQueue(world)
 
 
 @pytest.fixture
@@ -98,10 +98,12 @@ async def test_storage_down_leaves_no_row(svc, world, store, acme, col):
     assert e.value.code == "storage_unavailable" and not world.documents
 
 
-async def test_queue_down_keeps_document_pending_without_error(svc, world, queue, acme, col):
-    queue.fail = True
-    r = await _up(svc, acme, col)
-    assert r.document.status is DocumentStatus.PENDING and r.document.id in world.documents   # süpürücü atar
+async def test_job_and_row_commit_together(svc, world, queue, acme, col):
+    """İş doküman satırıyla aynı transaction'da (H17): kuyruğa yazılamazsa satır da yok, "pending'de kalan" olmaz."""
+    world.jobs_fail = True
+    with pytest.raises(RuntimeError):
+        await _up(svc, acme, col)
+    assert not world.documents and queue.jobs == []
 
 
 async def test_idempotent_replay_returns_first_result(svc, store, queue, acme, col):

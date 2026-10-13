@@ -6,7 +6,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.adapters.pg_questions import PgQuestionScope
+from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from portal_api.repositories.questions import PgQuestionInsightRepository
 
 

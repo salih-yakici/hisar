@@ -8,7 +8,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+from ingest_worker.workflows.conversations.retention import PgConversationRetentionScope
 from portal_api.domain.conversation import StoredMessage, Target
 from portal_api.repositories.conversations import PgConversationRepository
 
@@ -53,8 +53,9 @@ async def test_cascade_and_retention(app_engine, owner_engine, tenants):
         await s.execute(text("UPDATE conversations SET updated_at = now() - interval '200 days' WHERE id = :c"),
                         {"c": conv.id})
     fresh = await _new(app_engine, acme, "Yeni")
-    async with PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme["tenant"]) as jobs:
-        assert await jobs.purge_conversations(timedelta(days=90)) == 1
+    async with PgConversationRetentionScope(async_sessionmaker(app_engine, expire_on_commit=False))(
+            acme["tenant"]) as store:
+        assert await store.purge_conversations(timedelta(days=90)) == 1
     async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
         left = {r.id for r in await s.execute(text("SELECT id FROM conversations"))}
         assert conv.id not in left and fresh.id in left

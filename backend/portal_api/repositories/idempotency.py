@@ -44,3 +44,10 @@ class PgIdempotencyStore:
         await self._s.execute(text("""DELETE FROM idempotency_keys
                                       WHERE tenant_id = :t AND scope = :sc AND key = :k AND response IS NULL"""),
                               {"t": self._tenant_id, "sc": scope, "k": key})
+
+    async def purge_expired(self) -> int:
+        """Süresi dolmuş anahtarlar (24 sa, docs/03); zamanlanmış iş (workflows/platform)."""
+        result = await self._s.execute(text(f"""DELETE FROM idempotency_keys
+                                                WHERE tenant_id = :t AND created_at < now() - interval '{_TTL}'"""),
+                                       {"t": self._tenant_id})
+        return result.rowcount or 0

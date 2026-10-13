@@ -8,7 +8,8 @@ from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
-from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+from hisar_core.durable import make_client
+from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
 from portal_api.domain.mcp import McpTool
 from portal_api.repositories.mcp import PgMcpRepository
 
@@ -41,7 +42,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
     async with tenant_session(app_sessions, acme) as s:
         await PgMcpRepository(s, acme).save_catalog(cid, tools)
     # ingest-worker: gömmesi olmayanları bulur ve yazar
-    async with PgTenantJobScope(app_sessions)(acme) as jobs:
+    async with PgToolCatalogScope(app_sessions)(acme) as jobs:
         pending = await jobs.unembedded_tools(100)
         assert {n for _, n, _ in pending} == {t.name for t in tools}
         assert any("İK sistemi" in txt for _, _, txt in pending)
@@ -58,15 +59,16 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
     async with tenant_session(app_sessions, acme) as s:
         await PgMcpRepository(s, acme).save_catalog(cid, [*tools[:2], McpTool("arac_2", None, "Değişti", True,
                                                                                input_schema={"type": "object"})])
-    async with PgTenantJobScope(app_sessions)(acme) as jobs:
+    async with PgToolCatalogScope(app_sessions)(acme) as jobs:
         assert [n for _, n, _ in await jobs.unembedded_tools(100)] == ["arac_2"]
     assert {t.name for t in await directory.tools(acme, ("ik-sistemi",))} == {"izin_bakiyesi", "arac_1", "arac_2"}
     assert await directory.tools(globex, ("ik-sistemi",)) == []          # globex'in bağlantısı onaylı değil
 
 
-async def test_webhook_record_suspends_after_failures(app_sessions, tenants):
+async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
-    hooks = DbWebhooks(app_sessions)
+    client = make_client(urls["app"])
+    hooks = DbWebhooks(app_sessions, client)
     async with tenant_session(app_sessions, acme) as s:
         await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
                         {"t": acme})
@@ -78,7 +80,12 @@ async def test_webhook_record_suspends_after_failures(app_sessions, tenants):
         d = await hooks.delivery(acme, did)
         assert d["url"] == "https://x.test/h" and d["secret"] == "whsec_x"
         suspended = await hooks.record(acme, did, False, 6, "HTTP 500", True, 3)
+    client.destroy()
     assert suspended and await hooks.subscribers(acme, "run.completed") == []
+    async with owner_engine.connect() as conn:          # teslim işi kayıtla aynı transaction'da kuyrukta (H17)
+        queued = (await conn.execute(text("SELECT queue_name FROM dbos.workflow_status WHERE workflow_uuid = :id"),
+                                     {"id": f"wh:{did}"})).scalar_one()
+    assert queued == "webhook"
     async with tenant_session(app_sessions, acme) as s:
         audit = (await s.execute(text("SELECT count(*) FROM audit_log WHERE tenant_id = :t "
                                       "AND action = 'webhook.suspended'"), {"t": acme})).scalar_one()

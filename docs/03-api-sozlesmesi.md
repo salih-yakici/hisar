@@ -214,7 +214,8 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 | `parse_failed` | Dosya bozuk veya biçim okunamadı |
 | `chunk_limit_reached` | Kiracının `chunks_per_tenant` sınırı doluyor |
 | `embedding_failed` | Gömme modeli yeniden denemelere rağmen yanıt vermedi |
-| `processing_timeout` | İşçi işlerken durdu (çöktü / zaman aşımı) ve denemeler bitti; süpürücü işaretler |
+| `processing_failed` | İndeksleme beklenmeyen bir hatayla durdu (ayrıntı ingest-worker logunda, H17) |
+| `processing_timeout` | Eski kayıtlar: H17 öncesi süpürücünün işaretlediği takılı iş (artık üretilmez; kurtarma DBOS'un) |
 
 ### Konuşma geçmişi (ADR-032, yalnızca portal)
 
@@ -930,7 +931,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `limit_not_overridden` | 400 | Kuruma özel değer yok; varsayılana dönülecek bir şey yok |
 | `limit_reason_required` | 400 | Kısıt değişikliğinde gerekçe zorunlu |
 | `limit_invalid_value` | 400 | Kısıt değeri negatif olamaz |
-| `queue_unavailable` | 502 | İndeksleme kuyruğuna ulaşılamıyor (yüklemede dönmez: doküman `pending` kalır, süpürücü atar) |
+| `queue_unavailable` | 502 | İndeksleme kuyruğu okunamadı (yalnızca sıra bilgisi; liste yine döner). Yüklemede iş doküman satırıyla aynı transaction'da kuyruğa girer (H17) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme, arama) |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |

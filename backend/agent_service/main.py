@@ -16,7 +16,7 @@ from agent_service.api import chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
 from agent_service.services.run_service import booted_now  # noqa: E402
-from hisar_core import errors, metrics  # noqa: E402
+from hisar_core import durable, errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls  # noqa: E402
@@ -42,6 +42,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
+        app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)
         try:
             async with httpx.AsyncClient(
                 base_url=settings.litellm_base_url,
@@ -57,6 +58,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         finally:
             if app.state.file_store is not None:
                 await app.state.file_store.aclose()
+            app.state.jobs_client.destroy()
             await engine.dispose()
             if getattr(app.state, "redis", None) is not None:
                 await app.state.redis.aclose()

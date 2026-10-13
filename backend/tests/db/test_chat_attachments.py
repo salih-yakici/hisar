@@ -8,7 +8,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.adapters.pg_jobs import PgTenantJobScope
+from ingest_worker.workflows.conversations.retention import PgConversationRetentionScope
 from portal_api.domain.conversation import GENERAL
 from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.conversations import PgConversationRepository
@@ -31,8 +31,8 @@ async def test_attachment_lifecycle(app_engine, ro_engine, tenants):
                              "WHERE tenant_id = :t"), {"t": acme["tenant"]})
     async with tenant_session(sessions, globex["tenant"]) as s:                       # RLS
         assert (await s.execute(text("SELECT count(*) FROM conversation_attachments"))).scalar() == 0
-    async with PgTenantJobScope(sessions)(acme["tenant"]) as jobs:
-        assert await jobs.purge_pending_attachments(timedelta(hours=24)) == 1           # yalnızca gönderilmemiş
+    async with PgConversationRetentionScope(sessions)(acme["tenant"]) as store:
+        assert await store.purge_pending_attachments(timedelta(hours=24)) == 1           # yalnızca gönderilmemiş
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert await PgConversationRepository(s, acme["tenant"]).delete(acme["user"], conv.id)
     async with tenant_session(sessions, acme["tenant"]) as s:                          # CASCADE

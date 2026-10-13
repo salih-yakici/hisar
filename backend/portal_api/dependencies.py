@@ -1,20 +1,20 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
+import logging
 from uuid import UUID
 
 from fastapi import Depends, Request
 
 from hisar_core.documents.archive import bounds_from
 from hisar_core.errors import AppError
+from hisar_core.jobs import Schedule
 from hisar_core.models import ModelCatalog, catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.api_bridge import HttpApiBridge
-from portal_api.adapters.arq_eval_queue import ArqEvalQueue
-from portal_api.adapters.arq_queue import ArqIngestQueue
-from portal_api.adapters.arq_webhook_queue import ArqWebhookQueue
 from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.avatar_svg import preset_svg
+from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.eval_import import SpreadsheetCaseImporter
@@ -44,7 +44,6 @@ from portal_api.ports import (
     AssistantGateway,
     ChatKeyStore,
     EmbedSessionStore,
-    EvalQueue,
     GuardrailGateway,
     HostResolver,
     IdentityProvider,
@@ -63,7 +62,6 @@ from portal_api.ports import (
     TenantScope,
     TxtResolver,
     UsageSource,
-    WebhookQueue,
 )
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
@@ -83,13 +81,14 @@ from portal_api.services.conversation_service import ConversationService
 from portal_api.services.dependencies_service import DependenciesService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
-from portal_api.services.evaluation_service import EvalRecovery, EvalRunner, EvaluationService
+from portal_api.services.evaluation_service import EvalRunner, EvaluationService
 from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
+from portal_api.services.notification_service import NotificationService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
 from portal_api.services.sandbox_domains_service import SandboxDomainsService
@@ -102,6 +101,9 @@ from portal_api.services.tool_rules_service import ToolRulesService
 from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
 from portal_api.services.webhooks_service import WebhooksService
+from portal_api.workflows.platform.retention import IdempotencyRetention
+
+log = logging.getLogger("hisar.portal")
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
@@ -149,7 +151,7 @@ def get_model_catalog() -> ModelCatalog:
 
 
 def get_scope(request: Request) -> TenantScope:
-    return PgTenantScope(request.app.state.sessions, request.app.state.limit_defaults)
+    return PgTenantScope(request.app.state.sessions, request.app.state.limit_defaults, request.app.state.jobs_client)
 
 
 def get_auth_service(
@@ -183,8 +185,14 @@ def smtp_security(s) -> SmtpSecurity:
 
 
 def get_notifier() -> Notifier:
+    """SMTP: yalnızca bildirim iş akışı kullanır (workflows/platform/notify); servisler işi kuyruğa koyar."""
     s = get_portal_settings()
     return SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, s.ops_console_url, smtp_security(s))
+
+
+def build_notifications(state) -> NotificationService:
+    return NotificationService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client), get_notifier(),
+                               get_portal_settings().ops_notify_email)
 
 
 def get_signup_service(
@@ -192,9 +200,8 @@ def get_signup_service(
     directory: TenantDirectory = Depends(get_directory),
     scope: TenantScope = Depends(get_scope),
     limiter: RateLimiter = Depends(get_rate_limiter),
-    notifier: Notifier = Depends(get_notifier),
 ) -> SignupService:
-    return SignupService(directory, scope, limiter, request.app.state.limit_defaults, notifier,
+    return SignupService(directory, scope, limiter, request.app.state.limit_defaults,
                          get_portal_settings().ops_notify_email)
 
 
@@ -242,7 +249,7 @@ def get_object_store(request: Request) -> ObjectStore:
 
 
 def get_ingest_queue(request: Request) -> IngestQueue:
-    return ArqIngestQueue(request.app.state.arq)
+    return DbosIngestQueue(request.app.state.jobs_client)
 
 
 def get_collections_service(
@@ -295,10 +302,6 @@ def get_chat_service(
                        streaming=s.chat_streaming, model_name=get_model_catalog().name)
 
 
-def get_eval_queue(request: Request) -> EvalQueue:
-    return ArqEvalQueue(request.app.state.arq)
-
-
 def get_dependencies_service(request: Request, scope: TenantScope = Depends(get_scope)) -> DependenciesService:
     return DependenciesService(scope, request.app.state.skills)
 
@@ -307,54 +310,54 @@ def get_tool_rules_service(scope: TenantScope = Depends(get_scope)) -> ToolRules
     return ToolRulesService(scope)
 
 
-def get_webhook_queue(request: Request) -> WebhookQueue:
-    return ArqWebhookQueue(request.app.state.arq)
-
-
-def get_webhooks_service(scope: TenantScope = Depends(get_scope),
-                         queue: WebhookQueue = Depends(get_webhook_queue)) -> WebhooksService:
-    return WebhooksService(scope, queue, get_portal_settings().mcp_dev_host_set)
+def get_webhooks_service(scope: TenantScope = Depends(get_scope)) -> WebhooksService:
+    return WebhooksService(scope, get_portal_settings().mcp_dev_host_set)
 
 
 def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
-                           queue: EvalQueue = Depends(get_eval_queue),
                            chat: ChatService = Depends(get_chat_service)) -> EvaluationService:
     importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
-    return EvaluationService(scope, queue, importer, chat, get_portal_settings().eval_suggest_batch)
+    return EvaluationService(scope, importer, chat, get_portal_settings().eval_suggest_batch)
 
 
 def build_eval_runner(state) -> EvalRunner:
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
-    chat = ChatService(PgTenantScope(state.sessions, state.limit_defaults),
+    chat = ChatService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client),
                        LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                                     models=get_model_catalog()),
                        AgentServiceClient(state.http, s.agent_service_url, s.agent_timeout_s),
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
                        streaming=False, model_name=get_model_catalog().name)
-    return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults), chat)
+    return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client), chat)
 
 
-def build_catalog_refresher(state):
-    """Araç kataloğu yenileyici (ADR-048): bütün kiracılarda süresi dolan bağlantılar; master key yalnızca burada."""
+def build_schedules(state) -> list[Schedule]:
+    """portal-api'nin zamanlanmış işleri (DBOS, H17): idempotency saklama, araç kataloğu yenileme."""
+    directory = PgTenantDirectory(state.sessions)
+    scope = PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client)
+    return [Schedule("platform.idempotency_retention", "*/5 * * * *", IdempotencyRetention(directory, scope).run),
+            Schedule("connections.refresh_tools", "23 * * * *", _catalog_refresher(state))]
+
+
+def _catalog_refresher(state):
+    """Araç kataloğu yenileyici (ADR-048): saatte bir, bütün kiracılarda süresi dolan bağlantılar bağlı sistemden
+    yeniden listelenir; master key yalnızca burada."""
     s = get_portal_settings()
-    service = McpService(PgTenantScope(state.sessions, state.limit_defaults),
+    service = McpService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client),
                          LiteLLMMcp(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
                          SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
     directory = PgTenantDirectory(state.sessions)
 
-    async def refresh() -> tuple[int, int]:
+    async def refresh() -> int:
         ok = failed = 0
         for tenant_id in await directory.tenant_ids():
             a, b = await service.refresh_catalog(tenant_id)
             ok, failed = ok + a, failed + b
-        return ok, failed
+        if ok or failed:
+            log.info("mcp.catalog_refreshed", extra={"connections": ok, "failed": failed})
+        return ok
     return refresh
-
-
-def build_eval_recovery(state) -> EvalRecovery:
-    return EvalRecovery(PgTenantDirectory(state.sessions), PgTenantScope(state.sessions, state.limit_defaults),
-                        ArqEvalQueue(state.arq))
 
 
 def get_features() -> dict[str, bool]:
@@ -366,9 +369,8 @@ def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)
     return SkillsService(scope, request.app.state.skills)
 
 
-def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope),
-                           notifier: Notifier = Depends(get_notifier)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar, notifier)
+def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
+    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar)
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:
@@ -537,15 +539,14 @@ def get_service_probe(request: Request) -> ServiceProbe:
         "gateway": f"{s.litellm_base_url.rstrip('/')}/health/liveliness",
         "search": f"{s.rag_service_url.rstrip('/')}/health",
         "agent": f"{s.agent_service_url.rstrip('/')}/health",
-    }, request.app.state.arq)
+    }, request.app.state.jobs_client)
 
 
 def get_change_requests_service(scope: TenantScope = Depends(get_scope),
                                 assistants: AssistantsService = Depends(get_assistants_service),
                                 skills: SkillsService = Depends(get_skills_service),
                                 mcp: McpService = Depends(get_mcp_service),
-                                rules: ToolRulesService = Depends(get_tool_rules_service),
-                                notifier: Notifier = Depends(get_notifier)) -> ChangeRequestsService:
+                                rules: ToolRulesService = Depends(get_tool_rules_service)) -> ChangeRequestsService:
     """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
     def payload_id(cr, key):
         return UUID(cr.payload[key])
@@ -561,7 +562,7 @@ def get_change_requests_service(scope: TenantScope = Depends(get_scope),
             a, cr.payload["min_eval_score"], cr.payload["require_eval"],
             {k: v for k, v in cr.payload.items() if k.startswith("four_eyes_")}, approved=cr),
     }
-    return ChangeRequestsService(scope, appliers, notifier)
+    return ChangeRequestsService(scope, appliers)
 
 
 def get_sandbox_domains_service(scope: TenantScope = Depends(get_scope)) -> SandboxDomainsService:

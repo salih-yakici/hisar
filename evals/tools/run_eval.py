@@ -19,7 +19,7 @@ import httpx  # noqa: E402
 
 import harness  # noqa: E402
 from hisar_core.embeddings import embed  # noqa: E402
-from ingest_worker.adapters.pg_jobs import tool_text  # noqa: E402
+from ingest_worker.workflows.connections.tool_catalog import tool_text  # noqa: E402
 from rag_service.config import RagSettings  # noqa: E402
 
 KS = (1, 3, 8)

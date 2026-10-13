@@ -500,7 +500,8 @@ services:
       SSO_DEV_HOSTS: ${SSO_DEV_HOSTS:-}                  # yalnızca geliştirme: deneme kimlik sağlayıcısı (ADR-034)
       SSO_DEV_DOMAINS: ${SSO_DEV_DOMAINS:-}              # yalnızca geliştirme: DNS kanıtı aranmayan deneme alanı
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
-      EVAL_WORKER_ENABLED: "true"                        # asistan değerlendirmesi işçisi bu süreçte (ADR-024)
+      EVAL_WORKER_ENABLED: "true"                        # DBOS işçisi bu süreçte: değerlendirme, bildirim (H17)
+      DBOS__VMID: portal-api-1                           # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
@@ -615,8 +616,8 @@ services:
       interval: 15s
       start_period: 20s
 
-  # /v1/runs arka plan çalıştırmaları (ADR-048): agent-service imajı, Arq işçisi; kopya sayısı ölçeklenebilir
-  # (iş atomik alınır). Ajanla aynı ağlar ve yapılandırma; dış istek almaz (edge yok)
+  # /v1/runs arka plan çalıştırmaları (ADR-048): agent-service imajı, Arq işçisi (H20'ye kadar, H17 K1); kopya
+  # sayısı ölçeklenebilir (iş atomik alınır). Aynı süreçte DBOS: harness kayıtlarının saklaması. Dış istek almaz
   runs-worker:
     <<: [*restart, *hardened]
     profiles: [app]
@@ -639,6 +640,8 @@ services:
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
+      ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
+      DBOS__VMID: runs-worker-1                          # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
@@ -654,22 +657,23 @@ services:
       interval: 30s
       start_period: 30s
 
-  # Webhook teslimi (ADR-048): yalnızca webhook-egress vekilinden dışarı; model / sandbox erişimi gerekmez
+  # Webhook teslimi (ADR-048): DBOS işçisi (H17); yalnızca webhook-egress vekilinden dışarı; model / sandbox ve
+  # Redis erişimi gerekmez
   webhook-worker:
     <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${WEBHOOK_WORKER_MEM_LIMIT:-512m}
     image: hisar-backend:local
-    command: ["arq", "agent_service.runs_worker.WebhookWorkerSettings"]
+    command: ["python", "-m", "agent_service.webhook_worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
       CATALOG_DIR: /etc/hisar/catalog
-      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
-      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
       WEBHOOK_PROXY: http://webhook-egress:3128
+      DBOS__VMID: webhook-worker-1                       # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
+      METRICS_PORT: "9464"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
@@ -679,10 +683,10 @@ services:
     depends_on:
       portal-api: {condition: service_started}
       postgres: {condition: service_healthy}
-      redis: {condition: service_healthy}
       webhook-egress: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "arq", "--check", "agent_service.runs_worker.WebhookWorkerSettings"]
+      # DBOS işçisi: iç metrik ucu yanıt veriyor mu (süreç ve olay döngüsü ayakta)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/metrics')"]
       interval: 30s
       start_period: 30s
 
@@ -848,10 +852,9 @@ services:
     profiles: [app]
     mem_limit: ${INGEST_WORKER_MEM_LIMIT:-2g}
     image: hisar-backend:local
-    command: ["arq", "ingest_worker.main.WorkerSettings"]
+    command: ["python", "-m", "ingest_worker.main"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      REDIS_URL: redis://ingest:${REDIS_INGEST_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
@@ -860,9 +863,10 @@ services:
       DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_INGEST_SECRET}
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       VLLM_METRICS_URL: ${VLLM_METRICS_URL:-}            # sunucuda vLLM /metrics (kuyruk eşiği); yerelde boş
-      ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
       QUESTION_TOPIC_MIN_PEOPLE: ${QUESTION_TOPIC_MIN_PEOPLE:-5}
+      DBOS__VMID: ingest-worker-1                        # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
+      METRICS_PORT: "9464"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
@@ -870,11 +874,10 @@ services:
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
-      redis: {condition: service_healthy}
       objectstore-init: {condition: service_completed_successfully}
     healthcheck:
-      # Arq'ın kendi denetimi: işçinin Redis'teki sağlık anahtarı taze mi
-      test: ["CMD", "arq", "--check", "ingest_worker.main.WorkerSettings"]
+      # DBOS işçisi: iç metrik ucu yanıt veriyor mu (süreç ve olay döngüsü ayakta)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/metrics')"]
       interval: 30s
       start_period: 30s
 

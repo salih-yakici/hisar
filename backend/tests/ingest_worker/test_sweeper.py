@@ -1,49 +1,20 @@
+"""ingest-worker'ın zamanlanmış işleri (H17): doküman nesnesi süpürmesi (knowledge), konuşma saklama
+(conversations), sandbox nesne süpürmesi (sandbox) — sahte port'larla. Takılı iş kurtarma DBOS'un; burada yok."""
 import uuid
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
-from ingest_worker.ports import SweepCandidate
-from ingest_worker.services.sweeper import Sweeper
+from hisar_core.limits import Limit
+from ingest_worker.services.object_sweep import DocumentObjectSweep
+from ingest_worker.workflows.conversations.retention import ConversationRetention
+from ingest_worker.workflows.sandbox.objects import SandboxObjectSweep
 
 T = uuid.uuid4()
 
 
 class Jobs:
-    def __init__(self, candidates, existing):
-        self.candidates, self._existing = candidates, existing
-        self.failed, self.pending = [], []
-
-    async def sweep_candidates(self, stuck_after, pending_after):
-        return self.candidates
-
-    async def purge_assistant_runs(self, older_than):
-        return 0
-
-    async def purge_conversations(self, older_than):
-        self.conversation_ttls = [*getattr(self, "conversation_ttls", []), older_than]
-        return 0
-
-    async def purge_idempotency(self, older_than):
-        return 4
-
-    async def purge_pending_attachments(self, older_than):
-        return 0
-
-    async def purge_agent_checkpoints(self, older_than):
-        return 0
-
-    async def purge_api_runs(self, older_than):
-        self.api_run_ttls = getattr(self, "api_run_ttls", []) + [older_than]
-        return 0
-
-    async def purge_sandbox_rows(self):
-        self.sandbox_rows = getattr(self, "sandbox_rows", 0) + 1
-        return 0
-
-    async def fail(self, doc, code):
-        self.failed.append((doc.id, code))
-
-    async def back_to_pending(self, doc):
-        self.pending.append(doc.id)
+    def __init__(self, existing):
+        self._existing = existing
 
     async def existing(self, ids):
         return {i: self._existing[i] for i in ids if i in self._existing}
@@ -51,7 +22,7 @@ class Jobs:
 
 class Store:
     def __init__(self, objects):
-        self.objects, self.deleted = objects, []
+        self.objects, self.deleted, self.sandbox_asked, self.sandbox_deleted = objects, [], [], []
 
     async def document_objects(self, tenant_id):
         return self.objects
@@ -60,19 +31,11 @@ class Store:
         self.deleted += keys
 
     async def sandbox_expired(self, prefix, older_than):
-        self.sandbox_asked = getattr(self, "sandbox_asked", []) + [(prefix.split("/")[0], older_than)]
+        self.sandbox_asked.append((prefix.split("/")[0], older_than))
         return [f"{prefix}eski"]
 
     async def delete_sandbox(self, keys):
-        self.sandbox_deleted = getattr(self, "sandbox_deleted", []) + keys
-
-
-class Queue:
-    def __init__(self):
-        self.jobs = []
-
-    async def enqueue(self, tenant_id, document_id, version):
-        self.jobs.append((tenant_id, document_id, version))
+        self.sandbox_deleted += keys
 
 
 class Directory:
@@ -80,23 +43,17 @@ class Directory:
         return [T]
 
 
-def _sweeper(jobs, store, queue):
+class Limits:
+    async def effective(self, tenant_id):
+        return {Limit.CONVERSATION_RETENTION_DAYS: 30, Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
+                Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7, Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
+
+
+def _scope(value):
     @asynccontextmanager
     async def scope(tenant_id):
-        yield jobs
-    return Sweeper(Directory(), scope, store, queue, max_attempts=3)
-
-
-async def test_requeues_stuck_and_pending_and_times_out_exhausted():
-    stuck, waiting, dead = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    c = uuid.uuid4()
-    jobs = Jobs([SweepCandidate(stuck, c, 2, "processing", 1), SweepCandidate(waiting, c, 1, "pending", 0),
-                 SweepCandidate(dead, c, 1, "processing", 3)], {})
-    queue = Queue()
-    report = await _sweeper(jobs, Store({}), queue).run()
-    assert queue.jobs == [(T, stuck, 2), (T, waiting, 1)] and jobs.pending == [stuck]
-    assert jobs.failed == [(dead, "processing_timeout")]
-    assert (report.requeued, report.timed_out, report.idempotency_purged) == (2, 1, 4)
+        yield value
+    return scope
 
 
 async def test_orphan_objects():
@@ -108,37 +65,56 @@ async def test_orphan_objects():
         ready: (c, [key(ready, 1), key(ready, 2), key(ready, 3)]),      # v3 yarım yükleme, v1 eski
         processing: (c, [key(processing, 1), key(processing, 2)]),      # v2 işleniyor: v1 aranır, kalır
     })
-    jobs = Jobs([], {ready: (2, "ready"), processing: (2, "processing")})
-    report = await _sweeper(jobs, store, Queue()).run()
+    jobs = Jobs({ready: (2, "ready"), processing: (2, "processing")})
+    assert await DocumentObjectSweep(Directory(), _scope(jobs), store).run() == 3
     assert sorted(store.deleted) == sorted([key(gone, 1), key(ready, 1), key(ready, 3)])
-    assert report.orphan_objects == 3
 
 
 async def test_conversations_are_purged_with_each_tenants_retention():
     """ADR-032: konuşma saklama süresi kurumun kısıtından (kurum bazında farklı olabilir)."""
-    from contextlib import asynccontextmanager
-    from datetime import timedelta
+    class Retention:
+        ttls, cleared = [], 0
 
-    from hisar_core.limits import Limit
+        async def purge_conversations(self, older_than):
+            self.ttls.append(older_than)
+            return 2
 
-    class Limits:
-        async def effective(self, tenant_id):
-            return {Limit.CONVERSATION_RETENTION_DAYS: 30, Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
-                    Limit.SANDBOX_OUTPUT_RETENTION_DAYS: 7, Limit.API_RUN_RETENTION_DAYS: 30,
-                    Limit.SANDBOX_WORKSPACE_TTL_MIN: 1440}
+        async def purge_pending_attachments(self, older_than):
+            assert older_than == timedelta(hours=24)
+            return 1
 
-    jobs = Jobs([], {})
+        async def clear_expired_raw(self):
+            self.cleared += 1
+            return 0
 
-    @asynccontextmanager
-    async def scope(tenant_id):
-        yield jobs
+    store = Retention()
+    assert await ConversationRetention(Directory(), _scope(store), Limits()).run() == 3
+    assert store.ttls == [timedelta(days=30)] and store.cleared == 1
 
+
+async def test_sandbox_objects_expire_by_tenant_limits():
+    """ADR-042 / ADR-053: ham ek 24 sa, üretilen dosya 7 gün, çalışma alanı son kullanımdan sonra."""
     store = Store({})
-    report = await Sweeper(Directory(), scope, store, Queue(), max_attempts=3, limits=Limits()).run()
-    assert jobs.conversation_ttls and set(jobs.conversation_ttls) == {timedelta(days=30)}
-    # Sandbox dosyaları (ADR-042): ham ek 24 sa, üretilen dosya 7 gün; kayıtlar da temizlenir
+    assert await SandboxObjectSweep(Directory(), store, Limits()).run() == 3
     assert ("attachments", timedelta(hours=24)) in store.sandbox_asked
     assert ("generated", timedelta(days=7)) in store.sandbox_asked
-    assert ("workspaces", timedelta(minutes=1440)) in store.sandbox_asked      # ADR-053
-    assert report.sandbox_purged == len(store.sandbox_deleted) > 0 and jobs.sandbox_rows >= 1
-    assert jobs.api_run_ttls == [timedelta(days=30)]
+    assert ("workspaces", timedelta(minutes=1440)) in store.sandbox_asked
+    assert len(store.sandbox_deleted) == 3
+
+
+async def test_one_tenants_failure_does_not_stop_the_others():
+    class Broken:
+        async def tenant_ids(self):
+            return [T, uuid.uuid4()]
+
+    class FailingFirst(Limits):
+        calls = 0
+
+        async def effective(self, tenant_id):
+            self.calls += 1
+            if tenant_id == T:
+                raise RuntimeError("kısıt okunamadı")
+            return await super().effective(tenant_id)
+
+    limits = FailingFirst()
+    assert await SandboxObjectSweep(Broken(), Store({}), limits).run() == 3 and limits.calls == 2

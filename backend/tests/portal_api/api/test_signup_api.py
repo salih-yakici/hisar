@@ -1,7 +1,7 @@
 """POST/GET /signup HTTP sözleşmesi (docs/03 › Kayıt, ADR-014)."""
 import pytest
 
-from ..fakes import claims
+from ..fakes import claims, deliver_notices
 from .conftest import CSRF, sign_in
 
 BODY = {"company_name": "Kurum AŞ", "slug": "kurum"}
@@ -17,11 +17,12 @@ async def test_signup_flow(client, idp):
     assert me["tenant"] is None and me["signup"]["status"] == "pending_approval"
 
 
-async def test_signup_notifies_operator(client, idp, notifier, monkeypatch):
+async def test_signup_notifies_operator(client, idp, world, notifier, monkeypatch):
     from portal_api.config import get_portal_settings
     monkeypatch.setattr(get_portal_settings(), "ops_notify_email", "ops@hisar.test")
     await sign_in(client, idp, claims("kc-bildirim"))
     assert (await client.post("/signup", json=BODY, headers=CSRF)).status_code == 201
+    await deliver_notices(world, notifier, "ops@hisar.test")          # bildirim işçisi (H17)
     assert [(to, slug) for to, _, slug, _ in notifier.signups] == [("ops@hisar.test", "kurum")]
 
 

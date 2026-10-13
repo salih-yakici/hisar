@@ -14,7 +14,7 @@ import sys
 from dbos import DBOS, AsyncSQLAlchemyDatasource
 
 from hisar_core.config import get_settings
-from hisar_core.jobs import APP_ROLE, SCHEMA
+from hisar_core.durable import APP_ROLE, SCHEMA
 
 
 def migrate(url: str) -> None:

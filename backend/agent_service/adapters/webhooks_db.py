@@ -4,15 +4,18 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
+from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from agent_service.ports import webhook_job
 from hisar_core.db import tenant_session
+from hisar_core.durable import DbosJobs
 
 
 class DbWebhooks:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: DBOSClient | None = None) -> None:
+        self._sessions, self._jobs = sessions, jobs           # jobs: teslim işini kuyruğa koyan istemci (H17)
 
     async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]:
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -23,12 +26,16 @@ class DbWebhooks:
         return [r.id for r in rows]
 
     async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
+        if self._jobs is None:
+            raise RuntimeError("webhook teslim kuyruğu bağlanmadı (DbWebhooks jobs)")
         async with tenant_session(self._sessions, tenant_id) as s:
-            return (await s.execute(text("""
+            delivery_id = (await s.execute(text("""
                 INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload)
                 VALUES (:t, :w, :e, CAST(:p AS jsonb)) RETURNING id"""),
                 {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False)})
             ).scalar_one()
+            await DbosJobs(s, self._jobs).enqueue(webhook_job(tenant_id, delivery_id))
+            return delivery_id
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
         async with tenant_session(self._sessions, tenant_id) as s:
