@@ -82,13 +82,17 @@ async def save_agent_settings(body: AgentSettingsIn, principal: Principal = Depe
 async def publish_rules(principal: Principal = Depends(current_principal),
                         svc: AssistantsService = Depends(get_assistants_service)):
     """Kurumun yayın kuralları (ADR-043): isteğe bağlı; varsayılan kural yok."""
-    return PublishRulesOut(**(await svc.publish_rules(principal)).__dict__)
+    return _rules_out(*await svc.publish_rules(principal))
 
 
 @router.put("/me/publish-rules", response_model=PublishRulesOut)
 async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depends(current_principal),
                              svc: AssistantsService = Depends(get_assistants_service)):
     """owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu."""
-    flags = {k: v for k, v in body.model_dump().items() if k.startswith("four_eyes_")}
-    return PublishRulesOut(**(await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval,
-                                                           flags)).__dict__)
+    flags = {k.removeprefix("four_eyes_"): v for k, v in body.model_dump().items() if k.startswith("four_eyes_")}
+    return _rules_out(*await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval, flags))
+
+
+def _rules_out(rules, four_eyes) -> PublishRulesOut:
+    """Yayın kuralları (studio) + dört göz bayrakları (platform onay sözleşmesi); API biçimi değişmedi."""
+    return PublishRulesOut(**rules.__dict__, **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()})

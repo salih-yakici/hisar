@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.skills import NAME_PATTERN, Skill
-from portal_api.domain.change_requests import ChangeRequest, Proposal, change
+from modules.platform.contract import ChangeRequest, Proposal, change
 from portal_api.domain.publish import clean_note
 from portal_api.domain.skill import (
     ScanWarning,
@@ -26,7 +26,7 @@ from portal_api.domain.skill import (
     scan,
 )
 from portal_api.ports import TenantScope
-from portal_api.services.four_eyes import decided_audit, propose
+from portal_api.services.four_eyes import decided_audit
 
 
 async def available_skills(uow: Any, platform: dict[str, Skill]) -> dict[str, Skill]:
@@ -127,9 +127,9 @@ class SkillsService:
             if approved is not None:
                 if approved.fingerprint != draft_hash:
                     raise AppError("change_request_stale", 409, "Skill istekten sonra değişti; isteği yeniden gönder")
-            elif (await uow.publish_rules.get()).four_eyes_skills:
+            elif (await uow.approvals.rules()).skills:
                 before = await uow.skills.version(slug, skill.published_version) if skill.published_version else None
-                pending = await propose(uow, actor, Proposal(
+                pending = await uow.approvals.propose(actor.subject, Proposal(
                     "skill_publish", slug, skill.content.title, {"slug": slug, "note": note}, draft_hash,
                     _skill_changes(before.content if before else None, skill.content, warnings), note))
             if pending is None:

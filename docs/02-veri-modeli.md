@@ -779,6 +779,18 @@ CREATE TABLE change_requests (                        -- RLS + FORCE, hisar_ro k
 CREATE UNIQUE INDEX … ON change_requests (tenant_id, kind, target) WHERE status = 'pending';
 ```
 
+## Genel onay sözleşmesi (göç 0047, HS, ADR-060)
+
+```sql
+CREATE TABLE tenant_approval_rules (                  -- platform; RLS + FORCE, hisar_ro kapalı
+  tenant_id PRIMARY KEY, publish, write, skills, rules boolean, changed_by, changed_at
+);
+```
+
+Dört göz bayrakları ve `change_requests` platform modülünün (onay sözleşmesi, `modules/platform/contract.py`).
+`tenant_publish_rules.four_eyes_*` sütunlarından kopyalandı; eski sütunlar okunmaz ve yazılmaz, sonraki aşamanın
+göçünde silinir (ANAYASA §15.21).
+
 ## REST API bağlantısı (göç 0044, ADR-051)
 
 ```sql

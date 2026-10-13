@@ -1,28 +1,35 @@
-"""Dört göz (ADR-052) ortak adımı: istek kaydı ve diğer yöneticilere bildirim işi (istekle aynı transaction'da, H17).
-Servisler bayrak açıksa işlemi uygulamak yerine bunu çağırır, birimden (uow) çıktıktan sonra dönen
-`PendingApproval`'ı fırlatır (kayıt önce işlenir)."""
+"""Dört göz (ADR-052) için studio'ya özgü yardımcılar. Onayın kendisi platform sözleşmesinde (`uow.approvals`, HS):
+servisler bayrak açıksa işlemi uygulamak yerine `uow.approvals.propose(...)` çağırır, birimden (uow) çıktıktan sonra
+dönen `PendingApproval`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-
-from hisar_core.identity import Principal, Role
-from portal_api.domain.change_requests import TTL_DAYS, PendingApproval, Proposal
-from portal_api.ports import Notice, notify_job
-
-
-async def propose(uow, actor: Principal, proposal: Proposal) -> PendingApproval:
-    users = await uow.users.list()
-    email = next((u.email for u in users if u.subject == actor.subject), None)
-    request = await uow.change_requests.create(proposal, actor.subject, email,
-                                               datetime.now(UTC) + timedelta(days=TTL_DAYS))
-    await uow.audit.append("change.requested", resource=str(request.id), actor_type="user",
-                           detail={"by": actor.subject, "kind": proposal.kind, "target": proposal.target})
-    for u in users:                                  # diğer yöneticilere içeriksiz e-posta
-        if u.role in (Role.OWNER, Role.ADMIN) and u.subject != actor.subject:
-            await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.CHANGE_REQUESTED, str(request.id), u.id))
-    return PendingApproval(request)
+from hisar_core.assistants import Definition
+from hisar_core.identity import Principal
+from modules.platform.contract import SUMMARY_MAX, change
 
 
 def decided_audit(actor: Principal, request) -> dict:
     """Uygulanan işlemin denetim kaydında isteyen ve onaylayan birlikte."""
     return {"by": actor.subject, "requested_by": request.requested_by, "change_request": str(request.id)}
+
+
+def definition_changes(before: Definition | None, after: Definition, before_collections: tuple = (),
+                       after_collections: tuple = ()) -> list[dict]:
+    """Asistan tanımı farkı (alan: önce → sonra), içerik kısaltılmış. Önceki yoksa ilk yayın."""
+    old = before.to_dict() if before is not None else {}
+    new = after.to_dict()
+    out = [change(k, old.get(k, "—"), new.get(k)) for k in sorted(new) if old.get(k) != new.get(k)]
+    if before_collections != after_collections:
+        out.append(change("collections", len(before_collections), len(after_collections)))
+    return out[:SUMMARY_MAX]
+
+
+def widens_write(before: Definition | None, after: Definition) -> bool:
+    """Yayın, yazma iznini genişletiyor mu (dört göz `write`): onaylı yazma açılıyor, API yazma kipi büyüyor ya da
+    otomatik yazma listesine araç ekleniyor."""
+    order = {"off": 0, "approve": 1, "auto": 2}
+    if after.mcp_write and not (before and before.mcp_write):
+        return True
+    if order.get(after.api_write, 0) > order.get(before.api_write if before else "off", 0):
+        return True
+    return bool(set(after.api_auto_tools) - set(before.api_auto_tools if before else ()))

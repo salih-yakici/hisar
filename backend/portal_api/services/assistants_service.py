@@ -10,17 +10,9 @@ from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.platform.contract import ApprovalRules, ChangeRequest, Proposal, change, digest
 from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
 from portal_api.domain.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
-from portal_api.domain.change_requests import (
-    FLAGS,
-    ChangeRequest,
-    Proposal,
-    change,
-    definition_changes,
-    digest,
-    widens_write,
-)
 from portal_api.domain.publish import (
     AssistantVersion,
     LastEval,
@@ -33,7 +25,7 @@ from portal_api.domain.publish import (
 )
 from portal_api.domain.publish import check as check_rules
 from portal_api.ports import Notice, TenantScope, notify_job
-from portal_api.services.four_eyes import decided_audit, propose
+from portal_api.services.four_eyes import decided_audit, definition_changes, widens_write
 from portal_api.services.skills_service import available_skills
 
 log = logging.getLogger("hisar.assistants")
@@ -151,12 +143,13 @@ class AssistantsService:
             assistant = _found(await uow.assistants.get(assistant_id))
             last = await uow.evals.latest_done(assistant_id)
             rules = await uow.publish_rules.get()
+            four_eyes = await uow.approvals.rules()
             updates = await self._skill_updates(uow, assistant)
             current = await uow.assistants.version(assistant_id, assistant.published_version) \
                 if assistant.published_version else None
         results = check_rules(rules, assistant.draft_fingerprint, last)
-        approval = rules.four_eyes_publish or (
-            rules.four_eyes_write and widens_write(current.definition if current else None, assistant.definition))
+        approval = four_eyes.publish or (
+            four_eyes.write and widens_write(current.definition if current else None, assistant.definition))
         return PublishCheck(assistant.has_unpublished_changes or bool(updates), last,
                             last is not None and last.fingerprint == assistant.draft_fingerprint, results, updates,
                             approval)
@@ -186,12 +179,12 @@ class AssistantsService:
                                    "Taslak yayındaki sürümle aynı; yayınlanacak değişiklik yok")
                 _require_rules(check_rules(await uow.publish_rules.get(), assistant.draft_fingerprint,
                                            await uow.evals.latest_done(assistant_id)))
-            rules = await uow.publish_rules.get()
+            four_eyes = await uow.approvals.rules()
             before = current.definition if current else None
             if approved is not None:
                 _require_fresh(approved, assistant.draft_fingerprint)
-            elif rules.four_eyes_publish or (rules.four_eyes_write and widens_write(before, assistant.definition)):
-                pending = await propose(uow, actor, Proposal(
+            elif four_eyes.publish or (four_eyes.write and widens_write(before, assistant.definition)):
+                pending = await uow.approvals.propose(actor.subject, Proposal(
                     "assistant_publish", str(assistant_id), assistant.name,
                     {"assistant_id": str(assistant_id), "note": note, "target": target}, assistant.draft_fingerprint,
                     definition_changes(before, assistant.definition, current.collection_ids if current else (),
@@ -219,10 +212,11 @@ class AssistantsService:
                 if assistant.test_version else None
             last = await uow.evals.latest_done(assistant_id)
             rules = await uow.publish_rules.get()
+            four_eyes = await uow.approvals.rules()
             production = await uow.assistants.version(assistant_id, assistant.published_version) \
                 if assistant.published_version else None
         print_ = tested.fingerprint if tested else ""
-        approval = rules.four_eyes_publish or bool(tested and rules.four_eyes_write and widens_write(
+        approval = four_eyes.publish or bool(tested and four_eyes.write and widens_write(
             production.definition if production else None, tested.definition))
         return PublishCheck(tested is not None and assistant.test_version != assistant.published_version, last,
                             last is not None and last.fingerprint == print_, check_rules(rules, print_, last),
@@ -243,15 +237,15 @@ class AssistantsService:
             assert tested is not None
             _require_rules(check_rules(await uow.publish_rules.get(), tested.fingerprint,
                                        await uow.evals.latest_done(assistant_id)))
-            rules = await uow.publish_rules.get()
+            four_eyes = await uow.approvals.rules()
             production = await uow.assistants.version(assistant_id, assistant.published_version) \
                 if assistant.published_version else None
             before = production.definition if production else None
             pointer = f"{assistant.test_version}:{assistant.published_version}"
             if approved is not None:
                 _require_fresh(approved, pointer)
-            elif rules.four_eyes_publish or (rules.four_eyes_write and widens_write(before, tested.definition)):
-                pending = await propose(uow, actor, Proposal(
+            elif four_eyes.publish or (four_eyes.write and widens_write(before, tested.definition)):
+                pending = await uow.approvals.propose(actor.subject, Proposal(
                     "assistant_promote", str(assistant_id), assistant.name,
                     {"assistant_id": str(assistant_id), "version": assistant.test_version}, pointer,
                     [change("version", assistant.published_version, assistant.test_version),
@@ -302,12 +296,12 @@ class AssistantsService:
             new = await uow.assistants.add_version(
                 assistant_id, old.definition, old.collection_ids, snapshot, old.fingerprint,
                 clean_note(note or f"v{version} sürümüne geri dönüldü"), actor.subject)
-            rules = await uow.publish_rules.get()
+            four_eyes = await uow.approvals.rules()
             # Acil geri dönüş dört gözden muaf (ADR-043/052): denetimde işaretli, diğer yöneticilere e-posta
             await uow.audit.append("assistant.restored", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "from": version, "version": new,
-                                           **({"four_eyes_bypass": True} if rules.four_eyes_any else {})})
-            if rules.four_eyes_any:                # diğer yöneticilere e-posta, geri dönüşle aynı transaction'da
+                                           **({"four_eyes_bypass": True} if four_eyes.any else {})})
+            if four_eyes.any:                # diğer yöneticilere e-posta, geri dönüşle aynı transaction'da
                 for u in await uow.users.list():
                     if u.role in (Role.OWNER, Role.ADMIN) and u.subject != actor.subject:
                         await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.RESTORE_NOTICE,
@@ -315,44 +309,42 @@ class AssistantsService:
             restored = _found(await uow.assistants.get(assistant_id))
         return restored
 
-    async def publish_rules(self, actor: Principal) -> PublishRules:
+    async def publish_rules(self, actor: Principal) -> tuple[PublishRules, ApprovalRules]:
+        """Yayın kuralları (studio) ve dört göz bayrakları (platform onay sözleşmesi) birlikte."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.publish_rules.get()
+            return await uow.publish_rules.get(), await uow.approvals.rules()
 
     async def save_publish_rules(self, actor: Principal, min_eval_score: int | None,
                                  require_eval: bool, flags: dict[str, bool] | None = None,
-                                 approved: ChangeRequest | None = None) -> PublishRules:
-        """Dört göz bayrakları (ADR-052): açmak için kurumda en az iki owner/admin olmalı. Herhangi bir bayrak açıkken
-        kuralların kendisini değiştirmek de onaya gider (tek yönetici bayrağı kapatıp atlayamasın)."""
+                                 approved: ChangeRequest | None = None) -> tuple[PublishRules, ApprovalRules]:
+        """Dört göz bayrakları (ADR-052) platformun onay sözleşmesinde; açmak için kurumda en az iki owner/admin olmalı
+        (sözleşme denetler). Herhangi bir bayrak açıkken kuralların kendisini değiştirmek de onaya gider (tek yönetici
+        bayrağı kapatıp atlayamasın)."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         score, required = clean_rules(min_eval_score, require_eval)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
-            current = await uow.publish_rules.get()
-            new_flags = {f: bool(getattr(current, f)) for f in FLAGS} | {
-                f: bool(v) for f, v in (flags or {}).items() if f in FLAGS}
-            if any(new_flags.values()) and not current.four_eyes_any:
-                admins = [u for u in await uow.users.list() if u.role in (Role.OWNER, Role.ADMIN)]
-                if len(admins) < 2:
-                    raise AppError("four_eyes_needs_two_admins", 409,
-                                   "Dört göz için kurumda en az iki yönetici (owner/admin) olmalı")
-            state = {"min_eval_score": current.min_eval_score, "require_eval": current.require_eval,
-                     **{f: bool(getattr(current, f)) for f in FLAGS}}
+            current, four_eyes = await uow.publish_rules.get(), await uow.approvals.rules()
+            old_flags = four_eyes.flags()
+            new_flags = old_flags | {k: bool(v) for k, v in (flags or {}).items() if k in old_flags}
+            state = {"min_eval_score": current.min_eval_score, "require_eval": current.require_eval, **old_flags}
             wanted = {"min_eval_score": score, "require_eval": required, **new_flags}
             if approved is not None:
                 _require_fresh(approved, digest(state))
-            elif current.four_eyes_any and wanted != state:
-                pending = await propose(uow, actor, Proposal(
+            elif four_eyes.any and wanted != state:
+                pending = await uow.approvals.propose(actor.subject, Proposal(
                     "publish_rules", "publish_rules", "Yayın kuralları", wanted, digest(state),
                     [change(k, state[k], wanted[k]) for k in wanted if state[k] != wanted[k]]))
             if pending is None:
-                await uow.publish_rules.save(score, required, actor.subject, new_flags)
+                await uow.publish_rules.save(score, required, actor.subject)
+                saved = await uow.approvals.save_rules(new_flags, actor.subject)
                 await uow.audit.append("tenant.publish_rules_changed", actor_type="user",
-                                       detail={"min_eval_score": score, "require_eval": required, **new_flags,
+                                       detail={"min_eval_score": score, "require_eval": required,
+                                               **{f"four_eyes_{k}": v for k, v in new_flags.items()},
                                                **(decided_audit(actor, approved) if approved
                                                   else {"by": actor.subject})})
-                result = await uow.publish_rules.get()
+                result = (await uow.publish_rules.get(), saved)
         if pending is not None:
             raise pending
         return result

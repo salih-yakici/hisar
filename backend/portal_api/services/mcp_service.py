@@ -8,8 +8,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.platform.contract import ChangeRequest, Proposal, change, digest
 from portal_api.domain.assistant import slug_base
-from portal_api.domain.change_requests import ChangeRequest, Proposal, change, digest
 from portal_api.domain.mcp import (
     CatalogServer,
     McpConnection,
@@ -23,7 +23,7 @@ from portal_api.domain.mcp import (
     team_permissions,
 )
 from portal_api.ports import HostResolver, McpGateway, TenantScope
-from portal_api.services.four_eyes import decided_audit, propose
+from portal_api.services.four_eyes import decided_audit
 
 log = logging.getLogger("hisar.mcp")
 
@@ -168,8 +168,8 @@ class McpService:
             if approved is not None:
                 if approved.fingerprint != state:
                     raise AppError("change_request_stale", 409, "Araçlar istekten sonra değişti; yeniden iste")
-            elif set(writes) - set(connection.write_tools) and (await uow.publish_rules.get()).four_eyes_write:
-                pending = await propose(uow, actor, Proposal(
+            elif set(writes) - set(connection.write_tools) and (await uow.approvals.rules()).write:
+                pending = await uow.approvals.propose(actor.subject, Proposal(
                     "mcp_write_tools", str(connection_id), connection.name,
                     {"connection_id": str(connection_id), "tools": list(chosen), "write_tools": list(writes)}, state,
                     [change("write_tools", list(connection.write_tools), list(writes)),

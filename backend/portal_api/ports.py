@@ -11,6 +11,13 @@ from hisar_core.assistants import Definition
 from hisar_core.identity import Role
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit, LimitsService
+from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
+    NOTIFY_QUEUE,
+    NOTIFY_WORKFLOW,
+    Approvals,
+    Notice,
+    notify_job,
+)
 from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
@@ -402,24 +409,6 @@ def eval_job(tenant_id: UUID, run_id: UUID) -> Job:
     return Job(PORTAL_APP, EVAL_QUEUE, EVAL_WORKFLOW, f"eval:{run_id}", (tenant_id, run_id), partition=str(tenant_id))
 
 
-NOTIFY_QUEUE, NOTIFY_WORKFLOW = "notify", "platform.notify"
-
-
-class Notice:
-    """Bildirim türleri (e-posta). İş yalnızca kimlik taşır; alıcı ve metin gönderimde çözülür (§2)."""
-    TENANT_APPROVED = "tenant_approved"        # ref: kiracı, user: sahip
-    SIGNUP_RECEIVED = "signup_received"        # ref: kiracı (başvuru), alıcı: operatör adresi
-    CHANGE_REQUESTED = "change_requested"      # ref: değişiklik isteği, user: diğer yönetici
-    CHANGE_DECIDED = "change_decided"          # ref: değişiklik isteği, alıcı: isteyen
-    RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
-
-
-def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None) -> Job:
-    """Alıcı başına bir iş: aynı bildirim aynı kişiye iki kez gitmez (deterministik kimlik)."""
-    user = str(user_id) if user_id else ""
-    return Job(PORTAL_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW, f"notify:{kind}:{ref}:{user}", (tenant_id, kind, ref, user))
-
-
 def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
     return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
 
@@ -747,18 +736,6 @@ class ApiConnectionRepository(Protocol):
                          secret_enc: str | None) -> None: ...
 
 
-class ChangeRequestRepository(Protocol):
-    """Dört göz değişiklik istekleri (göç 0045, ADR-052)."""
-
-    async def create(self, proposal, requested_by: str, requester_email: str | None, expires_at): ...
-
-    async def get(self, request_id: UUID): ...
-
-    async def list(self, pending: bool, limit: int = 100) -> list: ...
-
-    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> None: ...
-
-
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -791,7 +768,7 @@ class TenantUnitOfWork(Protocol):
     sandbox_domains: SandboxDomainRepository
     tool_rules: ToolRuleRepository
     api_connections: ApiConnectionRepository
-    change_requests: ChangeRequestRepository
+    approvals: Approvals         # onay (dört göz): platform sözleşmesi (HS)
     limit_history: LimitHistory
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

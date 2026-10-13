@@ -16,6 +16,7 @@ from portal_api.domain.collection import Collection, Document, DocumentStatus
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
+from tests.contracts.platform.fakes import FakeApprovals
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
                    Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20, Limit.ARCHIVE_MAX_MEMBERS: 100,
@@ -239,7 +240,10 @@ class _FakeUoW:
         self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
         self.api_connections = _FakeApiConnections(world, tenant_id)
-        self.change_requests = _FakeChangeRequests(world, tenant_id)
+        # Onay (dört göz): platform sözleşmesinin sahtesi (tests/contracts/platform/fakes.py)
+        self.approvals = FakeApprovals(world.__dict__.setdefault("approvals", {}), tenant_id, self.jobs, self.audit,
+                                       lambda: [(u.id, u.subject, u.email) for u in world.users.get(tenant_id, {}).values()
+                                                if u.role in (Role.OWNER, Role.ADMIN)])
 
     async def effective_limits(self):
         return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
@@ -1833,43 +1837,10 @@ class _FakePublishRules:
         from portal_api.domain.publish import PublishRules
         return self._w.__dict__.setdefault("publish_rules", {}).get(self._t, PublishRules())
 
-    async def save(self, min_eval_score, require_eval, actor, flags=None):
+    async def save(self, min_eval_score, require_eval, actor):
         from portal_api.domain.publish import PublishRules
         self._w.__dict__.setdefault("publish_rules", {})[self._t] = PublishRules(min_eval_score, require_eval, actor,
-                                                                                _now(), **(flags or {}))
-
-
-class _FakeChangeRequests:
-    """ChangeRequestRepository: kiracıya süzülü; hedef başına tek bekleyen (benzersiz dizin gibi)."""
-
-    def __init__(self, world, tenant_id):
-        self._w, self._t = world, tenant_id
-        self._w.__dict__.setdefault("change_requests", {})
-
-    def _mine(self):
-        return {i: r for i, (t, r) in self._w.change_requests.items() if t == self._t}
-
-    async def create(self, p, requested_by, requester_email, expires_at):
-        from portal_api.domain.change_requests import ChangeRequest
-        if any(r.status == "pending" and (r.kind, r.target) == (p.kind, p.target) for r in self._mine().values()):
-            raise AppError("change_request_exists", 409, "x")
-        r = ChangeRequest(uuid4(), p.kind, p.target, p.target_label, p.payload, p.fingerprint, p.summary, p.note,
-                          requested_by, requester_email, "pending", None, None, _now(), None, expires_at)
-        self._w.change_requests[r.id] = (self._t, r)
-        return r
-
-    async def get(self, request_id):
-        return self._mine().get(request_id)
-
-    async def list(self, pending, limit=100):
-        rows = [r for r in self._mine().values() if (r.status == "pending") == pending]
-        return sorted(rows, key=lambda r: r.created_at, reverse=True)[:limit]
-
-    async def decide(self, request_id, status, decided_by, note):
-        t, r = self._w.change_requests[request_id]
-        if r.status == "pending":
-            self._w.change_requests[request_id] = (t, replace(r, status=status, decided_by=decided_by,
-                                                              decision_note=note, decided_at=_now()))
+                                                                                _now())
 
 
 class _FakeSkills:

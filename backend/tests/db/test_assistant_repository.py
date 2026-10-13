@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.assistants import Definition
 from hisar_core.config import get_settings
 from hisar_core.limits import load_defaults
+from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.repositories.uow import PgTenantScope
 
@@ -15,7 +16,7 @@ DEF = Definition("strong", "Talimat — Türkçe", ("search_documents", "calcula
 
 async def test_create_rebind_update_delete(app_engine, tenants):
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
     async with scope(acme) as uow:
         c1 = await uow.collections.create(f"a-{uuid.uuid4().hex[:6]}", None, ())
         c2 = await uow.collections.create(f"b-{uuid.uuid4().hex[:6]}", None, ("ik",))
@@ -41,7 +42,7 @@ async def test_create_rebind_update_delete(app_engine, tenants):
 
 async def test_audit_recent_hides_detail_and_filters(app_engine, tenants):
     acme = tenants["acme"]["tenant"]
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
     async with scope(acme) as uow:
         await uow.audit.append("auth.login", actor_type="user", detail={"email": "x@y"})
         await uow.audit.append("collection.created", actor_type="user", detail={"by": "kc-1"})

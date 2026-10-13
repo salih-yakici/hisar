@@ -12,6 +12,7 @@ from hisar_core.limits import Limit
 from hisar_core.models import ModelCatalog, catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.agent_client import AgentServiceClient
 from portal_api.adapters.api_bridge import HttpApiBridge
@@ -153,9 +154,14 @@ def get_model_catalog() -> ModelCatalog:
     return catalog(s.models_file, s.model_backend)
 
 
+def tenant_scope(state) -> PgTenantScope:
+    """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
+    return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
+                         approvals=PgApprovals)
+
+
 def get_scope(request: Request) -> TenantScope:
-    return PgTenantScope(request.app.state.sessions, request.app.state.limit_defaults, request.app.state.jobs_client,
-                         audit=PgAuditLog)
+    return tenant_scope(request.app.state)
 
 
 def get_auth_service(
@@ -195,8 +201,7 @@ def get_notifier() -> Notifier:
 
 
 def build_notifications(state) -> NotificationService:
-    return NotificationService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client,
-                                             audit=PgAuditLog), get_notifier(),
+    return NotificationService(tenant_scope(state), get_notifier(),
                                get_portal_settings().ops_notify_email)
 
 
@@ -328,19 +333,19 @@ def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_sc
 def build_eval_runner(state) -> EvalRunner:
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
-    chat = ChatService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog),
+    chat = ChatService(tenant_scope(state),
                        LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                                     models=get_model_catalog()),
                        AgentServiceClient(state.http, s.agent_service_url, s.agent_timeout_s),
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
                        streaming=False, model_name=get_model_catalog().name)
-    return EvalRunner(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog), chat)
+    return EvalRunner(tenant_scope(state), chat)
 
 
 def build_schedules(state) -> list[Schedule]:
     """portal-api'nin zamanlanmış işleri (DBOS, H17): idempotency saklama, araç kataloğu yenileme."""
     directory = PgTenantDirectory(state.sessions)
-    scope = PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog)
+    scope = tenant_scope(state)
     retention = DbosRetention(state.jobs_client, state.limit_defaults[Limit.DBOS_RETENTION_DAYS])
     return [Schedule("platform.idempotency_retention", "*/5 * * * *", IdempotencyRetention(directory, scope).run),
             Schedule("platform.dbos_retention", "17 3 * * *", retention.run),
@@ -351,7 +356,7 @@ def _catalog_refresher(state):
     """Araç kataloğu yenileyici (ADR-048): saatte bir, bütün kiracılarda süresi dolan bağlantılar bağlı sistemden
     yeniden listelenir; master key yalnızca burada."""
     s = get_portal_settings()
-    service = McpService(PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog),
+    service = McpService(tenant_scope(state),
                          LiteLLMMcp(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
                          SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
     directory = PgTenantDirectory(state.sessions)
@@ -567,7 +572,7 @@ def get_change_requests_service(scope: TenantScope = Depends(get_scope),
         "tool_rules": rules.apply_change,
         "publish_rules": lambda a, cr: assistants.save_publish_rules(
             a, cr.payload["min_eval_score"], cr.payload["require_eval"],
-            {k: v for k, v in cr.payload.items() if k.startswith("four_eyes_")}, approved=cr),
+            {k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),
     }
     return ChangeRequestsService(scope, appliers)
 

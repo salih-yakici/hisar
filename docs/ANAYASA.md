@@ -79,10 +79,10 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 
 | Modül | Sorumluluk | Sahip olduğu tablolar | Bağımsız çalışır |
 |---|---|---|---|
-| **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, koruma kuralları (guardrails), denetim kaydı, idempotency | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` `audit_log` `idempotency_keys` | çekirdek; diğerleri buna bağlı |
+| **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, koruma kuralları (guardrails), denetim kaydı, idempotency, onay (dört göz, genel onay sözleşmesi; HS) | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` `audit_log` `idempotency_keys` `change_requests` `tenant_approval_rules` | çekirdek; diğerleri buna bağlı |
 | **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` | evet — OpenAI uyumlu API (LiteLLM) |
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
-| **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı, dört göz, kurum skill'i, değerlendirme, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `assistant_mock_tools` `tenant_publish_rules` `change_requests` `tenant_skills` `tenant_skill_versions` `eval_cases` `eval_runs` `eval_results` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
+| **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, değerlendirme, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `assistant_mock_tools` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `eval_cases` `eval_runs` `eval_results` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
 | **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` | evet |
@@ -731,6 +731,9 @@ yine kırılır.
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
     takım koşar.
+21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `tenant_publish_rules.four_eyes_*` sütunları (okunmaz, yazılmaz) →
+    sonraki aşamanın göçünde silinir (§7.9: ekle → dağıt → kaldır). Onay iş akışı servisi (`ChangeRequestsService`)
+    ve router'ı platformun kodu olarak portal-api'de → platform modülü taşınırken (M aşaması) `modules/platform/`'a.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

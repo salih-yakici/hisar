@@ -1,14 +1,20 @@
 """platform sözleşmesi (ANAYASA §2, B2; HS): diğer modüllerin platforma dayandığı TEK yüzey.
 
-Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi ve denetim kaydı. Denetim kaydı
+Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi, denetim kaydı, genel onay (dört göz) ve
+bildirim işi. Denetim kaydı
 çağıranın açık transaction'ında yazılır (işlem geri alınırsa kayıt da yoktur); modüller `audit_log`'a doğrudan yazmaz.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 
 
@@ -42,3 +48,138 @@ class AuditLog(Protocol):
 # (açık transaction, kiracı) → AuditLog. Transaction çağıranın veritabanı oturumudur (tür sözleşmede açık değil:
 # sözleşme çerçeve bilmez); kayıt işlemle birlikte yazılır ya da geri alınır.
 AuditLogFor = Callable[[Any, UUID], AuditLog]
+
+
+# --- Genel onay sözleşmesi (dört göz, ADR-052; HS adım 2) --------------------------------------------------------
+# Kurum bir bayrağı açtığında işlem uygulanmaz, istek olur; başka bir owner/admin onaylayınca istekteki dondurulmuş
+# hâlle uygulanır (uygulayıcı işlemin sahibi modüldedir, bağlamada türüne göre kaydedilir). Onayda hedef değiştiyse
+# (parmak izi) istek geçersiz olur. Onaylayan isteyenden farklı olmalı.
+
+KINDS = ("assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules", "publish_rules")
+STATUSES = ("pending", "approved", "rejected", "stale", "withdrawn", "expired")
+TTL_DAYS = 7
+SUMMARY_MAX = 40
+VALUE_MAX = 300
+
+
+@dataclass(frozen=True)
+class ApprovalRules:
+    """Kurumun dört göz bayrakları: açıksa ilgili işlem istek olur."""
+    publish: bool = False            # asistan yayını / üretime alma
+    write: bool = False              # onaylı yazmayı açma / genişletme
+    skills: bool = False             # kurum skill'i yayını
+    rules: bool = False              # kurum araç kuralları
+    changed_by: str | None = None
+    changed_at: datetime | None = None
+
+    @property
+    def any(self) -> bool:
+        return self.publish or self.write or self.skills or self.rules
+
+    def flags(self) -> dict[str, bool]:
+        return {"publish": self.publish, "write": self.write, "skills": self.skills, "rules": self.rules}
+
+
+@dataclass(frozen=True)
+class ChangeRequest:
+    id: UUID
+    kind: str
+    target: str
+    target_label: str
+    payload: dict
+    fingerprint: str
+    summary: list[dict]
+    note: str | None
+    requested_by: str
+    requester_email: str | None
+    status: str
+    decided_by: str | None
+    decision_note: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """İşlemin sahibi modülün hazırladığı istek: hedef, dondurulmuş içerik, parmak izi, özet."""
+    kind: str
+    target: str
+    target_label: str
+    payload: dict
+    fingerprint: str
+    summary: list[dict] = field(default_factory=list)
+    note: str | None = None
+
+
+class PendingApproval(Exception):  # noqa: N818 — hata değil: işlem onaya gitti (202)
+    """Bayrak açık: işlem uygulanmadı, istek kaydedildi. API 202 + istek döner; diğer yöneticilerin e-postası istekle
+    aynı transaction'da kuyrukta."""
+
+    def __init__(self, request: ChangeRequest) -> None:
+        super().__init__(request.kind)
+        self.request = request
+
+
+def digest(value: object) -> str:
+    """Hedefin parmak izi: onay anında yeniden hesaplanır, değiştiyse istek geçersiz."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:32]
+
+
+def change(field_name: str, before: object, after: object) -> dict:
+    """Özet satırı (alan: önce → sonra), içerik kısaltılmış."""
+    return {"field": field_name, "before": _short(before), "after": _short(after)}
+
+
+def _short(value: object) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= VALUE_MAX else text[:VALUE_MAX] + "…"
+
+
+class Approvals(Protocol):
+    """Tek kiracının açık transaction'ında onay işlemleri (portal'da `uow.approvals`)."""
+
+    async def rules(self) -> ApprovalRules: ...
+
+    async def save_rules(self, flags: Mapping[str, bool], actor: str) -> ApprovalRules:
+        """Verilmeyen bayrak korunur. Hiçbiri açıkken bir bayrağı açmak kurumda en az iki owner/admin ister
+        (`four_eyes_needs_two_admins`)."""
+        ...
+
+    async def propose(self, actor: str, proposal: Proposal) -> PendingApproval:
+        """İstek kaydı + denetim + diğer yöneticilere e-posta işi; aynı hedefte bekleyen varsa
+        `change_request_exists`."""
+        ...
+
+    async def get(self, request_id: UUID) -> ChangeRequest | None:
+        """Süresi dolan bekleyen istek okurken `expired` olur."""
+        ...
+
+    async def list(self, pending: bool) -> list[ChangeRequest]: ...
+
+    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> ChangeRequest:
+        """Bekleyen isteği sonuçlandırır + denetim; onay / retse isteyene e-posta işi."""
+        ...
+
+
+# (açık transaction, kiracı, iş kuyruğu, denetim kaydı) → Approvals; istek, denetim ve bildirim işi işlemle birlikte
+ApprovalsFor = Callable[[Any, UUID, Jobs, AuditLog], Approvals]
+
+
+# --- Bildirim işi (e-posta; platform.notify iş akışı, H17) -------------------------------------------------------
+NOTIFY_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW = "hisar-portal", "notify", "platform.notify"
+
+
+class Notice:
+    """Bildirim türleri. İş yalnızca kimlik taşır; alıcı ve metin gönderimde çözülür (§2)."""
+    TENANT_APPROVED = "tenant_approved"        # ref: kiracı, user: sahip
+    SIGNUP_RECEIVED = "signup_received"        # ref: kiracı (başvuru), alıcı: operatör adresi
+    CHANGE_REQUESTED = "change_requested"      # ref: değişiklik isteği, user: diğer yönetici
+    CHANGE_DECIDED = "change_decided"          # ref: değişiklik isteği, alıcı: isteyen
+    RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
+
+
+def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None) -> Job:
+    """Alıcı başına bir iş: aynı bildirim aynı kişiye iki kez gitmez (deterministik kimlik)."""
+    user = str(user_id) if user_id else ""
+    return Job(NOTIFY_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW, f"notify:{kind}:{ref}:{user}", (tenant_id, kind, ref, user))

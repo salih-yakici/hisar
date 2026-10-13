@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from hisar_core.identity import Principal
+from modules.platform.contract import ChangeRequest, PendingApproval
 from portal_api.api.schemas import ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_change_requests_service
-from portal_api.domain.change_requests import ChangeRequest, PendingApproval
 from portal_api.services.change_requests_service import ChangeRequestsService
 
 log = logging.getLogger("hisar.change_requests")

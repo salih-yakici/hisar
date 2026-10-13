@@ -24,7 +24,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
                  "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
-                 "tool_rules", "api_connections", "api_operations", "change_requests",
+                 "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
                  "tenant_sandbox_domains"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
@@ -192,6 +192,7 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "fingerprint, requested_by, expires_at) VALUES (:t, 'publish_rules', 'publish_rules', "
                              "'Yayın kuralları', '{}'::jsonb, 'x', 'u', now() + interval '7 days')"),
                         {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO tenant_approval_rules (tenant_id) VALUES (:t)"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO tenant_sandbox_domains (tenant_id, domain) VALUES (:t, :d)"),
                         {"t": ids["tenant"], "d": f"api.{slug}.example.com"})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "

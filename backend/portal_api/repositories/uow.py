@@ -10,14 +10,13 @@ from hisar_core.durable import DbosJobs
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
-from modules.platform.contract import AuditLogFor
+from modules.platform.contract import ApprovalsFor, AuditLogFor
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
 from portal_api.repositories.api_connections import PgApiConnectionRepository
 from portal_api.repositories.assistant_runs import PgAssistantRunRepository
 from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.billing import PgBillingRepository
-from portal_api.repositories.change_requests import PgChangeRequestRepository
 from portal_api.repositories.collections import PgCollectionRepository
 from portal_api.repositories.conversations import PgConversationRepository
 from portal_api.repositories.documents import PgDocumentRepository
@@ -50,12 +49,15 @@ class _NoJobs:
 
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
-                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor) -> None:
+                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
+                 approvals: ApprovalsFor) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         self.users = PgUserRepository(session, tenant_id)
         self.tenants = PgTenantRepository(session, tenant_id)
         self.audit = audit(session, tenant_id)          # denetim kaydı: platform sözleşmesi (HS)
+        # onay (dört göz): platform sözleşmesi (HS); istek, denetim ve bildirim işi bu transaction'da
+        self.approvals = approvals(session, tenant_id, self.jobs, self.audit)
         self.idempotency = PgIdempotencyStore(session, tenant_id)
         self.collections = PgCollectionRepository(session, tenant_id)
         self.documents = PgDocumentRepository(session, tenant_id)
@@ -80,7 +82,6 @@ class PgTenantUnitOfWork:
         self.sandbox_domains = PgSandboxDomainRepository(session, tenant_id)
         self.tool_rules = PgToolRuleRepository(session, tenant_id)
         self.api_connections = PgApiConnectionRepository(session, tenant_id)
-        self.change_requests = PgChangeRequestRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)
@@ -94,10 +95,12 @@ class PgTenantScope:
     """TenantScope: tenant_session (RLS bağlamı + tek işlem) içinde repository'ler."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
-                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor) -> None:
-        self._sessions, self._defaults, self._jobs_client, self._audit = sessions, defaults, jobs_client, audit
+                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor) -> None:
+        self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
+        self._audit, self._approvals = audit, approvals
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
-            yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit)
+            yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
+                                     approvals=self._approvals)

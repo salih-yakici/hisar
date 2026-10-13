@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.models import catalog
+from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.keycloak_admin import KeycloakAdmin
@@ -50,6 +51,11 @@ def _jobs_client(database_url: str) -> DBOSClient:
     return durable.make_client(database_url)
 
 
+def _scope(state) -> PgTenantScope:
+    return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
+                         audit=PgAuditLog, approvals=PgApprovals)
+
+
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
     """Onay sürecinin bağlaması — CLI, konsol ve canlı testler aynı kodu kullanır. E-postayı portal-api'nin
     bildirim işi gönderir."""
@@ -58,7 +64,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     defaults = load_defaults(s.limits_file)
     jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))
     return ProvisioningService(
-        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog),
+        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
@@ -71,7 +77,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
 def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog),
+    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 
@@ -123,8 +129,7 @@ def get_ops_console(request: Request) -> OpsConsoleService:
 
 def get_ops_health(request: Request) -> OpsHealthService:
     s, state = get_ops_settings(), request.app.state
-    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
-                          audit=PgAuditLog)
+    scope = _scope(state)
     return OpsHealthService(PgOpsDirectory(state.ops_engine),
                             AssistantHealthService(scope, s.assistant_run_retention_days),
                             HealthThresholds(s.ops_health_min_runs, s.ops_health_error_rate, s.ops_health_p95_ms,
@@ -133,8 +138,7 @@ def get_ops_health(request: Request) -> OpsHealthService:
 
 def get_ops_limits(request: Request) -> OpsLimitsService:
     s, state = get_ops_settings(), request.app.state
-    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
-                          audit=PgAuditLog)
+    scope = _scope(state)
     models = catalog(s.models_file, s.model_backend)
     context = max(m.context for m in models.models.values() if m.customer and m.kind == "chat")
     return OpsLimitsService(PgOpsDirectory(state.ops_engine), scope, state.limit_defaults,
@@ -143,8 +147,7 @@ def get_ops_limits(request: Request) -> OpsLimitsService:
 
 def get_ops_sso(request: Request) -> OpsSsoService:
     s, state = get_ops_settings(), request.app.state
-    scope = PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
-                          audit=PgAuditLog)
+    scope = _scope(state)
     keycloak = KeycloakAdmin(state.http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
                              client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret or "")
     return OpsSsoService(PgOpsDirectory(state.ops_engine), scope, keycloak, SystemResolver(), s.sso_dev_host_set)

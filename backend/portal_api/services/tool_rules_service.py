@@ -14,9 +14,9 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.tool_rules import ToolRule, Verdict
-from portal_api.domain.change_requests import ChangeRequest, Proposal, change, digest
+from modules.platform.contract import ChangeRequest, Proposal, change, digest
 from portal_api.ports import TenantScope
-from portal_api.services.four_eyes import decided_audit, propose
+from portal_api.services.four_eyes import decided_audit
 
 
 @dataclass(frozen=True)
@@ -57,10 +57,10 @@ class ToolRulesService:
             if approved.fingerprint != state:
                 raise AppError("change_request_stale", 409, "Kurallar istekten sonra değişti; isteği yeniden gönder")
             return None
-        if not (await uow.publish_rules.get()).four_eyes_rules:
+        if not (await uow.approvals.rules()).rules:
             return None
-        return await propose(uow, actor, Proposal("tool_rules", target, label, {"op": op, **payload}, state,
-                                                  summary))
+        return await uow.approvals.propose(actor.subject, Proposal("tool_rules", target, label,
+                                                                   {"op": op, **payload}, state, summary))
 
     def _by(self, actor: Principal, approved: ChangeRequest | None) -> dict:
         return decided_audit(actor, approved) if approved else {"by": actor.subject}

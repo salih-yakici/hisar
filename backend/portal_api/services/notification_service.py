@@ -61,7 +61,7 @@ class NotificationService:
         return True
 
     async def _change(self, uow, kind: str, request_id: UUID, user, tenant_name: str):
-        request = await uow.change_requests.get(request_id)
+        request = await uow.approvals.get(request_id)
         if request is None:
             return None
         label = KIND_LABELS[request.kind]
