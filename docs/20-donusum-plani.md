@@ -77,6 +77,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 3 | **H16** Langfuse v4 | P0 | M | ADR-005 eki |
 | 4 | **H17** DBOS + psycopg 3; Arq'ın kaldırılması | P0 | L | ADR-056 |
 | 5 | **HS** Sözleşme katmanı (harness dahil), genel onay sözleşmesi, FK'lar | H17 | L | ADR-060 |
+| 5a | **AP** Agent Protocol'ün tam yüzeyi: asistan, thread, arka plan koşusu, kayıtlı webhook, `/agent` ile müşteriye açma; HS kalıntısı `four_eyes_*` sütunları (`docs/planlar/AP.md`) | HS | M | ADR-063 |
 | 6 | **H18** inference modülü + dış modeller için genişleme noktası (dış modeller kapalı) | HS | M | ADR-057 |
 | 7 | **H19** evaluation modülü | HS, H16 | M | ADR-058 |
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı | HS, H17, H19 | L + XL | ADR-059 |

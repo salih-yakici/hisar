@@ -732,9 +732,9 @@ yine kırılır.
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
     takım koşar.
-21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `tenant_publish_rules.four_eyes_*` sütunları (okunmaz, yazılmaz) →
-    sonraki aşamanın göçünde silinir (§7.9: ekle → dağıt → kaldır). Onay iş akışı servisi (`ChangeRequestsService`)
-    ve router'ı platformun kodu olarak portal-api'de → platform modülü taşınırken (M aşaması) `modules/platform/`'a.
+21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `four_eyes_*` sütunları kapandı (AP, göç 0049). Kalan: onay iş
+    akışı servisi (`ChangeRequestsService`) ve router'ı platformun kodu olarak portal-api'de → platform modülü
+    taşınırken (M aşaması) `modules/platform/`'a.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

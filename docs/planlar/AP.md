@@ -1,0 +1,123 @@
+# AP — Agent Protocol'ün tam yüzeyi (plan taslağı)
+
+**Durum: onaylandı (TL, 2026-10-13: "İkiside uygundur devam et."; K1–K9 öneri yönünde).** ADR-063. İstek (TL): "Thread, checkpoint ve webhook gibi alanlar … bunu da planla,
+bunu da hazır edelim." İlke: ajan katmanında önce LangChain / LangGraph'ın hazır çözümü ve standardı.
+
+## 1. Bugün
+
+- HS 4c ile portal, asistan koşusunu Agent Protocol'ün **durumsuz koşu** uçlarıyla yapıyor: `POST /runs/wait` ve
+  `POST /runs/stream`. İstemci `langgraph_sdk`, tipler `langgraph_sdk.schema`.
+- Thread, arka plan koşusu, koşu başına webhook, checkpoint alanları, store ve cron gelirse sunucu 422 döner.
+- Müşterinin API'si Hisar'a özgü: `/v1/chat/completions` (OpenAI uyumlu) ve `/v1/runs` (ADR-046). Müşteri
+  `langgraph_sdk` ile Hisar'a doğrudan bağlanamıyor.
+- Altyapının çoğu zaten var, yalnızca Agent Protocol biçiminde değil:
+
+| Agent Protocol | Bizde bugün |
+|---|---|
+| Thread durumu, geçmişi | harness checkpointer (`agent_checkpoint*`, kiracı başına, ADR-044); sohbet geçmişi conversations modülünde |
+| Arka plan koşusu (oluştur / oku / listele / iptal / bekle / akış) | `/v1/runs` + `api_runs` + runs-worker (DBOS kuyruğu) |
+| Koşu bitince bildirim | kurumun kayıtlı webhook'ları (`tenant_webhooks`, imzalı, webhook-egress) |
+| Asistan arama / okuma / şema | `AgentSources` + `ConfigSchema` → JSON Schema (HS 4b) |
+| Store (uzun süreli bellek) | yok |
+| Cron (zamanlanmış koşu) | yok (yol haritası: otonom iş akışları, 2028) |
+
+## 2. Hazır çözüm değerlendirmesi (§6)
+
+| Aday | Sonuç |
+|---|---|
+| LangGraph Agent Server (`langgraph-api`, LangGraph Platform) | **Kullanılmaz.** Sunucu çalışma zamanı MIT değil; üretimde kendi barındırmada kurumsal lisans anahtarı istiyor (topluluk kaynakları; resmî koşullar sözleşme öncesi teyit edilir). Ayrıca kendi veritabanı şemasını, kimlik doğrulamasını ve kuyruğunu getirir: kiracı süzgeci + RLS, mühürlü ajan, modül tablo sahipliği ve DBOS kararımızla çakışır. |
+| Aegra (Apache-2.0, LangGraph SDK uyumlu açık sunucu) | **Kullanılmaz, başvuru olarak okunur.** Aynı sebep: kendi şeması ve kimliği; modüler monolitin sahiplik kurallarına oturmaz. |
+| Agent Protocol deposu (MIT): OpenAPI tanımı + üretilmiş Python sunucu iskeleti | **Tanım kullanılır, iskelet kullanılmaz.** OpenAPI dosyası `docs/vendor/`'a sürümüyle alınır; uçlarımız ona karşı test edilir. İskelet yalnızca boş gövdeler; tipler zaten `langgraph_sdk.schema`'da. |
+| `langgraph_sdk` (MIT) | **İstemci ve tipler**; uyum testi bununla (her uç SDK'nın kendi çağrısıyla sınanır). |
+| LangGraph `PostgresStore` (`langgraph-checkpoint-postgres`, MIT) | Store yapılırsa bu kullanılır (yeni bağımlılık, TL kararı; K6). |
+
+Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde); **biçim, tipler, istemci ve uyum testi
+standardın.**
+
+## 3. Kapsam
+
+### 3.1 Asistanlar (`/assistants/search`, `/assistants/{id}`, `/assistants/{id}/schemas`)
+- Kaynak `AgentSources` (HS 4b). Yanıt `Assistant` biçimi: `assistant_id`, `name`, `version`, `context`,
+  `metadata`, `description`.
+- `schemas.context_schema` = `ConfigSchema`'nın JSON Schema'sı. Mühürlü ajanın tanımı hiçbir alana girmez (4b mimari
+  testi bu uçları da kapsar).
+- Yazma uçları (`POST /assistants`, `PATCH`) **yok**: asistan studio'da yönetilir (yayın, dört göz, değerlendirme).
+
+### 3.2 Thread'ler (`/threads`, `/threads/search`, `/threads/{id}`, `/threads/{id}/state`, `/threads/{id}/history`, `DELETE`)
+- **Thread = konuşma.** Kimlik ve iletiler conversations modülünün (sahip o, B1); harness'in checkpoint'i
+  thread'in yürütme durumudur (onay bekleyen işlem, ara adımlar).
+- conversations sözleşmesine `Threads` eklenir: oluştur, oku, ara, sil, ileti ekle. Sahip: portal kullanıcısı ya da
+  API anahtarı (yeni sütun `owner_kind`, göç). Bugünkü portal konuşmaları değişmeden thread olarak görünür.
+- `state` = son iletiler + bekleyen onay (`interrupts`); `history` = checkpoint listesi, **yalnızca özet**
+  (adım adları, zaman); ara içerik dökülmez (kural 4).
+- Thread silinince checkpoint'ler olayla silinir (`conversations.thread_deleted` → harness tüketicisi; HS 3 deseni).
+- `copy` ve `PATCH /threads/{id}/state` (durumu elle yazma) **yok**: denetlenemeyen geçmiş yazımı.
+
+### 3.3 Thread koşuları ve arka plan koşusu
+- `POST /threads/{id}/runs` (arka plan), `/runs/wait`, `/runs/stream`, `GET /threads/{id}/runs`,
+  `GET …/runs/{run_id}`, `POST …/cancel`, `GET …/join`, `GET …/stream` (yeniden bağlanma), `DELETE`.
+- Arka plan koşusu mevcut `RunService` + runs-worker (DBOS) üstüne. `multitask_strategy`: `reject` (varsayılan) ve
+  `enqueue`; `interrupt` / `rollback` yok.
+- Onay: koşu `interrupted` durumunda durur; devam `command.resume` (4c'deki biçim).
+- Durumsuz koşuda `on_completion`: `delete` (varsayılan) ya da `keep`.
+
+### 3.4 Webhook
+- Koşu başına `webhook` adresi **yalnızca kurumun kayıtlı ve etkin webhook'larından biri** olabilir; başka adres
+  422 (SSRF ve gizli kanal riski; imza ve egress bugünkü yoldan). Bildirim biçimi Agent Protocol'ün `Run` nesnesi.
+
+### 3.5 Checkpoint alanları
+- `checkpoint` / `checkpoint_id` ile geçmiş bir noktadan dallanma, `interrupt_before` / `interrupt_after`:
+  **yok** (422). Hata ayıklama gücüdür; mühürlü ajanın iç adımlarını açar ve denetim izini dallandırır.
+- `durability`, `stream_subgraphs`: yok sayılır. `stream_resumable`: 3.3'teki yeniden bağlanmayla desteklenir.
+
+### 3.6 Store ve cron
+- **Store:** ürün kararı (ajan belleği, kişisel veri, saklama süresi, KVKK). Bu aşamada **yok**; tetikleyici "bellek
+  özelliği kararı" (K6).
+- **Cron:** otonom iş akışlarının parçası (yol haritası, 2028). Bu aşamada **yok** (K7).
+
+### 3.7 Dışarı açma
+- Agent Protocol uçları API anahtarıyla **müşteriye açılır**: `https://<api-host>/agent/…` (Traefik'te ayrı önek).
+  Müşteri `langgraph_sdk` ile `get_client(url=…/agent, api_key=…)` diye bağlanır.
+- Portal aynı uçları iç ağdan kullanmayı sürdürür.
+- `/v1/chat/completions` ve `/v1/runs` kalır; kaldırılması ayrı bir karar (K8).
+
+## 4. Sınırlar, güvenlik, kısıtlar
+- Her uç kiracı süzgeci + RLS; thread ve koşu yalnızca sahibine (kullanıcı ya da anahtar) görünür.
+- İçerik loglanmaz; thread geçmişi özet.
+- Yeni kısıtlar `limits.toml`'da: `threads_per_key` (sınır), `thread_ttl_days` (saklama), `background_runs_per_tenant`
+  (eşzamanlı), `run_list_page_max`.
+- Hata kodları docs/03 + `errors.ts`.
+
+## 5. Test
+- **Uyum testi:** her uç `langgraph_sdk`'ın kendi çağrısıyla (`client.threads.*`, `client.runs.*`,
+  `client.assistants.*`) gerçek agent-service uygulamasına karşı. Ayrıca yanıtlar vendored OpenAPI tanımıyla
+  doğrulanır.
+- Sözleşme testleri: conversations `Threads` (sahte + Postgres), harness `Runs` genişlemesi (sahte + HTTP).
+- DB: kiracı ayrımı, sahiplik, thread silmede checkpoint temizliği.
+- E2E: `langgraph_sdk` ile müşteri senaryosu (thread → koşu → onay → devam → webhook) ve portal sohbetinin
+  değişmediği.
+
+## 6. Yol haritasında yeri
+HS kapanışından hemen sonra, H18'den önce. Gerekçe: koşu sözleşmesi HS'de kuruldu; H20 harness'in içini yeniden
+yazarken (api_runs + assistant_runs birleşmesi, dayanıklı koşu) bu uçlar sözleşmenin arkasında değişmeden kalır.
+
+Adımlar (her biri ayrı commit, plan → TL onayı → kod):
+0. HS kalıntısı: `tenant_publish_rules.four_eyes_*` sütunları göçle silinir (§15.21, §7.9).
+1. Asistan uçları + vendored OpenAPI + uyum testi altyapısı.
+2. conversations `Threads` sözleşmesi + göç + thread uçları (state, history).
+3. Thread koşuları ve arka plan koşusu (RunService üstüne), join / yeniden bağlanma.
+4. Webhook (kayıtlı adres), dışarı açma (Traefik `/agent`), docs/03, ADR-063.
+
+## 7. TL kararları
+
+| # | Karar | Seçenekler | Öneri |
+|---|---|---|---|
+| K1 | Sunucu | (a) Kendi ince uçlarımız + standart biçim / istemci / uyum testi. (b) LangGraph Agent Server. (c) Aegra. | **(a).** (b) lisans ve şema; (c) şema ve sahiplik. |
+| K2 | Thread'in sahibi | (a) conversations (thread = konuşma), checkpoint harness'te. (b) harness'te yeni thread tablosu. | **(a).** Sohbet geçmişi zaten orada; iki kopya olmaz. |
+| K3 | Koşu başına webhook | (a) Yalnızca kayıtlı adres. (b) Her adres (egress üstünden). | **(a).** |
+| K4 | Checkpoint dallanma, interrupt_before/after, state yazma, copy | (a) Yok. (b) Yalnızca kurumun kendi (mühürsüz) ajanında. | **(a).** Gerekirse sonra (b). |
+| K5 | `multitask_strategy` | (a) `reject` + `enqueue`. (b) Dördü. | **(a).** |
+| K6 | Store | (a) Bu aşamada yok; bellek kararıyla `PostgresStore`. (b) Şimdi `PostgresStore`. | **(a).** |
+| K7 | Cron | (a) Yok (otonom iş akışlarıyla). (b) Şimdi. | **(a).** |
+| K8 | Müşteriye açma | (a) `/agent` önekiyle açılır; `/v1/runs` kalır. (b) Yalnızca iç. | **(a).** Müşteri standart SDK'yla bağlanır. |
+| K9 | Sıra | (a) HS'den sonra, H18'den önce. (b) H20'nin içinde. | **(a).** |

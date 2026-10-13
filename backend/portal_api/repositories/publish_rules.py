@@ -1,6 +1,5 @@
 """Kurumun yayın kuralları (göç 0036, ADR-043): RLS + açık tenant_id (ANAYASA §7.1). Satır yoksa kural yok.
-`four_eyes_*` sütunları HS'de platforma (`tenant_approval_rules`) taşındı; okunmaz ve yazılmaz, sonraki aşamanın
-göçünde silinir (ANAYASA §15)."""
+Dört göz bayrakları platformun `tenant_approval_rules` tablosunda (HS, ADR-060)."""
 from __future__ import annotations
 
 from uuid import UUID
