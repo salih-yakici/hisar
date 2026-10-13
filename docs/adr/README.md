@@ -2353,3 +2353,28 @@ alan bir aşama kalır).
 
 **Kalanlar.** `tenant_publish_rules.four_eyes_*` sütunları sonraki aşamanın göçünde silinir (§15.21); Agent
 Protocol'ün geri kalanı (thread, arka plan koşusu, webhook, asistan uçları) docs/planlar/AP.md.
+
+---
+
+## ADR-063 — Agent Protocol: asistan uçları ve thread kaydı; kalanı LangGraph yöntemiyle H20'de (AP, 2026-10-13)
+
+**Karar.** agent-service, LangGraph Server API'nin (`langgraph_sdk`'ın konuştuğu biçim) asistan ve thread uçlarını
+sunar; uyum kanıtı SDK'nın kendi çağrılarıdır (`tests/conformance/`).
+- **Asistanlar** (`/assistants/search`, `/count`, `/{id}`, `/{id}/schemas`): kaynak `AgentSources`; yalnızca yayımlı
+  asistanlar; tanım hiçbir alanda yok (mühür); ad araması Türkçe büyük-küçük harf duyarsız (`fold_name`).
+- **Thread = konuşma** (conversations modülü, göç 0050): sahibi API anahtarı (`owner_key_ref`); portal konuşmaları
+  bu yüzeyde yok (portal ön yüzü SDK'ya geçerse platform sözleşmesine kimlik eşlemesi eklenir). Metadata ≤ 4 KB.
+- Kısıtlar `agent_protocol_page_max`, `threads_per_key`. HS kalıntısı `four_eyes_*` sütunları silindi (göç 0049).
+- **Kalan iş H20'de, LangGraph'ın kendi yöntemiyle:** thread durumu checkpointer'da, onay `interrupt()` +
+  `Command(resume)`, akış `graph.astream`, dayanıklı ve arka plan koşusu DBOS, kayıtlı webhook, `/agent` ile dışarı
+  açma, isteğe bağlı son kullanıcı ölçümü.
+
+**Gerekçe.** Ajan katmanında önce LangChain / LangGraph pratiği (TL). Thread koşusunu iletileri yeniden oynatan kendi
+katmanımızla kurmak (durum ve geçmişi uydurmak) H20'de yeniden yazılacak işti ("temel bir kez doğru kurulur").
+
+**Reddedilenler.** LangGraph Agent Server / `langgraph-api` (üretimde kurumsal lisans; kendi şeması, kimliği,
+kuyruğu); Aegra (kendi şeması ve kimliği); Agent Protocol 0.1.6 tanımı (`/agents`; SDK'nın konuştuğu API'den farklı,
+istemcisi yok — LangChain dışı istemci çıkarsa eklenir); thread'de koşunun kendi katmanımızla yürütülmesi ("A").
+
+**Geri dönüş koşulu.** LangChain dışı bir istemci Agent Protocol tanımıyla bağlanmak isterse `/agents` uçları ayrı
+adım olarak eklenir.

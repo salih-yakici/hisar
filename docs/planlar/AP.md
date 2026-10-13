@@ -1,6 +1,6 @@
 # AP — Agent Protocol'ün tam yüzeyi (plan taslağı)
 
-**Durum: onaylandı (TL, 2026-10-13: "İkiside uygundur devam et."; K1–K9 öneri yönünde).** ADR-063. İstek (TL): "Thread, checkpoint ve webhook gibi alanlar … bunu da planla,
+**Durum: kapandı (TL, 2026-10-13: "AP aşamasını kapat"). Yapılan: adım 0–2. Kalan iş H20'de (§8).** ADR-063. İstek (TL): "Thread, checkpoint ve webhook gibi alanlar … bunu da planla,
 bunu da hazır edelim." İlke: ajan katmanında önce LangChain / LangGraph'ın hazır çözümü ve standardı.
 
 ## 1. Bugün
@@ -94,6 +94,35 @@ Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde)
   kullanım raporu ona göre kırılır. Yalnızca raporlama: erişimi belirlemez (sahip yine anahtar). Takma ad önerilir
   (e-posta / TCKN değil); biçim ve uzunluk sınırlı, loglanmaz. Aynı adımda koşu kaydına anahtarın izi eklenir.
 
+#### Adım 3 ayrıntısı (geçersiz — yerine §8; aşağıdaki A yöntemi TL tarafından reddedildi)
+- **Thread'de koşu:** thread'in iletileri (conversations `Threads.messages`) + yeni girdi → bugünkü ajan döngüsü
+  (durumsuz) → soru ve cevap thread'e eklenir (`Threads.append`, yeni). Asistan, LangGraph sunucusunun geleneğiyle
+  thread metadata'sına bağlanır (`assistant_id`, `graph_id`); başka asistanla koşu 409 `thread_assistant_mismatch`.
+- **Koşu kaydı (göç 0051, harness):** `api_runs`'a `thread_id`, `end_user`, `key_sealed` (aşağıda);
+  `assistant_runs`'a `key_ref`, `end_user`. Durumlar Agent Protocol'e eşlenir: queued → pending, running →
+  running, requires_action → interrupted, completed → success, failed → error, cancelled → interrupted.
+- **Arka plan koşusu DBOS ile (K-A):** iş yalnızca koşu kimliğini taşır (§2). Müşterinin anahtarı (LiteLLM harcaması
+  onun anahtarına yazılsın) koşu bitene kadar `api_runs.key_sealed`'da SecretBox ile şifreli durur, bitince silinir.
+  Kuyruk `agent-runs` (runs-worker), bölüm = thread: bir thread'de aynı anda tek koşu.
+- **`multitask_strategy`:** `reject` (varsayılan; thread meşgulse 409 `thread_busy`), `enqueue` (thread
+  bölümünde sıraya girer; yalnızca arka plan).
+- **Onay:** koşu `interrupted`, thread `interrupted`; devam `command.resume` ile yeni koşu. Thread durumu son koşudan
+  (idle / busy / interrupted / error).
+- **Uçlar:** `POST /threads/{id}/runs` (arka plan), `/threads/{id}/runs/wait`, `/threads/{id}/runs/stream`,
+  `GET /threads/{id}/runs`, `GET …/runs/{run_id}`, `POST …/cancel` (yalnızca `action=interrupt`), `GET …/join`,
+  `GET …/runs/{run_id}/stream` (yeniden bağlanma, K-B), `DELETE …/runs/{run_id}`; durumsuz arka plan `POST /runs`
+  (geçici thread, `on_completion=delete`).
+- **Yeniden bağlanma (K-B):** metin parçaları saklanmaz (içerik birikmesin); bağlanan istemci koşunun adımlarını
+  (`custom`), son durumu (`values`) ve `end`'i alır. `stream_resumable=true` 422.
+- **Thread silme:** `conversations.thread_deleted` olayı → harness tüketicisi koşuları, bekleyen onayları ve
+  checkpoint'leri siler (HS 3 deseni).
+- **Son kullanıcı ölçümü (isteğe bağlı):** `metadata.user_id` (OpenAI uyumlu uçta `user`), biçim
+  `[A-Za-z0-9._:-]{1,64}` (e-posta girmesin); koşu kayıtlarına ve LiteLLM'e son kullanıcı olarak (LiteLLM 1.103'te
+  canlı doğrulanır); kullanım API'sinde son kullanıcıya göre kırılım.
+- **Kısıt:** `background_runs_per_tenant` (eşzamanlı arka plan koşusu, 10).
+- **Test:** sözleşme (`Threads.append`, harness koşu deposu), uyum (`client.runs.*` → gerçek agent-service; DBOS'lu
+  arka plan DB testinde), kurtarma (işçi öldürülünce koşu sürer), E2E: SDK ile thread → koşu → onay → devam.
+
 ### 3.4 Webhook
 - Koşu başına `webhook` adresi **yalnızca kurumun kayıtlı ve etkin webhook'larından biri** olabilir; başka adres
   422 (SSRF ve gizli kanal riski; imza ve egress bugünkü yoldan). Bildirim biçimi Agent Protocol'ün `Run` nesnesi.
@@ -153,3 +182,15 @@ Adımlar (her biri ayrı commit, plan → TL onayı → kod):
 | K7 | Cron | (a) Yok (otonom iş akışlarıyla). (b) Şimdi. | **(a).** |
 | K8 | Müşteriye açma | (a) `/agent` önekiyle açılır; `/v1/runs` kalır. (b) Yalnızca iç. | **(a).** Müşteri standart SDK'yla bağlanır. |
 | K9 | Sıra | (a) HS'den sonra, H18'den önce. (b) H20'nin içinde. | **(a).** |
+
+## 8. Kapanış (TL, 2026-10-13)
+
+AP adım 0–2'de kapandı. Adım 3 için yazılan ayrıntı (thread koşusunu bizim katmanımızla, iletileri yeniden oynatarak
+yürütmek — "A") **reddedildi**: LangGraph'ın kendi pratiği izlenir ("B"): thread durumu checkpointer'da, onay
+`interrupt()` + `Command(resume)`, akış `graph.astream`, dayanıklı koşu DBOS. Bu iş H20'nin ajan katmanı yeniden
+yapısıyla aynı iş olduğundan H20'ye taşındı (docs/20 H20 madde 3). Sıra H18 → H19 → H20 kalır.
+
+- **Kalan ve geçerli:** asistan uçları (adım 1), thread kaydı (adım 2; thread = konuşma, sahibi API anahtarı).
+- **H20'de değişecek:** adım 2'deki `state` / `history` iletilerden üretiliyor; checkpointer'dan okunacak.
+- **Checkpointer:** resmî `langgraph-checkpoint-postgres` paketi, kiracı ayrımı onun üstüne (TL kararı "a").
+  H20'den önce ayrı adım olarak (ayrı plan).

@@ -77,7 +77,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 3 | **H16** Langfuse v4 | P0 | M | ADR-005 eki |
 | 4 | **H17** DBOS + psycopg 3; Arq'ın kaldırılması | P0 | L | ADR-056 |
 | 5 | **HS** Sözleşme katmanı (harness dahil), genel onay sözleşmesi, FK'lar | H17 | L | ADR-060 |
-| 5a | **AP** Agent Protocol'ün tam yüzeyi: asistan, thread, arka plan koşusu, kayıtlı webhook, `/agent` ile müşteriye açma; HS kalıntısı `four_eyes_*` sütunları (`docs/planlar/AP.md`) | HS | M | ADR-063 |
+| 5a | **AP** Agent Protocol: asistan uçları ve thread kaydı (adım 0–2). **Kapandı (2026-10-13):** kalan iş (thread'de koşu, arka plan koşusu, onay, kayıtlı webhook, dışarı açma) LangGraph'ın kendi yöntemiyle H20'de (`docs/planlar/AP.md` §8) | HS | M | ADR-063 |
 | 6 | **H18** inference modülü + dış modeller için genişleme noktası (dış modeller kapalı) | HS | M | ADR-057 |
 | 7 | **H19** evaluation modülü | HS, H16 | M | ADR-058 |
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı | HS, H17, H19 | L + XL | ADR-059 |
@@ -411,6 +411,16 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
    - **Sınırlar:** başka modüllerin tablolarına erişim sözleşmelere geçer (§15.1); harness uçları harness
      router'ına taşınır (§15.3).
    - **Ölçüm:** H19 takımıyla önce ve sonra ölçülür; tam E2E TL'ye önerilir.
+
+3. **Agent Protocol'ün kalanı (AP'den taşındı, TL 2026-10-13: "B"; LangGraph'ın kendi yöntemi):**
+   - Thread durumu ve geçmişi LangGraph checkpointer'ından (`thread_id` = conversations thread'i); onayda durma
+     `interrupt()` + `HumanInTheLoopMiddleware`, devam `Command(resume)`.
+   - Akış `graph.astream(stream_mode=…)` (`messages`, `updates`, `values`, `custom`); HS 4c kodlayıcısının yerine.
+   - Thread'de koşu, arka plan koşusu (DBOS; bölüm = thread, `multitask_strategy` reject / enqueue), iptal, join,
+     yeniden bağlanma (K-B: metin parçalarının saklanması TL kararı), thread silinince çalışan koşunun iptali.
+   - `/v1/runs` arka plan kuyruğu Arq'tan DBOS'a (anahtar koşu kaydında şifreli; §15.13).
+   - Koşu başına webhook (yalnızca kayıtlı adres), müşteriye `/agent` ile açma, isteğe bağlı son kullanıcı ölçümü
+     (`metadata.user_id` / `user`; TL kararı, AP.md).
 
 **Anayasa:** §8 (deepagents kalkar; `langchain[mcp]` eklenir), §14'e ADR-041 notu, §15.1, §15.3, §15.8, §15.14.
 ADR-059.
