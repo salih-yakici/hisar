@@ -12,9 +12,10 @@ from hisar_core.limits import Limit
 from hisar_core.models import ModelCatalog, catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.harness.adapters.http_runs import HttpRuns
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.adapters.agent_client import AgentServiceClient
+from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.avatar_svg import preset_svg
@@ -55,6 +56,7 @@ from portal_api.ports import (
     IngestQueue,
     LoginStateStore,
     McpGateway,
+    ModelGateway,
     Notifier,
     ObjectStore,
     RateLimiter,
@@ -292,8 +294,12 @@ def get_search_service(
 
 
 def get_assistant_gateway(request: Request) -> AssistantGateway:
+    return AgentServiceClient(HttpRuns(request.app.state.agent_http))
+
+
+def get_model_gateway(request: Request) -> ModelGateway:
     s = get_portal_settings()
-    return AgentServiceClient(request.app.state.http, s.agent_service_url, s.agent_timeout_s)
+    return ModelChatClient(request.app.state.http, s.agent_service_url, s.agent_timeout_s)
 
 
 def get_chat_key_store(request: Request) -> ChatKeyStore:
@@ -305,11 +311,12 @@ def get_chat_service(
     scope: TenantScope = Depends(get_scope),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
     assistants: AssistantGateway = Depends(get_assistant_gateway),
+    models: ModelGateway = Depends(get_model_gateway),
     key_store: ChatKeyStore = Depends(get_chat_key_store),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
     s = get_portal_settings()
-    return ChatService(scope, keys, assistants, key_store, limiter, frozenset(request.app.state.skills),
+    return ChatService(scope, keys, assistants, models, key_store, limiter, frozenset(request.app.state.skills),
                        streaming=s.chat_streaming, model_name=get_model_catalog().name)
 
 
@@ -337,7 +344,8 @@ def build_eval_runner(state) -> EvalRunner:
     chat = ChatService(tenant_scope(state),
                        LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                                     models=get_model_catalog()),
-                       AgentServiceClient(state.http, s.agent_service_url, s.agent_timeout_s),
+                       AgentServiceClient(HttpRuns(state.agent_http)),
+                       ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s),
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
                        streaming=False, model_name=get_model_catalog().name)
     return EvalRunner(tenant_scope(state), chat)

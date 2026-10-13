@@ -9,7 +9,7 @@ from portal_api.domain.evaluation import Passage, RunStatus
 from portal_api.services.chat_service import ChatService
 from portal_api.services.evaluation_service import EvalRunner
 
-from ..fakes import claims
+from ..fakes import FakeModelGateway, claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 
@@ -36,7 +36,7 @@ def _runner(world, gateway, assistants, chat_keys, limiter):
 
     async def sleep(s):
         sleeps.append(s)
-    chat = ChatService(world, gateway, assistants, chat_keys, limiter, frozenset())
+    chat = ChatService(world, gateway, assistants, FakeModelGateway(assistants), chat_keys, limiter, frozenset())
     return EvalRunner(world, chat, sleep=sleep), sleeps
 
 

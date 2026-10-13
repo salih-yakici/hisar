@@ -12,7 +12,7 @@ from fastapi import FastAPI  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
-from agent_service.api import chat, health, runs  # noqa: E402
+from agent_service.api import agent_protocol, chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
 from agent_service.services.run_service import booted_now  # noqa: E402
@@ -69,6 +69,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(runs.router)
+    app.include_router(agent_protocol.router)
     return app
 
 

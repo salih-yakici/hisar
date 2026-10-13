@@ -60,6 +60,7 @@ from agent_service.domain.context import (
 from agent_service.domain.policy import Decision, auto_approved, code_tools_allowed, write_mode
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
+from agent_service.domain.run_stream import AgentProtocolParts, Encoder, OpenAIChunks, single_parts
 from agent_service.ports import (
     AssistantCatalog,
     Calculator,
@@ -227,10 +228,11 @@ class AgentRunner:
         self._sources = sources or AgentSources((StudioAgentSource(store),))
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
-                     inline_files: dict[str, bytes] | None = None) -> ChatOutcome:
+                     inline_files: dict[str, bytes] | None = None, protocol: str = "openai") -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici. `run_id` / `inline_files`: çalıştırma API'si
         (ADR-046) — üretilen dosya çalıştırmaya bağlanır, API girdisi dosyalar sandbox'a `girdi/` olarak girer.
-        Bir AgentRunner tek istek içindir (dependencies her istekte kurar): bu bağlam örnekte tutulur."""
+        Bir AgentRunner tek istek içindir (dependencies her istekte kurar): bu bağlam örnekte tutulur.
+        `protocol`: akışın tel biçimi — "openai" (müşteri API'si) ya da "agent" (Agent Protocol, portal; HS 4c)."""
         self._run_id, self._inline_files = run_id, dict(inline_files or {})
         slug = str(body.get("model", ""))[len(ASSISTANT_PREFIX):]
         messages = conversation(body.get("messages"))
@@ -272,8 +274,10 @@ class AgentRunner:
             # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally). Akış hiç
             # başlatılmazsa (yanıt akmadan istek kesildi) `finally` çalışmaz: kira süreyle bırakılır (ADR-050)
             lease = GateLease(self._gate, tenant, STREAM_START_GRACE_S)
+            encoder = AgentProtocolParts() if protocol == "agent" else \
+                OpenAIChunks(f"{ASSISTANT_PREFIX}{assistant.slug}")
             return Stream(self._stream_events(caller, assistant, messages, collections, body.get("max_tokens"),
-                                              channel, started, attachments, write, action, lease))
+                                              channel, started, attachments, write, action, lease, encoder))
         try:
             result = await self.run(caller, assistant, messages, collections, body.get("max_tokens"),
                                     attachments=attachments, write=write, action=action,
@@ -285,7 +289,9 @@ class AgentRunner:
             GateLease(self._gate, tenant).release()     # istek iptal edilse de bırakılır (ADR-050)
         await self._record(caller, assistant, channel, started, result, None)
         completion = _completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
-        return Stream(_as_sse(completion)) if body.get("stream") else Completion(completion)
+        if not body.get("stream"):
+            return Completion(completion)
+        return Stream(single_parts(completion) if protocol == "agent" else _as_sse(completion))
 
     async def _resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",
                        delegate: bool = False) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
@@ -477,13 +483,12 @@ class AgentRunner:
                              channel: str = "api", started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
                              action: tuple[uuid.UUID, bool] | None = None,
-                             lease: GateLease | None = None) -> AsyncIterator[bytes]:
-        """OpenAI uyumlu akış: metin parçaları `delta.content`; araç adımları `hisar` uzantısında; son parçada
-        `metadata` (kaynaklar, adımlar ve **yetkili cevap** `answer` — atıf onarımı/kaynak koruması sonrası)."""
+                             lease: GateLease | None = None, encoder: Encoder | None = None) -> AsyncIterator[bytes]:
+        """Akış: metin parçaları, araç adımları, sonda **yetkili cevap** (atıf onarımı / kaynak koruması sonrası)
+        ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py)."""
         queue: asyncio.Queue = asyncio.Queue()
         model = f"{ASSISTANT_PREFIX}{assistant.slug}"
-        base = {"id": f"chatcmpl-hisar-{uuid.uuid4().hex}", "object": "chat.completion.chunk",
-                "created": int(time.time()), "model": model}
+        out = encoder or OpenAIChunks(model)
 
         begun = started if started is not None else time.monotonic()
 
@@ -500,23 +505,17 @@ class AgentRunner:
             await self._record(caller, assistant, channel, begun, result, None)
             await queue.put(("done", result))
 
-        def sse(payload: dict) -> bytes:
-            return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
-
         if lease is not None:
             lease.started()
         task = asyncio.create_task(work())
         try:
-            yield sse(base | {"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]})
+            yield out.start()
             while True:
                 item = await queue.get()
                 if isinstance(item, tuple):
                     kind, value = item
                     if kind == "done":
-                        final = _completion(model, value)
-                        yield sse(base | {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-                                          "usage": final["usage"],
-                                          "metadata": final["metadata"] | {"answer": value.answer}})
+                        yield out.done(_completion(model, value), value.answer)
                     else:
                         code, message = (value.code, value.message) if isinstance(value, AppError) else \
                             ("internal_error", "Beklenmeyen hata")
@@ -525,14 +524,10 @@ class AgentRunner:
                         error: dict = {"code": code, "message": message, "request_id": request_id_var.get() or ""}
                         if isinstance(value, AppError) and value.details:
                             error["details"] = value.details
-                        yield sse({"error": error})
+                        yield out.error(error)
                     break
-                if item["type"] == "delta":
-                    delta = {"content": item["text"]}
-                    yield sse(base | {"choices": [{"index": 0, "delta": delta, "finish_reason": None}]})
-                else:
-                    yield sse(base | {"choices": [{"index": 0, "delta": {}, "finish_reason": None}], "hisar": item})
-            yield b"data: [DONE]\n\n"
+                yield out.delta(item["text"]) if item["type"] == "delta" else out.step(item)
+            yield out.end()
         finally:
             if not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır

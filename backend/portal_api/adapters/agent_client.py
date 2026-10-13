@@ -1,4 +1,8 @@
-"""AssistantGateway'in agent-service uygulaması: OpenAI uyumlu uç, kiracının portal sohbet anahtarı."""
+"""agent-service istemcileri (HS 4c):
+- `AgentServiceClient` (`AssistantGateway`): asistan koşusu harness `Runs` sözleşmesiyle (Agent Protocol,
+  `langgraph_sdk`); son durum ve akış parçaları portalın sohbet tiplerine eşlenir.
+- `ModelChatClient` (`ModelGateway`): düz model çağrısı OpenAI uyumlu uçla (playground, yargıç).
+Anahtar kiracının portal sohbet ya da gömme anahtarıdır (ADR-009)."""
 from __future__ import annotations
 
 import json
@@ -10,6 +14,7 @@ import httpx
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError
 from hisar_core.log import request_id_var
+from modules.harness.contract import RunContext, Runs
 from portal_api.domain.chat import (
     ActionResult,
     ChatAnswer,
@@ -29,43 +34,104 @@ _UNAVAILABLE = ("assistant_unavailable", 502)
 
 
 class AgentServiceClient:
+    def __init__(self, runs: Runs) -> None:
+        self._runs = runs
+
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+        context, command = _context(metadata)
+        try:
+            out = await self._runs.wait(api_key, assistant, _wire(messages), context, command)
+        except AppError as exc:
+            raise _portal_error(exc) from None
+        return _answer(out)
+
+    async def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
+                     metadata: dict) -> AsyncIterator[ChatEvent]:
+        """Gerçek akış: metin parçaları, araç adımları, sonda yetkili cevap (`values`). Hata akış başlamadan
+        `AppError`, akış ortasında `error` parçası — ikisi de `AppError`."""
+        context, command = _context(metadata)
+        final = None
+        try:
+            async for part in self._runs.stream(api_key, assistant, _wire(messages), context, command):
+                if part.event == "messages":
+                    chunk = part.data[0] if isinstance(part.data, list) and part.data else {}
+                    if isinstance(chunk, dict) and chunk.get("content"):
+                        yield ChatDelta(str(chunk["content"]))
+                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "step":
+                    yield ChatProgress(_step(part.data, str(part.data.get("tool", ""))))
+                elif part.event == "values" and isinstance(part.data, dict):
+                    final = part.data
+                elif part.event == "error":
+                    err = part.data if isinstance(part.data, dict) else {}
+                    raise _mapped(str(err.get("error") or ""), str(err.get("message") or ""), err.get("details"),
+                                  fallback=f"Akış kesildi ({err.get('error', '')})")
+        except AppError as exc:
+            raise _portal_error(exc) from None
+        if final is None:
+            raise AppError(*_UNAVAILABLE, "Akış son durum olmadan bitti")
+        yield _answer(final)
+
+
+def _context(metadata: dict) -> tuple[RunContext, dict | None]:
+    """Portalın kurduğu bağlam; onay kartındaki karar LangGraph'ın devam komutu olur."""
+    context = dict(metadata)
+    action = context.pop("hisar_action", None)
+    command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision")}} \
+        if isinstance(action, dict) else None
+    return context, command      # type: ignore[return-value]
+
+
+def _wire(messages: list[ChatMessage]) -> list[dict]:
+    return [{"role": m.role, "content": m.content} for m in messages]
+
+
+def _answer(values: dict) -> ChatAnswer:
+    meta = values.get("hisar") if isinstance(values.get("hisar"), dict) else {}
+    last = (values.get("messages") or [{}])[-1]
+    return ChatAnswer(
+        answer=str(last.get("content") or "") if isinstance(last, dict) else "",
+        sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
+                                 s.get("page_from")) for s in meta.get("sources", [])),
+        steps=_steps(meta),
+        usage=_usage(values.get("usage")),
+        not_found=_not_found(meta),
+        pending_action=_pending(meta),
+        action=_action(meta),
+        files=_files(meta),
+        recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
+    )
+
+
+def _portal_error(exc: AppError) -> AppError:
+    """agent-service kodu → portalın gösterdiği kod (müşterinin bir şey yapabileceği hatalar kendi koduyla)."""
+    if exc.status == 401 or exc.code == "invalid_api_key":
+        return AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
+    if exc.code == "assistant_unavailable":
+        return exc
+    return _mapped(exc.code, exc.message, exc.details, fallback=f"Asistan servisi HTTP {exc.status} ({exc.code})")
+
+
+class ModelChatClient:
+    """Düz model: OpenAI uyumlu `/v1/chat/completions` (agent-service → LiteLLM). Yalnızca metin ve kullanım."""
+
     def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float) -> None:
         self._http, self._url, self._timeout = http, base_url.rstrip("/"), timeout_s
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
-                  system: str | None = None, temperature: float | None = None) -> ChatAnswer:
-        body = _body(assistant, messages, metadata, system, temperature)
+    async def ask(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+                  temperature: float | None = None) -> ChatAnswer:
         try:
-            r = await self._http.post(
-                f"{self._url}/v1/chat/completions",
-                headers=_headers(api_key),
-                json=body,
-                timeout=self._timeout,
-            )
+            r = await self._http.post(f"{self._url}/v1/chat/completions", headers=_headers(api_key),
+                                      json=_body(model, messages, {}, system, temperature), timeout=self._timeout)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") from None
         _raise_for(r)
         body = r.json()
-        meta = body.get("metadata") or {}
-        return ChatAnswer(
-            answer=body["choices"][0]["message"].get("content") or "",
-            sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
-                                     s.get("page_from")) for s in meta.get("sources", [])),
-            steps=_steps(meta),
-            usage=_usage(body.get("usage")),
-            not_found=_not_found(meta),
-            pending_action=_pending(meta),
-            action=_action(meta),
-            files=_files(meta),
-            recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
-        )
+        return ChatAnswer(answer=body["choices"][0]["message"].get("content") or "", sources=(), steps=(),
+                          usage=_usage(body.get("usage")))
 
-
-    async def stream(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
-                     system: str | None = None, temperature: float | None = None) -> AsyncIterator[ChatEvent]:
-        """Gerçek akış: metin parçaları, araç adımları, sonda yetkili cevap (agent `metadata.answer`).
-        Hata akış başlamadan HTTP durumuyla, akış ortasında hata parçasıyla gelir — ikisi de AppError."""
-        body = _body(assistant, messages, metadata, system, temperature) | {
+    async def stream(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+                     temperature: float | None = None) -> AsyncIterator[ChatEvent]:
+        body = _body(model, messages, {}, system, temperature) | {
             "stream": True, "stream_options": {"include_usage": True}}
         request = self._http.build_request("POST", f"{self._url}/v1/chat/completions", json=body, timeout=self._timeout,
                                            headers=_headers(api_key))
@@ -73,52 +139,34 @@ class AgentServiceClient:
             r = await self._http.send(request, stream=True)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") from None
+        text: list[str] = []
+        usage = None
         try:
             if r.status_code != 200:
                 await r.aread()
                 _raise_for(r)
-            text: list[str] = []
-            usage, meta = None, {}
-            buffer = ""
-            async for piece in r.aiter_text():
-                buffer += piece
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    line = line.strip()
-                    if not line.startswith("data:") or line[5:].strip() == "[DONE]":
-                        continue
-                    try:
-                        chunk = json.loads(line[5:])
-                    except ValueError:
-                        continue
-                    if chunk.get("error"):
-                        err = chunk["error"] if isinstance(chunk["error"], dict) else {}
-                        raise _mapped(str(err.get("code", "")), str(err.get("message") or ""), err.get("details"),
-                                      fallback=f"Akış kesildi ({err.get('code', '')})")
-                    if isinstance(chunk.get("hisar"), dict) and chunk["hisar"].get("type") == "step":
-                        h = chunk["hisar"]
-                        yield ChatProgress(_step(h, str(h.get("tool", ""))))
-                    for choice in chunk.get("choices") or []:
-                        delta = (choice.get("delta") or {}).get("content")
-                        if delta:
-                            text.append(delta)
-                            yield ChatDelta(delta)
-                    usage = _usage(chunk.get("usage")) or usage
-                    meta = chunk.get("metadata") or meta
+            async for line in r.aiter_lines():
+                line = line.strip()
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                try:
+                    chunk = json.loads(line[5:])
+                except ValueError:
+                    continue
+                if chunk.get("error"):
+                    err = chunk["error"] if isinstance(chunk["error"], dict) else {}
+                    raise _mapped(str(err.get("code", "")), str(err.get("message") or ""), err.get("details"),
+                                  fallback=f"Akış kesildi ({err.get('code', '')})")
+                for choice in chunk.get("choices") or []:
+                    if delta := (choice.get("delta") or {}).get("content"):
+                        text.append(delta)
+                        yield ChatDelta(delta)
+                usage = _usage(chunk.get("usage")) or usage
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Akış kesildi: {type(exc).__name__}") from None
         finally:
             await r.aclose()
-        yield ChatAnswer(
-            answer=str(meta.get("answer") or "".join(text)),
-            sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
-                                     s.get("page_from")) for s in meta.get("sources", [])),
-            steps=_steps(meta),
-            usage=usage,
-            not_found=_not_found(meta),
-            pending_action=_pending(meta),
-            action=_action(meta),
-            files=_files(meta))
+        yield ChatAnswer(answer="".join(text), sources=(), steps=(), usage=usage)
 
 
 def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str | None,

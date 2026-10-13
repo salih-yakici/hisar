@@ -149,12 +149,34 @@ modüllerin tablolarını okuyor (§15.1). Port tanımları sahip modülün söz
     loglanmıyor ve iz tutulmuyor (LiteLLM `turn_off_message_logging`). Model üzerinden talimat sızdırma koruması MP
     aşamasında.
 
-**4c — Harness sözleşmesi (koşu) ve HTTP taşıması:**
-- `harness.contract.Runs`: `create` (bekle / akış), `get`, `cancel`; `RunContext` (kanal, değerlendirme kipi, sahte
-  araç ortamı). Agent Protocol biçimi (asistan / thread / koşu), K4: yalnızca bugün kullanılan uçlar.
-- **HTTP taşıması (B3):** portal'ın `AgentServiceClient`'ı bu sözleşmenin HTTP uygulaması olur. H19'daki eval-worker
-  aynı istemciyi kullanır.
-- Sözleşme testi: sahte uygulama + HTTP uygulaması (sahte agent-service'e karşı) aynı testle.
+**4c — Harness sözleşmesi (koşu) ve HTTP taşıması** (ayrıntı TL onaylı, 2026-10-13: "uygundur başla"; ilke: "önce hazır
+çözüm", LangGraph Agent Protocol + `langgraph_sdk`):
+- **Bugün:** portal ajanı OpenAI uyumlu `/v1/chat/completions` ile çağırıyor. Adımlar, kaynaklar, onay ve dosyalar
+  `metadata` ve özel `hisar` akış parçalarıyla taşınıyor; SSE'yi elle ayrıştıran ~250 satırlık istemci var.
+- **Sözleşme `harness.contract.Runs`** (K4: yalnızca bugün kullanılan uçlar, durumsuz koşu):
+  - `wait(ctx, assistant_id, input, command=None) -> RunOutput` ve `stream(...) -> AsyncIterator[StreamPart]`.
+  - Tipler `langgraph_sdk.schema`'dan: `StreamPart`, `RunStatus`, `Command`. Onaylı yazma kararı LangGraph'ın
+    standart devam biçimiyle gider: `command={"resume": {"action_id", "decision"}}`.
+  - `RunContext` (kanal, değerlendirme kipi, sahte araç ortamı, ekler) Agent Protocol'ün `context` alanında.
+  - `get` ve `cancel` bugün portalda kullanılmıyor; ihtiyaç doğunca (H19 / H20) eklenir.
+- **Sunucu (agent-service):** iç Agent Protocol uçları `POST /runs/wait` ve `POST /runs/stream`.
+  - Akış kipleri: `messages-tuple` (metin), `custom` (adım), `values` (son durum: cevap, kaynaklar, adımlar, onay,
+    dosyalar, bulunamadı, kullanım). Hata `event: error`.
+  - Mevcut `AgentRunner`'ı çağıran ince bir router. Anahtar ve istek kimliği bugünkü gibi.
+  - Sunucu tarafında hazır ürün (LangGraph Platform / `langgraph-api`) kullanılmaz: lisansı ve işletimi yığında
+    yok (§8). Uçlar Agent Protocol OpenAPI biçimine uyar.
+- **İstemci (portal):** `AgentServiceClient`, `langgraph_sdk`'ın `LangGraphClient`'ı ile yazılır. Portalın httpx
+  havuzu enjekte edilir; anahtar ve istek kimliği istek başına başlıkla geçer. Elle SSE ayrıştırma kalkar; Agent
+  Protocol yanıtı portalın `ChatAnswer` / `ChatEvent` tiplerine eşlenir.
+- **Kapsam dışı (değişmez):**
+  - Müşteri API'si `/v1/chat/completions` ve `/v1/runs` aynen kalır (docs/03).
+  - Playground (düz model takma adı, `system` / `temperature`) bir ajan koşusu değil, model çağrısıdır. OpenAI uyumlu
+    uçta kalır; portalda ayrı port (`ModelPlayground`) olur.
+- **Test:**
+  - Sözleşme testi: aynı testler sahte `Runs`'a ve HTTP uygulamasına. HTTP uygulaması, agent-service uygulaması ASGI
+    taşımasıyla `LangGraphClient`'a verilerek, sahte koşucuyla sınanır.
+  - Bugünkü `agent_client` testleri eşlemeye taşınır.
+  - E2E: sohbet, onaylı yazma (mcp), gömme, playground, değerlendirme.
 
 ## 3. Hazır çözüm notu
 - Olay taşıması: DBOS (H17), kendi outbox tablomuz yok.

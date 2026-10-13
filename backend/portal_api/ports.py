@@ -452,17 +452,30 @@ class GuardrailGateway(Protocol):
 
 
 class AssistantGateway(Protocol):
-    """agent-service (OpenAI uyumlu). Anahtar kiracının portal sohbet anahtarıdır (ADR-009)."""
+    """Asistan koşusu (agent-service, harness `Runs` sözleşmesi; HS 4c). Anahtar kiracının portal sohbet ya da
+    gömme anahtarıdır (ADR-009). Onay kararı `metadata.hisar_action` ile gelir (devam komutu olarak gider)."""
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
-                  system: str | None = None, temperature: float | None = None) -> ChatAnswer:
-        """`assistant`: `assistant:<slug>` ya da düz model takma adı (playground; `system`/`temperature`
-        yalnızca onda). Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar AppError(invalid_api_key)."""
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+        """`assistant`: `assistant:<slug>`. Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar
+        AppError(invalid_api_key)."""
         ...
 
-    def stream(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict,
-               system: str | None = None, temperature: float | None = None) -> AsyncIterator[ChatEvent]:
+    def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
+               metadata: dict) -> AsyncIterator[ChatEvent]:
         """Akış: ChatDelta / ChatProgress olayları, sonda ChatAnswer. Hatalar `ask` ile aynı AppError'lar."""
+        ...
+
+
+class ModelGateway(Protocol):
+    """Düz model çağrısı (playground, yargıç, soru önerisi): ajan koşusu değil; OpenAI uyumlu uç (agent-service
+    üzerinden LiteLLM, ADR-009). Doküman ve araç yok."""
+
+    async def ask(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+                  temperature: float | None = None) -> ChatAnswer:
+        ...
+
+    def stream(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+               temperature: float | None = None) -> AsyncIterator[ChatEvent]:
         ...
 
 

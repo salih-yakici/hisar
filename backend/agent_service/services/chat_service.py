@@ -8,7 +8,7 @@ from agent_service.ports import ModelGateway, TenantLimits
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
-Handler = Callable[[CallerKey, dict], Awaitable[ChatOutcome]]
+Handler = Callable[..., Awaitable[ChatOutcome]]          # (caller, body, *, protocol) → sonuç
 
 
 class ChatService:
@@ -27,7 +27,8 @@ class ChatService:
     def register_prefix(self, prefix: str, handler: Handler) -> None:
         self._prefixed[prefix] = handler
 
-    async def run(self, caller: CallerKey, body: dict) -> ChatOutcome:
+    async def run(self, caller: CallerKey, body: dict, protocol: str = "openai") -> ChatOutcome:
+        """`protocol`: akışın tel biçimi (domain/run_stream.py); "agent" yalnızca önekli işleyicilerde."""
         cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_OUTPUT_TOKENS)
         body = apply_output_cap(body, cap)
         model = str(body.get("model", ""))
@@ -38,7 +39,7 @@ class ChatService:
             raise AppError("model_not_allowed", 403, "Bu anahtar yalnızca gömülü asistanı çağırabilir")
         for prefix, handler in self._prefixed.items():
             if model.startswith(prefix):
-                return await handler(caller, body)
+                return await handler(caller, body, protocol=protocol)
         return await self._passthrough(caller, body)
 
     async def _passthrough(self, caller: CallerKey, body: dict) -> ChatOutcome:

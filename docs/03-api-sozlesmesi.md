@@ -1081,6 +1081,26 @@ POST /v1/chat/completions   → OpenAI uyumlu
 `metadata.pending_action` ve `metadata.hisar = {run_id, required_action}` taşır; bir çalıştırma kaydı açılır ve
 devam aşağıdaki `actions` ucuyla verilir.
 
+### İç koşu uçları — Agent Protocol (HS 4c)
+
+Portalın asistan koşusu için iç taşıması; müşteri API'si değildir (Traefik dışarı açmaz, API anahtarı `404
+not_found`). Biçim LangGraph Agent Protocol'ünün durumsuz koşusudur; istemci `langgraph_sdk` (harness `Runs`
+sözleşmesi, `modules/harness/adapters/http_runs.py`).
+
+```
+POST /runs/wait     {assistant_id: "assistant:<slug>", input: {messages}, context, command?}  → values
+POST /runs/stream   aynı gövde + stream_mode                                                  → SSE
+  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_embed_*,
+             attachments, collection_ids, draft)
+  command  = onay kararı {resume: {action_id, decision: approve | reject}}
+  values   = {messages: [{type: "ai", content}], hisar: {sources, steps, pending_action, action, files,
+             not_found, recorded, ...}, usage}
+  SSE      = metadata · messages ([AIMessageChunk, {}]) · custom (adım) · values · error {error, message,
+             details?} · end
+```
+Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
+`/v1/chat/completions`'ı kullanır. Desteklenmeyen Agent Protocol alanı (thread, checkpoint, webhook...) → 422.
+
 ### Çalıştırmalar — `/v1/runs` (H6, ADR-046)
 
 Müşterinin API anahtarıyla (portal / gömme anahtarı `forbidden`). Çalıştırmayı yalnızca başlatan anahtar görür.

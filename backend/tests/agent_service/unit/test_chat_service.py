@@ -15,7 +15,7 @@ from ..fakes import FakeTenantLimits
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
 
 
-async def assistant_not_available(caller: CallerKey, body: dict):
+async def assistant_not_available(caller: CallerKey, body: dict, *, protocol: str = "openai"):
     """Önek işleyicisi sahtesi (gerçeği AgentRunner.handle)."""
     raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
 
@@ -81,7 +81,7 @@ async def test_new_route_is_a_registration_not_a_code_change(chat, models):
     """O ilkesi: yeni tür kayıtla eklenir; ChatService gövdesi değişmez."""
     seen = []
 
-    async def runner(caller, body):
+    async def runner(caller, body, *, protocol="openai"):
         seen.append((caller, body["model"]))
         return Completion({"ok": True})
 

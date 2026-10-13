@@ -23,7 +23,14 @@ from portal_api.domain.chat import (
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
 from portal_api.domain.evaluation import JUDGE_MODEL
 from portal_api.domain.general_assistant import GENERAL_MODEL
-from portal_api.ports import ApiKeyGateway, AssistantGateway, ChatKeyStore, RateLimiter, TenantScope
+from portal_api.ports import (
+    ApiKeyGateway,
+    AssistantGateway,
+    ChatKeyStore,
+    ModelGateway,
+    RateLimiter,
+    TenantScope,
+)
 
 log = logging.getLogger("hisar.chat")
 
@@ -46,9 +53,9 @@ class _Call:
     temperature: float | None = None
     stream: bool = True           # asistan başına `stream` (düz modelde hep açık); platform anahtarı ayrıca
 
-    def extra(self) -> dict:
-        return {"system": self.system, "temperature": self.temperature} \
-            if self.system is not None or self.temperature is not None else {}
+    @property
+    def is_agent(self) -> bool:
+        return self.model.startswith("assistant:")
 
 
 class ChatService:
@@ -56,11 +63,12 @@ class ChatService:
     Harcama kiracıya (ADR-009): kiracı takımında kısa ömürlü portal sohbet anahtarı.
     Her yöntemin `stream_*` eşi cevabı yazıldıkça iletir; doğrulama ve sınırlar akış başlamadan uygulanır."""
 
-    def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
+    def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway, models: ModelGateway,
                  key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None,
                  streaming: bool = True, model_name: Callable[[str], str] = str) -> None:
-        """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
-        self._scope, self._keys, self._assistants = scope, keys, assistants
+        """`assistants`: asistan koşusu; `models`: düz model (playground, yargıç). `model_name`: rol (strong,
+        medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
+        self._scope, self._keys, self._assistants, self._models = scope, keys, assistants, models
         self._model_name = model_name
         self._store, self._limiter = key_store, limiter
         self._skills = known_skills
@@ -233,14 +241,13 @@ class ChatService:
         started = time.monotonic()
         key = await self._key(call)
         try:
-            answer = await self._assistants.ask(key, call.model, call.messages, call.metadata, **call.extra())
+            answer = await self._ask(key, call)
         except AppError as exc:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
             await self._store.drop(call.actor.tenant_id, call.actor.subject, call.groups)
-            answer = await self._assistants.ask(await self._key(call), call.model, call.messages, call.metadata,
-                                                **call.extra())
+            answer = await self._ask(await self._key(call), call)
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
     async def _open(self, call: _Call) -> AsyncIterator[ChatEvent]:
@@ -254,7 +261,7 @@ class ChatService:
     async def _relay(self, call: _Call, key: str) -> AsyncIterator[ChatEvent]:
         started, emitted = time.monotonic(), False
         try:
-            async for event in self._assistants.stream(key, call.model, call.messages, call.metadata, **call.extra()):
+            async for event in self._stream(key, call):
                 emitted = True
                 yield _timed(event, started)
             return
@@ -262,9 +269,18 @@ class ChatService:
             if exc.code != "invalid_api_key" or emitted:
                 raise
         await self._store.drop(call.actor.tenant_id, call.actor.subject, call.groups)
-        async for event in self._assistants.stream(await self._key(call), call.model, call.messages, call.metadata,
-                                                   **call.extra()):
+        async for event in self._stream(await self._key(call), call):
             yield _timed(event, started)
+
+    async def _ask(self, key: str, call: _Call) -> ChatAnswer:
+        if call.is_agent:
+            return await self._assistants.ask(key, call.model, call.messages, call.metadata)
+        return await self._models.ask(key, call.model, call.messages, call.system, call.temperature)
+
+    def _stream(self, key: str, call: _Call) -> AsyncIterator[ChatEvent]:
+        if call.is_agent:
+            return self._assistants.stream(key, call.model, call.messages, call.metadata)
+        return self._models.stream(key, call.model, call.messages, call.system, call.temperature)
 
     async def _admit(self, call: _Call) -> None:
         if not await self._limiter.hit(f"agent:{call.actor.tenant_id}", call.per_minute, 60):

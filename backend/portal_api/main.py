@@ -87,8 +87,11 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
         app.state.sandbox_bucket = None
         try:
-            async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client:
+            async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client, \
+                    httpx.AsyncClient(base_url=settings.agent_service_url, timeout=settings.agent_timeout_s,
+                                      transport=http_transport) as agent_http:
                 app.state.http = client
+                app.state.agent_http = agent_http      # asistan koşusu: Agent Protocol istemcisi (HS 4c)
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 with metrics.serve(settings.metrics_port):
                     if settings.eval_worker_enabled:
