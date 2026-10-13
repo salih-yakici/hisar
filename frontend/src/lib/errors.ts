@@ -203,6 +203,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invalid_api_key: k("API anahtarı geçersiz ya da silinmiş. Portaldan yeni bir anahtar oluştur."),
   key_not_bound_to_tenant: k("Bu anahtar bir kuruma bağlı değil. Portaldan oluşturulan bir anahtar kullan."),
   assistant_not_found: k("Asistan bulunamadı. Adını kontrol et ya da katalogdan bir asistan seç."),
+  thread_exists: k("Bu kimlikle bir thread zaten var. Yeni bir kimlik kullan ya da mevcut thread'i aç."),
+  thread_limit_reached: k("Anahtar başına thread sınırına ulaşıldı. Eski thread'leri sil ya da yöneticinden sınırı artırmasını iste."),
   config_invalid: k("Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet."),
   request_token_limit_exceeded: k("İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür."),
   budget_exceeded: k("Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş."),

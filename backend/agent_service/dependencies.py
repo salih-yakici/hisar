@@ -33,11 +33,14 @@ from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
+from agent_service.services.thread_service import ThreadService
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.conversations.adapters.pg_threads import PgThreads
+from modules.conversations.contract import Threads
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -179,6 +182,17 @@ def get_assistant_directory(
     store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AssistantDirectory:
     return AssistantDirectory(agent_sources(store), limits)
+
+
+def get_threads(request: Request) -> Threads:
+    return PgThreads(request.app.state.sessions)
+
+
+def get_thread_service(
+    threads: Threads = Depends(get_threads),
+    limits: TenantLimits = Depends(get_tenant_limits),
+) -> ThreadService:
+    return ThreadService(threads, limits)
 
 
 def get_chat_service(

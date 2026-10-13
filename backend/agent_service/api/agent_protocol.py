@@ -2,17 +2,21 @@
 - Durumsuz koşu `/runs/wait`, `/runs/stream` (domain/run_stream.py).
 - Asistanlar `/assistants/search`, `/assistants/count`, `/assistants/{id}`, `/assistants/{id}/schemas`
   (services/assistant_directory.py).
+- Thread'ler `/threads`, `/threads/search`, `/threads/count`, `/threads/{id}` (oku / metadata / sil),
+  `/threads/{id}/state`, `/threads/{id}/history` (services/thread_service.py): yalnızca API anahtarının kendi
+  thread'leri.
 Şimdilik müşteri API'si değildir: yalnızca portal sohbet ve gömme anahtarı (dışarı açma AP adım 4; docs/03)."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from agent_service.api.auth import get_caller
-from agent_service.dependencies import get_assistant_directory, get_chat_service
+from agent_service.dependencies import get_assistant_directory, get_chat_service, get_thread_service
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
 from agent_service.domain.run_stream import chat_body, values
 from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.chat_service import ChatService
+from agent_service.services.thread_service import ThreadService
 from hisar_core.errors import AppError
 
 router = APIRouter()
@@ -72,3 +76,56 @@ async def assistant_schemas(assistant_id: str, caller: CallerKey = Depends(get_c
                             directory: AssistantDirectory = Depends(get_assistant_directory)):
     _internal(caller)
     return await directory.schemas(caller, assistant_id)
+
+
+async def _json(request: Request) -> object:
+    return await request.json() if await request.body() else None
+
+
+@router.post("/threads")
+async def create_thread(request: Request, caller: CallerKey = Depends(get_caller),
+                        threads: ThreadService = Depends(get_thread_service)):
+    return await threads.create(caller, await _json(request))
+
+
+@router.post("/threads/search")
+async def search_threads(request: Request, caller: CallerKey = Depends(get_caller),
+                         threads: ThreadService = Depends(get_thread_service)):
+    return await threads.search(caller, await _json(request))
+
+
+@router.post("/threads/count")
+async def count_threads(request: Request, caller: CallerKey = Depends(get_caller),
+                        threads: ThreadService = Depends(get_thread_service)):
+    return await threads.count(caller, await _json(request))
+
+
+@router.get("/threads/{thread_id}")
+async def get_thread(thread_id: str, caller: CallerKey = Depends(get_caller),
+                     threads: ThreadService = Depends(get_thread_service)):
+    return await threads.get(caller, thread_id)
+
+
+@router.patch("/threads/{thread_id}")
+async def update_thread(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
+                        threads: ThreadService = Depends(get_thread_service)):
+    return await threads.update(caller, thread_id, await _json(request))
+
+
+@router.delete("/threads/{thread_id}", status_code=204)
+async def delete_thread(thread_id: str, caller: CallerKey = Depends(get_caller),
+                        threads: ThreadService = Depends(get_thread_service)):
+    await threads.delete(caller, thread_id)
+    return Response(status_code=204)
+
+
+@router.get("/threads/{thread_id}/state")
+async def thread_state(thread_id: str, caller: CallerKey = Depends(get_caller),
+                       threads: ThreadService = Depends(get_thread_service)):
+    return await threads.state(caller, thread_id)
+
+
+@router.post("/threads/{thread_id}/history")
+async def thread_history(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
+                         threads: ThreadService = Depends(get_thread_service)):
+    return await threads.history(caller, thread_id, await _json(request))

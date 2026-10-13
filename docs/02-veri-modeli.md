@@ -801,6 +801,22 @@ bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conv
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
 kalır.
 
+## Agent Protocol thread'leri (göç 0050, AP adım 2, ADR-063)
+
+Thread = konuşma (`conversations`, sahibi conversations modülü):
+```sql
+ALTER TABLE conversations ALTER user_id DROP NOT NULL;
+ALTER TABLE conversations ADD owner_key_ref text CHECK (owner_key_ref ~ '^[0-9a-f]{24}$');  -- API anahtarının izi
+ALTER TABLE conversations ADD CHECK ((user_id IS NULL) <> (owner_key_ref IS NULL));       -- tam olarak bir sahip
+ALTER TABLE conversations ADD metadata jsonb NOT NULL DEFAULT '{}'
+      CHECK (jsonb_typeof(metadata) = 'object' AND length(metadata::text) <= 4096);
+-- target_kind: assistant | collection | general | none (asistansız thread; ilk koşu bağlar)
+CREATE INDEX conversations_key_recent ON conversations (tenant_id, owner_key_ref, updated_at DESC)
+       WHERE owner_key_ref IS NOT NULL;
+```
+Portal konuşmaları değişmez (kullanıcılı). Saklama süpürücüsü ikisini de kapsar (`conversation_retention_days`).
+Geri dönüşte API thread'leri silinir.
+
 ## Eski dört göz sütunları silindi (göç 0049, AP adım 0)
 
 `tenant_publish_rules.four_eyes_publish / _write / _skills / _rules` silindi; bayraklar 0047'den beri platformun

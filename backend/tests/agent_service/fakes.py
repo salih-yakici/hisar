@@ -8,7 +8,7 @@ class FakeTenantLimits:
     """TenantLimits: varsayılan + kiracı bazında elle verilen değerler."""
 
     DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000, Limit.CHAT_HISTORY_TOKENS: 12000,
-                Limit.AGENT_PROTOCOL_PAGE_MAX: 100}
+                Limit.AGENT_PROTOCOL_PAGE_MAX: 100, Limit.THREADS_PER_KEY: 1000}
 
     def __init__(self, per_tenant: dict[UUID, dict[Limit, int]] | None = None) -> None:
         self._per_tenant = per_tenant or {}

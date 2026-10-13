@@ -1113,6 +1113,26 @@ Yalnızca yayımlı asistanlar; ad süzgeci Türkçe büyük-küçük harf duyar
 skill, araçlar) hiçbir alanda yok. Gömme anahtarı yalnızca kendi asistanını görür. Asistanlarda metadata yok:
 `metadata` süzgeci boş liste döner. Yazma uçları (`POST /assistants`, `PATCH`) yok: asistan studio'da yönetilir.
 
+Thread'ler (AP adım 2; `client.threads.*`). Yalnızca **API anahtarı**, kendi thread'leri (sahip = anahtarın izi);
+portal sohbet ve gömme anahtarı `404 not_found` (portal konuşmaları `/conversations`'da). Thread = konuşma
+(conversations modülü, göç 0050); saklama `conversation_retention_days`.
+```
+POST   /threads                {thread_id?, metadata?, if_exists?: raise | do_nothing}            → Thread
+POST   /threads/search         {metadata?, ids?, status?, limit, offset, sort_by: created_at | updated_at,
+                                sort_order, select?}                                              → [Thread]
+POST   /threads/count          {metadata?, status?}                                               → sayı
+GET    /threads/{id}           → Thread (values = {messages})
+PATCH  /threads/{id}           {metadata}  (birleştirir)                                          → Thread
+DELETE /threads/{id}           → 204
+GET    /threads/{id}/state     → ThreadState (values = {messages}; checkpoint_id = ileti sayısı)
+POST   /threads/{id}/history   {limit?, before?: {configurable: {checkpoint_id}}}  → [ThreadState] (her asistan
+                                cevabından sonraki durum, en yeni önce)
+  Thread   = {thread_id, created_at, updated_at, metadata, status: idle, values?, interrupts: {}}
+  metadata = düz nesne (anahtar ≤ 64, değer metin / sayı / mantıksal), ≤ 4 KB; arama içerme ile süzer
+```
+`copy`, `prune`, `update_state` ve checkpoint'ten durum okuma yok (AP K4). LangGraph'ın iç ara adımları dökülmez.
+`status` bugün hep `idle`; onay bekleyen işlem `interrupted` olarak adım 3'te.
+
 Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
 `/v1/chat/completions`'ı kullanır. Desteklenmeyen Agent Protocol alanı (thread, checkpoint, webhook...) → 422.
 
@@ -1180,6 +1200,8 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
 | `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `thread_exists` | 409 | Agent Protocol: bu kimlikle bir thread var (`if_exists: do_nothing` ile mevcut döner) |
+| `thread_limit_reached` | 429 | Agent Protocol: anahtar başına thread sınırı (`threads_per_key`) |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |

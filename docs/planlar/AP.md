@@ -53,6 +53,33 @@ Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde)
 - Thread silinince checkpoint'ler olayla silinir (`conversations.thread_deleted` → harness tüketicisi; HS 3 deseni).
 - `copy` ve `PATCH /threads/{id}/state` (durumu elle yazma) **yok**: denetlenemeyen geçmiş yazımı.
 
+#### Adım 2 ayrıntısı (TL onaylı, 2026-10-13: "uygundur")
+- **Göç 0050 (`conversations`):**
+  - `user_id` boş olabilir; yeni `owner_key_ref` (API anahtarının izi, `api_runs` ile aynı). Tam olarak biri dolu
+    (CHECK). Bugünkü portal konuşmaları değişmez.
+  - `target_kind`'a `none`: SDK thread'i asistansız açar; ilk koşu asistanı bağlar, başka asistanla koşu 409
+    `thread_assistant_mismatch` (adım 3).
+  - `metadata jsonb` (≤ 4 KB, düz anahtar-değer): Agent Protocol araması `metadata` ile süzer.
+- **conversations sözleşmesi `Threads`:** `create`, `get`, `search` (metadata, durum, sayfa, sıra), `count`,
+  `update_metadata`, `delete`, `messages`. Sahip `ThreadOwner` (kullanıcı ya da anahtar izi); her çağrı sahibe
+  süzülür (başkasının thread'i 404). Postgres uygulaması `modules/conversations/adapters/`, sahte + sözleşme testi.
+- **Uçlar (agent-service):** `POST /threads`, `POST /threads/search`, `POST /threads/count`,
+  `GET / PATCH / DELETE /threads/{id}`, `GET /threads/{id}/state`, `POST /threads/{id}/history`.
+  - Kim (TL, 2026-10-13: daraltma "evet, devam et"): yalnızca API anahtarı (sahip `owner_key_ref`); thread uçları
+    adım 2'de iç ağdan açık, dışarı açma adım 4'te (Traefik). Portal sohbet ve gömme anahtarı 404: portal
+    konuşmaları portalın kendi API'sinde kalır. **Tetikleyici:** portal ön yüzü SDK'ya geçerse platform
+    sözleşmesine Keycloak kimliği → kullanıcı eşlemesi eklenir, portal konuşmaları thread olarak görünür.
+  - `values` = `{messages}` (sahibin kendi iletileri); `status` = `idle` (onay bekleyen işlem `interrupted`
+    olarak adım 3'te, koşu bağlanınca).
+  - `history` = her asistan cevabından sonraki durum (ileti dizisi), en yeni önce. `checkpoint_id` iletinin sırası.
+    LangGraph'ın iç checkpoint'leri (ara adımlar) dökülmez.
+  - `PATCH` yalnızca `metadata`; `copy`, `prune`, `update_state` 422 / yok (K4).
+  - Silme: konuşma + iletileri + ekleri (bugünkü portal silmesi); onay bekleyen işlem ve checkpoint olayla
+    (`conversations.thread_deleted` → harness tüketicisi, adım 3 ile birlikte).
+- **Kısıt:** `threads_per_key` (1.000; anahtar başına açık thread). Saklama: mevcut `conversation_retention_days`.
+- **Test:** sözleşme testi (sahte + Postgres: sahiplik, metadata araması, sayfa), uyum testi
+  (`client.threads.*` → gerçek agent-service), DB (RLS, anahtar sahipliği), E2E: portal sohbet geçmişi değişmeden.
+
 ### 3.3 Thread koşuları ve arka plan koşusu
 - `POST /threads/{id}/runs` (arka plan), `/runs/wait`, `/runs/stream`, `GET /threads/{id}/runs`,
   `GET …/runs/{run_id}`, `POST …/cancel`, `GET …/join`, `GET …/stream` (yeniden bağlanma), `DELETE`.
@@ -60,6 +87,12 @@ Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde)
   `enqueue`; `interrupt` / `rollback` yok.
 - Onay: koşu `interrupted` durumunda durur; devam `command.resume` (4c'deki biçim).
 - Durumsuz koşuda `on_completion`: `delete` (varsayılan) ya da `keep`.
+
+- **Son kullanıcı ölçümü (TL, 2026-10-13; isteğe bağlı):** müşteri tüketimi kendi son kullanıcısına göre ölçmek
+  isterse koşuda / thread'de `metadata.user_id` (OpenAI uyumlu uçta `user`) gönderir; istemezse göndermez, hiçbir
+  şey değişmez. Gönderilirse koşu kaydına yazılır, LiteLLM'e son kullanıcı olarak geçer (sürümde doğrulanır),
+  kullanım raporu ona göre kırılır. Yalnızca raporlama: erişimi belirlemez (sahip yine anahtar). Takma ad önerilir
+  (e-posta / TCKN değil); biçim ve uzunluk sınırlı, loglanmaz. Aynı adımda koşu kaydına anahtarın izi eklenir.
 
 ### 3.4 Webhook
 - Koşu başına `webhook` adresi **yalnızca kurumun kayıtlı ve etkin webhook'larından biri** olabilir; başka adres
