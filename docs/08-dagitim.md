@@ -366,7 +366,9 @@ sonra kod dağıt, sonra eski sütunu kaldır).
 
 Prometheus (metrik) + Loki (log) + Alloy (toplayıcı) + Alertmanager (alarm) +
 Grafana (görüntü), hepsi kendi sunucumuzda. Yapılandırma `infra/observability/`;
-compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse'ta (ADR-005).
+compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse v4'te (ADR-005, H16): LiteLLM `langfuse_otel`
+geri çağrısıyla OTel üzerinden gönderir (`LANGFUSE_HOST` iç adres; yoksa Cloud'a giderdi, `tests/test_litellm_config.py`
+denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Observations API v2 (`/api/public/v2/observations`).
 
 ### Kaynaklar
 

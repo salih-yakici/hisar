@@ -185,3 +185,17 @@ def test_no_minio_left_in_infra():
     """H15 (ADR-028 eki): MinIO hiçbir biçimde kullanılmaz (§8); ad compose ve örnek ortamda geçmez."""
     for name in ("compose.yml", "compose.gpu.yml", ".env.example", "Makefile"):
         assert "minio" not in (INFRA_DIR / name).read_text(encoding="utf-8").lower(), name
+
+
+def test_clickhouse_keeps_query_log_for_langfuse_v4():
+    """Langfuse v4 arka plan göçleri sorgu durumunu system.query_log'dan okur (H16); bellek ayarı onu kapatmaz,
+    yalnızca kısa saklama süresiyle sınırlar."""
+    xml = (INFRA_DIR / "clickhouse" / "low-memory.xml").read_text(encoding="utf-8")
+    assert '<query_log remove="1"/>' not in xml
+    assert "<ttl>event_date + INTERVAL 1 DAY DELETE</ttl>" in xml
+
+
+def test_langfuse_v4_write_mode_is_explicit():
+    env = COMPOSE["x-langfuse-env"]
+    assert env["LANGFUSE_MIGRATION_V4_WRITE_MODE"] == "events_only"
+    assert env["TELEMETRY_ENABLED"] == "false"                      # veri dışarı çıkmaz (ADR-005)

@@ -399,7 +399,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
 | | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
-| | Gözlem | Langfuse (self-hosted; v4'e H16'da; bağımlılıkları ClickHouse ve ayrı Redis `redis-langfuse`), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
+| | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
 | | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
 | | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |

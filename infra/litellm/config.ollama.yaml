@@ -11,8 +11,8 @@ general_settings:
 litellm_settings:
   drop_params: true
   turn_off_message_logging: true     # müşteri verisi geliştirici aracında birikmesin
-  success_callback: ["langfuse"]
-  failure_callback: ["langfuse"]
+  success_callback: ["langfuse_otel"]   # OTel + v4 alım başlığı (H16); adres LANGFUSE_HOST (iç ağ), Cloud yok
+  failure_callback: ["langfuse_otel"]
 
 # Geçici bağlantı / 5xx hatasında yeniden deneme (ADR-050): ajan boş cevabı kendisi ele alır, bu yalnızca taşıma hatası
 router_settings:

@@ -13,8 +13,8 @@ general_settings:
 litellm_settings:
   drop_params: true
   turn_off_message_logging: true
-  success_callback: ["langfuse"]
-  failure_callback: ["langfuse"]
+  success_callback: ["langfuse_otel"]   # OTel + v4 alım başlığı (H16); adres LANGFUSE_HOST (iç ağ), Cloud yok
+  failure_callback: ["langfuse_otel"]
 
 router_settings:
   routing_strategy: least-busy

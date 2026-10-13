@@ -2252,3 +2252,19 @@ MinIO imajları ve `miniodata` volume'u kaldırıldı. Politika adı `langfuse-o
 
 **Geri dönüş koşulu.** `rc` 1.0 öncesi: kırıcı değişiklikte sürüm sabit kalır; sorun çözülemezse RustFS yönetim
 API'sinin belgelenmiş uçları ADR ile değerlendirilir.
+
+
+### ADR-005 eki — Langfuse v4 (H16, 2026-10-13)
+
+**Karar.** Langfuse `3.225.11` → `4.46.0` (web + worker, özetle sabit), ClickHouse `24.10` → `26.4.5.143`.
+LiteLLM geri çağrısı `langfuse` (Python SDK v2; v4 reddeder) → `langfuse_otel` (OTel, `x-langfuse-ingestion-version:
+4`); adres `LANGFUSE_HOST` iç ağ, test denetler (adres yoksa Cloud'a giderdi, §7.11). Yazma kipi doğrudan
+`events_only` (TL kararı K1: tek gönderici OTel'e geçti, veri 3 MiB, yedek alındı); eski veri Langfuse'un kendi
+arka plan göçleriyle taşındı, geçici tablolar silindi. ClickHouse'ta `system.query_log` v4 göçleri için açıldı,
+1 gün TTL ile sınırlı (bellek ayarı diğer sistem günlüklerini kapalı tutar). ClickHouse parolası yenilendi.
+
+**Reddedilenler.** Önce `dual` kip (yalnızca eski SDK'lı istemcisi olan büyük kurulumlar için anlamlı); kendi
+aktarıcımız (LiteLLM'in OTel geri çağrısı var).
+
+**Geri dönüş koşulu.** v3'e dönüş imaj değişimiyle olmaz: v4 web imajındaki `migrate` ile ClickHouse şeması 37'ye
+sarılır ya da H16 öncesi yedeklerden (`infra/backups/clickhouse-v3-*`, `make backup`) geri yüklenir.

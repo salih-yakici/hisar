@@ -11,7 +11,7 @@ x-hardened: &hardened
   read_only: true
   tmpfs: ["/tmp:size=256m,mode=1777"]
 
-# Langfuse v3: web + worker ortak yapılandırma
+# Langfuse v4: web + worker ortak yapılandırma (H16, ADR-005 eki)
 x-langfuse-env: &langfuse-env
   DATABASE_URL: ${LANGFUSE_DATABASE_URL}
   NEXTAUTH_URL: http://localhost:3000
@@ -24,6 +24,9 @@ x-langfuse-env: &langfuse-env
   CLICKHOUSE_USER: clickhouse
   CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
   CLICKHOUSE_CLUSTER_ENABLED: "false"
+  # v4 veri modeli: yalnızca yeni events tabloları; eski veri arka plan göçüyle taşınır (TL kararı K1, H16)
+  LANGFUSE_MIGRATION_V4_WRITE_MODE: events_only
+  LANGFUSE_BACKGROUND_MIGRATION_V4_DROP_PID_TID_SORTING_TABLES: "true"   # geriye doldurma bittikten sonra geçici tablolar
   REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD}@redis-langfuse:6379
   LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
   LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
@@ -344,7 +347,7 @@ services:
   clickhouse:
     <<: *restart
     profiles: [observability]
-    image: clickhouse/clickhouse-server:24.10.2.80-alpine@sha256:82499fdb60e5bfaefb1e8f06f00a8857d61643fd6081c3f476ab6c7ff6d78766
+    image: clickhouse/clickhouse-server:26.4.5.143-alpine@sha256:2964fa4690a6fdfd942e7d9e84aaabb82a85cc3d848e191a2bd8b94e1ff641a8
     environment:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: clickhouse
@@ -376,7 +379,7 @@ services:
   langfuse-worker:
     <<: *restart
     profiles: [observability]
-    image: langfuse/langfuse-worker:3.225.11@sha256:8a28c946bb5401eef488153fa294db5a79bd99dd5c90db8e4d39559374c9ebd3
+    image: langfuse/langfuse-worker:4.46.0@sha256:3568d2d1eb5dd570f4087b37972ddffa3f6ae4f872553e0b0e2eedf4896a29e9
     depends_on: &langfuse-deps
       postgres: {condition: service_healthy}
       clickhouse: {condition: service_healthy}
@@ -394,7 +397,7 @@ services:
   langfuse:
     <<: *restart
     profiles: [observability]
-    image: langfuse/langfuse:3.225.11@sha256:a343f64e035eb01aeea358703a0428945d909d01e19452509a5a830862dda878
+    image: langfuse/langfuse:4.46.0@sha256:755b821ba8f73a20d43d90e68f2b75d2f597dd164c55890f67a05f5a8d0f0e24
     depends_on: *langfuse-deps
     environment:
       <<: *langfuse-env
