@@ -6,7 +6,8 @@ Kullanıcı tarafı — harness şuna dayanır:
 - sürüm, yayın anındaki koleksiyonları ve skill anlık görüntüsünü taşır;
 - genel asistan ayarı ve kurum talimatı ayarlanmamışsa (açık, "") ve "";
 - kurum skill'lerinden yalnızca istenen ve yayımlanmış olanlar döner;
-- başka kiracının asistanı görünmez.
+- başka kiracının asistanı görünmez;
+- asistan listesinde (Agent Protocol) yalnızca yayımlılar, ad süzgeci büyük-küçük harf duyarsız, sıralama kararlı.
 """
 import uuid
 
@@ -94,3 +95,49 @@ async def test_tenant_settings_and_published_skills(seeded):
     assert set(got) == {skill} and (got[skill].instruction, got[skill].version) == ("Başlık + üç madde", 1)
     assert await catalog.tenant_skills(t, ()) == {}
     assert await catalog.tenant_skills(other, (skill,)) == {}
+
+
+@pytest.fixture(params=["sahte", "postgres"])
+async def listed(request, app_engine, tenants):
+    """Ortak ad belirteci taşıyan üç asistan: ikisi yayımlı (Alfa, Beta), biri yalnızca taslak (Gama). Kiracının
+    başka asistanları belirteçle dışarıda kalır. → (katalog, kiracı, öteki kiracı, belirteç, kısa adlar)"""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    token = uuid.uuid4().hex[:6]
+    slugs = {n: f"lst-{n.lower()}-{token}" for n in ("Alfa", "Beta", "Gama")}
+    if request.param == "sahte":
+        catalog = FakeAssistantCatalog()
+        for n, slug in slugs.items():
+            catalog.add(acme, slug, f"{n} İK {token}", DRAFT, versions={1: (V1, (), None)} if n != "Gama" else {},
+                        published=1 if n != "Gama" else None, description=f"{n} açıklaması")
+        yield catalog, acme, globex, token, slugs
+        return
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    ids = []
+    async with tenant_session(sessions, acme) as s:
+        repo = PgAssistantRepository(s, acme)
+        for n, slug in slugs.items():
+            aid = await repo.create(slug, f"{n} İK {token}", f"{n} açıklaması", None, None, DRAFT, None)
+            ids.append(aid)
+            if n != "Gama":
+                await repo.add_version(aid, V1, (), {}, FP, "v1", "test", target="all")
+    yield PgAssistantCatalog(sessions), acme, globex, token, slugs
+    async with tenant_session(sessions, acme) as s:
+        for aid in ids:
+            await PgAssistantRepository(s, acme).delete(aid)
+
+
+async def test_published_lists_only_published_with_filters_sort_and_paging(listed):
+    catalog, t, other, token, slugs = listed
+    c: AssistantCatalog = catalog
+    got = await c.published(t, name=token.upper())                       # büyük-küçük harf duyarsız
+    assert [a.slug for a in got] == [slugs["Alfa"], slugs["Beta"]]        # taslak (Gama) yok
+    assert (got[0].name, got[0].description, got[0].version) == (f"Alfa İK {token}", "Alfa açıklaması", 1)
+    assert got[0].created_at.tzinfo is not None
+    assert [a.slug for a in await c.published(t, name=token, descending=True)] == [slugs["Beta"], slugs["Alfa"]]
+    assert [a.slug for a in await c.published(t, name=token, limit=1, offset=1)] == [slugs["Beta"]]
+    assert [a.slug for a in await c.published(t, slug=slugs["Beta"])] == [slugs["Beta"]]
+    assert await c.published(t, slug=slugs["Gama"]) == []
+    assert await c.count_published(t, token) == 2
+    assert [a.slug for a in await c.published(t, name=f"alfa ik {token}")] == [slugs["Alfa"]]   # Türkçe İ
+    assert await c.count_published(t, f"IK {token}") == 2 and await c.count_published(t, f"ık {token}") == 2
+    assert await c.published(other, name=token) == [] and await c.count_published(other, token) == 0

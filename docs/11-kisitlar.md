@@ -37,6 +37,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `archive_max_members` | global | 10 000 | aynı yerler | **güvenlik 2026-10 — uygulanıyor** |
 | `concurrent_ingest_jobs` | global | 1 | ingest-worker: DBOS `ingest` kuyruğunun `global_concurrency`'si (H17) | 1.3 |
 | `dbos_retention_days` | global | 7 | portal-api `platform.dbos_retention`: biten DBOS iş kayıtları (girdi, çıktı, adımlar) silinir; `audit_log` ayrıdır, silinmez | **H17 — uygulanıyor** |
+| `agent_protocol_page_max` | global | 100 | Agent Protocol listelerinde (`/assistants/search`; AP'de thread ve koşu) tek sayfadaki kayıt; üstü 422 | **AP — uygulanıyor** |
 | `embed_batch_size` | global | 32 | ingest-worker | 1.3 |
 | `embed_batch_pause_ms` | global | 200 | ingest-worker | 1.3 |
 | `ingest_pause_queue_depth` | global | 20 | ingest-worker ön kontrolü | 1.3 |

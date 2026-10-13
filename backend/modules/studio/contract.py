@@ -6,6 +6,7 @@ ayarlarını okuduğu tek yol (HS 4a).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import ClassVar, Protocol
 from uuid import UUID
 
@@ -39,8 +40,32 @@ class StoredAssistant:
     collection_ids: tuple[UUID, ...]
     skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
 
+ASSISTANT_SORTS = ("name", "created_at", "updated_at")
+
+
+@dataclass(frozen=True)
+class AssistantSummary:
+    """Yayımlı asistanın kimlik kartı (Agent Protocol asistan listesi, AP adım 1): tanım yok."""
+    slug: str
+    name: str
+    description: str | None
+    version: int                          # etkin yayın sürümü
+    created_at: datetime
+    updated_at: datetime
+
+
 class AssistantCatalog(Protocol):
     """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
+
+    async def published(self, tenant_id: UUID, *, name: str | None = None, slug: str | None = None,
+                        sort: str = "name", descending: bool = False, limit: int = 10,
+                        offset: int = 0) -> list[AssistantSummary]:
+        """Yalnızca yayımlı asistanlar (yayınlanmamış çağrılamaz). `name`: ada alt dize, Türkçe büyük-küçük harf
+        duyarsız (İ / I / ı / i aynı; harness `fold_name`);
+        `sort`: ASSISTANT_SORTS (eşitlikte kısa ada göre)."""
+        ...
+
+    async def count_published(self, tenant_id: UUID, name: str | None = None) -> int: ...
 
     async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
         """`None`: etkin yayın (yayınlanmamışsa None) · `"draft"`: taslak · `int`: o yayın sürümü (ADR-043)."""

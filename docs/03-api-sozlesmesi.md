@@ -1083,7 +1083,7 @@ devam aşağıdaki `actions` ucuyla verilir.
 
 ### İç koşu uçları — Agent Protocol (HS 4c)
 
-Portalın asistan koşusu için iç taşıması; müşteri API'si değildir (Traefik dışarı açmaz, API anahtarı `404
+Portalın asistan koşusu için iç taşıması; müşteri API'si değildir (dışarı açma AP adım 4) (Traefik dışarı açmaz, API anahtarı `404
 not_found`). Biçim LangGraph Agent Protocol'ünün durumsuz koşusudur; istemci `langgraph_sdk` (harness `Runs`
 sözleşmesi, `modules/harness/adapters/http_runs.py`).
 
@@ -1098,6 +1098,21 @@ POST /runs/stream   aynı gövde + stream_mode                                  
   SSE      = metadata · messages ([AIMessageChunk, {}]) · custom (adım) · values · error {error, message,
              details?} · end
 ```
+Asistanlar (AP adım 1; `client.assistants.*`):
+```
+POST /assistants/search  {name?, graph_id?, metadata?, limit (1–agent_protocol_page_max, 10), offset,
+                          sort_by: name | created_at | updated_at, sort_order: asc | desc, select?}  → [Assistant]
+POST /assistants/count   {name?, graph_id?, metadata?}                                                → sayı
+GET  /assistants/{assistant_id}            → Assistant          (yoksa / yayımlanmamışsa 404 assistant_not_found)
+GET  /assistants/{assistant_id}/schemas    → {graph_id, input_schema, output_schema, state_schema, config_schema: null,
+                                              context_schema}   (context_schema = ajanın yapılandırma şeması)
+  Assistant = {assistant_id: "assistant:<kısa ad>", graph_id: "assistant", config: {}, context: {}, metadata: {},
+               version, name, description, created_at, updated_at}
+```
+Yalnızca yayımlı asistanlar; ad süzgeci Türkçe büyük-küçük harf duyarsız (İ / I / ı / i aynı). Tanım (talimat,
+skill, araçlar) hiçbir alanda yok. Gömme anahtarı yalnızca kendi asistanını görür. Asistanlarda metadata yok:
+`metadata` süzgeci boş liste döner. Yazma uçları (`POST /assistants`, `PATCH`) yok: asistan studio'da yönetilir.
+
 Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
 `/v1/chat/completions`'ı kullanır. Desteklenmeyen Agent Protocol alanı (thread, checkpoint, webhook...) → 422.
 

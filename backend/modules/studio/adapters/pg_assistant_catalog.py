@@ -1,4 +1,4 @@
-"""AssistantStore'un Postgres uygulaması: tenant_session (RLS) + açık tenant_id (ANAYASA §7.1)."""
+"""AssistantCatalog'un Postgres uygulaması: tenant_session (RLS) + açık tenant_id (ANAYASA §7.1)."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.assistants import Definition
 from hisar_core.db import tenant_session
 from hisar_core.skills import Skill
-from modules.studio.contract import StoredAssistant
+from modules.studio.contract import AssistantSummary, StoredAssistant
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition,
@@ -35,6 +35,16 @@ _TEST = text("""
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
      WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = a.test_version
 """)
+
+# Yayımlı asistanların kartı; ad süzgeci Türkçe büyük-küçük harf duyarsız alt dize (harness `fold_name`'in SQL
+# karşılığı; strpos: joker karakter kaçışı gerekmez)
+_PUBLISHED_FILTER = """
+     WHERE a.tenant_id = :t AND a.published_version IS NOT NULL
+       AND (CAST(:slug AS text) IS NULL OR a.slug = :slug)
+       AND (CAST(:name AS text) IS NULL
+            OR strpos(translate(lower(a.name), 'ı', 'i'), translate(lower(:name), 'ı', 'i')) > 0)
+"""
+_SORT_COLUMNS = {"name": "a.name", "created_at": "a.created_at", "updated_at": "a.updated_at"}
 
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
@@ -68,6 +78,27 @@ class PgAssistantCatalog:
             snapshot = json.loads(snapshot)
         return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids),
                                snapshot)
+
+    async def published(self, tenant_id: UUID, *, name: str | None = None, slug: str | None = None,
+                        sort: str = "name", descending: bool = False, limit: int = 10,
+                        offset: int = 0) -> list[AssistantSummary]:
+        column = _SORT_COLUMNS[sort]                    # sözleşme dışı sıralama KeyError: çağıran doğrular
+        direction = "DESC" if descending else "ASC"
+        query = text(f"""
+            SELECT a.slug, a.name, a.description, a.published_version, a.created_at, a.updated_at
+              FROM assistants a {_PUBLISHED_FILTER}
+             ORDER BY {column} {direction}, a.slug
+             LIMIT :limit OFFSET :offset""")
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(query, {"t": tenant_id, "slug": slug, "name": name, "limit": limit,
+                                            "offset": offset})).all()
+        return [AssistantSummary(r.slug, r.name, r.description, r.published_version, r.created_at, r.updated_at)
+                for r in rows]
+
+    async def count_published(self, tenant_id: UUID, name: str | None = None) -> int:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return int((await s.execute(text(f"SELECT count(*) FROM assistants a {_PUBLISHED_FILTER}"),
+                                        {"t": tenant_id, "slug": None, "name": name})).scalar_one())
 
     async def general(self, tenant_id: UUID) -> tuple[bool, str]:
         async with tenant_session(self._sessions, tenant_id) as s:

@@ -27,12 +27,12 @@ bunu da hazır edelim." İlke: ajan katmanında önce LangChain / LangGraph'ın 
 |---|---|
 | LangGraph Agent Server (`langgraph-api`, LangGraph Platform) | **Kullanılmaz.** Sunucu çalışma zamanı MIT değil; üretimde kendi barındırmada kurumsal lisans anahtarı istiyor (topluluk kaynakları; resmî koşullar sözleşme öncesi teyit edilir). Ayrıca kendi veritabanı şemasını, kimlik doğrulamasını ve kuyruğunu getirir: kiracı süzgeci + RLS, mühürlü ajan, modül tablo sahipliği ve DBOS kararımızla çakışır. |
 | Aegra (Apache-2.0, LangGraph SDK uyumlu açık sunucu) | **Kullanılmaz, başvuru olarak okunur.** Aynı sebep: kendi şeması ve kimliği; modüler monolitin sahiplik kurallarına oturmaz. |
-| Agent Protocol deposu (MIT): OpenAPI tanımı + üretilmiş Python sunucu iskeleti | **Tanım kullanılır, iskelet kullanılmaz.** OpenAPI dosyası `docs/vendor/`'a sürümüyle alınır; uçlarımız ona karşı test edilir. İskelet yalnızca boş gövdeler; tipler zaten `langgraph_sdk.schema`'da. |
+| Agent Protocol deposu (MIT): OpenAPI tanımı (0.1.6) + üretilmiş Python sunucu iskeleti | **Kullanılmaz (TL, 2026-10-13).** Bu tanım `langgraph_sdk`'ın konuştuğu LangGraph Server API'den farklı (`/agents` ve `capabilities`, `/runs/wait` yanıtı `{run, values, messages}`, hata gövdesi). Biz LangGraph Server API'yi izleriz; uyum kanıtı SDK'nın kendi çağrıları. **Tetikleyici:** LangChain dışı bir istemci Agent Protocol tanımıyla bağlanmak isterse `/agents` uçları o zaman eklenir. |
 | `langgraph_sdk` (MIT) | **İstemci ve tipler**; uyum testi bununla (her uç SDK'nın kendi çağrısıyla sınanır). |
 | LangGraph `PostgresStore` (`langgraph-checkpoint-postgres`, MIT) | Store yapılırsa bu kullanılır (yeni bağımlılık, TL kararı; K6). |
 
-Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde); **biçim, tipler, istemci ve uyum testi
-standardın.**
+Sonuç: **sunucu uçları bizim** (ince router'lar, mevcut servislerin önünde); **biçim LangGraph Server API'nin
+(`langgraph_sdk`'ın konuştuğu), tipler, istemci ve uyum testi SDK'nın.**
 
 ## 3. Kapsam
 
@@ -90,8 +90,7 @@ standardın.**
 
 ## 5. Test
 - **Uyum testi:** her uç `langgraph_sdk`'ın kendi çağrısıyla (`client.threads.*`, `client.runs.*`,
-  `client.assistants.*`) gerçek agent-service uygulamasına karşı. Ayrıca yanıtlar vendored OpenAPI tanımıyla
-  doğrulanır.
+  `client.assistants.*`) gerçek agent-service uygulamasına karşı (`tests/conformance/`).
 - Sözleşme testleri: conversations `Threads` (sahte + Postgres), harness `Runs` genişlemesi (sahte + HTTP).
 - DB: kiracı ayrımı, sahiplik, thread silmede checkpoint temizliği.
 - E2E: `langgraph_sdk` ile müşteri senaryosu (thread → koşu → onay → devam → webhook) ve portal sohbetinin
@@ -103,7 +102,7 @@ yazarken (api_runs + assistant_runs birleşmesi, dayanıklı koşu) bu uçlar s�
 
 Adımlar (her biri ayrı commit, plan → TL onayı → kod):
 0. HS kalıntısı: `tenant_publish_rules.four_eyes_*` sütunları göçle silinir (§15.21, §7.9).
-1. Asistan uçları + vendored OpenAPI + uyum testi altyapısı.
+1. Asistan uçları + uyum testi altyapısı (`tests/conformance/`, `langgraph_sdk` çağrılarıyla).
 2. conversations `Threads` sözleşmesi + göç + thread uçları (state, history).
 3. Thread koşuları ve arka plan koşusu (RunService üstüne), join / yeniden bağlanma.
 4. Webhook (kayıtlı adres), dışarı açma (Traefik `/agent`), docs/03, ADR-063.

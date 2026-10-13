@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol, TypedDict
 from uuid import UUID
 
@@ -74,10 +75,40 @@ class ResolvedAgent:
     sealed: bool = False
 
 
+AGENT_SORTS = ("name", "created_at", "updated_at")
+
+
+def fold_name(text: str) -> str:
+    """Ad aramasının karşılaştırma biçimi: küçük harf, Türkçe İ / I / ı / i ayrımı yok ("ik" → "İK Asistanı").
+    Postgres karşılığı `translate(lower(x), 'ı', 'i')` (lower('İ') = 'i'; Python'da birleşik nokta kalır)."""
+    return text.lower().replace("\u0307", "").replace("ı", "i")
+
+
+@dataclass(frozen=True)
+class AgentInfo:
+    """Ajanın kimlik kartı (Agent Protocol `Assistant`): tanım yok, mühürlü ajanda da gösterilebilir."""
+    assistant_id: str                     # "<kaynak>:<kimlik>"
+    name: str
+    description: str | None
+    version: int | None
+    created_at: datetime
+    updated_at: datetime
+    config_schema: ConfigSchema = ConfigSchema()
+
+
 class AgentSource(Protocol):
     """Bir ajan kaynağı (studio asistanı; sonra pazaryeri). `prefix` kayıt defterindeki ad (`assistant:<kimlik>`)."""
 
     prefix: str
+
+    async def search(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[AgentInfo]:
+        """Kiracının çağırabileceği ajanlar; `name` alt dize (`fold_name` ile), `sort` AGENT_SORTS."""
+        ...
+
+    async def count(self, tenant_id: UUID, name: str | None) -> int: ...
+
+    async def describe(self, tenant_id: UUID, ident: str) -> AgentInfo | None: ...
 
     async def resolve(self, tenant_id: UUID, ident: str, version: int | str | None) -> ResolvedAgent | None:
         """Kiracının bu kimlikteki ajanı; yoksa ya da kiracı göremiyorsa None."""

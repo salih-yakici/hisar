@@ -29,6 +29,7 @@ from agent_service.ports import (
 )
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.agent_sources import AgentSources, StudioAgentSource
+from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
@@ -171,6 +172,13 @@ def build_file_store(settings, sessions):
     config = S3Config(settings.objectstore_endpoint, settings.sandbox_files_user, settings.sandbox_files_secret,
                       settings.objectstore_secure)
     return S3FileStore(S3Bucket(config, settings.sandbox_bucket), sessions, PgAuditLog)
+
+
+def get_assistant_directory(
+    limits: TenantLimits = Depends(get_tenant_limits),
+    store: AssistantCatalog = Depends(get_assistant_store),
+) -> AssistantDirectory:
+    return AssistantDirectory(agent_sources(store), limits)
 
 
 def get_chat_service(
