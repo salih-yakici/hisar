@@ -7,9 +7,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_service.ports import CatalogTool, McpServer
 from hisar_core.db import tenant_session
 from hisar_core.tool_rules import Condition, ToolRule
+from modules.connections.contract import CatalogTool, McpServer
 from modules.platform.contract import AuditLogFor
 
 _APPROVED = text("""
@@ -38,7 +38,7 @@ _RULES = text("""
 """)
 
 
-class DbMcpDirectory:
+class PgToolCatalog:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
         self._sessions, self._audit = sessions, audit           # denetim kaydı platform sözleşmesiyle (HS)
 

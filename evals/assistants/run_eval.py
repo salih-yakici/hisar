@@ -30,7 +30,6 @@ import yaml  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 import harness  # noqa: E402
-from agent_service.adapters.library_db import DbDocumentLibrary  # noqa: E402
 from agent_service.adapters.litellm import LiteLLMGateway  # noqa: E402
 from agent_service.domain.assistant import NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition  # noqa: E402
 from agent_service.domain.caller import CallerKey  # noqa: E402
@@ -41,6 +40,7 @@ from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.limits import Limit, load_defaults  # noqa: E402
 from hisar_core.models import catalog  # noqa: E402
+from modules.knowledge.adapters.pg_library import PgLibrary  # noqa: E402
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder  # noqa: E402
 from rag_service.adapters.pg_index import PgChunkIndex  # noqa: E402
 from rag_service.adapters.rerankers import NoReranker  # noqa: E402
@@ -238,7 +238,7 @@ async def main() -> int:
             engine = make_engine(harness.url(pg, "app", passwords))
             sessions = async_sessionmaker(engine, expire_on_commit=False)
             runner = AgentRunner(LiteLLMGateway(http), FixedLimits(defaults), InProcessSearch(sessions, http, rag),
-                                 DbDocumentLibrary(sessions), ConcurrencyGate(), store=None,  # type: ignore[arg-type]
+                                 PgLibrary(sessions), ConcurrencyGate(), store=None,  # type: ignore[arg-type]
                                  model_name=models.name)
             caller = CallerKey(key=key, tenant_id=tenant, alias="eval")
             results = []

@@ -45,14 +45,6 @@ CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/l
 
 # --- Taban listeleri (geçiş, §15). YALNIZCA SİLİNEBİLİR. -------------------------------------------------------
 BASELINE_FOREIGN_TABLES = {
-    # §15 madde 1: harness → studio / connections / knowledge / sandbox / platform
-    ("agent_service", "assistant_collections"), ("agent_service", "assistant_versions"),
-    ("agent_service", "assistants"), ("agent_service", "chunks"),
-    ("agent_service", "collections"), ("agent_service", "documents"), ("agent_service", "mcp_connections"),
-    ("agent_service", "mcp_tools"), ("agent_service", "tenant_agent_settings"),
-    ("agent_service", "tenant_general_assistant"), ("agent_service", "tenant_sandbox_domains"),
-    ("agent_service", "tenant_skill_versions"), ("agent_service", "tenant_skills"),
-    ("agent_service", "tool_rules"),
     # §15 madde 3: portal → harness ve sandbox yönetim uçları
     ("portal_api", "assistant_runs"), ("portal_api", "generated_files"), ("portal_api", "tenant_webhooks"),
     ("portal_api", "webhook_deliveries"), ("portal_api", "tenant_sandbox_domains"),

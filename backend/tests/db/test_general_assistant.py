@@ -14,11 +14,11 @@ from portal_api.repositories.general_assistant import PgGeneralAssistantReposito
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
-    from agent_service.adapters.assistant_store_db import DbAssistantStore
+    from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 
     acme, globex = tenants["acme"], tenants["globex"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    store = DbAssistantStore(sessions)
+    store = PgAssistantCatalog(sessions)
     assert await store.general(acme["tenant"]) == (True, "")                     # satır yok: açık, talimatsız
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgGeneralAssistantRepository(s, acme["tenant"])

@@ -7,10 +7,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_service.ports import StoredAssistant
 from hisar_core.assistants import Definition
 from hisar_core.db import tenant_session
 from hisar_core.skills import Skill
+from modules.studio.contract import StoredAssistant
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition,
@@ -46,7 +46,7 @@ _TENANT_SKILLS = text("""
 """)
 
 
-class DbAssistantStore:
+class PgAssistantCatalog:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 

@@ -177,9 +177,9 @@ def test_config_imports_only_settings(service):
 # --- evals/ (ANAYASA §15): bugünkü iç import'lar taban listesi, H19'da kalkar; yeni iç import yasak ---------------
 
 EVALS = BACKEND.parent / "evals"
-_INTERNAL = tuple(SERVICES) + ("hisar_core",)
+_INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
 BASELINE_EVALS_IMPORTS = {
-    ("assistants/run_eval.py", "agent_service.adapters.library_db"),
+    ("assistants/run_eval.py", "modules.knowledge.adapters.pg_library"),
     ("assistants/run_eval.py", "agent_service.adapters.litellm"),
     ("assistants/run_eval.py", "agent_service.domain.assistant"),
     ("assistants/run_eval.py", "agent_service.domain.caller"),

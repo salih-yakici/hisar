@@ -12,7 +12,7 @@ from agent_service.domain.agent import Source
 from agent_service.domain.calculator import HELP, CalculationError
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.prompt import SKILL_TOOL
-from agent_service.ports import Calculator, DocumentLibrary, DocumentSearch, McpTools
+from agent_service.ports import Calculator, DocumentSearch, Library, McpTools
 from agent_service.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from hisar_core.skills import Skill
 
@@ -88,7 +88,7 @@ class McpBinding:
 
 class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
-                 search: DocumentSearch, library: DocumentLibrary,
+                 search: DocumentSearch, library: Library,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
                  skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
                  calculator: Calculator | None = None) -> None:

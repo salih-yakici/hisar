@@ -1,12 +1,16 @@
 """studio sözleşmesi (ANAYASA §2, B2; HS): asistan tanımı, sürüm, yayın, skill.
 
-Olaylar FK yerine (HS adım 3, K2). Harness'in okuduğu asistan kataloğu HS adım 4'te gelir.
+Olaylar FK yerine (HS adım 3, K2); okuma sözleşmesi `AssistantCatalog`: harness'in asistanı, skill'leri ve kurum
+ayarlarını okuduğu tek yol (HS 4a).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, Protocol
 from uuid import UUID
+
+from hisar_core.assistants import Definition
+from hisar_core.skills import Skill
 
 
 @dataclass(frozen=True)
@@ -22,3 +26,34 @@ class AssistantDeleted:
 
     def args(self) -> tuple[str, ...]:
         return (str(self.tenant_id), str(self.assistant_id))
+
+
+# --- Okuma sözleşmesi: harness'in asistan kataloğu (HS adım 4a) ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StoredAssistant:
+    slug: str
+    name: str
+    definition: Definition
+    collection_ids: tuple[UUID, ...]
+    skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
+
+class AssistantCatalog(Protocol):
+    """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
+
+    async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
+        """`None`: etkin yayın (yayınlanmamışsa None) · `"draft"`: taslak · `int`: o yayın sürümü (ADR-043)."""
+        ...
+
+    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
+        """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
+        ...
+
+    async def tenant_instructions(self, tenant_id: UUID) -> str:
+        """Kurum talimatı (göç 0034): kurumun bütün asistanlarına; yoksa boş."""
+        ...
+
+    async def tenant_skills(self, tenant_id: UUID, slugs: tuple[str, ...]) -> dict[str, Skill]:
+        """Kurumun yayınlanmış skill'leri (göç 0037, ADR-045), yalnızca istenen kısa adlar; etkin sürüm."""
+        ...

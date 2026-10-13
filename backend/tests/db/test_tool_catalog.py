@@ -4,12 +4,12 @@ import uuid
 
 from sqlalchemy import text
 
-from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
 from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
+from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.domain.mcp import McpTool
 from portal_api.repositories.mcp import PgMcpRepository
@@ -48,7 +48,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
         assert {n for _, n, _ in pending} == {t.name for t in tools}
         assert any("İK sistemi" in txt for _, _, txt in pending)
         await jobs.set_tool_embeddings([(c, n, _vec(i)) for i, (c, n, _) in enumerate(sorted(pending))])
-    directory = DbMcpDirectory(app_sessions, PgAuditLog)
+    directory = PgToolCatalog(app_sessions, PgAuditLog)
     opened = await directory.tools(acme, ("ik-sistemi",))
     assert {t.name for t in opened} == {"izin_bakiyesi", "arac_1", "arac_2", "izin_talebi"}    # kapalı yok
     assert all(t.embedded for t in opened)

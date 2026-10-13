@@ -6,8 +6,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_service.ports import DocumentInfo, DocumentText
 from hisar_core.db import tenant_session
+from modules.knowledge.contract import DocumentInfo, DocumentText
 
 _COLLECTION_ACL = "(cardinality(c.allowed_groups) = 0 OR c.allowed_groups && CAST(:groups AS text[]))"
 
@@ -53,7 +53,7 @@ _CHUNKS = text("""
 _NAMES = text("SELECT name FROM collections WHERE tenant_id = :t AND id = ANY(:ids) ORDER BY name")
 
 
-class DbDocumentLibrary:
+class PgLibrary:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 

@@ -3,30 +3,26 @@ import httpx
 from fastapi import Depends, Request
 
 from agent_service.adapters.arq_runs import ArqRunQueue
-from agent_service.adapters.assistant_store_db import DbAssistantStore
 from agent_service.adapters.checkpoint_db import PgCheckpointSaver
 from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import S3FileStore
-from agent_service.adapters.library_db import DbDocumentLibrary
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
-from agent_service.adapters.mcp_db import DbMcpDirectory
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.redis_gate import RedisGate
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.runs_db import DbRunStore
-from agent_service.adapters.sandbox_domains_db import DbSandboxDomains
 from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.webhook_http import HttpWebhookSender
 from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
 from agent_service.ports import (
-    AssistantStore,
-    DocumentLibrary,
+    AssistantCatalog,
     DocumentSearch,
     KeyVerifier,
+    Library,
     ModelGateway,
     TenantGuard,
     TenantLimits,
@@ -39,9 +35,13 @@ from agent_service.services.webhook_service import WebhookDeliverer, WebhookNoti
 from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
+from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -65,12 +65,12 @@ def get_document_search(client: httpx.AsyncClient = Depends(get_http_client)) ->
     return RagSearch(client, s.rag_service_url, s.rag_service_token or "")
 
 
-def get_document_library(request: Request) -> DocumentLibrary:
-    return DbDocumentLibrary(request.app.state.sessions)
+def get_document_library(request: Request) -> Library:
+    return PgLibrary(request.app.state.sessions)
 
 
-def get_assistant_store(request: Request) -> AssistantStore:
-    return DbAssistantStore(request.app.state.sessions)
+def get_assistant_store(request: Request) -> AssistantCatalog:
+    return PgAssistantCatalog(request.app.state.sessions)
 
 
 def build_runner(state) -> AgentRunner:
@@ -78,15 +78,15 @@ def build_runner(state) -> AgentRunner:
     s = get_agent_settings()
     return AgentRunner(LiteLLMGateway(state.http), PgTenantLimits(state.sessions, state.limit_defaults),
                        RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
-                       DbDocumentLibrary(state.sessions), state.agent_gate, DbAssistantStore(state.sessions),
-                       state.skills, DbMcpDirectory(state.sessions, PgAuditLog), LiteLLMMcpClient(state.http),
+                       PgLibrary(state.sessions), state.agent_gate, PgAssistantCatalog(state.sessions),
+                       state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
                        calculator=SimpleEvalCalculator(),
                        run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions, PgAuditLog),
                        checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
-                       files=getattr(state, "file_store", None), sandbox_domains=DbSandboxDomains(state.sessions))
+                       files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions))
 
 
 def build_run_service(state, handle) -> RunService:
@@ -105,12 +105,12 @@ def get_agent_runner(
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     search: DocumentSearch = Depends(get_document_search),
-    library: DocumentLibrary = Depends(get_document_library),
-    store: AssistantStore = Depends(get_assistant_store),
+    library: Library = Depends(get_document_library),
+    store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AgentRunner:
     s = get_agent_settings()
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
-                       DbMcpDirectory(request.app.state.sessions, PgAuditLog), LiteLLMMcpClient(request.app.state.http),
+                       PgToolCatalog(request.app.state.sessions, PgAuditLog), LiteLLMMcpClient(request.app.state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
                        calculator=SimpleEvalCalculator(),
@@ -121,7 +121,7 @@ def get_agent_runner(
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
                        files=getattr(request.app.state, "file_store", None),
-                       sandbox_domains=DbSandboxDomains(request.app.state.sessions))
+                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions))
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),

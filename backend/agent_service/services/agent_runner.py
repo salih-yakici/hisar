@@ -61,21 +61,21 @@ from agent_service.domain.policy import Decision, auto_approved, code_tools_allo
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.ports import (
-    AssistantStore,
+    AssistantCatalog,
     Calculator,
     CatalogTool,
-    DocumentLibrary,
     DocumentSearch,
     FileStore,
     Gate,
-    McpDirectory,
+    Library,
     McpTools,
     ModelGateway,
     PendingActions,
     RunLog,
     Sandbox,
-    SandboxDomains,
+    SandboxPolicy,
     TenantLimits,
+    ToolCatalog,
 )
 from agent_service.services.code_tools import CodeTools, Workspace
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
@@ -191,8 +191,8 @@ class EmptyAnswer(AppError):
 
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
-                 library: DocumentLibrary, gate: Gate, store: AssistantStore,
-                 skills: dict | None = None, mcp_directory: McpDirectory | None = None,
+                 library: Library, gate: Gate, store: AssistantCatalog,
+                 skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] = lambda role: 16384,
@@ -201,7 +201,7 @@ class AgentRunner:
                  mcp_hints: dict[str, dict[str, str]] | None = None,
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
-                 sandbox_domains: SandboxDomains | None = None,
+                 sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  calculator: Calculator | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""

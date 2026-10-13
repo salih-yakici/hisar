@@ -8,11 +8,12 @@ from uuid import UUID
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import Run
 from agent_service.domain.run_record import RunRecord
-from hisar_core.assistants import Definition
 from hisar_core.jobs import Job
-from hisar_core.skills import Skill
-from hisar_core.tool_rules import ToolRule
+from modules.connections.contract import CatalogTool, McpServer, ToolCatalog  # noqa: F401 — sözleşmeler (HS 4a)
+from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
 from modules.platform.contract import TenantGuard, TenantLimits  # noqa: F401 — port sözleşmesi platformun (HS)
+from modules.sandbox.contract import SandboxPolicy  # noqa: F401
+from modules.studio.contract import AssistantCatalog, StoredAssistant  # noqa: F401
 
 
 class KeyVerifier(Protocol):
@@ -64,19 +65,8 @@ class SearchHit:
     page_from: int | None
 
 
-@dataclass(frozen=True)
-class DocumentInfo:
-    id: UUID
-    collection_id: UUID
-    filename: str
-    page_count: int | None
-    chunk_count: int
 
 
-@dataclass(frozen=True)
-class DocumentText:
-    info: DocumentInfo
-    sections: tuple[tuple[tuple[str, ...], int | None, str], ...]   # (heading_path, page_from, içerik)
 
 
 class DocumentSearch(Protocol):
@@ -86,47 +76,10 @@ class DocumentSearch(Protocol):
                      top_k: int) -> list[SearchHit]: ...
 
 
-class DocumentLibrary(Protocol):
-    """Kiracının dokümanları — her çağrı kiracı + koleksiyon + grup süzgeçli (ANAYASA §7.1)."""
-
-    async def visible_collections(self, tenant_id: UUID, groups: tuple[str, ...],
-                                  requested: tuple[UUID, ...] | None) -> tuple[UUID, ...]: ...
-
-    async def collection_grants(self, tenant_id: UUID,
-                                collection_ids: tuple[UUID, ...]) -> tuple[tuple[UUID, ...], tuple[str, ...]]:
-        """Asistana bağlı koleksiyonlar API anahtarı için yetkidir (docs/03): kiracıda var olanlar ve
-        erişim gruplarının birleşimi (parça ACL'i bu gruplarla geçer)."""
-        ...
-
-    async def list_documents(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> list[DocumentInfo]: ...
-
-    async def collection_names(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> tuple[str, ...]:
-        """"Bulamadım" cevabında aranan koleksiyonlar (yalnızca çağıranın zaten erişebildikleri)."""
-        ...
-
-    async def read_document(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], groups: tuple[str, ...],
-                            document_id: UUID, page_from: int | None, page_to: int | None) -> DocumentText | None:
-        ...
 
 
-@dataclass(frozen=True)
-class StoredAssistant:
-    slug: str
-    name: str
-    definition: Definition
-    collection_ids: tuple[UUID, ...]
-    skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
 
 
-@dataclass(frozen=True)
-class McpServer:
-    """Kiracının onaylı MCP bağlantısı (göç 0014): asistan tanımındaki kısa ad → LiteLLM sunucu adı."""
-    slug: str
-    name: str
-    server_name: str
-    write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
-    context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
-    catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
 
 
 @dataclass(frozen=True)
@@ -165,35 +118,8 @@ class PendingActions(Protocol):
         ...
 
 
-@dataclass(frozen=True)
-class CatalogTool:
-    """Araç kataloğundan (ADR-048) bir araç: kurumca açılmış (okuma ya da onaylı yazma)."""
-    connection: str           # bağlantı kısa adı
-    name: str                 # sunucudaki ad (önek yok)
-    description: str
-    input_schema: dict
-    embedded: bool = True     # gömmesi var mı (yoksa sıralanamaz, yine verilir)
 
 
-class McpDirectory(Protocol):
-    async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]: ...
-
-    async def tools(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[CatalogTool]:
-        """Asistanın bağlantılarında kurumca açılmış araçlar (onaylı bağlantı; okuma + yazma listesi)."""
-        ...
-
-    async def rank(self, tenant_id: UUID, slugs: tuple[str, ...], vector: list[float],
-                   limit: int) -> list[tuple[str, str, float]]:
-        """Kosinüs benzerliğine göre (bağlantı, araç, benzerlik 0–1), yalnızca açılmış ve gömülü araçlar."""
-        ...
-
-    async def rules(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[ToolRule]:
-        """Kurumun araç kuralları (ADR-049), yalnızca bu bağlantılarınkiler, sırayla."""
-        ...
-
-    async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:
-        """Denetim kaydı `tool_rule.applied` (argüman yok, ANAYASA §7.7)."""
-        ...
 
 
 class McpTools(Protocol):
@@ -205,24 +131,6 @@ class McpTools(Protocol):
         ...
 
 
-class AssistantStore(Protocol):
-    """Kiracının asistanları (tablo, göç 0011). Kiracı süzgeçli."""
-
-    async def get(self, tenant_id: UUID, slug: str, version: int | str | None = None) -> StoredAssistant | None:
-        """`None`: etkin yayın (yayınlanmamışsa None) · `"draft"`: taslak · `int`: o yayın sürümü (ADR-043)."""
-        ...
-
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
-        """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
-        ...
-
-    async def tenant_instructions(self, tenant_id: UUID) -> str:
-        """Kurum talimatı (göç 0034): kurumun bütün asistanlarına; yoksa boş."""
-        ...
-
-    async def tenant_skills(self, tenant_id: UUID, slugs: tuple[str, ...]) -> dict[str, Skill]:
-        """Kurumun yayınlanmış skill'leri (göç 0037, ADR-045), yalnızca istenen kısa adlar; etkin sürüm."""
-        ...
 
 
 class RunLog(Protocol):
@@ -287,10 +195,6 @@ class FileStore(Protocol):
     async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None: ...
 
 
-class SandboxDomains(Protocol):
-    """Kurumun sandbox ağ izin listesi (göç 0046, RLS)."""
-
-    async def list(self, tenant_id: UUID) -> tuple[str, ...]: ...
 
 
 # --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------
