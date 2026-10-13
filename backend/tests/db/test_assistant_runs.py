@@ -137,3 +137,24 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
         run_id = only[0]["id"]
     async with tenant_session(async_sessionmaker(app_engine), globex) as s:
         assert await PgAssistantRunRepository(s, globex).get_run(run_id) is None               # RLS + ANAYASA §7.1
+
+
+async def test_day_range_is_utc_whatever_the_process_time_zone(app_engine, tenants, monkeypatch):
+    """Gün = UTC günü; sınırlar sürecin yerel saat diliminden bağımsız (yerel +03'te 21:00–24:00 UTC kaymıyordu)."""
+    import time as _time
+
+    monkeypatch.setenv("TZ", "Europe/Istanbul")
+    _time.tzset()
+    try:
+        acme = tenants["acme"]["tenant"]
+        late = datetime(2026, 10, 12, 22, 30, tzinfo=UTC)                    # İstanbul'da 13 Ekim 01:30
+        await DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False)).record(
+            acme, _run(slug="sinir", started=late))
+        day = date(2026, 10, 12)
+        per, *_ = await _stats(app_engine, acme, start=day, end=day)
+        assert [r["assistant_slug"] for r in per] == ["sinir"]
+        per_next, *_ = await _stats(app_engine, acme, start=day + timedelta(days=1), end=day + timedelta(days=1))
+        assert [r for r in per_next if r["assistant_slug"] == "sinir"] == []
+    finally:
+        monkeypatch.delenv("TZ")
+        _time.tzset()

@@ -2,7 +2,7 @@
 Değerlendirme ve önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -22,7 +22,10 @@ class PgAssistantRunRepository:
         self._s, self._t = session, tenant_id
 
     def _p(self, start: date, end: date, slug: str | None = None, **extra) -> dict:
-        return {"t": self._t, "s": start, "e": end + timedelta(days=1), "a": slug, **extra}
+        """Gün = UTC günü (günlük gruplama da UTC). Sınırlar saat dilimli zaman olarak gider: düz `date` verilirse
+        sürücü onu sürecin yerel saat dilimine göre çevirir ve aralık makineye göre kayar."""
+        return {"t": self._t, "s": datetime.combine(start, time.min, UTC),
+                "e": datetime.combine(end + timedelta(days=1), time.min, UTC), "a": slug, **extra}
 
     async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
