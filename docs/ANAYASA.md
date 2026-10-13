@@ -682,14 +682,9 @@ olarak durur ve yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi k�
 yine kırılır.
 
 **Testle izlenen** (`tests/test_modules.py` taban listeleri):
-1. **harness başka modüllerin tablolarını doğrudan okuyor** — studio (`assistants`, `assistant_versions`,
-   `assistant_collections`, `tenant_skills`, `tenant_skill_versions`, `tenant_agent_settings`,
-   `tenant_general_assistant`), connections (`mcp_connections`, `mcp_tools`, `tool_rules`), knowledge
-   (`collections`, `documents`, `chunks`), sandbox (`tenant_sandbox_domains`), platform (`tenants`, `audit_log`) →
-   sözleşmeler üzerinden.
-2. **ingest-worker başka modülün tablosunda** — yalnızca doküman denetim kaydı (`audit_log`, platform) → platform
-   sözleşmesi ya da olay. (H17: süpürücü kalktı; saklama ve zamanlanmış işler sahip modülün `workflows/<modül>/`
-   dizininde, `PROCESS_MODULES` dizin düzeyinde denetler.)
+1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
+   (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
+2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
 3. **portal-api harness ve sandbox tablolarında** (`assistant_runs`, `generated_files`, `tenant_webhooks`,
    `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
 4. **400 satırı aşan dosyalar** (`agent_runner.py` 1.327, `portal_api/api/schemas.py`, `portal_api/ports.py`,

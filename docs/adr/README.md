@@ -2311,3 +2311,45 @@ adaptörü olarak açık); DBOS Conductor (SaaS / dış bağlantı, §7.11); DBO
 **Geri dönüş koşulu.** Ölçülen sınır aşılırsa (iş/s, bekleme p95, DB yükü) önce kuyruk yoklama aralığı ve
 eşzamanlılık; çok dilli tüketici ya da ayrı dağıtım birimi gerekirse `Jobs` portuna RabbitMQ adaptörü (ANAYASA §16).
 DBOS'un geri gelmeyen işçinin işlerini devralması (yönetim API'si) çoklu kopyaya geçişte ayrıca kararlaştırılır.
+
+---
+
+## ADR-060 — Modül sözleşmeleri, olaylarla silme, harness koşu sözleşmesi (HS, 2026-10-13)
+
+**Karar.** Modüller birbirini yalnızca `backend/modules/<modül>/contract.py` üzerinden kullanır (B2); Postgres
+uygulamaları `modules/<modül>/adapters/` altındadır ve yalnızca bağlama dosyalarından enjekte edilir.
+- **Platform sözleşmesi:** kısıtlar, kiracı durumu, kiracı dizini, denetim kaydı (`AuditLogFor`) ve genel onay
+  (`Approvals`: kurallar, öneri, karar; `tenant_approval_rules`, göç 0047). Dört göz döngüsü (studio ↔ connections ↔
+  portal) kırıldı; iki yönetici kuralı sözleşmede.
+- **Modüller arası FK yok** (göç 0048): silme olayla yayılır — `knowledge.collection_deleted`,
+  `studio.assistant_deleted` → idempotent tüketiciler (DBOS ile veriyle aynı transaction'da kuyruklanan iş; iş
+  kimliği olay + abone). Abonesi olmayan olay yayımlanamaz. `tenants` / `users` FK'ları platform çekirdeği istisnası.
+  FK'sız bütünlük için: yazarken varlık denetimi (`not_found`), yetim bağ göstergesi (`hisar_dangling_references`,
+  alarm `DanglingReferences`), RLS.
+- **Harness okuma sözleşmeleri:** `studio.AssistantCatalog`, `knowledge.Library`, `connections.ToolCatalog`,
+  `sandbox.SandboxPolicy`; harness başka modülün tablosunu okumaz (§15.1 kapandı).
+- **Pazaryeri genişleme noktaları** (docs/planlar/MP.md): `AgentSource` kayıt defteri (`kaynak:kimlik`),
+  `ResolvedAgent` (mühür işareti), `ConfigSchema` (LangGraph `context`; Pydantic ile doğrulama ve JSON Schema).
+  API katmanı çözülmüş ajanı taşıyamaz (mimari test).
+- **Harness koşu sözleşmesi `Runs`:** LangGraph Agent Protocol'ün durumsuz koşusu (`/runs/wait`, `/runs/stream`);
+  tipler `langgraph_sdk.schema` (sözleşmede izinli tek dış tip, test denetler), istemci `langgraph_sdk`
+  (`modules/harness/adapters/http_runs.py`). Onay kararı `command.resume`. Koşucu olayları bir kez üretir, tel
+  biçimi kodlayıcıdadır: müşteri API'si (`/v1/chat/completions`, `/v1/runs`) değişmedi. Düz model çağrısı portalda
+  ayrı `ModelGateway`.
+- **Sözleşme testleri** `tests/contracts/<modül>/`: aynı testler sahteye ve gerçek uygulamaya; kullanıcı tarafı
+  beklentileri dosya başında.
+
+**Gerekçe.** Anayasa ana felsefesi (§1): bir modüldeki değişiklik o modülün testleri ve sözleşme testleriyle
+doğrulanabilmeli, tam E2E gerektirmemeli. Ajan katmanında önce LangChain / LangGraph standardı (TL, 2026-10-13).
+
+**Reddedilenler.** Modüller arası FK'ları korumak (sahiplik sınırını veritabanında deler; modül ayrı dağıtılamaz);
+okuma yolunda silinmiş kaydı süzmek (B1'i deler; pencere zararsız); sözleşmeyi yalnızca stdlib tutup Agent Protocol
+tiplerini kopyalamak (standart kayar); LangGraph Agent Server'ı sunucu olarak almak (lisans, kendi şeması ve kimliği;
+ayrıntı docs/planlar/AP.md).
+
+**Geri dönüş koşulu.** Olay tüketicisinin gecikmesi ölçülen bir soruna yol açarsa (yetim bağ göstergesi alarmda
+kalıcı) tüketici eşzamanlılığı ve kuyruk; sözleşme kırıcı değişiklik gerekirse B8 (geriye uyumlu genişleme, eski
+alan bir aşama kalır).
+
+**Kalanlar.** `tenant_publish_rules.four_eyes_*` sütunları sonraki aşamanın göçünde silinir (§15.21); Agent
+Protocol'ün geri kalanı (thread, arka plan koşusu, webhook, asistan uçları) docs/planlar/AP.md.
