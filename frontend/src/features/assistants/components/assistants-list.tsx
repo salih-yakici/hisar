@@ -1,3 +1,4 @@
+import { useModelLabel } from "@/hooks/use-models"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { BarChart3Icon, CheckIcon, TriangleAlertIcon } from "lucide-react"
@@ -14,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import { compareText, formatDate } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
-import { MODELS } from "../tools"
 import type { Assistant } from "../types"
 
 type SortKey = "updated" | "name"
@@ -29,6 +29,7 @@ const SORTERS: Record<SortKey, (a: Assistant, b: Assistant) => number> = {
 
 /** Asistanlar (docs/10): görsel kartlar — rozet, API adı, şablon, bağlı koleksiyonlar, model. */
 export function AssistantsList({ canManage }: { canManage: boolean }) {
+  const modelLabel = useModelLabel()
   const { t } = useTranslation()
   const assistants = useAssistants()
   const issues = useDependencyIssues(canManage)
@@ -138,10 +139,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                     <div>
                       <dt className="text-xs text-muted-foreground">{t("Model")}</dt>
                       <dd className="font-semibold">
-                        {(() => {
-                          const m = MODELS.find((x) => x.value === a.definition.model)
-                          return m ? t(m.label).split(" ")[0] : a.definition.model
-                        })()}
+                        {modelLabel(a.definition.model)}
                       </dd>
                       <dd className="text-xs text-muted-foreground">
                         {t("{{count}} yetenek", { count: a.definition.tools.length })}

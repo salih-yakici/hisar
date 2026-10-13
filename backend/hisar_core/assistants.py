@@ -94,13 +94,16 @@ class Definition:
                    code_network=bool(d.get("code_network", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
-                  known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP) -> Definition:
-        """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached)."""
+                  known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
+                  models: frozenset[str] | None = None) -> Definition:
+        """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
+        `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
         if not prompt or len(prompt) > PROMPT_MAX:
             raise AppError("validation_error", 422, f"Sistem promptu 1–{PROMPT_MAX} karakter olmalı")
-        if self.model not in MODELS:
-            raise AppError("validation_error", 422, f"Model: {', '.join(MODELS)}")
+        allowed = models if models is not None else frozenset(MODELS)
+        if self.model not in allowed:
+            raise AppError("validation_error", 422, f"Model: {', '.join(sorted(allowed))}")
         if self.output_format not in OUTPUT_FORMATS:
             raise AppError("validation_error", 422, f"Çıktı biçimi: {', '.join(OUTPUT_FORMATS)}")
         tools = tuple(dict.fromkeys(self.tools))

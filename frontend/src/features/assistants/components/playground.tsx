@@ -27,7 +27,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { k, translate } from "@/lib/i18n"
+import { formatNumber } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
 import type { PlaygroundModel } from "../api"
 import {
@@ -38,17 +39,11 @@ import {
   usePlaygroundChat,
 } from "../hooks/use-assistants"
 import { playgroundSnippets, type SnippetTarget } from "../playground-snippets"
-import { useModelNames } from "@/hooks/use-models"
-import { MODELS } from "../tools"
+import { useAvailableModels, useModelLabel } from "@/hooks/use-models"
 import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
 
 export type PlaygroundMode = "asistan" | "model"
-
-const modelLabel = (value: string) => {
-  const m = MODELS.find((x) => x.value === value)
-  return m ? translate(m.label) : value
-}
 
 const MODEL_EXAMPLES = [
   k("Bir müşteri şikâyetine nazik bir yanıt taslağı yaz."),
@@ -156,6 +151,7 @@ function AssistantPlayground({
   onSelect: (id: string) => void
   chatNotice?: string
 }) {
+  const modelLabel = useModelLabel()
   const saved = assistant.definition
   const [model, setModel] = useState<PlaygroundModel>(saved.model)
   const [temperature, setTemperature] = useState(saved.temperature)
@@ -351,11 +347,11 @@ function AssistantPlayground({
 }
 
 function ModelPlayground({ switcher }: { switcher: ReactNode }) {
+  const modelLabel = useModelLabel()
   const [model, setModel] = useState<PlaygroundModel>("strong")
   const [temperature, setTemperature] = useState(0.7)
   const [system, setSystem] = useState("")
   const chat = usePlaygroundChat()
-  const names = useModelNames()
   const { t } = useTranslation()
   const send = (messages: ChatMessageIn[], onProgress?: (p: ChatProgress) => void) =>
     chat.mutateAsync({ model, temperature, messages, onProgress, ...(system.trim() ? { system_prompt: system } : {}) })
@@ -395,7 +391,7 @@ function ModelPlayground({ switcher }: { switcher: ReactNode }) {
         </span>
       }
       badges={<StatusBadge tone="neutral">{t("Dokümansız")}</StatusBadge>}
-      code={<CodeDialog target={{ kind: "model", model: names[model] ?? "", temperature, systemPrompt: system }} />}
+      code={<CodeDialog target={{ kind: "model", model: modelLabel(model), temperature, systemPrompt: system }} />}
     >
       <ChatConversation
         label={t("Modeli dene")}
@@ -493,15 +489,16 @@ function ModelSelect({
   onChange: (m: PlaygroundModel) => void
 }) {
   const { t } = useTranslation()
-  const names = useModelNames()
-  const help = MODELS.find((m) => m.value === value)?.help
+  const models = useAvailableModels()
+  const current = models.find((m) => m.role === value)
+  const help = current && t("Bağlam: {{value}} token", { value: formatNumber(current.context) })
   return (
-    <FormField id={id} label={t("Model")} help={help && t(help)}>
+    <FormField id={id} label={t("Model")} help={help}>
       {(aria) => (
         <NativeSelect id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value as PlaygroundModel)}>
-          {MODELS.map((m) => (
-            <NativeSelectOption key={m.value} value={m.value}>
-              {names[m.value] ? `${t(m.label)} · ${names[m.value]}` : t(m.label)}
+          {(models.length ? models : [{ role: value, name: value }]).map((m) => (
+            <NativeSelectOption key={m.role} value={m.role}>
+              {m.name}
             </NativeSelectOption>
           ))}
         </NativeSelect>

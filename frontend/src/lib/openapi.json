@@ -1716,6 +1716,30 @@
         "title": "AttachmentOut",
         "type": "object"
       },
+      "AvailableModelOut": {
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).",
+        "properties": {
+          "context": {
+            "title": "Context",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "context"
+        ],
+        "title": "AvailableModelOut",
+        "type": "object"
+      },
       "AvatarPresetIn": {
         "properties": {
           "preset": {
@@ -2791,10 +2815,8 @@
             "type": "boolean"
           },
           "model": {
-            "enum": [
-              "strong",
-              "medium"
-            ],
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Model",
             "type": "string"
           },
@@ -5726,10 +5748,8 @@
             "type": "array"
           },
           "model": {
-            "enum": [
-              "strong",
-              "medium"
-            ],
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Model",
             "type": "string"
           },
@@ -13481,6 +13501,28 @@
           }
         },
         "summary": "Update Rule"
+      }
+    },
+    "/models": {
+      "get": {
+        "operationId": "available_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableModelOut"
+                  },
+                  "title": "Response Available Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Available"
       }
     },
     "/playground/chat": {

@@ -1,3 +1,4 @@
+import { useModelLabel } from "@/hooks/use-models"
 import { useId, useState } from "react"
 import {
   ArrowUpRightIcon,
@@ -45,7 +46,7 @@ import {
   useVersions,
 } from "../hooks/use-assistants"
 import { diffDefinitions, type DefinitionDiff, type ListChange } from "../lifecycle"
-import { MODELS, TOOLS } from "../tools"
+import { TOOLS } from "../tools"
 import type { Assistant } from "../types"
 
 const NOTE_MAX = 500
@@ -454,6 +455,7 @@ function ruleDetail(
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
 export function DiffView({ diff }: { diff: DefinitionDiff }) {
+  const modelLabel = useModelLabel()
   const { t } = useTranslation()
   const skills = useSkills()
   const mcp = useMcpConnections()
@@ -478,10 +480,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     max_tool_calls: t("Araç turu sınırı"),
   }
   const settingValue = (field: string, v: string) => {
-    if (field === "model") {
-      const m = MODELS.find((x) => x.value === v)
-      return m ? t(m.label) : v
-    }
+    if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
     if (v === "true") return t("Açık")
     if (v === "false") return t("Kapalı")

@@ -333,8 +333,10 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
+GET  /models            → [{role, name, context}]   kurumun asistanda ve playground'da seçebileceği modeller (H18):
+                           rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference `available_models`
 GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
-POST /playground/chat {model: strong|medium, system_prompt?, temperature 0–1, messages}   model = rol; portal ada çevirir
+POST /playground/chat {model: rol (GET /models), system_prompt?, temperature 0–1, messages}   portal ada çevirir
      → {answer, sources: [], steps: [], usage: {prompt_tokens, completion_tokens}, duration_ms}
 ```
 

@@ -65,11 +65,13 @@ class ChatService:
 
     def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway, models: ModelGateway,
                  key_store: ChatKeyStore, limiter: RateLimiter, known_skills: frozenset[str] | None = None,
-                 streaming: bool = True, model_name: Callable[[str], str] = str) -> None:
+                 streaming: bool = True, model_name: Callable[[str], str] = str,
+                 assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
         """`assistants`: asistan koşusu; `models`: düz model (playground, yargıç). `model_name`: rol (strong,
         medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
         self._scope, self._keys, self._assistants, self._models = scope, keys, assistants, models
         self._model_name = model_name
+        self._roles = assistant_models or (lambda tenant_id: None)   # kiracı → seçebileceği roller (H18)
         self._store, self._limiter = key_store, limiter
         self._skills = known_skills
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -186,7 +188,8 @@ class ChatService:
                 actor.require_role(Role.OWNER, Role.ADMIN)
                 definition = draft[0].validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
                                                 await self._known_skills(uow), await _approved_mcp(uow),
-                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
+                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT],
+                                                self._roles(actor.tenant_id))
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -211,7 +214,8 @@ class ChatService:
         async with self._scope(actor.tenant_id) as uow:
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
                                               await self._known_skills(uow), await _approved_mcp(uow),
-                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
+                                                (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT],
+                                                self._roles(actor.tenant_id))
             ids = clean_collection_ids(collection_ids)
             collections = [c for c in [await uow.collections.get(cid) for cid in ids] if c]
             team, slug, per_minute = await _tenant_context(uow)
@@ -228,7 +232,7 @@ class ChatService:
         return _Call(actor, team, slug, per_minute, (), GENERAL_MODEL, messages)
 
     async def _model_call(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> _Call:
-        settings = settings.validated()
+        settings = settings.validated(self._roles(actor.tenant_id))
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             team, slug, per_minute = await _tenant_context(uow)

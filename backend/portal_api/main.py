@@ -35,6 +35,7 @@ from portal_api.api import (
     guardrails,
     health,
     mcp,
+    models,
     overview,
     playground,
     sandbox_domains,
@@ -149,6 +150,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(usage.router)
     app.include_router(overview.router)
     app.include_router(playground.router)
+    app.include_router(models.router)
     app.include_router(guardrails.router)
     app.include_router(embed.router)
     app.include_router(mcp.router)

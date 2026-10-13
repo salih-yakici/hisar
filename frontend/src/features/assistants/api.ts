@@ -93,7 +93,8 @@ export const chatWithAssistant = ({
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
 }
 
-export type PlaygroundModel = "strong" | "medium"
+/** Rol (strong, medium…): izinli olanlar GET /models (H18). */
+export type PlaygroundModel = string
 
 /** Playground'da düz model: doküman ve araç yok (docs/03 › Playground). */
 export const playgroundChat = ({

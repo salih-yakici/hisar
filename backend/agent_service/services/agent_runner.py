@@ -205,7 +205,8 @@ class AgentRunner:
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
-                 calculator: Calculator | None = None, sources: AgentSources | None = None) -> None:
+                 calculator: Calculator | None = None, sources: AgentSources | None = None,
+                 assistant_models: frozenset[str] | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -226,6 +227,7 @@ class AgentRunner:
         self._calculator = calculator          # calculate aracı (adapters/expression.py); yoksa araç hata döner
         # Ajan kaynakları (HS 4b): verilmezse yalnızca studio asistanı
         self._sources = sources or AgentSources((StudioAgentSource(store),))
+        self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai") -> ChatOutcome:
@@ -325,7 +327,7 @@ class AgentRunner:
                 raw = Definition.from_dict(draft["definition"])
                 available = await self._available_skills(tenant, raw.skills)
                 definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
-                                           frozenset(available))
+                                           frozenset(available), models=self._assistant_models)
             except (TypeError, ValueError):
                 raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()

@@ -152,6 +152,11 @@ def get_directory(request: Request) -> TenantDirectory:
     return PgTenantDirectory(request.app.state.sessions)
 
 
+def assistant_roles(cat: ModelCatalog):
+    """Kiracı → asistanda / playground'da seçebileceği roller (inference `available_models`, H18)."""
+    return lambda tenant_id: frozenset(m.role for m in cat.available_models(tenant_id))
+
+
 def get_model_catalog() -> ModelCatalog:
     """Rol → model adı (models.toml, ortamın arka ucu; ADR-026). Süreç başına bir kez okunur."""
     s = get_portal_settings()
@@ -318,7 +323,8 @@ def get_chat_service(
 ) -> ChatService:
     s = get_portal_settings()
     return ChatService(scope, keys, assistants, models, key_store, limiter, frozenset(request.app.state.skills),
-                       streaming=s.chat_streaming, model_name=get_model_catalog().name)
+                       streaming=s.chat_streaming, model_name=get_model_catalog().name,
+                       assistant_models=assistant_roles(get_model_catalog()))
 
 
 def get_dependencies_service(request: Request, scope: TenantScope = Depends(get_scope)) -> DependenciesService:
@@ -348,7 +354,8 @@ def build_eval_runner(state) -> EvalRunner:
                        AgentServiceClient(HttpRuns(state.agent_http)),
                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s),
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
-                       streaming=False, model_name=get_model_catalog().name)
+                       streaming=False, model_name=get_model_catalog().name,
+                       assistant_models=assistant_roles(get_model_catalog()))
     return EvalRunner(tenant_scope(state), chat)
 
 
@@ -393,7 +400,8 @@ def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)
 
 
 def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar)
+    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar,
+                             assistant_models=assistant_roles(get_model_catalog()))
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:

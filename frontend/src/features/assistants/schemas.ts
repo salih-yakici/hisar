@@ -16,7 +16,7 @@ export const editorSchema = z.object({
     .trim()
     .max(500, k("En fazla 500 karakter."))
     .transform((v) => v || null),
-  model: z.enum(["strong", "medium"]),
+  model: z.string().min(1),
   system_prompt: z.string().trim().min(1, k("Talimat boş olamaz.")).max(8000, k("En fazla 8000 karakter.")),
   tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
   collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
@@ -48,7 +48,7 @@ export const wizardSchema = z.object({
     )
     .max(3, k("En fazla 3 alt asistan.")),
   stream: z.boolean(),
-  model: z.enum(["strong", "medium"]),
+  model: z.string().min(1),
   temperature: z.number().min(0).max(1),
   output_format: z.enum(["markdown", "text"]),
   system_prompt: z.string().trim().min(1, k("Talimat boş olamaz.")).max(8000, k("En fazla 8000 karakter.")),

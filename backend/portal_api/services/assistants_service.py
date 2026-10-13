@@ -52,10 +52,13 @@ class AssistantsService:
 
     def __init__(self, scope: TenantScope, catalog: dict[str, Template],
                  skills: dict[str, Skill] | None = None,
-                 normalize_avatar: Callable[[bytes], tuple[bytes, str]] | None = None) -> None:
-        """`normalize_avatar`: yüklenen görseli doğrulayıp 256×256 WebP'ye çeviren işlev (ADR-039, Pillow)."""
+                 normalize_avatar: Callable[[bytes], tuple[bytes, str]] | None = None,
+                 assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
+        """`normalize_avatar`: yüklenen görseli doğrulayıp 256×256 WebP'ye çeviren işlev (ADR-039, Pillow).
+        `assistant_models`: kiracı → seçebileceği roller (inference `available_models`, H18)."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
         self._normalize = normalize_avatar
+        self._roles = assistant_models or (lambda tenant_id: None)
 
     def catalog(self) -> list[Template]:
         return list(self._catalog.values())
@@ -99,7 +102,8 @@ class AssistantsService:
             definition = definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
                                               await _approved_mcp(uow),
-                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
+                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT],
+                                              self._roles(actor.tenant_id))
             await _check_auto_tools(uow, definition)
             slug = _unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             await _check_delegates(uow, definition, slug)
@@ -123,7 +127,8 @@ class AssistantsService:
             definition = definition.validated((await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT],
                                               frozenset(await available_skills(uow, self._skills)),
                                               await _approved_mcp(uow),
-                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT])
+                                              (await uow.effective_limits())[Limit.MCP_PER_ASSISTANT],
+                                              self._roles(actor.tenant_id))
             await _check_auto_tools(uow, definition)
             await _check_delegates(uow, definition, current.slug)
             await _require_collections(uow, ids)

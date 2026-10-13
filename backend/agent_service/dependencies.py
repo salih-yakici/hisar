@@ -77,6 +77,11 @@ def get_assistant_store(request: Request) -> AssistantCatalog:
     return PgAssistantCatalog(request.app.state.sessions)
 
 
+def assistant_roles(s) -> frozenset[str]:
+    """Taslakta izinli roller (inference `available_models`, H18; bugün kiracıdan bağımsız)."""
+    return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
+
+
 def agent_sources(store: AssistantCatalog) -> AgentSources:
     """Ajan kaynakları (HS 4b, docs/planlar/MP.md §6): pazaryeri ikinci kaynak olarak buraya eklenir."""
     return AgentSources((StudioAgentSource(store),))
@@ -97,7 +102,8 @@ def build_runner(state) -> AgentRunner:
                        checkpoints=state.checkpointers,
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
-                       sources=agent_sources(store))
+                       sources=agent_sources(store),
+                       assistant_models=assistant_roles(s))
 
 
 def build_run_service(state, handle) -> RunService:
@@ -132,7 +138,8 @@ def get_agent_runner(
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
                        files=getattr(request.app.state, "file_store", None),
-                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions), sources=agent_sources(store))
+                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions), sources=agent_sources(store),
+                       assistant_models=assistant_roles(s))
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),

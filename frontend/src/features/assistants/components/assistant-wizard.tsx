@@ -35,9 +35,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { useModelNames } from "@/hooks/use-models"
+import { useAvailableModels, useModelLabel } from "@/hooks/use-models"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { applyServerError } from "@/lib/form-errors"
+import { formatNumber } from "@/lib/format"
 import {
   useAssistants,
   useCatalog,
@@ -51,7 +52,7 @@ import {
   useUpdateAssistant,
 } from "../hooks/use-assistants"
 import { WIZARD_STEPS, wizardSchema, type WizardValues } from "../schemas"
-import { MODELS, TOOLS } from "../tools"
+import { TOOLS } from "../tools"
 import type { Assistant, AssistantDraft, Definition, Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
 import { DeleteAssistantButton } from "./delete-assistant-dialog"
@@ -1121,7 +1122,7 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
   const slug = useWatch({ control: form.control, name: "template_slug" })
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
-  const modelNames = useModelNames()
+  const availableModels = useAvailableModels()
   return (
     <>
       <StepHead
@@ -1134,15 +1135,15 @@ function StepBehavior({ form, templates }: { form: Form; templates: Template[] }
           label={t("Model")}
           error={errors.model?.message}
           help={(() => {
-            const help = MODELS.find((m) => m.value === model)?.help
-            return help && t(help)
+            const m = availableModels.find((x) => x.role === model)
+            return m && t("Bağlam: {{value}} token", { value: formatNumber(m.context) })
           })()}
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
-              {MODELS.map((m) => (
-                <NativeSelectOption key={m.value} value={m.value}>
-                  {modelNames[m.value] ? `${t(m.label)} · ${modelNames[m.value]}` : t(m.label)}
+              {(availableModels.length ? availableModels : [{ role: model, name: model }]).map((m) => (
+                <NativeSelectOption key={m.role} value={m.role}>
+                  {m.name}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -1394,6 +1395,7 @@ function Summary({
   templates: Template[]
   assistant?: Assistant
 }) {
+  const modelLabel = useModelLabel()
   const collections = useCollectionChoices()
   const skills = useSkills()
   const { t } = useTranslation()
@@ -1434,10 +1436,7 @@ function Summary({
         </SummaryRow>
         <SummaryRow
           label={t("Model")}
-          value={(() => {
-            const m = MODELS.find((x) => x.value === values.model)
-            return m ? t(m.label) : values.model
-          })()}
+          value={modelLabel(values.model)}
         />
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">{t("Yetenekler")}</span>

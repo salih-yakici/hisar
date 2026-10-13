@@ -344,7 +344,7 @@ class DocumentUploadOut(BaseModel):
 
 
 class DefinitionIO(BaseModel):
-    model: Literal["strong", "medium"]
+    model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
     system_prompt: str = Field(min_length=1, max_length=8000)
     tools: list[str] = Field(max_length=10)
     temperature: float = Field(default=0.2, ge=0, le=1)
@@ -706,8 +706,15 @@ class ModelOut(BaseModel):
     kind: Literal["chat", "embedding"]
 
 
+class AvailableModelOut(BaseModel):
+    """Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18)."""
+    role: str
+    name: str
+    context: int
+
+
 class PlaygroundChatIn(ChatIn):
-    model: Literal["strong", "medium"]
+    model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
     system_prompt: str | None = Field(default=None, max_length=8000)
     temperature: float = Field(default=0.2, ge=0, le=1)
 

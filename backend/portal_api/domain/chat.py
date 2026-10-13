@@ -122,9 +122,11 @@ class ModelSettings:
     system_prompt: str | None
     temperature: float
 
-    def validated(self) -> ModelSettings:
-        if self.model not in PLAYGROUND_MODELS:
-            raise AppError("validation_error", 422, "Model strong ya da medium olmalı")
+    def validated(self, models: frozenset[str] | None = None) -> ModelSettings:
+        """`models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
+        allowed = models if models is not None else frozenset(PLAYGROUND_MODELS)
+        if self.model not in allowed:
+            raise AppError("validation_error", 422, f"Model: {', '.join(sorted(allowed))}")
         if not 0 <= self.temperature <= 1:
             raise AppError("validation_error", 422, "Sıcaklık 0 ile 1 arasında olmalı")
         system = (self.system_prompt or "").strip()

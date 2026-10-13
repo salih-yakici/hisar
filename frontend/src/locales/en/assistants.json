@@ -47,7 +47,6 @@
   "Düz model": "Plain model",
   "Düz model dokümanlarına erişmez. Dokümanlara dayalı cevap için asistan seç.": "The plain model can't access your documents. Pick an agent for answers based on documents.",
   "Düz modeli dene": "Try the plain model",
-  "En doğru cevaplar; biraz daha yavaş.": "Most accurate answers; a bit slower.",
   "En fazla 20 koleksiyon.": "At most 20 collections.",
   "En fazla 6 araç.": "At most 6 tools.",
   "En fazla 6 skill.": "At most 6 skills.",
@@ -83,7 +82,6 @@
   "Kullan": "Use",
   "Kurumunda henüz asistan yok. Yöneticin katalogdan bir asistan oluşturduğunda burada görünür.": "Your organization has no agents yet. They'll appear here once your administrator creates one from the catalog.",
   "Kısa parçalar yetmediğinde tüm metne bakar.": "Looks at the full text when short passages aren't enough.",
-  "Kısa, basit sorular için hızlı ve ucuz.": "Fast and cheap for short, simple questions.",
   "Markdown: başlık, madde, tablo.": "Markdown: headings, bullets, tables.",
   "Merhaba": "Hello",
   "Model": "Model",
@@ -150,8 +148,6 @@
   "Şablondaki talimata dön": "Revert to the template's instructions",
   "Şablonsuz": "No template",
   "“{{query}}” ile eşleşen asistan yok.": "No agents match “{{query}}”.",
-  "Güçlü": "Strong",
-  "Hızlı": "Fast",
   "Kaydedilmemiş ayarlarla deneme: bu sohbet geçmişe yazılmaz.": "Trying unsaved settings: this chat isn't saved to history.",
   "İstatistik": "Statistics",
   "Kalite skoru": "Quality score",
@@ -372,5 +368,6 @@
   "Asistanını sıfırdan kur ya da hazır bir şablonla başla.": "Build your assistant from scratch or start from a ready-made template.",
   "Katalogda henüz şablon yok.": "There are no templates in the catalog yet.",
   "Bu aramayla eşleşen şablon yok. Süzgeci temizle ya da aramayı değiştir.": "No template matches this search. Clear the filter or change your search.",
-  "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir.": "Ready-made assistant templates. Search or filter by category; use the template you pick right away or customize it step by step."
+  "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir.": "Ready-made assistant templates. Search or filter by category; use the template you pick right away or customize it step by step.",
+  "Bağlam: {{value}} token": "Context: {{value}} tokens"
 }
