@@ -171,10 +171,12 @@ class ConversationService:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if conversation_id is None:
+                await _require_target(uow, target)
                 conversation = await uow.conversations.create(user_id, target, title_of(question), planned)
             else:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
+                    await _require_target(uow, target)
                     conversation = await uow.conversations.create(user_id, target, title_of(question))
             if new:                                   # ekler soru iletisine bağlanır (sırası ileti sayısı)
                 await uow.attachments.link([a.id for a in new], conversation.id, conversation.message_count)
@@ -212,3 +214,14 @@ async def _user_id(uow, actor: Principal) -> UUID:
     if user is None:
         raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
     return user.id
+
+
+async def _require_target(uow, target) -> None:
+    """Konuşmanın hedefi (asistan / koleksiyon) bu işlemde hâlâ var (FK yerine yazarken denetim, HS): sahibin
+    silmesiyle yarışta yetim konuşma açılmaz."""
+    if target.kind not in ("assistant", "collection"):
+        return                                         # genel sohbet: başka modülde kaydı yok
+    found = await (uow.assistants.get(target.id) if target.kind == "assistant" else uow.collections.get(target.id))
+    if found is None:
+        what = "Asistan" if target.kind == "assistant" else "Koleksiyon"
+        raise AppError("not_found", 404, f"{what} bulunamadı")

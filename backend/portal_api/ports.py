@@ -9,8 +9,9 @@ from uuid import UUID
 
 from hisar_core.assistants import Definition
 from hisar_core.identity import Role
-from hisar_core.jobs import Job, Jobs
+from hisar_core.jobs import Events, Job, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
+from modules.knowledge.contract import CollectionDeleted
 from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
     NOTIFY_QUEUE,
     NOTIFY_WORKFLOW,
@@ -18,6 +19,7 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
     Notice,
     notify_job,
 )
+from modules.studio.contract import AssistantDeleted
 from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant
@@ -174,6 +176,8 @@ class IdempotencyStore(Protocol):
 
 
 class CollectionRepository(Protocol):
+    async def ids(self) -> set[UUID]: ...
+
     async def list(self) -> list[Collection]: ...
     async def get(self, collection_id: UUID) -> Collection | None: ...
     async def count(self) -> int: ...
@@ -239,6 +243,10 @@ class SearchGateway(Protocol):
 
 
 class AssistantRepository(Protocol):
+    async def reference_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """(asistan kimlikleri, bağlı koleksiyon kimlikleri) — tutarlılık göstergesi (HS)."""
+        ...
+
     async def list(self) -> list[Assistant]: ...
 
     async def get(self, assistant_id: UUID) -> Assistant | None: ...
@@ -409,6 +417,18 @@ def eval_job(tenant_id: UUID, run_id: UUID) -> Job:
     return Job(PORTAL_APP, EVAL_QUEUE, EVAL_WORKFLOW, f"eval:{run_id}", (tenant_id, run_id), partition=str(tenant_id))
 
 
+# Modüller arası olaylar (HS adım 3, K2): abone listesi açık ve tek yerde; tüketiciler portal-api süreç içi işçisinde
+EVENTS_QUEUE = "events"
+ON_COLLECTION_DELETED_STUDIO = "studio.on_collection_deleted"
+ON_COLLECTION_DELETED_CONVERSATIONS = "conversations.on_collection_deleted"
+ON_ASSISTANT_DELETED_CONVERSATIONS = "conversations.on_assistant_deleted"
+EVENT_SUBSCRIPTIONS = (
+    Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_STUDIO),
+    Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_CONVERSATIONS),
+    Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_ASSISTANT_DELETED_CONVERSATIONS),
+)
+
+
 def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
     return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
 
@@ -525,6 +545,8 @@ class SsoRepository(Protocol):
 class FeedbackRepository(Protocol):
     """Sohbet geri bildirimi (ADR-036): sahibinin kaydı; yöneticiye yalnızca sayı ve paylaşılmış (maskeli) aday."""
 
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]: ...
+
     async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
                      question: str | None, answer: str | None, sources: list[dict]) -> None: ...
 
@@ -565,6 +587,10 @@ class LimitHistory(Protocol):
 
 class ConversationRepository(Protocol):
     """Portal konuşma geçmişi (ADR-032): her işlem sahibi kullanıcıya süzülü."""
+
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """Konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri — tutarlılık göstergesi (HS)."""
+        ...
 
     async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]: ...
 
@@ -740,6 +766,7 @@ class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
     jobs: Jobs                   # iş kuyruğu: veriyle aynı transaction (H17)
+    events: Events               # modüller arası olaylar: veriyle aynı transaction (HS)
     users: UserRepository
     tenants: TenantRepository
     audit: AuditLog

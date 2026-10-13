@@ -7,6 +7,7 @@ from hisar_core.documents.keys import collection_prefix
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.knowledge.contract import CollectionDeleted
 from portal_api.domain.collection import Collection, can_view, clean_description, clean_groups, clean_name
 from portal_api.ports import ObjectStore, TenantScope
 
@@ -65,6 +66,8 @@ class CollectionsService:
         async with self._scope(actor.tenant_id) as uow:
             current = _visible(actor, await uow.collections.get(collection_id))
             await uow.collections.delete(collection_id)        # dokümanlar + parçalar aynı işlemde
+            # Başka modüllerdeki bağlar (asistan, konuşma) olayla, aynı transaction'da (FK yerine, HS)
+            await uow.events.publish(CollectionDeleted(actor.tenant_id, collection_id))
             await uow.audit.append("collection.deleted", resource=str(collection_id), actor_type="user",
                                    detail={"by": actor.subject, "documents": current.document_count})
         # Ham dosyalar işlem sonrası; başarısızsa süpürücü toplar (docs/02 › Silme davranışı)

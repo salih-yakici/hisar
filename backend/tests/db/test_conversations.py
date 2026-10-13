@@ -61,7 +61,8 @@ async def test_cascade_and_retention(app_engine, owner_engine, tenants):
         assert conv.id not in left and fresh.id in left
         assert (await s.execute(text("SELECT count(*) FROM conversation_messages WHERE conversation_id = :c"),
                                 {"c": conv.id})).scalar() == 0
-    # asistan silinince konuşmaları da gider (paylaşılan test asistanı değil, geçici bir asistan)
+    # asistan silinince konuşma veritabanında kendiliğinden gitmez (FK yok, göç 0048): siler conversations'ın olay
+    # tüketicisi (tests/contracts/studio). Paylaşılan test asistanı değil, geçici bir asistan.
     import uuid
     temp = uuid.uuid4()
     async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
@@ -72,4 +73,5 @@ async def test_cascade_and_retention(app_engine, owner_engine, tenants):
         await s.execute(text("DELETE FROM assistants WHERE id = :a"), {"a": temp})
     async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
         assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"),
-                                {"c": doomed.id})).scalar() == 0
+                                {"c": doomed.id})).scalar() == 1
+        await s.execute(text("DELETE FROM conversations WHERE id = :c"), {"c": doomed.id})

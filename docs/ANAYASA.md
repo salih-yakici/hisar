@@ -90,6 +90,12 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 
 Yeni tablo, bir modüle atanmadan eklenmez (§13 bitti tanımı; tablo sahipliği testi yeni tabloyu da ister).
 
+**Modüller arası yabancı anahtar** (TL kararı K2, HS): iş modülleri arasında FK yoktur; silme olayla yayılır, tüketici
+kendi tablosundaki bağı temizler (B1, B4); bağ yazılırken sahibin kaydı aynı işlemde denetlenir; yetim bağ
+`hisar_dangling_references` göstergesiyle izlenir, kendiliğinden silinmez. **Platform çekirdeği istisnası:** `tenants`
+ve `users`'a giden FK'lar (`ON DELETE CASCADE`) kalır — kiracı ve kullanıcı her modülün kök kaydıdır; kiracı silme
+özelliği geldiğinde (saga, §5) yeniden değerlendirilir.
+
 **Altyapı tabloları** (TL kararı, 2026-10-12): istisna **yalnızca DBOS'un `dbos` şemasıdır**. Sahibi **platform**dur.
 DBOS'un kendi göç aracıyla kurulur (`dbos migrate`, sahip `hisar_owner`, `--app-role hisar_app`); uygulamada
 `run_migrations=False`; `hisar_app` yalnızca DML yapar (§7.9 istisnası). Kiracı verisi taşımadığı için RLS yerine
@@ -787,7 +793,7 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 
 | # | Boşluk | Etkilediği aşama |
 |---|---|---|
-| 1 | Modüller arası yabancı anahtar (`ON DELETE CASCADE`): yasak mı (olay + idempotent tüketici), istisna mı | HS |
+| 1 | Kapandı (HS): modüller arası FK yok (olay + idempotent tüketici), `tenants` / `users` FK'ları platform çekirdeği istisnası (§2) | — |
 | 2 | Kapandı (P0): §13 Altyapı | — |
 | 3 | Kapandı (P0): §7.6, §15.16 | — |
 | 4 | Kapandı (P0): §4.1 madde 8 | — |

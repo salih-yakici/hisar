@@ -11,6 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from modules.platform.contract import ApprovalRules, ChangeRequest, Proposal, change, digest
+from modules.studio.contract import AssistantDeleted
 from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
 from portal_api.domain.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
 from portal_api.domain.publish import (
@@ -411,6 +412,8 @@ class AssistantsService:
         async with self._scope(actor.tenant_id) as uow:
             current = _found(await uow.assistants.get(assistant_id))
             await uow.assistants.delete(assistant_id)
+            # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
+            await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))
             await uow.audit.append("assistant.deleted", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "slug": current.slug})
 

@@ -23,6 +23,13 @@ class PgConversationRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """Tutarlılık göstergesi (HS): konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri."""
+        rows = (await self._s.execute(text(
+            "SELECT DISTINCT assistant_id, collection_id FROM conversations WHERE tenant_id = :t"),
+            {"t": self._t})).all()
+        return {r.assistant_id for r in rows if r.assistant_id}, {r.collection_id for r in rows if r.collection_id}
+
     async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]:
         """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037); hedef adıyla."""
         where, params = "", {"t": self._t, "u": user_id, "n": limit}

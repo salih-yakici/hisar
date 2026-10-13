@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import FastAPI, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest, start_http_server
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest, start_http_server
 
 METRICS_PATH = "/metrics"
 
@@ -56,6 +56,17 @@ def observe_recovery(retries: int, fallback_used: bool) -> None:
 
 def observe_empty_answer() -> None:
     ASSISTANT_EMPTY.inc()
+
+
+# FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
+# türü (ör. conversations.assistant); kiracı yok.
+DANGLING_REFERENCES = Gauge("hisar_dangling_references", "Başka modüldeki silinmiş kayda işaret eden bağ",
+                            ["reference"])
+
+
+def observe_dangling(counts: dict[str, int]) -> None:
+    for reference, n in counts.items():
+        DANGLING_REFERENCES.labels(reference).set(n)
 
 
 def route_template(request: Request) -> str:

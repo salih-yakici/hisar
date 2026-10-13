@@ -1,0 +1,39 @@
+"""FK'sız bütünlük göstergesi (HS adım 3): yetim bağ sayılır, kendiliğinden silinmez; temiz kiracıda sıfır."""
+import uuid
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from hisar_core.config import get_settings
+from hisar_core.db import tenant_session
+from hisar_core.limits import load_defaults
+from modules.platform.adapters.pg_approvals import PgApprovals
+from modules.platform.adapters.pg_audit import PgAuditLog
+from portal_api.repositories.uow import PgTenantScope
+from portal_api.services.integrity_service import DanglingReferences
+
+
+@pytest.fixture
+def integrity(app_engine):
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals)
+    return DanglingReferences(None, scope), sessions
+
+
+async def test_dangling_conversation_is_counted_not_deleted(integrity, tenants):
+    checker, sessions = integrity
+    globex = tenants["globex"]
+    before = await checker.count(globex["tenant"])
+    ghost = uuid.uuid4()                                        # silinmiş (hiç olmamış) asistan
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        conv = (await s.execute(text(
+            "INSERT INTO conversations (tenant_id, user_id, target_kind, assistant_id, title) "
+            "VALUES (:t, :u, 'assistant', :a, 'yetim') RETURNING id"),
+            {"t": globex["tenant"], "u": globex["user"], "a": ghost})).scalar_one()
+    counts = await checker.count(globex["tenant"])
+    assert counts["conversations.assistant"] == before["conversations.assistant"] + 1
+    async with tenant_session(sessions, globex["tenant"]) as s:          # kendiliğinden silinmedi
+        assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"), {"c": conv})).scalar() == 1
+        await s.execute(text("DELETE FROM conversations WHERE id = :c"), {"c": conv})
+    assert await checker.count(globex["tenant"]) == before

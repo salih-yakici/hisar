@@ -36,8 +36,8 @@ async def test_feedback_lifecycle_and_isolation(app_engine, tenants):
     async with tenant_session(sessions, acme["tenant"]) as s:            # konuşma silinince CASCADE
         assert await PgConversationRepository(s, acme["tenant"]).delete(acme["user"], conv.id)
     async with tenant_session(sessions, acme["tenant"]) as s:
-        assert (await s.execute(text("SELECT count(*) FROM message_feedback WHERE tenant_id = :t"),
-                                {"t": acme["tenant"]})).scalar() == 0
+        assert (await s.execute(text("SELECT count(*) FROM message_feedback WHERE tenant_id = :t "
+                                     "AND conversation_id = :c"), {"t": acme["tenant"], "c": conv.id})).scalar() == 0
 
 
 async def test_unshared_feedback_cannot_hold_content(app_engine, tenants):

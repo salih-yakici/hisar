@@ -33,6 +33,11 @@ class PgCollectionRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
+    async def ids(self) -> set[UUID]:
+        """Tutarlılık göstergesi (HS): kiracının koleksiyon kimlikleri."""
+        return {r[0] for r in await self._s.execute(text("SELECT id FROM collections WHERE tenant_id = :t"),
+                                                     {"t": self._t})}
+
     async def list(self) -> list[Collection]:
         rows = await self._s.execute(text(_SELECT.format(where="") + " ORDER BY c.created_at"), {"t": self._t})
         return [_collection(r) for r in rows]

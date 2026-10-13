@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
 from portal_api.domain.api_key import ApiKey
 from portal_api.domain.assistant import Assistant
@@ -16,6 +17,7 @@ from portal_api.domain.collection import Collection, Document, DocumentStatus
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
+from portal_api.ports import EVENT_SUBSCRIPTIONS
 from tests.contracts.platform.fakes import FakeApprovals
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
@@ -209,6 +211,7 @@ class _FakeUoW:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
         self._w, self._tenant_id = world, tenant_id
         self.jobs = FakeJobs(world)
+        self.events = JobEvents(self.jobs, EVENT_SUBSCRIPTIONS)
         self.users = _FakeUsers(world, tenant_id)
         self.tenants = _FakeTenants(world, tenant_id)
         self.audit = _FakeAudit(world, tenant_id)

@@ -28,6 +28,13 @@ class PgFeedbackRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """Tutarlılık göstergesi (HS): geri bildirimlerin işaret ettiği (asistan, koleksiyon) kimlikleri."""
+        rows = (await self._s.execute(text(
+            "SELECT DISTINCT assistant_id, collection_id FROM message_feedback WHERE tenant_id = :t"),
+            {"t": self._t})).all()
+        return {r.assistant_id for r in rows if r.assistant_id}, {r.collection_id for r in rows if r.collection_id}
+
     async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
                      question: str | None, answer: str | None, sources: list[dict]) -> None:
         """Paylaşım kapatılırsa içerik silinir ve aday düşer; değerlendirme setine alınmış aday 'accepted' kalır."""

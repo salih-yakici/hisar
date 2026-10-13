@@ -791,6 +791,16 @@ Dört göz bayrakları ve `change_requests` platform modülünün (onay sözleş
 `tenant_publish_rules.four_eyes_*` sütunlarından kopyalandı; eski sütunlar okunmaz ve yazılmaz, sonraki aşamanın
 göçünde silinir (ANAYASA §15.21).
 
+## Modüller arası FK'lar kalktı (göç 0048, HS, ADR-060)
+
+`assistant_collections → collections`, `conversations → assistants / collections`, `message_feedback → assistants /
+collections` FK'ları (hepsi `ON DELETE CASCADE`) kaldırıldı. Silme olayla yayılır, aynı transaction'da her abone için
+bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conversations (konuşma ve geri bildirim),
+`studio.assistant_deleted` → conversations. Tüketiciler `portal_api/workflows/<modül>/events.py`, abone listesi
+`portal_api/ports.py` `EVENT_SUBSCRIPTIONS`. Yetim bağ göstergesi `hisar_dangling_references{reference}`
+(`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
+kalır.
+
 ## REST API bağlantısı (göç 0044, ADR-051)
 
 ```sql

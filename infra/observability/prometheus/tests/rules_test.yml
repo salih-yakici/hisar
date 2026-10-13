@@ -329,3 +329,20 @@ tests:
               summary: "knowledge.ingest: son bir saatte 5 iş başarısız"
               description: "İş akışı denemelere rağmen hatayla bitiyor. Ayrıntı yalnızca logda (DBOS'a hata metni yazılmaz): Loki'de level=error ve job_id."
               runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- DanglingReferences: 30 dk süren yetim bağ → alarm; sıfır → yok
+  - interval: 5m
+    input_series:
+      - series: 'hisar_dangling_references{job="app", service="portal-api", reference="conversations.assistant"}'
+        values: "2x10"
+      - series: 'hisar_dangling_references{job="app", service="portal-api", reference="assistant_collections.collection"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: DanglingReferences
+        exp_alerts:
+          - exp_labels: {severity: warning, reference: conversations.assistant}
+            exp_annotations:
+              summary: "conversations.assistant: 2 yetim bağ"
+              description: "Başka modüldeki silinmiş kayda işaret eden bağ var. Olay tüketicisinin işlerine bak (JobsFailing, Loki'de job_id); kök neden bulunmadan elle silme."
+              runbook: docs/08-dagitim.md#izleme-adr-016

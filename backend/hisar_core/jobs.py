@@ -5,9 +5,9 @@ transaction'da kuyruğa koyar. Adaptör ve yürütme çerçevesi (DBOS) `hisar_c
 """
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
 
@@ -50,3 +50,52 @@ class Schedule:
     name: str                                  # iş akışının kayıtlı adı, ör. knowledge.sweep_objects
     cron: str
     run: Callable[[], Awaitable[int]]
+
+
+# --- Modüller arası olaylar (ANAYASA B4, §5 outbox; HS) ----------------------------------------------------------
+# Olay, veriyle aynı transaction'da her abone için bir iş olarak kuyruğa girer (DBOS ile transactional outbox).
+# İş kimliği olay kimliği + abone: olay iki kez yayımlansa da her abone bir kez çalışır; tüketici yine idempotent
+# yazılır (ANAYASA §5, olay tüketicileri olay kimliğiyle tekil).
+
+
+class Event(Protocol):
+    NAME: ClassVar[str]                        # ör. knowledge.collection_deleted
+
+    @property
+    def key(self) -> str:
+        """Olayın kimliği (aynı olay → aynı anahtar)."""
+        ...
+
+    def args(self) -> tuple[str | int, ...]:
+        """Tüketicinin aldığı argümanlar: yalnızca kimlik (§2)."""
+        ...
+
+
+@dataclass(frozen=True)
+class Subscription:
+    event: str                                 # Event.NAME
+    app: str                                   # tüketiciyi yürüten süreç (DBOS uygulama adı)
+    queue: str
+    workflow: str                              # tüketici iş akışının kayıtlı adı
+
+
+class Events(Protocol):
+    async def publish(self, event: Event) -> None:
+        """Olayı çağıranın açık transaction'ında, her abone için bir iş olarak kuyruğa koyar."""
+        ...
+
+
+class JobEvents:
+    """`Events` → `Jobs`. Aboneler açık listedir (bağlamada verilir); abonesi olmayan olay yayımlanamaz — sessizce
+    kaybolmasın."""
+
+    def __init__(self, jobs: Jobs, subscriptions: Sequence[Subscription]) -> None:
+        self._jobs, self._subs = jobs, subscriptions
+
+    async def publish(self, event: Event) -> None:
+        targets = [s for s in self._subs if s.event == event.NAME]
+        if not targets:
+            raise LookupError(f"olayın abonesi yok: {event.NAME}")
+        for s in targets:
+            await self._jobs.enqueue(Job(s.app, s.queue, s.workflow, f"evt:{event.NAME}:{event.key}:{s.workflow}",
+                                         event.args()))

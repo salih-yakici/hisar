@@ -49,13 +49,16 @@ from portal_api.api import (
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules
-from portal_api.ports import EVAL_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
+from portal_api.ports import EVAL_QUEUE, EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
+from portal_api.workflows.conversations import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.platform import notify as notify_workflow
 from portal_api.workflows.studio import eval as eval_workflow
+from portal_api.workflows.studio import events as _studio_events  # noqa: F401 — tüketici kaydı
 
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
+EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
-JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, WEBHOOK_QUEUE)
+JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE)
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -99,7 +102,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                         await durable.launch(PORTAL_APP, engine,
                                              [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
                                                     partition_concurrency=1),
-                                              Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS)],
+                                              Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS),
+                                              Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS)],
                                              build_schedules(app.state))
                         try:
                             yield

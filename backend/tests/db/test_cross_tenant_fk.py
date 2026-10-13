@@ -55,20 +55,37 @@ async def test_chunk_cannot_point_to_other_tenants_document(superuser_engine):
         await conn.rollback()
 
 
-async def test_assistant_cannot_bind_other_tenants_collection(app_sessions, tenants):
-    """Bileşik FK (göç 0011): RLS'i atlayan FK denetimi bile başka kiracının koleksiyonunu kabul etmez."""
+async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessions, tenants):
+    """FK kalktı (göç 0048, HS): başka kiracının koleksiyonu yazarken reddedilir (sahibin kapsamında aranır, RLS
+    görünmez kılar) ve ham bir bağ satırı bile o koleksiyonun verisine eriştirmez (RLS)."""
     import pytest
     from sqlalchemy import text
-    from sqlalchemy.exc import IntegrityError
 
+    from hisar_core.config import get_settings
     from hisar_core.db import tenant_session
+    from hisar_core.errors import AppError
+    from hisar_core.limits import load_defaults
+    from modules.platform.adapters.pg_approvals import PgApprovals
+    from modules.platform.adapters.pg_audit import PgAuditLog
+    from portal_api.repositories.uow import PgTenantScope
+    from portal_api.services.assistants_service import _require_collections
 
     acme, globex = tenants["acme"], tenants["globex"]
-    with pytest.raises(IntegrityError):
+    scope = PgTenantScope(app_sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog,
+                          approvals=PgApprovals)
+    with pytest.raises(AppError) as e:
+        async with scope(acme["tenant"]) as uow:
+            await _require_collections(uow, (globex["collection"],))
+    assert e.value.code == "collection_not_found"
+    with pytest.raises(RuntimeError, match="geri al"):                 # ham bağ yazılsa bile (sonra geri alınır)
         async with tenant_session(app_sessions, acme["tenant"]) as s:
             await s.execute(text("INSERT INTO assistant_collections (tenant_id, assistant_id, collection_id) "
                                  "VALUES (:t, :a, :c)"),
                             {"t": acme["tenant"], "a": acme["assistant"], "c": globex["collection"]})
+            leaked = (await s.execute(text("SELECT count(*) FROM chunks WHERE collection_id = :c"),
+                                      {"c": globex["collection"]})).scalar()
+            assert leaked == 0
+            raise RuntimeError("geri al")
 
 
 async def test_embed_settings_cannot_point_to_other_tenants_assistant(superuser_engine):

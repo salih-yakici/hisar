@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
-from hisar_core.jobs import Job
+from hisar_core.jobs import Job, JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.platform.contract import ApprovalsFor, AuditLogFor
+from portal_api.ports import EVENT_SUBSCRIPTIONS
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
 from portal_api.repositories.api_connections import PgApiConnectionRepository
 from portal_api.repositories.assistant_runs import PgAssistantRunRepository
@@ -53,6 +54,8 @@ class PgTenantUnitOfWork:
                  approvals: ApprovalsFor) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
+        # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
+        self.events = JobEvents(self.jobs, EVENT_SUBSCRIPTIONS)
         self.users = PgUserRepository(session, tenant_id)
         self.tenants = PgTenantRepository(session, tenant_id)
         self.audit = audit(session, tenant_id)          # denetim kaydı: platform sözleşmesi (HS)

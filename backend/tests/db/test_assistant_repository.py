@@ -30,9 +30,11 @@ async def test_create_rebind_update_delete(app_engine, tenants):
     async with scope(acme) as uow:
         a = await uow.assistants.get(aid)
         assert a.collection_ids == (c2,) and a.name == "Yeni" and a.definition.model == "medium"
-        await uow.collections.delete(c2)                                   # bağ kendiliğinden düşer
+        await uow.collections.delete(c2)
     async with scope(acme) as uow:
-        assert (await uow.assistants.get(aid)).collection_ids == ()
+        # Modüller arası FK yok (göç 0048, HS): bağı studio'nun olay tüketicisi kaldırır (tests/contracts/knowledge)
+        assert (await uow.assistants.get(aid)).collection_ids == (c2,)
+        await uow.assistants.set_collections(aid, ())
     async with scope(globex) as uow:
         assert await uow.assistants.get(aid) is None                       # çapraz kiracı
     async with scope(acme) as uow:

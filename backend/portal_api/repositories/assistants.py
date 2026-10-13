@@ -43,6 +43,14 @@ class PgAssistantRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
+    async def reference_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """Tutarlılık göstergesi (HS): (asistan kimlikleri, bağlı koleksiyon kimlikleri)."""
+        own = {r[0] for r in await self._s.execute(text("SELECT id FROM assistants WHERE tenant_id = :t"),
+                                                    {"t": self._t})}
+        linked = {r[0] for r in await self._s.execute(text(
+            "SELECT DISTINCT collection_id FROM assistant_collections WHERE tenant_id = :t"), {"t": self._t})}
+        return own, linked
+
     async def list(self) -> list[Assistant]:
         rows = await self._s.execute(text(_SELECT.format(where="") + " ORDER BY a.created_at"), {"t": self._t})
         return [_assistant(r) for r in rows]

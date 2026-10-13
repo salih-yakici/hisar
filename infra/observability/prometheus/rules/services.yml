@@ -103,3 +103,14 @@ groups:
           summary: "{{ $labels.workflow }}: son bir saatte {{ $value }} iş başarısız"
           description: "İş akışı denemelere rağmen hatayla bitiyor. Ayrıntı yalnızca logda (DBOS'a hata metni yazılmaz): Loki'de level=error ve job_id."
           runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # HS (K2): modüller arası FK yerine olay + idempotent tüketici. Başka modüldeki silinmiş kayda işaret eden bağ
+      # beklenmez; görülürse tüketici başarısız kalmış ya da yazma silmeyle yarışmıştır. Kendiliğinden silinmez.
+      - alert: DanglingReferences
+        expr: max by (reference) (hisar_dangling_references) > 0
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.reference }}: {{ $value }} yetim bağ"
+          description: "Başka modüldeki silinmiş kayda işaret eden bağ var. Olay tüketicisinin işlerine bak (JobsFailing, Loki'de job_id); kök neden bulunmadan elle silme."
+          runbook: docs/08-dagitim.md#izleme-adr-016

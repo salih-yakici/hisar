@@ -90,6 +90,7 @@ from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.guardrails_service import GuardrailsService
+from portal_api.services.integrity_service import DanglingReferences
 from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
 from portal_api.services.notification_service import NotificationService
@@ -349,6 +350,7 @@ def build_schedules(state) -> list[Schedule]:
     retention = DbosRetention(state.jobs_client, state.limit_defaults[Limit.DBOS_RETENTION_DAYS])
     return [Schedule("platform.idempotency_retention", "*/5 * * * *", IdempotencyRetention(directory, scope).run),
             Schedule("platform.dbos_retention", "17 3 * * *", retention.run),
+            Schedule("platform.dangling_references", "*/15 * * * *", DanglingReferences(directory, scope).run),
             Schedule("connections.refresh_tools", "23 * * * *", _catalog_refresher(state))]
 
 
