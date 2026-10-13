@@ -14,6 +14,7 @@ from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.chat_service import ChatService
 from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
+from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import (
     TENANT,
     Library,
@@ -101,7 +102,7 @@ SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'
 def runner(model, definition=WRITE_DEF, client=None, pending=None, saver=None):
     return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), client or Client(),
-                       pending=pending or Pending(), checkpoints=lambda tenant: saver or SAVER)
+                       pending=pending or Pending(), checkpoints=checkpoints_of(saver or SAVER))
 
 
 def ask(text="SCRUM'a kayıt aç", **meta):

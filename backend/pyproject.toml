@@ -24,7 +24,8 @@ dependencies = [
     "openpyxl>=3.1.5",
     "python-pptx>=1.0.2",
     "langgraph>=1.2.12",
-    "langgraph-sdk>=0.4.5",          # Agent Protocol tipleri ve istemcisi (harness sözleşmesi, HS 4c)
+    "langgraph-sdk>=0.4.5",
+    "langgraph-checkpoint-postgres==3.1.2",   # checkpointer (H20 ön adımı); şema bizim göçümüzle, RLS üstünde          # Agent Protocol tipleri ve istemcisi (harness sözleşmesi, HS 4c)
     "simpleeval>=1.0.8",
     "pyyaml>=6.0.3",
     "deepagents==0.7.23",          # ajan harness (ADR-041); sürüm sabit, yükseltme testlerle

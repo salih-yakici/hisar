@@ -121,7 +121,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | Servis | İmaj | Not |
 |---|---|---|
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
-| `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4) |
+| `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4). Checkpointer (ADR-064): kiracı başına en çok 2 Postgres bağlantısı (`hisar_app`), boşta 60 sn sonra kapanır — runs-worker'da da aynı |
 | `rag-service` | `hisar-backend` | `uvicorn rag_service.main:app` (8200); yalnızca iç ağ, ters proxy'de yolu yok; servis belirteci |
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |

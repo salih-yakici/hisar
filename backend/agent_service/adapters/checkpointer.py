@@ -1,0 +1,57 @@
+"""LangGraph checkpointer'ı: resmî `langgraph-checkpoint-postgres` (`AsyncPostgresSaver`), kiracı ayrımı üstünde
+(göç 0051, ADR-064).
+
+Kiracı başına küçük bir bağlantı havuzu: her bağlantı açılırken kiracı bağlamı (`app.tenant_id`) bir kez kurulur
+(havuzun `configure` geri çağrısı), bağlantı ömrü boyunca değişmez. Paketin sorguları bu bağlantılarla RLS altında
+çalışır; eklediği satırın `tenant_id`'si bağlantının kiracısıdır. Paketin içine dokunulmaz (yalnızca açık API).
+Havuz boşta kalınca bağlantıları kapanır; süreç kapanırken hepsi kapatılır.
+"""
+from __future__ import annotations
+
+import asyncio
+from functools import partial
+from uuid import UUID
+
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
+from sqlalchemy.engine import make_url
+
+POOL_MAX = 2              # kiracı başına (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar)
+POOL_IDLE_S = 60.0        # boşta kalan bağlantı kapanır
+
+
+async def _bind(tenant_id: UUID, conn: AsyncConnection) -> None:
+    await conn.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant_id),))
+
+
+def conninfo(database_url: str) -> str:
+    """SQLAlchemy adresi (`postgresql+psycopg://…`) → psycopg bağlantı dizesi."""
+    return make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
+
+
+class TenantCheckpointers:
+    def __init__(self, conninfo: str) -> None:
+        self._conninfo = conninfo
+        self._pools: dict[UUID, AsyncConnectionPool] = {}
+        self._lock = asyncio.Lock()
+
+    async def __call__(self, tenant_id: UUID) -> AsyncPostgresSaver:
+        pool = self._pools.get(tenant_id)
+        if pool is None:
+            async with self._lock:
+                pool = self._pools.get(tenant_id)
+                if pool is None:
+                    pool = AsyncConnectionPool(
+                        self._conninfo, min_size=0, max_size=POOL_MAX, max_idle=POOL_IDLE_S, open=False,
+                        configure=partial(_bind, tenant_id), name=f"checkpoint-{tenant_id}",
+                        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0})
+                    await pool.open()
+                    self._pools[tenant_id] = pool
+        return AsyncPostgresSaver(pool)
+
+    async def close(self) -> None:
+        pools, self._pools = list(self._pools.values()), {}
+        for pool in pools:
+            await pool.close()

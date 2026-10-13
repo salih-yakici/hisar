@@ -35,10 +35,7 @@ PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
 WIRING = {"dependencies", "ops_dependencies", "main", "ops_main", "runs_worker", "webhook_worker", "cli"}
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
 DYNAMIC_SQL = {
-    "agent_service/adapters/checkpoint_db.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs",
-                                                "agent_checkpoints"},
-    "agent_service/workflows/harness/retention.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs",
-                                                     "agent_checkpoints"},
+    "agent_service/workflows/harness/retention.py": {"checkpoint_writes", "checkpoint_blobs", "checkpoints"},
 }
 # Paylaşılan çekirdeğin (B6) bilinçli tablo erişimi: kısıt okuyucusu platform tablolarına
 CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/limits/pg_store.py", "audit_log")}

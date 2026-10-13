@@ -4,6 +4,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.ports import StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.assistants import Definition, Delegate
+from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import (
     COL,
     TENANT,
@@ -41,7 +42,7 @@ def runner(model, store, client=None, limits=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900, delegates_per_assistant=3,
                                                delegate_timeout_s=60),
                        Search(), Library(), ConcurrencyGate(), store, {}, Dir(), client or LiveCounter(),
-                       pending=Pending(), checkpoints=lambda t: None)
+                       pending=Pending(), checkpoints=checkpoints_of(None))
 
 
 def ask(text, model="assistant:jira-asistani", **meta):

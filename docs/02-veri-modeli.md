@@ -801,6 +801,18 @@ bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conv
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
 kalır.
 
+## LangGraph checkpointer (göç 0051, ADR-064)
+
+`langgraph-checkpoint-postgres` 3.1.2'nin tabloları birebir (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
+`checkpoint_migrations`; paketin indeksleri, `task_path`), üstüne her birine:
+```sql
+tenant_id  uuid NOT NULL DEFAULT NULLIF(current_setting('app.tenant_id', true), '')::uuid REFERENCES tenants,
+created_at timestamptz NOT NULL DEFAULT now()          -- saklama (karar verilmemiş checkpoint 24 saat)
+-- RLS + FORCE, politika tenant_id = app.tenant_id; hisar_ro kapalı
+```
+`checkpoint_migrations` kiracısız, yalnızca okunur (0–9). Eski `agent_checkpoint*` tabloları okunmaz, sonraki
+göçte silinir.
+
 ## Agent Protocol thread'leri (göç 0050, AP adım 2, ADR-063)
 
 Thread = konuşma (`conversations`, sahibi conversations modülü):

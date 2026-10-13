@@ -2378,3 +2378,32 @@ istemcisi yok — LangChain dışı istemci çıkarsa eklenir); thread'de koşun
 
 **Geri dönüş koşulu.** LangChain dışı bir istemci Agent Protocol tanımıyla bağlanmak isterse `/agents` uçları ayrı
 adım olarak eklenir.
+
+---
+
+## ADR-064 — Checkpointer: resmî `langgraph-checkpoint-postgres`, kiracı ayrımı üstünde (H20 ön adımı, 2026-10-13)
+
+**Karar.** LangGraph checkpointer'ı `langgraph-checkpoint-postgres` 3.1.2'nin `AsyncPostgresSaver`'ı (TL: "resmî
+paketi alıp kiracı ayrımını onun üstüne kurmak"). ADR-044'ün kendi saver'ımız (`PgCheckpointSaver`) kısmı
+geçersizdir; onay akışı (ADR-044) değişmez.
+- **Şema bizim göçümüzle** (göç 0051): paketin `MIGRATIONS` listesi (0–9) birebir; `setup()` çağrılmaz,
+  `checkpoint_migrations` son sürümü gösterir. `tests/db/test_checkpointer.py` göçün paketle aynı kaldığını denetler.
+- **Kiracı ayrımı paketin sorgularına dokunmadan:** tablolara `tenant_id` (varsayılanı bağlantının
+  `app.tenant_id`'si) ve `created_at`; RLS + FORCE; `hisar_ro` kapalı. Kiracı başına küçük bağlantı havuzu
+  (`psycopg_pool`, `configure` geri çağrısı kiracıyı bağlantı açılırken bir kez kurar; `autocommit`, `dict_row`).
+  Aynı `thread_id`'yi kullanan iki kiracı birbirini görmez, üzerine yazmaz, silmez; kiracısız bağlantı hiçbir satır
+  görmez (testle).
+- Saklama: karar verilmemiş checkpoint 24 saat (runs-worker), `created_at` ile.
+- Eski `agent_checkpoint*` tabloları okunmaz / yazılmaz, sonraki göçte silinir (§15.22). Dağıtım anında bekleyen
+  onaylar süresi dolmuş sayılır (onay ömrü 15 dk); veri taşınmaz.
+
+**Gerekçe.** ADR-044'teki iki gerekçe: paket psycopg istiyordu (H17'de psycopg 3'e geçildi) ve RLS'siz tablo
+açıyordu (göçümüz + RLS ile çözüldü). Ajan katmanında önce LangGraph'ın hazırı; H20'de thread durumu, geçmiş ve
+onay bu checkpointer'a dayanacak.
+
+**Reddedilenler.** Kendi saver'ımızı tutmak (LangGraph sürümleriyle arayüz bakımı bizde); paketin `setup()`'ı
+(göçsüz şema); paketin iç metotlarını geçersiz kılarak her işlemde kiracı kurmak (yama); kiracıyı `thread_id`
+önekiyle ayırmak (RLS'siz, uygulama düzeyinde).
+
+**Geri dönüş koşulu.** Kiracı başına havuz bağlantı sayısında sorun çıkarırsa (çok sayıda eşzamanlı kiracı) havuz
+üst sınırı ve boşta kapanma süresi; gerekirse bağlantı başına `SET` ile tek havuz (paketin açık API'si izin verirse).

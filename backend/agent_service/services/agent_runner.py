@@ -15,7 +15,7 @@ import re
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -199,7 +199,7 @@ class AgentRunner:
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] = lambda role: 16384,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
-                 checkpoints: Callable[[uuid.UUID], Any] | None = None,
+                 checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
                  today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
@@ -217,7 +217,7 @@ class AgentRunner:
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
         self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
-        self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044)
+        self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044 / ADR-064)
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._today = today
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
@@ -632,7 +632,7 @@ class AgentRunner:
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
         pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
             bool(delegates) and getattr(self, "_approvals_ready", False) and channel in ("portal", "api", "embed"))
-        saver = self._checkpoints(tenant) if pausable and self._checkpoints is not None else None
+        saver = await self._checkpoints(tenant) if pausable and self._checkpoints is not None else None
         thread: str | None = (own_thread or str(uuid.uuid4())) if saver is not None else None
         # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
         approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])

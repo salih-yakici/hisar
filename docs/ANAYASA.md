@@ -83,7 +83,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` | evet — OpenAI uyumlu API (LiteLLM) |
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, değerlendirme, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `assistant_mock_tools` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `eval_cases` `eval_runs` `eval_results` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
-| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
+| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` (eski, sonraki göçte silinir) `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
@@ -422,6 +422,8 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
 | **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
+| | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.2; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
+| | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
 | | ↳ eski | `deepagents` | geçişte, H20 adım 1'de kalkar | — |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
@@ -735,6 +737,8 @@ yine kırılır.
 21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `four_eyes_*` sütunları kapandı (AP, göç 0049). Kalan: onay iş
     akışı servisi (`ChangeRequestsService`) ve router'ı platformun kodu olarak portal-api'de → platform modülü
     taşınırken (M aşaması) `modules/platform/`'a.
+22. **Eski checkpoint tabloları** (`agent_checkpoints`, `agent_checkpoint_writes`, `agent_checkpoint_blobs`):
+    ADR-064'ten beri okunmaz, yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

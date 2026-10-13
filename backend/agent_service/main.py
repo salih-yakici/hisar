@@ -12,6 +12,7 @@ from fastapi import FastAPI  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
+from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  # noqa: E402
 from agent_service.api import agent_protocol, chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
@@ -19,7 +20,7 @@ from agent_service.services.run_service import booted_now  # noqa: E402
 from hisar_core import durable, errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
-from hisar_core.config import docs_urls  # noqa: E402
+from hisar_core.config import docs_urls, get_settings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
@@ -41,6 +42,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)
         try:
@@ -56,6 +58,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                     with metrics.serve(settings.metrics_port):
                         yield
         finally:
+            await app.state.checkpointers.close()
             if app.state.file_store is not None:
                 await app.state.file_store.aclose()
             app.state.jobs_client.destroy()

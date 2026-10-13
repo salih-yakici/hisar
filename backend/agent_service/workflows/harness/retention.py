@@ -25,7 +25,7 @@ from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.harness")
 AGENT_CHECKPOINT_TTL = timedelta(hours=24)
-_CHECKPOINT_TABLES = ("agent_checkpoint_writes", "agent_checkpoint_blobs", "agent_checkpoints")
+_CHECKPOINT_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")     # göç 0051, ADR-064
 
 
 class PgHarnessRetention:
@@ -57,7 +57,7 @@ class PgHarnessRetention:
     async def purge_agent_checkpoints(self, older_than: timedelta = AGENT_CHECKPOINT_TTL) -> int:
         """En yeni checkpoint'i eski thread'ler tümüyle silinir; bekleyen işlem kaydı denetim için kalır."""
         stale = [r.thread_id for r in await self._s.execute(text("""
-            SELECT thread_id FROM agent_checkpoints WHERE tenant_id = :t
+            SELECT thread_id FROM checkpoints WHERE tenant_id = :t
              GROUP BY thread_id HAVING max(created_at) < now() - CAST(:ttl AS interval)"""),
             {"t": self._t, "ttl": older_than})]
         for table in _CHECKPOINT_TABLES:

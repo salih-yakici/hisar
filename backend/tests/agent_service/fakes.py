@@ -28,3 +28,10 @@ class FakeTenantGuard:
         if tenant_id in self.unknown:
             return None
         return ("suspended" if tenant_id in self.inactive else "active", f"team-{tenant_id}")
+
+
+def checkpoints_of(saver):
+    """Koşucunun checkpointer fabrikası (kiracı → saver, async; ADR-064) testte sabit bir saver'la."""
+    async def factory(tenant_id):
+        return saver
+    return factory

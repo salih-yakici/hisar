@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.adapters.arq_runs import RUN_FUNCTION, RUNS_QUEUE  # noqa: E402
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
+from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import (  # noqa: E402
     build_file_store,
@@ -32,6 +33,7 @@ from agent_service.services.run_service import booted_now  # noqa: E402
 from agent_service.workflows.harness.retention import HarnessRetention  # noqa: E402
 from hisar_core import durable  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
+from hisar_core.config import get_settings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.jobs import Schedule  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
@@ -52,6 +54,7 @@ async def startup(ctx: dict) -> None:
                             mcp_hints=load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml"))
     state.engine = make_engine()
     state.sessions = async_sessionmaker(state.engine, expire_on_commit=False)
+    state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
     state.file_store = build_file_store(settings, state.sessions)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     state.sandbox_http = httpx.AsyncClient(timeout=60.0)
@@ -73,6 +76,7 @@ async def shutdown(ctx: dict) -> None:
     if state is None:
         return
     await durable.shutdown()
+    await state.checkpointers.close()
     state.jobs_client.destroy()
     await state.http.aclose()
     await state.sandbox_http.aclose()

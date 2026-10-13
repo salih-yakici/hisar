@@ -6,6 +6,7 @@ from dataclasses import replace
 from agent_service.ports import StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.tool_rules import Condition, ToolRule
+from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call
 from tests.agent_service.unit.test_mcp_write import ARGS, PORTAL, SAVER, WRITE_DEF, Client, Dir, Pending, ask
 from tests.agent_service.unit.test_runs import API
@@ -19,7 +20,7 @@ def runner(model, rules, definition=WRITE_DEF, client=None, pending=None):
     directory.tool_rules = rules
     r = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                     Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, directory,
-                    client or Client(), pending=pending or Pending(), checkpoints=lambda tenant: SAVER)
+                    client or Client(), pending=pending or Pending(), checkpoints=checkpoints_of(SAVER))
     return r, directory
 
 

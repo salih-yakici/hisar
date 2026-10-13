@@ -8,6 +8,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent_service.ports import StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.assistants import Definition, Delegate
+from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_eval import VersionedStore, ask
 from tests.agent_service.unit.test_agent_runner import Library, Limits, ScriptedModel, Search, answer, tool_call
 from tests.agent_service.unit.test_mcp_write import ARGS, PORTAL, Client, Dir, Pending, tool_names
@@ -20,7 +21,7 @@ def runner(model, store, pending, saver, client=None, limits=None, gate=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900, delegates_per_assistant=3,
                                                delegate_timeout_s=60),
                        Search(), Library(), gate or ConcurrencyGate(), store, {}, Dir(), client or Client(),
-                       pending=pending, checkpoints=lambda t: saver)
+                       pending=pending, checkpoints=checkpoints_of(saver))
 
 
 def chain_store():

@@ -3,7 +3,6 @@ import httpx
 from fastapi import Depends, Request
 
 from agent_service.adapters.arq_runs import ArqRunQueue
-from agent_service.adapters.checkpoint_db import PgCheckpointSaver
 from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import S3FileStore
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -95,7 +94,7 @@ def build_runner(state) -> AgentRunner:
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
                        calculator=SimpleEvalCalculator(),
                        run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions, PgAuditLog),
-                       checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
+                       checkpoints=state.checkpointers,
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(store))
@@ -128,7 +127,7 @@ def get_agent_runner(
                        calculator=SimpleEvalCalculator(),
                        run_log=DbRunLog(request.app.state.sessions),
                        pending=DbPendingActions(request.app.state.sessions, PgAuditLog),
-                       checkpoints=lambda tenant: PgCheckpointSaver(request.app.state.sessions, tenant),
+                       checkpoints=request.app.state.checkpointers,
                        harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
