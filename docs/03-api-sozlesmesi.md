@@ -1145,6 +1145,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
 | `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `budget_exceeded` | 429 | Kurum aylık bütçesi ya da anahtar bütçesi doldu (ADR-030); ham LiteLLM mesajı aktarılmaz |

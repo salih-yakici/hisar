@@ -52,7 +52,8 @@ Her adım ayrı commit; her adımda tam takım yeşil.
 
 ### Adım 1 — Sözleşme iskeleti ve platform sözleşmesi
 - `backend/modules/<m>/contract.py`: platform, knowledge, studio, connections, sandbox, harness. İçerik: Protocol'ler,
-  veri tipleri, olaylar. Yalnızca stdlib ve `hisar_core` import eder. §15.9 testleri (B2, katman yönü, boyut) bu
+  veri tipleri, olaylar. Yalnızca stdlib ve `hisar_core` import eder. **İstisna (TL, 2026-10-13: "uygundur"):**
+  Agent Protocol tipleri (`langgraph_sdk.schema`) sözleşmede kullanılabilir; ajan katmanında hazır standart önce. §15.9 testleri (B2, katman yönü, boyut) bu
   dosyalara uygulanmaya başlar.
 - **platform sözleşmesi:**
   - `TenantLimits` (`get`, `effective`);
@@ -136,6 +137,17 @@ modüllerin tablolarını okuyor (§15.1). Port tanımları sahip modülün söz
   tek fonksiyon ve testi.
 - **Mimari test:** müşteriye dönen API şemaları (`*/api/schemas.py`) mühürlü tanım tipini ya da içerik alanlarını
   taşıyamaz.
+
+- **Uygulama notu (TL: "LangChain ve LangGraph standartlarını uygula, önce kullandığımız kütüphanelerle çöz"):**
+  - `ResolvedAgent` Agent Protocol tipi değildir: harness'in içinde kalan, çalıştırmaya hazır ajandır (tanım,
+    koleksiyonlar, skill'ler, mühür). Ortak alanlar (`assistant_id`, `name`, `version`, `context`) Agent Protocol
+    adlarını taşır. Dışarı dönen biçim (`Assistant`, `Run`) 4c'de doğrudan `langgraph_sdk.schema`'dır; mühürlü tanım
+    o biçime hiç girmez.
+  - Yapılandırma değerleri LangGraph'ın `context` kavramıdır. Şemadan Pydantic modeli kurulur; doğrulama ve
+    JSON Schema (`context_schema`) ondan gelir. `jsonschema` gerekmedi.
+  - Mühürlü ajanda bugün uygulanan kural: `kod_calistir` adımında kod ve çıktı gösterilmez. İçerik zaten
+    loglanmıyor ve iz tutulmuyor (LiteLLM `turn_off_message_logging`). Model üzerinden talimat sızdırma koruması MP
+    aşamasında.
 
 **4c — Harness sözleşmesi (koşu) ve HTTP taşıması:**
 - `harness.contract.Runs`: `create` (bekle / akış), `get`, `cancel`; `RunContext` (kanal, değerlendirme kipi, sahte

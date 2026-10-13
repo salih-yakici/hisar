@@ -28,6 +28,7 @@ from agent_service.ports import (
     TenantLimits,
 )
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from agent_service.services.agent_sources import AgentSources, StudioAgentSource
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
@@ -73,12 +74,18 @@ def get_assistant_store(request: Request) -> AssistantCatalog:
     return PgAssistantCatalog(request.app.state.sessions)
 
 
+def agent_sources(store: AssistantCatalog) -> AgentSources:
+    """Ajan kaynakları (HS 4b, docs/planlar/MP.md §6): pazaryeri ikinci kaynak olarak buraya eklenir."""
+    return AgentSources((StudioAgentSource(store),))
+
+
 def build_runner(state) -> AgentRunner:
     """İstekten bağımsız kurulum: API isteği ve runs-worker aynı çalıştırıcıyı kurar (ADR-048)."""
     s = get_agent_settings()
+    store = PgAssistantCatalog(state.sessions)
     return AgentRunner(LiteLLMGateway(state.http), PgTenantLimits(state.sessions, state.limit_defaults),
                        RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
-                       PgLibrary(state.sessions), state.agent_gate, PgAssistantCatalog(state.sessions),
+                       PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(state.http),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
@@ -86,7 +93,8 @@ def build_runner(state) -> AgentRunner:
                        run_log=DbRunLog(state.sessions), pending=DbPendingActions(state.sessions, PgAuditLog),
                        checkpoints=lambda tenant: PgCheckpointSaver(state.sessions, tenant),
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
-                       files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions))
+                       files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
+                       sources=agent_sources(store))
 
 
 def build_run_service(state, handle) -> RunService:
@@ -121,7 +129,7 @@ def get_agent_runner(
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
                        files=getattr(request.app.state, "file_store", None),
-                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions))
+                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions), sources=agent_sources(store))
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),

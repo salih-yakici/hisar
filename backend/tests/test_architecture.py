@@ -241,3 +241,28 @@ def test_evals_add_no_new_internal_imports():
              if name.split(".")[0] in _INTERNAL}
     assert found - BASELINE_EVALS_IMPORTS == set(), "evals/ yalnızca genel API ya da sözleşme kullanır (H19)"
     assert BASELINE_EVALS_IMPORTS - found == set(), "giderilen satırı taban listesinden sil (cırcır)"
+
+
+# HS adım 4b (docs/planlar/MP.md §6, K3): çözülmüş ajan mühürlü olabilir; içeriği (talimat, skill, tanım) müşteriye
+# dönen hiçbir API'ye çıkmaz. Tip ve kaynak kayıt defteri API katmanında adıyla bile geçemez — yanıt şeması ancak
+# kendi alanlarını (ör. ad, yapılandırma şeması) açıkça seçerek kurulur.
+_SEALED_NAMES = {"ResolvedAgent", "AgentSource", "AgentSources", "StudioAgentSource"}
+
+
+def _names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text())
+    out: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            out.update(a.name for a in node.names)
+        elif isinstance(node, ast.Name):
+            out.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            out.add(node.attr)
+    return out
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_customer_api_never_carries_resolved_agent(service):
+    bad = [f"{f.relative_to(BACKEND)} → {n}" for f in _files(service, "api") for n in _names(f) & _SEALED_NAMES]
+    assert bad == []

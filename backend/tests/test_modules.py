@@ -224,3 +224,23 @@ def test_module_layers_and_no_relative_escape():
                         if i.startswith((f"modules.{module.name}.adapters", f"modules.{module.name}.repositories"))]
     assert not bad, f"Modül katman ihlali (§4): {bad}"
 
+
+
+# Sözleşme dosyası yalnızca stdlib, hisar_core, öteki sözleşmeler ve Agent Protocol tiplerini (`langgraph_sdk.schema`,
+# HS planı istisnası, TL 2026-10-13) import eder: sözleşmeyi kullanan modül çerçeveye bağlanmaz.
+def test_contracts_import_only_stdlib_core_contracts_and_agent_protocol():
+    import ast
+    import sys
+
+    allowed = set(sys.stdlib_module_names) | {"__future__"}
+    bad = []
+    for path in sorted(MODULES_DIR.glob("*/contract.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 else []
+            for name in names:
+                ok = (name.split(".")[0] in allowed or name == "hisar_core" or name.startswith("hisar_core.")
+                      or re.fullmatch(r"modules\.\w+\.contract", name) or name == "langgraph_sdk.schema")
+                if not ok:
+                    bad.append(f"{path.relative_to(BACKEND)} → {name}")
+    assert bad == []

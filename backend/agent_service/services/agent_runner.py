@@ -77,6 +77,7 @@ from agent_service.ports import (
     TenantLimits,
     ToolCatalog,
 )
+from agent_service.services.agent_sources import AgentSources, StudioAgentSource
 from agent_service.services.code_tools import CodeTools, Workspace
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
@@ -203,7 +204,7 @@ class AgentRunner:
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
-                 calculator: Calculator | None = None) -> None:
+                 calculator: Calculator | None = None, sources: AgentSources | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -222,6 +223,8 @@ class AgentRunner:
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
         self._calculator = calculator          # calculate aracı (adapters/expression.py); yoksa araç hata döner
+        # Ajan kaynakları (HS 4b): verilmezse yalnızca studio asistanı
+        self._sources = sources or AgentSources((StudioAgentSource(store),))
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None) -> ChatOutcome:
@@ -328,19 +331,23 @@ class AgentRunner:
         if delegate:
             # Alt asistan (ADR-047): üst asistanın ortamındaki yayın — taslak hiçbir zaman (önizleme, değerlendirme
             # dahil); test ortamında test etiketi yoksa üretim sürümü
-            stored = (await self._store.get(tenant, slug, "test") if getattr(self, "_environment", "") == "test"
-                      else None) or await self._store.get(tenant, slug, None)
+            agent_id = f"{ASSISTANT_PREFIX}{slug}"
+            stored = (await self._sources.resolve(tenant, agent_id, "test")
+                      if getattr(self, "_environment", "") == "test" else None) \
+                or await self._sources.resolve(tenant, agent_id, None)
         else:
             # Değerlendirme test / üretim hedefinde sürümü sabitler (ADR-047); sürümsüz değerlendirme taslak
-            stored = await self._store.get(tenant, slug, pinned if channel == "eval" and pinned is not None else
-                                           "draft" if channel in ("preview", "eval") else pinned)
+            stored = await self._sources.resolve(tenant, f"{ASSISTANT_PREFIX}{slug}",
+                                                 pinned if channel == "eval" and pinned is not None else
+                                                 "draft" if channel in ("preview", "eval") else pinned)
         if stored is None:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
         available = self._skills if stored.skills_snapshot is not None else \
             await self._available_skills(tenant, stored.definition.skills)
-        assistant = AssistantDefinition.from_definition(stored.slug, stored.name, stored.definition, available,
-                                                        stored.skills_snapshot)
+        assistant = AssistantDefinition.from_definition(stored.assistant_id.partition(":")[2], stored.name,
+                                                        stored.definition, available, stored.skills_snapshot,
+                                                        sealed=stored.sealed)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
@@ -727,9 +734,10 @@ class AgentRunner:
                                         "truncated": len(output) > recorded_mod.RECORD_OUTPUT_MAX})
             # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
             outcome = tool_result.classify(output, failed=not ok)
-            shown = _step_args(step, args, caller)
-            # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede yok, loglanmaz
-            code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
+            shown = _step_args(step, args, caller, assistant.sealed)
+            # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede ve mühürlü ajanda yok, loglanmaz
+            code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat \
+                and not assistant.sealed else None
             result.steps.append(Step(step, shown, ok, error, message=message, count=outcome.count,
                                      empty=outcome.status == "empty", output=code_out))
             if sink is not None:
@@ -1129,9 +1137,11 @@ def _safe_name(name: str) -> str:
     return base[:120]
 
 
-def _step_args(step: str, args: dict, caller: CallerKey) -> dict:
+def _step_args(step: str, args: dict, caller: CallerKey, sealed: bool = False) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7)."""
+    if step == "kod_calistir" and sealed:                     # mühürlü ajanın kodu ortağın içeriğidir (MP K3)
+        return {"dil": str(args.get("dil") or "python")}
     if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
         return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
