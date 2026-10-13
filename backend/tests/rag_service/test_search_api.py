@@ -95,6 +95,6 @@ async def test_caller_key_header_selects_embedding_key(monkeypatch):
                  "app": type("A", (), {"state": _State()})()}
         return Request(scope)
 
-    assert get_embedder(req({"x-hisar-caller-key": "sk-musteri"}))._key == "sk-musteri"
-    assert get_embedder(req({}))._key == "sk-sistem"
+    assert get_embedder(req({"x-hisar-caller-key": "sk-musteri"}))._embeddings._key == "sk-musteri"
+    assert get_embedder(req({}))._embeddings._key == "sk-sistem"
     get_rag_settings.cache_clear()

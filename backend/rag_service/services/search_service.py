@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from hisar_core.embeddings import EmbeddingUnavailable
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.inference.contract import EmbeddingUnavailable
 from rag_service.domain.fusion import rrf
 from rag_service.domain.search import Hit, RankList, SearchQuery
 from rag_service.ports import ChunkIndex, QueryEmbedder, Reranker, TenantLimits

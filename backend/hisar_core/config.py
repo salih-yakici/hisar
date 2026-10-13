@@ -43,7 +43,7 @@ class CoreSettings(BaseSettings):
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"
 
-    # Model kataloğu (ADR-026, ANAYASA §7.5): rol → dışarıya görünen ad (hisar_core.models)
+    # Model kataloğu (ADR-026, ANAYASA §7.5): rol → dışarıya görünen ad (inference sözleşmesi)
     models_file: Path = INFRA_DIR / "models.toml"
     model_backend: str = "ollama"
 

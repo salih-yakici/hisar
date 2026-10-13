@@ -5,7 +5,10 @@ from copy import deepcopy
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from hisar_core.models import ModelCatalogError, deployments, outputs, parse, render_gpu_compose
+from modules.inference.adapters.gpu_compose import outputs, render_gpu_compose
+from modules.inference.adapters.litellm_deployments import deployments
+from modules.inference.contract import ModelCatalogError
+from modules.inference.domain.catalog import parse
 
 
 def _entries(raw, backend, prices=None):

@@ -7,37 +7,11 @@ harcamayı çağrı anındaki fiyatla yazar.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-
 from hisar_core.errors import AppError
-from hisar_core.models import ModelCatalog
+from modules.inference.contract import ModelCatalog, ModelPrice, PriceChange
 
 MAX_PRICE = 1_000_000.0          # 1M token başına; yazım hatasını (fazladan sıfır) yakalamak için üst sınır
 HISTORY_LIMIT = 50
-
-
-@dataclass(frozen=True)
-class PriceChange:
-    model: str
-    price_in: float
-    price_out: float
-    currency: str
-    changed_by: str
-    reason: str
-    changed_at: datetime
-
-
-@dataclass(frozen=True)
-class ModelPrice:
-    model: str
-    kind: str
-    aliases: tuple[str, ...]           # aynı fiyatı taşıyan diğer adlar (ör. hisar-judge)
-    price_in: float
-    price_out: float
-    initial_in: float                  # models.toml başlangıç değeri
-    initial_out: float
-    last_change: PriceChange | None    # None → hiç değiştirilmedi, models.toml fiyatı geçerli
 
 
 def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, float, str]:

@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
-from hisar_core.models import ModelCatalog
+from modules.inference.contract import ModelCatalog
 from portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, ApiKey, VerifiedKey
 from portal_api.domain.billing import BUDGET_DURATION
 

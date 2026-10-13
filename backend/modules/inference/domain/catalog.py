@@ -1,0 +1,98 @@
+"""`models.toml` ayrıştırma ve doğrulama (saf; ADR-026). Ayrıştırılmış katalog sözleşme tipidir."""
+from __future__ import annotations
+
+import re
+
+from modules.inference.contract import (
+    BACKENDS,
+    CURRENCIES,
+    KINDS,
+    REQUIRED_ROLES,
+    ROLES,
+    TENANT_ROLES,
+    Model,
+    ModelCatalog,
+    ModelCatalogError,
+)
+
+_PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
+_KEY = re.compile(r"[a-z0-9][a-z0-9.\-]{0,47}")
+
+
+def parse(raw: dict, backend: str) -> ModelCatalog:
+    prefix = str(raw.get("prefix", ""))
+    if not _PREFIX.fullmatch(prefix):
+        raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
+    if backend not in BACKENDS:
+        raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
+    previous = raw.get("previous_prefixes") or []
+    if not isinstance(previous, list) or any(not isinstance(p, str) or not _PREFIX.fullmatch(p) or p == prefix
+                                             for p in previous):
+        raise ModelCatalogError("previous_prefixes: geçerli, güncelden farklı önekler listesi olmalı")
+    currency = str((raw.get("pricing") or {}).get("currency", ""))
+    if currency not in CURRENCIES:
+        raise ModelCatalogError(f"[pricing].currency {CURRENCIES} olmalı: {currency!r}")
+    section = raw.get(backend) or {}
+    models: dict[str, Model] = {}
+    for key, spec in (section.get("models") or {}).items():
+        if not _KEY.fullmatch(key):
+            raise ModelCatalogError(f"model anahtarı geçersiz: {key!r}")
+        if spec.get("kind") not in KINDS:
+            raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
+        customer = bool(spec.get("customer", False))
+        prices = [spec.get("price_in"), spec.get("price_out")]
+        if customer and any(v is None for v in prices):
+            raise ModelCatalogError(f"{key}: kurum modeli fiyat ister (price_in, price_out; 1M token)")
+        if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
+            raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
+        context = spec.get("context")
+        if isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576:
+            raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
+        if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
+            raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
+        models[key] = Model(key, f"{prefix}-{key}", spec["kind"], customer, dict(spec),
+                            float(prices[0] or 0), float(prices[1] or 0), context)
+    roles: dict[str, Model] = {}
+    for role, key in (section.get("roles") or {}).items():
+        if role not in ROLES:
+            raise ModelCatalogError(f"bilinmeyen rol: {role!r}")
+        if key not in models:
+            raise ModelCatalogError(f"{backend}.roles.{role} → '{key}' tanımlı model değil")
+        roles[role] = models[key]
+    aliases: dict[str, str] = {}
+    for role, alias in (section.get("aliases") or {}).items():
+        if role not in roles:
+            raise ModelCatalogError(f"{backend}.aliases.{role}: rol tanımlı değil")
+        if not isinstance(alias, str) or not _KEY.fullmatch(alias):
+            raise ModelCatalogError(f"{backend}.aliases.{role}: takma ad geçersiz: {alias!r}")
+        name = f"{prefix}-{alias}"
+        if name in {m.name for m in models.values()} or name in aliases.values():
+            raise ModelCatalogError(f"{backend}.aliases.{role}: '{name}' başka bir adla çakışıyor")
+        aliases[role] = name
+    fallbacks: dict[str, str] = {}
+    for role, other in (section.get("fallbacks") or {}).items():
+        if role not in roles or other not in roles:
+            raise ModelCatalogError(f"{backend}.fallbacks.{role} → '{other}': iki rol de tanımlı olmalı")
+        if role == other or roles[role].kind != "chat" or roles[other].kind != "chat":
+            raise ModelCatalogError(f"{backend}.fallbacks.{role}: yedek başka bir sohbet rolü olmalı")
+        if roles[role].customer and not roles[other].customer:
+            raise ModelCatalogError(f"{backend}.fallbacks.{role}: kurum rolünün yedeği de kurum modeli olmalı")
+        fallbacks[role] = other
+    missing = [r for r in REQUIRED_ROLES if r not in roles]
+    if missing:
+        raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
+    expected = {"strong": "chat", "medium": "chat", "judge": "chat", "embedding": "embedding",
+                "reranker": "rerank", "guard": "chat"}
+    for role, model in roles.items():
+        if role in TENANT_ROLES and not model.customer:
+            raise ModelCatalogError(f"{role} rolü kurum anahtarıyla çağrılır; {model.key} customer = true olmalı")
+        if model.kind != expected[role]:
+            raise ModelCatalogError(f"{role} rolü {expected[role]} türünde model ister ({model.key}: {model.kind})")
+    if backend == "vllm":
+        ports = [m.spec.get("port") for m in models.values()]
+        if len(ports) != len(set(ports)) or not all(isinstance(p, int) for p in ports):
+            raise ModelCatalogError("vllm: her modelin ayrı bir port'u olmalı")
+        share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
+        if share > 0.92:
+            raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))

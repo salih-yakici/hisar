@@ -8,12 +8,12 @@ import pytest
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from hisar_core.models import catalog
+from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.services.pricing_service import PricingService
 from portal_api.domain.login import IdentityClaims
 from portal_api.domain.tenant import TenantStatus
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
-from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
 from ..fakes import (
@@ -88,9 +88,10 @@ class FakeDeployments:
     def __init__(self) -> None:
         self.desired: list[dict] = []
 
-    async def sync(self, desired):
-        self.desired = desired
-        return 0, len(desired), 0
+    async def sync(self, catalog, prices):
+        from modules.inference.adapters.litellm_deployments import deployments
+        self.desired = deployments(catalog, prices)
+        return 0, len(self.desired), 0
 
 
 class FakeMcpQueue:

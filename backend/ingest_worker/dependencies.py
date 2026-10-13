@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from hisar_core.db import make_engine
 from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit, load_defaults
-from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
@@ -25,6 +24,8 @@ from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
 from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
 from ingest_worker.workflows.sandbox.objects import SandboxObjectSweep
+from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
+from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -57,9 +58,9 @@ def wire(settings: IngestSettings) -> Wired:
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
-    embedder = LiteLLMEmbedder(http, settings.system_ingest_key,
-                               catalog(settings.models_file, settings.model_backend).model("embedding"),
-                               settings.embedding_dimensions)
+    model = catalog(settings.models_file, settings.model_backend).model("embedding")
+    embedder = LiteLLMEmbedder(LiteLLMEmbeddings(http, settings.system_ingest_key, model.name,
+                                                 settings.embedding_dimensions), model)
     directory, limits = PgTenantIds(sessions), PgTenantLimits(sessions, defaults)
     ingest = IngestService(PgTenantJobScope(sessions, PgAuditLog), store, embedder, gauge, limits, throttle)
     topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(

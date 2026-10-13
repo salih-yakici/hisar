@@ -7,17 +7,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from hisar_core.models import ModelCatalog, deployments
-from portal_api.domain.pricing import (
-    HISTORY_LIMIT,
-    ModelPrice,
-    PriceChange,
-    clean_price,
-    price_map,
-    priced_models,
-    require_priced,
-)
-from portal_api.ports import ModelDeployments, ModelPriceLog
+from modules.inference.contract import ModelCatalog, ModelPrice, PriceChange
+from modules.inference.domain.pricing import HISTORY_LIMIT, clean_price, price_map, priced_models, require_priced
+from modules.inference.ports import ModelDeployments, ModelPriceLog
 
 
 class PricingService:
@@ -44,8 +36,8 @@ class PricingService:
         await self._log.add(PriceChange(model, price_in, price_out, self._catalog.currency, actor, reason,
                                         datetime.now(UTC)))
         prices = await self.prices()
-        await self._gateway.sync(deployments(self._catalog, price_map(prices)))
+        await self._gateway.sync(self._catalog, price_map(prices))
         return next(p for p in prices if p.model == model)
 
     async def sync(self) -> tuple[int, int, int]:
-        return await self._gateway.sync(deployments(self._catalog, price_map(await self.prices())))
+        return await self._gateway.sync(self._catalog, price_map(await self.prices()))

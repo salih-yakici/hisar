@@ -203,7 +203,7 @@ nuke: clean ## clean + imajları da sil
 	@echo ">> Ortam tamamen kaldırıldı."
 
 models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026); sonra make models-sync
-	cd ../backend && uv run python -m hisar_core.models render
+	cd ../backend && uv run python -m modules.inference.adapters.gpu_compose render
 
 models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + kurum takımlarının model izni + indeksleme anahtarı (yeniden uygulanabilir)
 	cd ../backend && uv run python -m portal_api.cli models-sync

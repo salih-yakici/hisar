@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
-from hisar_core.models import catalog
+from modules.inference.adapters.litellm_models import LiteLLMModels
+from modules.inference.adapters.pg_model_prices import PgModelPriceLog
+from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import Pricing
+from modules.inference.services.pricing_service import PricingService
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.dns_resolver import SystemResolver
@@ -22,7 +26,6 @@ from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
-from portal_api.adapters.litellm_models import LiteLLMModels
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
@@ -30,7 +33,7 @@ from portal_api.config import get_ops_settings
 from portal_api.dependencies import usage_model_label
 from portal_api.domain.assistant_health import HealthThresholds
 from portal_api.repositories.directory import PgTenantDirectory
-from portal_api.repositories.ops import PgModelPriceLog, PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
+from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.mcp_service import McpService
@@ -39,7 +42,6 @@ from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import OpsHealthService
 from portal_api.services.ops_limits_service import OpsLimitsService
 from portal_api.services.ops_sso_service import OpsSsoService
-from portal_api.services.pricing_service import PricingService
 from portal_api.services.provisioning_service import ProvisioningService
 
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
@@ -153,5 +155,5 @@ def get_ops_sso(request: Request) -> OpsSsoService:
     return OpsSsoService(PgOpsDirectory(state.ops_engine), scope, keycloak, SystemResolver(), s.sso_dev_host_set)
 
 
-def get_pricing(request: Request) -> PricingService:
+def get_pricing(request: Request) -> Pricing:
     return build_pricing(request.app.state.http, request.app.state.ops_engine)

@@ -34,12 +34,12 @@ from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
 from agent_service.services.thread_service import ThreadService
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
-from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
+from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits

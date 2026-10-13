@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
-from hisar_core.models import catalog
+from modules.inference.adapters.toml_catalog import catalog
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.config import get_ops_settings
 from portal_api.domain.tenant import TenantStatus

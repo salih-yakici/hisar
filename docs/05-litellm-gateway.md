@@ -10,7 +10,7 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 
 | Katman | Nereden |
 |---|---|
-| Uygulama kodu | Yalnızca rol: `strong`, `medium`, `judge`, `embedding`, `reranker`, `guard` → `hisar_core.models` ada çevirir |
+| Uygulama kodu | Yalnızca rol: `strong`, `medium`, `judge`, `embedding`, `reranker`, `guard` → inference sözleşmesi (`ModelCatalog`, `modules/inference/`) ada çevirir |
 | Portal arayüzü | `GET /playground/models` (rol → ad); asistan tanımında rol saklanır |
 | LiteLLM | `litellm/config.<arka uç>.yaml` yalnızca ayarlar; model listesi LiteLLM veritabanında, models.toml + konsoldaki güncel fiyattan eşitlenir (ops-api açılışı, `make models-sync`; ADR-030 eki) |
 | GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |

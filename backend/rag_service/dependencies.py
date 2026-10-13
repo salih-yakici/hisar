@@ -1,7 +1,8 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from fastapi import Depends, Request
 
-from hisar_core.models import catalog
+from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
+from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder
 from rag_service.adapters.pg_index import PgChunkIndex
@@ -32,7 +33,7 @@ def get_embedder(request: Request) -> QueryEmbedder:
     s = get_rag_settings()
     key = request.headers.get(CALLER_KEY_HEADER, "").strip() or s.system_ingest_key or ""
     model = catalog(s.models_file, s.model_backend).name("embedding")
-    return LiteLLMQueryEmbedder(request.app.state.http, key, model, s.embedding_dimensions)
+    return LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
 
 
 def get_limits(request: Request) -> TenantLimits:

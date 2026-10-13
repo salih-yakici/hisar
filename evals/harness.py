@@ -20,8 +20,8 @@ from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
 from hisar_core.documents.parsers import parse  # noqa: E402
 from hisar_core.documents.types import MIME, detect  # noqa: E402
-from hisar_core.embeddings import embed  # noqa: E402
 from ingest_worker.domain.chunking import chunk, embedding_input  # noqa: E402
+from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
 from rag_service.adapters.pg_index import _vector  # noqa: E402
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
@@ -30,11 +30,16 @@ ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
 def embedding_model() -> str:
     """Katalogdaki gömme modelinin adı (models.toml, ortamın arka ucu)."""
     from hisar_core.config import CoreSettings
-    from hisar_core.models import catalog
+    from modules.inference.adapters.toml_catalog import catalog
     s = CoreSettings()
     return catalog(s.models_file, s.model_backend).name("embedding")
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 CORPUS = EVALS / "search" / "corpus"
+
+
+def embeddings(http: httpx.AsyncClient, key: str, dims: int) -> LiteLLMEmbeddings:
+    """Gömme (inference): katalogdaki `embedding` rolü."""
+    return LiteLLMEmbeddings(http, key, embedding_model(), dims)
 
 
 def container(passwords: dict[str, str]) -> PostgresContainer:
@@ -87,8 +92,8 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
                             {"d": doc, "t": tenant, "c": collection, "f": path.name, "m": MIME[doc_type],
                              "k": f"eval/{path.name}"})
             chunks = chunk(parse(doc_type, path.read_bytes()).blocks)
-            vectors = await embed(http, key, [embedding_input(c) for c in chunks],
-                                  {"tenant_id": str(tenant), "purpose": "eval"}, dims, model=embedding_model())
+            vectors = await embeddings(http, key, dims).embed([embedding_input(c) for c in chunks],
+                                                              {"tenant_id": str(tenant), "purpose": "eval"})
             for i, (c, v) in enumerate(zip(chunks, vectors, strict=True)):
                 await s.execute(text("""
                     INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, ordinal, content,

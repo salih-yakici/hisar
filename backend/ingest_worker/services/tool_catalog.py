@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import logging
 
-from hisar_core.embeddings import EmbeddingUnavailable
 from ingest_worker.ports import TenantDirectory, ToolCatalogScope, ToolEmbedder
+from modules.inference.contract import EmbeddingUnavailable
 
 log = logging.getLogger("hisar.tool_catalog")
 BATCH = 32

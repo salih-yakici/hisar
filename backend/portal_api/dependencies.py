@@ -9,10 +9,11 @@ from hisar_core.durable import DbosRetention
 from hisar_core.errors import AppError
 from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit
-from hisar_core.models import ModelCatalog, catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from modules.harness.adapters.http_runs import HttpRuns
+from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import ModelCatalog
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient

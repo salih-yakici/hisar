@@ -7,8 +7,8 @@ from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
-from hisar_core.embeddings import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from ingest_worker.domain.chunking import Chunk
+from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F401 — platform sözleşmesi (HS)
 
 

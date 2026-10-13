@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.adapters.litellm_models import LiteLLMModels
+from modules.inference.adapters.litellm_models import LiteLLMModels
 
 
 def _entry(name, cost):
@@ -30,7 +30,7 @@ async def test_sync_creates_updates_and_deletes_only_managed_db_models():
 
     gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="http://l",
                        master_key="mk")
-    assert await gw.sync([_entry("hisar-a", 5e-5), _entry("hisar-b", 1e-6)]) == (1, 1, 1)
+    assert await gw.apply([_entry("hisar-a", 5e-5), _entry("hisar-b", 1e-6)]) == (1, 1, 1)
     writes = [(m, p) for m, p, _ in calls if p != "/v2/model/info"]
     assert writes == [("PATCH", "/model/hisar-hisar-a/update"), ("POST", "/model/new"), ("POST", "/model/delete")]
     assert calls[1][2]["litellm_params"]["input_cost_per_token"] == 5e-5
@@ -41,4 +41,4 @@ async def test_gateway_error_is_reported():
     gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
                        base_url="http://l", master_key="mk")
     with pytest.raises(AppError, match="gateway"):
-        await gw.sync([_entry("hisar-a", 1.0)])
+        await gw.apply([_entry("hisar-a", 1.0)])

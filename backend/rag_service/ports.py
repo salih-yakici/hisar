@@ -10,7 +10,7 @@ from rag_service.domain.search import Hit, RankList, SearchQuery
 
 class QueryEmbedder(Protocol):
     async def embed_query(self, text: str, tenant_id: UUID) -> list[float]:
-        """Hata: EmbeddingUnavailable (hisar_core.embeddings)."""
+        """Hata: EmbeddingUnavailable (inference sözleşmesi)."""
         ...
 
 

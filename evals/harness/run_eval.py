@@ -31,7 +31,7 @@ from agent_service.services.gateway_model import GatewayChatModel  # noqa: E402
 from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool  # noqa: E402
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
-from hisar_core.models import catalog  # noqa: E402
+from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")

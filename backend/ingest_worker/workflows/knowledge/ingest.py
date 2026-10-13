@@ -19,10 +19,10 @@ from dbos._error import DBOSMaxStepRetriesExceeded
 
 from hisar_core.documents.jobs import INGEST_WORKFLOW
 from hisar_core.durable import datasource
-from hisar_core.embeddings import EmbeddingUnavailable
 from ingest_worker.adapters.pg_jobs import PgDocumentJobs
 from ingest_worker.config import get_ingest_settings
 from ingest_worker.services.ingest_service import IngestService, Outcome
+from modules.inference.contract import EmbeddingUnavailable
 from modules.platform.contract import AuditLogFor
 
 log = logging.getLogger("hisar.ingest")

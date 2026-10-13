@@ -13,7 +13,7 @@ import pytest
 
 from agent_service.main import create_app
 from hisar_core.config import CoreSettings, get_settings
-from hisar_core.models import load
+from modules.inference.adapters.toml_catalog import load
 
 from .db_helpers import drop_tenant, owner_exec
 

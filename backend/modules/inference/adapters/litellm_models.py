@@ -5,10 +5,13 @@ api_base'deki `os.environ/…` çözülür. Yapılandırma dosyasındaki model A
 
 Yalnızca `hisar-` kimlikli modeller yönetilir; elle eklenmiş başka model varsa dokunulmaz.
 """
+from collections.abc import Mapping
+
 import httpx
 
 from hisar_core.errors import AppError
-from hisar_core.models import DEPLOYMENT_PREFIX
+from modules.inference.adapters.litellm_deployments import DEPLOYMENT_PREFIX, deployments
+from modules.inference.contract import ModelCatalog
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 
@@ -18,7 +21,11 @@ class LiteLLMModels:
         self._client, self._base = client, base_url
         self._headers = {"Authorization": f"Bearer {master_key}"}
 
-    async def sync(self, desired: list[dict]) -> tuple[int, int, int]:
+    async def sync(self, catalog: ModelCatalog, prices: Mapping[str, tuple[float, float]]) -> tuple[int, int, int]:
+        return await self.apply(deployments(catalog, prices))
+
+    async def apply(self, desired: list[dict]) -> tuple[int, int, int]:
+        """İstenen dağıtım listesine eşitler: (eklenen, güncellenen, silinen)."""
         existing = await self._managed_ids()
         wanted = {d["model_info"]["id"]: d for d in desired}
         created = updated = 0

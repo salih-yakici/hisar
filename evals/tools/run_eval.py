@@ -18,7 +18,6 @@ sys.path.insert(0, str(HERE.parent))
 import httpx  # noqa: E402
 
 import harness  # noqa: E402
-from hisar_core.embeddings import embed  # noqa: E402
 from ingest_worker.workflows.connections.tool_catalog import tool_text  # noqa: E402
 from rag_service.config import RagSettings  # noqa: E402
 
@@ -43,12 +42,11 @@ async def main() -> int:
     questions = json.loads((HERE / "questions.json").read_text())["questions"]
     model, meta = harness.embedding_model(), {"purpose": "eval_tools"}
     async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=120) as http:
+        embeddings = harness.embeddings(http, settings.system_ingest_key, settings.embedding_dimensions)
         vectors: list[list[float]] = []
         for i in range(0, len(tools), 32):
-            vectors += await embed(http, settings.system_ingest_key, [t for _, _, t in tools[i:i + 32]], meta,
-                                   settings.embedding_dimensions, model=model)
-        qv = await embed(http, settings.system_ingest_key, [q["q"] for q in questions], meta,
-                         settings.embedding_dimensions, model=model)
+            vectors += await embeddings.embed([t for _, _, t in tools[i:i + 32]], meta)
+        qv = await embeddings.embed([q["q"] for q in questions], meta)
     hits = {k: 0 for k in KS}
     rr, above, misses = 0.0, 0, []
     for q, v in zip(questions, qv, strict=True):

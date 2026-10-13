@@ -51,7 +51,7 @@ async def test_suspend_blocks_every_key_beyond_first_page():
 
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
     from hisar_core.config import INFRA_DIR
-    from hisar_core.models import load
+    from modules.inference.adapters.toml_catalog import load
     from portal_api.adapters.litellm_admin import SYSTEM_INGEST_ALIAS
     cat = load(INFRA_DIR / "models.toml", "vllm")
     writes: list[tuple[str, dict]] = []

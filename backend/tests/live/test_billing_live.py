@@ -12,7 +12,7 @@ import pytest
 from agent_service.main import create_app as create_agent
 from hisar_core.config import CoreSettings
 from hisar_core.db import make_engine
-from hisar_core.models import catalog, load
+from modules.inference.adapters.toml_catalog import catalog, load
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.config import get_ops_settings
 from portal_api.domain.billing import Billing

@@ -36,7 +36,6 @@ from portal_api.domain.generated_file import GeneratedFile
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
-from portal_api.domain.pricing import PriceChange
 from portal_api.domain.publish import AssistantVersion, LastEval, PublishRules
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
@@ -939,24 +938,6 @@ class OpsDirectory(Protocol):
 
     async def sso_queue(self) -> list[dict]:
         """tenant_sso_queue() (göç 0025): bekleyen ve canlı SSO bağlantıları; sır yok."""
-        ...
-
-
-class ModelPriceLog(Protocol):
-    """model_prices (göç 0019): liste fiyatı geçmişi, yalnızca eklenir; hisar_ops okur/yazar."""
-
-    async def latest(self) -> dict[str, PriceChange]: ...
-
-    async def history(self, model: str, limit: int) -> list[PriceChange]: ...
-
-    async def add(self, change: PriceChange) -> PriceChange: ...
-
-
-class ModelDeployments(Protocol):
-    """LiteLLM veritabanındaki modeller (ADR-030 eki): yalnızca hisar- kimlikli olanlar yönetilir."""
-
-    async def sync(self, desired: list[dict]) -> tuple[int, int, int]:
-        """İstenen listeye eşitler. Döner: (eklenen, güncellenen, silinen)."""
         ...
 
 

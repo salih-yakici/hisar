@@ -1,0 +1,163 @@
+"""inference sözleşmesi (ANAYASA §2, B2; H18, ADR-057): model kataloğu ve gömme.
+
+Model adlarının tek kaynağı `infra/models.toml` (ADR-026, ANAYASA §7.5). Kod yalnızca ROL adını bilir (`strong`,
+`embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna (MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı
+döner — önek + model anahtarı, ör. `hisar-qwen3.8-27b`. Katalog süreç başına bir kez okunur; uygulamayı bağlama
+dosyaları verir (`modules.inference.adapters.toml_catalog.catalog`).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+
+ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard")
+REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")       # reranker / guard isteğe bağlı (yerelde yok)
+TENANT_ROLES = REQUIRED_ROLES       # kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true)
+ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
+BACKENDS = ("vllm", "ollama")
+CURRENCIES = ("TRY", "USD", "EUR")
+KINDS = ("chat", "embedding", "rerank")
+
+
+@dataclass(frozen=True)
+class AvailableModel:
+    """Kurumun asistanda seçebileceği model: rol saklanır, ekranda modelin gerçek adı görünür (H18 K1, TL)."""
+    role: str
+    name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
+    context: int
+
+
+class ModelCatalogError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Model:
+    key: str                    # models.toml anahtarı, ör. "qwen3.8-27b"
+    name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
+    kind: str
+    customer: bool
+    spec: dict = field(default_factory=dict, compare=False, hash=False)
+    price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency)
+    price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni
+    context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032)
+
+
+@dataclass(frozen=True)
+class ModelCatalog:
+    prefix: str
+    backend: str
+    models: dict[str, Model]
+    roles: dict[str, Model]
+    # Rolün kendi adı (ör. judge → "hisar-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
+    aliases: dict[str, str] = field(default_factory=dict)
+    currency: str = "TRY"       # fiyat, bütçe ve harcama birimi (tek platform para birimi, ADR-030)
+    # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
+    fallbacks: dict[str, str] = field(default_factory=dict)
+    previous_prefixes: tuple[str, ...] = ()     # eski önekler (kullanım geçmişi birleştirmesi, H18: bp → hisar)
+
+    def name(self, role: str) -> str:
+        """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
+        try:
+            model = self.roles[role]
+        except KeyError:
+            raise ModelCatalogError(f"'{role}' rolü {self.backend} için tanımlı değil (models.toml)") from None
+        return self.aliases.get(role, model.name)
+
+    def fallback(self, role: str) -> str | None:
+        """Rolün yedeğinin dışarıya görünen adı; tanımsız ya da aynı modele gidiyorsa None."""
+        other = self.fallbacks.get(role)
+        if other is None or self.roles[other].key == self.roles[role].key:
+            return None
+        return self.name(other)
+
+    def model(self, role: str) -> Model:
+        self.name(role)                 # tanımsızsa aynı hata
+        return self.roles[role]
+
+    def has(self, role: str) -> bool:
+        return role in self.roles
+
+    def context_of(self, name: str) -> int | None:
+        """Dışarıya görünen ad (takma ad dahil) → bağlam (token); bilinmeyen ad None (ADR-032)."""
+        for role, alias in self.aliases.items():
+            if alias == name:
+                return self.roles[role].context
+        return next((m.context for m in self.models.values() if m.name == name), None)
+
+    def legacy_names(self) -> dict[str, str]:
+        """Eski önekli ad → güncel ad (modeller ve takma adlar): kullanım geçmişi güncel ada birleşir."""
+        current = [m.name for m in self.models.values()] + list(self.aliases.values())
+        return {f"{old}-{name.removeprefix(self.prefix + '-')}": name
+                for old in self.previous_prefixes for name in current}
+
+    def available_models(self, tenant_id: object) -> list[AvailableModel]:
+        """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma
+        için (§16, b); bugün her kurum aynı listeyi görür."""
+        return [AvailableModel(role, self.name(role), self.roles[role].context)
+                for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
+
+    def customer_names(self) -> list[str]:
+        """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""
+        names = {m.name for m in self.models.values() if m.customer}
+        names |= {alias for role, alias in self.aliases.items() if self.roles[role].customer}
+        return sorted(names)
+
+
+class EmbeddingUnavailable(Exception):
+    """Geçici: model yanıt vermedi / zaman aşımı. Yeniden denenebilir."""
+
+
+class EmbeddingGateway(Protocol):
+    """Gömme (`embedding` rolü). Anahtar, model ve boyut kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
+
+    async def embed(self, texts: list[str], metadata: dict[str, str]) -> list[list[float]]:
+        """Sırası girdiyle aynı vektörler. Geçici hata EmbeddingUnavailable; boyut uyuşmazlığı RuntimeError."""
+        ...
+
+
+# --- Fiyat (ADR-030 eki): liste fiyatı, 1M token, platform para biriminde; operatör konsolundan, geçmişli ----------
+
+
+@dataclass(frozen=True)
+class PriceChange:
+    model: str
+    price_in: float
+    price_out: float
+    currency: str
+    changed_by: str
+    reason: str
+    changed_at: datetime
+
+
+@dataclass(frozen=True)
+class ModelPrice:
+    model: str
+    kind: str
+    aliases: tuple[str, ...]           # aynı fiyatı taşıyan diğer adlar (ör. hisar-judge)
+    price_in: float
+    price_out: float
+    initial_in: float                  # models.toml başlangıç değeri
+    initial_out: float
+    last_change: PriceChange | None    # None → hiç değiştirilmedi, models.toml fiyatı geçerli
+
+
+class Pricing(Protocol):
+    """Operatör konsolunun fiyat yüzeyi (ops-api). Değişiklik LiteLLM'e anında yazılır."""
+
+    @property
+    def currency(self) -> str: ...
+
+    async def prices(self) -> list[ModelPrice]: ...
+
+    async def history(self, model: str) -> list[PriceChange]:
+        """Fiyatlanan model değilse AppError(not_found)."""
+        ...
+
+    async def set_price(self, model: str, price_in: float, price_out: float, reason: str,
+                        actor: str) -> ModelPrice: ...
+
+    async def sync(self) -> tuple[int, int, int]:
+        """LiteLLM model listesini katalog + güncel fiyata eşitler: (eklenen, güncellenen, silinen)."""
+        ...

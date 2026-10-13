@@ -39,7 +39,7 @@ from hisar_core.assistants import load_catalog  # noqa: E402
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.limits import Limit, load_defaults  # noqa: E402
-from hisar_core.models import catalog  # noqa: E402
+from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 from modules.knowledge.adapters.pg_library import PgLibrary  # noqa: E402
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder  # noqa: E402
 from rag_service.adapters.pg_index import PgChunkIndex  # noqa: E402
@@ -117,8 +117,8 @@ class InProcessSearch:
             async def get(self, tenant_id, limit):
                 return top_k
 
-        svc = SearchService(self._index, LiteLLMQueryEmbedder(self._http, caller.key, harness.embedding_model(),
-                                                                 self._s.embedding_dimensions),
+        svc = SearchService(self._index, LiteLLMQueryEmbedder(harness.embeddings(self._http, caller.key,
+                                                                                    self._s.embedding_dimensions)),
                             NoReranker(), Limits(), self._s.candidates_per_list, self._s.fts_weight)
         hits = await svc.search(SearchQuery(caller.tenant_id, tuple(collection_ids), query, caller.user_groups, top_k))
         return [SearchHit(h.content, h.document_id, h.filename, h.heading_path, h.page_from) for h in hits]

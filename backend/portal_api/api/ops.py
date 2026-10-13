@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from hisar_core.errors import AppError
-from hisar_core.models import catalog
+from modules.inference.contract import ModelPrice, PriceChange, Pricing
 from portal_api.api.schemas import (
     AssistantHealthReportOut,
     LogoutOut,
@@ -44,7 +44,6 @@ from portal_api.api.sso import config_out
 from portal_api.api.usage import health_report_out, metrics_out
 from portal_api.config import get_ops_settings
 from portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
-from portal_api.domain.pricing import ModelPrice, PriceChange
 from portal_api.domain.session import SessionData
 from portal_api.domain.sso import status_label
 from portal_api.domain.tenant import TenantStatus
@@ -61,7 +60,6 @@ from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import PERIODS, OpsHealthService
 from portal_api.services.ops_limits_service import OpsLimitsService
 from portal_api.services.ops_sso_service import OpsSsoService
-from portal_api.services.pricing_service import PricingService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
 OPS_LOGIN_COOKIE = "hisar_ops_login"
@@ -120,9 +118,8 @@ async def logout(request: Request, auth: OpsAuthService = Depends(get_ops_auth_s
 
 
 @router.get("/me", response_model=OpsMeOut)
-async def me(op: SessionData = Depends(current_operator)):
-    s = get_ops_settings()
-    return OpsMeOut(email=op.email, currency=catalog(s.models_file, s.model_backend).currency)
+async def me(op: SessionData = Depends(current_operator), pricing: Pricing = Depends(get_pricing)):
+    return OpsMeOut(email=op.email, currency=pricing.currency)
 
 
 @router.get("/tools", response_model=list[OpsToolOut])
@@ -222,19 +219,19 @@ def _price(p: ModelPrice) -> OpsModelPriceOut:
 
 
 @router.get("/prices", response_model=OpsPricesOut)
-async def prices(_: SessionData = Depends(current_operator), svc: PricingService = Depends(get_pricing)):
+async def prices(_: SessionData = Depends(current_operator), svc: Pricing = Depends(get_pricing)):
     return OpsPricesOut(currency=svc.currency, models=[_price(p) for p in await svc.prices()])
 
 
 @router.get("/prices/{model}/history", response_model=list[OpsPriceChangeOut])
 async def price_history(model: str, _: SessionData = Depends(current_operator),
-                        svc: PricingService = Depends(get_pricing)):
+                        svc: Pricing = Depends(get_pricing)):
     return [_change(c) for c in await svc.history(model)]
 
 
 @router.put("/prices/{model}", response_model=OpsModelPriceOut)
 async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(current_operator),
-                    svc: PricingService = Depends(get_pricing)):
+                    svc: Pricing = Depends(get_pricing)):
     """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
     return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, _actor(op)))
 

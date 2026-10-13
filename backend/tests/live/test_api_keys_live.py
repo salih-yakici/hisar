@@ -8,7 +8,7 @@ import pytest
 
 from agent_service.main import create_app as create_agent
 from hisar_core.config import CoreSettings
-from hisar_core.models import load
+from modules.inference.adapters.toml_catalog import load
 from portal_api.main import create_app as create_portal
 
 from .conftest import PASSWORD

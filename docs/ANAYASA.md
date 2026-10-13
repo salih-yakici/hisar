@@ -254,7 +254,7 @@ istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kaps
    `chunk`, `snippet`, `instructions`).
 7. **Uzun işler** başlangıç ve bitişte birer `info` satırı yazar (kimlik, süre, `outcome`).
 8. **Denetim kaydı (`audit_log`) iş kanıtıdır, sistem logu işletim içindir;** biri ötekinin yerine kullanılmaz.
-9. **`print` yalnızca CLI'da** (`hisar_core/models.py`, `portal_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
+9. **`print` yalnızca CLI'da** (`modules/inference/adapters/gpu_compose.py`, `portal_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
 
 Gözlem: "Hisar — Loglar" panosu (olaya göre hata/uyarı paneli dahil) ve `ErrorLogBurst` alarmı.
 
@@ -692,8 +692,8 @@ yine kırılır.
 4. **400 satırı aşan dosyalar** (`agent_runner.py` 1.327, `portal_api/api/schemas.py`, `portal_api/ports.py`,
    `portal_api/dependencies.py`, `portal_api/domain/evaluation.py`, `portal_api/services/assistants_service.py`).
 5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
-   `documents/`, `mcp_rpc`, `sandbox_net`, `models` → inference sözleşmesi) → sahip modüllerin sözleşmesine.
-   `embeddings.py` model geçidi adaptörüdür; `ModelGateway` portu arkasına alınır (çekirdekte geçici, taban listesinde).
+   `documents/`, `mcp_rpc`, `sandbox_net`) → sahip modüllerin sözleşmesine. **`models` ve `embeddings` kapandı
+   (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **knowledge yazma yolu port dışında** (`ingest-worker` → `chunks`'a doğrudan pgvector yazımı) → `VectorIndex`.

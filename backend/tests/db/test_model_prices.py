@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from portal_api.domain.pricing import PriceChange
-from portal_api.repositories.ops import PgModelPriceLog
+from modules.inference.adapters.pg_model_prices import PgModelPriceLog
+from modules.inference.contract import PriceChange
 
 
 def _change(model, price_in, reason="liste güncellemesi"):

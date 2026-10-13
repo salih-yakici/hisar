@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
-from hisar_core.models import ModelCatalog
+from modules.inference.contract import ModelCatalog
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import ChatOut, ModelOut, PlaygroundChatIn
 from portal_api.api.security import current_principal
