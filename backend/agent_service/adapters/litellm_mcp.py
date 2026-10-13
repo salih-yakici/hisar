@@ -10,9 +10,10 @@ import httpx
 from agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
 from hisar_core.mcp_rpc import initialize_message, rpc_result
+from modules.connections.contract import TOOL_OUTPUT_LIMIT
 
 _UNREACHABLE = ("mcp_unreachable", 502, "Bağlı sisteme ulaşılamadı")
-OUTPUT_LIMIT = 8000
+OUTPUT_LIMIT = TOOL_OUTPUT_LIMIT              # connections sözleşmesi (HS)
 
 
 class LiteLLMMcpClient:

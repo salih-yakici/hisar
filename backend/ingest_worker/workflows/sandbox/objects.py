@@ -13,13 +13,13 @@ import logging
 from datetime import timedelta
 
 from hisar_core.limits import Limit
-from ingest_worker.ports import Limits, ObjectStore, TenantDirectory
+from ingest_worker.ports import ObjectStore, TenantDirectory, TenantLimits
 
 log = logging.getLogger("hisar.sandbox")
 
 
 class SandboxObjectSweep:
-    def __init__(self, directory: TenantDirectory, store: ObjectStore, limits: Limits) -> None:
+    def __init__(self, directory: TenantDirectory, store: ObjectStore, limits: TenantLimits) -> None:
         self._dir, self._store, self._limits = directory, store, limits
 
     async def run(self) -> int:

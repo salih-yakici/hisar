@@ -1,7 +1,6 @@
 """ingest-worker'ın dış bağımlılıkları (ANAYASA §4). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -9,8 +8,8 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.embeddings import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
-from hisar_core.limits import Limit
 from ingest_worker.domain.chunking import Chunk
+from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F401 — platform sözleşmesi (HS)
 
 
 @dataclass(frozen=True)
@@ -68,12 +67,6 @@ class ToolCatalogScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[ToolCatalog]: ...
 
 
-class TenantDirectory(Protocol):
-    async def tenant_ids(self) -> list[UUID]: ...
-
-
-class Limits(Protocol):
-    async def effective(self, tenant_id: UUID) -> Mapping[Limit, int]: ...
 
 
 class ObjectStore(Protocol):

@@ -14,7 +14,7 @@ from hisar_core.models import catalog
 from hisar_core.objectstore import S3Bucket, S3Config
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
-from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantDirectory, PgTenantJobScope
+from ingest_worker.adapters.pg_jobs import PgTenantJobScope
 from ingest_worker.adapters.s3_store import S3ObjectStore
 from ingest_worker.config import IngestSettings
 from ingest_worker.services.ingest_service import IngestService, Throttle
@@ -25,6 +25,10 @@ from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
 from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
 from ingest_worker.workflows.sandbox.objects import SandboxObjectSweep
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_directory import PgTenantIds
+from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.contract import AuditLogFor
 
 
 @dataclass
@@ -34,6 +38,7 @@ class Wired:
     ingest: IngestService
     schedules: list[Schedule]
     buckets: tuple[S3Bucket, ...]
+    audit: AuditLogFor                       # iş akışının transaction'larında denetim kaydı (platform sözleşmesi)
 
 
 def wire(settings: IngestSettings) -> Wired:
@@ -55,14 +60,14 @@ def wire(settings: IngestSettings) -> Wired:
     embedder = LiteLLMEmbedder(http, settings.system_ingest_key,
                                catalog(settings.models_file, settings.model_backend).model("embedding"),
                                settings.embedding_dimensions)
-    directory, limits = PgTenantDirectory(sessions), PgLimits(sessions, defaults)
-    ingest = IngestService(PgTenantJobScope(sessions), store, embedder, gauge, limits, throttle)
+    directory, limits = PgTenantIds(sessions), PgTenantLimits(sessions, defaults)
+    ingest = IngestService(PgTenantJobScope(sessions, PgAuditLog), store, embedder, gauge, limits, throttle)
     topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity))
     schedules = [
         Schedule("knowledge.sweep_objects", "*/5 * * * *",
-                 DocumentObjectSweep(directory, PgTenantJobScope(sessions), store).run),
+                 DocumentObjectSweep(directory, PgTenantJobScope(sessions, PgAuditLog), store).run),
         Schedule("connections.embed_tools", "* * * * *",
                  ToolCatalogJob(directory, PgToolCatalogScope(sessions), embedder).run),
         Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),
@@ -70,7 +75,7 @@ def wire(settings: IngestSettings) -> Wired:
                  ConversationRetention(directory, PgConversationRetentionScope(sessions), limits).run),
         Schedule("sandbox.sweep_objects", "*/5 * * * *", SandboxObjectSweep(directory, store, limits).run),
     ]
-    return Wired(engine, http, ingest, schedules, buckets)
+    return Wired(engine, http, ingest, schedules, buckets, PgAuditLog)
 
 
 def _count(run):

@@ -5,6 +5,7 @@ from sqlalchemy import text
 from agent_service.adapters.mcp_db import DbMcpDirectory
 from hisar_core.db import tenant_session
 from hisar_core.tool_rules import Condition, ToolRule
+from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.repositories.tool_rules import PgToolRuleRepository
 
 
@@ -27,7 +28,7 @@ async def test_rules_crud_agent_read_and_cascade(app_sessions, tenants):
         await repo.update(new_id, ToolRule(new_id, "Uzun izin!", "ik-sistemi", "izin_talebi", (), "deny"), cid)
         assert [r.name for r in await repo.list()][:2] == ["Uzun izin!", "Kapalı"]
 
-    directory = DbMcpDirectory(app_sessions)
+    directory = DbMcpDirectory(app_sessions, PgAuditLog)
     agent_rules = await directory.rules(acme, ("ik-sistemi",))
     assert [r.name for r in agent_rules][0] == "Uzun izin!" and "Kapalı" not in {r.name for r in agent_rules}
     assert await directory.rules(acme, ("baska",)) == []

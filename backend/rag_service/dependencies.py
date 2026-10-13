@@ -2,8 +2,8 @@
 from fastapi import Depends, Request
 
 from hisar_core.models import catalog
+from modules.platform.adapters.pg_limits import PgTenantLimits
 from rag_service.adapters.embedder import LiteLLMQueryEmbedder
-from rag_service.adapters.limits_db import DbTenantLimits
 from rag_service.adapters.pg_index import PgChunkIndex
 from rag_service.adapters.rerankers import NoReranker
 from rag_service.config import get_rag_settings
@@ -36,7 +36,7 @@ def get_embedder(request: Request) -> QueryEmbedder:
 
 
 def get_limits(request: Request) -> TenantLimits:
-    return DbTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
+    return PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
 
 
 def get_search_service(

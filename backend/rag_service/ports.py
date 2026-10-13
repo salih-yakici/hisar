@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from hisar_core.limits import Limit
+from modules.platform.contract import TenantLimits  # noqa: F401 — port sözleşmesi platformun (HS)
 from rag_service.domain.search import Hit, RankList, SearchQuery
 
 
@@ -28,5 +28,3 @@ class Reranker(Protocol):
     async def rerank(self, text: str, hits: list[Hit], top_k: int) -> list[Hit]: ...
 
 
-class TenantLimits(Protocol):
-    async def get(self, tenant_id: UUID, limit: Limit) -> int: ...

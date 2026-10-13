@@ -10,6 +10,7 @@ from agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
 from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
+from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.domain.mcp import McpTool
 from portal_api.repositories.mcp import PgMcpRepository
 
@@ -47,7 +48,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
         assert {n for _, n, _ in pending} == {t.name for t in tools}
         assert any("İK sistemi" in txt for _, _, txt in pending)
         await jobs.set_tool_embeddings([(c, n, _vec(i)) for i, (c, n, _) in enumerate(sorted(pending))])
-    directory = DbMcpDirectory(app_sessions)
+    directory = DbMcpDirectory(app_sessions, PgAuditLog)
     opened = await directory.tools(acme, ("ik-sistemi",))
     assert {t.name for t in opened} == {"izin_bakiyesi", "arac_1", "arac_2", "izin_talebi"}    # kapalı yok
     assert all(t.embedded for t in opened)
@@ -68,7 +69,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
 async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
     client = make_client(urls["app"])
-    hooks = DbWebhooks(app_sessions, client)
+    hooks = DbWebhooks(app_sessions, PgAuditLog, client)
     async with tenant_session(app_sessions, acme) as s:
         await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
                         {"t": acme})

@@ -31,6 +31,8 @@ PROCESS_MODULES = {
     "sandbox_service": {"sandbox"},
 }
 PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
+# Süreç kökündeki bağlama ve giriş noktaları (ANAYASA §4): modül uygulamalarını kurar, katmanlara enjekte eder
+WIRING = {"dependencies", "ops_dependencies", "main", "ops_main", "runs_worker", "webhook_worker", "cli"}
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
 DYNAMIC_SQL = {
     "agent_service/adapters/checkpoint_db.py": {"agent_checkpoint_writes", "agent_checkpoint_blobs",
@@ -45,14 +47,12 @@ CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/l
 BASELINE_FOREIGN_TABLES = {
     # §15 madde 1: harness → studio / connections / knowledge / sandbox / platform
     ("agent_service", "assistant_collections"), ("agent_service", "assistant_versions"),
-    ("agent_service", "assistants"), ("agent_service", "audit_log"), ("agent_service", "chunks"),
+    ("agent_service", "assistants"), ("agent_service", "chunks"),
     ("agent_service", "collections"), ("agent_service", "documents"), ("agent_service", "mcp_connections"),
     ("agent_service", "mcp_tools"), ("agent_service", "tenant_agent_settings"),
     ("agent_service", "tenant_general_assistant"), ("agent_service", "tenant_sandbox_domains"),
-    ("agent_service", "tenant_skill_versions"), ("agent_service", "tenant_skills"), ("agent_service", "tenants"),
+    ("agent_service", "tenant_skill_versions"), ("agent_service", "tenant_skills"),
     ("agent_service", "tool_rules"),
-    # §15 madde 2: ingest-worker doküman denetim kaydı (H17'de saklama işleri modüllerin workflows/'una taşındı)
-    ("ingest_worker", "audit_log"),
     # §15 madde 3: portal → harness ve sandbox yönetim uçları
     ("portal_api", "assistant_runs"), ("portal_api", "generated_files"), ("portal_api", "tenant_webhooks"),
     ("portal_api", "webhook_deliveries"), ("portal_api", "tenant_sandbox_domains"),
@@ -66,6 +66,7 @@ BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
     "sandbox_net.py", "skills.py", "tool_rules.py",
 }
 CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
+              "service_token.py",
               "objectstore.py",
               "limits", "log.py", "metrics.py", "secretbox.py", "__pycache__"}
 MAX_LINES = 400
@@ -168,11 +169,15 @@ def test_modules_touch_only_their_own_tables():
 
 
 def test_modules_import_each_other_only_through_contract():
-    """B2: `modules.<başka>` yalnızca `modules.<başka>.contract` olarak import edilir; süreçler ve çekirdek de."""
+    """B2: `modules.<başka>` yalnızca `modules.<başka>.contract` olarak import edilir; süreçler ve çekirdek de.
+    Tek istisna bağlama (ANAYASA §4 katman tablosu: `dependencies.py` / `apps/` hepsini import eder): sürecin kökündeki
+    bağlama ve giriş noktası dosyaları modülün uygulamasını kurar ve enjekte eder."""
     bad = []
     for root in code_roots():
         own = root.name if root.parent == MODULES_DIR else None
         for f in root.rglob("*.py"):
+            if root.name in PROCESSES and f.parent == root and f.stem in WIRING:
+                continue
             for target, rest in IMPORT_MODULE.findall(f.read_text(encoding="utf-8")):
                 if target != own and not rest.startswith(".contract"):
                     bad.append(f"{_rel(f)} → modules.{target}{rest}")

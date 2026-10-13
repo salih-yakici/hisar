@@ -10,9 +10,9 @@ from agent_service.domain.run import Run
 from agent_service.domain.run_record import RunRecord
 from hisar_core.assistants import Definition
 from hisar_core.jobs import Job
-from hisar_core.limits import Limit
 from hisar_core.skills import Skill
 from hisar_core.tool_rules import ToolRule
+from modules.platform.contract import TenantGuard, TenantLimits  # noqa: F401 — port sözleşmesi platformun (HS)
 
 
 class KeyVerifier(Protocol):
@@ -53,16 +53,6 @@ class Calculator(Protocol):
     def calculate(self, expression: str) -> str: ...
 
 
-class TenantLimits(Protocol):
-    async def get(self, tenant_id: UUID, limit: Limit) -> int:
-        """Kiracının etkin kısıt değeri (kiracı değeri ?? platform varsayılanı)."""
-        ...
-
-
-class TenantGuard(Protocol):
-    async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
-        """(durum, litellm_team_id) ya da kiracı yoksa None."""
-        ...
 
 
 @dataclass(frozen=True)

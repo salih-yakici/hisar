@@ -8,7 +8,6 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from agent_service.adapters.limits_db import DbTenantLimits
 from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.ports import WEBHOOK_APP, WEBHOOK_QUEUE
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
@@ -19,9 +18,11 @@ from hisar_core.db import tenant_session
 from hisar_core.documents.jobs import INGEST_APP, INGEST_QUEUE, ingest_job, ingest_job_id
 from hisar_core.jobs import Queue
 from hisar_core.limits import load_defaults
-from ingest_worker.adapters.pg_jobs import PgLimits, PgTenantJobScope
+from ingest_worker.adapters.pg_jobs import PgTenantJobScope
 from ingest_worker.services.ingest_service import IngestService, Throttle
 from ingest_worker.workflows.knowledge import ingest as ingest_workflow
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_limits import PgTenantLimits
 from portal_api.ports import NOTIFY_QUEUE, PORTAL_APP, Notice, notify_job
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.notification_service import NotificationService
@@ -93,7 +94,7 @@ class _Gauge:
 
 async def _upload(sessions, client, tenant) -> uuid.UUID:
     """Portal'ın yüklemesi gibi: doküman satırı ve iş aynı transaction'da."""
-    async with PgTenantScope(sessions, DEFAULTS, client)(tenant) as uow:
+    async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog)(tenant) as uow:
         cid = await uow.collections.create(f"wf-{uuid.uuid4().hex[:6]}", None, ())
         did = uuid.uuid4()
         await uow.documents.create(did, cid, "s.txt", "text/plain", f"k/{did}/v1", 10, "h", None)
@@ -112,8 +113,8 @@ async def test_ingest_workflow_indexes_or_fails_without_content_in_dbos(app_engi
                                                                         fail):
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    ingest_workflow.bind(IngestService(PgTenantJobScope(sessions), _Store(fail), _Embedder(), _Gauge(),
-                                       PgLimits(sessions, DEFAULTS), Throttle(32, 0, 20)))
+    ingest_workflow.bind(IngestService(PgTenantJobScope(sessions, PgAuditLog), _Store(fail), _Embedder(), _Gauge(),
+                                       PgTenantLimits(sessions, DEFAULTS), Throttle(32, 0, 20)), PgAuditLog)
     async with running(INGEST_APP, app_engine, INGEST_QUEUE):
         did = await _upload(sessions, client, acme)
         outcome = await _result(ingest_job_id(did, 1))
@@ -141,8 +142,8 @@ async def test_webhook_delivery_is_queued_with_its_record_and_delivered(app_engi
             pass
 
     sender = Sender()
-    webhook_workflow.bind(WebhookDeliverer(DbWebhooks(sessions), sender, DbTenantLimits(sessions, DEFAULTS)))
-    hooks = DbWebhooks(sessions, client)
+    webhook_workflow.bind(WebhookDeliverer(DbWebhooks(sessions, PgAuditLog), sender, PgTenantLimits(sessions, DEFAULTS)))
+    hooks = DbWebhooks(sessions, PgAuditLog, client)
     async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE):
         await WebhookNotifier(hooks).run_changed(acme, {"id": "r1", "status": "completed", "model": "assistant:a"})
         async with tenant_session(sessions, acme) as s:
@@ -156,10 +157,10 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
     acme, owner = tenants["acme"]["tenant"], tenants["acme"]["user"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     notifier = FakeNotifier()
-    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client), notifier, ""))
+    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog), notifier, ""))
     job = notify_job(acme, Notice.TENANT_APPROVED, str(acme), owner)
     async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE):
-        async with PgTenantScope(sessions, DEFAULTS, client)(acme) as uow:
+        async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog)(acme) as uow:
             await uow.jobs.enqueue(job)
         assert await _result(job.job_id) == "sent"
     assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok

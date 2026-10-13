@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import TenantLimits
 from hisar_core.db import tenant_session
 from hisar_core.limits import Limit
+from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.harness")
 AGENT_CHECKPOINT_TTL = timedelta(hours=24)
@@ -76,16 +77,14 @@ class PgHarnessRetentionScope:
 
 
 class HarnessRetention:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], limits: TenantLimits, run_retention_days: int,
-                 ) -> None:
-        self._sessions, self._scope = sessions, PgHarnessRetentionScope(sessions)
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], directory: TenantDirectory, limits: TenantLimits,
+                 run_retention_days: int) -> None:
+        self._dir, self._scope = directory, PgHarnessRetentionScope(sessions)
         self._limits, self._runs = limits, timedelta(days=run_retention_days)
 
     async def run(self) -> int:
         purged = 0
-        async with self._sessions() as s:
-            tenants = list((await s.execute(text("SELECT tenant_ids()"))).scalars())
-        for tenant_id in tenants:
+        for tenant_id in await self._dir.tenant_ids():
             try:
                 api_runs = timedelta(days=await self._limits.get(tenant_id, Limit.API_RUN_RETENTION_DAYS))
                 webhooks = timedelta(days=await self._limits.get(tenant_id, Limit.WEBHOOK_RETENTION_DAYS))

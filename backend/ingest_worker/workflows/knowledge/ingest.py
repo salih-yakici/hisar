@@ -23,27 +23,34 @@ from hisar_core.embeddings import EmbeddingUnavailable
 from ingest_worker.adapters.pg_jobs import PgDocumentJobs
 from ingest_worker.config import get_ingest_settings
 from ingest_worker.services.ingest_service import IngestService, Outcome
+from modules.platform.contract import AuditLogFor
 
 log = logging.getLogger("hisar.ingest")
 EMBEDDING_FAILED, PROCESSING_FAILED = "embedding_failed", "processing_failed"   # dokümanın hata kodu (docs/03)
 _service: IngestService | None = None
+_audit: AuditLogFor | None = None
 
 
-def bind(service: IngestService) -> None:
-    """Süreç açılışında bağlanır (ingest_worker.main); iş akışı adımları bu servisi kullanır."""
-    global _service
-    _service = service
+def bind(service: IngestService, audit: AuditLogFor) -> None:
+    """Süreç açılışında bağlanır (ingest_worker.main); iş akışı adımları bu servisi ve denetim kaydını kullanır."""
+    global _service, _audit
+    _service, _audit = service, audit
+
+
+def _jobs(tenant_id: str) -> PgDocumentJobs:
+    if _audit is None:
+        raise RuntimeError("ingest iş akışı bağlanmadı (ingest_worker.main)")
+    return PgDocumentJobs(datasource.session(), UUID(tenant_id), _audit)
 
 
 @datasource.transaction
 async def _claim(tenant_id: str, document_id: str, version: int) -> bool:
-    jobs = PgDocumentJobs(datasource.session(), UUID(tenant_id))
-    return await jobs.claim(UUID(document_id), version) is not None
+    return await _jobs(tenant_id).claim(UUID(document_id), version) is not None
 
 
 @datasource.transaction
 async def _fail(tenant_id: str, document_id: str, version: int, code: str) -> None:
-    await PgDocumentJobs(datasource.session(), UUID(tenant_id)).fail(UUID(document_id), version, code)
+    await _jobs(tenant_id).fail(UUID(document_id), version, code)
 
 
 @DBOS.step(retries_allowed=True, max_attempts=get_ingest_settings().max_attempts, interval_seconds=15,

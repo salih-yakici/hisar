@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from api_bridge.adapters.http_caller import HttpApiCaller
-from api_bridge.adapters.limits_db import DbTenantLimits
 from api_bridge.adapters.store_db import DbApiStore
 from api_bridge.api import admin, health, mcp
 from api_bridge.config import get_bridge_settings
@@ -18,6 +17,7 @@ from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.secretbox import SecretBox
+from modules.platform.adapters.pg_limits import PgTenantLimits
 
 log = logging.getLogger("hisar.api_bridge")
 
@@ -38,7 +38,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         async with httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False, transport=transport) as client:
             app.state.bridge = BridgeService(DbApiStore(sessions, SecretBox(settings.api_secrets_key)),
                                              HttpApiCaller(client, dev),
-                                             DbTenantLimits(sessions, load_defaults(settings.limits_file)))
+                                             PgTenantLimits(sessions, load_defaults(settings.limits_file)))
             with metrics.serve(settings.metrics_port):
                 yield
         await engine.dispose()

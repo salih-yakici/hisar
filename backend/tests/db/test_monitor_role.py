@@ -2,7 +2,7 @@
 import psycopg
 import pytest
 
-from .conftest import PASSWORDS
+from tests.fixtures.db import PASSWORDS
 
 
 def _dsn(pg, db: str) -> str:

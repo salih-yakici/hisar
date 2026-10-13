@@ -13,9 +13,10 @@ from api_bridge.ports import ApiCaller, ApiStore, TenantLimits
 from hisar_core import api_tools
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.connections.contract import TOOL_OUTPUT_LIMIT
 
 log = logging.getLogger("hisar.api_bridge")
-OUTPUT_LIMIT = 8000          # modele giden metin (agent-service MCP sınırıyla aynı)
+OUTPUT_LIMIT = TOOL_OUTPUT_LIMIT       # modele giden metin; connections sözleşmesi (HS)
 
 
 class BridgeService:

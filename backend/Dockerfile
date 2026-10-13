@@ -11,6 +11,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 COPY hisar_core ./hisar_core
+COPY modules ./modules
 COPY portal_api ./portal_api
 COPY agent_service ./agent_service
 COPY ingest_worker ./ingest_worker

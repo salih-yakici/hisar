@@ -11,11 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import webhook_job
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
+from modules.platform.contract import AuditLogFor
 
 
 class DbWebhooks:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: DBOSClient | None = None) -> None:
-        self._sessions, self._jobs = sessions, jobs           # jobs: teslim işini kuyruğa koyan istemci (H17)
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor,
+                 jobs: DBOSClient | None = None) -> None:
+        # jobs: teslim işini kuyruğa koyan istemci (H17); denetim kaydı platform sözleşmesiyle (HS)
+        self._sessions, self._audit, self._jobs = sessions, audit, jobs
 
     async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]:
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -69,9 +72,6 @@ class DbWebhooks:
                     await s.execute(text("""
                         UPDATE tenant_webhooks SET status = 'suspended' WHERE tenant_id = :t AND id = :w"""),
                         {"t": tenant_id, "w": webhook_id})
-                    await s.execute(text("""
-                        INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
-                        VALUES (:t, 'system', 'webhook.suspended', :r, CAST(:d AS jsonb))"""),
-                        {"t": tenant_id, "r": str(webhook_id), "d": json.dumps({"failures": failures})})
+                    await self._audit(s, tenant_id).append("webhook.suspended", str(webhook_id), {"failures": failures})
                     return True
         return False

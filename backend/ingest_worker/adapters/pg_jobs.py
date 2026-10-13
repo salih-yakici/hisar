@@ -2,8 +2,7 @@
 tenant_id. İş akışı transaction'ında `datasource.session()` ile de kullanılır (workflows/knowledge)."""
 from __future__ import annotations
 
-import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -11,10 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.limits import Limit, LimitsService
-from hisar_core.limits.pg_store import PgLimitStore
 from ingest_worker.domain.chunking import Chunk
 from ingest_worker.ports import ClaimedDocument
+from modules.platform.contract import AuditLogFor
 
 
 def _vector(values: list[float]) -> str:
@@ -22,8 +20,8 @@ def _vector(values: list[float]) -> str:
 
 
 class PgDocumentJobs:
-    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
-        self._s, self._t = session, tenant_id
+    def __init__(self, session: AsyncSession, tenant_id: UUID, audit: AuditLogFor) -> None:
+        self._s, self._t, self._log = session, tenant_id, audit(session, tenant_id)   # denetim: platform sözleşmesi
 
     async def claim(self, document_id: UUID, version: int) -> ClaimedDocument | None:
         row = (await self._s.execute(text("""
@@ -99,37 +97,14 @@ class PgDocumentJobs:
         return {r.id: (r.version, r.status) for r in rows}
 
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
-        await self._s.execute(text("""
-            INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
-            VALUES (:t, 'system', :a, :r, CAST(:d AS jsonb))
-        """), {"t": self._t, "a": action, "r": str(document_id), "d": json.dumps(detail, ensure_ascii=False)})
+        await self._log.append(action, str(document_id), detail)
 
 
 class PgTenantJobScope:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
+        self._sessions, self._audit = sessions, audit
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgDocumentJobs]:
         async with tenant_session(self._sessions, tenant_id) as s:
-            yield PgDocumentJobs(s, tenant_id)
-
-
-class PgTenantDirectory:
-    """Yalnızca kimlik listesi (göç 0009, SECURITY DEFINER); başka alan dönmez."""
-
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
-
-    async def tenant_ids(self) -> list[UUID]:
-        async with self._sessions() as s:
-            return list((await s.execute(text("SELECT tenant_ids()"))).scalars())
-
-
-class PgLimits:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int]) -> None:
-        self._sessions, self._defaults = sessions, defaults
-
-    async def effective(self, tenant_id: UUID) -> Mapping[Limit, int]:
-        async with tenant_session(self._sessions, tenant_id) as s:
-            return await LimitsService(self._defaults, PgLimitStore(s)).effective(tenant_id)
+            yield PgDocumentJobs(s, tenant_id, self._audit)

@@ -20,7 +20,12 @@ sınırlar testle korunur. Her modül kendi verisinin sahibidir, başka modülle
 konuşur. Modüller ayrı süreç olarak koşabilir ve yatay ölçeklenebilir; bu bir dağıtım kararıdır, kod yapısını
 değiştirmez. Mikroservis (ayrı depo, ayrı veritabanı, ağ üzerinden her şey) **yapılmaz**.
 
-Dört hedef her kararı tartar:
+**Ana felsefe: temel bir kez doğru kurulur** (TL, 2026-10-13). Hisar üretime geçtikten sonra yıllarca üzerine inşa
+edilecek bir binadır. Temeli bugün sağlam kuruyoruz ki ileride temele dokunmadan kat çıkabilelim; üretimdeki bir
+sistemde "temel bozuk, önce onu düzeltelim" kabul edilemez. Bu yüzden bugün biraz daha fazla yapı kurulur — sert
+modül sınırları, sözleşmeler, sözleşme testleri — çünkü amaç ileride esnek ve güvenle hareket edebilmektir.
+
+Beş hedef her kararı tartar:
 1. **Lego gibi ekleme.** Yeni özellik yeni sınıf/adaptör/modül olarak eklenir; çekirdek yeniden yazılmaz.
 2. **Bağımsızlık.** Bilgi katmanı (RAG as a Service) ve ajan harness'ı tek başına, kendi API'siyle çalışabilir.
 3. **Değiştirilebilirlik.** Vektör veritabanı, kuyruk, nesne deposu ve model sağlayıcı port arkasındadır;
@@ -28,6 +33,13 @@ Dört hedef her kararı tartar:
 4. **Az kod, doğru mimari.** Yazılmayan kod hatasız ve bakımsızdır. Önce hazır çözüm (§6), sonra en küçük doğru
    değişiklik. Yamalı bohça kabul edilmez: bir özellik mevcut yapıya oturmuyorsa yapı düzeltilir, yanına yama
    eklenmez (§1.1).
+5. **Değişiklik yerel kalır.** Bir modülde yapılan değişiklik, o modülün testleri ve sözleşme testleriyle doğrulanır;
+   bütün sistemi uçtan uca test etmeyi gerektirmez (§9 test kapsamı). Bir değişiklik başka bir modülü kırabiliyorsa
+   sınır ya da sözleşme eksik demektir: bu bir temel hatasıdır, test ekleyerek değil sınırı düzelterek kapatılır.
+
+**Aşırı tasarım sınırı.** Modül sınırı, sözleşme ve sözleşme testi her zaman gereklidir; bunlar temelin kendisidir.
+Sınırın içindeyse olmayan bir ihtiyaç için soyutlama kurulmaz: tek uygulaması olan iç Protocol, kullanılmayan uç,
+"ileride lazım olur" katmanı yapılmaz (hedef 4).
 
 ### §1.1 Yama yasağı
 
@@ -117,6 +129,10 @@ ihlalidir (§15), hedefte o modülün paketindeki router olarak portala bağlan�
   kutusu. Asistan tanımı, skill, araç kuralı gibi iş kavramları sahibi modülün sözleşmesine taşınır.
 - **B7 — Bağımsız çalışma.** knowledge ve harness, yalnızca platform sözleşmesine (kimlik, kiracı, kısıt) bağımlı
   olarak tek başına ayağa kalkabilir ve kendi API'siyle kullanılabilir.
+- **B8 — Sözleşme geriye uyumlu değişir.** Sözleşme, onu kullanan modüllere verilmiş bir sözdür. Değişiklik
+  göçlerdeki gibi üç adımda yapılır: önce ekle (yeni alan, yeni yöntem, yeni olay sürümü), sonra kullananları taşı,
+  en son kaldır. Kullanan modül varken bir alanı kaldırmak, anlamını değiştirmek ya da daraltmak yasaktır. Bir olayın
+  biçimi değişecekse yeni olay sürümü yayımlanır; eski sürüm, tüketicisi kalmayınca kalkar.
 
 ---
 
@@ -162,8 +178,11 @@ Kurallar:
   tablo sahipliği denetlenemez.
 - Protocol yalnızca sınırda (ağ, veritabanı, dosya, başka modül ya da gerçekten ikinci uygulama).
 - **Süreç kökü:** bir süreç paketinin kökünde yalnızca `__init__`, `main`, `config`, `dependencies`, `ports` ve adıyla
-  listelenmiş giriş noktaları (`cli`, `eval_worker`, `ops_main`, `ops_dependencies`, `runs_worker`, `egress`)
-  bulunur. `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
+  listelenmiş giriş noktaları (`cli`, `ops_main`, `ops_dependencies`, `runs_worker`, `webhook_worker`, `egress`)
+  bulunur. **Bağlama** bu dosyalardan `dependencies`, `ops_dependencies` ve giriş noktalarıdır (`main`, `cli`,
+  `ops_main`, `runs_worker`, `webhook_worker`): modüllerin uygulamalarını kurup katmanlara enjekte ettikleri için
+  katman tablosundaki "hepsi" istisnası yalnızca onlara uygulanır (`tests/test_modules.py`); başka hiçbir dosya başka
+  bir modülün iç paketini import edemez. `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
   kütüphanesini ve `hisar_core.config`'i import eder (`tests/test_architecture.py`).
 
 ### §4.1 Ön yüz
@@ -448,12 +467,25 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
 |---|---|---|
 | Mimari testleri | §3 ve §4 kuralları: katman yönü (`tests/test_architecture.py`), tablo sahipliği, modül sınırı, dosya boyutu, paylaşılan çekirdek (`tests/test_modules.py`; sahiplik §2 tablosundan okunur) | saniyeler |
 | Birim | Servis ve domain, sahte port'larla | saniyeler |
-| Sözleşme | Bir modülün sözleşmesi, gerçek uygulamasına ve sahtesine karşı aynı test | saniyeler |
+| Sözleşme | **Sağlayıcı tarafı:** sözleşme, gerçek uygulamasına ve sahtesine karşı aynı testle doğrulanır. **Kullanıcı tarafı:** sözleşmeyi kullanan her modülün dayandığı davranış (hangi alanı okuduğu, hangi durumu beklediği) sözleşme testine yazılır ve sağlayıcının testleriyle birlikte koşar | saniyeler |
 | API | HTTP sözleşmesi: mutlu yol, yetkisiz, geçersiz girdi, **çapraz kiracı** | saniyeler |
 | DB | RLS, göç, gerçek Postgres (testcontainers) | dakika altı |
 | E2E | Uçtan uca, tarayıcı | **yalnızca TL isterse ya da çok büyük değişiklikte** |
 
 Sahteler port'u uygular; iç fonksiyonlar mock'lanmaz. Yeni modül sözleşmesi, sözleşme testiyle gelir.
+
+**Test kapsamı: değişen kısım test edilir** (§1 hedef 5). Testler modül başına düzenlenir (`tests/modules/<modül>/`,
+sözleşme testleri `tests/contracts/<modül>/`) ve ayrı ayrı çalıştırılabilir.
+
+| Değişen | Koşan testler |
+|---|---|
+| Modülün içi (sözleşme değişmeden) | o modülün testleri + o modülün sözleşme testleri + mimari testleri |
+| Sözleşmenin kendisi (B8) | yukarıdakiler + onu kullanan her modülün testleri |
+| `hisar_core`, göç altyapısı, bağlama | tam takım |
+
+CI her zaman tam takımı koşar; kural, geliştirirken ve değişikliği doğrularken neyin yeterli olduğunu tanımlar. Tam
+takım yeşilken bir modül değişikliği başka bir modülün testini kırıyorsa bu bir sınır hatasıdır ve kök nedeni sınırda
+aranır.
 
 ---
 
@@ -594,8 +626,8 @@ yeni kalıp §5'teki ihtiyaç noktasında; belge ve sözleşme güncel.
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
 zararlıysa idempotent (§5).
 
-**Modüller arası değişiklik:** sözleşme (`contract.py`) ve sözleşme testi; durum değişikliği olayla (B4); tüketici
-idempotent.
+**Modüller arası değişiklik:** sözleşme (`contract.py`) ve sözleşme testi (sağlayıcı ve kullanıcı tarafı, §9);
+sözleşme değişikliği geriye uyumlu (B8); durum değişikliği olayla (B4); tüketici idempotent.
 
 **Göç:** Alembic; geriye uyumlu; yeni tabloda RLS + FORCE + politika ve sahip modül; `docs/02` güncel; downgrade
 yazıldı ya da neden yazılamadığı not edildi.
@@ -696,6 +728,9 @@ yine kırılır.
 18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py` taban listesi) → H19'da yalnızca genel API /
     sözleşme.
 19. **`sandbox_service/egress.py`** (süreç kökünde giriş noktası, ağ döngüsü) → M1'de `apps/sandbox_egress/`.
+20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
+    modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
+    takım koşar.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

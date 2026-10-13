@@ -7,8 +7,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import make_engine, tenant_session
-
-from .conftest import TENANT_TABLES
+from tests.fixtures.db import TENANT_TABLES
 
 
 def _tenant_col(table: str) -> str:

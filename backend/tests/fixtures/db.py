@@ -1,4 +1,4 @@
-"""Test altyapısı: gerçek Postgres (pgvector), üretimle aynı init betikleri.
+"""Gerçek Postgres fikstürleri (pgvector), üretimle aynı init betikleri — kök conftest eklenti olarak yükler.
 
 SQLite veya canlı yerel DB kullanılmaz — RLS ve pgvector ancak gerçek Postgres'te
 doğrulanır, canlı DB'yi testler kirletmez.

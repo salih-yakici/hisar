@@ -6,7 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.api_tools import Operation, Request
-from hisar_core.limits import Limit
+from modules.platform.contract import TenantLimits  # noqa: F401 — port sözleşmesi platformun (HS)
 
 
 @dataclass(frozen=True)
@@ -37,5 +37,3 @@ class ApiCaller(Protocol):
     async def fetch(self, url: str, max_bytes: int) -> bytes: ...
 
 
-class TenantLimits(Protocol):
-    async def get(self, tenant_id: UUID, limit: Limit) -> int: ...

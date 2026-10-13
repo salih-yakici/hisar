@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class PgAuditLog:
-    """audit_log'a yalnızca ekler; hisar_app UPDATE/DELETE yetkisi zaten yok (docs/02)."""
+    """AuditLog'un Postgres uygulaması (`AuditLogFor`: oturum + kiracı). audit_log'a yalnızca ekler; hisar_app
+    UPDATE/DELETE yetkisi zaten yok (docs/02). `recent` portal'ın genel bakış ekranı içindir."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._tenant_id = session, tenant_id

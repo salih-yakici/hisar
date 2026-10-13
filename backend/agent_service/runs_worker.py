@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 from agent_service.adapters.arq_runs import RUN_FUNCTION, RUNS_QUEUE  # noqa: E402
 from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
-from agent_service.adapters.limits_db import DbTenantLimits  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import (  # noqa: E402
     build_file_store,
@@ -37,6 +36,8 @@ from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.jobs import Schedule  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging, request_id_var, tenant_id_var  # noqa: E402
+from modules.platform.adapters.pg_directory import PgTenantIds  # noqa: E402
+from modules.platform.adapters.pg_limits import PgTenantLimits  # noqa: E402
 
 settings = get_agent_settings()
 JOB_TIMEOUT_S = 1800
@@ -59,7 +60,8 @@ async def startup(ctx: dict) -> None:
     if getattr(state, "run_queue", None) is None:
         raise RuntimeError("runs-worker: AGENT_REDIS_URL ve RUNS_KEY_SECRET gerekli (ADR-048)")
     state.jobs_client = durable.make_client()          # webhook teslim işleri kayıtla aynı transaction'da (H17)
-    retention = HarnessRetention(state.sessions, DbTenantLimits(state.sessions, state.limit_defaults),
+    retention = HarnessRetention(state.sessions, PgTenantIds(state.sessions),
+                                 PgTenantLimits(state.sessions, state.limit_defaults),
                                  settings.assistant_run_retention_days)
     await durable.launch(RUNS_APP, state.engine, schedules=[Schedule("harness.retention", "*/5 * * * *",
                                                                      retention.run)])

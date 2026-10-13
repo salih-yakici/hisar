@@ -9,12 +9,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from modules.platform.adapters.pg_audit import PgAuditLog
 
 ARGS = {"projectKey": "SCRUM", "summary": "Gizli müşteri adı"}
 
 
 def _store(app_engine):
-    return DbPendingActions(async_sessionmaker(app_engine, expire_on_commit=False))
+    return DbPendingActions(async_sessionmaker(app_engine, expire_on_commit=False), PgAuditLog)
 
 
 async def _row(app_engine, tenant, action_id):

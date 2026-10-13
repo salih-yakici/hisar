@@ -22,7 +22,7 @@ async def main() -> None:
     configure_logging("ingest-worker")
     settings = get_ingest_settings()
     wired = wire(settings)
-    ingest.bind(wired.ingest)
+    ingest.bind(wired.ingest, wired.audit)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):

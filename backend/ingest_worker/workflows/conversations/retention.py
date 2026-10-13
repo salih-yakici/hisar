@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.limits import Limit
-from ingest_worker.ports import Limits, TenantDirectory
+from ingest_worker.ports import TenantDirectory, TenantLimits
 
 log = logging.getLogger("hisar.conversations")
 PENDING_ATTACHMENT_TTL = timedelta(hours=24)
@@ -59,7 +59,7 @@ class PgConversationRetentionScope:
 
 
 class ConversationRetention:
-    def __init__(self, directory: TenantDirectory, scope: PgConversationRetentionScope, limits: Limits) -> None:
+    def __init__(self, directory: TenantDirectory, scope: PgConversationRetentionScope, limits: TenantLimits) -> None:
         self._dir, self._scope, self._limits = directory, scope, limits
 
     async def run(self) -> int:

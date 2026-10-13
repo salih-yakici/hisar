@@ -25,6 +25,7 @@ from hisar_core.db import make_engine, tenant_session
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
+from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.s3_store import S3ObjectStore
 from portal_api.config import get_portal_settings
@@ -63,7 +64,7 @@ async def main() -> dict:
     client = durable.make_client()
     bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.documents_store_user,
                                settings.documents_store_secret, settings.objectstore_secure), settings.documents_bucket)
-    scope = PgTenantScope(sessions, load_defaults(settings.limits_file), client)
+    scope = PgTenantScope(sessions, load_defaults(settings.limits_file), client, audit=PgAuditLog)
     store = S3ObjectStore(bucket)
     tenant = await _active_tenant(sessions)
     actor = Principal(tenant, Actor.USER, "yuk-denemesi", Role.OWNER, ())

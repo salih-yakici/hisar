@@ -6,8 +6,9 @@ from fastapi import Request
 from api_bridge.config import get_bridge_settings
 from hisar_core.api_tools import bridge_token
 from hisar_core.errors import AppError
+from hisar_core.service_token import SERVICE_TOKEN_HEADER, require_service_token
 
-SERVICE_TOKEN_HEADER = "x-hisar-service-token"
+__all__ = ["SERVICE_TOKEN_HEADER", "check_connection_token", "require_service"]
 
 
 def check_connection_token(request: Request, tenant_id: UUID, connection_id: UUID) -> None:
@@ -18,9 +19,5 @@ def check_connection_token(request: Request, tenant_id: UUID, connection_id: UUI
         raise AppError("not_authenticated", 401, "Köprü belirteci geçersiz")
 
 
-async def require_service(request: Request) -> None:
-    """Yalnızca portal-api (spec indirme, bağlantıyı deneme)."""
-    secret = get_bridge_settings().api_bridge_secret
-    given = request.headers.get(SERVICE_TOKEN_HEADER, "")
-    if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
-        raise AppError("not_authenticated", 401, "Servis belirteci geçersiz")
+# Yalnızca portal-api (spec indirme, bağlantıyı deneme); servis belirteci köprünün ortak sırrı
+require_service = require_service_token(lambda: get_bridge_settings().api_bridge_secret)

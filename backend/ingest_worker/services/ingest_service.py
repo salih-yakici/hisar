@@ -23,10 +23,10 @@ from ingest_worker.domain.chunking import chunk, embedding_input
 from ingest_worker.ports import (
     ClaimedDocument,
     Embedder,
-    Limits,
     LoadGauge,
     ObjectStore,
     TenantJobScope,
+    TenantLimits,
 )
 
 log = logging.getLogger("hisar.ingest")
@@ -50,7 +50,7 @@ class Throttle:
 
 class IngestService:
     def __init__(self, scope: TenantJobScope, store: ObjectStore, embedder: Embedder, gauge: LoadGauge,
-                 limits: Limits, throttle: Throttle) -> None:
+                 limits: TenantLimits, throttle: Throttle) -> None:
         self._scope, self._store, self._embedder, self._gauge = scope, store, embedder, gauge
         self._limits, self._throttle = limits, throttle
 

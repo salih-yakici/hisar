@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import PendingAction
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from modules.platform.contract import AuditLogFor
 
 _INSERT = text("""
     INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, arguments,
@@ -29,15 +30,10 @@ _DECIDE = text("""
     UPDATE mcp_pending_actions SET status = :s, decided_at = now(), arguments = NULL
      WHERE tenant_id = :t AND id = :i
 """)
-_AUDIT = text("""
-    INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
-    VALUES (:t, 'user', :act, :r, CAST(:d AS jsonb))
-""")
-
 
 class DbPendingActions:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
+        self._sessions, self._audit = sessions, audit           # denetim kaydı platform sözleşmesiyle (HS)
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
                       arguments: dict, ttl_s: int, *, thread_id: str | None = None,
@@ -48,8 +44,8 @@ class DbPendingActions:
                 "t": tenant_id, "u": user, "a": assistant_slug, "c": connection_slug, "tool": tool,
                 "args": json.dumps(arguments, ensure_ascii=False), "exp": expires, "th": thread_id,
                 "call": tool_call_id})).scalar_one()
-            await s.execute(_AUDIT, {"t": tenant_id, "act": "mcp.action_proposed", "r": str(action_id),
-                                     "d": _detail(user, assistant_slug, connection_slug, tool)})
+            await self._audit(s, tenant_id).append("mcp.action_proposed", str(action_id),
+                                                   _detail(user, assistant_slug, connection_slug, tool), "user")
         return PendingAction(action_id, connection_slug, tool, arguments, expires, thread_id)
 
     async def find(self, tenant_id: UUID, thread_id: str, tool_call_id: str) -> PendingAction | None:
@@ -74,9 +70,9 @@ class DbPendingActions:
             if row.expires_at <= datetime.now(UTC):
                 raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
             await s.execute(_DECIDE, {"t": tenant_id, "i": action_id, "s": "approved" if approve else "rejected"})
-            await s.execute(_AUDIT, {"t": tenant_id, "r": str(action_id),
-                                     "act": "mcp.action_approved" if approve else "mcp.action_rejected",
-                                     "d": _detail(user, assistant_slug, row.connection_slug, row.tool)})
+            await self._audit(s, tenant_id).append("mcp.action_approved" if approve else "mcp.action_rejected",
+                                                   str(action_id),
+                                                   _detail(user, assistant_slug, row.connection_slug, row.tool), "user")
         return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
                              row.thread_id)
 
@@ -96,11 +92,10 @@ class DbPendingActions:
                 VALUES (:t, :u, :a, :c, :tool, NULL, 'approved', now(), now()) RETURNING id"""),
                 {"t": tenant_id, "u": approver[:200], "a": assistant_slug, "c": connection_slug,
                  "tool": tool[:120]})).one()
-            await s.execute(_AUDIT, {"t": tenant_id, "r": str(row.id), "act": "mcp.auto_write",
-                                     "d": _detail(approver, assistant_slug, connection_slug, tool)})
+            await self._audit(s, tenant_id).append("mcp.auto_write", str(row.id),
+                                                   _detail(approver, assistant_slug, connection_slug, tool), "user")
 
 
-def _detail(user: str, assistant: str, connection: str, tool: str) -> str:
+def _detail(user: str, assistant: str, connection: str, tool: str) -> dict:
     """İçeriksiz: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (ANAYASA §7.7)."""
-    return json.dumps({"by": user, "assistant": assistant, "connection": connection, "tool": tool[:120]},
-                      ensure_ascii=False)
+    return {"by": user, "assistant": assistant, "connection": connection, "tool": tool[:120]}

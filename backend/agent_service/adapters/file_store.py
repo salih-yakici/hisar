@@ -1,7 +1,6 @@
 """FileStore: nesne deposu (agent-files kullanıcısı) + generated_files tablosu (RLS, ANAYASA §7.1). Göç 0038."""
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import GeneratedFile
 from hisar_core.db import tenant_session
 from hisar_core.objectstore import S3Bucket
+from modules.platform.contract import AuditLogFor
 
 
 def attachment_prefix(tenant_id: UUID) -> str:
@@ -23,8 +23,8 @@ def workspace_key(tenant_id: UUID, workspace: UUID) -> str:
 
 
 class S3FileStore:
-    def __init__(self, bucket: S3Bucket, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._b, self._sessions = bucket, sessions
+    def __init__(self, bucket: S3Bucket, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
+        self._b, self._sessions, self._audit = bucket, sessions, audit   # denetim kaydı platform sözleşmesiyle
 
     async def aclose(self) -> None:
         await self._b.aclose()
@@ -46,11 +46,8 @@ class S3FileStore:
                 VALUES (:t, :id, :u, :a, :n, :sz, :ct, :k, :exp, :run)"""),
                 {"t": tenant_id, "id": file_id, "u": user, "a": assistant_slug, "n": name, "sz": len(data),
                  "ct": content_type, "k": key, "exp": datetime.now(UTC) + timedelta(days=ttl_days), "run": run_id})
-            await s.execute(text("""
-                INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
-                VALUES (:t, 'system', 'file.generated', :r, CAST(:d AS jsonb))"""),
-                {"t": tenant_id, "r": str(file_id),
-                 "d": json.dumps({"size": len(data), "assistant": assistant_slug, "by": user})})
+            await self._audit(s, tenant_id).append("file.generated", str(file_id),
+                                                   {"size": len(data), "assistant": assistant_slug, "by": user})
         return GeneratedFile(file_id, name, len(data), content_type)
 
     async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:

@@ -3,6 +3,7 @@ from sqlalchemy import text
 
 from agent_service.adapters.mcp_db import DbMcpDirectory
 from hisar_core.db import tenant_session
+from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.repositories.mcp import PgMcpRepository
 
 
@@ -12,7 +13,7 @@ async def test_queue_follows_status_and_agent_sees_only_approved(app_sessions, o
         repo = PgMcpRepository(s, acme)
         cid = await repo.create("crm", "CRM", None, "https://mcp.acme.example.com/", "kurum-ici", "hacme_crm",
                                 "srv-1", None)
-    directory = DbMcpDirectory(app_sessions)
+    directory = DbMcpDirectory(app_sessions, PgAuditLog)
     assert await directory.approved(acme, ("crm", "ik-sistemi")) == []                # hepsi bekliyor
 
     async with owner_engine.connect() as conn:                                         # kuyruk tetikleyiciyle dolar

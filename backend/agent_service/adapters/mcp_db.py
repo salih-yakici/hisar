@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agent_service.ports import CatalogTool, McpServer
 from hisar_core.db import tenant_session
 from hisar_core.tool_rules import Condition, ToolRule
+from modules.platform.contract import AuditLogFor
 
 _APPROVED = text("""
     SELECT slug, name, server_name, write_tools, context, catalog_slug FROM mcp_connections
@@ -35,13 +36,11 @@ _RULES = text("""
       FROM tool_rules r JOIN mcp_connections c ON c.tenant_id = r.tenant_id AND c.id = r.connection_id
      WHERE r.tenant_id = :t AND r.enabled AND c.slug = ANY(:slugs) ORDER BY r.position, r.updated_at
 """)
-_AUDIT = text("""INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
-                 VALUES (:t, 'system', 'tool_rule.applied', :r, CAST(:d AS jsonb))""")
 
 
 class DbMcpDirectory:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
+        self._sessions, self._audit = sessions, audit           # denetim kaydı platform sözleşmesiyle (HS)
 
     async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]:
         if not slugs:
@@ -81,5 +80,4 @@ class DbMcpDirectory:
 
     async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:
         async with tenant_session(self._sessions, tenant_id) as s:
-            await s.execute(_AUDIT, {"t": tenant_id, "r": str(rule_id),
-                                     "d": json.dumps({"tool": tool, "effect": effect})})
+            await self._audit(s, tenant_id).append("tool_rule.applied", str(rule_id), {"tool": tool, "effect": effect})

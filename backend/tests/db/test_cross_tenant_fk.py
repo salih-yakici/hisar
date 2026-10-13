@@ -6,8 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from hisar_core.db import make_engine
-
-from .conftest import _url
+from tests.fixtures.db import _url
 
 
 @pytest.fixture

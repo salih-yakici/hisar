@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.config import get_settings
 from hisar_core.limits import load_defaults
-from ingest_worker.adapters.pg_jobs import PgTenantDirectory, PgTenantJobScope
+from ingest_worker.adapters.pg_jobs import PgTenantJobScope
 from ingest_worker.domain.chunking import Chunk
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_directory import PgTenantIds
 from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)
@@ -17,11 +19,11 @@ VEC = [0.01] * 1024
 
 @pytest.fixture
 def jobs(app_engine):
-    return PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False))
+    return PgTenantJobScope(async_sessionmaker(app_engine, expire_on_commit=False), PgAuditLog)
 
 
 async def _doc(app_engine, tenant_id, groups=("ik",)):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
     async with scope(tenant_id) as uow:
         cid = await uow.collections.create(f"ingest-{uuid.uuid4().hex[:6]}", None, groups)
         did = uuid.uuid4()
@@ -55,7 +57,7 @@ async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, ten
         assert hit >= 1
 
     # yeni sürüm: eski parçalar yeni sürüm ready olana kadar kalır, sonra tek işlemde yer değiştirir
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
     async with scope(acme) as uow:
         await uow.documents.new_version(did, 1, "text/plain", f"k/{did}/v2", 11, "h2", None)
     async with jobs(acme) as j:
@@ -71,7 +73,7 @@ async def test_complete_after_delete_or_new_version_is_noop(jobs, app_engine, te
     _, did = await _doc(app_engine, acme)
     async with jobs(acme) as j:
         doc = await j.claim(did, 1)
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
     async with scope(acme) as uow:
         await uow.documents.delete(did)
     async with jobs(acme) as j:
@@ -101,9 +103,9 @@ async def test_tenant_ids_and_idempotency_purge(app_engine, owner_engine, tenant
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     async with tenant_session(async_sessionmaker(owner_engine), acme) as s:
         await s.execute(text("UPDATE tenants SET status = 'active' WHERE id = :t"), {"t": acme})
-    ids = set(await PgTenantDirectory(async_sessionmaker(app_engine)).tenant_ids())
+    ids = set(await PgTenantIds(async_sessionmaker(app_engine)).tenant_ids())
     assert acme in ids and globex not in ids
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog)
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         await s.execute(text("""INSERT INTO idempotency_keys (tenant_id, scope, key, request_hash, created_at)
                                 VALUES (:t, 'test', :k, 'h', now() - interval '2 days'),
