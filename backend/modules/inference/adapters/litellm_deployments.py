@@ -5,8 +5,8 @@ from collections.abc import Mapping
 
 from modules.inference.contract import ModelCatalog
 from modules.inference.domain.catalog import parse
+from modules.inference.domain.providers import PROVIDERS
 
-VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
 DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
 
 
@@ -17,16 +17,7 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
     prices = prices or {}
     out = []
     for m in cat.models.values():
-        if cat.backend == "ollama":
-            params = {"model": f"{'ollama_chat' if m.kind == 'chat' else 'ollama'}/{m.spec['ollama']}",
-                      "api_base": "os.environ/OLLAMA_BASE"}
-            if m.kind == "chat":
-                params["num_ctx"] = m.context
-            params["keep_alive"] = "30m"
-        else:
-            provider = "openai" if m.kind == "chat" else "hosted_vllm"
-            params = {"model": f"{provider}/{m.name}", "api_base": f"http://{VLLM_HOST}:{m.spec['port']}/v1",
-                      "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
+        params = PROVIDERS[cat.backend].litellm_params(m)
         if m.customer:          # liste fiyatı → LiteLLM harcaması, bütçeler ve analitik (ADR-030)
             price_in, price_out = prices.get(m.name, (m.price_in, m.price_out))
             params["input_cost_per_token"] = price_in / 1_000_000

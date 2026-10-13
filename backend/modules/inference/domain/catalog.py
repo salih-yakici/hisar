@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 
 from modules.inference.contract import (
-    BACKENDS,
     CURRENCIES,
     KINDS,
     REQUIRED_ROLES,
@@ -14,6 +13,7 @@ from modules.inference.contract import (
     ModelCatalog,
     ModelCatalogError,
 )
+from modules.inference.domain.providers import PROVIDERS, reject_external
 
 _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
 _KEY = re.compile(r"[a-z0-9][a-z0-9.\-]{0,47}")
@@ -23,8 +23,9 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
     prefix = str(raw.get("prefix", ""))
     if not _PREFIX.fullmatch(prefix):
         raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
-    if backend not in BACKENDS:
+    if backend not in PROVIDERS:
         raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
+    reject_external(raw)
     previous = raw.get("previous_prefixes") or []
     if not isinstance(previous, list) or any(not isinstance(p, str) or not _PREFIX.fullmatch(p) or p == prefix
                                              for p in previous):
@@ -88,11 +89,5 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
             raise ModelCatalogError(f"{role} rolü kurum anahtarıyla çağrılır; {model.key} customer = true olmalı")
         if model.kind != expected[role]:
             raise ModelCatalogError(f"{role} rolü {expected[role]} türünde model ister ({model.key}: {model.kind})")
-    if backend == "vllm":
-        ports = [m.spec.get("port") for m in models.values()]
-        if len(ports) != len(set(ports)) or not all(isinstance(p, int) for p in ports):
-            raise ModelCatalogError("vllm: her modelin ayrı bir port'u olmalı")
-        share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
-        if share > 0.92:
-            raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
+    PROVIDERS[backend].validate(models)
     return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))

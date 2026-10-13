@@ -149,3 +149,36 @@ def test_fallback_role_only_when_it_is_another_model():
     raw = deepcopy(RAW)
     raw["vllm"]["fallbacks"] = {"strong": "medium"}
     assert parse(raw, "vllm").fallback("strong") is None                     # tek GPU: aynı model
+
+
+# --- H18 adım 2: sağlayıcı kayıt defteri, dış (frontier) model reddi (ANAYASA §7.13) ---------------------------
+def test_registry_covers_exactly_the_local_backends():
+    from modules.inference.contract import BACKENDS
+    from modules.inference.domain.providers import PROVIDERS
+    assert set(PROVIDERS) == set(BACKENDS) == {"ollama", "vllm"}
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda r: r.update(openai={"models": {"gpt": {"kind": "chat"}}}),                 # dış sağlayıcı bölümü
+    lambda r: r.update(anthropic={}),
+    lambda r: r["vllm"]["models"]["bge-m3"].update(type="external"),
+    lambda r: r["vllm"]["models"]["bge-m3"].update(provider="openai"),
+    lambda r: r["ollama"]["models"][next(iter(r["ollama"]["models"]))].update(api_key="os.environ/X"),
+    lambda r: r["vllm"]["models"]["bge-m3"].update(api_base="https://api.example.com/v1"),
+])
+@pytest.mark.parametrize("backend", ["ollama", "vllm"])
+def test_external_provider_is_rejected(mutate, backend):
+    raw = deepcopy(RAW)
+    mutate(raw)
+    with pytest.raises(ModelCatalogError, match="frontier"):
+        parse(raw, backend)
+
+
+def test_unknown_backend_and_missing_ollama_name():
+    with pytest.raises(ModelCatalogError, match="bilinmeyen arka uç"):
+        parse(deepcopy(RAW), "openai")
+    raw = deepcopy(RAW)
+    first = next(iter(raw["ollama"]["models"]))
+    del raw["ollama"]["models"][first]["ollama"]
+    with pytest.raises(ModelCatalogError, match="ollama"):
+        parse(raw, "ollama")

@@ -41,7 +41,7 @@ reranker = "qwen3-reranker-0.6b"
 guard = "qwen3guard-8b"
 
 [vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
-judge = "judge"                 # bp-judge: değerlendirme harcaması analitikte ayrı görünür
+judge = "judge"                 # hisar-judge: değerlendirme harcaması analitikte ayrı görünür
 
 [vllm.models."qwen3.8-27b"]
 kind = "chat"
