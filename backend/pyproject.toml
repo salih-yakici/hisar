@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "sqlalchemy[asyncio]>=2.0",
     "psycopg[binary]>=3.3",            # PostgreSQL sürücüsü (async); DBOS da bunu ister (H17, ADR-056)
+    "dbos==3.2.0",                   # dayanıklı iş akışı ve kuyruk, Postgres üzerinde (H17, ADR-056)
     "alembic>=1.13",
     "pydantic-settings>=2.4",
     "fastapi>=0.115",

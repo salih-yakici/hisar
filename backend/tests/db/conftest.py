@@ -76,6 +76,9 @@ def migrated(pg):
     _alembic(pg, "upgrade", "head")
     _alembic(pg, "downgrade", "base")
     _alembic(pg, "upgrade", "head")
+    # DBOS tabloları kendi göç aracıyla (H17); şemayı init betiği açar (02-service-roles.sh)
+    subprocess.run(["uv", "run", "python", "-m", "scripts.dbos_migrate", _url(pg, "owner")],
+                   cwd=BACKEND, check=True, capture_output=True)
     return pg
 
 

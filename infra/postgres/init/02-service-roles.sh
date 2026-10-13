@@ -81,4 +81,9 @@ EOSQL
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'appdb') \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO hisar_owner, hisar_app, hisar_ro, hisar_ops', :'appdb') \gexec
 EOSQL
+
+# DBOS şeması (ANAYASA §2 altyapı tabloları): sahibi hisar_owner; tabloları `make migrate` DBOS'un göç aracıyla kurar
+"${PSQL[@]}" --dbname "$POSTGRES_DB" <<'EOSQL'
+CREATE SCHEMA IF NOT EXISTS dbos AUTHORIZATION hisar_owner;
+EOSQL
 echo "servis rolleri hazır: ${ROLE_OF[*]}"

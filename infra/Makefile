@@ -119,8 +119,8 @@ logs: ## Canlı log (make logs s=litellm)
 ps: ## Durum
 	$(COMPOSE) ps
 
-migrate: ## Alembic göçleri
-	cd ../backend && uv run alembic upgrade head
+migrate: ## Alembic göçleri + DBOS tabloları (DBOS'un kendi göç aracı, dbos şeması; H17)
+	cd ../backend && uv run alembic upgrade head && uv run python -m scripts.dbos_migrate
 
 db-service-roles: ## Altyapı servislerine süper kullanıcı olmayan DB rolleri (idempotent; var olan kurulum, Z5)
 	$(COMPOSE) exec -T postgres bash /docker-entrypoint-initdb.d/02-service-roles.sh

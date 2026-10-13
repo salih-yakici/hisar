@@ -26,6 +26,8 @@ class CoreSettings(BaseSettings):
     database_url: str | None = None
     # Göçler: hisar_owner (tablo sahibi, DDL)
     migration_database_url: str | None = None
+    # DBOS sistem tabloları için ayrı küçük havuz (hisar_core/jobs.py, H17); uygulama havuzunu tüketmez
+    dbos_sys_db_pool_size: int = 5
 
     # Gateway adresi. Anahtar alanı bilinçli olarak YOK: servisler müşterinin
     # anahtarını aşağıya geçirir (ADR-009).

@@ -125,6 +125,11 @@ def configure_logging(service: str) -> None:
     access.handlers[:] = []
     access.propagate = False
     access.disabled = True
+    # DBOS düz metin konsol handler'ını yalnızca `dbos` logger'ında handler yoksa ekler (propagate kapalı);
+    # JSON handler önceden bağlanır, DBOS'un logları da tek biçimde çıkar (H17)
+    dbos = logging.getLogger("dbos")
+    dbos.handlers[:] = [handler]
+    dbos.propagate = False
     # Bağımlılıkların ayrıntısı (httpx her isteği URL'siyle yazar: sorgu dizesinde sır olabilir)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
