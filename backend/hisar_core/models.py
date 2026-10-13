@@ -1,7 +1,7 @@
 """Model kataloğu (ADR-026, ANAYASA §7.5): `infra/models.toml` model adlarının tek kaynağı.
 
 Kod yalnızca ROL adını bilir (`strong`, `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna
-(MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı döner — önek + model anahtarı, ör. `bp-qwen3.8-27b`.
+(MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı döner — önek + model anahtarı, ör. `hisar-qwen3.8-27b`.
 GPU sunucusunun vLLM servisleri bu dosyadan üretilir (make models); LiteLLM model listesi LiteLLM veritabanına
 eşitlenir (deployments → ops-api açılışı / make models-sync; fiyat konsoldan değişir, ADR-030 eki):
 
@@ -39,7 +39,7 @@ class ModelCatalogError(ValueError):
 @dataclass(frozen=True)
 class Model:
     key: str                    # models.toml anahtarı, ör. "qwen3.8-27b"
-    name: str                   # dışarıya görünen ad, ör. "bp-qwen3.8-27b"
+    name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     kind: str
     customer: bool
     spec: dict = field(default_factory=dict, compare=False, hash=False)
@@ -54,11 +54,12 @@ class ModelCatalog:
     backend: str
     models: dict[str, Model]
     roles: dict[str, Model]
-    # Rolün kendi adı (ör. judge → "bp-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
+    # Rolün kendi adı (ör. judge → "hisar-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
     aliases: dict[str, str] = field(default_factory=dict)
     currency: str = "TRY"       # fiyat, bütçe ve harcama birimi (tek platform para birimi, ADR-030)
     # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
     fallbacks: dict[str, str] = field(default_factory=dict)
+    previous_prefixes: tuple[str, ...] = ()     # eski önekler (kullanım geçmişi birleştirmesi, H18: bp → hisar)
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
@@ -89,6 +90,12 @@ class ModelCatalog:
                 return self.roles[role].context
         return next((m.context for m in self.models.values() if m.name == name), None)
 
+    def legacy_names(self) -> dict[str, str]:
+        """Eski önekli ad → güncel ad (modeller ve takma adlar): kullanım geçmişi güncel ada birleşir."""
+        current = [m.name for m in self.models.values()] + list(self.aliases.values())
+        return {f"{old}-{name.removeprefix(self.prefix + '-')}": name
+                for old in self.previous_prefixes for name in current}
+
     def customer_names(self) -> list[str]:
         """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""
         names = {m.name for m in self.models.values() if m.customer}
@@ -102,6 +109,10 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
     if backend not in BACKENDS:
         raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
+    previous = raw.get("previous_prefixes") or []
+    if not isinstance(previous, list) or any(not isinstance(p, str) or not _PREFIX.fullmatch(p) or p == prefix
+                                             for p in previous):
+        raise ModelCatalogError("previous_prefixes: geçerli, güncelden farklı önekler listesi olmalı")
     currency = str((raw.get("pricing") or {}).get("currency", ""))
     if currency not in CURRENCIES:
         raise ModelCatalogError(f"[pricing].currency {CURRENCIES} olmalı: {currency!r}")
@@ -168,7 +179,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
         if share > 0.92:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > 0.92 (tek kart, ADR-026)")
-    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks)
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))
 
 
 def load(path: Path, backend: str) -> ModelCatalog:
@@ -192,7 +203,7 @@ DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: his
 def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | None = None) -> list[dict]:
     """LiteLLM model listesi (veritabanında tutulur, ADR-030 eki). `prices`: ad → (1M girdi, 1M çıktı) liste
     fiyatı — operatörün konsoldan verdiği güncel fiyat; olmayan model models.toml'daki başlangıç fiyatını kullanır.
-    Takma ad (ör. bp-judge) modelinin fiyatını taşır."""
+    Takma ad (ör. hisar-judge) modelinin fiyatını taşır."""
     prices = prices or {}
     out = []
     for m in cat.models.values():

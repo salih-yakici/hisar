@@ -16,15 +16,15 @@ def _change(model, price_in, reason="liste güncellemesi"):
 
 async def test_ops_appends_history_and_latest_wins(ops_engine):
     log = PgModelPriceLog(ops_engine)
-    await log.add(_change("bp-deneme", 40))
-    await log.add(_change("bp-deneme", 55.5))
-    await log.add(_change("bp-diger", 2))
+    await log.add(_change("hisar-deneme", 40))
+    await log.add(_change("hisar-deneme", 55.5))
+    await log.add(_change("hisar-diger", 2))
     latest = await log.latest()
-    assert latest["bp-deneme"].price_in == 55.5 and latest["bp-deneme"].price_out == 166.5
-    assert latest["bp-diger"].changed_by == "ops:test@hisar.test"
-    assert [c.price_in for c in await log.history("bp-deneme", 10)] == [55.5, 40]
+    assert latest["hisar-deneme"].price_in == 55.5 and latest["hisar-deneme"].price_out == 166.5
+    assert latest["hisar-diger"].changed_by == "ops:test@hisar.test"
+    assert [c.price_in for c in await log.history("hisar-deneme", 10)] == [55.5, 40]
     with pytest.raises(DBAPIError):                                                      # CHECK: negatif
-        await log.add(_change("bp-deneme", -1))
+        await log.add(_change("hisar-deneme", -1))
 
 
 @pytest.mark.parametrize("sql", ["UPDATE model_prices SET price_in = 0", "DELETE FROM model_prices"])
@@ -37,7 +37,7 @@ async def test_history_cannot_be_rewritten_by_ops(ops_engine, sql):
 async def test_app_role_has_no_access(app_engine):
     for sql in ("SELECT count(*) FROM model_prices",
                 "INSERT INTO model_prices (model, price_in, price_out, currency, changed_by, reason) "
-                "VALUES ('bp-x', 0, 0, 'TRY', 'saldiri', 'bedava')"):
+                "VALUES ('hisar-x', 0, 0, 'TRY', 'saldiri', 'bedava')"):
         with pytest.raises(DBAPIError, match="permission denied"):
             async with app_engine.begin() as conn:
                 await conn.execute(text(sql))

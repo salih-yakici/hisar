@@ -1385,7 +1385,7 @@ class OpsPriceChangeOut(BaseModel):
 class OpsModelPriceOut(BaseModel):
     model: str
     kind: str
-    aliases: list[str]                # aynı fiyatı taşıyan adlar (ör. bp-judge)
+    aliases: list[str]                # aynı fiyatı taşıyan adlar (ör. hisar-judge)
     price_in: float                   # LİSTE fiyatı, 1M girdi tokeni (kurum fiyatı = liste × çarpan)
     price_out: float                  # LİSTE fiyatı, 1M çıktı tokeni
     initial_in: float                 # models.toml başlangıç değeri

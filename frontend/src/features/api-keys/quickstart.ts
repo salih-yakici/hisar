@@ -10,7 +10,7 @@ export const ASSISTANT_USE = k("Doküman asistanı: dokümanlarında arar, kayna
 
 export const ASSISTANT_MODEL = "assistant:dokuman-asistani"
 
-/** `model`: güçlü modelin API adı (ör. bp-qwen3.8-27b); yüklenene kadar yer tutucu. */
+/** `model`: güçlü modelin API adı (ör. hisar-qwen3.8-27b); yüklenene kadar yer tutucu. */
 export function quickstartExamples(baseUrl: string, model: string) {
   const hello = JSON.stringify(t("Merhaba"))
   return {

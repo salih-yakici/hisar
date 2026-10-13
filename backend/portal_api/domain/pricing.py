@@ -1,8 +1,8 @@
 """Liste fiyatı yönetimi (ADR-030 eki): operatör konsolundan, geçmişli.
 
-Fiyat model başına (dışarıya görünen ad, ör. bp-qwen2.5-14b), 1M token, platform para biriminde. Güncel fiyat
+Fiyat model başına (dışarıya görünen ad, ör. hisar-qwen2.5-14b), 1M token, platform para biriminde. Güncel fiyat
 konsoldaki son kayıt; kayıt yoksa models.toml'daki başlangıç değeri. Yalnızca kurum modelleri (customer = true)
-fiyatlanır; takma ad (ör. bp-judge) modelinin fiyatını taşır. Değişiklik geçmiş harcamayı etkilemez: LiteLLM
+fiyatlanır; takma ad (ör. hisar-judge) modelinin fiyatını taşır. Değişiklik geçmiş harcamayı etkilemez: LiteLLM
 harcamayı çağrı anındaki fiyatla yazar.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ class PriceChange:
 class ModelPrice:
     model: str
     kind: str
-    aliases: tuple[str, ...]           # aynı fiyatı taşıyan diğer adlar (ör. bp-judge)
+    aliases: tuple[str, ...]           # aynı fiyatı taşıyan diğer adlar (ör. hisar-judge)
     price_in: float
     price_out: float
     initial_in: float                  # models.toml başlangıç değeri

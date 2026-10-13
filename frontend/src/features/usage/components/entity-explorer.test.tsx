@@ -21,8 +21,8 @@ const named = (name: string, requests: number, ref?: string): NamedUsage => ({
   ref,
 })
 const DAILY: UsageDay[] = [
-  { day: "2026-10-08", metrics: m(5), by_model: { "bp-a": 5 }, by_key: { crm: 2 } },
-  { day: "2026-10-09", metrics: m(3), by_model: { "bp-a": 3 }, by_key: { crm: 1 } },
+  { day: "2026-10-08", metrics: m(5), by_model: { "hisar-a": 5 }, by_key: { crm: 2 } },
+  { day: "2026-10-09", metrics: m(3), by_model: { "hisar-a": 3 }, by_key: { crm: 1 } },
 ]
 
 describe("Kırılım gezgini", () => {
@@ -33,7 +33,7 @@ describe("Kırılım gezgini", () => {
       <EntityExplorer
         assistants={assistants}
         keys={[named("crm", 3)]}
-        models={[named("bp-a", 8)]}
+        models={[named("hisar-a", 8)]}
         daily={DAILY}
         tab="asistanlar"
         onTab={() => {}}

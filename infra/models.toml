@@ -1,7 +1,7 @@
 # Model kataloğu — model adlarının TEK kaynağı (ADR-026, ANAYASA §7.5).
 #
 # Kod yalnızca ROL adını bilir (strong, medium, judge, embedding, reranker, guard). Rol → model eşlemesi ve
-# dışarıya görünen ad (önek + model anahtarı, ör. "bp-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
+# dışarıya görünen ad (önek + model anahtarı, ör. "hisar-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
 # GPU sunucusundaki vLLM aynı adı kullanır.
 #
 # Değişiklik akışı (ad, önek ya da model):
@@ -15,7 +15,10 @@
 # `customer = true` → kurum anahtarları çağırabilir ve portalda görünür. false → yalnızca platform (koruma,
 # yeniden sıralama) kullanır; kurum takımlarına izin verilmez.
 
-prefix = "bp"
+prefix = "hisar"
+# Önceki önekler: kullanım geçmişinde (LiteLLM harcama kayıtları) eski adlar güncel ada birleşir. Önek değişince eskisi
+# buraya eklenir (H18: bp → hisar).
+previous_prefixes = ["bp"]
 
 # Fiyat (tek platform para birimi). Model başına LİSTE fiyatı, 1M token: price_in (girdi), price_out (çıktı).
 # Kurumun ödediği = liste × kurum çarpanı (operatör konsolu, ADR-030). LiteLLM harcamayı bu fiyatla hesaplar;

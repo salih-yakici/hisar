@@ -44,7 +44,18 @@ def test_prefix_change_renames_every_layer():
     cat = parse(raw, "vllm")
     assert cat.name("strong") == "acme-qwen3.8-27b"
     assert "acme-qwen3.8-27b" in _entries(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
-    assert "bp-" not in str(_entries(raw, "vllm")) + render_gpu_compose(raw)
+    entries = _entries(raw, "vllm")
+    assert all(name.startswith("acme-") for name in entries)                   # LiteLLM model adları
+    assert all(e["model_info"]["id"] == f"hisar-{n}" for n, e in entries.items())   # dağıtım kimliği öneki ayrı
+    assert "hisar-qwen" not in render_gpu_compose(raw)
+
+
+def test_previous_prefix_maps_history_to_current_names():
+    cat = parse(deepcopy(RAW), "vllm")
+    legacy = cat.legacy_names()
+    assert legacy["bp-qwen3.8-27b"] == "hisar-qwen3.8-27b" and legacy["bp-judge"] == cat.name("judge")
+    with pytest.raises(ModelCatalogError, match="previous_prefixes"):
+        parse(deepcopy(RAW) | {"previous_prefixes": ["hisar"]}, "vllm")
 
 
 @pytest.mark.parametrize("mutate,message", [
@@ -80,13 +91,13 @@ def test_unknown_role_lookup_is_configuration_error():
 
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
 def test_judge_has_its_own_name_on_the_same_model(backend):
-    """Yargıç bp-judge adıyla çağrılır (kullanım/harcama ayrı satır), arka uç strong ile aynı model."""
+    """Yargıç hisar-judge adıyla çağrılır (kullanım/harcama ayrı satır), arka uç strong ile aynı model."""
     cat = parse(RAW, backend)
-    assert cat.name("judge") == "bp-judge" and cat.model("judge") is cat.model("strong")
-    assert "bp-judge" in cat.customer_names()                     # kurum anahtarı çağırabilsin (ADR-009)
+    assert cat.name("judge") == "hisar-judge" and cat.model("judge") is cat.model("strong")
+    assert "hisar-judge" in cat.customer_names()                     # kurum anahtarı çağırabilsin (ADR-009)
     entries = _entries(RAW, backend)
-    assert entries["bp-judge"]["litellm_params"] == entries[cat.model("judge").name]["litellm_params"]
-    assert "bp-judge" not in render_gpu_compose(RAW)                # GPU tarafında ayrı servis yok
+    assert entries["hisar-judge"]["litellm_params"] == entries[cat.model("judge").name]["litellm_params"]
+    assert "hisar-judge" not in render_gpu_compose(RAW)                # GPU tarafında ayrı servis yok
 
 
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
@@ -98,7 +109,7 @@ def test_list_price_reaches_litellm_for_customer_models_only(backend):
     strong = cat.model("strong")
     assert entries[strong.name]["input_cost_per_token"] == pytest.approx(strong.price_in / 1e6)
     assert entries[strong.name]["output_cost_per_token"] == pytest.approx(strong.price_out / 1e6)
-    assert entries["bp-judge"]["input_cost_per_token"] == entries[strong.name]["input_cost_per_token"]
+    assert entries["hisar-judge"]["input_cost_per_token"] == entries[strong.name]["input_cost_per_token"]
     for m in cat.models.values():
         assert ("input_cost_per_token" in entries[m.name]) is m.customer
 
@@ -110,7 +121,7 @@ def test_console_price_overrides_models_toml_and_alias_follows(backend):
     strong = cat.model("strong")
     entries = {n: e["litellm_params"] for n, e in _entries(RAW, backend, {strong.name: (100, 300)}).items()}
     assert entries[strong.name]["input_cost_per_token"] == pytest.approx(100 / 1e6)
-    assert entries["bp-judge"]["output_cost_per_token"] == pytest.approx(300 / 1e6)
+    assert entries["hisar-judge"]["output_cost_per_token"] == pytest.approx(300 / 1e6)
     emb = cat.model("embedding")
     assert entries[emb.name]["input_cost_per_token"] == pytest.approx(emb.price_in / 1e6)   # değişmeyen model
 
@@ -130,7 +141,7 @@ def test_context_is_single_source_for_vllm_and_ollama():
 
 def test_fallback_role_only_when_it_is_another_model():
     """ADR-050: yerelde güçlü rolün yedeği orta model; sunucuda ikisi aynı model → yedek yok."""
-    assert parse(RAW, "ollama").fallback("strong") == "bp-qwen2.5-7b"
+    assert parse(RAW, "ollama").fallback("strong") == "hisar-qwen2.5-7b"
     assert parse(RAW, "ollama").fallback("medium") is None
     raw = deepcopy(RAW)
     raw["vllm"]["fallbacks"] = {"strong": "medium"}

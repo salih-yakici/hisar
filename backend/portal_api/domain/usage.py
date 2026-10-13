@@ -38,7 +38,7 @@ class Metrics:
 class DayUsage:
     day: date
     metrics: Metrics
-    by_model: dict[str, Metrics] = field(default_factory=dict)     # LiteLLM model grubu (bp-…) — iç ad DEĞİL
+    by_model: dict[str, Metrics] = field(default_factory=dict)     # LiteLLM model grubu (hisar-…) — iç ad DEĞİL
     by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict)   # anahtar özeti → (takma ad, ölçü)
 
 
@@ -109,13 +109,17 @@ def total(days: list[DayUsage]) -> Metrics:
 OTHER_MODEL = ""     # model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve artık olmayan adlar
 
 
-def model_labeler(current: set[str], roles: dict[str, str]) -> Callable[[str], str]:
+def model_labeler(current: set[str], roles: dict[str, str],
+                  legacy: dict[str, str] | None = None) -> Callable[[str], str]:
     """LiteLLM geçmişindeki ad → bugün portalde gösterilen ad. ADR-026 öncesi kayıtlar rol adını taşır
-    (strong, judge…): rolün güncel adına (bp-…) birleşir. Tanınmayan ve boş adlar tek "diğer" satırında."""
+    (strong, judge…), önek değişikliğinden önceki kayıtlar eski öneki (bp-…): ikisi de güncel ada (hisar-…)
+    birleşir. Tanınmayan ve boş adlar tek "diğer" satırında."""
+    legacy = legacy or {}
+
     def label(name: str) -> str:
         if name in current:
             return name
-        return roles.get(name, OTHER_MODEL)
+        return roles.get(name) or legacy.get(name, OTHER_MODEL)
     return label
 
 

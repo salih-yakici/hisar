@@ -232,7 +232,7 @@ async def test_passthrough_rejects_mcp_tool_type():
 
     service = ChatService(Models(), Limits())
     with pytest.raises(AppError) as exc:
-        await service.run(API, {"model": "bp-qwen", "messages": [{"role": "user", "content": "x"}],
+        await service.run(API, {"model": "hisar-qwen", "messages": [{"role": "user", "content": "x"}],
                                 "tools": [{"type": "mcp", "server_url": "litellm_proxy", "require_approval": "never"}]})
     assert exc.value.code == "validation_error"
 

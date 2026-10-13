@@ -6,7 +6,7 @@ bağlanmaz — model değişimi bir yapılandırma satırı olmalı.
 ## Model adları: `infra/models.toml` (ADR-026)
 
 Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen ad önek + model anahtarıdır
-(`bp-qwen3.8-27b`); portal, müşteri API'si, LiteLLM ve GPU sunucusundaki vLLM aynı adı kullanır.
+(`hisar-qwen3.8-27b`); portal, müşteri API'si, LiteLLM ve GPU sunucusundaki vLLM aynı adı kullanır.
 
 | Katman | Nereden |
 |---|---|
@@ -21,9 +21,9 @@ Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-
 (Fiyatlar) değişir, yeniden başlatma gerekmez. Üretilen dosyaların güncelliğini
 `tests/core/test_models.py` denetler. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
 
-Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B/7B ve bge-m3 → `bp-qwen2.5-14b`, `bp-qwen2.5-7b`, `bp-bge-m3`.
-Sunucu (`vllm`): tek H200 — `bp-qwen3.8-27b` (strong, medium, judge), `bp-bge-m3`, `bp-qwen3-reranker-0.6b`,
-`bp-qwen3guard-8b`. LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
+Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B/7B ve bge-m3 → `hisar-qwen2.5-14b`, `hisar-qwen2.5-7b`, `hisar-bge-m3`.
+Sunucu (`vllm`): tek H200 — `hisar-qwen3.8-27b` (strong, medium, judge), `hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`,
+`hisar-qwen3guard-8b`. LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).

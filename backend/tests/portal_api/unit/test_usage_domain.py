@@ -33,15 +33,23 @@ def test_by_model_and_key_grouping():
 
 
 def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
-    """ADR-026 öncesi LiteLLM kayıtları rol adı taşır (strong, judge…); portal yalnızca güncel bp- adlarını gösterir."""
+    """ADR-026 öncesi LiteLLM kayıtları rol adı taşır (strong, judge…); portal yalnızca güncel hisar- adlarını gösterir."""
     from portal_api.domain.usage import OTHER_MODEL, model_labeler, relabel_models
 
-    label = model_labeler({"bp-qwen2.5-14b", "bp-qwen2.5-7b", "bp-judge", "bp-bge-m3"},
-                          {"strong": "bp-qwen2.5-14b", "medium": "bp-qwen2.5-7b", "judge": "bp-judge",
-                           "embedding": "bp-bge-m3"})
+    label = model_labeler({"hisar-qwen2.5-14b", "hisar-qwen2.5-7b", "hisar-judge", "hisar-bge-m3"},
+                          {"strong": "hisar-qwen2.5-14b", "medium": "hisar-qwen2.5-7b", "judge": "hisar-judge",
+                           "embedding": "hisar-bge-m3"})
     day = DayUsage(date(2026, 10, 5), Metrics(requests=9), {
-        "strong": Metrics(requests=2), "bp-qwen2.5-14b": Metrics(requests=3), "judge": Metrics(requests=1),
+        "strong": Metrics(requests=2), "hisar-qwen2.5-14b": Metrics(requests=3), "judge": Metrics(requests=1),
         "guard-4b": Metrics(requests=1), "": Metrics(requests=2, failed=2)})
     (out,) = relabel_models([day], label)
-    assert {n: m.requests for n, m in out.by_model.items()} == {"bp-qwen2.5-14b": 5, "bp-judge": 1, OTHER_MODEL: 3}
+    assert {n: m.requests for n, m in out.by_model.items()} == {"hisar-qwen2.5-14b": 5, "hisar-judge": 1, OTHER_MODEL: 3}
     assert out.metrics == day.metrics                                     # toplamlar değişmez
+
+
+def test_old_prefix_history_merges_into_current_name():
+    """H18: önek bp → hisar; LiteLLM geçmişindeki eski adlar güncel ada birleşir."""
+    from portal_api.domain.usage import model_labeler
+    label = model_labeler({"hisar-qwen", "hisar-judge"}, {"strong": "hisar-qwen"}, {"bp-qwen": "hisar-qwen"})
+    assert [label(n) for n in ("hisar-qwen", "bp-qwen", "strong", "bp-yok", "")] == [
+        "hisar-qwen", "hisar-qwen", "hisar-qwen", "", ""]

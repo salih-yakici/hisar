@@ -48,8 +48,8 @@ def _call(args):
 
 
 def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None):
-    model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="bp-x", tags_metadata=["t:x"])
-    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=CALLER, model_name="bp-yedek")
+    model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="hisar-x", tags_metadata=["t:x"])
+    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=CALLER, model_name="hisar-yedek")
                 if fallback_gateway is not None else None)
 
     async def run_tool(name, args, call_id=""):
@@ -71,7 +71,7 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     assert not _FRAMEWORK_TOOLS & {t["function"]["name"] for t in body["tools"]}
     assert body["tools"][0] == SCHEMA                                            # şema aynen
     assert body["messages"][0] == {"role": "system", "content": "SİSTEM"}       # çerçevenin talimatı eklenmez
-    assert body["model"] == "bp-x" and body["metadata"] == {"tags": ["t:x"]}
+    assert body["model"] == "hisar-x" and body["metadata"] == {"tags": ["t:x"]}
     assert ran == [("calculate", {"expression": "1+1"})]                         # yürütme Hisar'da
     assert [m["role"] for m in gw.bodies[1][1]["messages"]] == ["system", "user", "assistant", "tool"]
     assert out["messages"][-1].content == "2"
@@ -89,7 +89,7 @@ async def test_stream_assembles_text_tool_calls_and_usage():
     gw = Gateway({"role": "assistant", "content": "Merhaba dünya",
                   "tool_calls": [{"id": "c9", "type": "function",
                                   "function": {"name": "calculate", "arguments": '{"expression": "2"}'}}]})
-    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="bp-x")
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     merged = None
     async for chunk in model.astream([HumanMessage("x")]):
         merged = chunk if merged is None else merged + chunk
@@ -138,7 +138,7 @@ async def test_fallback_model_after_retries_and_on_gateway_error():
     gw, fb, events = Gateway(EMPTY, EMPTY), Gateway({"role": "assistant", "content": "Yedekten"}), []
     out = await _agent(gw, [], retries=1, fallback_gateway=fb, events=events).ainvoke(
         {"messages": [HumanMessage("x")]})
-    assert out["messages"][-1].content == "Yedekten" and fb.bodies[0][1]["model"] == "bp-yedek"
+    assert out["messages"][-1].content == "Yedekten" and fb.bodies[0][1]["model"] == "hisar-yedek"
     assert ("fallback", "empty") in events
 
     class Down(Gateway):

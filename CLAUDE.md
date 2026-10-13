@@ -46,7 +46,7 @@ yol haritası.
 
 ## Yerel geliştirme
 
-Ollama + Qwen 2.5 14B; `infra/models.toml` yerelde `strong` rolünü `bp-qwen2.5-14b`'ye bağlar. Sunucuya geçişte
+Ollama + Qwen 2.5 14B; `infra/models.toml` yerelde `strong` rolünü `hisar-qwen2.5-14b`'ye bağlar. Sunucuya geçişte
 yalnızca `.env` içindeki `MODEL_BACKEND` değişir. Kurulum: `docs/04-yerel-gelistirme.md`.
 
 ```bash

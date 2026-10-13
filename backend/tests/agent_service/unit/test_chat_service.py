@@ -117,11 +117,11 @@ async def test_cap_is_per_tenant(models):
 async def test_plain_model_over_context_is_rejected_not_truncated(models):
     """ADR-032: düz modelde istemcinin geçmişi sessizce kırpılmaz; sığmıyorsa modele gitmeden ret."""
     limits = FakeTenantLimits({CALLER.tenant_id: {Limit.REQUEST_OUTPUT_TOKENS: 1000}})
-    svc = ChatService(models, limits, context_of=lambda name: 4096 if name == "bp-kucuk" else None)
-    long = {"model": "bp-kucuk", "messages": [{"role": "user", "content": "x" * 9000}]}
+    svc = ChatService(models, limits, context_of=lambda name: 4096 if name == "hisar-kucuk" else None)
+    long = {"model": "hisar-kucuk", "messages": [{"role": "user", "content": "x" * 9000}]}
     with pytest.raises(AppError) as e:
         await svc.run(CALLER, long)
     assert e.value.code == "context_too_long" and models.calls == []
-    await svc.run(CALLER, {"model": "bp-kucuk", "messages": [{"role": "user", "content": "kısa"}]})
+    await svc.run(CALLER, {"model": "hisar-kucuk", "messages": [{"role": "user", "content": "kısa"}]})
     await svc.run(CALLER, {**long, "model": "bilinmeyen"})                # bağlamı bilinmiyor: geçit karar verir
     assert len(models.calls) == 2

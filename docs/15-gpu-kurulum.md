@@ -28,10 +28,10 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 
 | Sıra | Model (Hugging Face) | Disk | Ad (API) | Rol | Port | VRAM payı |
 |---|---|---|---|---|---|---|
-| 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `bp-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
-| 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `bp-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 (~6 GB) |
-| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `bp-qwen3guard-8b` | guard (koruma) | 8005 | 0,17 (~24 GB) |
-| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `bp-qwen3.8-27b` (+ `bp-judge`) | strong, medium, judge | 8001 | 0,66 (~93 GB) |
+| 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
+| 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 (~6 GB) |
+| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,17 (~24 GB) |
+| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` (+ `hisar-judge`) | strong, medium, judge | 8001 | 0,66 (~93 GB) |
 
 **Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~51 GB). **VRAM payı** = GPU belleğinden modele
 ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma önbelleği bu payın içindedir.
@@ -268,7 +268,7 @@ Her model için gerçek istek (LiteLLM'siz, doğrudan vLLM'e):
 
 | Model | Test | Ne demek |
 |---|---|---|
-| hepsi | ayakta, doğru adla | `/v1/models` doğru `bp-…` adını döndürüyor |
+| hepsi | ayakta, doğru adla | `/v1/models` doğru `hisar-…` adını döndürüyor |
 | ana model | sohbet (Türkçe) | "Türkiye'nin başkenti" → Ankara; süre ve token |
 | ana model | araç çağrısı | ajanların sistemlere bağlanabilmesi için şart (`izin_bakiyesi` çağrısı üretmeli) |
 | ana model | hız | tek istekte token/sn — **not al** |
@@ -324,7 +324,7 @@ make gpu-check                         # LiteLLM → tünel → vLLM, her modele
 | 1 | `make test` | birim + sözleşme testleri | arka uçtan bağımsız; yeşil olmalı |
 | 2 | `make test-live` | canlı akışlar: kayıt, onay, anahtar, harcama, asistan koşu özeti | birkaç dk |
 | 3 | `make eval-search` | gömme kalitesi (Recall@8, MRR) | Ollama'daki sonuçla karşılaştır |
-| 4 | `make eval-assistant t=ik-politika` | asistan cevap kalitesi, yargıç `bp-judge` | rapor `evals/reports/` |
+| 4 | `make eval-assistant t=ik-politika` | asistan cevap kalitesi, yargıç `hisar-judge` | rapor `evals/reports/` |
 | 5 | `make eval-guard c=kelime` | koruma kelime ölçümü | — |
 | 6 | `cd ../frontend && E2E_BASE_URL=http://portal.localhost:8088 npx playwright test` | portal uçtan uca | tarayıcı kurulu değilse atla |
 
@@ -332,10 +332,10 @@ make gpu-check                         # LiteLLM → tünel → vLLM, her modele
 - [ ] Giriş → Panel açılıyor
 - [ ] Koleksiyonda soru → kaynaklı cevap (gömme + ana model)
 - [ ] Asistan sohbeti (İK politika asistanı) → cevap ve "N adım attı" altında doküman araması
-- [ ] Playground → `bp-qwen3.8-27b` ile serbest sohbet; cevap altında süre ve token
+- [ ] Playground → `hisar-qwen3.8-27b` ile serbest sohbet; cevap altında süre ve token
 - [ ] Doküman yükle → "hazır" olana kadar işleniyor (gömme GPU'da)
 - [ ] Değerlendirme (bir asistanda kısa set) → yargıç puanları geliyor
-- [ ] Analitik → modeller `bp-qwen3.8-27b`, `bp-bge-m3`, `bp-judge`; Asistan sağlığı'nda süreler
+- [ ] Analitik → modeller `hisar-qwen3.8-27b`, `hisar-bge-m3`, `hisar-judge`; Asistan sağlığı'nda süreler
 - [ ] (MCP bağlantın varsa) asistan bağlı sistemi sorguluyor
 
 **Notlar**

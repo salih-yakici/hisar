@@ -52,10 +52,10 @@ elle, resmî depolardan indirilir.
 
 | Servis | Ağırlık (Hugging Face) | Ad (API, LiteLLM, vLLM) | Rol | Port | Pay |
 |---|---|---|---|---|---|
-| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `bp-qwen3.8-27b` | strong, medium, judge | 8001 | 0,66 |
-| vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `bp-bge-m3` | embedding | 8003 | 0,04 |
-| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `bp-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
-| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `bp-qwen3guard-8b` | guard | 8005 | 0,17 |
+| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | strong, medium, judge | 8001 | 0,66 |
+| vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `hisar-bge-m3` | embedding | 8003 | 0,04 |
+| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
+| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | guard | 8005 | 0,17 |
 
 Toplam pay 0,91 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
 

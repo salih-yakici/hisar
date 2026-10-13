@@ -21,7 +21,7 @@ from tests.agent_service.unit.test_agent_runner import (
 EMPTY = {"role": "assistant", "content": ""}
 
 
-def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "bp-yedek" if role == "strong" else None):
+def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "hisar-yedek" if role == "strong" else None):
     return AgentRunner(model, Limits(agent_empty_retries=retries, agent_fallback_enabled=fallback), Search(),
                        Library(), ConcurrencyGate(), Store(), run_log=log, model_fallback=fallback_name)
 
@@ -50,7 +50,7 @@ async def test_fallback_role_is_tried_once_then_empty_answer_error_is_recorded()
     model = ScriptedModel(EMPTY, EMPTY, EMPTY, answer("Yedekten [1]."))
     out = await runner(model, log, retries=2).handle(CALLER, body())
     assert out.body["choices"][0]["message"]["content"] == "Yedekten [1]."
-    assert model.calls[-1][1]["model"] == "bp-yedek" and log.records[-1][1].fallback_used
+    assert model.calls[-1][1]["model"] == "hisar-yedek" and log.records[-1][1].fallback_used
 
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(EMPTY, EMPTY, EMPTY, EMPTY), log, retries=2).handle(CALLER, body())

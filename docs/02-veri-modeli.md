@@ -470,7 +470,7 @@ CREATE TABLE tenant_billing (                   -- kurum fiyatı: liste × çarp
   updated_by text, updated_at timestamptz
 );  -- RLS + FORCE; hisar_app yalnızca okur, yazma set_tenant_billing() ile yalnızca hisar_ops (denetim kaydı aynı işlemde)
 CREATE TABLE model_prices (                     -- liste fiyatı geçmişi; kiracı verisi değil (tenant_id yok)
-  id bigserial PRIMARY KEY, model text NOT NULL,          -- dışarıya görünen ad, ör. bp-qwen2.5-14b
+  id bigserial PRIMARY KEY, model text NOT NULL,          -- dışarıya görünen ad, ör. hisar-qwen2.5-14b
   price_in, price_out numeric(14,4) NOT NULL CHECK (>= 0), -- 1M token
   currency text NOT NULL, changed_by text NOT NULL, reason text NOT NULL (3–300), created_at timestamptz
 );  -- yalnızca eklenir: hisar_ops SELECT + INSERT, UPDATE/DELETE kimsede yok; hisar_app erişemez.

@@ -16,10 +16,10 @@ def _entry(name, cost):
 async def test_sync_creates_updates_and_deletes_only_managed_db_models():
     calls = []
     existing = [
-        {"model_name": "bp-a", "model_info": {"id": "hisar-bp-a", "db_model": True}},
-        {"model_name": "bp-eski", "model_info": {"id": "hisar-bp-eski", "db_model": True}},
+        {"model_name": "hisar-a", "model_info": {"id": "hisar-hisar-a", "db_model": True}},
+        {"model_name": "hisar-eski", "model_info": {"id": "hisar-hisar-eski", "db_model": True}},
         {"model_name": "elle", "model_info": {"id": "baska-1", "db_model": True}},          # elle eklenmiş
-        {"model_name": "bp-b", "model_info": {"id": "hisar-bp-b", "db_model": False}},      # yapılandırmada
+        {"model_name": "hisar-b", "model_info": {"id": "hisar-hisar-b", "db_model": False}},      # yapılandırmada
     ]
 
     def handler(r):
@@ -30,15 +30,15 @@ async def test_sync_creates_updates_and_deletes_only_managed_db_models():
 
     gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="http://l",
                        master_key="mk")
-    assert await gw.sync([_entry("bp-a", 5e-5), _entry("bp-b", 1e-6)]) == (1, 1, 1)
+    assert await gw.sync([_entry("hisar-a", 5e-5), _entry("hisar-b", 1e-6)]) == (1, 1, 1)
     writes = [(m, p) for m, p, _ in calls if p != "/v2/model/info"]
-    assert writes == [("PATCH", "/model/hisar-bp-a/update"), ("POST", "/model/new"), ("POST", "/model/delete")]
+    assert writes == [("PATCH", "/model/hisar-hisar-a/update"), ("POST", "/model/new"), ("POST", "/model/delete")]
     assert calls[1][2]["litellm_params"]["input_cost_per_token"] == 5e-5
-    assert calls[3][2] == {"id": "hisar-bp-eski"}
+    assert calls[3][2] == {"id": "hisar-hisar-eski"}
 
 
 async def test_gateway_error_is_reported():
     gw = LiteLLMModels(httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
                        base_url="http://l", master_key="mk")
     with pytest.raises(AppError, match="gateway"):
-        await gw.sync([_entry("bp-a", 1.0)])
+        await gw.sync([_entry("hisar-a", 1.0)])

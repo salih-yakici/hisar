@@ -79,7 +79,7 @@ def test_parse_request_accepts_string_or_messages_and_checks_files():
     r = parse_request({"model": "assistant:jira@v2", "input": [{"role": "user", "content": "x"}], "stream": True,
                        "attachments": [{"name": "a.csv", "content_b64": base64.b64encode(b"a,b").decode()}]}, 2, 100)
     assert r.stream and r.files == {"a.csv": b"a,b"}
-    for bad in ({"model": "bp-x", "input": "x"}, {"model": "assistant:a", "input": []},
+    for bad in ({"model": "hisar-x", "input": "x"}, {"model": "assistant:a", "input": []},
                 {"model": "assistant:a", "input": [{"role": "assistant", "content": "x"}]},
                 {"model": "assistant:a", "input": "x", "attachments": [{"name": "a", "content_b64": "%%%"}]}):
         with pytest.raises(AppError):

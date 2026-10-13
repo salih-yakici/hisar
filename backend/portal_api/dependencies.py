@@ -549,10 +549,11 @@ def get_run_trace_service(scope: TenantScope = Depends(get_scope)) -> RunTraceSe
 
 
 def usage_model_label(catalog: ModelCatalog):
-    """Bugünkü adlar (modeller + takma adlar) aynen; eski rol adı → rolün güncel adı (ADR-026 öncesi kayıtlar)."""
+    """Bugünkü adlar (modeller + takma adlar) aynen; eski rol adı → rolün güncel adı (ADR-026 öncesi kayıtlar);
+    eski önekli ad → güncel ad (H18: bp → hisar)."""
     current = {m.name for m in catalog.models.values()} | set(catalog.aliases.values())
     roles = {role: catalog.name(role) for role in catalog.roles}
-    return model_labeler(current, roles)
+    return model_labeler(current, roles, catalog.legacy_names())
 
 
 def get_service_probe(request: Request) -> ServiceProbe:

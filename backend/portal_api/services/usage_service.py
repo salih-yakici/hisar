@@ -32,8 +32,8 @@ class UsageService:
 
     def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway,
                  model_label: Callable[[str], str] = str) -> None:
-        """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları güncel bp- adına).
-        Harcama kurum fiyatıyla döner (liste × çarpan, ADR-030)."""
+        """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları ve eski önekli adlar
+        güncel ada). Harcama kurum fiyatıyla döner (liste × çarpan, ADR-030)."""
         self._scope, self._usage, self._keys = scope, usage, keys
         self._label = model_label
 

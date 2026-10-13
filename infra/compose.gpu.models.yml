@@ -21,7 +21,7 @@ services:
     - --model
     - /models/Qwen3.8-27B-FP8
     - --served-model-name
-    - bp-qwen3.8-27b
+    - hisar-qwen3.8-27b
     - --max-model-len
     - '65536'
     - --language-model-only
@@ -71,7 +71,7 @@ services:
     - --model
     - /models/bge-m3
     - --served-model-name
-    - bp-bge-m3
+    - hisar-bge-m3
     - --max-model-len
     - '8192'
     - --runner
@@ -114,7 +114,7 @@ services:
     - --model
     - /models/Qwen3-Reranker-0.6B
     - --served-model-name
-    - bp-qwen3-reranker-0.6b
+    - hisar-qwen3-reranker-0.6b
     - --max-model-len
     - '8192'
     - --runner
@@ -159,7 +159,7 @@ services:
     - --model
     - /models/Qwen3Guard-Gen-8B
     - --served-model-name
-    - bp-qwen3guard-8b
+    - hisar-qwen3guard-8b
     - --max-model-len
     - '8192'
     - --gpu-memory-utilization

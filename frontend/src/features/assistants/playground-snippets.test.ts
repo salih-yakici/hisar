@@ -17,13 +17,13 @@ describe("playgroundSnippets", () => {
   it("model: sistem iletisi ve sıcaklık örneğe girer", () => {
     const s = playgroundSnippets(BASE, {
       kind: "model",
-      model: "bp-qwen2.5-7b",
+      model: "hisar-qwen2.5-7b",
       temperature: 0.7,
       systemPrompt: " Kısa yaz. ",
     })
     const body = JSON.parse(s.curl.slice(s.curl.indexOf("-d '") + 4, -1))
     expect(body).toEqual({
-      model: "bp-qwen2.5-7b",
+      model: "hisar-qwen2.5-7b",
       messages: [
         { role: "system", content: "Kısa yaz." },
         { role: "user", content: "Merhaba" },
@@ -37,7 +37,7 @@ describe("playgroundSnippets", () => {
   it("boş talimat sistem iletisi üretmez", () => {
     const s = playgroundSnippets(BASE, {
       kind: "model",
-      model: "bp-qwen2.5-14b",
+      model: "hisar-qwen2.5-14b",
       temperature: 0.2,
       systemPrompt: "   ",
     })
@@ -46,7 +46,7 @@ describe("playgroundSnippets", () => {
 
   it("tırnak ve satır sonu kaçışlı: kabuk tek tırnağı kırılmaz, Python/TS dizgesi geçerli", () => {
     const prompt = `Müşteri'ye "nazik" ol\nve kısa yaz`
-    const s = playgroundSnippets(BASE, { kind: "model", model: "bp-qwen2.5-14b", temperature: 0, systemPrompt: prompt })
+    const s = playgroundSnippets(BASE, { kind: "model", model: "hisar-qwen2.5-14b", temperature: 0, systemPrompt: prompt })
     expect(s.curl).toContain(`Müşteri'\\''ye`)
     expect(s.curl.match(/^ {2}-d '/m)).not.toBeNull()
     expect(s.python).toContain(JSON.stringify(prompt))

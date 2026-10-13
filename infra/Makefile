@@ -79,7 +79,7 @@ eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → 
 eval-harness: ## Harness güvenilirliği (ADR-050): boş cevap, geçersiz argüman, yedek model; make eval-harness [r=3] [n=40]
 	cd ../backend && uv run python ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),)
 
-eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:bp-qwen2.5-14b [n=20] → evals/reports/
+eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 
 traefik-config: ## Üretim: .env'den traefik/traefik.prod.yml (TLS + Let's Encrypt + öndeki cihaza güven; ADR-035)

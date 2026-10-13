@@ -147,5 +147,8 @@
   "Dosya izin verilen boyutu aşıyor. Daha küçük bir dosyayla tekrar dene.": "The file exceeds the allowed size. Try again with a smaller file.",
   "Kod çalıştırma oturumunun süresi doldu. Soruyu yeniden sor.": "The code execution session expired. Ask the question again.",
   "Kod çalıştırma ortamına şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "The code execution environment is unreachable right now. Try again in a few minutes.",
-  "Dosya yazılamadı; çalışma alanı dolu olabilir. Daha küçük bir dosyayla tekrar dene.": "The file could not be written; the workspace may be full. Try again with a smaller file."
+  "Dosya yazılamadı; çalışma alanı dolu olabilir. Daha küçük bir dosyayla tekrar dene.": "The file could not be written; the workspace may be full. Try again with a smaller file.",
+  "Bu kimlikle bir thread zaten var. Yeni bir kimlik kullan ya da mevcut thread'i aç.": "A thread with this ID already exists. Use a new ID or open the existing thread.",
+  "Anahtar başına thread sınırına ulaşıldı. Eski thread'leri sil ya da yöneticinden sınırı artırmasını iste.": "The per-key thread limit has been reached. Delete old threads or ask your administrator to raise the limit.",
+  "Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet.": "Some agent settings are invalid. Fix the highlighted fields and save again."
 }

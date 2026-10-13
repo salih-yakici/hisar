@@ -775,10 +775,10 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 - **Fiyat (ADR-030):** `spend` alanları **kurum fiyatıyla** (liste × kurum çarpanı), para birimi `/auth/me`
   `currency`. `monthly_budget` (null = sınırsız) ve `month_spend` (bu takvim ayı) aynı birimde. Anahtar
   `max_budget` ve `spend` de kurum fiyatıyla girilir ve görünür; LiteLLM'e çarpana bölünerek yazılır.
-- **Model adları:** yalnızca güncel adlar (`bp-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
+- **Model adları:** yalnızca güncel adlar (`hisar-…`, ADR-026). ADR-026 öncesi kayıtlardaki rol adları
   (`strong`, `judge`…) rolün bugünkü adına birleşir; model grubu olmayan çağrılar (MCP aracı, başarısız istek) ve
   artık olmayan adlar boş adlı tek satırdır (portalde "Diğer").
-- **Ham yanıt aktarılmaz:** model kırılımı yalnızca API adlarıyla (`model_groups`: `bp-…`, models.toml) — iç model
+- **Ham yanıt aktarılmaz:** model kırılımı yalnızca API adlarıyla (`model_groups`: `hisar-…`, models.toml) — iç model
   adı (`models` kırılımı) okunmaz (ANAYASA §7.5). Anahtar kırılımı yalnızca kurumun takımının anahtarları; portal
   sohbet anahtarları "Portal sohbeti" tek satırında. Asistan kırılımı agent-service'in her model çağrısına
   koyduğu kiracıya özgü etiketten: `t:<tenant_id>:assistant:<slug>` — portal yalnızca kendi etiketlerini sorgular.
@@ -1039,7 +1039,7 @@ Uygulama kuralları:
 - `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
   bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
-- Düz model adı (`bp-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
+- Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
   takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `dokuman-asistani` (kodda), sonra

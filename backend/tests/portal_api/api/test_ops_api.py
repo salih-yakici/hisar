@@ -274,7 +274,7 @@ async def test_tools_come_from_config_and_only_http(client, parts, monkeypatch):
 
 async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway(client, parts):
     """ADR-030 eki: konsoldan yeni liste fiyatı → geçmişe operatörle kaydedilir, LiteLLM'e hemen yazılır;
-    takma ad (bp-judge) modelinin fiyatını izler; iç modeller fiyatlanmaz."""
+    takma ad (hisar-judge) modelinin fiyatını izler; iç modeller fiyatlanmaz."""
     _, _, idp, _ = parts
     assert (await client.get("/ops/prices")).status_code == 401
     await _login(client, idp, _operator())
@@ -287,7 +287,7 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
     rows = {m["model"]: m for m in body["models"]}
     assert set(rows) == {m.name for m in cat.models.values() if m.customer}
     assert rows[strong.name]["price_in"] == strong.price_in and rows[strong.name]["last_change"] is None
-    assert "bp-judge" in rows[strong.name]["aliases"]
+    assert "hisar-judge" in rows[strong.name]["aliases"]
 
     change = {"price_in": 55, "price_out": 160, "reason": "2027 fiyat listesi"}
     assert (await client.put(f"/ops/prices/{strong.name}", json=change)).status_code == 403          # CSRF
@@ -296,15 +296,15 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
     assert r.json()["price_in"] == 55 and r.json()["last_change"]["changed_by"] == "ops:nobetci@hisar.test"
     pushed = {d["model_name"]: d["litellm_params"] for d in pricing._gateway.desired}
     assert pushed[strong.name]["input_cost_per_token"] == pytest.approx(55 / 1e6)
-    assert pushed["bp-judge"]["output_cost_per_token"] == pytest.approx(160 / 1e6)
+    assert pushed["hisar-judge"]["output_cost_per_token"] == pytest.approx(160 / 1e6)
 
     await client.put(f"/ops/prices/{strong.name}", json={**change, "price_in": 60}, headers=CSRF)
     history = (await client.get(f"/ops/prices/{strong.name}/history")).json()
     assert [h["price_in"] for h in history] == [60, 55] and history[0]["reason"] == "2027 fiyat listesi"
 
     for model, payload, code in [
-        ("bp-judge", change, 404),                                   # takma ad ayrı fiyatlanmaz
-        ("bp-yok", change, 404),
+        ("hisar-judge", change, 404),                                   # takma ad ayrı fiyatlanmaz
+        ("hisar-yok", change, 404),
         (strong.name, {**change, "price_in": -1}, 422),
         (strong.name, {**change, "reason": "x"}, 422),
     ]:

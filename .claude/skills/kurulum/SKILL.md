@@ -85,7 +85,7 @@ hazırlanır, `make gpu-up`. Adım adım: `docs/08-dagitim.md` › GPU sunucusu 
 vLLM payı TOPLAM bellekten alır, kalandan değil. Bu en sık yapılan hata:
 ikinci örneğe 0,90 verip birincinin belleğini ezmek.
 
-Model adları her katmanda `bp-` önekli (`bp-qwen3.8-27b`); tek kaynak `infra/models.toml` (önek, rol → model,
+Model adları her katmanda `hisar-` önekli (`hisar-qwen3.8-27b`); tek kaynak `infra/models.toml` (önek, rol → model,
 port, pay). `make models` LiteLLM model listesini ve `compose.gpu.models.yml`'i üretir; `make models-sync` kurum
 takımlarının model iznini günceller. Üretilen dosyalar elle düzenlenmez (test denetler).
 
