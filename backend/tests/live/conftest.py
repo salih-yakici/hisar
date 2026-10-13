@@ -20,7 +20,7 @@ def pytest_collection_modifyitems(config, items):
 
     s = get_ops_settings()
     urls = [s.keycloak_public_url, s.litellm_base_url, s.database_url or "", s.migration_database_url or ""]
-    hosts = {urlparse(u.replace("+asyncpg", "")).hostname for u in urls if u}
+    hosts = {urlparse(u.replace("+psycopg", "")).hostname for u in urls if u}
     if not hosts <= {"localhost", "127.0.0.1"}:
         pytest.exit(f"Canlı testler yalnızca yerel yığına karşı koşar; bulunan: {sorted(hosts)}", returncode=2)
 

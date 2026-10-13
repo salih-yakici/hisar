@@ -94,7 +94,7 @@ def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
 
     for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "x")
-    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+asyncpg://x:y@localhost:1/x")
+    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+psycopg://x:y@localhost:1/x")
     monkeypatch.setenv("OPS_REDIS_URL", "redis://x@localhost:1/0")
     get_ops_settings.cache_clear()
     try:

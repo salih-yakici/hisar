@@ -1,5 +1,5 @@
 """ADR-016: izleme rolü istatistik okur, kiracı verisine erişemez (hisar DB'ye CONNECT yok)."""
-import asyncpg
+import psycopg
 import pytest
 
 from .conftest import PASSWORDS
@@ -11,14 +11,11 @@ def _dsn(pg, db: str) -> str:
 
 
 async def test_monitor_reads_statistics_on_postgres_db(migrated):
-    conn = await asyncpg.connect(_dsn(migrated, "postgres"))
-    try:
-        assert await conn.fetchval("SELECT count(*) FROM pg_stat_activity") >= 1
-        assert await conn.fetchval("SELECT pg_has_role('hisar_monitor', 'pg_monitor', 'member')")
-    finally:
-        await conn.close()
+    async with await psycopg.AsyncConnection.connect(_dsn(migrated, "postgres")) as conn:
+        assert (await (await conn.execute("SELECT count(*) FROM pg_stat_activity")).fetchone())[0] >= 1
+        assert (await (await conn.execute("SELECT pg_has_role('hisar_monitor', 'pg_monitor', 'member')")).fetchone())[0]
 
 
 async def test_monitor_cannot_connect_to_tenant_database(migrated):
-    with pytest.raises(asyncpg.exceptions.InsufficientPrivilegeError):
-        await asyncpg.connect(_dsn(migrated, "hisar"))
+    with pytest.raises(psycopg.OperationalError, match="CONNECT privilege"):
+        await psycopg.AsyncConnection.connect(_dsn(migrated, "hisar"))

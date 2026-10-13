@@ -49,7 +49,7 @@ _RESERVED = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"messa
 # Mesajı veri taşıyabilen istisnalar (3. tur Z2): SQL parametreleri ve DETAIL satırları (e-posta,
 # doküman metni), pydantic input_value, çözülemeyen bayt dizisi, sözlükte aranan değer.
 # Modül adına göre tanınır: hisar_core bu kütüphaneleri import etmek zorunda kalmasın.
-_DATA_BEARING_MODULES = ("sqlalchemy", "asyncpg", "pydantic", "pydantic_core")
+_DATA_BEARING_MODULES = ("sqlalchemy", "psycopg", "pydantic", "pydantic_core")
 _DATA_BEARING_TYPES = (UnicodeError, KeyError)
 HIDDEN = "[mesaj gizlendi: veri içerebilir]"
 

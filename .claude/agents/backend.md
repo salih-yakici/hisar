@@ -20,7 +20,7 @@ Harness ve connections `ai-engineer`'ın, knowledge `rag-engineer`'ın. Onların
 `contract`'ını çağırırsın; tablosuna yazmazsın (B1).
 
 ## Yığın
-Python 3.12, FastAPI, SQLAlchemy 2 (async) + asyncpg, Pydantic v2, Alembic, Arq, pytest + pytest-asyncio, httpx.
+Python 3.12, FastAPI, SQLAlchemy 2 (async) + psycopg 3, Pydantic v2, Alembic, Arq, pytest + pytest-asyncio, httpx.
 
 ## Role özgü kurallar
 1. Kiracı bağlamı işlem başında `set_config('app.tenant_id', :t, true)` (`hisar_core.db.tenant_session`); işlem

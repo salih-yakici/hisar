@@ -450,7 +450,7 @@ services:
     build: {context: ../backend}
     image: hisar-backend:local
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://portal:${REDIS_PORTAL_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
@@ -524,8 +524,8 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "portal_api.ops_main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      OPS_DATABASE_URL: postgresql+asyncpg://hisar_ops:${HISAR_OPS_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      OPS_DATABASE_URL: postgresql+psycopg://hisar_ops:${HISAR_OPS_PASSWORD}@postgres:5432/${POSTGRES_DB}
       OPS_REDIS_URL: redis://ops:${REDIS_OPS_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
@@ -581,7 +581,7 @@ services:
     command: ["uvicorn", "agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_URL: http://rag-service:8200           # ajan araçları (1.5)
@@ -625,7 +625,7 @@ services:
     command: ["arq", "agent_service.runs_worker.WorkerSettings"]
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200
@@ -662,7 +662,7 @@ services:
     image: hisar-backend:local
     command: ["arq", "agent_service.runs_worker.WebhookWorkerSettings"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
@@ -695,7 +695,7 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "api_bridge.main:app", "--host", "0.0.0.0", "--port", "8500"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
       API_SECRETS_KEY: ${API_SECRETS_KEY}
       EGRESS_PROXY: http://mcp-egress:3128
@@ -738,7 +738,7 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "rag_service.main:app", "--host", "0.0.0.0", "--port", "8200"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # sorgu gömmesi: yalnızca embedding modeli
@@ -850,7 +850,7 @@ services:
     image: hisar-backend:local
     command: ["arq", "ingest_worker.main.WorkerSettings"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://ingest:${REDIS_INGEST_PASSWORD}@redis:6379/0
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)

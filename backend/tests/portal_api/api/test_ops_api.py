@@ -114,7 +114,7 @@ async def client(parts, monkeypatch):
 
     for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "test")
-    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+asyncpg://x:y@localhost:1/x")
+    monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+psycopg://x:y@localhost:1/x")
     monkeypatch.setenv("OPS_REDIS_URL", "redis://ops:x@localhost:1/0")
     monkeypatch.setenv("OPS_URL", "http://ops.test")
     get_ops_settings.cache_clear()

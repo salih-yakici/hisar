@@ -112,7 +112,7 @@ def test_ordinary_error_keeps_message_and_frames():
 def test_engine_hides_sql_parameters():
     from hisar_core.db import make_engine
 
-    engine = make_engine("postgresql+asyncpg://u:p@localhost:1/db")
+    engine = make_engine("postgresql+psycopg://u:p@localhost:1/db")
     assert engine.sync_engine.hide_parameters is True
 
 
@@ -128,7 +128,7 @@ def test_engine_hides_sql_parameters():
         ("x-api-key: xk-888-gizli", "xk-888-gizli"),
         ("code_verifier=pkce-verifier-999", "pkce-verifier-999"),
         ("pwd=kisa-parola", "kisa-parola"),
-        ("postgresql+asyncpg://hisar_app:Dsn-Parola-1@postgres:5432/hisar", "Dsn-Parola-1"),
+        ("postgresql+psycopg://hisar_app:Dsn-Parola-1@postgres:5432/hisar", "Dsn-Parola-1"),
         ("redis://portal:Redis-Parola-2@redis:6379/0", "Redis-Parola-2"),
         ('password="iki kelimeli parola"', "kelimeli parola"),
         ('{\\"client_secret\\":\\"kacisli-sir\\"}', "kacisli-sir"),

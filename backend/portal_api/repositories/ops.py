@@ -14,6 +14,8 @@ from portal_api.domain.tenant import TenantStatus
 
 # Tüm onaylar için tek kilit (ADR-014 madde 7); sabit, rastgele seçilmiş anahtar
 _PROVISIONING_LOCK = 7_212_100_001
+# psycopg float'ı double precision gönderir; fonksiyon numeric bekler
+_SET_BILLING = text("SELECT set_tenant_billing(:t, CAST(:f AS numeric), CAST(:b AS numeric), :a)")
 
 
 class PgOpsDirectory:
@@ -43,7 +45,7 @@ class PgOpsDirectory:
 
     async def set_billing(self, tenant_id, billing: Billing, actor: str) -> None:
         async with self._engine.begin() as conn:
-            await conn.execute(text("SELECT set_tenant_billing(:t, :f, :b, :a)"),
+            await conn.execute(_SET_BILLING,
                                {"t": tenant_id, "f": billing.price_factor, "b": billing.monthly_budget, "a": actor})
 
 

@@ -39,7 +39,7 @@ CORPUS = EVALS / "search" / "corpus"
 
 def container(passwords: dict[str, str]) -> PostgresContainer:
     c = PostgresContainer("pgvector/pgvector:pg16", username="hisar", password=passwords["hisar"], dbname="hisar",
-                          driver="asyncpg")
+                          driver="psycopg")
     env = {"HISAR_OWNER_PASSWORD": "owner", "HISAR_APP_PASSWORD": "app", "HISAR_RO_PASSWORD": "ro",
            "HISAR_OPS_PASSWORD": "ops", "MONITOR_DB_PASSWORD": "monitor"}
     for name, role in env.items():
@@ -55,7 +55,7 @@ def new_passwords() -> dict[str, str]:
 
 def url(pg: PostgresContainer, role: str, passwords: dict[str, str]) -> str:
     host, port = pg.get_container_host_ip(), pg.get_exposed_port(5432)
-    return f"postgresql+asyncpg://hisar_{role}:{passwords[role]}@{host}:{port}/hisar"
+    return f"postgresql+psycopg://hisar_{role}:{passwords[role]}@{host}:{port}/hisar"
 
 
 def migrate(pg: PostgresContainer, passwords: dict[str, str]) -> None:

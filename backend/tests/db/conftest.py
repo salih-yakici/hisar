@@ -38,7 +38,7 @@ def pg():
             username="hisar",
             password=PASSWORDS["hisar"],
             dbname="hisar",
-            driver="asyncpg",
+            driver="psycopg",
         )
         .with_env("HISAR_OWNER_PASSWORD", PASSWORDS["owner"])
         .with_env("HISAR_APP_PASSWORD", PASSWORDS["app"])
@@ -58,7 +58,7 @@ def pg():
 def _url(pg: PostgresContainer, role: str) -> str:
     user = "hisar" if role == "hisar" else f"hisar_{role}"
     host, port = pg.get_container_host_ip(), pg.get_exposed_port(5432)
-    return f"postgresql+asyncpg://{user}:{PASSWORDS[role]}@{host}:{port}/hisar"
+    return f"postgresql+psycopg://{user}:{PASSWORDS[role]}@{host}:{port}/hisar"
 
 
 def _alembic(pg: PostgresContainer, *args: str) -> None:
