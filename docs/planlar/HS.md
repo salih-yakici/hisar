@@ -105,26 +105,44 @@ Her adım ayrı commit; her adımda tam takım yeşil.
     bağ sayısı (beklenen 0), sahip modüllerin sözleşmeleriyle sayılır; alarm `DanglingReferences` (> 0, 30 dk).
     Kendiliğinden silmez (süpürücüyle kapatmak yama olur); görünür kılar, kök neden aranır.
 
-### Adım 4 — Okuma sözleşmeleri ve harness sözleşmesi
-- **Okuma sözleşmeleri:** harness'in 8 adaptörü sözleşme üzerinden okur.
+### Adım 4 — Okuma sözleşmeleri, harness sözleşmesi, pazaryeri genişleme noktaları (güncellendi, TL 2026-10-13)
 
-  | Modül | Sözleşme |
-  |---|---|
-  | studio | `AssistantCatalog`: yayımlı / taslak tanım, koleksiyonlar, skill anlık görüntüsü, ajan ayarları, genel asistan |
-  | knowledge | `Library`: koleksiyon ve doküman bilgisi, parça okuma |
-  | connections | `ToolCatalog`: bağlantılar, araçlar, kurum kuralları |
-  | sandbox | `SandboxPolicy`: izinli alan adları |
+Üç alt adım, üç commit.
 
-  Uygulamalar ilk aşamada bugünkü SQL'i taşır (K1). §15.1 taban satırları uygulama dosyasına taşınır; tablo erişimi
-  sahip modülün kodu olduğu için kalkar.
-- **harness sözleşmesi** (Agent Protocol biçimi):
-  - `Assistants.get`;
-  - `Runs.create` / `wait` / `stream` / `get` / `cancel`;
-  - `Threads.get`;
-  - `RunContext`: kanal, sahte araç ortamı, değerlendirme kipi.
+**4a — Okuma sözleşmeleri.** Harness'in bugünkü portları zaten Protocol. Uygulamaları harness'in içinde duruyor ve başka
+modüllerin tablolarını okuyor (§15.1). Port tanımları sahip modülün sözleşmesine, Postgres uygulamaları sahip modülün
+`modules/<m>/adapters/` dizinine taşınır. Harness yalnızca sözleşmeyi bilir; uygulama bağlamada enjekte edilir.
 
-  Bugünkü koşu yolunu sarar; davranış değişmez. **HTTP taşıması (B3):** portal'ın `AgentServiceClient`'ı bu
-  sözleşmenin HTTP uygulaması olur; H19'daki eval-worker aynı istemciyi kullanır. Kapsam: **K4**.
+| Bugünkü port (harness) | Sözleşme | Uygulama |
+|---|---|---|
+| `AssistantStore` (`assistant_store_db.py`: asistan, sürüm, bağlı koleksiyon, skill, ajan ayarları, genel asistan) | `studio.AssistantCatalog` | `modules/studio/adapters/` |
+| `DocumentLibrary` (`library_db.py`: koleksiyon, doküman, parça) | `knowledge.Library` | `modules/knowledge/adapters/` |
+| `McpDirectory` (`mcp_db.py`: bağlantı, araç, kurum kuralı) | `connections.ToolCatalog` | `modules/connections/adapters/` |
+| `SandboxDomains` (`sandbox_domains_db.py`) | `sandbox.SandboxPolicy` | `modules/sandbox/adapters/` |
+
+- Sonuç: `agent_service`'in §15.1 taban satırlarının hepsi silinir. Harness'te başka modülün tablosu kalmaz.
+- Her sözleşmenin testi `tests/contracts/<m>/` altında, sağlayıcı ve kullanıcı tarafı (harness'in dayandığı
+  davranış). Mevcut DB testleri oraya taşınır.
+
+**4b — Pazaryeri genişleme noktaları** (`docs/planlar/MP.md` §6):
+- **`harness.contract.AgentSource`** ve kaynak kayıt defteri. Harness ajanı "kaynak + kimlik" ile çözer
+  (`assistant:<slug>` → studio kaynağı). İlk ve tek uygulama studio'nun `AssistantCatalog`'u. Pazaryeri ikinci kaynak
+  olarak eklenecek; harness değişmeyecek.
+- **Çözülmüş ajan tipi** (`ResolvedAgent`): tanım, koleksiyonlar, skill anlık görüntüsü, yapılandırma değerleri ve
+  `sealed` işareti. Mühürlüyse harness içeriği loglamaz, izlere ve değerlendirme ayrıntısına vermez. Bugün hiçbir
+  kaynak mühürlü değil; yol ve testi var.
+- **Yapılandırma şeması tipleri** (`ConfigSchema`, `ConfigField`, alan türü kayıt defteri: `text`, `number`,
+  `boolean`, `select`; `collection` ve `connection` türleri kiracının kayıtlarıyla doğrulanır). Değerleri doğrulayan
+  tek fonksiyon ve testi.
+- **Mimari test:** müşteriye dönen API şemaları (`*/api/schemas.py`) mühürlü tanım tipini ya da içerik alanlarını
+  taşıyamaz.
+
+**4c — Harness sözleşmesi (koşu) ve HTTP taşıması:**
+- `harness.contract.Runs`: `create` (bekle / akış), `get`, `cancel`; `RunContext` (kanal, değerlendirme kipi, sahte
+  araç ortamı). Agent Protocol biçimi (asistan / thread / koşu), K4: yalnızca bugün kullanılan uçlar.
+- **HTTP taşıması (B3):** portal'ın `AgentServiceClient`'ı bu sözleşmenin HTTP uygulaması olur. H19'daki eval-worker
+  aynı istemciyi kullanır.
+- Sözleşme testi: sahte uygulama + HTTP uygulaması (sahte agent-service'e karşı) aynı testle.
 
 ## 3. Hazır çözüm notu
 - Olay taşıması: DBOS (H17), kendi outbox tablomuz yok.
