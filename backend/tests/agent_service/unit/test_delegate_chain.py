@@ -40,6 +40,7 @@ async def _propose(store, pending, saver, client):
 async def test_delegate_write_proposal_becomes_parent_card_and_approval_resumes_chain():
     store, pending, saver, client = chain_store(), Pending(), InMemorySaver(), Client()
     meta = await _propose(store, pending, saver, client)
+    assert len(saver.storage) == 1                       # tek thread (kökün); alt asistanın durumu onun ad alanında
     assert client.calls == []                                             # onaysız yazılmadı
     card = meta["pending_action"]
     assert card["tool"] == "createJiraIssue" and card["via"] == ["jira-yazici"] and card["arguments"] == ARGS
@@ -58,6 +59,8 @@ async def test_delegate_write_proposal_becomes_parent_card_and_approval_resumes_
     assert done.body["choices"][0]["message"]["content"] == "Alt asistan kaydı açtı: SCRUM-12."
     sub_turn = model.calls[0][1]["messages"]
     assert sub_turn[-1]["role"] == "tool" and "SCRUM-12 oluşturuldu" in sub_turn[-1]["content"]
+    # H20 adım 5: alt asistan kökün thread'inde iç içe (LangGraph ad alanı); bitince hepsi silinir, ayrı thread yok
+    assert not saver.storage and not saver.writes
 
 
 async def test_delegate_write_rejected_never_runs():

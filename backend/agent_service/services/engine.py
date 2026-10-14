@@ -89,15 +89,17 @@ class AgentEngine:
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: tuple[uuid.UUID, bool] | None = None, depth: int = 0, chain: tuple[str, ...] = (),
                   deadline: float | None = None, scope: ApprovalScope | None = None,
-                  own_thread: str | None = None, resume_with: str | None = None) -> AgentResult:
-        """Alt asistan çalıştırması (ADR-047, ADR-054): `depth` zincirdeki yeri, `chain` üstteki asistanlar (döngü),
-        `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı, `own_thread` alt çalıştırmanın
-        durdurulabilir thread'i, `resume_with` kökte verilen kararla devam (approve | reject). `sink`: akış olayları
-        (metin parçası, araç adımı)."""
+                  result: AgentResult | None = None, resuming: bool = False) -> AgentResult:
+        """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
+        asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı (bekleyen işlem
+        kaydının anahtarı), `result` biriken sonuç (alt asistan durursa üstü onu okur), `resuming` kök kararla
+        sürüyor. Alt asistan üstün aracının içinde iç içe grafik olarak koşar: checkpoint'i ve interrupt'ı kökün
+        thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları."""
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
-        result = AgentResult(answer="")
+        result = result if result is not None else AgentResult(answer="")
+        nested = depth > 0
 
         # Bağlam bütçesi (ADR-032): sistem + araç şemaları sabit; kalan bütçeye geçmiş (pencere) ve araç çıktıları
         output_cap = max_tokens or await self._limits.get(tenant, Limit.REQUEST_OUTPUT_TOKENS)
@@ -184,19 +186,20 @@ class AgentEngine:
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
         pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
             bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed"))
-        saver = await self._checkpoints(tenant) if pausable and self._checkpoints is not None else None
-        thread: str | None = (own_thread or str(uuid.uuid4())) if saver is not None else None
+        # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
+        saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
+            else None
+        thread: str | None = scope.thread if nested and scope is not None else (
+            str(uuid.uuid4()) if saver is not None else None)
         # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
         approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])
 
         resume: Command | None = None
-        if resume_with is not None:                    # alt asistan: karar kökte verildi (ADR-054)
-            resume = Command(resume=resume_with)
-        elif action is not None:
+        if action is not None:
             thread = await self._resume_thread(ctx, assistant, action, saver)
             resume = Command(resume="approve" if action[1] else "reject")
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
-        elif assistant.prefetch_search and "search_documents" in assistant.tools:
+        elif assistant.prefetch_search and "search_documents" in assistant.tools and not resuming:
             messages = await self._setup.prefetch(toolbox, result, messages, timeout_s)
             if sink is not None:
                 last = result.steps[-1]
@@ -234,8 +237,9 @@ class AgentEngine:
                  for x in tool_schemas + hidden}
         if delegates:
             tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], DelegateTool(
-                ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run, saver, depth, chain,
-                deadline, self._release))
+                ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run,
+                saver is not None or (nested and thread is not None), depth, chain, deadline, self._release,
+                resuming or action is not None))
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
@@ -244,7 +248,7 @@ class AgentEngine:
                             [middleware, context_budget(room, measured), *layers], checkpointer=saver,
                             context_schema=RunContext)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
-        if thread is not None:
+        if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
         graph_input: Any = resume if resume is not None else {"messages": history}
         try:

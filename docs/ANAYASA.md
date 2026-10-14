@@ -723,7 +723,9 @@ yine kırılır.
     npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
 13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq yalnızca `/v1/runs`
     kuyruğunda (H20; H17 K1). (MinIO istemcisi, `mc` ve `minio-eski` H15'te; `deepagents` H20 adım 1'de kalktı.)
-14. **Elle iç içe onay** (`ApprovalScope`, ADR-047 / ADR-054; §14) → LangGraph alt çizge ad alanları (H20).
+14. **Kapandı (H20 adım 5):** iç içe onay LangGraph'ın iç içe grafik mekanizmasıyla — alt asistan üstün aracında
+    koşar, interrupt'ı kökün thread'inde ad alanıyla durur, tek `Command(resume)` zinciri sürer. Elle alt thread,
+    "durdu mu" yoklaması ve ara interrupt kalktı; `ApprovalScope` yalnızca bekleyen işlem kaydının anahtarı.
 15. **Kapandı (H17):** DBOS'ta yalnızca kimlik — `tests/test_dbos_ids_only.py` (iş akışı / adım imzaları),
     `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
 16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.

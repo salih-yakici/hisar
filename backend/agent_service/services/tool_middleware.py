@@ -49,9 +49,9 @@ Handler = Callable[[ToolCallRequest], Awaitable[Any]]
 
 @dataclass
 class ApprovalScope:
-    """İç içe onay (ADR-054): alt asistanların önerileri kök çalıştırmanın thread'ine ve asistanına bağlanır (karar
-    kökte verilir); çağrı kimliği zincirle önekli; öneri hakkı zincir boyunca tek. H20 adım 5'te LangGraph ad
-    alanlarına geçer (§15.14)."""
+    """Bekleyen işlem kaydının anahtarı (ADR-054): alt asistanların önerileri kökün thread'ine ve asistanına bağlanır
+    (karar kökte verilir); çağrı kimliği zincirle önekli (`d1/w1`); öneri hakkı zincir boyunca tek. Durma ve devam
+    LangGraph'ındır (alt asistan iç içe grafik, H20 adım 5); bu yalnızca ürünün kayıt kuralı."""
     thread: str
     prefix: str
     slug: str

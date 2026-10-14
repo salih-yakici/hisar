@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from langgraph.types import interrupt
+from langgraph.errors import GraphInterrupt
 
 from agent_service.domain import tool_result
 from agent_service.domain.agent import AgentResult, Step
@@ -61,9 +61,9 @@ SubRun = Callable[..., Awaitable[AgentResult]]
 
 @dataclass
 class DelegateTool:
-    """Alt asistan: aynı anahtar, aynı kanal; cevabı araç sonucu olarak döner. Yazma önerisi üst çalıştırmanın onay
-    kartı olur: alt çalıştırma kendi thread'inde durur, bu çalıştırma da durur; karar gelince önce alt (kararla),
-    sonra bu sürer."""
+    """Alt asistan: aynı anahtar, aynı kanal; cevabı araç sonucu olarak döner. Yazma önerisi kökün onay kartı olur:
+    alt asistanın interrupt'ı LangGraph'ın iç içe grafik mekanizmasıyla kökü durdurur; karar gelince tek
+    `Command(resume)` iki seviyeyi de sürer (§15.14)."""
     ctx: RunContext
     run: ToolRun
     delegates: dict[str, str]
@@ -71,11 +71,12 @@ class DelegateTool:
     limits: TenantLimits
     gate: Gate
     sub_run: SubRun                             # motorun `run`'ı (alt asistan aynı motorla)
-    saver: Any                                  # checkpointer ya da None
+    pausable: bool                              # kök durdurulabilir (checkpointer var): alt asistan onay isteyebilir
     depth: int
     chain: tuple[str, ...]
     deadline: float | None
     release: Callable[[uuid.UUID], Any]         # kiracı kapısından çıkış (GateLease)
+    resuming: bool = False                      # kök kullanıcının kararıyla sürüyor
 
     def __post_init__(self) -> None:
         self._serial = asyncio.Lock()            # kiracı kapısı doluysa alt asistanlar sırayla (üstün yerinde)
@@ -95,13 +96,10 @@ class DelegateTool:
             output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(self.delegates)}; soru boş olamaz",
                                  False, "failed")
         else:
-            # Alt çalıştırmanın thread'i çağrıdan türetilir: devamda aynı thread bulunur
-            child = str(uuid.uuid5(uuid.NAMESPACE_URL, f"hisar:{approvals.thread}:{call_id}")) \
-                if self.saver is not None and call_id else None
-            paused = child is not None and await self.saver.aget_tuple({"configurable": {"thread_id": child}}) \
-                is not None
-            # Devamda (kökte karar verildi) ilk interrupt kararı döndürür; ilk geçişte alt durduysa sonda durulur
-            decision = interrupt({"delegate": slug}) if paused else None
+            # Alt asistan bu aracın içinde iç içe grafik olarak koşar (H20 adım 5): durursa interrupt kökün thread'ine
+            # LangGraph ad alanıyla yazılır ve buradan yukarı taşınır; kökün kararıyla (Command(resume)) kaldığı yerden
+            # sürer. Kayıt anahtarı: kökün thread'i + çağrı yolu öneki + kökün asistanı.
+            child = AgentResult(answer="")
             try:
                 sub_assistant, sub_caller, sub_collections = await self.resolver.resolve(
                     caller, slug, {"metadata": {}}, ctx.channel, delegate=True, environment=ctx.environment)
@@ -109,7 +107,7 @@ class DelegateTool:
                 if self.deadline is not None:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))
                 sub_scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
-                                          approvals.claimed) if self.saver is not None else None
+                                          approvals.claimed) if self.pausable else None
                 async with self._slots:
                     entered = await self.gate.try_enter(tenant, await self.limits.get(tenant,
                                                                                         Limit.AGENT_CONCURRENCY))
@@ -120,8 +118,8 @@ class DelegateTool:
                                 [{"role": "user", "content": question}], sub_collections, None,
                                 write=self.resolver.sub_write(ctx, sub_assistant, sub_scope is not None),
                                 depth=self.depth + 1, chain=(*self.chain, assistant.slug),
-                                deadline=time.monotonic() + limit, scope=sub_scope, own_thread=child,
-                                resume_with=decision), timeout=limit)
+                                deadline=time.monotonic() + limit, scope=sub_scope, result=child,
+                                resuming=self.resuming), timeout=limit)
                     finally:
                         if entered:
                             self.release(tenant)
@@ -131,18 +129,26 @@ class DelegateTool:
                 result.recorded.extend(sub.recorded)
                 if sub.decision is not None:
                     result.decision = sub.decision
+            except GraphInterrupt:
+                # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
+                for key in result.usage:
+                    result.usage[key] += child.usage.get(key, 0)
+                proposed = child.pending_action
+                result.steps.append(Step(step_name, shown, True, None, pending=proposed is not None,
+                                         children=tuple(child.steps)))
+                await run.emit({"type": "step", "tool": step_name, "ok": True, "arguments": shown,
+                                **({"pending": True} if proposed else {})})
+                log.info("agent.tool", extra={"tool": "delegate", "ok": True, "pending": proposed is not None})
+                if proposed is not None:
+                    result.pending_action = replace(proposed, via=(slug, *proposed.via))
+                raise
             except TimeoutError:
                 output, ok, error = "Araç başarısız: alt asistan zamanında cevap vermedi", False, "timeout"
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
         children = tuple(sub.steps) if sub is not None else ()
-        proposed = sub.pending_action if sub is not None else None
-        result.steps.append(Step(step_name, shown, ok, error, pending=proposed is not None, children=children))
+        result.steps.append(Step(step_name, shown, ok, error, children=children))
         await run.emit({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
-                        **({"error": error} if error else {}), **({"pending": True} if proposed else {})})
-        log.info("agent.tool", extra={"tool": "delegate", "ok": ok, **({"pending": True} if proposed else {})})
-        if proposed is not None:
-            # Alt asistan onay bekliyor: kart bu çalıştırmanın; zincir karta yazılır, burada durulur
-            result.pending_action = replace(proposed, via=(slug, *proposed.via))
-            interrupt({"action_id": str(proposed.id), "delegate": slug})
+                        **({"error": error} if error else {})})
+        log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
