@@ -12,6 +12,7 @@ from ingest_worker.domain.chunking import Chunk
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)
@@ -24,7 +25,7 @@ def jobs(app_engine):
 
 
 async def _doc(app_engine, tenant_id, groups=("ik",)):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
     async with scope(tenant_id) as uow:
         cid = await uow.collections.create(f"ingest-{uuid.uuid4().hex[:6]}", None, groups)
         did = uuid.uuid4()
@@ -58,7 +59,7 @@ async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, ten
         assert hit >= 1
 
     # yeni sürüm: eski parçalar yeni sürüm ready olana kadar kalır, sonra tek işlemde yer değiştirir
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
     async with scope(acme) as uow:
         await uow.documents.new_version(did, 1, "text/plain", f"k/{did}/v2", 11, "h2", None)
     async with jobs(acme) as j:
@@ -74,7 +75,7 @@ async def test_complete_after_delete_or_new_version_is_noop(jobs, app_engine, te
     _, did = await _doc(app_engine, acme)
     async with jobs(acme) as j:
         doc = await j.claim(did, 1)
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
     async with scope(acme) as uow:
         await uow.documents.delete(did)
     async with jobs(acme) as j:
@@ -106,7 +107,7 @@ async def test_tenant_ids_and_idempotency_purge(app_engine, owner_engine, tenant
         await s.execute(text("UPDATE tenants SET status = 'active' WHERE id = :t"), {"t": acme})
     ids = set(await PgTenantIds(async_sessionmaker(app_engine)).tenant_ids())
     assert acme in ids and globex not in ids
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         await s.execute(text("""INSERT INTO idempotency_keys (tenant_id, scope, key, request_hash, created_at)
                                 VALUES (:t, 'test', :k, 'h', now() - interval '2 days'),

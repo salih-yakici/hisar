@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 
 from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import S3FileStore
+from agent_service.adapters.idempotency_db import DbRunIdempotency
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.pending_actions_db import DbPendingActions
@@ -41,6 +42,7 @@ from modules.conversations.contract import Threads
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
@@ -113,7 +115,7 @@ def build_run_service(state, handle) -> RunService:
     callers = CallerService(LiteLLMKeyVerifier(state.http), PgTenantGuard(state.sessions))
     return RunService(DbRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
-                      callers.authenticate)
+                      callers.authenticate, DbRunIdempotency(state.sessions, PgIdempotency))
 
 
 def get_agent_runner(

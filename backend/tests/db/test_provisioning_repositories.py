@@ -12,6 +12,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import load_defaults
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from portal_api.domain.tenant import TenantStatus
 from portal_api.repositories.ops import PgOpsDirectory, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
@@ -21,7 +22,7 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 @pytest.fixture
 def scope(app_engine):
-    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals)
+    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
 
 
 async def _apply(scope, slug):

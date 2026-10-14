@@ -1,3 +1,4 @@
+"""Idempotency'nin Postgres uygulaması (`IdempotencyFor`: oturum + kiracı; ANAYASA §2 `idempotency_keys`, §5)."""
 import json
 from uuid import UUID
 
@@ -10,7 +11,7 @@ from hisar_core.errors import AppError
 _TTL = "24 hours"
 
 
-class PgIdempotencyStore:
+class PgIdempotency:
     """Önce ayır → dış çağrı → yanıt (docs/02 › Idempotency). Gizli değer saklanmaz."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:

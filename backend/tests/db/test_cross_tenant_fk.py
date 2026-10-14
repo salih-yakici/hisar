@@ -67,12 +67,13 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
     from hisar_core.limits import load_defaults
     from modules.platform.adapters.pg_approvals import PgApprovals
     from modules.platform.adapters.pg_audit import PgAuditLog
+    from modules.platform.adapters.pg_idempotency import PgIdempotency
     from portal_api.repositories.uow import PgTenantScope
     from portal_api.services.assistants_service import _require_collections
 
     acme, globex = tenants["acme"], tenants["globex"]
     scope = PgTenantScope(app_sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog,
-                          approvals=PgApprovals)
+                          approvals=PgApprovals, idempotency=PgIdempotency)
     with pytest.raises(AppError) as e:
         async with scope(acme["tenant"]) as uow:
             await _require_collections(uow, (globex["collection"],))

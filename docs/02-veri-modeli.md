@@ -500,7 +500,7 @@ Yalnızca varsayılandan farklı olan kiracı değerleri tutulur; satır yoksa
 CREATE TABLE idempotency_keys (
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   key           text NOT NULL,
-  scope         text NOT NULL,            -- 'api_keys.create'
+  scope         text NOT NULL,            -- 'api_keys.create', 'runs.create:<anahtar izi>' (H20 adım 7c)
   request_hash  text NOT NULL,            -- gövdenin sha256'sı
   response      jsonb,                    -- GİZLİ DEĞER İÇERMEZ (docs/03); NULL = sürüyor
   created_at    timestamptz NOT NULL DEFAULT now(),

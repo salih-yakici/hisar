@@ -1,11 +1,13 @@
-"""Çalıştırma API'si (ADR-046, docs/03 › Çalıştırmalar): müşterinin API anahtarıyla."""
+"""Çalıştırma API'si (ADR-046, docs/03 › Çalıştırmalar): müşterinin API anahtarıyla. Gövde ve yanıt şemaları
+`schemas.py` (H20 adım 7c); `Idempotency-Key` koşu açmada."""
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from agent_service.api.auth import get_caller
+from agent_service.api.schemas import RunAction, RunCreate, RunOut
 from agent_service.dependencies import get_run_service
 from agent_service.domain.caller import CallerKey
 from agent_service.services.run_service import Accepted, Done, Events, RunService
@@ -30,26 +32,32 @@ def _respond(result: Accepted | Done | Events):
             return run
 
 
-@router.post("")
-async def create(request: Request, caller: CallerKey = Depends(get_caller),
-                 runs: RunService = Depends(get_run_service)):
-    """Asistanı çalıştır: bitene ya da onay gerekene kadar bekler; `stream: true` olaylar, `background: true` 202."""
-    return _respond(await runs.start(caller, await request.json()))
+_QUEUED = {202: {"model": RunOut, "description": "Arka planda kuyrukta (`background: true`)"}}
+# `stream: true`: OpenAI Responses adlarıyla SSE olayları (docs/03 › Çalıştırmalar)
+_STREAM = {200: {"content": {"text/event-stream": {}}}}
 
 
-@router.get("/{run_id}")
+@router.post("", response_model=RunOut, responses=_QUEUED | _STREAM)
+async def create(body: RunCreate, caller: CallerKey = Depends(get_caller), runs: RunService = Depends(get_run_service),
+                 idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+    """Asistanı çalıştır: bitene ya da onay gerekene kadar bekler; `stream: true` olaylar, `background: true` 202.
+    `Idempotency-Key`: aynı anahtar ve gövdeyle tekrar gelen istek yeni koşu açmaz, koşunun güncel hâlini döner."""
+    return _respond(await runs.start(caller, body.body(), idempotency_key))
+
+
+@router.get("/{run_id}", response_model=RunOut)
 async def get(run_id: UUID, caller: CallerKey = Depends(get_caller), runs: RunService = Depends(get_run_service)):
     return await runs.get(caller, run_id)
 
 
-@router.post("/{run_id}/actions/{action_id}")
-async def act(run_id: UUID, action_id: UUID, request: Request, caller: CallerKey = Depends(get_caller),
+@router.post("/{run_id}/actions/{action_id}", response_model=RunOut, responses=_QUEUED | _STREAM)
+async def act(run_id: UUID, action_id: UUID, body: RunAction, caller: CallerKey = Depends(get_caller),
               runs: RunService = Depends(get_run_service)):
     """Bekleyen yazma işlemine karar: `{decision: approve | reject}`; çalıştırma kaldığı yerden sürer."""
-    return _respond(await runs.act(caller, run_id, action_id, await request.json()))
+    return _respond(await runs.act(caller, run_id, action_id, body.model_dump()))
 
 
-@router.post("/{run_id}/cancel")
+@router.post("/{run_id}/cancel", response_model=RunOut)
 async def cancel(run_id: UUID, caller: CallerKey = Depends(get_caller), runs: RunService = Depends(get_run_service)):
     return await runs.cancel(caller, run_id)
 

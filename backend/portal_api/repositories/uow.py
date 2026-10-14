@@ -11,7 +11,7 @@ from hisar_core.jobs import Job, JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.evaluation.contract import EvalRecordsFor
-from modules.platform.contract import ApprovalsFor, AuditLogFor
+from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
 from portal_api.ports import EVENT_SUBSCRIPTIONS
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
 from portal_api.repositories.api_connections import PgApiConnectionRepository
@@ -27,7 +27,6 @@ from portal_api.repositories.feedback import PgFeedbackRepository
 from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
 from portal_api.repositories.generated_files import PgGeneratedFileRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
-from portal_api.repositories.idempotency import PgIdempotencyStore
 from portal_api.repositories.limits import PgLimitHistory
 from portal_api.repositories.mcp import PgMcpRepository
 from portal_api.repositories.publish_rules import PgPublishRulesRepository
@@ -58,7 +57,8 @@ class _NoEvals:
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
-                 approvals: ApprovalsFor, evals: EvalRecordsFor | None = None) -> None:
+                 approvals: ApprovalsFor, idempotency: IdempotencyFor,
+                 evals: EvalRecordsFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -68,7 +68,7 @@ class PgTenantUnitOfWork:
         self.audit = audit(session, tenant_id)          # denetim kaydı: platform sözleşmesi (HS)
         # onay (dört göz): platform sözleşmesi (HS); istek, denetim ve bildirim işi bu transaction'da
         self.approvals = approvals(session, tenant_id, self.jobs, self.audit)
-        self.idempotency = PgIdempotencyStore(session, tenant_id)
+        self.idempotency = idempotency(session, tenant_id)   # platform sözleşmesi (§2 `idempotency_keys`)
         self.collections = PgCollectionRepository(session, tenant_id)
         self.documents = PgDocumentRepository(session, tenant_id)
         self.assistants = PgAssistantRepository(session, tenant_id)
@@ -107,12 +107,13 @@ class PgTenantScope:
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
-                 evals: EvalRecordsFor | None = None) -> None:
+                 idempotency: IdempotencyFor, evals: EvalRecordsFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
         self._audit, self._approvals, self._evals = audit, approvals, evals
+        self._idempotency = idempotency
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
-                                     approvals=self._approvals, evals=self._evals)
+                                     approvals=self._approvals, idempotency=self._idempotency, evals=self._evals)

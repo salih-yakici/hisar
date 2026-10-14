@@ -17,6 +17,7 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
     NOTIFY_QUEUE,
     NOTIFY_WORKFLOW,
     Approvals,
+    Idempotency,
     Notice,
     notify_job,
 )
@@ -156,22 +157,6 @@ class AuditLog(Protocol):
                      actor_type: str = "system", user_id: UUID | None = None) -> None: ...
 
     async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]: ...
-
-
-class IdempotencyStore(Protocol):
-    """Önce ayır, dış çağrıyı yap, sonra yanıtı yaz (docs/02 › Idempotency)."""
-
-    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
-        """Yeni ise None (ayrıldı). Tamamlanmışsa saklı yanıt. Gövde farklıysa
-        AppError(idempotency_key_reused); ilk istek sürüyorsa AppError(idempotency_in_progress)."""
-        ...
-
-    async def complete(self, scope: str, key: str, response: dict) -> None: ...
-    async def release(self, scope: str, key: str) -> None: ...
-
-    async def purge_expired(self) -> int:
-        """Süresi dolmuş anahtarları siler; silinen sayısı."""
-        ...
 
 
 class CollectionRepository(Protocol):
@@ -729,7 +714,7 @@ class TenantUnitOfWork(Protocol):
     users: UserRepository
     tenants: TenantRepository
     audit: AuditLog
-    idempotency: IdempotencyStore
+    idempotency: Idempotency                     # platform sözleşmesi
     collections: CollectionRepository
     documents: DocumentRepository
     assistants: AssistantRepository

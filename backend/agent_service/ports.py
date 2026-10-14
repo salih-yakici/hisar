@@ -234,6 +234,18 @@ class RunStore(Protocol):
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None: ...
 
 
+class RunIdempotency(Protocol):
+    """`Idempotency-Key` (H20 adım 7c): platformun idempotency kaydı (platform sözleşmesi), kiracı başına."""
+
+    async def reserve(self, tenant_id: UUID, scope: str, key: str, request_hash: str) -> dict | None:
+        """Yeni ise None; tamamlanmışsa saklı yanıt; gövde farklı / ilk istek sürüyor → AppError."""
+        ...
+
+    async def complete(self, tenant_id: UUID, scope: str, key: str, response: dict) -> None: ...
+
+    async def release(self, tenant_id: UUID, scope: str, key: str) -> None: ...
+
+
 # Arka plan koşusu (H20 adım 7b, §15.13): runs-worker yürütür. DBOS'ta yalnızca kimlikler (§2); bölüm = koşunun
 # thread'i (bugün koşu kimliği; Agent Protocol thread'leri adım 8'de). İş kimliği dağıtım başına tekil.
 RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW = "hisar-runs", "agent-runs", "harness.run_background"

@@ -28,6 +28,7 @@ from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.contract import Library
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
@@ -178,7 +179,7 @@ def get_model_catalog() -> ModelCatalog:
 def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
-                         approvals=PgApprovals, evals=PgEvalStore)
+                         approvals=PgApprovals, idempotency=PgIdempotency, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:

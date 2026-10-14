@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import uuid
@@ -25,7 +26,7 @@ from uuid import UUID
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
-from agent_service.ports import FileStore, RunStore, TenantLimits
+from agent_service.ports import FileStore, RunIdempotency, RunStore, TenantLimits
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox, SecretBoxError
@@ -56,14 +57,37 @@ class Events:
 class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
                  box: SecretBox | None = None, notify: Callable[[UUID, dict], Awaitable[None]] | None = None,
-                 authenticate: Authenticate | None = None) -> None:
-        """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular."""
+                 authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None) -> None:
+        """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular.
+        `idempotency`: `Idempotency-Key` kaydı (yoksa başlık kabul edilmez)."""
         self._store, self._handle, self._limits, self._files = store, handle, limits, files
         self._box, self._notify, self._authenticate = box, notify, authenticate
+        self._idempotency = idempotency
 
     # --- başlat ----------------------------------------------------------------------------------------------
-    async def start(self, caller: CallerKey, body: object) -> Accepted | Done | Events:
+    async def start(self, caller: CallerKey, body: object,
+                    idempotency_key: str | None = None) -> Accepted | Done | Events:
+        """`Idempotency-Key` (ANAYASA §5): aynı anahtarla aynı gövde ikinci kez koşu açmaz; koşunun güncel hâli döner.
+        Kapsam API anahtarı başına; kayıtta yalnızca koşu kimliği (içerik yok), 24 saat."""
         _api_only(caller)
+        if idempotency_key is None:
+            return await self._start(caller, body)
+        if self._idempotency is None:
+            raise AppError("validation_error", 422, "Idempotency-Key bu kurulumda desteklenmiyor")
+        t, scope = caller.tenant_id, f"runs.create:{key_ref(caller.key)}"
+        stored = await self._idempotency.reserve(t, scope, idempotency_key, _fingerprint(body))
+        if stored is not None:
+            return Done(await self.get(caller, UUID(stored["run_id"])))
+        try:
+            result = await self._start(caller, body, lambda run_id: self._idempotency.complete(
+                t, scope, idempotency_key, {"run_id": str(run_id)}))
+        except BaseException:
+            await self._idempotency.release(t, scope, idempotency_key)    # koşu açılmadıysa anahtar boşalır
+            raise
+        return result
+
+    async def _start(self, caller: CallerKey, body: object,
+                     opened: Callable[[UUID], Awaitable[None]] | None = None) -> Accepted | Done | Events:
         t = caller.tenant_id
         req = parse_request(body, await self._limits.get(t, Limit.API_RUN_FILES_MAX),
                             await self._limits.get(t, Limit.API_RUN_FILE_MAX_BYTES))
@@ -75,8 +99,12 @@ class RunService:
             run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, req.model, input,
                                             self._sealer().seal(caller.key, str(run_id)),
                                             {k: base64.b64encode(v).decode() for k, v in req.files.items()})
+            if opened is not None:
+                await opened(run.id)
             return Accepted(public(run))
         run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
+        if opened is not None:            # koşu açıldı: tekrar gelen istek artık onu görür (yürütme sürerken de)
+            await opened(run.id)
         return await self._run_here(caller, run, _chat_body(run), req.files, req.stream)
 
     async def act(self, caller: CallerKey, run_id: UUID, action_id: UUID, body: object) -> Accepted | Done | Events:
@@ -247,6 +275,10 @@ class RunService:
             # İstek sürecindeki koşu yarım kaldı (süreç düştü); arka plan koşusunu DBOS kurtarır
             run = await self._store.update(run.tenant_id, run.id, "failed", error_code="interrupted")
         return run
+
+
+def _fingerprint(body: object) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
 def _api_only(caller: CallerKey) -> None:

@@ -1162,6 +1162,15 @@ Run = {id, object: "run", model, status: queued|running|requires_action|complete
        error: {code} | null}
 ```
 
+- **Şema** (H20 adım 7c): gövdeler ve `Run` OpenAPI'de (`RunCreate`, `RunAction`, `RunOut`). Biçim hatası standart
+  `validation_error` zarfıyla 422 (`details`: alan ve hata türü; girdi değeri yansıtılmaz). Kurumun dosya sınırları
+  serviste denetlenir. Bilinmeyen alanlar yok sayılır.
+- **`Idempotency-Key`** (8–200 karakter, `POST /v1/runs`): aynı API anahtarı, aynı `Idempotency-Key` ve aynı gövdeyle tekrar
+  gelen istek yeni koşu açmaz; koşunun **güncel hâli** 200 ile döner (koşu sürüyorsa `running` / `queued`; akış
+  istenmiş olsa da JSON). Farklı gövde `idempotency_key_reused` (422); koşu açılmadan önce ilk istek sürüyorsa
+  `idempotency_in_progress` (409). Koşu açılamadıysa (doğrulama, kısıt) anahtar boşalır. 24 saat; kapsam API
+  anahtarı başına. Kayıtta yalnızca koşu kimliği (platformun `idempotency_keys` kaydı).
+
 - **Yazma kipi** asistan tanımındaki `api_write`: `off` (varsayılan; yazma aracı yok) · `approve`
   (`requires_action`) · `auto` (`api_auto_tools` listesindekiler onaysız çalışır ve `mcp.auto_write` denetim
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.

@@ -21,6 +21,7 @@ from modules.inference.contract import Pricing
 from modules.inference.services.pricing_service import PricingService
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
@@ -55,7 +56,8 @@ def _jobs_client(database_url: str) -> DBOSClient:
 
 def _scope(state) -> PgTenantScope:
     return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
-                         audit=PgAuditLog, approvals=PgApprovals)
+                         audit=PgAuditLog, approvals=PgApprovals,
+                         idempotency=PgIdempotency)
 
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
@@ -66,7 +68,8 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     defaults = load_defaults(s.limits_file)
     jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))
     return ProvisioningService(
-        PgTenantDirectory(sessions), PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals),
+        PgTenantDirectory(sessions),
+        PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
@@ -79,7 +82,8 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
 def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals),
+    return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals,
+                                    idempotency=PgIdempotency),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 

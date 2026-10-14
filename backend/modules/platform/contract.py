@@ -1,7 +1,7 @@
 """platform sözleşmesi (ANAYASA §2, B2; HS): diğer modüllerin platforma dayandığı TEK yüzey.
 
-Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi, denetim kaydı, genel onay (dört göz) ve
-bildirim işi. Denetim kaydı
+Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi, denetim kaydı, idempotency, genel onay
+(dört göz) ve bildirim işi. Denetim kaydı
 çağıranın açık transaction'ında yazılır (işlem geri alınırsa kayıt da yoktur); modüller `audit_log`'a doğrudan yazmaz.
 """
 from __future__ import annotations
@@ -43,6 +43,28 @@ class AuditLog(Protocol):
 
     async def append(self, action: str, resource: str | None = None, detail: dict[str, Any] | None = None,
                      actor_type: str = "system", user_id: UUID | None = None) -> None: ...
+
+
+class Idempotency(Protocol):
+    """`Idempotency-Key` (ANAYASA §5; docs/02 › Idempotency): önce ayır, işi yap, sonra yanıtı yaz. Yanıtta gizli
+    değer ve müşteri içeriği yok. Kayıt 24 saat; çağıranın açık transaction'ında."""
+
+    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
+        """Yeni ise None (ayrıldı). Tamamlanmışsa saklı yanıt. Gövde farklıysa
+        AppError(idempotency_key_reused); ilk istek sürüyorsa AppError(idempotency_in_progress)."""
+        ...
+
+    async def complete(self, scope: str, key: str, response: dict) -> None: ...
+
+    async def release(self, scope: str, key: str) -> None: ...
+
+    async def purge_expired(self) -> int:
+        """Süresi dolmuş anahtarları siler; silinen sayısı."""
+        ...
+
+
+# (açık transaction, kiracı) → Idempotency
+IdempotencyFor = Callable[[Any, UUID], Idempotency]
 
 
 # (açık transaction, kiracı) → AuditLog. Transaction çağıranın veritabanı oturumudur (tür sözleşmede açık değil:
