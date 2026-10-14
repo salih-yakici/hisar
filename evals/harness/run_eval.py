@@ -1,4 +1,4 @@
-"""Harness güvenilirlik ölçümü (ADR-050): gerçek model + gerçek çerçeve (Deep Agents + HisarMiddleware), sahte araçlar.
+"""Harness güvenilirlik ölçümü (ADR-050): gerçek model + gerçek çerçeve (create_agent + HisarMiddleware), sahte araçlar.
 
 Aynı soru seti iki kipte koşar: **korumasız** (yeniden deneme yok, yedek yok — H10 öncesi davranış) ve **korumalı**
 (`agent_empty_retries` + yedek rol, models.toml `fallbacks`). Ölçülen: boş cevap oranı (kullanıcıya hiçbir şey
@@ -112,10 +112,11 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
         called.append(name)
         return await run_tool(name, args, call_id)
     middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in TOOLS], max_turns=MAX_TURNS,
-                                 prepare=lambda m: m, run_tool=tool, on_response=lambda m: None,
+                                 prepare=lambda m: m, on_response=lambda m: None,
                                  retries=2 if protected else 0, fallback=fb,
                                  on_event=lambda kind, data: events.append((kind, data)))
-    agent = build_agent(model, [hisar_tool(t) for t in TOOLS], SYSTEM + TASK, middleware)
+    agent = build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: tool(n, args)) for t in TOOLS],
+                        SYSTEM + TASK, middleware)
     t0 = time.perf_counter()
     error = None
     try:

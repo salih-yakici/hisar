@@ -6,8 +6,7 @@ Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → L
   çağırsa da çerçeveye düşmez),
 - **tur sınırı**: `max_turns` araç turundan sonra model araçsız çağrılır, cevap vermek zorunda kalır,
 - **bağlam bütçesi** ve **kullanım** (çağıranın kancalarıyla, ADR-032),
-- **araç yürütme**: Hisar araçları çağıranın politikasıyla çalışır (onaylı yazma önerisi, süre sınırı, hata
-  türleri, adım kaydı — ADR-021/031/040),
+- araç yürütme ToolNode'da; kesişen kaygılar (politika, kurum kuralı, onay, adım, iz) `tool_middleware`'de (H20),
 - **cevap denetimi** (ADR-050): boş cevap ya da geçersiz araç argümanı aynı turda düzeltme ipucuyla yeniden istenir;
   denemeler tükenir ya da model geçidi düşerse bir kez yedek model denenir.
 """
@@ -15,28 +14,47 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from typing import Any
+from typing import Annotated, Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, ToolCallRequest
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langchain_core.tools import BaseTool, StructuredTool
+from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
+from pydantic import BaseModel
 
 from agent_service.services.gateway_model import INJECTED_PREFIX
 from hisar_core.errors import AppError
 
 
-def hisar_tool(schema: dict) -> BaseTool:
-    """OpenAI araç şeması → LangChain aracı. Şema aynen modele gider (`metadata.openai`); yürütme
-    HisarMiddleware'de, bu nesnenin kendisi hiç çağrılmaz."""
+def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
+    """OpenAI araç şeması → LangChain aracı; ToolNode `run(argümanlar)` ile yürütür (H20 adım 2). Şema aynen
+    modele gider (`metadata.openai`); argümanlar olduğu gibi geçer (şema doğrulamasını bağlı sistem yapar)."""
     fn = schema["function"]
 
-    async def _never(**_: Any) -> str:          # pragma: no cover - middleware çağrıyı kendisi yürütür
-        raise RuntimeError("Hisar aracı middleware dışında çalıştırılamaz")
+    async def _call(**args: Any) -> str:
+        return await run(args)
 
     return StructuredTool(name=fn["name"], description=fn.get("description") or "",
                           args_schema=fn.get("parameters") or {"type": "object", "properties": {}},
-                          coroutine=_never, metadata={"openai": schema})
+                          coroutine=_call, metadata={"openai": schema})
+
+
+class _DelegateArgs(BaseModel):
+    """Alt asistan aracının girdisi; çağrı kimliği ToolNode'dan (alt çalıştırmanın thread'i ondan türetilir)."""
+    asistan: Any = ""
+    soru: Any = ""
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]]) -> BaseTool:
+    """`asistana_sor` (ADR-047): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
+    fn = schema["function"]
+
+    async def _call(tool_call_id: str, **args: Any) -> str:
+        return await run(args, tool_call_id)
+
+    return StructuredTool(name=fn["name"], description=fn.get("description") or "", args_schema=_DelegateArgs,
+                          coroutine=_call, metadata={"openai": schema})
 
 
 # Model geçidinin geçici hataları: yedek model bir kez denenir (ADR-050)
@@ -66,14 +84,13 @@ def response_problem(message: AIMessage | None, limited: bool) -> str | None:
 class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  prepare: Callable[[list[BaseMessage]], list[BaseMessage]],
-                 run_tool: Callable[[str, dict, str], Awaitable[str]],
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict], None] = lambda kind, data: None) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek)."""
         super().__init__()
         self._allowed, self._max_turns = set(allowed), max_turns
-        self._prepare, self._run_tool, self._on_response = prepare, run_tool, on_response
+        self._prepare, self._on_response = prepare, on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
         self.fallback_used = False
 
@@ -133,19 +150,13 @@ class HisarMiddleware(AgentMiddleware):
             out.append(message)
         return ModelResponse(result=out, structured_response=response.structured_response)
 
-    async def awrap_tool_call(self, request: ToolCallRequest,
-                              handler: Callable[[ToolCallRequest], Awaitable[Any]]) -> Any:
-        # Listede olmayan araç (model uydurdu) da Hisar yürütücüsüne gider ve "bilinmeyen araç" adımı olarak
-        # kaydedilir (çağrı hiçbir zaman çerçeveye düşmez). Adım 2'de (H20) yürütme ToolNode'a geçer.
-        call = request.tool_call
-        content = await self._run_tool(call["name"], dict(call.get("args") or {}), str(call.get("id") or ""))
-        return ToolMessage(content=content, tool_call_id=call["id"], name=call["name"])
 
-
-def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str, middleware: AgentMiddleware,
-                checkpointer: Any = None):
-    """`checkpointer` yalnızca kesintili çalıştırmada (onaylı yazma, ADR-044); yoksa durum saklanmaz."""
-    return create_agent(model, list(tools), system_prompt=system_prompt, middleware=[middleware],
+def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
+                middleware: AgentMiddleware | Sequence[AgentMiddleware], checkpointer: Any = None):
+    """Ara katmanlar dıştan içe (HisarMiddleware, araç katmanları). `checkpointer` yalnızca kesintili çalıştırmada
+    (onaylı yazma, ADR-044); yoksa durum saklanmaz."""
+    layers = [middleware] if isinstance(middleware, AgentMiddleware) else list(middleware)
+    return create_agent(model, list(tools), system_prompt=system_prompt, middleware=layers,
                         checkpointer=checkpointer)
 
 

@@ -16,7 +16,7 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -27,9 +27,7 @@ from langgraph.types import Command, interrupt
 from agent_service.domain import recorded as recorded_mod
 from agent_service.domain import tool_result
 from agent_service.domain.agent import (
-    ActionDecision,
     AgentResult,
-    ProposedAction,
     Step,
     conversation,
     requested_collections,
@@ -57,7 +55,7 @@ from agent_service.domain.context import (
     message_tokens,
     total_tokens,
 )
-from agent_service.domain.policy import Decision, auto_approved, code_tools_allowed, write_mode
+from agent_service.domain.policy import Decision, code_tools_allowed, write_mode
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_record import CHANNELS, RunRecord, ToolCall, classify
 from agent_service.domain.run_stream import AgentProtocolParts, Encoder, OpenAIChunks, single_parts
@@ -81,10 +79,10 @@ from agent_service.ports import (
 from agent_service.services.agent_sources import AgentSources, StudioAgentSource
 from agent_service.services.code_tools import CodeTools, Workspace
 from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
-from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
-from agent_service.services.recorded_mcp import RecordedMcpTools
+from agent_service.services.harness import HisarMiddleware, build_agent, delegate_tool, hisar_tool
+from agent_service.services.tool_middleware import ApprovalScope, ToolRun, public_args, tool_layers
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
-from hisar_core import metrics, tool_rules
+from hisar_core import metrics
 from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -96,7 +94,6 @@ _CONTEXT_TOO_LONG = ("context_too_long", 400,
                      "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 ISTANBUL = ZoneInfo("Europe/Istanbul")
 AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
-CODE_STEP_OUTPUT = 4000                 # adımda gösterilen kod / çıktı (yalnızca portal)
 CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
                     "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar girdi/, seçili skill'lerin dosyaları "
                     "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) cikti/ klasörüne yaz; "
@@ -107,14 +104,6 @@ DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
 
-@dataclass
-class ApprovalScope:
-    """İç içe onay (ADR-054): alt asistanların önerileri kök çalıştırmanın thread'ine ve asistanına bağlanır (karar
-    kökte verilir, `_resume_thread` kökü sürer); çağrı kimliği zincirle önekli; öneri hakkı zincir boyunca tek."""
-    thread: str
-    prefix: str
-    slug: str
-    claimed: list[str]
 SEARCH_TOOLS = "arac_ara"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
@@ -564,7 +553,7 @@ class AgentRunner:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         code = await self._code_tools(caller, assistant, channel, attachments or [], depth)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
-                          getattr(self, "_mcp_port", None) or self._mcp_tools, assistant.skills, code,
+                          self._mcp_tools, assistant.skills, code,
                           calculator=self._calculator)
         delegates = await self._delegates(tenant, assistant, depth, chain)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
@@ -638,23 +627,9 @@ class AgentRunner:
         thread: str | None = (own_thread or str(uuid.uuid4())) if saver is not None else None
         # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
         approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])
-        claimed = approvals.claimed
         slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) \
             if delegates else contextlib.nullcontext()
         serial = asyncio.Lock()           # kiracı kapısı doluysa alt asistanlar sırayla (üstün yerinde)
-
-        async def timed_tool(name: str, args: dict, call_id: str = "") -> str:
-            """Koşu izi (ADR-050): adımın adı, süresi, sonucu ve kayıt sayısı — girdi / çıktı yok (ANAYASA §7.7)."""
-            before, started_at = len(result.steps), time.monotonic()
-            try:
-                return await run_tool(name, args, call_id)
-            finally:
-                ms = int((time.monotonic() - started_at) * 1000)
-                for s in result.steps[before:] or [Step(name, {}, False, "failed")]:
-                    result.trace.append({"k": "tool", "tool": s.tool[:120], "ok": s.ok, "ms": ms,
-                                         **({"error": s.error} if s.error else {}),
-                                         **({"count": s.count} if s.count is not None else {}),
-                                         **({"pending": True} if s.pending else {})})
 
         def on_event(kind: str, data: dict) -> None:
             if kind == "retry":
@@ -666,88 +641,6 @@ class AgentRunner:
             if len(result.trace) < 190:
                 result.trace.append({"k": kind, **data})
 
-        async def run_tool(name: str, args: dict, call_id: str = "") -> str:
-            """İzin katmanının kararıyla araç: kuru çalıştırma, onay için durma, süre sınırı, hata türü, adım
-            kaydı (ANAYASA §7.7: içerik loglanmaz)."""
-            if name == DELEGATE_TOOL and delegates:
-                return await ask_delegate(args, call_id)
-            if name == SEARCH_TOOLS and spare:
-                return await search_tools(args)
-            step = toolbox.step_name(name, args)
-            toolbox.last_exec = None
-            error: str | None = None
-            message: str | None = None
-            binding = toolbox.binding(name)
-            writing = binding is not None and binding.write
-            action_id: uuid.UUID | None = None
-            verdict = None
-            if binding is not None:
-                # Kurum kuralları (ADR-049): bağlı sistem çağrısından önce, yalnızca daraltır
-                verdict = tool_rules.evaluate(await rules(), binding.connection_slug, binding.tool, args,
-                                              assistant.slug, channel, writing)
-                if verdict.effect == "deny":
-                    return await rule_denied(binding, args, verdict.rule)
-            if writing:
-                assert binding is not None
-                if write == "dry_run":
-                    return await dry_run(binding, args)
-                forced = verdict is not None and verdict.effect == "approve"     # kural onayı zorunlu kıldı
-                if not forced and auto_approved(channel, assistant.api_write, assistant.api_auto_tools,
-                                                binding.tool):
-                    # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
-                    if self._pending is not None:
-                        await self._pending.record_auto(tenant, caller.user or "api", assistant.slug,
-                                                        binding.connection_slug, binding.tool)
-                    log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "auto"})
-                else:
-                    approval = await await_approval(binding, args, call_id)
-                    if isinstance(approval, str):
-                        return approval
-                    action_id = approval
-            try:
-                output = await asyncio.wait_for(toolbox.run(name, args, confirmed=writing), timeout=timeout_s)
-                ok = True
-            except ToolError as exc:
-                output, ok = f"Araç başarısız: {exc}", False
-                error = "tool_error" if step.startswith("mcp:") else "failed"
-                message = _short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
-            except TimeoutError:
-                output, ok, error = f"Araç başarısız: {timeout_s} sn içinde yanıt vermedi", False, "timeout"
-            except AppError as exc:                    # alt servis (rag, MCP geçidi) hatası: döngü sürer
-                output, ok = f"Araç başarısız: {exc.message}", False
-                error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
-                message = _short(exc.message) if caller.is_portal_chat else None
-            if action_id is not None:
-                result.decision = ActionDecision(action_id, "approved" if ok else "failed")
-                if not ok:
-                    assert self._pending is not None
-                    await self._pending.failed(tenant, action_id)
-            if getattr(self, "_record_mode", False) and binding is not None and not writing:
-                # Kayıt kipi (ADR-047): okunan yanıt senaryoya kaydedilmek üzere döner (loglanmaz)
-                result.recorded.append({"connection": binding.connection_slug, "connection_name": binding.connection,
-                                        "tool": binding.tool, "description": binding.description,
-                                        "input_schema": binding.schema, "arguments": args,
-                                        "response": output[:recorded_mod.RECORD_OUTPUT_MAX], "is_error": not ok,
-                                        "truncated": len(output) > recorded_mod.RECORD_OUTPUT_MAX})
-            # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
-            outcome = tool_result.classify(output, failed=not ok)
-            shown = _step_args(step, args, caller, assistant.sealed)
-            # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede ve mühürlü ajanda yok, loglanmaz
-            code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat \
-                and not assistant.sealed else None
-            result.steps.append(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                     empty=outcome.status == "empty", output=code_out))
-            if sink is not None:
-                await sink({"type": "step", "tool": step, "ok": ok, "arguments": shown,
-                            **({"output": code_out} if code_out else {}),
-                            **({"error": error} if error else {}), **({"message": message} if message else {}),
-                            **({"count": outcome.count} if outcome.count is not None else {}),
-                            **({"empty": True} if outcome.status == "empty" else {})})
-            kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
-            log.info("agent.tool", extra={"tool": kind, "ok": ok,
-                                          "outcome": outcome.status, **({"decision": "approved"} if writing else {})})
-            return tool_result.render(outcome, output, self._hint(binding, name, outcome.status))
-
         async def search_tools(args: dict) -> str:
             """`arac_ara` (ADR-048): elde olmayan aracı asistanın bağlantıları içinde arar, bulduklarını bu
             çalıştırmada kullanılabilir yapar (bir sonraki turda modele şemasıyla gider)."""
@@ -757,9 +650,8 @@ class AgentRunner:
                 toolbox.add_mcp({k: spare.pop(k) for k in found})
                 middleware.allow(found)
             result.steps.append(Step(SEARCH_TOOLS, {"sorgu": query}, True, None, count=len(found), empty=not found))
-            if sink is not None:
-                await sink({"type": "step", "tool": SEARCH_TOOLS, "ok": True, "arguments": {"sorgu": query},
-                            "count": len(found), **({"empty": True} if not found else {})})
+            await tool_run.emit({"type": "step", "tool": SEARCH_TOOLS, "ok": True, "arguments": {"sorgu": query},
+                                 "count": len(found), **({"empty": True} if not found else {})})
             log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
             if not found:
                 return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
@@ -822,85 +714,14 @@ class AgentRunner:
             children = tuple(sub.steps) if sub is not None else ()
             proposed = sub.pending_action if sub is not None else None
             result.steps.append(Step(step_name, shown, ok, error, pending=proposed is not None, children=children))
-            if sink is not None:
-                await sink({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
-                            **({"error": error} if error else {}), **({"pending": True} if proposed else {})})
+            await tool_run.emit({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
+                                 **({"error": error} if error else {}), **({"pending": True} if proposed else {})})
             log.info("agent.tool", extra={"tool": "delegate", "ok": ok, **({"pending": True} if proposed else {})})
             if proposed is not None:
                 # Alt asistan onay bekliyor: kart bu çalıştırmanın; zincir karta yazılır, burada durulur
                 result.pending_action = replace(proposed, via=(slug, *proposed.via))
                 interrupt({"action_id": str(proposed.id), "delegate": slug})
             return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
-
-        cached_rules: list = []
-
-        async def rules() -> list:
-            if not cached_rules and self._mcp_directory is not None:
-                cached_rules.append(await self._mcp_directory.rules(tenant, assistant.mcp))
-            return cached_rules[0] if cached_rules else []
-
-        async def rule_denied(binding: McpBinding, args: dict, rule) -> str:
-            """Kurum kuralı engelledi (ADR-049): araç çalışmaz; model ve kullanıcı nedenini görür, argüman loglanmaz."""
-            note = f"{rule.name}" + (f": {rule.message}" if rule.message else "")
-            shown = _step_args(binding.step, args, caller)
-            result.steps.append(Step(binding.step, shown, False, "policy_denied",
-                                     message=None if caller.is_embed else _short(note)))
-            if sink is not None:
-                await sink({"type": "step", "tool": binding.step, "ok": False, "arguments": shown,
-                            "error": "policy_denied", **({} if caller.is_embed else {"message": _short(note)})})
-            if self._mcp_directory is not None and rule.id is not None:
-                await self._mcp_directory.record_rule(tenant, rule.id, binding.tool, "deny")
-            log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
-            return (f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle yapma; uygunsa "
-                    "girdiyi kurala uygun hâle getir, değilse kullanıcıya yapılamadığını ve nedenini söyle.")
-
-        async def dry_run(binding: McpBinding, args: dict) -> str:
-            """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
-            shown = _step_args(binding.step, args, caller)
-            result.steps.append(Step(binding.step, shown, True, None, dry_run=True))
-            if sink is not None:
-                await sink({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "dry_run": True})
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
-            return ("[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı onayıyla şu çağrı "
-                    f"yapılırdı: {binding.tool}({json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin "
-                    "yapıldığını söyleme.")
-
-        async def await_approval(binding: McpBinding, args: dict, call_id: str) -> uuid.UUID | str:
-            """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
-            çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
-            assert self._pending is not None and caller.user is not None and thread is not None
-            call_id = f"{approvals.prefix}{call_id}" if call_id else call_id     # alt asistanda zincirle önekli
-            existing = await self._pending.find(tenant, approvals.thread, call_id) if call_id else None
-            if existing is None:
-                if claimed and claimed[0] != call_id:          # await'ten önce: paralel çağrıda yarış yok
-                    return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce "
-                            "onu onaylasın ya da vazgeçsin.")
-                claimed.append(call_id)
-                ttl = await self._limits.get(tenant, Limit.MCP_ACTION_TTL_S)
-                # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
-                saved = await self._pending.propose(tenant, caller.user, approvals.slug, binding.connection_slug,
-                                                    binding.tool, args, ttl, thread_id=approvals.thread,
-                                                    tool_call_id=call_id)
-                result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
-                                                       saved.expires_at.isoformat())
-                result.steps.append(Step(binding.step, _step_args(binding.step, args, caller), True, None,
-                                         pending=True))
-                if sink is not None:
-                    await sink({"type": "step", "tool": binding.step, "ok": True,
-                                "arguments": _step_args(binding.step, args, caller), "pending": True})
-                log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
-                action_id = saved.id
-            else:
-                action_id = existing.id
-            decision = interrupt({"action_id": str(action_id)})      # ilk geçişte burada durur
-            if decision == "approve":
-                return action_id
-            result.decision = ActionDecision(action_id, "rejected")
-            result.steps.append(Step(binding.step, {}, False, "rejected"))
-            if sink is not None:
-                await sink({"type": "step", "tool": binding.step, "ok": False, "arguments": {}, "error": "rejected"})
-            log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "rejected"})
-            return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
 
         resume: Command | None = None
         if resume_with is not None:                    # alt asistan: karar kökte verildi (ADR-054)
@@ -915,7 +736,13 @@ class AgentRunner:
                 last = result.steps[-1]
                 await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
 
-        # Harness (ADR-041): Deep Agents döngüsü + Hisar middleware'i
+        # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
+        tool_run = ToolRun(caller, assistant, channel, write, toolbox, result, timeout_s, self._limits, approvals,
+                           thread=thread, pending=self._pending, directory=self._mcp_directory,
+                           recorded=getattr(self, "_recorded", None), record_mode=getattr(self, "_record_mode", False),
+                           hint=self._hint, harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS}))
+
+        # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)
         session = str(getattr(self, "_run_id", None) or uuid.uuid4())     # Langfuse: izler koşuya göre (ADR-050)
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
@@ -931,11 +758,21 @@ class AgentRunner:
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in spare.items()]
         middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in schemas], max_turns=max_turns,
-                                     prepare=prepare, run_tool=timed_tool, on_response=on_response,
+                                     prepare=prepare, on_response=on_response,
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      fallback=fallback, on_event=on_event)
-        agent = build_agent(model, [hisar_tool(x) for x in schemas + hidden], system_prompt, middleware,
-                            checkpointer=saver)
+
+        def execute(name: str, confirmed: bool = False):
+            async def call(args: dict) -> str:
+                return await toolbox.run(name, args, confirmed=confirmed)
+            return call
+        tools = {x["function"]["name"]: hisar_tool(x, execute(x["function"]["name"])) for x in schemas + hidden}
+        if delegates:
+            tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], ask_delegate)
+        if spare:
+            tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, search_tools)
+        layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
+        agent = build_agent(model, list(tools.values()), system_prompt, [middleware, *layers], checkpointer=saver)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if thread is not None:
             config["configurable"] = {"thread_id": thread}
@@ -946,9 +783,12 @@ class AgentRunner:
             else:
                 final = {}
                 async for mode, payload in agent.astream(graph_input, config=config,
-                                                         stream_mode=["messages", "values"]):
+                                                         stream_mode=["messages", "values", "custom"]):
                     if mode == "values":
                         final = payload
+                        continue
+                    if mode == "custom":                 # araç adımı (tool_middleware, get_stream_writer)
+                        await sink(payload)
                         continue
                     chunk = payload[0]
                     # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
@@ -1019,7 +859,6 @@ class AgentRunner:
         by_slug = {s.slug: s for s in servers}
         catalog = list(await self._mcp_directory.tools(tenant, assistant.mcp))
         recorded = getattr(self, "_recorded", None)
-        self._mcp_port = RecordedMcpTools(recorded, servers) if recorded is not None else self._mcp_tools
         if recorded is not None:
             # Değerlendirme (ADR-047): kayıtlı şema katalogdakinin yerine geçer, katalogda olmayan kayıt da eklenir
             snap = {(t.connection, t.tool): t for t in recorded.tools}
@@ -1100,7 +939,7 @@ class AgentRunner:
             error = "timeout" if isinstance(exc, TimeoutError) else "failed"
         outcome = tool_result.classify(output, failed=not ok)
         output = tool_result.render(outcome, output, BUILTIN_HINTS["search_documents"].get(outcome.status))
-        result.steps.append(Step("search_documents", _public_args(args), ok, error, empty=outcome.status == "empty"))
+        result.steps.append(Step("search_documents", public_args(args), ok, error, empty=outcome.status == "empty"))
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = "prefetch-search"
         return [*messages,
@@ -1126,7 +965,6 @@ BUILTIN_HINTS: dict[str, dict[str, str]] = {
     "search_documents": {"empty": "Farklı anahtar kelimelerle ya da daha genel bir ifadeyle bir kez daha ara."},
     "list_documents": {"empty": "Asistanın erişebildiği hazır doküman yok; bunu kullanıcıya söyle."},
 }
-MCP_ARGS_MAX = 10
 
 
 def _safe_name(name: str) -> str:
@@ -1134,24 +972,8 @@ def _safe_name(name: str) -> str:
     return base[:120]
 
 
-def _step_args(step: str, args: dict, caller: CallerKey, sealed: bool = False) -> dict:
-    """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
-    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7)."""
-    if step == "kod_calistir" and sealed:                     # mühürlü ajanın kodu ortağın içeriğidir (MP K3)
-        return {"dil": str(args.get("dil") or "python")}
-    if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
-        return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
-    if step.startswith("mcp:") and not caller.is_embed:
-        return {str(k)[:60]: (v[:200] if isinstance(v, str) else v if isinstance(v, int | float | bool) else
-                              json.dumps(v, ensure_ascii=False)[:200])
-                for k, v in list(args.items())[:MCP_ARGS_MAX]}
-    return _public_args(args)
 
 
-def _public_args(args: dict) -> dict:
-    """Yanıttaki adım özeti: kısa, yalnızca bilinen alanlar."""
-    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "dosya", "dil", "yol", "klasor")
-    return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
 
 
 def _step_out(s: Step) -> dict:
@@ -1322,9 +1144,6 @@ def _channel(caller: CallerKey, body: dict) -> str:
     return channel if channel in CHANNELS else "api"
 
 
-def _short(text: str) -> str:
-    """Kullanıcıya gösterilecek kısa hata metni (tek satır, ≤ 300 karakter)."""
-    return " ".join(text.split())[:300]
 
 
 def _finish(exc: BaseException | None, result: AgentResult | None) -> str:

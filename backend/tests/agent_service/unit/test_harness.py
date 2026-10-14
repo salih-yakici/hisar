@@ -1,4 +1,4 @@
-"""Harness (ADR-041): Deep Agents üzerinde GatewayChatModel + HisarMiddleware.
+"""Harness (ADR-041): LangChain create_agent üzerinde GatewayChatModel + HisarMiddleware.
 
 Davranış eşdeğerliği test_agent_runner.py'de (değiştirilmeden geçer); burada çerçeveye özgü güvenceler:
 çerçevenin araçları modele sızmaz, gövde biçimi aynı, akış birleşimi, ileti dönüşümleri.
@@ -56,10 +56,10 @@ def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=N
         ran.append((name, args))
         return "2"
     middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, prepare=lambda m: m,
-                                 run_tool=run_tool, on_response=lambda m: None, retries=retries, fallback=fallback,
+                                 on_response=lambda m: None, retries=retries, fallback=fallback,
                                  on_event=lambda kind, data: (events if events is not None else []).append(
                                      (kind, data.get("reason") or data.get("problem"))))
-    return build_agent(model, [hisar_tool(SCHEMA)], "SİSTEM", middleware)
+    return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("calculate", args))], "SİSTEM", middleware)
 
 
 async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
@@ -71,7 +71,7 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     assert body["tools"][0] == SCHEMA                                            # şema aynen
     assert body["messages"][0] == {"role": "system", "content": "SİSTEM"}       # çerçevenin talimatı eklenmez
     assert body["model"] == "hisar-x" and body["metadata"] == {"tags": ["t:x"]}
-    assert ran == [("calculate", {"expression": "1+1"})]                         # yürütme Hisar'da
+    assert ran == [("calculate", {"expression": "1+1"})]                         # yürütme ToolNode'da
     assert [m["role"] for m in gw.bodies[1][1]["messages"]] == ["system", "user", "assistant", "tool"]
     assert out["messages"][-1].content == "2"
 
