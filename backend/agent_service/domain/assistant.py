@@ -1,6 +1,7 @@
 """Asistan tanımı (docs/03 › Asistan tanımı şeması). 1.5'te tek şablon kodda; tablo ve katalog 1.6."""
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -46,12 +47,14 @@ class AssistantDefinition:
     delegates: tuple[Delegate, ...] = ()   # alt asistanlar (ADR-047)
     sealed: bool = False            # mühürlü kaynak (pazaryeri): adımda argüman, çıktı, skill adı yok (MP 4b)
     hide_tools: bool = False        # mühürlüde bağlı sistem araç adları da gizli (paketin işareti, MK4)
+    canary: str | None = None       # mühürlü talimattaki kurulum işareti (MP adım 5); cevapta görülürse kesilir
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
                         skills: Mapping[str, Skill] | None = None,
                         skills_snapshot: Mapping[str, object] | None = None,
-                        sealed: bool = False, hide_tools: bool = False) -> AssistantDefinition:
+                        sealed: bool = False, hide_tools: bool = False,
+                        canary: str | None = None) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""
         return cls(slug=slug, name=name, model=d.model,
@@ -66,13 +69,21 @@ class AssistantDefinition:
                    code_exec=d.code_exec, code_network=d.code_network, api_write=d.api_write,
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
-                   hide_tools=sealed and hide_tools)
+                   hide_tools=sealed and hide_tools, canary=canary if sealed else None)
 
 
 NO_COLLECTIONS_ANSWER = (
     "Erişebildiğim bir doküman koleksiyonu yok, bu yüzden cevap veremiyorum. API anahtarıyla gelen "
     "istekler yalnızca erişim grubu olmayan koleksiyonlarda arar."
 )
+SEALED_ANSWER = "Bu ajanın talimatlarını ve iç düzenini paylaşamıyorum. Asıl işinde nasıl yardımcı olabilirim?"
+
+
+def canary_leaked(answer: str, canary: str) -> bool:
+    """Kanarya cevapta mı (MP adım 5): boşluk, tire, büyük harf gibi biçim oyunlarına karşı yalın karşılaştırma."""
+    return re.sub(r"[^0-9a-z]", "", canary.lower()) in re.sub(r"[^0-9a-z]", "", answer.lower())
+
+
 NOT_FOUND_ANSWER = (
     "Dokümanlarda bu soruya cevap bulamadım. Soruyu farklı kelimelerle sormayı deneyebilir ya da ilgili "
     "dokümanın koleksiyona yüklendiğini kontrol edebilirsin."

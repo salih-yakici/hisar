@@ -1,6 +1,7 @@
 """Katalog dosyaları (salt okunur bağlı `catalog/`): harness talimatı ve bağlantı kartı ipuçları (ADR-041)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -9,8 +10,10 @@ from agent_service.domain.prompt import HarnessPrompt, parse_harness
 
 
 def load_harness(path: Path) -> HarnessPrompt:
-    """Açılışta okunur; dosya yoksa ya da bozuksa servis başlamaz (kurallarsız ajan çalışmaz)."""
-    return parse_harness(path.read_text(encoding="utf-8"))
+    """Açılışta okunur; dosya yoksa ya da bozuksa servis başlamaz (kurallarsız ajan çalışmaz). Yanındaki
+    `sealed.md` mühürlü ajanın ek kuralıdır (MP adım 5); o da zorunlu ve aynı biçimde."""
+    sealed = parse_harness((path.parent / "sealed.md").read_text(encoding="utf-8"))
+    return replace(parse_harness(path.read_text(encoding="utf-8")), sealed=sealed.text)
 
 
 def load_mcp_hints(path: Path) -> dict[str, dict[str, str]]:

@@ -77,6 +77,7 @@ class ResolvedAgent:
     config_schema: ConfigSchema = ConfigSchema()
     sealed: bool = False
     hide_tools: bool = False              # mühürlü ajanda bağlı sistem araç adları da gizli (paketin işareti, MK4)
+    canary: str | None = None             # mühürlü talimata gömülü kurulum işareti; cevapta görülürse cevap kesilir
 
 
 AGENT_SORTS = ("name", "created_at", "updated_at")

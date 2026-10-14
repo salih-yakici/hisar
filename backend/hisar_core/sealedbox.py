@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import os
 
 from cryptography.exceptions import InvalidTag
@@ -76,6 +77,11 @@ class SealedBoxOpener:
     def __init__(self, secret: str) -> None:
         self._private = _private(secret)
         self._raw = self._private.public_key().public_bytes(_RAW, serialization.PublicFormat.Raw)
+        self._mark_key = hashlib.sha256(b"hisar-sealedbox-mark-v1" + secret.encode()).digest()
+
+    def mark(self, ident: str) -> str:
+        """Kimliğe bağlı gizli işaret (kanarya, MP adım 5): sırrı bilmeyen türetemez; aynı kimlik → aynı işaret."""
+        return "hsr-" + hmac.new(self._mark_key, ident.encode(), hashlib.sha256).hexdigest()[:16]
 
     def open(self, token: str, context: str) -> bytes:
         try:

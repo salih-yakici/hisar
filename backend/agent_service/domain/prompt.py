@@ -32,6 +32,7 @@ _FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 class HarnessPrompt:
     version: int
     text: str
+    sealed: str = ""          # yalnızca mühürlü ajanda platform kurallarına eklenir (MP adım 5, sealed.md)
 
 
 def parse_harness(raw: str) -> HarnessPrompt:
@@ -95,10 +96,11 @@ def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
 
 
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
-            env: Environment, skills: tuple[tuple[str, str, str], ...] = ()) -> str:
+            env: Environment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:
     sections: list[tuple[str, str]] = []
     if harness is not None:
-        sections.append((PLATFORM, harness.text))
+        platform = f"{harness.text}\n\n{harness.sealed}" if sealed and harness.sealed else harness.text
+        sections.append((PLATFORM, platform))
     if tenant_instructions.strip():
         sections.append((TENANT, tenant_instructions.strip()))
     sections.append((ASSISTANT, assistant_prompt.strip()))

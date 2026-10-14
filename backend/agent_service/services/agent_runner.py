@@ -233,7 +233,10 @@ class AgentRunner:
         code = category = rule = None
         if exc is not None:
             code, category, rule = classify(exc)
-        outcome = "error" if exc is not None else ("not_found" if result and result.not_found else "answered")
+        elif result is not None and result.guarded:      # cevap koruma kuralıyla değişti (kanarya, MP adım 5)
+            code, category, rule = "content_blocked", "guard", result.guarded
+        outcome = "error" if exc is not None or code is not None else \
+            ("not_found" if result and result.not_found else "answered")
         usage = result.usage if result is not None else {}
         rid = request_id_var.get()
         record = RunRecord(
@@ -296,6 +299,8 @@ class AgentRunner:
                 if isinstance(item, tuple):
                     kind, value = item
                     if kind == "done":
+                        if assistant.canary and value.answer:    # mühürlü: denetimden geçen cevap tek parça
+                            yield out.delta(value.answer)
                         yield out.done(completion(model, value), value.answer)
                     else:
                         code, message = (value.code, value.message) if isinstance(value, AppError) else \

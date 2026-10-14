@@ -117,6 +117,7 @@ class Marketplace(Catalog, Installations, Protocol):
 @dataclass(frozen=True)
 class InstalledAgent:
     """Kurulu ajan (`agent:<slug>`): kart, kurulu sürümün şeması, kurumun değerleri ve mühürlü içerik."""
+    id: UUID
     slug: str
     name: str
     description: str

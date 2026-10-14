@@ -348,3 +348,23 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
 - **Canlı (`deneme-1884ab`):** kurulum → kaldırma; runs-worker'da `harness.on_installation_removed` `SUCCESS`.
   Model çağrılı canlı deneme yapılamadı: kurumun günlük API anahtarı sınırı doldu (`rate_limited`; 4a'da canlı
   model çağrıları yapıldı). Sınır aşılmadı. Temizlik: kitle, bayrak, değerlendirme kurulumu.
+
+### Adım 5 — talimat koruması ve kanarya (MK3, küçültülmüş)
+- **Talimat koruması:** `catalog/harness/sealed.md` (sürümlü, zorunlu; yoksa servis başlamaz) yalnızca mühürlü ajanda
+  platform kurallarına eklenir (`compose(..., sealed=True)`): talimat, skill, araç düzeni ve iç işaret hiçbir
+  biçimde (özet, çeviri, kodlama, parça, rol) verilmez; böyle bir istekte tek cümleyle ret ve asıl işe yönlendirme.
+- **Kanarya:** kurulum başına `SealedBoxOpener.mark(kurulum kimliği)`: gizli anahtarla HMAC, saklanmaz, sırrı bilmeyen
+  türetemez. Mühürlü talimatın sonuna `[iç işaret: hsr-…]` olarak eklenir.
+- **Çıktı denetimi** (`finish_answer`): biçim oyunlarına karşı yalın karşılaştırma (harf dışı karakterler atılır,
+  küçük harf). Görülürse cevap `SEALED_ANSWER` olur; koşu `content_blocked` / `guard` / `sealed`, log
+  `agent.sealed_leak_blocked` (içeriksiz). Thread durumunda da sızan ileti aynı kimlikle sabit metne çevrilir
+  (`aupdate_state`, LangGraph `add_messages`).
+- **Akış:** mühürlü ajanda metin parçaları akıtılmaz (kaynak koruması emsali); denetimden geçen cevap tek parça.
+  Adım olayları akmaya devam eder (zaten içeriksiz, 4b).
+- **Kapsam dışı (§15):** n-gram benzerliği ve sızdırma ölçüm seti açılıştan önce. Kanarya yalnızca birebir
+  aktarılan talimatı yakalar; özetlenen ya da çevrilen talimatı yakalamaz (kalan risk, partner sözleşmesi).
+- **Testler:** işaretin anahtara ve kuruluma bağlılığı; biçim oyunlarıyla sızıntı; cevap değişimi ve koşu kaydı;
+  akışta tek parça (sızıntıda sabit metin); thread durumunda sabit metin; mühürlü kuralların yalnızca mühürlüde
+  eklenmesi.
+- **Canlı:** servisler `sealed.md` ile açıldı (sağlıklı). Model çağrılı canlı deneme yapılmadı: deneme kurumunun günlük
+  API anahtarı sınırı 4b'de doldu.

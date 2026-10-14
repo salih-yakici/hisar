@@ -33,7 +33,7 @@ _INSTALL = ("i.id, i.slug, p.slug AS package, i.version, i.config, i.status, i.i
 
 
 _AGENTS = """
-    SELECT i.slug, v.name, v.description, p.slug AS package, i.version, p.kind, p.hide_tools, i.config, i.status,
+    SELECT i.id, i.slug, v.name, v.description, p.slug AS package, i.version, p.kind, p.hide_tools, i.config, i.status,
            v.config_schema, v.sealed_content, i.created_at, i.updated_at
       FROM installations i
       JOIN agent_packages p ON p.id = i.package_id
@@ -60,7 +60,7 @@ def _installation(r) -> Installation:
 
 
 def _agent(r) -> InstalledAgent:
-    return InstalledAgent(r.slug, r.name, r.description, r.package, r.version, r.kind, bool(r.hide_tools),
+    return InstalledAgent(r.id, r.slug, r.name, r.description, r.package, r.version, r.kind, bool(r.hide_tools),
                           _json(r.config), r.status, schema_from(_json(r.config_schema)), r.sealed_content,
                           r.created_at, r.updated_at)
 

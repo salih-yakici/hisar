@@ -67,6 +67,7 @@ class AgentResult:
     # Dayanak bulunamadı (cevap sabit metinle değişti): aranan koleksiyonların adları — yalnızca çağıranın
     # erişebildiği koleksiyonlar; "no_collections" → aranacak koleksiyon yoktu
     not_found: str | None = None             # no_match | no_collections
+    guarded: str | None = None               # cevap koruma kuralıyla değişti: "sealed" (kanarya, MP adım 5)
     searched_collections: tuple[str, ...] = ()
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)

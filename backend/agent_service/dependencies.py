@@ -102,7 +102,8 @@ def build_marketplace_source(settings, state) -> MarketplaceAgentSource | None:
         return None
     installed = InstalledAgentDirectory(PgMarketplaceStore(state.sessions),
                                         PgTenantLimits(state.sessions, state.limit_defaults))
-    return MarketplaceAgentSource(installed, SealedBoxOpener(settings.marketplace_seal_key).open, state.skills)
+    opener = SealedBoxOpener(settings.marketplace_seal_key)
+    return MarketplaceAgentSource(installed, opener.open, state.skills, opener.mark)
 
 
 def agent_sources(state, store: AssistantCatalog) -> AgentSources:

@@ -1064,6 +1064,9 @@ Mühürlü kurulu ajanda (MP adım 4b) adımlar (`metadata.steps`, akıştaki ad
 izi) argümansız ve çıktısızdır; skill adımı `skill`, paket işaretlerse bağlı sistem adımı `mcp` olarak görünür. Thread
 durumu (`values`, `/threads/{id}/state`, `/history`) yalnızca kullanıcı iletileri ve ajanın metin cevaplarıdır; araç
 çağrısı ve araç sonucu dışarı verilmez. İşaret thread'de kalır: aynı thread'deki sonraki koşularda da geçerlidir.
+Mühürlü ajanda akışlı cevap parça parça gelmez: denetimden sonra tek metin parçası olarak gelir (MP adım 5).
+Cevap ajanın gizli talimatını sızdırırsa (kurulum başına gizli işaret) sabit metinle değişir; koşu `content_blocked`,
+kategori `guard`, kural `sealed` olarak kaydedilir; thread durumunda da sabit metin kalır.
 OpenAI `user` alanı (son kullanıcı, H20 adım 8d): ajan koşusunda `[A-Za-z0-9._:-]{1,64}` biçimindeyse koşu kaydına ve
 LiteLLM'e (kiracı önekiyle) gider, kırılım `GET /usage/end-users`; biçim dışıysa ölçülmez (OpenAI bu alanda serbest
 metne izin verir, istemci bozulmaz). Düz model çağrısında olduğu gibi LiteLLM'e geçer.

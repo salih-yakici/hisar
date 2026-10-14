@@ -14,7 +14,9 @@ from agent_service.domain.assistant import (
     GROUNDED_WITHOUT_SOURCES,
     NO_COLLECTIONS_ANSWER,
     NOT_FOUND_ANSWER,
+    SEALED_ANSWER,
     AssistantDefinition,
+    canary_leaked,
 )
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.citations import repair_citations
@@ -118,6 +120,10 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
     (ADR-050)."""
     result.sources = sources
     result.answer = repair_citations(answer, result.sources)
+    if assistant.canary and canary_leaked(result.answer, assistant.canary):
+        # Mühürlü talimat cevaba sızdı (MP adım 5): metin kullanıcıya gitmez, koşu koruma kategorisinde; içerik yok
+        result.answer, result.guarded = SEALED_ANSWER, "sealed"
+        log.warning("agent.sealed_leak_blocked")
     if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
             step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
             for step in result.steps):

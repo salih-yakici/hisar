@@ -133,7 +133,8 @@ class AgentEngine:
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
                                 assistant.system_prompt, env,
-                                tuple((k.slug, k.name, k.description) for k in assistant.skills))
+                                tuple((k.slug, k.name, k.description) for k in assistant.skills),
+                                sealed=assistant.sealed)
         result.harness_version = self._harness.version if self._harness else None
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
             [SEARCH_TOOLS_SCHEMA] if spare else [])
@@ -296,9 +297,10 @@ class AgentEngine:
                         await sink(payload)
                         continue
                     chunk = payload[0]
-                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
+                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
+                    # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
                     if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
-                            and grounded():
+                            and not assistant.canary and grounded():
                         await sink({"type": "delta", "text": chunk.content})
         finally:
             if code is not None:            # oturum her durumda kapanır; çıktılar teslim edilir
@@ -314,8 +316,12 @@ class AgentEngine:
                 answer = answer.strip() or AWAITING_APPROVAL
             elif ctx.thread is None:
                 await saver.adelete_thread(thread)           # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
-        return await finish_answer(result, answer, assistant, toolbox.sources, collections, attached, caller,
-                                   self._library)
+        result = await finish_answer(result, answer, assistant, toolbox.sources, collections, attached, caller,
+                                     self._library)
+        if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
+            # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
+            await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})
+        return result
 
     async def _resume_thread(self, ctx: RunContext, assistant: AssistantDefinition,
                              action: tuple[uuid.UUID, bool], saver: Any) -> str:

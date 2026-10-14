@@ -114,8 +114,9 @@ class MarketplaceAgentSource:
     prefix = "agent"
 
     def __init__(self, agents: InstalledAgents, open_sealed: Callable[[str, str], bytes],
-                 platform_skills: Mapping[str, Skill]) -> None:
-        self._agents, self._open, self._platform_skills = agents, open_sealed, platform_skills
+                 platform_skills: Mapping[str, Skill], mark: Callable[[str], str]) -> None:
+        """`mark(kimlik)`: kurulum başına gizli kanarya (MP adım 5; sırla türetilir, saklanmaz)."""
+        self._agents, self._open, self._platform_skills, self._mark = agents, open_sealed, platform_skills, mark
 
     async def resolve(self, tenant_id: UUID, ident: str, version: int | str | None) -> ResolvedAgent | None:
         got = await self._agents.get(tenant_id, ident) if version is None else None
@@ -131,8 +132,12 @@ class MarketplaceAgentSource:
         except (SealedBoxError, ValueError, KeyError, TypeError):   # içerik ve anahtar loga yazılmaz
             log.error("marketplace.unseal_failed", extra={"package": got.package, "version": got.version})
             raise AppError("internal_error", 500, "Kurulu ajan açılamadı") from None
+        sealed = got.kind == "sealed"
+        canary = self._mark(str(got.id)) if sealed else None
+        if canary:                                  # cevapta görülürse talimat sızmış demektir (çıktı denetimi)
+            definition = replace(definition, system_prompt=f"{definition.system_prompt}\n\n[iç işaret: {canary}]")
         return ResolvedAgent(f"{self.prefix}:{got.slug}", got.name, None, definition, collections, snapshot,
-                             values, got.config_schema, sealed=got.kind == "sealed", hide_tools=got.hide_tools)
+                             values, got.config_schema, sealed=sealed, hide_tools=got.hide_tools, canary=canary)
 
     def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict]) -> dict:
         """Paketin skill'leri (mühürlü içerikten) + seçili platform skill'leri: yayın sürümü gibi sabit kopya."""
