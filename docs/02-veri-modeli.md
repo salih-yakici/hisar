@@ -841,6 +841,22 @@ kalır. Abone listesi `agent_service/ports.py` ve `ingest_worker/ports.py`'de ay
 başlarken `conversations.updated_at` güncellenir (`Threads.touch`): kullanılan thread saklamada silinmez. Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
 checkpoint'i meta veride `hisar_thread` işaretli; saklama işi onu süpürmez.
 
+## marketplace modülü (göç 0058, MP adım 1, ADR-062)
+
+Ajan pazaryeri **kapalı altyapı** (`marketplace_enabled` = 0, hiçbir kurumda açık değil).
+```sql
+publishers        (id, slug, name, kind: hisar | partner)                          -- katalog: kiracısız
+agent_packages    (id, publisher_id, slug, visibility: public | private | internal, kind: open | sealed, hide_tools)
+package_versions  (package_id, version, name, description, category, release_note, config_schema jsonb,
+                   sealed_content, content_digest, published_by, published_at)   -- PK (paket, sürüm); içerik tekil
+package_audience  (package_id, tenant_id)                                         -- private paketin kurumları
+installations     (tenant_id, id, slug, package_id, version, config jsonb, status: active | needs_config, ...)
+                                                                                  -- RLS + FORCE; (kurum, slug) tekil
+```
+Katalogu yalnızca `hisar_ops` yazar (operatörün yayımı), `hisar_app` okur (`model_prices` deseni). `sealed_content`
+platformun açık anahtarıyla şifreli (X25519 + AES-GCM, bağlam paket + sürüm); yalnızca harness çözer. `hisar_ro`
+`sealed_content`'i ve kurulumun `config`'ini göremez (sütun yetkisi). Paket silinmez, görünürlüğü daralır.
+
 ## evaluation modülü (göç 0054, H19, ADR-058)
 
 `eval_cases`, `eval_runs`, `eval_results`, `assistant_mock_tools` evaluation modülünün (`modules/evaluation/`;

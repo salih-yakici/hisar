@@ -20,7 +20,8 @@ APPS_DIR = BACKEND / "apps"
 # Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Alt dizin anahtarı (H17): sürecin
 # `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
-    "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation"},
+    "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
+                   "marketplace"},
     "agent_service": {"harness"},
     "rag_service": {"knowledge"},
     "ingest_worker": {"knowledge"},
@@ -130,7 +131,7 @@ def test_every_table_has_exactly_one_owner_module():
     missing = migration_tables() - set(owners)
     assert not missing, f"Anayasa §2'de sahibi olmayan tablo(lar): {sorted(missing)} — bir modüle ata"
     assert set(owners.values()) == {"platform", "inference", "knowledge", "studio", "harness", "connections",
-                                    "sandbox", "conversations", "evaluation"}
+                                    "sandbox", "conversations", "evaluation", "marketplace"}
 
 
 def test_processes_touch_only_their_modules_tables():
