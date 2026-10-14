@@ -1,6 +1,7 @@
 """conversations sözleşmesi (ANAYASA §2, B2): konuşmalar ve Agent Protocol thread'leri (AP adım 2, ADR-063).
 
-Thread = konuşma; sahibi bu modül. Agent Protocol thread'inin sahibi API anahtarıdır (`owner` = anahtarın izi);
+Thread = konuşma; sahibi bu modül (kimlik, sahip, meta veri). Thread'in durumu ve geçmişi harness'in checkpointer'ında
+(H20 adım 8a). Agent Protocol thread'inin sahibi API anahtarıdır (`owner` = anahtarın izi);
 portal konuşmaları (kullanıcılı) bu sözleşmede görünmez. Her çağrı sahibe süzülür: başkasının thread'i yok sayılır.
 """
 from __future__ import annotations
@@ -25,14 +26,6 @@ class Thread:
     updated_at: datetime | None = None
 
 
-@dataclass(frozen=True)
-class ThreadMessage:
-    seq: int
-    role: str                             # user | assistant
-    content: str
-    created_at: datetime | None = None
-
-
 class Threads(Protocol):
     async def create(self, tenant_id: UUID, owner: str, metadata: dict, thread_id: UUID | None = None) -> Thread:
         """`thread_id` verilir ve kiracıda varsa AppError(thread_exists, 409) — sahibi kim olursa olsun."""
@@ -41,22 +34,20 @@ class Threads(Protocol):
     async def get(self, tenant_id: UUID, owner: str, thread_id: UUID) -> Thread | None: ...
 
     async def search(self, tenant_id: UUID, owner: str, *, metadata: dict | None = None,
-                     ids: tuple[UUID, ...] | None = None, sort: str = "updated_at", descending: bool = True,
-                     limit: int = 10, offset: int = 0) -> list[Thread]:
-        """`metadata`: verilen her anahtar-değer eşleşir (içerme); `sort`: THREAD_SORTS (eşitlikte kimlik)."""
+                     ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = (), sort: str = "updated_at",
+                     descending: bool = True, limit: int = 10, offset: int = 0) -> list[Thread]:
+        """`metadata`: verilen her anahtar-değer eşleşir (içerme); `ids` yalnızca bunlar, `exclude` bunlar hariç
+        (thread durumu harness'in koşularından süzülür); `sort`: THREAD_SORTS (eşitlikte kimlik)."""
         ...
 
-    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None) -> int: ...
+    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None, *,
+                    ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = ()) -> int: ...
 
     async def update_metadata(self, tenant_id: UUID, owner: str, thread_id: UUID, metadata: dict) -> Thread | None:
         """Birleştirir (Agent Protocol PATCH): verilen anahtarlar yazılır, ötekiler kalır."""
         ...
 
     async def delete(self, tenant_id: UUID, owner: str, thread_id: UUID) -> bool: ...
-
-    async def messages(self, tenant_id: UUID, owner: str, thread_id: UUID) -> list[ThreadMessage] | None:
-        """Eskiden yeniye; thread yoksa (ya da başkasınınsa) None."""
-        ...
 
 
 def clean_metadata(raw: object) -> dict:

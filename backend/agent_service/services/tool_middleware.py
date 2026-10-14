@@ -150,15 +150,18 @@ class ToolTrace(AgentMiddleware):
                                      **({"count": s.count} if s.count is not None else {}),
                                      **({"pending": True} if s.pending else {})})
         if isinstance(out, ToolMessage) and out.artifact is None:
-            out.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:])
+            run_id = _ctx(request).run_id
+            out.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:],
+                                          str(run_id) if run_id else None)
         return out
 
 
-def restore_trail(messages: list, result: AgentResult, toolbox: Toolbox) -> None:
-    """Kurtarılan koşu (H20 adım 7b): checkpoint'teki araç iletilerinin `artifact`'ından adımlar, kaynaklar ve iz."""
+def restore_trail(messages: list, result: AgentResult, toolbox: Toolbox, run: str) -> None:
+    """Kurtarılan koşu (H20 adım 7b): checkpoint'teki bu koşunun araç iletilerinin `artifact`'ından adımlar,
+    kaynaklar ve iz (thread'de önceki koşularınki alınmaz)."""
     for message in messages:
         if isinstance(message, ToolMessage):
-            steps, sources, trace = run_trail.unpack(message.artifact)
+            steps, sources, trace = run_trail.unpack(message.artifact, run)
             result.steps.extend(steps)
             toolbox.restore_sources(sources)
             result.trace.extend(trace)

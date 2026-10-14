@@ -4,18 +4,28 @@
   (services/assistant_directory.py).
 - Thread'ler `/threads`, `/threads/search`, `/threads/count`, `/threads/{id}` (oku / metadata / sil),
   `/threads/{id}/state`, `/threads/{id}/history` (services/thread_service.py): yalnızca API anahtarının kendi
-  thread'leri.
+  thread'leri; durum checkpointer'dan (H20 adım 8a).
+- Thread'de koşu `/threads/{id}/runs` (arka plan), `/runs/wait`, `/runs/stream`, koşu listesi, oku, iptal, bekle
+  (`join`), sil (services/thread_runs.py; H20 adım 8a).
 Şimdilik müşteri API'si değildir: yalnızca portal sohbet ve gömme anahtarı (dışarı açma AP adım 4; docs/03)."""
-from fastapi import APIRouter, Depends, Request, Response
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from agent_service.api.auth import get_caller
-from agent_service.dependencies import get_assistant_directory, get_chat_service, get_thread_service
+from agent_service.dependencies import (
+    get_assistant_directory,
+    get_chat_service,
+    get_thread_run_service,
+    get_thread_service,
+)
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
 from agent_service.domain.run_stream import chat_body, values
 from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.chat_service import ChatService
+from agent_service.services.thread_runs import ThreadRunService
 from agent_service.services.thread_service import ThreadService
 from hisar_core.errors import AppError
 
@@ -129,3 +139,59 @@ async def thread_state(thread_id: str, caller: CallerKey = Depends(get_caller),
 async def thread_history(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
                          threads: ThreadService = Depends(get_thread_service)):
     return await threads.history(caller, thread_id, await _json(request))
+
+
+# --- Thread'de koşu (H20 adım 8a) ------------------------------------------------------------------------------
+_SSE = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
+
+@router.post("/threads/{thread_id}/runs")
+async def create_run(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
+                     runs: ThreadRunService = Depends(get_thread_run_service)):
+    """Arka plan koşusu (DBOS, thread'de sırayla); koşu nesnesi hemen döner."""
+    return await runs.background(caller, thread_id, await _json(request))
+
+
+@router.post("/threads/{thread_id}/runs/wait")
+async def wait_run(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
+                   runs: ThreadRunService = Depends(get_thread_run_service)):
+    return await runs.wait(caller, thread_id, await _json(request))
+
+
+@router.post("/threads/{thread_id}/runs/stream")
+async def stream_run(thread_id: str, request: Request, caller: CallerKey = Depends(get_caller),
+                     runs: ThreadRunService = Depends(get_thread_run_service)):
+    return StreamingResponse(await runs.stream(caller, thread_id, await _json(request)),
+                             media_type="text/event-stream", headers=_SSE)
+
+
+@router.get("/threads/{thread_id}/runs")
+async def list_runs(thread_id: str, limit: int = Query(10), offset: int = Query(0), status: str | None = None,
+                    caller: CallerKey = Depends(get_caller),
+                    runs: ThreadRunService = Depends(get_thread_run_service)):
+    return await runs.list(caller, thread_id, limit, offset, status)
+
+
+@router.get("/threads/{thread_id}/runs/{run_id}")
+async def get_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
+                  runs: ThreadRunService = Depends(get_thread_run_service)):
+    return await runs.get(caller, thread_id, run_id)
+
+
+@router.post("/threads/{thread_id}/runs/{run_id}/cancel")
+async def cancel_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
+                     runs: ThreadRunService = Depends(get_thread_run_service)):
+    return await runs.cancel(caller, thread_id, run_id)
+
+
+@router.get("/threads/{thread_id}/runs/{run_id}/join")
+async def join_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
+                   runs: ThreadRunService = Depends(get_thread_run_service)):
+    return await runs.join(caller, thread_id, run_id)
+
+
+@router.delete("/threads/{thread_id}/runs/{run_id}", status_code=204)
+async def delete_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
+                     runs: ThreadRunService = Depends(get_thread_run_service)):
+    await runs.delete(caller, thread_id, run_id)
+    return Response(status_code=204)

@@ -3,7 +3,8 @@
 Zamanlanmış iş (runs-worker), kiracı kiracı ve her biri kendi RLS bağlamında:
 - asistan koşu özetleri: ASSISTANT_RUN_RETENTION_DAYS;
 - çalıştırma API'si kayıtları: kurumun `api_run_retention_days` kısıtı;
-- karar verilmemiş kesintili çalıştırmaların checkpoint'leri: 24 saat (onay süresi çoktan geçmiş olur);
+- karar verilmemiş kesintili çalıştırmaların checkpoint'leri: 24 saat (onay süresi çoktan geçmiş olur); Agent
+  Protocol thread'lerininki (`hisar_thread` işaretli) kalır, thread silinince olayla gider (H20 adım 8c);
 - süresi dolan üretilen dosya kayıtları (nesneyi ingest-worker'ın sandbox süpürmesi siler);
 - webhook teslim kayıtları: kurumun `webhook_retention_days` kısıtı.
 """
@@ -57,10 +58,12 @@ class PgHarnessRetention:
             ttl=older_than)
 
     async def purge_agent_checkpoints(self, older_than: timedelta = AGENT_CHECKPOINT_TTL) -> int:
-        """En yeni checkpoint'i eski thread'ler tümüyle silinir; bekleyen işlem kaydı denetim için kalır."""
+        """En yeni checkpoint'i eski thread'ler tümüyle silinir; bekleyen işlem kaydı denetim için kalır. Agent
+        Protocol thread'inin durumu kalıcıdır (thread'in ömrü conversations'ta)."""
         stale = [r.thread_id for r in await self._s.execute(text("""
             SELECT thread_id FROM checkpoints WHERE tenant_id = :t
-             GROUP BY thread_id HAVING max(created_at) < now() - CAST(:ttl AS interval)"""),
+             GROUP BY thread_id HAVING max(created_at) < now() - CAST(:ttl AS interval)
+                AND NOT bool_or(metadata ? 'hisar_thread')"""),
             {"t": self._t, "ttl": older_than})]
         for table in _CHECKPOINT_TABLES:
             await self._s.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t AND thread_id = ANY(:th)"),

@@ -32,6 +32,7 @@ from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
 from agent_service.services.run_service import RunService
+from agent_service.services.thread_runs import ThreadRunService
 from agent_service.services.thread_service import ThreadService
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from hisar_core.objectstore import S3Bucket, S3Config
@@ -196,10 +197,12 @@ def get_threads(request: Request) -> Threads:
 
 
 def get_thread_service(
+    request: Request,
     threads: Threads = Depends(get_threads),
     limits: TenantLimits = Depends(get_tenant_limits),
 ) -> ThreadService:
-    return ThreadService(threads, limits)
+    """Thread kimliği ve sahibi conversations'ta; durumu checkpointer'da, durumu koşulardan (H20 adım 8a)."""
+    return ThreadService(threads, limits, DbRunStore(request.app.state.sessions), request.app.state.checkpointers)
 
 
 def get_chat_service(
@@ -215,6 +218,18 @@ def get_chat_service(
 
 def get_tenant_guard(request: Request) -> TenantGuard:
     return PgTenantGuard(request.app.state.sessions)
+
+
+def get_thread_run_service(
+    request: Request,
+    threads: ThreadService = Depends(get_thread_service),
+    limits: TenantLimits = Depends(get_tenant_limits),
+    runner: AgentRunner = Depends(get_agent_runner),
+) -> ThreadRunService:
+    """Thread'de koşu (H20 adım 8a): yürütme çalıştırma API'siyle aynı (RunService), koşucu istek başına."""
+    state = request.app.state
+    return ThreadRunService(threads, DbRunStore(state.sessions, getattr(state, "jobs_client", None)),
+                            build_run_service(state, runner.handle), runner.handle, limits)
 
 
 def get_caller_service(

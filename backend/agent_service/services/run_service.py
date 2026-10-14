@@ -96,16 +96,15 @@ class RunService:
             input["max_tokens"] = req.max_tokens
         if req.background:
             run_id = uuid.uuid4()
-            run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, req.model, input,
-                                            self._sealer().seal(caller.key, str(run_id)),
-                                            {k: base64.b64encode(v).decode() for k, v in req.files.items()})
+            run = await self.enqueue(caller, run_id, req.model, input,
+                                     {k: base64.b64encode(v).decode() for k, v in req.files.items()})
             if opened is not None:
                 await opened(run.id)
             return Accepted(public(run))
         run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
         if opened is not None:            # koşu açıldı: tekrar gelen istek artık onu görür (yürütme sürerken de)
             await opened(run.id)
-        return await self._run_here(caller, run, _chat_body(run), req.files, req.stream)
+        return await self._run_here(caller, run, run_chat_body(run), req.files, req.stream)
 
     async def act(self, caller: CallerKey, run_id: UUID, action_id: UUID, body: object) -> Accepted | Done | Events:
         """Onay / ret: aynı anahtar, bekleyen işlem bu çalıştırmanın."""
@@ -125,24 +124,39 @@ class RunService:
                 raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
             return Accepted(public(queued))
         run = await self._store.update(run.tenant_id, run.id, "running")
-        return await self._run_here(caller, run, _chat_body(run, command), {}, b.get("stream") is True)
+        return await self._run_here(caller, run, run_chat_body(run, command), {}, b.get("stream") is True)
 
     async def _run_here(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
                         stream: bool) -> Done | Events:
         """Senkron ya da akış: bu istek sürecinde."""
         if stream:
             return Events(self._stream(caller, run, chat, files))
-        return Done(public(await self._execute(caller, run, chat, files, raise_errors=True)))
+        return Done(public(await self.execute(caller, run, chat, files, raise_errors=True)))
 
     def _sealer(self) -> SecretBox:
         if self._box is None:
             raise AppError("queue_unavailable", 502, "Arka plan çalıştırma kapalı (RUNS_KEY_SECRET)")
         return self._box
 
+    async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict, files: dict[str, str], *,
+                      thread_id: UUID | None = None, command: dict | None = None) -> Run:
+        """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = thread). Kurumun sınırı
+        (`background_runs_per_tenant`) doluysa 429."""
+        t = caller.tenant_id
+        run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, model, input,
+                                        self._sealer().seal(caller.key, str(run_id)), files,
+                                        limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),
+                                        thread_id=thread_id, command=command)
+        if run is None:
+            raise AppError("background_run_limit", 429, "Kurumun arka plan koşusu sınırı dolu; biri bitince dene")
+        return run
+
     async def execute_queued(self, tenant_id: UUID, run_id: UUID) -> str:
         """İşçi (runs-worker, DBOS işi): kuyruktaki koşuyu alır ve yürütür. Anahtar çözülemez ya da artık geçerli
-        değilse koşu başlamaz (failed)."""
+        değilse koşu başlamaz (failed). Thread'de istek sürecinde koşu sürüyorsa "busy" (iş bekleyip yeniden dener)."""
         claimed = await self._store.claim(tenant_id, run_id)
+        if claimed == "busy":
+            return "busy"
         if claimed is None:                   # iptal edildi, bitti ya da kuyruk koşusu değil
             return "skipped"
         run = claimed.run
@@ -158,44 +172,48 @@ class RunService:
         if caller.tenant_id != tenant_id or key_ref(caller.key) != run.key_ref:
             return (await self._fail(run, "internal_error")).status
         files = {k: base64.b64decode(v) for k, v in claimed.files.items()}
-        done = await self._execute(caller, run, _chat_body(run, claimed.command), files, durable=True,
-                                   recovering=claimed.recovered)
+        done = await self.execute(caller, run, run_chat_body(run, claimed.command), files, durable=True,
+                                  recovering=claimed.recovered)
         return done.status
 
     async def _fail(self, run: Run, code: str) -> Run:
-        return await self._settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=code))
+        return await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=code))
 
-    async def _settle(self, run: Run) -> Run:
+    async def settle(self, run: Run) -> Run:
         """Durum değişikliğinin bildirimi (webhook, ADR-048); bildirim hatası sonucu etkilemez."""
         if self._notify is not None and run.status in ("requires_action", "completed", "failed"):
             await self._notify(run.tenant_id, public(run))
         return run
 
-    async def _execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                       raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
+    async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
+                      raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
+        """Koşuyu bu süreçte yürütür ve sonucunu yazar (senkron, işçi ya da thread koşusu)."""
+        extra: dict = {"durable": True, "recovering": recovering} if durable else {}
+        if run.thread_id is not None:
+            extra["thread"] = str(run.thread_id)
         try:
-            outcome = await self._handle(caller, chat, run_id=run.id, inline_files=files,
-                                         **({"durable": True, "recovering": recovering} if durable else {}))
+            outcome = await self._handle(caller, chat, run_id=run.id, inline_files=files, **extra)
         except asyncio.CancelledError:
-            await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
+            if not durable:                    # arka plan koşusu süreç kapanınca kalır: DBOS kurtarır
+                await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
             raise
         except AppError as exc:
-            run = await self._settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
             if raise_errors:
                 raise
             return run
         except Exception as exc:  # noqa: BLE001 — arka planda düşen çalıştırma kayıtta görünür
             log.exception("runs.failed", exc_info=exc)
-            return await self._settle(await self._store.update(run.tenant_id, run.id, "failed",
+            return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
         if await self._store.status(run.tenant_id, run.id) == "cancelled":   # iptal edildi: sonuç yazılmaz
             return run
         if not isinstance(outcome, Completion):          # akışsız çağrıldı; savunma
-            return await self._settle(await self._store.update(run.tenant_id, run.id, "failed",
+            return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
         message = outcome.body["choices"][0]["message"].get("content") or ""
         status, output, required = outcome_of(outcome.body.get("metadata") or {}, message)
-        return await self._settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        return await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
 
     async def _stream(self, caller: CallerKey, run: Run, chat: dict,
                       files: dict[str, bytes]) -> AsyncIterator[bytes]:
@@ -211,7 +229,7 @@ class RunService:
                 for payload in _payloads(raw):
                     if "error" in payload:
                         err = payload["error"] if isinstance(payload["error"], dict) else {}
-                        failed = await self._settle(await self._store.update(
+                        failed = await self.settle(await self._store.update(
                             run.tenant_id, run.id, "failed", error_code=str(err.get("code") or "internal_error")))
                         yield _event("run.failed", public(failed))
                         return
@@ -225,11 +243,11 @@ class RunService:
                     if isinstance(payload.get("metadata"), dict):
                         meta = payload["metadata"]
         except AppError as exc:
-            failed = await self._settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
             yield _event("run.failed", public(failed))
             return
         status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
-        done = await self._settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        done = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
         yield _event("run.requires_action" if status == "requires_action" else "run.completed", public(done))
 
     # --- oku / iptal / dosya ---------------------------------------------------------------------------------
@@ -286,7 +304,7 @@ def _api_only(caller: CallerKey) -> None:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
-def _chat_body(run: Run, command: dict | None = None) -> dict:
+def run_chat_body(run: Run, command: dict | None = None) -> dict:
     """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
     body: dict = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
     if run.input.get("collection_ids"):

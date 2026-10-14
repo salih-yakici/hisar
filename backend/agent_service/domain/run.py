@@ -40,6 +40,7 @@ class Run:
     created_at: datetime
     updated_at: datetime
     durable: bool = False              # arka plan (DBOS, H20 adım 7b): işçi yürütür, düşerse kurtarılır
+    thread_id: UUID | None = None      # Agent Protocol thread'i (H20 adım 8a); /v1/runs koşusunda yok
 
 
 @dataclass(frozen=True)

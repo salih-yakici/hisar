@@ -1,20 +1,28 @@
-"""Agent Protocol thread uçları (AP adım 2): LangGraph Server API biçimi, kaynak conversations `Threads` sözleşmesi.
+"""Agent Protocol thread uçları (AP adım 2; H20 adım 8a): LangGraph Server API biçimi.
 
-Thread'in sahibi API anahtarıdır (anahtarın izi); portal sohbet ve gömme anahtarı 404 (portal konuşmaları portalın
-kendi API'sinde). Durum ve geçmiş sahibin kendi iletilerinden; LangGraph'ın iç ara adımları dökülmez. Kopyalama,
-budama, durumu elle yazma ve checkpoint'ten okuma yok (AP K4).
+Thread'in kimliği, sahibi ve meta verisi conversations `Threads` sözleşmesinde; durumu ve geçmişi harness'in
+checkpointer'ında (LangGraph thread'i aynı kimlikle), durumu (idle / busy / interrupted / error) koşulardan. Sahibi API
+anahtarıdır (anahtarın izi); portal sohbet ve gömme anahtarı 404 (portal konuşmaları portalın kendi API'sinde).
+İletiler LangGraph biçiminde (K11: human, ai + tool_calls, tool); koşunun iç payı (`artifact`) ve kullanım meta verisi
+dökülmez. Kopyalama, budama ve durumu elle yazma yok (AP K4).
 """
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import key_ref
-from agent_service.ports import TenantLimits
+from agent_service.domain.run_trail import RUN_KEY
+from agent_service.ports import RunStore, TenantLimits
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.conversations.contract import THREAD_SORTS, Thread, ThreadMessage, Threads, clean_metadata
+from modules.conversations.contract import THREAD_SORTS, Thread, Threads, clean_metadata
+
+Checkpoints = Callable[[UUID], Awaitable[Any]]       # kiracı → LangGraph checkpointer (ADR-064)
+STATUSES = ("idle", "busy", "interrupted", "error")
+_HIDDEN = {"artifact", "usage_metadata", "response_metadata"}
 
 THREAD_FIELDS = ("thread_id", "created_at", "updated_at", "metadata", "status", "values", "interrupts")
 _CREATE_KEYS = {"thread_id", "metadata", "if_exists"}
@@ -23,34 +31,52 @@ _COUNT_KEYS = {"metadata", "status"}
 _HISTORY_KEYS = {"limit", "before", "metadata"}
 
 
-def _message(thread_id: UUID, m: ThreadMessage) -> dict:
-    return {"type": "human" if m.role == "user" else "ai", "content": m.content, "id": f"{thread_id}:{m.seq}"}
+def message_out(m: Any) -> dict:
+    """LangChain iletisi → LangGraph sunucusunun dökümü (K11); iç pay ve kullanım çıkar."""
+    return m.model_dump(exclude=_HIDDEN) if hasattr(m, "model_dump") else dict(m)
 
 
-def _checkpoint(thread_id: UUID, n: int) -> dict:
-    """Checkpoint kimliği = durumdaki ileti sayısı (iç LangGraph checkpoint'i değil)."""
-    return {"thread_id": str(thread_id), "checkpoint_ns": "", "checkpoint_id": str(n)}
-
-
-def thread_out(t: Thread, messages: list[ThreadMessage] | None = None) -> dict:
+def thread_out(t: Thread, status: str = "idle", values: dict | None = None, interrupts: list | None = None) -> dict:
     return {"thread_id": str(t.id), "created_at": t.created_at.isoformat() if t.created_at else None,
             "updated_at": t.updated_at.isoformat() if t.updated_at else None, "metadata": t.metadata,
-            "status": "idle",
-            "values": None if messages is None else {"messages": [_message(t.id, m) for m in messages]},
-            "interrupts": {}}
+            "status": status, "values": values, "interrupts": {"": interrupts} if interrupts else {}}
 
 
-def _state(t: Thread, messages: list[ThreadMessage], n: int) -> dict:
-    """İlk `n` iletiden sonraki durum."""
-    created = messages[n - 1].created_at if n and messages[n - 1].created_at else t.created_at
-    return {"values": {"messages": [_message(t.id, m) for m in messages[:n]]}, "next": [],
-            "checkpoint": _checkpoint(t.id, n), "metadata": {}, "created_at": created.isoformat() if created else None,
-            "parent_checkpoint": _checkpoint(t.id, n - 1) if n else None, "tasks": [], "interrupts": []}
+def _checkpoint(thread_id: UUID, config: dict | None) -> dict | None:
+    if not config:
+        return None
+    return {"thread_id": str(thread_id), "checkpoint_ns": config["configurable"].get("checkpoint_ns", ""),
+            "checkpoint_id": config["configurable"].get("checkpoint_id")}
+
+
+def _interrupts(tup: Any, required: dict | None) -> list[dict]:
+    """Bekleyen kesintiler; değer koşunun bekleyen işlemiyle (araç, argüman) zenginleşir (K12)."""
+    out = []
+    for _task, channel, value in tup.pending_writes or []:
+        if channel == "__interrupt__":
+            for i in value if isinstance(value, list) else [value]:
+                v = i.value if isinstance(i.value, dict) else {"value": i.value}
+                out.append({"value": v | ((required or {}).get("action") or {}), "id": i.id})
+    return out
+
+
+def state_out(thread_id: UUID, tup: Any, required: dict | None = None) -> dict:
+    """Checkpoint → Agent Protocol thread durumu."""
+    if tup is None:
+        return {"values": {"messages": []}, "next": [], "checkpoint": _checkpoint(thread_id, {"configurable": {}}),
+                "metadata": {}, "created_at": None, "parent_checkpoint": None, "tasks": [], "interrupts": []}
+    interrupts = _interrupts(tup, required)
+    meta = tup.metadata or {}
+    return {"values": {"messages": [message_out(m) for m in tup.checkpoint["channel_values"].get("messages", [])]},
+            "next": ["tools"] if interrupts else [], "checkpoint": _checkpoint(thread_id, tup.config),
+            "metadata": {"source": meta.get("source"), "step": meta.get("step"), "run_id": meta.get(RUN_KEY)},
+            "created_at": tup.checkpoint.get("ts"), "parent_checkpoint": _checkpoint(thread_id, tup.parent_config),
+            "tasks": [], "interrupts": interrupts}
 
 
 class ThreadService:
-    def __init__(self, threads: Threads, limits: TenantLimits) -> None:
-        self._threads, self._limits = threads, limits
+    def __init__(self, threads: Threads, limits: TenantLimits, runs: RunStore, checkpoints: Checkpoints) -> None:
+        self._threads, self._limits, self._runs, self._checkpoints = threads, limits, runs, checkpoints
 
     async def create(self, caller: CallerKey, payload: object) -> dict:
         owner, body = _owner(caller), _body(payload, _CREATE_KEYS)
@@ -69,12 +95,14 @@ class ThreadService:
         return thread_out(await self._threads.create(caller.tenant_id, owner, metadata, thread_id))
 
     async def get(self, caller: CallerKey, thread_id: str) -> dict:
-        t, messages = await self._load(caller, thread_id)
-        return thread_out(t, messages)
+        t = await self.owned(caller, thread_id)
+        status = (await self._runs.thread_activity(caller.tenant_id, [t.id])).get(t.id, "idle")
+        state = await self._state(caller, t.id)
+        return thread_out(t, status, state["values"], state["interrupts"])
 
     async def search(self, caller: CallerKey, payload: object) -> list[dict]:
         owner, body = _owner(caller), _body(payload, _SEARCH_KEYS)
-        metadata, idle = _metadata(body.get("metadata")), _status(body.get("status"))
+        metadata, status = _metadata(body.get("metadata")), _status(body.get("status"))
         limit, offset = await self._page(caller, body)
         sort, order = body.get("sort_by") or "updated_at", body.get("sort_order") or "desc"
         if sort not in THREAD_SORTS or order not in ("asc", "desc"):
@@ -85,17 +113,19 @@ class ThreadService:
         ids = body.get("ids")
         if ids is not None and not isinstance(ids, list):
             raise AppError("validation_error", 422, "ids liste olmalı")
-        if not idle:
-            return []
-        found = await self._threads.search(caller.tenant_id, owner, metadata=metadata or None,
-                                           ids=tuple(_uuid(i) for i in ids) if ids is not None else None,
-                                           sort=sort, descending=order == "desc", limit=limit, offset=offset)
-        return [{k: v for k, v in thread_out(t).items() if select is None or k in select} for t in found]
+        activity = await self._runs.thread_activity(caller.tenant_id)
+        only, exclude = _by_status(activity, status, tuple(_uuid(i) for i in ids) if ids is not None else None)
+        found = await self._threads.search(caller.tenant_id, owner, metadata=metadata or None, ids=only,
+                                           exclude=exclude, sort=sort, descending=order == "desc", limit=limit,
+                                           offset=offset)
+        return [{k: v for k, v in thread_out(t, activity.get(t.id, "idle")).items() if select is None or k in select}
+                for t in found]
 
     async def count(self, caller: CallerKey, payload: object) -> int:
         owner, body = _owner(caller), _body(payload, _COUNT_KEYS)
-        metadata, idle = _metadata(body.get("metadata")), _status(body.get("status"))
-        return await self._threads.count(caller.tenant_id, owner, metadata or None) if idle else 0
+        metadata, status = _metadata(body.get("metadata")), _status(body.get("status"))
+        only, exclude = _by_status(await self._runs.thread_activity(caller.tenant_id), status, None)
+        return await self._threads.count(caller.tenant_id, owner, metadata or None, ids=only, exclude=exclude)
 
     async def update(self, caller: CallerKey, thread_id: str, payload: object) -> dict:
         owner, body = _owner(caller), _body(payload, {"metadata"})
@@ -103,43 +133,52 @@ class ThreadService:
                                                       _metadata(body.get("metadata")))
         if updated is None:
             raise _missing()
-        return thread_out(updated)
+        return thread_out(updated, (await self._runs.thread_activity(caller.tenant_id, [updated.id])).get(
+            updated.id, "idle"))
 
     async def delete(self, caller: CallerKey, thread_id: str) -> None:
         if not await self._threads.delete(caller.tenant_id, _owner(caller), _uuid(thread_id)):
             raise _missing()
 
     async def state(self, caller: CallerKey, thread_id: str) -> dict:
-        t, messages = await self._load(caller, thread_id)
-        return _state(t, messages, len(messages))
+        t = await self.owned(caller, thread_id)
+        return await self._state(caller, t.id)
 
     async def history(self, caller: CallerKey, thread_id: str, payload: object) -> list[dict]:
-        """Her asistan cevabından sonraki durum, en yeni önce; `before` o checkpoint'ten öncekiler."""
+        """Checkpoint'ler, en yeni önce (`aget_state_history` gibi); `before` o checkpoint'ten öncekiler,
+        `metadata` checkpoint meta verisinde içerme."""
         body = _body(payload, _HISTORY_KEYS)
-        t, messages = await self._load(caller, thread_id)
+        t = await self.owned(caller, thread_id)
         limit = body.get("limit", 10)
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)
         if not (_int(limit) and 1 <= limit <= page_max):
             raise AppError("validation_error", 422, f"limit 1–{page_max} olmalı")
-        if body.get("metadata"):
-            return []                                    # checkpoint'lerde metadata yok
-        cut = len(messages)
         before = body.get("before")
         if before is not None:
             raw = before.get("configurable", before).get("checkpoint_id") if isinstance(before, dict) else before
-            if not (isinstance(raw, str) and raw.isdigit()):
+            if not isinstance(raw, str) or not raw:
                 raise AppError("validation_error", 422, "before: checkpoint_id")
-            cut = int(raw) - 1
-        points = [n for n in range(min(cut, len(messages)), 0, -1) if messages[n - 1].role == "assistant"]
-        return [_state(t, messages, n) for n in points[:limit]]
+            before = {"configurable": {"thread_id": str(t.id), "checkpoint_ns": "", "checkpoint_id": raw}}
+        metadata = body.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise AppError("validation_error", 422, "metadata nesne olmalı")
+        saver = await self._checkpoints(caller.tenant_id)
+        return [state_out(t.id, tup) async for tup in saver.alist(
+            {"configurable": {"thread_id": str(t.id), "checkpoint_ns": ""}}, filter=metadata or None, before=before,
+            limit=limit)]
 
-    async def _load(self, caller: CallerKey, thread_id: str) -> tuple[Thread, list[ThreadMessage]]:
-        owner, tid = _owner(caller), _uuid(thread_id)
-        t = await self._threads.get(caller.tenant_id, owner, tid)
-        messages = await self._threads.messages(caller.tenant_id, owner, tid) if t is not None else None
-        if t is None or messages is None:
+    async def owned(self, caller: CallerKey, thread_id: str | UUID) -> Thread:
+        """Çağıranın thread'i; değilse 404."""
+        t = await self._threads.get(caller.tenant_id, _owner(caller), _uuid(thread_id))
+        if t is None:
             raise _missing()
-        return t, messages
+        return t
+
+    async def _state(self, caller: CallerKey, thread_id: UUID) -> dict:
+        saver = await self._checkpoints(caller.tenant_id)
+        tup = await saver.aget_tuple({"configurable": {"thread_id": str(thread_id), "checkpoint_ns": ""}})
+        last = await self._runs.last_thread_run(caller.tenant_id, thread_id) if tup and tup.pending_writes else None
+        return state_out(thread_id, tup, last.required_action if last else None)
 
     async def _page(self, caller: CallerKey, body: dict) -> tuple[int, int]:
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)
@@ -174,11 +213,21 @@ def _metadata(raw: object) -> dict:
         raise AppError("validation_error", 422, str(exc)) from None
 
 
-def _status(raw: object) -> bool:
-    """Durum süzgeci: thread'ler bugün hep `idle` (onay bekleyen işlem adım 3'te `interrupted`)."""
-    if raw is not None and raw not in ("idle", "busy", "interrupted", "error"):
+def _status(raw: object) -> str | None:
+    if raw is not None and raw not in STATUSES:
         raise AppError("validation_error", 422, "status: idle | busy | interrupted | error")
-    return raw in (None, "idle")
+    return raw
+
+
+def _by_status(activity: dict[UUID, str], status: str | None,
+               ids: tuple[UUID, ...] | None) -> tuple[tuple[UUID, ...] | None, tuple[UUID, ...]]:
+    """Durum süzgeci → (yalnızca bunlar, bunlar hariç). Durum koşulardan (harness); boşta = koşusu olmayan da."""
+    if status is None:
+        return ids, ()
+    if status == "idle":
+        return ids, tuple(activity)
+    matching = tuple(i for i, a in activity.items() if a == status and (ids is None or i in ids))
+    return matching, ()
 
 
 def _uuid(raw: object) -> UUID:

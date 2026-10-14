@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
-from modules.conversations.contract import THREAD_SORTS, Thread, ThreadMessage, clean_metadata
+from modules.conversations.contract import THREAD_SORTS, Thread, clean_metadata
 
 
 class FakeThreads:
@@ -14,7 +14,6 @@ class FakeThreads:
 
     def __init__(self) -> None:
         self.threads: dict[tuple[UUID, UUID], tuple[str, Thread]] = {}       # (kiracı, kimlik) → (sahip, thread)
-        self.texts: dict[UUID, list[ThreadMessage]] = {}
         self._clock = datetime(2026, 10, 1, tzinfo=UTC)
 
     def _now(self) -> datetime:
@@ -38,22 +37,23 @@ class FakeThreads:
     async def get(self, tenant_id: UUID, owner: str, thread_id: UUID) -> Thread | None:
         return self._owned(tenant_id, owner, thread_id)
 
-    def _matching(self, tenant_id, owner, metadata, ids) -> list[Thread]:
+    def _matching(self, tenant_id, owner, metadata, ids, exclude=()) -> list[Thread]:
         return [t for (tn, _), (o, t) in self.threads.items() if tn == tenant_id and o == owner
                 and all(t.metadata.get(k) == v for k, v in (metadata or {}).items())
-                and (ids is None or t.id in ids)]
+                and (ids is None or t.id in ids) and t.id not in exclude]
 
     async def search(self, tenant_id: UUID, owner: str, *, metadata: dict | None = None,
-                     ids: tuple[UUID, ...] | None = None, sort: str = "updated_at", descending: bool = True,
-                     limit: int = 10, offset: int = 0) -> list[Thread]:
+                     ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = (), sort: str = "updated_at",
+                     descending: bool = True, limit: int = 10, offset: int = 0) -> list[Thread]:
         if sort not in THREAD_SORTS:
             raise KeyError(sort)
-        rows = sorted(self._matching(tenant_id, owner, metadata, ids), key=lambda t: str(t.id))
+        rows = sorted(self._matching(tenant_id, owner, metadata, ids, exclude), key=lambda t: str(t.id))
         rows.sort(key=lambda t: getattr(t, sort), reverse=descending)
         return rows[offset:offset + limit]
 
-    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None) -> int:
-        return len(self._matching(tenant_id, owner, metadata, None))
+    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None, *,
+                    ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = ()) -> int:
+        return len(self._matching(tenant_id, owner, metadata, ids, exclude))
 
     async def update_metadata(self, tenant_id: UUID, owner: str, thread_id: UUID, metadata: dict) -> Thread | None:
         current = self._owned(tenant_id, owner, thread_id)
@@ -68,10 +68,4 @@ class FakeThreads:
         if self._owned(tenant_id, owner, thread_id) is None:
             return False
         del self.threads[(tenant_id, thread_id)]
-        self.texts.pop(thread_id, None)
         return True
-
-    async def messages(self, tenant_id: UUID, owner: str, thread_id: UUID) -> list[ThreadMessage] | None:
-        if self._owned(tenant_id, owner, thread_id) is None:
-            return None
-        return list(self.texts.get(thread_id, []))

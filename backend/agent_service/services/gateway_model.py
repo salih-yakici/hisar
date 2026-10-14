@@ -7,6 +7,7 @@ anahtarıyla, LiteLLM adaptörünün hata eşlemesi, koruma ve bütçe davranı�
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
 
@@ -155,7 +156,9 @@ def to_langchain(messages: list[dict]) -> list[BaseMessage]:
         elif role == "assistant":
             message = from_openai(m)
             if m.get("hisar_injected"):           # ajanın kendi yaptığı adım (ön arama): tur sayılmaz
-                message.id = f"{INJECTED_PREFIX}{len(out)}"
+                # Kimlik tekil: thread'de koşular birikir, aynı kimlik LangGraph'ın ileti birleştiricisinde öncekini
+                # ezerdi (H20 adım 8a)
+                message.id = f"{INJECTED_PREFIX}{uuid.uuid4().hex}"
             out.append(message)
         elif role == "tool":
             out.append(ToolMessage(content=m.get("content") or "", tool_call_id=m.get("tool_call_id") or "",

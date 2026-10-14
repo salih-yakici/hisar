@@ -165,19 +165,21 @@ class AgentRunner:
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,
-                     recovering: bool = False) -> ChatOutcome:
+                     recovering: bool = False, thread: str | None = None) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici. `run_id` / `inline_files`: çalıştırma API'si
         (ADR-046) — üretilen dosya çalıştırmaya bağlanır, API girdisi dosyalar sandbox'a `girdi/` olarak girer.
         İstek bağlamı `RunContext`'te (Ç3); bu nesnede istek durumu tutulmaz.
         `protocol`: akışın tel biçimi — "openai" (müşteri API'si) ya da "agent" (Agent Protocol, portal; HS 4c).
-        `durable` / `recovering`: arka plan koşusu (DBOS işi, H20 adım 7b) ve onun kurtarılması."""
+        `durable` / `recovering`: arka plan koşusu (DBOS işi, H20 adım 7b) ve onun kurtarılması. `thread`: Agent
+        Protocol thread'i (8a); geçmiş checkpoint'te, iletiler yalnızca bu koşunun girdisi."""
         slug = str(body.get("model", ""))[len(ASSISTANT_PREFIX):]
         messages = conversation(body.get("messages"))
         if not messages or messages[-1]["role"] != "user":
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
         started = time.monotonic()
         ctx = run_context(caller, body, approvals_possible=self._pending is not None and self._checkpoints is not None,
-                          run_id=run_id, inline_files=inline_files, durable=durable, recovering=recovering)
+                          run_id=run_id, inline_files=inline_files, durable=durable, recovering=recovering,
+                          thread=thread)
         assistant, resolved, collections = await self._resolver.resolve(caller, slug, body, ctx.channel,
                                                                         environment=ctx.environment)
         ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user))
@@ -244,7 +246,8 @@ class AgentRunner:
             sum(1 for e in result.trace if e.get("k") == "model") if result else 0,
             result.retries if result else 0, bool(result and result.fallback_used),
             finish(exc, result), tuple(result.trace) if result else (),
-            str(ctx.run_id) if ctx.run_id else None, ctx.resuming)
+            # thread'de devam kendi koşusudur (özet kendi satırına); /v1/runs devamı alt satır
+            str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None)
         if record.retries or record.fallback_used:
             metrics.observe_recovery(record.retries, record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,

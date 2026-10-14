@@ -826,6 +826,16 @@ CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS
 ```
 Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
 
+**Göç 0057 (H20 adım 8a):** thread'de koşu.
+```sql
+end_user text CHECK (end_user ~ '^[A-Za-z0-9._:-]{1,64}$')     -- son kullanıcı (adım 8d); 0055'te eksik kalmıştı
+CREATE UNIQUE INDEX runs_thread_running ON runs (tenant_id, thread_id) WHERE status = 'running' AND thread_id IS NOT NULL
+CREATE INDEX runs_thread_list ON runs (tenant_id, thread_id, created_at DESC) WHERE thread_id IS NOT NULL
+```
+Thread başına tek süren koşu DB'de: istek sürecindeki koşu ile işçi yarışırsa ikincisi durur (işçi bekleyip yeniden
+dener). Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
+checkpoint'i meta veride `hisar_thread` işaretli; saklama işi onu süpürmez.
+
 ## evaluation modülü (göç 0054, H19, ADR-058)
 
 `eval_cases`, `eval_runs`, `eval_results`, `assistant_mock_tools` evaluation modülünün (`modules/evaluation/`;

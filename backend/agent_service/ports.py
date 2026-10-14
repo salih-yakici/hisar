@@ -2,7 +2,7 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from agent_service.domain.caller import CallerKey
@@ -216,8 +216,31 @@ class RunStore(Protocol):
         ...
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
-                      input: dict, key_sealed: str, files: dict[str, str]) -> Run:
-        """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`)."""
+                      input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
+                      thread_id: UUID | None = None, command: dict | None = None) -> Run | None:
+        """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`, bölüm = thread). Kiracının
+        kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None."""
+        ...
+
+    async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
+                               key_alias: str | None, model: str, input: dict) -> Run | None:
+        """İstek sürecindeki thread koşusu: thread'de kuyrukta ya da süren koşu yoksa running açılır; varsa None."""
+        ...
+
+    async def thread_runs(self, tenant_id: UUID, thread_id: UUID, key_ref: str, limit: int, offset: int,
+                          status: str | None = None) -> list[Run]:
+        """Thread'in koşuları, yeniden eskiye; `status` Agent Protocol durumu (pending, running, …)."""
+        ...
+
+    async def last_thread_run(self, tenant_id: UUID, thread_id: UUID) -> Run | None: ...
+
+    async def thread_activity(self, tenant_id: UUID, thread_ids: list[UUID] | None = None) -> dict[UUID, str]:
+        """Boşta olmayan thread'ler: busy (kuyrukta / sürüyor) | interrupted (onay bekliyor) | error (son koşu
+        hatalı). `thread_ids` verilmezse kiracının hepsi."""
+        ...
+
+    async def delete_run(self, tenant_id: UUID, run_id: UUID, key_ref: str) -> bool | None:
+        """Bitmiş koşuyu siler; koşu yoksa None, sürüyorsa False."""
         ...
 
     async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_sealed: str,
@@ -226,9 +249,9 @@ class RunStore(Protocol):
         işlem için beklemiyorsa (başka karar önce geldi) None."""
         ...
 
-    async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | None:
+    async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | Literal["busy"] | None:
         """Kuyruktaki koşuyu al: pending → running (ya da kurtarmada running kalır). Kuyruk koşusu değilse, iptal
-        edildiyse ya da bittiyse None."""
+        edildiyse ya da bittiyse None; thread'de başka koşu sürüyorsa "busy" (işçi bekleyip yeniden dener)."""
         ...
 
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None: ...
@@ -247,13 +270,14 @@ class RunIdempotency(Protocol):
 
 
 # Arka plan koşusu (H20 adım 7b, §15.13): runs-worker yürütür. DBOS'ta yalnızca kimlikler (§2); bölüm = koşunun
-# thread'i (bugün koşu kimliği; Agent Protocol thread'leri adım 8'de). İş kimliği dağıtım başına tekil.
+# thread'i. İş kimliği dağıtım başına tekil.
 RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW = "hisar-runs", "agent-runs", "harness.run_background"
 
 
-def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start") -> Job:
+def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: UUID | None = None) -> Job:
+    """Bölüm = thread (thread'de koşular sırayla, `enqueue`); /v1/runs koşusunun thread'i koşunun kendisi."""
     return Job(RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW, f"run:{run_id}:{dispatch}", (tenant_id, run_id),
-               partition=str(run_id))
+               partition=str(thread_id or run_id))
 
 
 # Webhook teslim işi (H17): webhook-worker yürütür; sözleşme portal_api.ports ile aynı (servisler birbirini import

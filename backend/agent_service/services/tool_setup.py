@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import re
+import uuid
 from dataclasses import replace
 
 from agent_service.domain import run_trail, tool_result
@@ -202,7 +203,8 @@ class ToolSetup:
         return BUILTIN_HINTS.get(name, {}).get(status)
 
     @staticmethod
-    async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int) -> list[dict]:
+    async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int,
+                       run: str | None = None) -> list[dict]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
         args = {"query": messages[-1]["content"][:500]}
         cited, error = len(toolbox.sources), None
@@ -216,13 +218,13 @@ class ToolSetup:
         step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == "empty")
         result.steps.append(step)
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
-        call_id = "prefetch-search"
+        call_id = f"prefetch-{uuid.uuid4().hex[:12]}"           # thread'de her koşunun kendi çağrısı
         return [*messages,
                 {"role": "assistant", "content": "", "hisar_injected": True,
                  "tool_calls": [{"id": call_id, "type": "function", "function": {
                      "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
                 {"role": "tool", "tool_call_id": call_id, "content": output,
-                 "artifact": run_trail.pack([step], toolbox.sources[cited:], [])}]
+                 "artifact": run_trail.pack([step], toolbox.sources[cited:], [], run)}]
 
 
 def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:

@@ -9,10 +9,12 @@ anahtar, satır içi dosyalar, devam kararı) koşu pending / running dışına 
 from __future__ import annotations
 
 import json
+from typing import Literal
 from uuid import UUID
 
 from dbos import DBOSClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_service.domain.run import Claimed, Run
@@ -21,12 +23,13 @@ from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 
 _FIELDS = ("id", "tenant_id", "key_ref", "key_alias", "model", "status", "input", "output", "required_action",
-           "error_code", "created_at", "updated_at")
+           "error_code", "created_at", "updated_at", "thread_id")
 _COLS = ", ".join(_FIELDS) + ", key_sealed IS NOT NULL AS durable"
 # Koşu kuyruktan çıkınca (pending / running dışı) yürütme verisi boşalır
 _CLEAR = ("key_sealed = CASE WHEN :st IN ('pending', 'running') THEN key_sealed END, "
           "input_files = CASE WHEN :st IN ('pending', 'running') THEN input_files END, "
           "command = CASE WHEN :st IN ('pending', 'running') THEN command END")
+STALE = "45 minutes"     # istek sürecindeki koşu bu süreden uzun running ise süreç düşmüştür (RUN_STALE ile aynı)
 _TO_DB = {"queued": "pending", "running": "running", "requires_action": "interrupted", "completed": "success",
           "failed": "error", "cancelled": "interrupted"}
 _FROM_DB = {"pending": "queued", "running": "running", "success": "completed", "error": "failed"}
@@ -42,10 +45,14 @@ def _json(v):
     return v if v is None or isinstance(v, dict) else json.loads(v)
 
 
+def _slug(model: str) -> str | None:
+    return model.partition(":")[2].split("@")[0][:80] or None
+
+
 def _run(r) -> Run:
     required = _json(r.required_action)
     return Run(r.id, r.tenant_id, r.key_ref, r.key_alias, r.model, api_status(r.status, required), _json(r.input),
-               _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable))
+               _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable), r.thread_id)
 
 
 class DbRunStore:
@@ -85,19 +92,94 @@ class DbRunStore:
         return _run(row)
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
-                      input: dict, key_sealed: str, files: dict[str, str]) -> Run:
+                      input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
+                      thread_id: UUID | None = None, command: dict | None = None) -> Run | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            # Kiracı başına sınır (background_runs_per_tenant): eşzamanlı iki istek sınırı bir aşabilir; kabul
+            row = (await s.execute(text(f"""
+                INSERT INTO runs (tenant_id, id, thread_id, key_ref, key_alias, model, status, input, channel,
+                                  assistant_slug, key_sealed, input_files, command)
+                SELECT :t, :id, :th, :k, :a, :m, 'pending', CAST(:i AS jsonb), 'api', :slug, :ks, CAST(:f AS jsonb),
+                       CAST(:c AS jsonb)
+                 WHERE (SELECT count(*) FROM runs WHERE tenant_id = :t AND key_sealed IS NOT NULL
+                          AND status IN ('pending', 'running')) < :lim
+                RETURNING {_COLS}"""),
+                {"t": tenant_id, "id": run_id, "th": thread_id, "k": key_ref, "a": key_alias, "m": model,
+                 "slug": _slug(model), "i": json.dumps(input, ensure_ascii=False), "ks": key_sealed,
+                 "f": json.dumps(files) if files else None, "c": json.dumps(command) if command else None,
+                 "lim": limit})).first()
+            if row is None:
+                return None
+            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, thread_id=thread_id))
+        return _run(row)
+
+    async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
+                               key_alias: str | None, model: str, input: dict) -> Run | None:
+        try:
+            async with tenant_session(self._sessions, tenant_id) as s:
+                # İstek sürecinde yarım kalmış koşu (süreç düştü) thread'i kilitlemesin: bayatsa hata (interrupted)
+                await s.execute(text("""
+                    UPDATE runs SET status = 'error', error_code = 'interrupted'
+                     WHERE tenant_id = :t AND thread_id = :th AND status = 'running' AND key_sealed IS NULL
+                       AND updated_at < now() - CAST(:stale AS interval)"""),
+                    {"t": tenant_id, "th": thread_id, "stale": STALE})
+                row = (await s.execute(text(f"""
+                    INSERT INTO runs (tenant_id, id, thread_id, key_ref, key_alias, model, status, input, channel,
+                                      assistant_slug)
+                    SELECT :t, :id, :th, :k, :a, :m, 'running', CAST(:i AS jsonb), 'api', :slug
+                     WHERE NOT EXISTS (SELECT 1 FROM runs WHERE tenant_id = :t AND thread_id = :th
+                                          AND status IN ('pending', 'running'))
+                    RETURNING {_COLS}"""),
+                    {"t": tenant_id, "id": run_id, "th": thread_id, "k": key_ref, "a": key_alias, "m": model,
+                     "slug": _slug(model), "i": json.dumps(input, ensure_ascii=False)})).first()
+        except IntegrityError:                  # aynı anda başka koşu running oldu (runs_thread_running)
+            return None
+        return _run(row) if row else None
+
+    async def thread_runs(self, tenant_id: UUID, thread_id: UUID, key_ref: str, limit: int, offset: int,
+                          status: str | None = None) -> list[Run]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(text(f"""
+                SELECT {_COLS} FROM runs
+                 WHERE tenant_id = :t AND thread_id = :th AND key_ref = :k
+                   AND (CAST(:st AS text) IS NULL OR status = :st)
+                 ORDER BY created_at DESC, id LIMIT :n OFFSET :o"""),
+                {"t": tenant_id, "th": thread_id, "k": key_ref, "st": status, "n": limit, "o": offset})
+        return [_run(r) for r in rows]
+
+    async def last_thread_run(self, tenant_id: UUID, thread_id: UUID) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
-                INSERT INTO runs (tenant_id, id, key_ref, key_alias, model, status, input, channel, assistant_slug,
-                                  key_sealed, input_files)
-                VALUES (:t, :id, :k, :a, :m, 'pending', CAST(:i AS jsonb), 'api', :slug, :ks, CAST(:f AS jsonb))
-                RETURNING {_COLS}"""),
-                {"t": tenant_id, "id": run_id, "k": key_ref, "a": key_alias, "m": model,
-                 "slug": model.partition(":")[2].split("@")[0][:80] or None,
-                 "i": json.dumps(input, ensure_ascii=False), "ks": key_sealed,
-                 "f": json.dumps(files) if files else None})).one()
-            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id))
-        return _run(row)
+                SELECT {_COLS} FROM runs WHERE tenant_id = :t AND thread_id = :th
+                 ORDER BY created_at DESC, id LIMIT 1"""), {"t": tenant_id, "th": thread_id})).first()
+        return _run(row) if row else None
+
+    async def thread_activity(self, tenant_id: UUID, thread_ids: list[UUID] | None = None) -> dict[UUID, str]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(text("""
+                SELECT thread_id,
+                       CASE WHEN bool_or(status IN ('pending', 'running')) THEN 'busy'
+                            ELSE (array_agg(CASE WHEN status = 'interrupted' AND required_action IS NOT NULL
+                                                 THEN 'interrupted' WHEN status = 'error' THEN 'error' ELSE 'idle'
+                                            END ORDER BY created_at DESC, id))[1] END AS activity
+                  FROM runs
+                 WHERE tenant_id = :t AND thread_id IS NOT NULL
+                   AND (CAST(:ids AS uuid[]) IS NULL OR thread_id = ANY(CAST(:ids AS uuid[])))
+                 GROUP BY thread_id"""), {"t": tenant_id, "ids": thread_ids})
+        return {r.thread_id: r.activity for r in rows if r.activity != "idle"}
+
+    async def delete_run(self, tenant_id: UUID, run_id: UUID, key_ref: str) -> bool | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                SELECT status FROM runs WHERE tenant_id = :t AND id = :id AND key_ref = :k FOR UPDATE"""),
+                {"t": tenant_id, "id": run_id, "k": key_ref})).first()
+            if row is None:
+                return None
+            if row.status in ("pending", "running"):
+                return False
+            await s.execute(text("DELETE FROM runs WHERE tenant_id = :t AND (id = :id OR parent_id = :id)"),
+                            {"t": tenant_id, "id": run_id})
+        return True
 
     async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_sealed: str,
                       command: dict) -> Run | None:
@@ -113,17 +195,21 @@ class DbRunStore:
             await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, str(action_id)))
         return _run(row)
 
-    async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | None:
-        """Tek işçi (DBOS işi tek yürütücüde): pending → running. Zaten running ise düşen işin kurtarılmasıdır."""
-        async with tenant_session(self._sessions, tenant_id) as s:
-            row = (await s.execute(text(f"""
+    async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | Literal["busy"] | None:
+        """Tek işçi (DBOS işi tek yürütücüde): pending → running. Zaten running ise düşen işin kurtarılmasıdır.
+        Thread'de başka koşu sürüyorsa (istek sürecinde) "busy"."""
+        try:
+            async with tenant_session(self._sessions, tenant_id) as s:
+                row = (await s.execute(text(f"""
                 WITH prev AS (SELECT id, status FROM runs WHERE tenant_id = :t AND id = :id FOR UPDATE)
                 UPDATE runs r SET status = 'running' FROM prev
                  WHERE r.tenant_id = :t AND r.id = prev.id AND prev.status IN ('pending', 'running')
                    AND r.key_sealed IS NOT NULL
                 RETURNING {", ".join("r." + c for c in _FIELDS)}, true AS durable, r.key_sealed, r.input_files,
                           r.command, prev.status = 'running' AS recovered"""),
-                {"t": tenant_id, "id": run_id})).first()
+                    {"t": tenant_id, "id": run_id})).first()
+        except IntegrityError:                  # runs_thread_running
+            return "busy"
         if row is None:
             return None
         return Claimed(_run(row), row.key_sealed, _json(row.input_files) or {}, _json(row.command),

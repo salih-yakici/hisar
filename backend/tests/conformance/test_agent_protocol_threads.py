@@ -1,6 +1,7 @@
-"""Agent Protocol uyumu (AP adım 2): thread uçları `langgraph_sdk`'ın kendi çağrılarıyla (`client.threads.*`),
-gerçek agent-service uygulamasına (ASGI). Veri conversations sözleşmesinin sahtesinden; Postgres tarafı sözleşme
-testinde (tests/contracts/conversations/)."""
+"""Agent Protocol uyumu (AP adım 2; H20 adım 8a): thread ve thread koşusu uçları `langgraph_sdk`'ın kendi
+çağrılarıyla (`client.threads.*`, `client.runs.*`), gerçek agent-service uygulamasına (ASGI). Thread'ler conversations
+sözleşmesinin sahtesinden, durum gerçek LangGraph checkpointer'ından (bellekte), koşular gerçek ajan döngüsüyle
+(betikli model); Postgres tarafı sözleşme ve DB testlerinde."""
 import uuid
 
 import httpx
@@ -9,18 +10,19 @@ from fastapi import Request
 from langgraph_sdk.client import LangGraphClient
 
 from agent_service.api.auth import get_caller
-from agent_service.dependencies import get_tenant_limits, get_threads
+from agent_service.dependencies import get_tenant_limits, get_thread_run_service, get_thread_service, get_threads
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import key_ref
 from agent_service.main import create_app
 from hisar_core.limits import Limit
-from modules.conversations.contract import ThreadMessage
 from tests.agent_service.fakes import FakeTenantLimits
-from tests.contracts.conversations.fakes import FakeThreads
+from tests.agent_service.unit.test_agent_runner import ScriptedModel, answer, tool_call
+from tests.agent_service.unit.test_mcp_write import ARGS
+from tests.agent_service.unit.test_thread_runs import APPROVE_DEF, World
 
 T = uuid.uuid4()
 CALLERS = {
-    "sk-api": CallerKey("sk-api", T, "uygulama"),
+    "sk-api": CallerKey("sk-api", T, "uygulama", team_id="t"),
     "sk-api-2": CallerKey("sk-api-2", T, "baska-uygulama"),
     "sk-portal": CallerKey("sk-portal", T, "portal", purpose="portal-chat", user="u-1"),
     "sk-embed": CallerKey("sk-embed", T, "gomme", purpose="embed", embed_assistant="beta"),
@@ -31,16 +33,24 @@ async def _caller(request: Request):
     return CALLERS[request.headers.get("authorization", "").removeprefix("Bearer ")]
 
 
-@pytest.fixture
-async def world():
-    threads = FakeThreads()
+def _client(world: World):
     limits = FakeTenantLimits({T: {Limit.THREADS_PER_KEY: 3}})
+    runs, threads = world.service()
+    threads._limits = limits
     app = create_app()
     app.dependency_overrides[get_caller] = _caller
-    app.dependency_overrides[get_threads] = lambda: threads
+    app.dependency_overrides[get_threads] = lambda: world.threads
     app.dependency_overrides[get_tenant_limits] = lambda: limits
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as http:
-        yield LangGraphClient(http), threads
+    app.dependency_overrides[get_thread_service] = lambda: threads
+    app.dependency_overrides[get_thread_run_service] = lambda: runs
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent")
+
+
+@pytest.fixture
+async def world():
+    w = World(ScriptedModel(answer("14 gün."), answer("3 gün.")))
+    async with _client(w) as http:
+        yield LangGraphClient(http), w.threads
 
 
 def _as(key: str) -> dict:
@@ -100,22 +110,49 @@ async def test_search_count_and_limit(world):
     assert (e.value.response.status_code, e.value.response.json()["error"]["code"]) == (429, "thread_limit_reached")
 
 
-async def test_state_and_history_from_messages(world):
+async def test_runs_state_and_history_from_checkpointer(world):
     client, threads = world
     made = await client.threads.create(**_as("sk-api"))
-    tid = uuid.UUID(made["thread_id"])
-    threads.texts[tid] = [ThreadMessage(0, "user", "İzin kaç gün?"), ThreadMessage(1, "assistant", "14 gün."),
-                          ThreadMessage(2, "user", "Ya mazeret?"), ThreadMessage(3, "assistant", "3 gün.")]
-    state = await client.threads.get_state(made["thread_id"], **_as("sk-api"))
-    assert [m["type"] for m in state["values"]["messages"]] == ["human", "ai", "human", "ai"]
-    assert state["checkpoint"]["checkpoint_id"] == "4" and state["parent_checkpoint"]["checkpoint_id"] == "3"
-    history = await client.threads.get_history(made["thread_id"], **_as("sk-api"))
-    assert [h["checkpoint"]["checkpoint_id"] for h in history] == ["4", "2"]   # her asistan cevabından sonra
-    assert len(history[1]["values"]["messages"]) == 2
-    older = await client.threads.get_history(made["thread_id"], before={"configurable": {"checkpoint_id": "4"}},
-                                             **_as("sk-api"))
-    assert [h["checkpoint"]["checkpoint_id"] for h in older] == ["2"]
-    assert key_ref("sk-api") == threads.threads[(T, tid)][0]                 # sahip anahtarın izi
+    tid = made["thread_id"]
+    first = await client.runs.wait(tid, "assistant:jira-asistani", input={"messages": [
+        {"role": "user", "content": "İzin kaç gün?"}]}, **_as("sk-api"))
+    assert [m["type"] for m in first["messages"]] == ["human", "ai"]
+    await client.runs.wait(tid, "assistant:jira-asistani", input={"messages": [
+        {"role": "human", "content": "Ya mazeret?"}]}, **_as("sk-api"))
+    state = await client.threads.get_state(tid, **_as("sk-api"))
+    assert [m["content"] for m in state["values"]["messages"]] == ["İzin kaç gün?", "14 gün.", "Ya mazeret?",
+                                                                   "3 gün."]
+    assert state["checkpoint"]["checkpoint_id"] and state["parent_checkpoint"]["checkpoint_id"]
+    history = await client.threads.get_history(tid, limit=50, **_as("sk-api"))
+    assert history[0]["checkpoint"] == state["checkpoint"] and len(history) > 2
+    older = await client.threads.get_history(tid, before=history[0]["checkpoint"], **_as("sk-api"))
+    assert older[0]["checkpoint"] == history[0]["parent_checkpoint"]
+    runs = await client.runs.list(tid, **_as("sk-api"))
+    assert [r["status"] for r in runs] == ["success", "success"]
+    got = await client.runs.get(tid, runs[0]["run_id"], **_as("sk-api"))
+    assert got["thread_id"] == tid and got["assistant_id"] == "assistant:jira-asistani"
+    assert (await client.runs.join(tid, runs[0]["run_id"], **_as("sk-api")))["messages"][-1]["content"] == "3 gün."
+    await client.runs.delete(tid, runs[1]["run_id"], **_as("sk-api"))
+    assert len(await client.runs.list(tid, **_as("sk-api"))) == 1
+    assert key_ref("sk-api") == threads.threads[(T, uuid.UUID(tid))][0]       # sahip anahtarın izi
+
+
+async def test_interrupt_and_resume_with_command():
+    w = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı.")), APPROVE_DEF)
+    async with _client(w) as http:
+        client = LangGraphClient(http)
+        tid = (await client.threads.create(**_as("sk-api")))["thread_id"]
+        stopped = await client.runs.wait(tid, "assistant:jira-asistani", input={"messages": [
+            {"role": "user", "content": "SCRUM'a kayıt aç"}]}, **_as("sk-api"))
+        assert stopped["__interrupt__"][0]["value"]["tool"] == "createJiraIssue"
+        thread = await client.threads.get(tid, **_as("sk-api"))
+        assert thread["status"] == "interrupted" and thread["interrupts"]
+        parts = [p async for p in client.runs.stream(tid, "assistant:jira-asistani", command={"resume": "approve"},
+                                                     **_as("sk-api"))]
+        assert [p.event for p in parts][0] == "metadata" and parts[-1].event == "end"
+        values = next(p.data for p in parts if p.event == "values")
+        assert values["messages"][-1]["content"].strip() == "SCRUM-12 açıldı." and len(w.client.calls) == 1
+        assert (await client.threads.get(tid, **_as("sk-api")))["status"] == "idle"
 
 
 async def test_portal_and_embed_keys_have_no_threads(world):

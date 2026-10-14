@@ -103,7 +103,8 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     client = make_client(urls["app"])
     store = DbRunStore(app_sessions, client)
     rid, aid = uuid.uuid4(), uuid.uuid4()
-    run = await store.enqueue(acme, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.gizli", {"a": "MQ=="})
+    run = await store.enqueue(acme, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.gizli", {"a": "MQ=="},
+                              limit=1000)
     assert run.status == "queued" and run.durable
     assert await store.claim(globex, rid) is None                                          # kiracı ayrımı
     first, again = await store.claim(acme, rid), await store.claim(acme, rid)
@@ -132,3 +133,36 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     async with ro_engine.connect() as conn:                                                # hisar_ro göremez
         with pytest.raises(DBAPIError):
             await conn.execute(text("SELECT key_sealed FROM runs LIMIT 1"))
+
+
+async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_sessions, urls, tenants):
+    """H20 adım 8a, gerçek SQL: thread'de tek süren koşu (istek süreci ile işçi yarışı DB'de durur), bayat istek
+    koşusu thread'i kilitlemez, kiracı başına arka plan sınırı, thread durumu ve bitmiş koşunun silinmesi."""
+    acme = tenants["acme"]["tenant"]
+    client = make_client(urls["app"])
+    store, thread, key = DbRunStore(app_sessions, client), uuid.uuid4(), "f" * 24
+    here = await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {"messages": []})
+    assert here.status == "running" and here.thread_id == thread and not here.durable
+    assert await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {}) is None
+    queued = await store.enqueue(acme, uuid.uuid4(), key, None, "assistant:x", {}, "v1.k", {}, limit=1000,
+                                 thread_id=thread)
+    assert await store.claim(acme, queued.id) == "busy"                                  # runs_thread_running
+    assert await store.thread_activity(acme, [thread]) == {thread: "busy"}
+    assert await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {}) is None  # kuyruk var
+    other, stale = uuid.uuid4(), uuid.uuid4()
+    async with tenant_session(app_sessions, acme) as s:            # istek sürecinde yarım kalmış koşu (süreç düştü)
+        await s.execute(text("""INSERT INTO runs (tenant_id, id, thread_id, key_ref, model, status, channel,
+                                                  created_at, updated_at)
+                                VALUES (:t, :id, :th, :k, 'assistant:x', 'running', 'api', now() - interval '2 hours',
+                                        now() - interval '2 hours')"""), {"t": acme, "id": stale, "th": other, "k": key})
+    again = await store.start_thread_run(acme, uuid.uuid4(), other, key, None, "assistant:x", {})
+    assert again is not None and (await store.get(acme, stale, key)).error_code == "interrupted"
+    await store.update(acme, again.id, "requires_action", {"text": "onay"}, {"action": {"id": "a"}})
+    assert (await store.thread_activity(acme, [other]))[other] == "interrupted"
+    assert await store.delete_run(acme, here.id, "e" * 24) is None                       # başka anahtar
+    assert await store.delete_run(acme, here.id, key) is False                           # sürüyor
+    await store.update(acme, here.id, "completed", {"text": "x"})
+    assert await store.delete_run(acme, here.id, key) is True and await store.get(acme, here.id, key) is None
+    assert [r.id for r in await store.thread_runs(acme, thread, key, 10, 0)] == [queued.id]
+    assert await store.enqueue(acme, uuid.uuid4(), key, None, "assistant:x", {}, "v1.k", {}, limit=1) is None
+    client.destroy()

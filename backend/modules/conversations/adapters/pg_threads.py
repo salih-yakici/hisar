@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from modules.conversations.contract import Thread, ThreadMessage, clean_metadata
+from modules.conversations.contract import Thread, clean_metadata
 
 _COLUMNS = "id, metadata, assistant_id, message_count, created_at, updated_at"
 _SORT_COLUMNS = {"created_at": "created_at", "updated_at": "updated_at"}
@@ -48,31 +48,38 @@ class PgThreads:
                                    {"t": tenant_id, "o": owner, "id": thread_id})).first()
         return _thread(row) if row else None
 
-    def _filter(self, metadata: dict | None, ids: tuple[UUID, ...] | None) -> str:
+    def _filter(self, metadata: dict | None, ids: tuple[UUID, ...] | None, exclude: tuple[UUID, ...]) -> str:
         where = _OWNED
         if metadata:
             where += " AND metadata @> CAST(:m AS jsonb)"
         if ids is not None:
             where += " AND id = ANY(CAST(:ids AS uuid[]))"
+        if exclude:
+            where += " AND id <> ALL(CAST(:ex AS uuid[]))"
         return where
 
+    @staticmethod
+    def _params(tenant_id: UUID, owner: str, metadata: dict | None, ids: tuple[UUID, ...] | None,
+                exclude: tuple[UUID, ...]) -> dict:
+        return {"t": tenant_id, "o": owner, "m": json.dumps(metadata or {}, ensure_ascii=False),
+                "ids": [str(i) for i in ids or ()], "ex": [str(i) for i in exclude]}
+
     async def search(self, tenant_id: UUID, owner: str, *, metadata: dict | None = None,
-                     ids: tuple[UUID, ...] | None = None, sort: str = "updated_at", descending: bool = True,
-                     limit: int = 10, offset: int = 0) -> list[Thread]:
+                     ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = (), sort: str = "updated_at",
+                     descending: bool = True, limit: int = 10, offset: int = 0) -> list[Thread]:
         column, direction = _SORT_COLUMNS[sort], "DESC" if descending else "ASC"
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(text(f"""
-                SELECT {_COLUMNS} FROM conversations WHERE {self._filter(metadata, ids)}
-                 ORDER BY {column} {direction}, id LIMIT :n OFFSET :off"""), {
-                "t": tenant_id, "o": owner, "m": json.dumps(metadata or {}, ensure_ascii=False),
-                "ids": [str(i) for i in ids or ()], "n": limit, "off": offset})
+                SELECT {_COLUMNS} FROM conversations WHERE {self._filter(metadata, ids, exclude)}
+                 ORDER BY {column} {direction}, id LIMIT :n OFFSET :off"""),
+                self._params(tenant_id, owner, metadata, ids, exclude) | {"n": limit, "off": offset})
             return [_thread(r) for r in rows]
 
-    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None) -> int:
-        query = text(f"SELECT count(*) FROM conversations WHERE {self._filter(metadata, None)}")
+    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None, *,
+                    ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = ()) -> int:
+        query = text(f"SELECT count(*) FROM conversations WHERE {self._filter(metadata, ids, exclude)}")
         async with tenant_session(self._sessions, tenant_id) as s:
-            return int((await s.execute(query, {"t": tenant_id, "o": owner,
-                                                "m": json.dumps(metadata or {}, ensure_ascii=False)})).scalar_one())
+            return int((await s.execute(query, self._params(tenant_id, owner, metadata, ids, exclude))).scalar_one())
 
     async def update_metadata(self, tenant_id: UUID, owner: str, thread_id: UUID, metadata: dict) -> Thread | None:
         patch = clean_metadata(metadata)
@@ -94,14 +101,3 @@ class PgThreads:
             result = await s.execute(text(f"DELETE FROM conversations WHERE {_OWNED} AND id = :id"),
                                      {"t": tenant_id, "o": owner, "id": thread_id})
         return bool(result.rowcount)
-
-    async def messages(self, tenant_id: UUID, owner: str, thread_id: UUID) -> list[ThreadMessage] | None:
-        async with tenant_session(self._sessions, tenant_id) as s:
-            owned = (await s.execute(text(f"SELECT 1 FROM conversations WHERE {_OWNED} AND id = :id"),
-                                     {"t": tenant_id, "o": owner, "id": thread_id})).first()
-            if owned is None:
-                return None
-            rows = await s.execute(text("""
-                SELECT seq, role, content, created_at FROM conversation_messages
-                 WHERE tenant_id = :t AND conversation_id = :c ORDER BY seq"""), {"t": tenant_id, "c": thread_id})
-            return [ThreadMessage(r.seq, r.role, r.content, r.created_at) for r in rows]

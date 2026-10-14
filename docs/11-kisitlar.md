@@ -46,6 +46,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `conversation_retention_days` | tenant | 90 | ingest-worker süpürücüsü: son iletisi bundan eski portal konuşmaları silinir | **ADR-032 — uygulanıyor** |
 | `conversation_messages_max` | tenant | 100 | portal-api: konuşma başına ileti (`conversation_full`, yeni sohbet başlatılır) | **ADR-032 — uygulanıyor** |
 | `threads_per_key` | tenant | 1000 | API anahtarı başına Agent Protocol thread'i (`thread_limit_reached`, 429); saklama `conversation_retention_days` | **AP — uygulanıyor** |
+| `background_runs_per_tenant` | tenant | 10 | Kuyrukta ve süren arka plan koşusu (`/v1/runs` `background`, thread koşuları); üstü `background_run_limit` (429) | **H20 — uygulanıyor** |
 | `chat_attachment_max_bytes` | tenant | 10 MB | portal-api: sohbete eklenen dosya (`document_too_large`) | **ADR-038 — uygulanıyor** |
 | `chat_attachments_per_message` | tenant | 3 | portal-api: ileti başına ek | **ADR-038 — uygulanıyor** |
 | `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |

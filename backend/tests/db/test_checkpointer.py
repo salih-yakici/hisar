@@ -123,21 +123,24 @@ async def test_checkpoints_are_closed_to_debug_role(ro_engine, table):
 
 
 async def test_sweeper_purges_stale_threads_only(savers, app_engine, tenants):
-    """Karar verilmemiş eski çalıştırma durumu süpürülür; yenisi kalır (ADR-044)."""
+    """Karar verilmemiş eski çalıştırma durumu süpürülür; yenisi ve Agent Protocol thread'ininki kalır (ADR-044;
+    H20 adım 8a: thread'in durumu kalıcı, silme olayla)."""
     from datetime import timedelta
 
     from agent_service.workflows.harness.retention import PgHarnessRetentionScope
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    old, fresh = str(uuid.uuid4()), str(uuid.uuid4())
-    for thread in (old, fresh):
+    old, fresh, kept = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    for thread in (old, fresh, kept):
+        meta = {"hisar_thread": True} if thread == kept else {}
         await _agent(await savers(acme), acme, [], Gateway()).ainvoke(
-            {"messages": [HumanMessage("x")]}, config={"configurable": {"thread_id": thread}})
+            {"messages": [HumanMessage("x")]}, config={"configurable": {"thread_id": thread}, "metadata": meta})
     async with tenant_session(sessions, acme) as s:
         await s.execute(text("UPDATE checkpoints SET created_at = now() - interval '2 days' "
-                             "WHERE tenant_id = :t AND thread_id = :th"), {"t": acme, "th": old})
+                             "WHERE tenant_id = :t AND thread_id = ANY(:th)"), {"t": acme, "th": [old, kept]})
     async with PgHarnessRetentionScope(sessions)(acme) as store:
         assert await store.purge_agent_checkpoints(timedelta(hours=24)) == 1
     saver = await savers(acme)
     assert await saver.aget_tuple({"configurable": {"thread_id": old}}) is None
     assert await saver.aget_tuple({"configurable": {"thread_id": fresh}}) is not None
+    assert await saver.aget_tuple({"configurable": {"thread_id": kept}}) is not None

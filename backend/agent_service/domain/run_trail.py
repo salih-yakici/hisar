@@ -14,20 +14,24 @@ from uuid import UUID
 from agent_service.domain.agent import Source, Step
 
 KEY = "hisar"
+RUN_KEY = "hisar_run"         # pay hangi koşunun (thread'de önceki koşuların payı kurtarmaya karışmaz); checkpoint
+                              # meta verisinde de aynı ad
+THREAD_KEY = "hisar_thread"   # checkpoint meta verisi: Agent Protocol thread'i (saklama süpürmez; silme olayla)
 _STEP_FIELDS = frozenset(f.name for f in fields(Step))
 
 
-def pack(steps: list[Step], sources: list[Source], trace: list[dict]) -> dict:
-    return {KEY: {"steps": [_step_out(s) for s in steps],
+def pack(steps: list[Step], sources: list[Source], trace: list[dict], run: str | None = None) -> dict:
+    return {KEY: {RUN_KEY: run, "steps": [_step_out(s) for s in steps],
                   "sources": [{**asdict(s), "document_id": str(s.document_id), "heading_path": list(s.heading_path)}
                               for s in sources],
                   "trace": [dict(t) for t in trace]}}
 
 
-def unpack(artifact: Any) -> tuple[list[Step], list[Source], list[dict]]:
-    """Hisar'ın yazmadığı ya da bozuk artifact boş döner (koşu yine sürer, yalnızca o payı eksik kalır)."""
+def unpack(artifact: Any, run: str | None = None) -> tuple[list[Step], list[Source], list[dict]]:
+    """Hisar'ın yazmadığı, başka koşunun (`run` verildiyse) ya da bozuk artifact boş döner (koşu yine sürer,
+    yalnızca o payı eksik kalır)."""
     data = artifact.get(KEY) if isinstance(artifact, dict) else None
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or (run is not None and data.get(RUN_KEY) != run):
         return [], [], []
     try:
         steps = [_step_in(s) for s in data.get("steps") or []]

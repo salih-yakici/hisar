@@ -1115,25 +1115,56 @@ Yalnızca yayımlı asistanlar; ad süzgeci Türkçe büyük-küçük harf duyar
 skill, araçlar) hiçbir alanda yok. Gömme anahtarı yalnızca kendi asistanını görür. Asistanlarda metadata yok:
 `metadata` süzgeci boş liste döner. Yazma uçları (`POST /assistants`, `PATCH`) yok: asistan studio'da yönetilir.
 
-Thread'ler (AP adım 2; `client.threads.*`). Yalnızca **API anahtarı**, kendi thread'leri (sahip = anahtarın izi);
-portal sohbet ve gömme anahtarı `404 not_found` (portal konuşmaları `/conversations`'da). Thread = konuşma
-(conversations modülü, göç 0050); saklama `conversation_retention_days`.
+Thread'ler (AP adım 2; H20 adım 8a; `client.threads.*`). Yalnızca **API anahtarı**, kendi thread'leri (sahip =
+anahtarın izi); portal sohbet ve gömme anahtarı `404 not_found` (portal konuşmaları `/conversations`'da). Thread'in
+kimliği ve meta verisi conversations modülünde (göç 0050; saklama `conversation_retention_days`); **durumu ve geçmişi
+LangGraph checkpointer'ında** (aynı thread kimliği), durumu koşulardan.
 ```
 POST   /threads                {thread_id?, metadata?, if_exists?: raise | do_nothing}            → Thread
 POST   /threads/search         {metadata?, ids?, status?, limit, offset, sort_by: created_at | updated_at,
                                 sort_order, select?}                                              → [Thread]
 POST   /threads/count          {metadata?, status?}                                               → sayı
-GET    /threads/{id}           → Thread (values = {messages})
+GET    /threads/{id}           → Thread (values = son durum)
 PATCH  /threads/{id}           {metadata}  (birleştirir)                                          → Thread
 DELETE /threads/{id}           → 204
-GET    /threads/{id}/state     → ThreadState (values = {messages}; checkpoint_id = ileti sayısı)
-POST   /threads/{id}/history   {limit?, before?: {configurable: {checkpoint_id}}}  → [ThreadState] (her asistan
-                                cevabından sonraki durum, en yeni önce)
-  Thread   = {thread_id, created_at, updated_at, metadata, status: idle, values?, interrupts: {}}
-  metadata = düz nesne (anahtar ≤ 64, değer metin / sayı / mantıksal), ≤ 4 KB; arama içerme ile süzer
+GET    /threads/{id}/state     → ThreadState (checkpoint'ten)
+POST   /threads/{id}/history   {limit?, before?: {configurable: {checkpoint_id}}, metadata?}  → [ThreadState]
+                                (checkpoint'ler, en yeni önce)
+  Thread      = {thread_id, created_at, updated_at, metadata, status: idle | busy | interrupted | error, values?,
+                 interrupts: {"": [{value, id}]}}
+  ThreadState = {values: {messages}, next, checkpoint, parent_checkpoint, metadata: {source, step, run_id},
+                 created_at, tasks: [], interrupts: [{value: {action_id, id, tool, arguments, ...}, id}]}
+  messages    = LangGraph dökümü: human, ai (tool_calls), tool; koşunun iç payı ve kullanım meta verisi yok
+  metadata    = düz nesne (anahtar ≤ 64, değer metin / sayı / mantıksal), ≤ 4 KB; arama içerme ile süzer
 ```
-`copy`, `prune`, `update_state` ve checkpoint'ten durum okuma yok (AP K4). LangGraph'ın iç ara adımları dökülmez.
-`status` bugün hep `idle`; onay bekleyen işlem `interrupted` olarak adım 3'te.
+`copy`, `prune` ve `update_state` yok (AP K4).
+
+Thread'de koşu (H20 adım 8a; `client.runs.*`). Geçmiş thread'in checkpoint'inde; `input.messages` yalnızca bu koşunun
+iletileri.
+```
+POST   /threads/{id}/runs              RunCreate → Run (arka plan: kuyrukta, thread'in koşuları sırayla)
+POST   /threads/{id}/runs/wait         RunCreate → değerler (thread'in son durumu; onayda `__interrupt__`,
+                                                   hatada `__error__`)
+POST   /threads/{id}/runs/stream       RunCreate → text/event-stream: metadata {run_id, thread_id} · messages
+                                                   (metin parçası) · custom (adım) · values (son durum) · error · end
+GET    /threads/{id}/runs              ?limit&offset&status → [Run], yeniden eskiye
+GET    /threads/{id}/runs/{run_id}     → Run
+POST   /threads/{id}/runs/{run_id}/cancel  → Run (kuyruktaki başlamaz, sürenin sonucu yazılmaz: interrupted)
+GET    /threads/{id}/runs/{run_id}/join    → değerler (koşu bitene ya da onaya düşene kadar bekler)
+DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
+  RunCreate = {assistant_id: "assistant:<kısa ad>[@vN]", input?: {messages: [{role|type, content}]},
+               command?: {resume: approve | reject | {decision}}, metadata?, context?: {collection_ids?},
+               multitask_strategy?: reject | enqueue, stream_mode?}
+  Run       = {run_id, thread_id, assistant_id, created_at, updated_at,
+               status: pending | running | interrupted | success | error, metadata, multitask_strategy, kwargs: {}}
+```
+- **Yürütme (K10):** thread boşsa wait / stream istek sürecinde. Meşgulse `reject` (varsayılan) `thread_busy` (409);
+  `enqueue` arka plana düşer, wait / stream ona bağlanır (bağlanan son durumu alır; metin parçası yok). Arka plan
+  koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
+- **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
+  (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan.
+- **Desteklenmeyen:** `webhook` (H20 adım 8d), `interrupt` / `rollback` stratejileri, `checkpoint` / `checkpoint_id`,
+  `interrupt_before` / `after`, `on_completion`, `after_seconds`, `if_not_exists` → 422.
 
 Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
 `/v1/chat/completions`'ı kullanır. Desteklenmeyen Agent Protocol alanı (thread, checkpoint, webhook...) → 422.
@@ -1216,6 +1247,11 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
 | `thread_exists` | 409 | Agent Protocol: bu kimlikle bir thread var (`if_exists: do_nothing` ile mevcut döner) |
 | `thread_limit_reached` | 429 | Agent Protocol: anahtar başına thread sınırı (`threads_per_key`) |
+| `thread_busy` | 409 | Agent Protocol: thread'de kuyrukta ya da süren koşu var (`multitask_strategy: reject`); `enqueue` ile sıraya alınır |
+| `thread_interrupted` | 409 | Agent Protocol: thread onay bekliyor; yeni girdi yerine `command.resume` ile karar verilir |
+| `thread_not_interrupted` | 409 | Agent Protocol: `command.resume` geldi ama thread onay beklemiyor |
+| `run_active` | 409 | Agent Protocol: süren ya da kuyruktaki koşu silinmek istendi (önce iptal) |
+| `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |

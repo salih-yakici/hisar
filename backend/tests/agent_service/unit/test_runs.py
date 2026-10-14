@@ -52,11 +52,15 @@ class Store:
         self.rows[run_id] = run
         return run
 
-    async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files):
+    async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files, *, limit,
+                      thread_id=None, command=None):
+        if sum(1 for r in self.rows.values() if r.durable and r.status in ACTIVE) >= limit:
+            return None
         now = datetime.now(UTC)
-        run = Run(run_id, tenant_id, key_ref, key_alias, model, "queued", input, None, None, None, now, now, True)
-        self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": None}
-        self.jobs.append(run_job(tenant_id, run_id))
+        run = Run(run_id, tenant_id, key_ref, key_alias, model, "queued", input, None, None, None, now, now, True,
+                  thread_id)
+        self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": command}
+        self.jobs.append(run_job(tenant_id, run_id, thread_id=thread_id))
         return run
 
     async def requeue(self, tenant_id, run_id, action_id, key_sealed, command):
@@ -75,9 +79,52 @@ class Store:
         run, ex = self.rows.get(run_id), self.exec.get(run_id)
         if run is None or ex is None or run.tenant_id != tenant_id or run.status not in ACTIVE:
             return None
+        if run.thread_id and any(r.thread_id == run.thread_id and r.status == "running" and r.id != run_id
+                                 for r in self.rows.values()):
+            return "busy"                                         # runs_thread_running
         recovered = run.status == "running"
         self.rows[run_id] = run = replace(run, status="running")
         return Claimed(run, ex["key"], ex["files"], ex["command"], recovered)
+
+    async def start_thread_run(self, tenant_id, run_id, thread_id, key_ref, key_alias, model, input):
+        if any(r.thread_id == thread_id and r.status in ACTIVE for r in self.rows.values()):
+            return None
+        now = datetime.now(UTC)
+        run = Run(run_id, tenant_id, key_ref, key_alias, model, "running", input, None, None, None, now, now, False,
+                  thread_id)
+        self.rows[run_id] = run
+        return run
+
+    def _of(self, thread_id):
+        """Thread'in koşuları, yeniden eskiye (ekleme sırası; aynı mikrosaniyede açılanlar da sıralı)."""
+        return [r for r in reversed(self.rows.values()) if r.thread_id == thread_id]
+
+    async def thread_runs(self, tenant_id, thread_id, key_ref, limit, offset, status=None):
+        from agent_service.domain.thread_run import AP_STATUS
+        runs = [r for r in self._of(thread_id) if r.key_ref == key_ref and status in (None, AP_STATUS[r.status])]
+        return runs[offset:offset + limit]
+
+    async def last_thread_run(self, tenant_id, thread_id):
+        return next(iter(self._of(thread_id)), None)
+
+    async def thread_activity(self, tenant_id, thread_ids=None):
+        out = {}
+        for th in {r.thread_id for r in self.rows.values() if r.thread_id}:
+            runs = self._of(th)
+            state = "busy" if any(r.status in ACTIVE for r in runs) else {
+                "requires_action": "interrupted", "failed": "error"}.get(runs[0].status, "idle")
+            if state != "idle" and (thread_ids is None or th in thread_ids):
+                out[th] = state
+        return out
+
+    async def delete_run(self, tenant_id, run_id, key_ref):
+        run = self.rows.get(run_id)
+        if run is None or run.key_ref != key_ref:
+            return None
+        if run.status in ACTIVE:
+            return False
+        del self.rows[run_id]
+        return True
 
     async def status(self, tenant_id, run_id):
         run = self.rows.get(run_id)
@@ -333,7 +380,7 @@ async def test_interrupted_request_run_is_reported_failed_but_queued_run_is_not(
     got = await service(None, store).get(API, run.id)
     assert got["status"] == "failed" and got["error"] == {"code": "interrupted"}
     queued = await store.enqueue(API.tenant_id, uuid.uuid4(), key_ref(API.key), None, "assistant:x",
-                                 {"messages": []}, "v1.x", {})
+                                 {"messages": []}, "v1.x", {}, limit=10)
     store.rows[queued.id] = replace(queued, updated_at=datetime.now(UTC) - timedelta(hours=1))
     assert (await service(None, store).get(API, queued.id))["status"] == "queued"         # DBOS kurtarır
 
