@@ -752,6 +752,9 @@ class _FakeRuns:
     async def get_run(self, run_id):
         return next((r for r in self._rows.get("runs", []) if r["id"] == run_id), None)
 
+    async def end_users(self, start, end, limit):
+        return self._rows.get("end_users", [])[:limit]
+
 
 class _FakeBilling:
     def __init__(self, world, tenant_id) -> None:

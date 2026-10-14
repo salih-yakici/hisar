@@ -2,18 +2,20 @@
 
 `input.messages` bu koşunun yeni iletileri (geçmiş thread'in checkpoint'inde); onayda duran thread `command.resume`
 ile sürer (K12: `approve` | `reject` ya da `{decision}`). `multitask_strategy` (K8): `reject` (thread meşgulse 409)
-ya da `enqueue` (sıraya). Koşu başına webhook adım 8d'de.
+ya da `enqueue` (sıraya). `webhook` kurumun kayıtlı ve etkin adreslerinden biri olmalı; `metadata.user_id` son
+kullanıcı ölçümü (8d).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Literal
 
-from agent_service.domain.run import CONTENT_MAX, MESSAGES_MAX, Run
+from agent_service.domain.run import CONTENT_MAX, MESSAGES_MAX, Run, end_user_of
 from hisar_core.errors import AppError
 
 STRATEGIES = ("reject", "enqueue")
-_ACCEPTED = frozenset({"assistant_id", "input", "command", "metadata", "context", "stream_mode", "multitask_strategy"})
+_ACCEPTED = frozenset({"assistant_id", "input", "command", "metadata", "context", "stream_mode", "multitask_strategy",
+                       "webhook"})
 _OFF_BY_DEFAULT = frozenset({"stream_subgraphs", "stream_resumable"})
 _ROLES = {"user": "user", "human": "user", "assistant": "assistant", "ai": "assistant"}
 # Agent Protocol koşu durumu ← çalıştırma API'sinin adı (tablo Agent Protocol adlarıyla; runs_db eşler)
@@ -29,6 +31,8 @@ class ThreadRunRequest:
     metadata: dict = field(default_factory=dict)
     context: dict = field(default_factory=dict)          # koşu bağlamı (ör. collection_ids), stateless koşudaki gibi
     strategy: str = "reject"
+    end_user: str | None = None                          # metadata.user_id (son kullanıcı ölçümü, 8d)
+    webhook: str | None = None                           # kurumun kayıtlı adreslerinden biri (8d)
 
 
 def parse_thread_run(payload: object) -> ThreadRunRequest:
@@ -46,14 +50,18 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
     metadata, context = payload.get("metadata") or {}, payload.get("context") or {}
     if not isinstance(metadata, dict) or not isinstance(context, dict):
         raise AppError("validation_error", 422, "metadata ve context nesne olmalı")
+    end_user = end_user_of(metadata.get("user_id"))
+    webhook = payload.get("webhook")
+    if webhook is not None and (not isinstance(webhook, str) or not 0 < len(webhook) <= 2000):
+        raise AppError("validation_error", 422, "webhook: adres")
     command = payload.get("command")
     decision = _decision(command) if command is not None else None
     raw = (payload.get("input") or {}).get("messages") if isinstance(payload.get("input"), dict) else None
     if decision is not None:
         if raw:
             raise AppError("validation_error", 422, "command.resume ile birlikte input verilmez")
-        return ThreadRunRequest(assistant, [], decision, metadata, context, strategy)
-    return ThreadRunRequest(assistant, _messages(raw), None, metadata, context, strategy)
+        return ThreadRunRequest(assistant, [], decision, metadata, context, strategy, end_user, webhook)
+    return ThreadRunRequest(assistant, _messages(raw), None, metadata, context, strategy, end_user, webhook)
 
 
 def run_out(run: Run) -> dict:

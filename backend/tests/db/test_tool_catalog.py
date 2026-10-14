@@ -76,6 +76,8 @@ async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine
         await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
                         {"t": acme})
     (webhook_id,) = await hooks.subscribers(acme, "run.completed")
+    assert await hooks.active_by_url(acme, "https://x.test/h") == webhook_id            # koşu başına webhook (8d)
+    assert await hooks.active_by_url(acme, "https://baska.test/h") is None
     assert await hooks.subscribers(acme, "run.failed") == []
     suspended = False
     for _ in range(3):

@@ -184,7 +184,7 @@ async def test_background_limit_owner_only_and_delete():
       "command": {"resume": "approve"}}, "validation_error"),
     ({"assistant_id": ASSISTANT, "command": {"resume": "belki"}}, "validation_error"),
     (ask("x", multitask_strategy="rollback"), "validation_error"),
-    (ask("x", webhook="https://ornek.test/h"), "validation_error"),
+    (ask("x", webhook="https://ornek.test/h"), "webhook_not_registered"),         # kayıtlı değil
 ])
 async def test_invalid_run_requests(payload, code):
     world = World(ScriptedModel())
@@ -283,3 +283,45 @@ def test_thread_event_subscriptions_match_across_publishers():
     from agent_service.ports import THREAD_EVENT_SUBSCRIPTIONS as AGENT
     from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS as INGEST
     assert AGENT == INGEST
+
+
+class Hooks:
+    """Kurumun webhook kayıtları: yalnızca etkin ve kayıtlı adres eşleşir."""
+
+    def __init__(self, registered):
+        self.registered = registered
+
+    async def active_by_url(self, tenant_id, url):
+        return self.registered.get(url)
+
+
+async def test_run_webhook_must_be_registered_and_receives_the_runs_events():
+    world = World(ScriptedModel(answer("Tamam.")))
+    hook = uuid.uuid4()
+    notified = []
+
+    async def notify(tenant_id, run, run_webhook=None):
+        notified.append((run["status"], run_webhook))
+    threads = ThreadService(world.threads, FakeTenantLimits(), world.store, checkpoints_of(world.saver))
+    runs = ThreadRunService(threads, world.store,
+                            RunService(world.store, world.handle, Limits(), Files(), BOX, notify, authenticate),
+                            world.handle, Limits(), Hooks({"https://uygulama.test/hisar": hook}))
+    tid = await world.thread()
+    with pytest.raises(AppError) as e:
+        await runs.wait(API, tid, ask("x", webhook="https://baska.test/h"))
+    assert e.value.code == "webhook_not_registered" and notified == []
+    await runs.wait(API, tid, ask("x", webhook="https://uygulama.test/hisar"))
+    assert notified == [("completed", hook)]
+
+
+async def test_end_user_goes_to_run_record_and_litellm_with_tenant_prefix():
+    world = World(ScriptedModel(answer("Bir."), answer("İki.")))
+    runs, _ = world.service()
+    tid = await world.thread()
+    await runs.wait(API, tid, ask("x", metadata={"user_id": "musteri-42"}))
+    assert world.model.calls[-1][1]["user"] == f"t:{API.tenant_id}:musteri-42"
+    with pytest.raises(AppError) as e:
+        await runs.wait(API, tid, ask("x", metadata={"user_id": "ali@ornek.com"}))     # biçim dışı: 422
+    assert e.value.code == "validation_error"
+    await runs.wait(API, tid, ask("y"))
+    assert "user" not in world.model.calls[-1][1]

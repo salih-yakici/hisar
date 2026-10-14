@@ -247,7 +247,7 @@ class AgentRunner:
             result.retries if result else 0, bool(result and result.fallback_used),
             finish(exc, result), tuple(result.trace) if result else (),
             # thread'de devam kendi koşusudur (özet kendi satırına); /v1/runs devamı alt satır
-            str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None)
+            str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user)
         if record.retries or record.fallback_used:
             metrics.observe_recovery(record.retries, record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,

@@ -197,3 +197,21 @@ async def test_api_run_lifecycle_in_single_table(app_engine, app_sessions, tenan
         await store.update(acme, run.id, "failed", error_code="x")
     cancelled = await store.create(acme, "e" * 24, None, "assistant:yasam", "queued", {"messages": []})
     assert (await store.update(acme, cancelled.id, "cancelled")).status == "cancelled"   # interrupted, işlemsiz
+
+
+async def test_end_user_is_recorded_and_broken_down_per_tenant(app_engine, tenants):
+    """H20 adım 8d: koşu özeti son kullanıcıyı yazar; portalın kırılımı kurumun kendi kullanıcılarını toplar."""
+    from dataclasses import replace
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    log, tag = DbRunLog(async_sessionmaker(app_engine)), __import__("uuid").uuid4().hex[:8]
+    a, b = f"kullanici-{tag}-a", f"kullanici-{tag}-b"
+    for tenant, user, outcome in ((acme, a, "answered"), (acme, a, "error"), (acme, b, "answered"),
+                                  (globex, a, "answered")):
+        code = "model_timeout" if outcome == "error" else None
+        await log.record(tenant, replace(_run(channel="api", outcome=outcome, code=code), end_user=user,
+                                         prompt_tokens=100, completion_tokens=10))
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        rows = {r["end_user"]: r for r in await PgAssistantRunRepository(s, acme).end_users(TODAY, TODAY, 500)}
+    assert (rows[a]["runs"], rows[a]["prompt_tokens"], rows[a]["completion_tokens"], rows[a]["errors"]) == (
+        2, 200, 20, 1)
+    assert rows[b]["runs"] == 1                                       # globex'in aynı kimlikli kullanıcısı karışmaz

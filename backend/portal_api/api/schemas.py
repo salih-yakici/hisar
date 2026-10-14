@@ -1458,6 +1458,15 @@ class RunToolOut(BaseModel):
     error: str | None = None
 
 
+class EndUserUsageOut(BaseModel):
+    end_user: str
+    runs: int
+    prompt_tokens: int
+    completion_tokens: int
+    errors: int
+    last_at: datetime | None = None
+
+
 class RunSummaryOut(BaseModel):
     """Koşu izi (ADR-050): içeriksiz koşu satırı."""
     id: UUID

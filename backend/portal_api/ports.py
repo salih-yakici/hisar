@@ -574,6 +574,10 @@ class AssistantRunRepository(Protocol):
 
     async def get_run(self, run_id: UUID) -> dict | None: ...
 
+    async def end_users(self, start: date, end: date, limit: int) -> list[dict]:
+        """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
+        ...
+
 
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""

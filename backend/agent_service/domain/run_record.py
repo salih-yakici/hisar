@@ -55,6 +55,7 @@ class RunRecord:
     timeline: tuple[dict, ...] = ()
     api_run_id: str | None = None        # çalıştırma API'sinin koşusu (ADR-046)
     resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)
+    end_user: str | None = None          # son kullanıcı kimliği (H20 adım 8d); içerik değil
 
     @property
     def status(self) -> str:

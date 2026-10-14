@@ -237,7 +237,7 @@ async def test_stream_events_and_requires_action():
 async def test_background_run_is_queued_with_sealed_key_and_one_worker_executes():
     store, notified, seen = Store(), [], []
 
-    async def notify(tenant_id, run):
+    async def notify(tenant_id, run, hook=None):
         notified.append(run["status"])
 
     async def handle(caller, body, **kw):
@@ -467,6 +467,17 @@ class Sender:
     async def post(self, url, body, headers):
         self.sent.append((url, body, headers))
         return (True, None) if self.ok else (False, "HTTP 500")
+
+
+async def test_run_webhook_gets_the_event_even_without_subscription_once():
+    """Koşu başına webhook (H20 adım 8d): aboneliği olmasa da o koşunun olayını alır; abone ise iki kez almaz."""
+    hooks, tenant = Hooks(), uuid.uuid4()
+    (subscribed,) = hooks.subs["run.completed"]
+    extra = uuid.uuid4()
+    await WebhookNotifier(hooks).run_changed(tenant, {"id": "r1", "status": "completed", "model": "m"}, extra)
+    await WebhookNotifier(hooks).run_changed(tenant, {"id": "r2", "status": "completed", "model": "m"}, subscribed)
+    assert sorted(str(d["webhook_id"]) for d in hooks.deliveries.values()) == sorted(
+        str(w) for w in (subscribed, extra, subscribed))
 
 
 async def test_webhook_notify_sign_retry_and_final():

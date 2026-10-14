@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from agent_service.domain import recorded as recorded_mod
 from agent_service.domain.caller import CallerKey
+from agent_service.domain.run import end_user_if_valid
 from agent_service.domain.run_record import CHANNELS
 from hisar_core.errors import AppError
 
@@ -35,6 +36,7 @@ class RunContext:
     durable: bool = False                       # arka plan koşusu (DBOS): checkpointer'lı, thread = koşu kimliği
     recovering: bool = False                    # düşen arka plan koşusu yeniden yürütülüyor: grafik kaldığı yerden
     thread: str | None = None                   # Agent Protocol thread'i (8a): durum checkpoint'te, koşular arası kalır
+    end_user: str | None = None                 # son kullanıcı (8d): koşu kaydına ve LiteLLM'e (`user`), yalnızca API
 
 
 def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -55,7 +57,8 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         workspace(caller, body) if channel == "portal" else None,
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
         dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
-        recovering and durable and run_id is not None, thread)
+        recovering and durable and run_id is not None, thread,
+        end_user_if_valid(body.get("user")) if channel == "api" else None)
 
 
 def split_version(slug: str) -> tuple[str, int | str | None]:

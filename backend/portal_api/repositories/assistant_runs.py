@@ -88,6 +88,18 @@ class PgAssistantRunRepository:
              ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, n=limit))
         return [dict(r._mapping) for r in rows]
 
+    async def end_users(self, start: date, end: date, limit: int) -> list[dict]:
+        """Son kullanıcı kırılımı (H20 adım 8d): API koşuları, kimlik başına koşu ve token; en çok kullanan önce."""
+        rows = await self._s.execute(text("""
+            SELECT end_user, count(*) AS runs, sum(prompt_tokens)::int AS prompt_tokens,
+                   sum(completion_tokens)::int AS completion_tokens,
+                   count(*) FILTER (WHERE outcome = 'error') AS errors, max(started_at) AS last_at
+              FROM runs WHERE tenant_id = :t AND end_user IS NOT NULL AND outcome IS NOT NULL
+               AND started_at >= :s AND started_at < :e
+             GROUP BY end_user ORDER BY sum(prompt_tokens + completion_tokens) DESC, end_user LIMIT :n"""),
+            self._p(start, end, n=limit))
+        return [dict(r._mapping) for r in rows]
+
     # --- koşu izi (ADR-050) ---------------------------------------------------------------------------------
     async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
                         limit: int, before: datetime | None = None) -> list[dict]:

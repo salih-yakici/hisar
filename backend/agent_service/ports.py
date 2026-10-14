@@ -302,6 +302,10 @@ class Webhooks(Protocol):
 
     async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]: ...
 
+    async def active_by_url(self, tenant_id: UUID, url: str) -> UUID | None:
+        """Kurumun bu adresle kayıtlı ve etkin webhook'u (koşu başına webhook, H20 adım 8d)."""
+        ...
+
     async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
         """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz."""
         ...

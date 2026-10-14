@@ -35,6 +35,8 @@ class RunCreate(BaseModel):
     stream: bool = False
     background: bool = False
     max_tokens: int | None = Field(default=None, ge=1)
+    user: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{1,64}$",
+                             description="Son kullanıcı (ölçüm; LiteLLM'e ve koşu kaydına)")
 
     def body(self) -> dict:
         """Servisin beklediği gövde (alan adları dış sözleşmeyle aynı)."""

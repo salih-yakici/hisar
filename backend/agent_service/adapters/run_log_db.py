@@ -19,14 +19,15 @@ _SUMMARY = ("started_at = :started, duration_ms = :ms, outcome = :outcome, error
             "error_category = :category, guard_rule = :rule, tool_calls = CAST(:tools AS jsonb), request_id = :rid, "
             "prompt_tokens = :pt, completion_tokens = :ct, context_tokens = :ctx, history_dropped = :hd, "
             "model_role = :role, turns = :turns, retries = :retries, fallback_used = :fb, finish = :finish, "
-            "timeline = CAST(:timeline AS jsonb), assistant_slug = :slug")
+            "timeline = CAST(:timeline AS jsonb), assistant_slug = :slug, end_user = :eu")
 _INSERT = text("""
     INSERT INTO runs (tenant_id, id, parent_id, status, assistant_slug, channel, started_at, duration_ms, outcome,
                       error_code, error_category, guard_rule, tool_calls, request_id, prompt_tokens, completion_tokens,
-                      context_tokens, history_dropped, model_role, turns, retries, fallback_used, finish, timeline)
+                      context_tokens, history_dropped, model_role, turns, retries, fallback_used, finish, timeline,
+                      end_user)
     VALUES (:t, :id, :parent, :status, :slug, :channel, :started, :ms, :outcome, :code, :category, :rule,
             CAST(:tools AS jsonb), :rid, :pt, :ct, :ctx, :hd, :role, :turns, :retries, :fb, :finish,
-            CAST(:timeline AS jsonb))
+            CAST(:timeline AS jsonb), :eu)
 """)
 _ON_API_RUN = text(f"UPDATE runs SET {_SUMMARY} WHERE tenant_id = :t AND id = :parent")
 
@@ -46,7 +47,7 @@ class DbRunLog:
             "ct": run.completion_tokens, "ctx": run.context_tokens, "hd": run.history_dropped, "role": run.model_role,
             "turns": run.turns, "retries": run.retries, "fb": run.fallback_used, "finish": run.finish,
             "timeline": json.dumps(list(run.timeline[:200]), ensure_ascii=False),
-            "parent": UUID(run.api_run_id) if run.api_run_id else None}
+            "parent": UUID(run.api_run_id) if run.api_run_id else None, "eu": run.end_user}
         async with tenant_session(self._sessions, tenant_id) as s:
             # İlk çalıştırma: özet API koşusunun satırına (durumu RunService ayrıca günceller); devam alt satır
             first = run.api_run_id and not run.resumed

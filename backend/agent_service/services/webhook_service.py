@@ -23,12 +23,16 @@ class WebhookNotifier:
     def __init__(self, hooks: Webhooks) -> None:
         self._hooks = hooks
 
-    async def run_changed(self, tenant_id: UUID, run: dict) -> None:
+    async def run_changed(self, tenant_id: UUID, run: dict, run_webhook: UUID | None = None) -> None:
+        """`run_webhook`: koşu başına webhook (H20 adım 8d) — aboneliği olmasa da bu koşunun olaylarını alır."""
         event = webhook.event_for(run.get("status", ""))
         if event is None:
             return
         try:
-            for webhook_id in await self._hooks.subscribers(tenant_id, event):
+            targets = await self._hooks.subscribers(tenant_id, event)
+            if run_webhook is not None and run_webhook not in targets:
+                targets = [*targets, run_webhook]
+            for webhook_id in targets:
                 await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
         except (AppError, OSError) as exc:      # bildirim çalıştırmayı bozmaz
             log.warning("webhook.enqueue_failed", extra={"error": type(exc).__name__})

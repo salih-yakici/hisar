@@ -15,6 +15,7 @@ from portal_api.domain.usage import clean_range
 from portal_api.ports import TenantScope
 
 PAGE = 50
+END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)
 CHANNELS = ("portal", "api", "embed", "eval", "preview")
 FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error")
 
@@ -36,6 +37,13 @@ class RunTraceService:
             names = {a.slug: a.name for a in await uow.assistants.list()}
             rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before)
         return [{**r, "assistant_name": name_of(r["assistant_slug"], names)} for r in rows]
+
+    async def end_users(self, actor: Principal, start: date | None, end: date | None, today: date) -> list[dict]:
+        """Son kullanıcı kırılımı (H20 adım 8d): `metadata.user_id` / `user` ile gelen API koşuları."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        start, end = clean_range(start, end, today)
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.runs.end_users(start, end, END_USERS_MAX)
 
     async def get(self, actor: Principal, run_id: UUID) -> dict:
         actor.require_role(Role.OWNER, Role.ADMIN)

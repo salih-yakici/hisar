@@ -46,6 +46,7 @@ class GatewayChatModel(BaseChatModel):
     max_tokens: int | None = None
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
     session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
+    end_user: str | None = None        # LiteLLM `user` (son kullanıcı ölçümü, H20 adım 8d); kiracı önekli
     on_body: Callable[[dict], None] | None = None   # gövdeyi görmek isteyen (bağlam ölçümü)
 
     @property
@@ -68,6 +69,8 @@ class GatewayChatModel(BaseChatModel):
         body["metadata"] = {"tags": list(self.tags_metadata)}
         if self.session_id:
             body["metadata"]["session_id"] = self.session_id
+        if self.end_user:
+            body["user"] = self.end_user
         if tools:
             body["tools"] = tools
         if self.on_body is not None:

@@ -20,7 +20,7 @@ from agent_service.domain.chat import ChatOutcome, Stream
 from agent_service.domain.run import ACTIVE, Run, key_ref, outcome_of
 from agent_service.domain.run_stream import single_parts
 from agent_service.domain.thread_run import AP_STATUS, parse_thread_run, run_out
-from agent_service.ports import RunStore, TenantLimits
+from agent_service.ports import RunStore, TenantLimits, Webhooks
 from agent_service.services.run_service import RunService, run_chat_body
 from agent_service.services.thread_service import ThreadService
 from hisar_core.errors import AppError
@@ -34,8 +34,10 @@ Handler = Callable[..., Awaitable[ChatOutcome]]
 
 class ThreadRunService:
     def __init__(self, threads: ThreadService, store: RunStore, runs: RunService, handle: Handler,
-                 limits: TenantLimits) -> None:
+                 limits: TenantLimits, hooks: Webhooks | None = None) -> None:
+        """`hooks`: koşu başına webhook adresinin kurumun kayıtlı adresi olduğunu doğrular (8d)."""
         self._threads, self._store, self._runs, self._handle, self._limits = threads, store, runs, handle, limits
+        self._hooks = hooks
 
     # --- başlat ----------------------------------------------------------------------------------------------
     async def background(self, caller: CallerKey, thread_id: str, payload: object) -> dict:
@@ -113,6 +115,14 @@ class ThreadRunService:
         await self._threads.touch(caller, thread)                # kullanılan thread saklamada silinmez
         if isinstance(req.context.get("collection_ids"), list):
             run_input["collection_ids"] = [str(c) for c in req.context["collection_ids"]]
+        if req.end_user:
+            run_input["user"] = req.end_user
+        if req.webhook is not None:
+            hook = await self._hooks.active_by_url(caller.tenant_id, req.webhook) if self._hooks else None
+            if hook is None:
+                raise AppError("webhook_not_registered", 422,
+                               "Webhook adresi kurumun kayıtlı ve etkin adreslerinden biri olmalı (portal › Webhook)")
+            run_input["webhook_id"] = str(hook)
         return thread, run_input, command
 
     async def _enqueue(self, caller: CallerKey, thread, run_input: dict, command: dict | None) -> Run:

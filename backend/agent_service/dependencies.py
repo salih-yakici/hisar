@@ -233,8 +233,9 @@ def get_thread_run_service(
 ) -> ThreadRunService:
     """Thread'de koşu (H20 adım 8a): yürütme çalıştırma API'siyle aynı (RunService), koşucu istek başına."""
     state = request.app.state
-    return ThreadRunService(threads, DbRunStore(state.sessions, getattr(state, "jobs_client", None)),
-                            build_run_service(state, runner.handle), runner.handle, limits)
+    jobs = getattr(state, "jobs_client", None)
+    return ThreadRunService(threads, DbRunStore(state.sessions, jobs), build_run_service(state, runner.handle),
+                            runner.handle, limits, DbWebhooks(state.sessions, PgAuditLog, jobs))
 
 
 def get_caller_service(

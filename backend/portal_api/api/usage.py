@@ -9,6 +9,7 @@ from portal_api.api.schemas import (
     AssistantHealthReportOut,
     AssistantInsightsOut,
     ConnectionHealthOut,
+    EndUserUsageOut,
     EvalScoreOut,
     GuardBlocksOut,
     HealthDayOut,
@@ -74,6 +75,14 @@ async def runs(start: date | None = None, end: date | None = None, assistant: st
     """Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok."""
     return [RunSummaryOut(**r) for r in await svc.list(principal, start, end, date.today(), assistant, channel,
                                                        finish, before)]
+
+
+@router.get("/usage/end-users", response_model=list[EndUserUsageOut])
+async def end_users(start: date | None = None, end: date | None = None,
+                    principal: Principal = Depends(current_principal),
+                    svc: RunTraceService = Depends(get_run_trace_service)):
+    """Son kullanıcı kırılımı (H20 adım 8d): API koşularında `metadata.user_id` / `user`; koşu ve token."""
+    return [EndUserUsageOut(**r) for r in await svc.end_users(principal, start, end, date.today())]
 
 
 @router.get("/usage/runs/{run_id}", response_model=RunDetailOut)

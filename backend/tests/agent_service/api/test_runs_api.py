@@ -126,3 +126,11 @@ async def test_failed_start_releases_the_key(api):
         r = await client.post("/v1/runs", json=BODY | {"attachments": files}, headers=headers)
         assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
     assert idem.rows == {} and calls == []
+
+
+async def test_end_user_field_is_validated_and_passed(api):
+    client, calls, _ = api
+    bad = await client.post("/v1/runs", json=BODY | {"user": "ali@ornek.com"}, headers=AUTH)
+    assert bad.status_code == 422 and calls == []
+    ok = await client.post("/v1/runs", json=BODY | {"user": "musteri-42"}, headers=AUTH)
+    assert ok.status_code == 200 and calls[-1]["user"] == "musteri-42"

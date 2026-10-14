@@ -2308,6 +2308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/end-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * End Users
+         * @description Son kullanıcı kırılımı (H20 adım 8d): API koşularında `metadata.user_id` / `user`; koşu ve token.
+         */
+        get: operations["end_users_usage_end_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage/runs": {
         parameters: {
             query?: never;
@@ -3679,6 +3699,21 @@ export interface components {
             id: string;
             /** Name */
             name?: string | null;
+        };
+        /** EndUserUsageOut */
+        EndUserUsageOut: {
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** End User */
+            end_user: string;
+            /** Errors */
+            errors: number;
+            /** Last At */
+            last_at?: string | null;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Runs */
+            runs: number;
         };
         /** EvalCandidateOut */
         EvalCandidateOut: {
@@ -10247,6 +10282,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_users_usage_end_users_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndUserUsageOut"][];
                 };
             };
             /** @description Validation Error */

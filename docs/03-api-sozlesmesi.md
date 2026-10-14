@@ -764,6 +764,9 @@ GET /usage/runs?start&end&assistant&channel&finish&before
                                               outcome, finish, error_code, error_category, guard_rule, request_id,
                                               prompt_tokens, completion_tokens, model_role, turns, retries,
                                               fallback_used, tool_calls[{tool, ok, error?}]}]
+GET /usage/end-users?start&end                (owner/admin) → son kullanıcı kırılımı (H20 adım 8d), en çok token önce,
+                                              en çok 200: [{end_user, runs, prompt_tokens, completion_tokens, errors,
+                                              last_at}]  (API koşuları; kimlik `metadata.user_id` / `user`)
 GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback, ms, tokens,
                                               tools, problem, reason, tool, ok, error, count, pending}],
                                               context_tokens, history_dropped, api_run_id   (içerik yok)
@@ -1025,6 +1028,9 @@ POST /v1/chat/completions
 
 `model` alanı `assistant:<slug>` biçimindeyse ajan çalıştırılır; düz model adıysa
 doğrudan LiteLLM'e geçirilir.
+OpenAI `user` alanı (son kullanıcı, H20 adım 8d): ajan koşusunda `[A-Za-z0-9._:-]{1,64}` biçimindeyse koşu kaydına ve
+LiteLLM'e (kiracı önekiyle) gider, kırılım `GET /usage/end-users`; biçim dışıysa ölçülmez (OpenAI bu alanda serbest
+metne izin verir, istemci bozulmaz). Düz model çağrısında olduğu gibi LiteLLM'e geçer.
 
 **Anahtar devri (ADR-009).** agent-service istekteki `Bearer sk-...` anahtarını:
 1. LiteLLM `/key/info` ile doğrular (kendi doğrulama mantığını yazmaz); anahtarın
@@ -1156,8 +1162,8 @@ GET    /threads/{id}/runs/{run_id}/stream  → text/event-stream, yeniden bağla
                                        saklanmaz, tekrar gönderilmez; cevap son durumda
 DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   RunCreate = {assistant_id: "assistant:<kısa ad>[@vN]", input?: {messages: [{role|type, content}]},
-               command?: {resume: approve | reject | {decision}}, metadata?, context?: {collection_ids?},
-               multitask_strategy?: reject | enqueue, stream_mode?}
+               command?: {resume: approve | reject | {decision}}, metadata?: {user_id?, ...},
+               context?: {collection_ids?}, multitask_strategy?: reject | enqueue, webhook?, stream_mode?}
   Run       = {run_id, thread_id, assistant_id, created_at, updated_at,
                status: pending | running | interrupted | success | error, metadata, multitask_strategy, kwargs: {}}
 ```
@@ -1166,7 +1172,13 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
 - **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
   (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan.
-- **Desteklenmeyen:** `webhook` (H20 adım 8d), `interrupt` / `rollback` stratejileri, `checkpoint` / `checkpoint_id`,
+- **Koşu başına webhook (8d):** `webhook` kurumun kayıtlı ve etkin webhook adreslerinden biri olmalı (yoksa
+  `webhook_not_registered`, 422; keyfi adrese gönderim yok — çıkış vekili ve imza aynı). O adres, olaya abone
+  olmasa da bu koşunun `run.requires_action` / `run.completed` / `run.failed` olaylarını alır; abone ise bir kez.
+- **Son kullanıcı (8d):** `metadata.user_id` (`[A-Za-z0-9._:-]{1,64}`, biçim dışı 422) koşu kaydına ve LiteLLM'e
+  (`user`, kiracı önekiyle: LiteLLM'in son kullanıcı kimliği tüm sistemde ortaktır) gider; kırılım
+  `GET /usage/end-users`.
+- **Desteklenmeyen:** `interrupt` / `rollback` stratejileri, `checkpoint` / `checkpoint_id`,
   `interrupt_before` / `after`, `on_completion`, `after_seconds`, `if_not_exists` → 422.
 
 Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
@@ -1179,7 +1191,7 @@ Müşterinin API anahtarıyla (portal / gömme anahtarı `forbidden`). Çalışt
 ```
 POST /v1/runs   {model: "assistant:<kısa ad>[@vN]", input: "metin" | [{role: user|assistant, content}] (≤ 50),
                  metadata?: {collection_ids}, attachments?: [{name, content_b64}], max_tokens?,
-                 stream?: bool, background?: bool}
+                 user?: "[A-Za-z0-9._:-]{1,64}" (son kullanıcı, 8d), stream?: bool, background?: bool}
      varsayılan → 200 Run (bitene ya da onay gerekene kadar bekler)
      stream     → text/event-stream: run.created · run.step {run_id, step} · run.delta {run_id, delta} ·
                   run.requires_action | run.completed | run.failed  (her biri Run ya da parçası)
@@ -1254,6 +1266,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `thread_interrupted` | 409 | Agent Protocol: thread onay bekliyor; yeni girdi yerine `command.resume` ile karar verilir |
 | `thread_not_interrupted` | 409 | Agent Protocol: `command.resume` geldi ama thread onay beklemiyor |
 | `run_active` | 409 | Agent Protocol: süren ya da kuyruktaki koşu silinmek istendi (önce iptal) |
+| `webhook_not_registered` | 422 | Agent Protocol: koşunun `webhook` adresi kurumun kayıtlı ve etkin webhook adreslerinden biri değil |
 | `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |

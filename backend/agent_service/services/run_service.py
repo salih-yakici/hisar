@@ -56,7 +56,8 @@ class Events:
 
 class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
-                 box: SecretBox | None = None, notify: Callable[[UUID, dict], Awaitable[None]] | None = None,
+                 box: SecretBox | None = None,
+                 notify: Callable[[UUID, dict, UUID | None], Awaitable[None]] | None = None,
                  authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None) -> None:
         """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular.
         `idempotency`: `Idempotency-Key` kaydı (yoksa başlık kabul edilmez)."""
@@ -94,6 +95,8 @@ class RunService:
         input = {"messages": req.messages, "collection_ids": req.collection_ids, "files": sorted(req.files)}
         if req.max_tokens:
             input["max_tokens"] = req.max_tokens
+        if req.end_user:
+            input["user"] = req.end_user
         if req.background:
             run_id = uuid.uuid4()
             run = await self.enqueue(caller, run_id, req.model, input,
@@ -182,7 +185,8 @@ class RunService:
     async def settle(self, run: Run) -> Run:
         """Durum değişikliğinin bildirimi (webhook, ADR-048); bildirim hatası sonucu etkilemez."""
         if self._notify is not None and run.status in ("requires_action", "completed", "failed"):
-            await self._notify(run.tenant_id, public(run))
+            hook = run.input.get("webhook_id") if isinstance(run.input, dict) else None
+            await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
         return run
 
     async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
@@ -311,6 +315,8 @@ def run_chat_body(run: Run, command: dict | None = None) -> dict:
         body["metadata"]["collection_ids"] = run.input["collection_ids"]
     if run.input.get("max_tokens"):
         body["max_tokens"] = run.input["max_tokens"]
+    if run.input.get("user"):                           # son kullanıcı (8d)
+        body["user"] = run.input["user"]
     if command is not None:
         body["metadata"]["hisar_action"] = command["action"]
     return body

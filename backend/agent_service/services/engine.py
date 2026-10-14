@@ -230,7 +230,9 @@ class AgentEngine:
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
                                  temperature=assistant.temperature, max_tokens=max_tokens,
                                  tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"],   # ADR-018 etiketi
-                                 session_id=session)
+                                 session_id=session,
+                                 # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
+                                 end_user=f"t:{tenant}:{ctx.end_user}" if ctx.end_user else None)
         fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
             tenant, Limit.AGENT_FALLBACK_ENABLED) else None
         fallback = model.model_copy(update={"model_name": fallback_name}) if fallback_name else None

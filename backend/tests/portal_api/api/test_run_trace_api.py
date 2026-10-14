@@ -55,3 +55,17 @@ async def test_runs_admin_only(client, idp, world):
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
     assert (await client.get("/usage/runs")).json()["error"]["code"] == "forbidden"
+
+
+async def test_end_user_breakdown_admin_only(client, idp, world):
+    """H20 adım 8d: API koşularının son kullanıcı kırılımı (koşu ve token); yalnızca owner/admin."""
+    t = await _setup(client, idp, world)
+    row = {"end_user": "musteri-42", "runs": 3, "prompt_tokens": 2700, "completion_tokens": 120, "errors": 1,
+           "last_at": datetime(2026, 10, 11, 9, 5, tzinfo=UTC)}
+    world.run_stats = {t.id: {"end_users": [row]}}
+    r = await client.get("/usage/end-users", params={"start": "2026-10-01", "end": "2026-10-11"})
+    assert r.status_code == 200, r.text
+    assert r.json() == [{**row, "last_at": "2026-10-11T09:05:00Z"}]
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/usage/end-users")).json()["error"]["code"] == "forbidden"

@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -18,6 +19,25 @@ STATUSES = ("queued", "running", "requires_action", "completed", "failed", "canc
 ACTIVE = frozenset({"queued", "running"})
 MESSAGES_MAX = 50
 CONTENT_MAX = 100_000
+
+
+END_USER = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+
+
+def end_user_of(raw: object) -> str | None:
+    """Son kullanıcı (H20 adım 8d): Agent Protocol `metadata.user_id` / OpenAI `user`. Kimliktir, içerik değil;
+    biçim dışıysa 422 (sessizce düşmez: ölçüm yanlış olurdu)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not END_USER.fullmatch(raw):
+        raise AppError("validation_error", 422, "user: [A-Za-z0-9._:-]{1,64}")
+    return raw
+
+
+def end_user_if_valid(raw: object) -> str | None:
+    """Koşucu girişi: /v1/chat/completions'ta OpenAI `user` serbest metindir; biçim dışıysa ölçülmez (istemci
+    bozulmaz). /v1/runs ve thread koşusu girişte `end_user_of` ile denetler."""
+    return raw if isinstance(raw, str) and END_USER.fullmatch(raw) else None
 
 
 def key_ref(key: str) -> str:
@@ -63,6 +83,7 @@ class RunRequest:
     stream: bool
     background: bool
     max_tokens: int | None
+    end_user: str | None = None
 
 
 def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunRequest:
@@ -106,7 +127,8 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
     max_tokens = body.get("max_tokens")
     return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,
                       body.get("stream") is True, body.get("background") is True,
-                      max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None)
+                      max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None,
+                      end_user_of(body.get("user")))
 
 
 def outcome_of(completion_metadata: dict, answer: str) -> tuple[str, dict, dict | None]:

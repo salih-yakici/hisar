@@ -28,6 +28,12 @@ class DbWebhooks:
                 {"t": tenant_id, "e": event})
         return [r.id for r in rows]
 
+    async def active_by_url(self, tenant_id: UUID, url: str) -> UUID | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return (await s.execute(text("""
+                SELECT id FROM tenant_webhooks WHERE tenant_id = :t AND url = :u AND status = 'active'
+                 ORDER BY created_at LIMIT 1"""), {"t": tenant_id, "u": url})).scalar()
+
     async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
         if self._jobs is None:
             raise RuntimeError("webhook teslim kuyruğu bağlanmadı (DbWebhooks jobs)")
