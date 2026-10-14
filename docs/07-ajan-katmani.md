@@ -2,15 +2,14 @@
 
 ## Çalışma zamanı
 
-**Harness: LangChain Deep Agents (ADR-041, docs/19; H0 2026-10-10).** Döngü, araç yürütme çerçevesi ve durum
-Deep Agents'ın (`create_deep_agent` → LangChain `create_agent` → LangGraph). Hisar'a özgü olan:
+**Harness: LangChain `create_agent` (ADR-041; H20 adım 1'den beri deepagents yok).** Döngü, araç yürütme
+çerçevesi ve durum LangChain'in (`create_agent` → LangGraph). Hisar'a özgü olan:
 
 - `services/gateway_model.py` — `GatewayChatModel`: LangChain sohbet modeli, var olan `ModelGateway` portunu
   sarar (LiteLLM, müşterinin anahtarı, ADR-009). Gövde biçimi öncekiyle aynı; `langchain-openai` kullanılmaz.
-- `services/harness.py` — `HisarMiddleware`: araç **izin listesi** (çerçevenin dosya sistemi / alt ajan / todo
-  araçları açılana kadar modele gitmez; yeni sürüm araç eklese de sızmaz), tur sınırı, bağlam bütçesi kancası,
-  kullanım, araç yürütme Hisar politikasıyla (onaylı yazma, süre, hata türü, adım). Harness profili (`hisar`)
-  Deep Agents'ın İngilizce varsayılan talimatını ve özetlemeyi kapatır.
+- `services/harness.py` — `HisarMiddleware`: araç **izin listesi** (modele yalnızca bu çalıştırmanın araçları gider;
+  uydurulan araç adı çerçeveye düşmez), tur sınırı, bağlam bütçesi kancası, kullanım, araç yürütme Hisar
+  politikasıyla (onaylı yazma, süre, hata türü, adım). Çerçeve talimat eklemez, özetleme yapmaz.
 - `services/agent_runner.py` — asistanı çözer, talimatı ve bağlamı hazırlar, ön arama / onay kararını uygular,
   harness'i çalıştırır (akışta `stream_mode=["messages","values"]`), kaynak korumasını ve atıfları tamamlar.
 

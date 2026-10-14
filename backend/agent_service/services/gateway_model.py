@@ -31,7 +31,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.streaming import ChunkAccumulator
 from agent_service.ports import ModelGateway
 
-PROVIDER = "hisar"          # harness profili bu sağlayıcı adıyla kayıtlı (services/harness.py)
+PROVIDER = "hisar"          # LangChain izlerinde sağlayıcı adı
 INJECTED_PREFIX = "hisar-injected-"
 
 

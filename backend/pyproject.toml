@@ -28,7 +28,7 @@ dependencies = [
     "langgraph-checkpoint-postgres==3.1.2",   # checkpointer (H20 ön adımı); şema bizim göçümüzle, RLS üstünde          # Agent Protocol tipleri ve istemcisi (harness sözleşmesi, HS 4c)
     "simpleeval>=1.0.8",
     "pyyaml>=6.0.3",
-    "deepagents==0.7.23",          # ajan harness (ADR-041); sürüm sabit, yükseltme testlerle
+    # ajan harness (ADR-041); sürüm sabit, yükseltme testlerle
     "langchain==1.4.4",
     # LiteLLM (OpenAI uyumlu), müşterinin anahtarıyla (ADR-009)
     "cryptography>=50.0",          # kuyruktaki müşteri anahtarı şifreli (ADR-048); pyjwt[crypto] zaten getiriyordu

@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from agent_service.domain.caller import CallerKey
 from agent_service.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
-from agent_service.services.harness import _FRAMEWORK_TOOLS, HisarMiddleware, build_agent, hisar_tool
+from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
 SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "Hesap",
@@ -68,7 +68,6 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     key, body = gw.bodies[0]
     assert key == "sk-acme"                                                      # ADR-009
     assert [t["function"]["name"] for t in body["tools"]] == ["calculate"]       # dosya sistemi / task / todo yok
-    assert not _FRAMEWORK_TOOLS & {t["function"]["name"] for t in body["tools"]}
     assert body["tools"][0] == SCHEMA                                            # şema aynen
     assert body["messages"][0] == {"role": "system", "content": "SİSTEM"}       # çerçevenin talimatı eklenmez
     assert body["model"] == "hisar-x" and body["metadata"] == {"tags": ["t:x"]}

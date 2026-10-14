@@ -1,9 +1,9 @@
-"""Ajan harness'i (ADR-041): LangChain Deep Agents üzerinde, Hisar kuralları middleware'de.
+"""Ajan harness'i (ADR-041, H20): LangChain `create_agent` (LangGraph) üzerinde, Hisar kuralları middleware'de.
 
-Döngü, durum ve araç yürütme çerçevesi Deep Agents'ın (`create_deep_agent` → LangChain `create_agent` →
-LangGraph). Hisar'a özgü olan her şey `HisarMiddleware`'de:
-- **araç izin listesi**: modele yalnızca bu çalıştırmaya verilen araçlar gider (çerçevenin kendi araçları —
-  dosya sistemi, alt ajan, todo — açılana kadar gizli; sürüm yeni araç eklese de sızmaz),
+Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → LangGraph). Hisar'a özgü olan her şey
+`HisarMiddleware`'de:
+- **araç izin listesi**: modele yalnızca bu çalıştırmaya verilen araçlar gider (model uydurduğu bir araç adını
+  çağırsa da çerçeveye düşmez),
 - **tur sınırı**: `max_turns` araç turundan sonra model araçsız çağrılır, cevap vermek zorunda kalır,
 - **bağlam bütçesi** ve **kullanım** (çağıranın kancalarıyla, ADR-032),
 - **araç yürütme**: Hisar araçları çağıranın politikasıyla çalışır (onaylı yazma önerisi, süre sınırı, hata
@@ -17,22 +17,13 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
-from deepagents import create_deep_agent, register_harness_profile
-from deepagents.profiles import HarnessProfile
+from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, ToolCallRequest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
 
-from agent_service.services.gateway_model import INJECTED_PREFIX, PROVIDER
+from agent_service.services.gateway_model import INJECTED_PREFIX
 from hisar_core.errors import AppError
-
-# Çerçevenin araçları H0'da kapalı (docs/19 §9): dosya sistemi H5 (sandbox), alt ajan H7, todo H1 sonrası.
-# Asıl koruma izin listesi (HisarMiddleware); profil Deep Agents'ın İngilizce varsayılan talimatını da kaldırır.
-_FRAMEWORK_TOOLS = frozenset({"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute",
-                              "task", "write_todos"})
-register_harness_profile(PROVIDER, HarnessProfile(
-    base_system_prompt="", excluded_tools=_FRAMEWORK_TOOLS,
-    excluded_middleware=frozenset({"SummarizationMiddleware"})))   # bağlam bütçesi bizde (ADR-032)
 
 
 def hisar_tool(schema: dict) -> BaseTool:
@@ -144,8 +135,8 @@ class HisarMiddleware(AgentMiddleware):
 
     async def awrap_tool_call(self, request: ToolCallRequest,
                               handler: Callable[[ToolCallRequest], Awaitable[Any]]) -> Any:
-        # H0: çerçevenin kendi araçları kapalı; listede olmayan araç (model uydurdu) da Hisar yürütücüsüne gider ve
-        # "bilinmeyen araç" adımı olarak kaydedilir (çağrı hiçbir zaman çerçeveye düşmez)
+        # Listede olmayan araç (model uydurdu) da Hisar yürütücüsüne gider ve "bilinmeyen araç" adımı olarak
+        # kaydedilir (çağrı hiçbir zaman çerçeveye düşmez). Adım 2'de (H20) yürütme ToolNode'a geçer.
         call = request.tool_call
         content = await self._run_tool(call["name"], dict(call.get("args") or {}), str(call.get("id") or ""))
         return ToolMessage(content=content, tool_call_id=call["id"], name=call["name"])
@@ -154,8 +145,8 @@ class HisarMiddleware(AgentMiddleware):
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str, middleware: AgentMiddleware,
                 checkpointer: Any = None):
     """`checkpointer` yalnızca kesintili çalıştırmada (onaylı yazma, ADR-044); yoksa durum saklanmaz."""
-    return create_deep_agent(model, list(tools), system_prompt=system_prompt, middleware=[middleware],
-                             checkpointer=checkpointer)
+    return create_agent(model, list(tools), system_prompt=system_prompt, middleware=[middleware],
+                        checkpointer=checkpointer)
 
 
 def _tool_name(tool: Any) -> str | None:
