@@ -1,4 +1,6 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
+import uuid
+
 import httpx
 from fastapi import Depends, Request
 
@@ -17,6 +19,7 @@ from agent_service.adapters.webhook_http import HttpWebhookSender
 from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
+from agent_service.domain.caller import CallerKey
 from agent_service.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,
@@ -32,6 +35,8 @@ from agent_service.services.agent_sources import AgentSources, StudioAgentSource
 from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
+from agent_service.services.gateway_model import GatewayChatModel
+from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from agent_service.services.run_service import RunService
 from agent_service.services.thread_runs import ThreadRunService
 from agent_service.services.thread_service import ThreadService
@@ -109,6 +114,23 @@ def build_runner(state) -> AgentRunner:
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(store),
                        assistant_models=assistant_roles(s))
+
+
+def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,
+                        system: str, *, max_turns: int, retries: int = 0, fallback: str | None = None,
+                        on_event=None, tags: tuple[str, ...] = ()):
+    """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
+    çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
+    aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları."""
+    caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
+    model = GatewayChatModel(gateway=LiteLLMGateway(http), caller=caller, model_name=model_name, temperature=0.2,
+                             tags_metadata=list(tags))
+    backup = model.model_copy(update={"model_name": fallback}) if fallback else None
+    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools], max_turns=max_turns,
+                                 on_response=lambda m: None, retries=retries, fallback=backup,
+                                 on_event=on_event or (lambda kind, data: None))
+    return build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools],
+                       system, middleware)
 
 
 def build_run_service(state, handle) -> RunService:

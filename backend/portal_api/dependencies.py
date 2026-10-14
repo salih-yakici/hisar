@@ -26,9 +26,12 @@ from modules.inference.contract import ModelCatalog
 from modules.inference.services.reconciler import ModelReconciler
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.contract import Library
+from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
+from modules.platform.contract import CallKeys
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
@@ -36,7 +39,7 @@ from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
-from portal_api.adapters.evaluation import ChatAssistantProbe, eval_scope
+from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
@@ -45,7 +48,6 @@ from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.rag_client import RagServiceClient
 from portal_api.adapters.redis_stores import (
-    RedisChatKeyStore,
     RedisEmbedSessionStore,
     RedisLoginStateStore,
     RedisRateLimiter,
@@ -96,6 +98,7 @@ from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.attachment_service import AttachmentService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.change_requests_service import ChangeRequestsService
+from portal_api.services.chat_calls import CallSender, ChatCalls
 from portal_api.services.chat_service import ChatService
 from portal_api.services.collections_service import CollectionsService
 from portal_api.services.conversation_service import ConversationService
@@ -325,17 +328,26 @@ def get_chat_key_store(request: Request) -> ChatKeyStore:
     return RedisChatKeyStore(request.app.state.redis)
 
 
+def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
+                  key_store: ChatKeyStore = Depends(get_chat_key_store),
+                  limiter: RateLimiter = Depends(get_rate_limiter)) -> CallKeys:
+    """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık sınır (platform sözleşmesi, H20 adım 9)."""
+    return PlatformCallKeys(keys, key_store, limiter)
+
+
+def chat_calls(skills, scope: TenantScope) -> ChatCalls:
+    return ChatCalls(scope, frozenset(skills), get_model_catalog().name, assistant_roles(get_model_catalog()))
+
+
 def get_chat_service(
     request: Request,
     scope: TenantScope = Depends(get_scope),
-    keys: ApiKeyGateway = Depends(get_api_key_gateway),
+    call_keys: CallKeys = Depends(get_call_keys),
     assistants: AssistantGateway = Depends(get_assistant_gateway),
     models: ModelGateway = Depends(get_model_gateway),
-    key_store: ChatKeyStore = Depends(get_chat_key_store),
-    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChatService:
     s = get_portal_settings()
-    return ChatService(scope, keys, assistants, models, key_store, limiter, frozenset(request.app.state.skills),
+    return ChatService(scope, call_keys, assistants, models, frozenset(request.app.state.skills),
                        streaming=s.chat_streaming, model_name=get_model_catalog().name,
                        assistant_models=assistant_roles(get_model_catalog()))
 
@@ -357,26 +369,29 @@ def get_library(request: Request) -> Library:
 
 
 def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
-                           chat: ChatService = Depends(get_chat_service),
+                           call_keys: CallKeys = Depends(get_call_keys),
+                           assistants: AssistantGateway = Depends(get_assistant_gateway),
+                           models: ModelGateway = Depends(get_model_gateway),
                            library: Library = Depends(get_library)) -> Evaluations:
-    """evaluation modülü (H19): portalın kiracı işlemi, asistan çağrısı ChatService ile (H20'ye kadar, §15.23)."""
+    """evaluation modülü (H19): portalın kiracı işlemi; asistan çağrısı harness `Runs` + platform `CallKeys`
+    (H20 adım 9, §15.23 kapandı), portal sohbetinden bağımsız."""
     importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
-    return EvaluationService(eval_scope(scope), importer, ChatAssistantProbe(chat), library, PORTAL_APP,
+    probe = RunsAssistantProbe(chat_calls(request.app.state.skills, scope),
+                               CallSender(call_keys, assistants, models, streaming=False))
+    return EvaluationService(eval_scope(scope), importer, probe, library, PORTAL_APP,
                              get_portal_settings().eval_suggest_batch)
 
 
 def build_eval_runner(state) -> EvalRunner:
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
-    chat = ChatService(tenant_scope(state),
-                       LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
-                                    models=get_model_catalog()),
-                       AgentServiceClient(HttpRuns(state.agent_http)),
-                       ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s),
-                       RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
-                       streaming=False, model_name=get_model_catalog().name,
-                       assistant_models=assistant_roles(get_model_catalog()))
-    return EvalRunner(eval_scope(tenant_scope(state)), ChatAssistantProbe(chat))
+    scope = tenant_scope(state)
+    issuer = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+                          models=get_model_catalog())
+    sender = CallSender(PlatformCallKeys(issuer, RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis)),
+                        AgentServiceClient(HttpRuns(state.agent_http)),
+                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False)
+    return EvalRunner(eval_scope(scope), RunsAssistantProbe(chat_calls(state.skills, scope), sender))
 
 
 def build_schedules(state) -> list[Schedule]:

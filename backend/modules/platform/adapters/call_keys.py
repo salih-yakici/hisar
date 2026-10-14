@@ -1,0 +1,60 @@
+"""`CallKeys` uygulaması (H20 adım 9): LiteLLM'de kurum takımına kısa ömürlü anahtar, Redis'te önbellek, dakikalık
+sınır. Önce portal-api `ChatService`'teydi; değerlendirme de aynı yoldan çağırsın diye platformun sözleşmesi oldu."""
+from __future__ import annotations
+
+import logging
+from typing import Protocol
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
+
+log = logging.getLogger("hisar.platform")
+
+
+class KeyIssuer(Protocol):
+    """LiteLLM yönetimi (master key; portal-api'nin adaptörü)."""
+
+    async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
+                              ttl_s: int, user: str | None = None) -> tuple[str, str]: ...
+
+    async def delete_key(self, key_id: str) -> None: ...
+
+
+class KeyCache(Protocol):
+    async def get(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> str | None: ...
+
+    async def put(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
+                  ttl_s: int) -> str | None: ...
+
+    async def drop(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None: ...
+
+
+class Limiter(Protocol):
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool: ...
+
+
+class PlatformCallKeys:
+    def __init__(self, issuer: KeyIssuer, cache: KeyCache, limiter: Limiter) -> None:
+        self._issuer, self._cache, self._limiter = issuer, cache, limiter
+
+    async def admit(self, tenant_id: UUID, per_minute: int) -> None:
+        if not await self._limiter.hit(f"agent:{tenant_id}", per_minute, 60):
+            raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+
+    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...]) -> str:
+        cached = await self._cache.get(tenant_id, subject, groups)
+        if cached:
+            return cached
+        key_id, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S,
+                                                            user=subject)
+        previous = await self._cache.put(tenant_id, subject, groups, key_id, secret, CALL_KEY_CACHE_S)
+        if previous and previous != key_id:
+            try:
+                await self._issuer.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
+            except AppError:
+                log.warning("chat_key.cleanup_deferred")
+        return secret
+
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None:
+        await self._cache.drop(tenant_id, subject, groups)

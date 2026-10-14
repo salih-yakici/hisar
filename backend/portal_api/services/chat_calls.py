@@ -1,0 +1,262 @@
+"""Portalın asistan / model çağrıları (H20 adım 9): çağrının kurulması ve gönderilmesi, sohbetten ayrı.
+
+- `ChatCalls`: doğrulanmış çağrı planı — erişim (koleksiyon, yayın durumu), taslak doğrulaması, koleksiyon grupları,
+  kurum bağlamı (takım, kısa ad, dakikalık sınır). Portal sohbeti ve değerlendirme aynı kuralı kullanır.
+- `CallSender`: planı kurumun kısa ömürlü çağrı anahtarıyla (platform `CallKeys`) harness'e (`Runs` üzerinden
+  `AssistantGateway`) ya da düz modele gönderir; dakikalık sınır akış başlamadan; LiteLLM'de düşmüş anahtar bir kez
+  yenilenir. Harcama kiracıya (ADR-009).
+"""
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field, replace
+from uuid import UUID
+
+from hisar_core.assistants import DRAFT_SLUG, Definition
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal, Role
+from hisar_core.limits import Limit
+from modules.platform.contract import CallKeys
+from portal_api.domain.assistant import clean_collection_ids
+from portal_api.domain.chat import (
+    PORTAL_ASSISTANT,
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatMessage,
+    ModelSettings,
+    clean_messages,
+)
+from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
+from portal_api.domain.general_assistant import GENERAL_MODEL
+from portal_api.ports import AssistantGateway, ModelGateway, TenantScope
+
+
+@dataclass(frozen=True)
+class Call:
+    """Doğrulanmış tek çağrı: tek seferlik ya da akışlı gönderilir."""
+    actor: Principal
+    team: str
+    slug: str
+    per_minute: int
+    groups: tuple[str, ...]
+    model: str
+    messages: list[ChatMessage]
+    metadata: dict = field(default_factory=dict)
+    system: str | None = None
+    temperature: float | None = None
+    stream: bool = True           # asistan başına `stream` (düz modelde hep açık); platform anahtarı ayrıca
+
+    @property
+    def is_agent(self) -> bool:
+        return self.model.startswith("assistant:")
+
+
+class ChatCalls:
+    def __init__(self, scope: TenantScope, known_skills: frozenset[str] | None = None,
+                 model_name: Callable[[str], str] = str,
+                 assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
+        """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
+        self._scope, self._skills, self._model_name = scope, known_skills, model_name
+        self._roles = assistant_models or (lambda tenant_id: None)   # kiracı → seçebileceği roller (H18)
+
+    async def collection(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> Call:
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            collection = await uow.collections.get(collection_id)
+            if collection is None or not can_view(actor, collection):
+                raise AppError("not_found", 404, "Koleksiyon bulunamadı")
+            team, slug, per_minute = await _tenant_context(uow)
+        return Call(actor, team, slug, per_minute, search_groups(actor, collection), PORTAL_ASSISTANT, messages,
+                    {"collection_ids": [str(collection.id)]})
+
+    async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                        draft: tuple[Definition, list[UUID]] | None, published_only: bool = True) -> Call:
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = await uow.assistants.get(assistant_id)
+            if assistant is None:
+                raise AppError("not_found", 404, "Asistan bulunamadı")
+            # Yaşam döngüsü (ADR-043): kanallar yayın sürümünü çalıştırır; hiç yayınlanmamış asistanla sohbet yok
+            # (değerlendirme ve formdaki deneme taslakla çalışır)
+            if draft is None and published_only and assistant.published_version is None:
+                raise AppError("assistant_not_published", 409, "Asistan henüz yayınlanmadı; önce yayınla")
+            collection_ids = assistant.collection_ids
+            definition = None
+            if draft is not None:
+                actor.require_role(Role.OWNER, Role.ADMIN)
+                definition = await self._validated(uow, actor, draft[0])
+                collection_ids = clean_collection_ids(draft[1])
+            collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
+            team, slug, per_minute = await _tenant_context(uow)
+        groups = _assistant_groups(actor, collections)
+        if definition is None:
+            return Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages,
+                        stream=assistant.definition.stream)
+        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
+        return Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,
+                    stream=definition.stream)
+
+    async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
+                         draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
+                         eval_data: dict | None = None, record: bool = False) -> Call:
+        """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
+        bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
+        call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
+        call.metadata["hisar_channel"] = "eval"
+        if record:
+            call.metadata["hisar_record"] = True
+        else:
+            call.metadata["hisar_eval"] = eval_data or {"mocks": [], "tools": []}
+        if version is not None and draft is None:
+            call = replace(call, model=f"{call.model}@v{version}")
+        return call
+
+    async def preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                      messages: list[ChatMessage]) -> Call:
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            definition = await self._validated(uow, actor, definition)
+            collections = [c for c in [await uow.collections.get(cid)
+                                       for cid in clean_collection_ids(collection_ids)] if c]
+            team, slug, per_minute = await _tenant_context(uow)
+        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
+        return Call(actor, team, slug, per_minute, _assistant_groups(actor, collections),
+                    f"assistant:{DRAFT_SLUG}", messages, metadata, stream=definition.stream)
+
+    async def general(self, actor: Principal, messages: list[ChatMessage]) -> Call:
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            if not (await uow.general_assistant.get()).enabled:
+                raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+            team, slug, per_minute = await _tenant_context(uow)
+        return Call(actor, team, slug, per_minute, (), GENERAL_MODEL, messages)
+
+    async def model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> Call:
+        settings = settings.validated(self._roles(actor.tenant_id))
+        messages = clean_messages(messages)
+        async with self._scope(actor.tenant_id) as uow:
+            team, slug, per_minute = await _tenant_context(uow)
+        return Call(actor, team, slug, per_minute, (), self._model_name(settings.model), messages, {},
+                    system=settings.system_prompt, temperature=settings.temperature)
+
+    async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Call:
+        """Platformun kendi işi (yargıç, soru önerisi): takma ad, doküman ve araç yok, gruplar boş."""
+        async with self._scope(actor.tenant_id) as uow:
+            team, slug, per_minute = await _tenant_context(uow)
+        return Call(actor, team, slug, per_minute, (), self._model_name(role), [ChatMessage("user", prompt)], {},
+                    system=system, temperature=temperature, stream=False)
+
+    async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
+        limits = await uow.effective_limits()
+        return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT], await self._known_skills(uow),
+                                    await _approved_mcp(uow), limits[Limit.MCP_PER_ASSISTANT],
+                                    self._roles(actor.tenant_id))
+
+    async def _known_skills(self, uow) -> frozenset[str] | None:
+        """Taslakta seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri (ADR-045)."""
+        if self._skills is None:
+            return None
+        return self._skills | frozenset(await uow.skills.published())
+
+
+class CallSender:
+    def __init__(self, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
+                 streaming: bool = True) -> None:
+        """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı."""
+        self._keys, self._assistants, self._models, self._streaming = call_keys, assistants, models, streaming
+
+    async def send(self, call: Call) -> ChatAnswer:
+        await self._keys.admit(call.actor.tenant_id, call.per_minute)
+        started = time.monotonic()
+        try:
+            answer = await self._ask(await self._key(call), call)
+        except AppError as exc:
+            if exc.code != "invalid_api_key":
+                raise
+            # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
+            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups)
+            answer = await self._ask(await self._key(call), call)
+        return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
+
+    async def open(self, call: Call) -> AsyncIterator[ChatEvent]:
+        """Akış kapalıysa (platform ya da asistan) tek seferlik cevap tek parça olarak gelir — arayüz aynı."""
+        if not (self._streaming and call.stream):
+            return _single(await self.send(call))
+        await self._keys.admit(call.actor.tenant_id, call.per_minute)
+        return self._relay(call, await self._key(call))
+
+    async def _relay(self, call: Call, key: str) -> AsyncIterator[ChatEvent]:
+        started, emitted = time.monotonic(), False
+        try:
+            async for event in self._stream(key, call):
+                emitted = True
+                yield _timed(event, started)
+            return
+        except AppError as exc:
+            if exc.code != "invalid_api_key" or emitted:
+                raise
+        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups)
+        async for event in self._stream(await self._key(call), call):
+            yield _timed(event, started)
+
+    async def _ask(self, key: str, call: Call) -> ChatAnswer:
+        if call.is_agent:
+            return await self._assistants.ask(key, call.model, call.messages, call.metadata)
+        return await self._models.ask(key, call.model, call.messages, call.system, call.temperature)
+
+    def _stream(self, key: str, call: Call) -> AsyncIterator[ChatEvent]:
+        if call.is_agent:
+            return self._assistants.stream(key, call.model, call.messages, call.metadata)
+        return self._models.stream(key, call.model, call.messages, call.system, call.temperature)
+
+    async def _key(self, call: Call) -> str:
+        """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
+        return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups)
+
+
+def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,
+                workspace: UUID | None = None) -> Call:
+    """Yalnızca portal sohbet anahtarından okunan ekler: dosya metni (ADR-038), onay kararı (ADR-040), kalıcı
+    çalışma alanı = konuşma kimliği (ADR-053)."""
+    if attachments:
+        call.metadata["attachments"] = attachments
+    if action:
+        call.metadata["hisar_action"] = action
+    if workspace is not None:
+        call.metadata["hisar_workspace"] = str(workspace)
+    return call
+
+
+async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:
+    if answer.answer:
+        yield ChatDelta(answer.answer)
+    yield answer
+
+
+def _timed(event: ChatEvent, started: float) -> ChatEvent:
+    if isinstance(event, ChatAnswer):
+        return replace(event, duration_ms=round((time.monotonic() - started) * 1000))
+    return event
+
+
+async def _tenant_context(uow) -> tuple[str, str, int]:
+    tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+    if team is None:
+        raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
+    return team, tenant.slug, (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
+
+
+def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[str, ...]:
+    """Koleksiyon kuralıyla aynı: yönetici bağlı koleksiyonların tamamını görür; üye kendi gruplarıyla."""
+    if not is_manager(actor):
+        return actor.groups
+    extra = (g for c in collections for g in c.allowed_groups)
+    return tuple(dict.fromkeys((*actor.groups, *extra)))
+
+
+async def _approved_mcp(uow) -> frozenset[str]:
+    """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
+    return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")

@@ -2,22 +2,23 @@
 
 - `eval_scope`: portalın kiracı işlemi (tek transaction) → `EvalUnit`. Asistanın varlığı ve sürümleri studio deposundan
   aynı işlemde okunur (ANAYASA §2).
-- `ChatAssistantProbe`: asistanı değerlendirme kanalında `ChatService` ile çalıştırır — kurumun portal anahtarı,
-  harcama kurum takımına, dakikalık sınır ortak, sağlık ölçüsüne girmez (ADR-031). Platform anahtar sözleşmesi
-  gelince (H20) harness `Runs` ile değişir (ANAYASA §15.23).
+- `RunsAssistantProbe` (H20 adım 9, §15.23 kapandı): asistanı değerlendirme kanalında harness `Runs` üzerinden ve
+  platformun `CallKeys` sözleşmesiyle çalıştırır — kurumun kısa ömürlü anahtarı, harcama kurum takımına, dakikalık
+  sınır ortak, sağlık ölçüsüne girmez (ADR-031). Portal sohbetinden (`ChatService`) bağımsızdır; çağrı planı ortak
+  (`ChatCalls`: taslak doğrulaması, koleksiyon grupları, kurum bağlamı).
 """
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.assistants import Definition
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.evaluation.contract import EvalAssistant, ProbeReply
-from portal_api.domain.chat import ChatAnswer, ChatMessage, ChatStep
+from portal_api.domain.chat import ChatAnswer, ChatStep
 from portal_api.ports import TenantScope
 
 
@@ -63,34 +64,38 @@ def eval_scope(scope: TenantScope) -> Callable[[UUID], AbstractAsyncContextManag
     return unit
 
 
-class _Chat(Protocol):
-    async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                            draft: tuple[Definition, list[UUID]] | None = None, evaluation: bool = False,
-                            attachments: list[dict] | None = None, action: dict | None = None,
-                            version: int | None = None, eval_data: dict | None = None,
-                            record: bool = False) -> ChatAnswer: ...
+class _Calls(Protocol):
+    async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
+                         draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
+                         eval_data: dict | None = None, record: bool = False) -> Any: ...
 
-    async def judge(self, actor: Principal, system: str, prompt: str) -> str: ...
-
-    async def complete(self, actor: Principal, model: str, system: str, prompt: str, temperature: float) -> str: ...
+    async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Any: ...
 
 
-class ChatAssistantProbe:
-    def __init__(self, chat: _Chat) -> None:
-        self._chat = chat
+class _Sender(Protocol):
+    async def send(self, call: Any) -> ChatAnswer: ...
+
+
+JUDGE_ROLE = "judge"             # değerlendirme yargıcının rolü (kural 3)
+
+
+class RunsAssistantProbe:
+    def __init__(self, calls: _Calls, sender: _Sender) -> None:
+        self._calls, self._sender = calls, sender
 
     async def ask(self, actor: Principal, assistant_id: UUID, question: str,
                   draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
                   eval_data: dict | None = None, record: bool = False) -> ProbeReply:
-        reply = await self._chat.ask_assistant(actor, assistant_id, [ChatMessage("user", question)], draft,
-                                               evaluation=True, version=version, eval_data=eval_data, record=record)
+        reply = await self._sender.send(await self._calls.evaluation(actor, assistant_id, question, draft, version,
+                                                                     eval_data, record))
         tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None
         sources = tuple({"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path),
                          "page_from": s.page_from} for s in reply.sources)
         return ProbeReply(reply.answer, sources, tuple(step_json(s) for s in reply.steps), tokens, reply.recorded)
 
     async def judge(self, actor: Principal, system: str, prompt: str) -> str:
-        return await self._chat.judge(actor, system, prompt)
+        """Yargıç (ADR-024): `judge` takma adı, sıcaklık 0."""
+        return await self.complete(actor, JUDGE_ROLE, system, prompt, 0.0)
 
     async def complete(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> str:
-        return await self._chat.complete(actor, role, system, prompt, temperature)
+        return (await self._sender.send(await self._calls.plain(actor, role, system, prompt, temperature))).answer

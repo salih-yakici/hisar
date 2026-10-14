@@ -7,9 +7,10 @@ from hisar_core.identity import Role
 from modules.evaluation.contract import RunStatus
 from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage
-from portal_api.adapters.evaluation import ChatAssistantProbe, eval_scope
+from modules.platform.adapters.call_keys import PlatformCallKeys
+from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
 from portal_api.dependencies import get_model_catalog
-from portal_api.services.chat_service import ChatService
+from portal_api.services.chat_calls import CallSender, ChatCalls
 
 from ..fakes import FakeModelGateway, claims
 from .conftest import CSRF, sign_in
@@ -38,8 +39,10 @@ def _runner(world, gateway, assistants, chat_keys, limiter):
 
     async def sleep(s):
         sleeps.append(s)
-    chat = ChatService(world, gateway, assistants, FakeModelGateway(assistants), chat_keys, limiter, frozenset())
-    return EvalRunner(eval_scope(world), ChatAssistantProbe(chat), sleep=sleep), sleeps
+    # Değerlendirme portal sohbetinden bağımsız (H20 adım 9): çağrı planı + harness Runs + platform CallKeys
+    sender = CallSender(PlatformCallKeys(gateway, chat_keys, limiter), assistants, FakeModelGateway(assistants),
+                        streaming=False)
+    return EvalRunner(eval_scope(world), RunsAssistantProbe(ChatCalls(world, frozenset()), sender), sleep=sleep), sleeps
 
 
 async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):
@@ -204,3 +207,20 @@ async def test_suggestions_from_bound_documents_not_saved(client, idp, world, as
     assert (r.status_code, r.json()["error"]["code"]) == (502, "eval_suggestion_failed")
     assistants.suggest_replies = ["bozuk", '[{"pasaj": 1, "soru": "Kaç gün izin?", "cevap": "14 gün."}]']
     assert [c["question"] for c in (await client.post(url, json={}, headers=CSRF)).json()] == ["Kaç gün izin?"]
+
+
+async def test_versioned_eval_runs_that_version_through_runs(client, idp, world, gateway, assistants, chat_keys,
+                                                             limiter, eval_queue):
+    """Hedefli değerlendirme (test sürümü) o sürümü çalıştırır (`assistant:<ad>@v2`); çağrı planı ortak, gönderim
+    harness Runs + platform CallKeys (H20 adım 9). Önce dondurulmuş çağrı nesnesine yazılıyordu (hata)."""
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}"
+    body = {"name": a["name"], "definition": {**a["definition"], "system_prompt": "Yeni."}, "collection_ids": []}
+    await client.put(base, json=body, headers=CSRF)
+    await client.post(f"{base}/publish", json={"note": "Deneme", "target": "test"}, headers=CSRF)
+    run = (await client.post(f"{base}/eval/runs", json={"target": "test"}, headers=CSRF)).json()
+    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}'] * 3
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    asked = [c for c in assistants.calls if c["assistant"] != "judge"]
+    assert asked and all(c["assistant"].endswith("@v2") and c["metadata"]["hisar_channel"] == "eval" for c in asked)

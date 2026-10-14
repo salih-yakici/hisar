@@ -9,6 +9,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
 from portal_api.domain.api_key import INTERNAL_PURPOSES
 from portal_api.domain.avatar import default_preset
 from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
@@ -34,7 +35,6 @@ from portal_api.ports import (
     SandboxFiles,
     TenantScope,
 )
-from portal_api.services.chat_service import CHAT_KEY_CACHE_S, CHAT_KEY_TTL_S
 
 log = logging.getLogger("hisar.embed")
 
@@ -259,8 +259,8 @@ class EmbedService:
         if cached:
             return cached
         key_id, secret = await self._keys.create_embed_key(team, session.tenant_id, slug, session.assistant_slug,
-                                                           session.groups, session.restricted, CHAT_KEY_TTL_S)
-        previous = await self._store.put(session.tenant_id, subject, session.groups, key_id, secret, CHAT_KEY_CACHE_S)
+                                                           session.groups, session.restricted, CALL_KEY_TTL_S)
+        previous = await self._store.put(session.tenant_id, subject, session.groups, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
                 await self._keys.delete_key(previous)

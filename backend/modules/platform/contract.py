@@ -1,7 +1,7 @@
 """platform sözleşmesi (ANAYASA §2, B2; HS): diğer modüllerin platforma dayandığı TEK yüzey.
 
-Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi, denetim kaydı, idempotency, genel onay
-(dört göz) ve bildirim işi. Denetim kaydı
+Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı listesi, denetim kaydı, idempotency, kısa ömürlü
+çağrı anahtarı, genel onay (dört göz) ve bildirim işi. Denetim kaydı
 çağıranın açık transaction'ında yazılır (işlem geri alınırsa kayıt da yoktur); modüller `audit_log`'a doğrudan yazmaz.
 """
 from __future__ import annotations
@@ -60,6 +60,28 @@ class Idempotency(Protocol):
 
     async def purge_expired(self) -> int:
         """Süresi dolmuş anahtarları siler; silinen sayısı."""
+        ...
+
+
+CALL_KEY_TTL_S = 3600            # kısa ömürlü çağrı anahtarının LiteLLM'deki ömrü
+CALL_KEY_CACHE_S = 3300          # önbellekte bundan önce düşer: süresi dolmak üzere anahtar kullanılmaz
+
+
+class CallKeys(Protocol):
+    """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık asistan sınırı (H20 adım 9): portal sohbeti ve
+    değerlendirme asistanı ve modeli kurumun anahtarıyla çağırır (harcama kurum takımına, ADR-009). Anahtar
+    (kullanıcı, grup kümesi) başına; gruplar anahtarın metadata'sında (koleksiyon erişimi)."""
+
+    async def admit(self, tenant_id: UUID, per_minute: int) -> None:
+        """Dakikalık sınır (`agent_calls_per_minute`): doluysa AppError(rate_limited, 429)."""
+        ...
+
+    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...]) -> str:
+        """Geçerli anahtar (önbellekten ya da yeni); yenisi üretilince öncekinin LiteLLM kaydı silinir."""
+        ...
+
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None:
+        """Anahtar LiteLLM'de düşmüş (`invalid_api_key`): önbellek boşalır, sonraki `key` yenisini üretir."""
         ...
 
 

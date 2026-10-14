@@ -28,10 +28,7 @@ import experiments  # noqa: E402
 import httpx  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 
-from agent_service.adapters.litellm import LiteLLMGateway  # noqa: E402
-from agent_service.domain.caller import CallerKey  # noqa: E402
-from agent_service.services.gateway_model import GatewayChatModel  # noqa: E402
-from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool  # noqa: E402
+from agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
@@ -100,23 +97,15 @@ async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dic
 
 async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
                protected: bool) -> dict:
-    caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
-    gw = LiteLLMGateway(http)
-    model = GatewayChatModel(gateway=gw, caller=caller, model_name=strong, temperature=0.2,
-                             tags_metadata=["eval:harness"])
-    fb = model.model_copy(update={"model_name": fallback}) if protected and fallback else None
     events: list[tuple[str, dict]] = []
     called: list[str] = []
 
     async def tool(name, args, call_id=""):
         called.append(name)
         return await run_tool(name, args, call_id)
-    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in TOOLS], max_turns=MAX_TURNS,
-                                 on_response=lambda m: None,
-                                 retries=2 if protected else 0, fallback=fb,
-                                 on_event=lambda kind, data: events.append((kind, data)))
-    agent = build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: tool(n, args)) for t in TOOLS],
-                        SYSTEM + TASK, middleware)
+    agent = build_harness_agent(http, key, strong, TOOLS, tool, SYSTEM + TASK, max_turns=MAX_TURNS,
+                                retries=2 if protected else 0, fallback=fallback if protected else None,
+                                on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",))
     t0 = time.perf_counter()
     error = None
     try:
