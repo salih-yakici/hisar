@@ -727,8 +727,10 @@ yine kırılır.
     `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
 16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
-18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py` taban listesi) → H19'da yalnızca genel API /
-    sözleşme.
+18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py`). **H19:** iki katman — ürün katmanı
+    (`evals/assistants/`) yalnızca genel HTTP API (iç import yok); bileşen katmanı yalnızca sözleşme, adaptör,
+    `dependencies`, `config` ve çekirdek. Kalan taban (11 import): arama hattı ve parçalayıcı → M2, koruma domain'i
+    → M1, harness servisleri → H20, araç kataloğu metni → M3.
 19. **`sandbox_service/egress.py`** (süreç kökünde giriş noktası, ağ döngüsü) → M1'de `apps/sandbox_egress/`.
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam

@@ -1,12 +1,18 @@
 # Asistan şablonu değerlendirmesi
 
-`make eval-assistant t=<şablon> [n=5]` (infra/). Her şablonun bir senaryo seti var:
-`evals/assistants/<şablon>.yaml` — en az 40 senaryo (docs/07 › Değerlendirme).
+Ürün katmanı (H19, ADR-058): müşterinin yolundan, çalışan yığının genel API'siyle ölçer; iç koda import yok
+(`tests/test_architecture.py`). Her şablonun bir senaryo seti var: `evals/assistants/<şablon>.yaml` — en az 40
+senaryo (docs/07 › Değerlendirme).
 
-**Ne koşar:** gerçek ajan döngüsü (agent-service), gerçek hibrit arama (rag-service, süreç içi),
-gerçek model (`strong`). Geçici Postgres + `evals/search/corpus`; canlı veritabanına dokunmaz.
-Model çağrıları için master key ile geçici, takımsız bir LiteLLM anahtarı açılır (`purpose: eval`,
-3 saat) ve koşu sonunda silinir.
+**Kurulum (bir kez, operatör):** `make eval-setup s=<kurum> t=<şablon>` (infra/). Seçilen kurumda portalın kendi
+servisleriyle `eval-<şablon>` koleksiyonunu açar, `evals/search/corpus` derlemini yükler ve indekslenmesini bekler,
+şablondan asistanı kurup yayınlar, aynı adla bir API anahtarı üretir. Anahtar bir kez gösterilir → `infra/.env`
+`EVAL_API_KEY`. Tekrar çalıştırılırsa var olanı kullanır (aynı içerik yeni sürüm açmaz); `new=1` anahtarı yeniden
+üretir, `rm=1` hepsini siler. Kurum için ayrı bir iç kurum önerilir; yayın kuralları ve dört göz orada da geçerlidir.
+
+**Ölçüm:** `make eval-assistant t=<şablon> [n=5]` — her senaryo `POST /v1/chat/completions`
+(model `assistant:eval-<şablon>`). Cevap, kaynaklar, adımlar ve "bulunamadı" işareti yanıtın `metadata`'sından.
+Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açılınca — H20 — aynı ölçüm oradan da yapılabilir.)
 
 **Puanlama deterministik** — aynı yerel model hem cevaplayıp hem yargıç olamaz:
 

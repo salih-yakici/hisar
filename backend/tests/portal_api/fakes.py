@@ -1207,6 +1207,7 @@ class FakeApiKeyGateway:
                      0.0, False, datetime.now(UTC))
         self.keys[key.id] = key
         self.secrets[secret] = (key.id, str(tenant_id))
+        self.__dict__.setdefault("alias_of", {})[key.id] = f"{slug}/{name}"
         return key, secret
 
     async def verify_secret(self, secret):
@@ -1241,7 +1242,9 @@ class FakeApiKeyGateway:
         return key.id, secret
 
     async def delete_key(self, key_id: str) -> None:
+        """LiteLLM gibi: silinen anahtarın takma adı yeniden kullanılabilir (H19'da canlıda doğrulandı)."""
         self.keys.pop(key_id, None)
+        self.aliases.discard(self.__dict__.get("alias_of", {}).pop(key_id, None))
 
 
 def _now():

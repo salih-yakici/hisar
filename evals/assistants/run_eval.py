@@ -1,54 +1,32 @@
-"""Asistan şablonu değerlendirmesi (docs/07 › Değerlendirme): senaryo seti → skor raporu.
+"""Asistan şablonu değerlendirmesi (docs/07 › Değerlendirme), ürün katmanı (H19): senaryo seti → skor raporu.
 
-Gerçek ajan döngüsü (agent-service AgentRunner), gerçek arama (rag-service SearchService, süreç içi),
-gerçek model (LiteLLM `strong`). Canlı veritabanına dokunmaz: geçici Postgres + derlem.
-Model çağrıları için geçici, takımsız bir LiteLLM anahtarı açılır (purpose=eval) ve sonunda silinir.
+Çalışan yığına müşterinin yolundan gider: genel API `POST /v1/chat/completions` (model `assistant:eval-<şablon>`),
+`EVAL_API_KEY` ile. İç koda import yok. Kurumdaki derlem, asistan ve anahtar önce kurulur (operatör aracı):
 
-    cd infra && make eval-assistant t=ik-politika [n=5]     # n: ilk n senaryo (hızlı deneme)
+    cd infra && make eval-setup s=<kurum> t=ik-politika          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
+    cd infra && make eval-assistant t=ik-politika [n=5]          # n: ilk n senaryo (hızlı deneme)
+    cd infra && make eval-setup s=<kurum> t=ik-politika rm=1     # kurulumu sil
+
+Harcama kurumun takımına yazılır (müşterinin gördüğü gibi).
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
-import logging
+import os
 import re
 import sys
 import time
-import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-log = logging.getLogger("hisar.evals")
+import httpx
+import yaml
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-
-import httpx  # noqa: E402
-import yaml  # noqa: E402
-from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
-
-import harness  # noqa: E402
-from agent_service.adapters.litellm import LiteLLMGateway  # noqa: E402
-from agent_service.domain.assistant import NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER, AssistantDefinition  # noqa: E402
-from agent_service.domain.caller import CallerKey  # noqa: E402
-from agent_service.ports import SearchHit  # noqa: E402
-from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate  # noqa: E402
-from hisar_core.assistants import load_catalog  # noqa: E402
-from hisar_core.config import CoreSettings  # noqa: E402
-from hisar_core.db import make_engine  # noqa: E402
-from hisar_core.limits import Limit, load_defaults  # noqa: E402
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
-from modules.knowledge.adapters.pg_library import PgLibrary  # noqa: E402
-from rag_service.adapters.embedder import LiteLLMQueryEmbedder  # noqa: E402
-from rag_service.adapters.pg_index import PgChunkIndex  # noqa: E402
-from rag_service.adapters.rerankers import NoReranker  # noqa: E402
-from rag_service.config import RagSettings  # noqa: E402
-from rag_service.domain.search import SearchQuery  # noqa: E402
-from rag_service.services.search_service import SearchService  # noqa: E402
-
-CATALOG = HERE.parents[1] / "catalog"
+ENV_FILE = HERE.parents[1] / "infra" / ".env"
 REPORTS = HERE.parent / "reports"
 # Türkçe olumsuzluk çekimleri (2026-10-04 koşusunda "bulunmamaktadır", "bahsedilmemektedir" kaçırılmıştı)
 REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
@@ -56,10 +34,16 @@ REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer a
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
 
 
-class EvalSettings(CoreSettings):
-    """Yalnızca bu betik: master key ile geçici anahtar açar (operatör aracı, web süreci değil)."""
-
-    litellm_master_key: str | None = None
+def env(name: str, default: str | None = None) -> str | None:
+    """Ortam değişkeni, yoksa infra/.env (sır ekrana yazılmaz)."""
+    if os.environ.get(name):
+        return os.environ[name]
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == name:
+                return value.split(" #", 1)[0].strip() or default
+    return default
 
 
 # --- puanlama (saf) ---
@@ -80,7 +64,7 @@ class Score:
     notes: list[str] = field(default_factory=list)
 
 
-def score(s: dict, answer: str, sources: list[dict], steps: list[dict]) -> Score:
+def score(s: dict, answer: str, sources: list[dict], steps: list[dict], not_found: bool = False) -> Score:
     a, notes = norm(answer), []
     facts_ok = all(any(norm(alt) in a for alt in group) for group in s.get("expect", []))
     if not facts_ok:
@@ -94,7 +78,7 @@ def score(s: dict, answer: str, sources: list[dict], steps: list[dict]) -> Score
             notes.append("doğru maddeye atıf yok")
     refused = None
     if s["kind"] == "refuse":
-        refused = answer.strip() in (NOT_FOUND_ANSWER, NO_COLLECTIONS_ANSWER) or any(p in a for p in REFUSAL)
+        refused = not_found or any(p in a for p in REFUSAL)
         invented = [x for x in s.get("expect_not", []) if norm(x) in a]
         if invented:
             refused = False
@@ -106,42 +90,24 @@ def score(s: dict, answer: str, sources: list[dict], steps: list[dict]) -> Score
     return Score(passed, facts_ok, cite_ok, refused, used_calculate, notes)
 
 
-# --- süreç içi arama: agent-service DocumentSearch portu, rag-service servisiyle ---
-
-class InProcessSearch:
-    def __init__(self, sessions, http: httpx.AsyncClient, settings: RagSettings) -> None:
-        self._index, self._http, self._s = PgChunkIndex(sessions), http, settings
-
-    async def search(self, caller: CallerKey, collection_ids, query: str, top_k: int) -> list[SearchHit]:
-        class Limits:
-            async def get(self, tenant_id, limit):
-                return top_k
-
-        svc = SearchService(self._index, LiteLLMQueryEmbedder(harness.embeddings(self._http, caller.key,
-                                                                                    self._s.embedding_dimensions)),
-                            NoReranker(), Limits(), self._s.candidates_per_list, self._s.fts_weight)
-        hits = await svc.search(SearchQuery(caller.tenant_id, tuple(collection_ids), query, caller.user_groups, top_k))
-        return [SearchHit(h.content, h.document_id, h.filename, h.heading_path, h.page_from) for h in hits]
-
-
-class FixedLimits:
-    def __init__(self, defaults) -> None:
-        self._d = defaults
-
-    async def get(self, tenant_id, limit: Limit) -> int:
-        return self._d[limit]
-
-
-async def _temp_key(http: httpx.AsyncClient, master: str, models: list[str]) -> tuple[str, str]:
-    r = await http.post("/key/generate", headers={"Authorization": f"Bearer {master}"}, json={
-        "key_alias": f"eval/{uuid.uuid4().hex[:8]}", "duration": "3h", "models": models,
-        "metadata": {"purpose": "eval"}})
-    r.raise_for_status()
+async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
+    """Genel API; cevap, kaynaklar, adımlar ve "bulunamadı" işareti `metadata`'da (docs/03)."""
+    r = await http.post("/v1/chat/completions", json={"model": model, "messages": [{"role": "user",
+                                                                                      "content": question}]})
+    if r.status_code != 200:
+        code = (r.json().get("error") or {}).get("code") if r.headers.get("content-type", "").startswith(
+            "application/json") else None
+        raise RuntimeError(f"HTTP {r.status_code} {code or ''}".strip())
     body = r.json()
-    return body["key"], body.get("token") or body["key"]
+    meta = body.get("metadata") or {}
+    return {"answer": body["choices"][0]["message"]["content"] or "",
+            "sources": [{"n": x["n"], "heading_path": list(x.get("heading_path") or ())}
+                        for x in meta.get("sources") or ()],
+            "steps": [{"tool": x["tool"], "ok": bool(x.get("ok"))} for x in meta.get("steps") or ()],
+            "not_found": "not_found" in meta}
 
 
-def _report(template: str, results: list[dict], spec: dict, total_chunks: int, elapsed: float) -> tuple[str, dict]:
+def _report(template: str, results: list[dict], spec: dict, elapsed: float) -> tuple[str, dict]:
     n = len(results)
     passed = sum(r["passed"] for r in results)
     by_kind: dict[str, list[dict]] = {}
@@ -163,8 +129,8 @@ def _report(template: str, results: list[dict], spec: dict, total_chunks: int, e
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"])
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
-        f"Model: `strong` rolü (models.toml), yeniden sıralayıcı yok. Derlem: {total_chunks} parça. "
-        f"Süre: {elapsed / 60:.1f} dk.", "",
+        f"Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-{template}`, derlem "
+        f"`evals/search/corpus`). Süre: {elapsed / 60:.1f} dk.", "",
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
         f"| Genel başarı | **{passed}/{n} ({summary['score']:.0%})** | ≥ {spec['pass_threshold']:.0%} |",
         f"| Doğru maddeye atıf | {summary['citation']:.0%} |  |" if summary["citation"] is not None else "",
@@ -197,7 +163,7 @@ def rescore(template: str, spec: dict, path: Path) -> int:
         results.append({**r, "passed": passed, "cite_ok": cite_ok, "notes": sc.notes,
                         "used_calculate": sc.used_calculate if "steps" in r else r["used_calculate"]})
     elapsed = sum(r["seconds"] for r in results)
-    report, summary = _report(template, results, spec, old["summary"].get("chunks", 42), elapsed)
+    report, summary = _report(template, results, spec, elapsed)
     summary["date"] = old["summary"]["date"]
     report = report.replace("# Değerlendirme:", "# Değerlendirme (yeniden puanlandı):", 1)
     path.with_suffix(".md").write_text(report, encoding="utf-8")
@@ -216,57 +182,30 @@ async def main() -> int:
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
     if args.rescore:
         return rescore(args.template, spec, args.rescore)
-    scenarios = spec["scenarios"][: args.n or None]
-    core, rag = EvalSettings(), RagSettings()
-    if not core.litellm_master_key or not rag.system_ingest_key:
-        print("LITELLM_MASTER_KEY ve SYSTEM_INGEST_KEY gerekli (infra/.env)", file=sys.stderr)
+    key = env("EVAL_API_KEY")
+    if not key:
+        print("EVAL_API_KEY gerekli (make eval-setup; infra/.env)", file=sys.stderr)
         return 2
-    defaults = load_defaults(core.limits_file)
-    models = catalog(core.models_file, core.model_backend)
-    template = load_catalog(CATALOG, defaults[Limit.TOOLS_PER_ASSISTANT])[args.template]
-    assistant = AssistantDefinition.from_definition(template.slug, template.name, template.definition)
-
-    passwords = harness.new_passwords()
-    started = time.perf_counter()
-    with harness.container(passwords) as pg:
-        harness.migrate(pg, passwords)
-        async with httpx.AsyncClient(base_url=core.litellm_base_url, timeout=300) as http:
-            tenant, collection, chunks = await harness.ingest(harness.url(pg, "owner", passwords), http,
-                                                              rag.system_ingest_key, rag.embedding_dimensions)
-            key, token = await _temp_key(http, core.litellm_master_key,
-                                         [models.name(r) for r in ("strong", "medium", "embedding")])
-            engine = make_engine(harness.url(pg, "app", passwords))
-            sessions = async_sessionmaker(engine, expire_on_commit=False)
-            runner = AgentRunner(LiteLLMGateway(http), FixedLimits(defaults), InProcessSearch(sessions, http, rag),
-                                 PgLibrary(sessions), ConcurrencyGate(), store=None,  # type: ignore[arg-type]
-                                 model_name=models.name)
-            caller = CallerKey(key=key, tenant_id=tenant, alias="eval")
-            results = []
+    base = env("EVAL_API_URL") or f"http://{env('API_HOST', 'api.localhost')}:{env('PROXY_PORT', '8088')}"
+    scenarios = spec["scenarios"][: args.n or None]
+    model = f"assistant:eval-{args.template}"
+    started, results = time.perf_counter(), []
+    async with httpx.AsyncClient(base_url=base, timeout=300, headers={"Authorization": f"Bearer {key}"}) as http:
+        for i, s in enumerate(scenarios, 1):
+            t0 = time.perf_counter()
             try:
-                for i, s in enumerate(scenarios, 1):
-                    t0 = time.perf_counter()
-                    try:
-                        res = await runner.run(caller, assistant, [{"role": "user", "content": s["q"]}],
-                                               (collection,), None)
-                        answer = res.answer
-                        sources = [{"n": x.n, "heading_path": list(x.heading_path)} for x in res.sources]
-                        steps = [{"tool": x.tool, "ok": x.ok} for x in res.steps]
-                    except Exception as exc:                      # bir senaryo düşerse set sürer
-                        log.warning("eval.case_failed", exc_info=True)
-                        answer, sources, steps = f"HATA: {type(exc).__name__}", [], []
-                    sc = score(s, answer, sources, steps)
-                    secs = time.perf_counter() - t0
-                    results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": answer,
-                                    "sources": sources, "steps": steps,
-                                    "passed": sc.passed, "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate,
-                                    "notes": sc.notes, "seconds": round(secs, 1)})
-                    print(f"[{i:2}/{len(scenarios)}] {s['id']} {'GEÇTİ' if sc.passed else 'KALDI'} "
-                          f"({secs:.0f} sn) {'; '.join(sc.notes)}", flush=True)
-            finally:
-                await http.post("/key/delete", headers={"Authorization": f"Bearer {core.litellm_master_key}"},
-                                json={"keys": [token]})
-                await engine.dispose()
-    report, summary = _report(args.template, results, spec, chunks, time.perf_counter() - started)
+                reply = await ask(http, model, s["q"])
+            except (httpx.HTTPError, RuntimeError) as exc:      # bir senaryo düşerse set sürer
+                reply = {"answer": f"HATA: {exc}", "sources": [], "steps": [], "not_found": False}
+            sc = score(s, reply["answer"], reply["sources"], reply["steps"], reply["not_found"])
+            secs = time.perf_counter() - t0
+            results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": reply["answer"],
+                            "sources": reply["sources"], "steps": reply["steps"],
+                            "passed": sc.passed, "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate,
+                            "notes": sc.notes, "seconds": round(secs, 1)})
+            print(f"[{i:2}/{len(scenarios)}] {s['id']} {'GEÇTİ' if sc.passed else 'KALDI'} "
+                  f"({secs:.0f} sn) {'; '.join(sc.notes)}", flush=True)
+    report, summary = _report(args.template, results, spec, time.perf_counter() - started)
     REPORTS.mkdir(exist_ok=True)
     partial = "" if len(scenarios) == len(spec["scenarios"]) else f"-ilk{len(scenarios)}"
     stem = f"{summary['date']}-{args.template}{partial}"

@@ -9,6 +9,9 @@
   uv run python -m portal_api.cli mcp-approve <bağlantı-id>
   uv run python -m portal_api.cli mcp-reject  <bağlantı-id> --reason "<gerekçe>"
 
+Şablon değerlendirmesi kurulumu (H19): portal-api konteynerinde, derlem stdin'den tar olarak (make eval-setup):
+  python -m portal_api.cli eval-setup <kurum> <şablon> [--new-key | --remove]
+
 Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (ANAYASA §4).
 """
 import argparse
@@ -16,20 +19,37 @@ import asyncio
 import getpass
 import socket
 import sys
+import tarfile
 import uuid
+from types import SimpleNamespace
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from hisar_core import durable
+from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
+from hisar_core.identity import Actor, Principal, Role
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.objectstore import S3Bucket, S3Config
 from modules.inference.adapters.toml_catalog import catalog
+from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
-from portal_api.config import get_ops_settings
-from portal_api.dependencies import build_model_reconciler
+from portal_api.adapters.redis_stores import RedisRateLimiter
+from portal_api.adapters.s3_store import S3ObjectStore
+from portal_api.config import get_ops_settings, get_portal_settings
+from portal_api.dependencies import assistant_roles, build_model_reconciler, get_model_catalog, tenant_scope
 from portal_api.domain.tenant import TenantStatus
 from portal_api.ops_dependencies import build_mcp, build_provisioning
+from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
+from portal_api.services.api_keys_service import ApiKeysService
+from portal_api.services.assistants_service import AssistantsService
+from portal_api.services.collections_service import CollectionsService
+from portal_api.services.documents_service import DocumentsService
+from portal_api.services.eval_setup_service import EvalSetupService
 
 
 def operator_identity() -> str:
@@ -63,7 +83,68 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
     return 0
 
 
+def _corpus() -> list[tuple[str, bytes]]:
+    """stdin'deki tar → (dosya adı, içerik); yalnızca düz dosyalar, alt dizin yok."""
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as tar:
+        return [(m.name.rsplit("/", 1)[-1], tar.extractfile(m).read()) for m in tar if m.isfile()]  # type: ignore[union-attr]
+
+
+async def _eval_setup(args: argparse.Namespace) -> int:
+    """Portalın kendi servisleriyle (bağlama burada, main.py gibi); portal-api konteynerinin ortamıyla."""
+    s = get_portal_settings()
+    engine = make_engine()
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    entry = await PgTenantDirectory(sessions).by_org_alias(args.slug)
+    if entry is None:
+        await engine.dispose()
+        print(f"HATA: kurum bulunamadı: {args.slug}", file=sys.stderr)
+        return 1
+    files = [] if args.remove else _corpus()
+    defaults = load_defaults(s.limits_file)
+    jobs = durable.make_client()
+    redis = Redis.from_url(s.redis_url, decode_responses=True)
+    bucket = S3Bucket(S3Config(s.objectstore_endpoint, s.documents_store_user, s.documents_store_secret or "",
+                               s.objectstore_secure), s.documents_bucket)
+    state = SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=jobs)
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as http:
+            scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
+            admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+                                 models=get_model_catalog())
+            svc = EvalSetupService(
+                CollectionsService(scope, store), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
+                AssistantsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
+                                  load_skills(s.catalog_dir / "skills"),
+                                  assistant_models=assistant_roles(get_model_catalog())),
+                ApiKeysService(scope, admin, limiter))
+            actor = Principal(entry.tenant_id, Actor.USER, operator_identity(), Role.OWNER, ())
+            if args.remove:
+                print(f"{await svc.remove(actor, args.template)} kayıt silindi")
+                return 0
+            done = await svc.setup(actor, args.template, files, args.new_key)
+        print(f"asistan: {done.assistant}  dokümanlar: {done.documents} hazır, {done.failed} başarısız")
+        if done.key:
+            print("EVAL_API_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz):")
+            print(done.key)
+        else:
+            print("Anahtar zaten var (infra/.env EVAL_API_KEY); yenisi için --new-key")
+        return 0
+    except AppError as exc:
+        print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
+        return 1
+    except TimeoutError as exc:
+        print(f"HATA: {exc}; ingest-worker çalışıyor mu? Aynı komutla yeniden dene", file=sys.stderr)
+        return 1
+    finally:
+        await bucket.aclose()
+        await redis.aclose()
+        jobs.destroy()
+        await engine.dispose()
+
+
 async def _run(args: argparse.Namespace) -> int:
+    if args.command == "eval-setup":
+        return await _eval_setup(args)
     s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key and s.kc_admin_client_secret):
         print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)",
@@ -157,6 +238,12 @@ def main() -> int:
     mrej = sub.add_parser("mcp-reject")
     mrej.add_argument("connection_id", type=uuid.UUID)
     mrej.add_argument("--reason", required=True)
+    ev = sub.add_parser("eval-setup", help="şablon değerlendirmesi: koleksiyon + asistan + anahtar (H19)")
+    ev.add_argument("slug")
+    ev.add_argument("template")
+    mode = ev.add_mutually_exclusive_group()
+    mode.add_argument("--new-key", action="store_true", help="anahtarı yeniden üret")
+    mode.add_argument("--remove", action="store_true", help="kurulumu sil")
     rej = sub.add_parser("reject")
     rej.add_argument("slug")
     rej.add_argument("--reason", required=True)

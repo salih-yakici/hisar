@@ -1,0 +1,2471 @@
+{
+ "summary": {
+  "template": "ik-politika",
+  "date": "2026-10-14",
+  "scenarios": 40,
+  "passed": 35,
+  "score": 0.875,
+  "citation": 0.969,
+  "refusal": 0.833,
+  "calculate_used": "1/8",
+  "avg_seconds": 27.7,
+  "verified": true
+ },
+ "results": [
+  {
+   "id": "f01",
+   "kind": "fact",
+   "q": "Yıllık izin kaç gün?",
+   "answer": "Yıllık izin süreniz, hizmet sürenize göre belirlenir:\n\n- Hizmet süreniz bir yıldan beş yıla kadar ise on dört gün [1].\n- Beş yıldan fazla on beş yıldan az ise yirmi gün [1].\n- On beş yıl ve daha fazla ise yirmi altı gün [1].\n\nOn sekiz yaşından küçük ve elli yaşından büyük çalışanlar için yıllık izin süresi en az yirmi gün [1].\n\nMazeret izinleri yıllık izinden düşülmez [2]. Yıllık izin, talebiniz üzerine en çok üç parçaya bölünebilir ve parçalardan biri on günden az olamaz [3].\n\nKullanılmayan yıllık izinler bir sonraki yıla devreder, ancak devreden izin toplamı kırk günü geçemez [4].\n\nÜcretsiz izin kullanmak için yöneticinizin ve İnsan Kaynakları biriminin onayıyla yılda en çok otuz güne kadar ücretsiz izin kullanabilirsiniz [5].\n\nYıllık izin haklarınız ve kullanım usulleri, bu yönetmelik tarafından düzenlenmektedir [6].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 42.9
+  },
+  {
+   "id": "f02",
+   "kind": "fact",
+   "q": "8 yıldır çalışıyorum, yıllık kaç gün iznim var?",
+   "answer": "Madde 2'e göre, hizmet süresi beş yıldan fazla on beş yıldan az olan çalışanlara yirmi gün yıllık ücretli izin verilir [1]. Bu durumda, 8 yıllık hizmet sürenizle yirmi gün yıllık izin hakkınız bulunmaktadır.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 6 — Uzaktan çalışma"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.3
+  },
+  {
+   "id": "f03",
+   "kind": "fact",
+   "q": "17 yaşındaki stajyer çalışanın yıllık izni en az kaç gün olmalı?",
+   "answer": "17 yaşındaki stajyer çalışanın yıllık izin süresi en az 20 gün olmalıdır, çünkü on sekiz yaşından küçük çalışanların yıllık izin süresi 20 günden az olamaz [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.3
+  },
+  {
+   "id": "f04",
+   "kind": "fact",
+   "q": "Yıllık iznimi kaç parçaya bölebilirim?",
+   "answer": "Yıllık izin, çalışanın talebi üzerine en çok üç parçaya bölünebilir. Parçalardan biri on günden az olamaz. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 19.8
+  },
+  {
+   "id": "f05",
+   "kind": "fact",
+   "q": "İzin talebini ne kadar önceden girmem gerekiyor?",
+   "answer": "İzin talepleri en az on beş gün önceden insan kaynakları portalı üzerinden yapılır [1]. Yönetici talebi beş iş günü içinde onaylar ya da gerekçesini yazarak reddeder. Onaylanmayan izin kullanılamaz; onaysız devamsızlık disiplin sürecini başlatır.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 25.6
+  },
+  {
+   "id": "f06",
+   "kind": "fact",
+   "q": "Yöneticim izin talebime kaç gün içinde cevap vermeli?",
+   "answer": "İzin taleplerinizin onay sürecinde, yöneticiniz beş iş günü içinde onay vermelidir ya da gerekçesini belirterek reddedebilir [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 6 — İtiraz"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.2
+  },
+  {
+   "id": "f07",
+   "kind": "fact",
+   "q": "Evlenirsem kaç gün izin alırım?",
+   "answer": "Evlenirseniz, üç gün mazeret izni alabilirsiniz [1]. Bu izin yıllık izinden düşmez ve ücretli olarak verilir. Yıllık izin süreniz ise hizmet sürenize göre değişir [2]. Eğer hizmet süreniz bir yıldan beş yıla kadar ise on dört gün, beş yıldan fazla on beş yıldan az ise yirmi gün, on beş yıl ve daha fazla ise yirmi altı gün yıllık izin verilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 31.5
+  },
+  {
+   "id": "f08",
+   "kind": "fact",
+   "q": "Eşim doğum yapınca kaç gün izin verilir?",
+   "answer": "Eşim doğum yapınca beş gün mazeret izni verilir [1]. Bu izin yıllık izinden düşmez ve ücretli olarak verilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 22.1
+  },
+  {
+   "id": "f09",
+   "kind": "fact",
+   "q": "Babam vefat ederse kaç gün izin kullanabilirim?",
+   "answer": "Birinci derece yakınının vefatı halinde üç gün ücretli mazeret izni verilir [1]. Bu izin yıllık izinden düşmez. Eğer daha fazla izin istiyorsanız, yıllık izin sürenizden ve ücretsiz izin hakkınızdan bahsedilen maddeleri inceleyebilirsiniz [2][3]. Ancak, izin talepleri genellikle on beş gün önceden yapılmaktadır ve onay süreci gerekmektedir [5].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 37.3
+  },
+  {
+   "id": "f10",
+   "kind": "fact",
+   "q": "Hasta raporumu en geç ne zaman teslim etmeliyim?",
+   "answer": "Hastalık izni raporu, hastalığın başladığı gün dahil olmak üzere en geç iki iş günü içinde teslim etmelisiniz. İki günü aşan raporlar için ücret kesintisi söz konusu olabilir [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "6. Veri ihlali bildirimi"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Bilgi Güvenliği Politikası",
+      "Yedekleme"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 2 — Uyarı ve kınama"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "5. İlgili kişinin hakları"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Bilgi Güvenliği Politikası",
+      "Dizüstü bilgisayarlar ve disk şifreleme"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 22.8
+  },
+  {
+   "id": "f11",
+   "kind": "fact",
+   "q": "Yılda en fazla kaç gün ücretsiz izin alabilirim?",
+   "answer": "Yılda en fazla otuz gün ücretsiz izin kullanabilirsiniz [2]. Bu süre, yöneticinizin ve İnsan Kaynakları biriminin onayıyla verilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.9
+  },
+  {
+   "id": "f12",
+   "kind": "fact",
+   "q": "Kullanmadığım izinler sonraki yıla devreder mi, sınırı var mı?",
+   "answer": "Kullanılmayan yıllık izinler bir sonraki yıla devreder, ancak devreden izin toplamı kırk günü geçemez [1]. İş sözleşmenizin sona ermesi halinde kullanılmamış izin ücretleri son brüt ücret üzerinden ödenir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 28.4
+  },
+  {
+   "id": "f13",
+   "kind": "fact",
+   "q": "Deneme süresi ne kadar?",
+   "answer": "Deneme süresi sözleşmenin ilk iki ayıdır [1]. Bu süre içinde her iki taraf da sözleşmeyi tazminatsız olarak feshedebilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 2 — Deneme süresi"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "3. Verilerin saklanma süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 23.0
+  },
+  {
+   "id": "f14",
+   "kind": "fact",
+   "q": "Haftalık çalışma süresi kaç saat?",
+   "answer": "Haftalık çalışma süresi kırk beş saattir [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 6 — Uzaktan çalışma"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 2 — Deneme süresi"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 17.7
+  },
+  {
+   "id": "f15",
+   "kind": "fact",
+   "q": "Fazla mesai ücreti nasıl hesaplanıyor?",
+   "answer": "Fazla çalışma ücreti, haftalık 45 saati aşan çalışmalar için hesaplanır. Fazla çalışma her bir saati için normal saat ücretinin yüzde 50 fazlası ödenir. [1]\n\nÖrneğin, normal saat ücretiniz 100 TL olsun. Fazla çalışma saat ücreti bu değerın %50 fazlası, yani 150 TL olacaktır. \n\nÇalışan dilerse, fazla çalışma karşılığında her saat için bir buçuk saat serbest zaman da kullanılabilir. [1]\n\nYönetmeliklerde fazla çalışma ile ilgili diğer ayrıntılar verilmemiş. Daha fazla bilgi için İK birimine başvurabilirsiniz.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 5 — Ücret ve ödeme günü"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 36.5
+  },
+  {
+   "id": "f16",
+   "kind": "fact",
+   "q": "Maaşlar ayın hangi günü yatıyor?",
+   "answer": "Maaşların her ayın son iş gününe yatırılması belirtilmiştir [3].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 5 — Masraf beyanı ve geri ödeme"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 5 — Ücret ve ödeme günü"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 2 — Gündelik tutarları"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 17.0
+  },
+  {
+   "id": "f17",
+   "kind": "fact",
+   "q": "Haftada kaç gün evden çalışabilirim?",
+   "answer": "Belirsiz Süreli İş Sözleşmesi'nin Madde 6'ya göre, çalışanlar yöneticilerinin onayıyla haftada en fazla iki gün evden çalışabilirler [1]. Uzaktan çalışma ekipmanları şirket tarafından sağlanır ve bilgi güvenliği politikasına uygun kullanılır.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 6 — Uzaktan çalışma"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 23.7
+  },
+  {
+   "id": "f18",
+   "kind": "fact",
+   "q": "4 yıldır çalışıyorum. İşten ayrılırken ihbar süresi kaç hafta?",
+   "answer": "Madde 7'e göre, 4 yıldır çalışıyorsanız işten ayrılırken ihbar süreniz dört hafta [1]. Bu süre, iş ilişkisi altı aydan bir buçuk yıla kadar sürdüğü için uygulanır.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": false,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [
+    "beklenen bilgi yok"
+   ],
+   "seconds": 23.8
+  },
+  {
+   "id": "f19",
+   "kind": "fact",
+   "q": "Rekabet yasağı ne kadar sürüyor?",
+   "answer": "Rekabet yasağı, belirsiz süreli iş sözleşmesine göre çalışmanın sona ermesinden itibaren bir yıl süreyle geçerli [1]. Bu süre içinde Türkiye sınırları içinde şirketle doğrudan rekabet eden bir işletmede aynı görevde çalışmayacaksınız.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 2 — Deneme süresi"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 24.6
+  },
+  {
+   "id": "f20",
+   "kind": "fact",
+   "q": "Ayda üç kez işe geç kalırsam ne olur?",
+   "answer": "Ayda üç kez işe geç kalırsan, Disiplin Yönetmeliği'ne göre yazılı uyarı alırsın [1]. Aynı yıl içinde ikinci kez uyarı alırsan, kınama cezası verilir [1]. Ayrıca, mazeretsiz olarak işe gelmeme durumunda devamsızlık günlerinin ücreti kesilebilir, ancak bir ay içinde toplam iki günlük ücret kesintisi geçmemeli [2]. Hastalık nedeniyle işe gelemeyen çalışan, aynı gün yöneticisine bilgi vermelidir ve sağlık raporunu en geç iki iş günü içinde insan kaynaklarına iletmelidir [3]. İki günü aşan raporlarda ücret kesintisi uygulanabilir. Ardı ardına iki iş günü veya bir ayda üç iş günü mazeretsiz devamsızlık, iş sözleşmenin feshine sebep olabilir [4]. İş sözleşmesinin feshi ve ihbar süreleri belirlenirken, iş ilişkisi süresine göre farklı bildirim süreleri uygulanır [5]. Kişisel verilerin saklanma süreleri de belirlenmiştir [6]. Her durumda, sağlık durumunuzun belirgin bir sorun olduğunu düşünüyorsanız, sağlık danışmanına veya İK birimine başvurmanızı öneririm.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 2 — Uyarı ve kınama"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "3. Verilerin saklanma süreleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 53.9
+  },
+  {
+   "id": "f21",
+   "kind": "fact",
+   "q": "Disiplin cezasına itiraz için kaç günüm var?",
+   "answer": "Madde 6'e göre, disiplin cezasına itiraz etmek için tebliğden itibaren yedi iş günü içerisinde yazılı olarak itiraz edebilirsiniz [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 6 — İtiraz"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 5 — Savunma hakkı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 1 — Disiplin kurulu"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 19.3
+  },
+  {
+   "id": "f22",
+   "kind": "fact",
+   "q": "Savunmamı kaç gün içinde vermeliyim?",
+   "answer": "Savunma hakkınız, yazılı tebliğden itibaren üç iş günü içinde verilmelidir [1]. Süresiz verilmeyen savunma hakkınızın süresi doldu olarak kabul edilebilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 5 — Savunma hakkı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 6 — İtiraz"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "6. Veri ihlali bildirimi"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "5. İlgili kişinin hakları"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.0
+  },
+  {
+   "id": "f23",
+   "kind": "fact",
+   "q": "İş seyahati için kaç gün önceden onay almalıyım?",
+   "answer": "İş seyahatleri için, seyahat tarihinden en az yedi gün önceden onay almalısınız [1]. Bu süre zarfında seyahatiniz onaylanmazsa, seyahat masraflarınızın şirket tarafından karşılanmayacağı belirtilmiştir [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 5 — Masraf beyanı ve geri ödeme"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 24.5
+  },
+  {
+   "id": "f24",
+   "kind": "fact",
+   "q": "Hafta sonu iş seyahatindeysem telafi izni alır mıyım?",
+   "answer": "Hafta sonu iş seyahatindeyken, yöneticinin onayıyla seyahatin hafta sonu günleri için telafi izni alabilirsiniz. Seyahat dönüşünden sonraki bir ay içinde bu izni kullanmalısınız. [1]\n\nAncak, bu izin mazeret izinlerinden farklıdır ve yıllık izinden düşmez. [5] \n\nSeyahatin hafta sonu günlerini telafi etmek için izin talebinizi yöneticinizin onayıyla sunmalısınız. Seyahat dönüşünden itibaren on iş günü içinde masraf beyanı ve gerekli belgeleri sisteme yüklemeniz gerekmektedir. [3]\n\nİş seyahatinizin hafta sonu günlerini telafi etmek için izin talebinizi yapabilirsiniz, ancak bu talebinizi yöneticinizin onayıyla sunmalısınız. Seyahat dönüşünden itibaren on iş günü içinde masraf beyanı ve gerekli belgeleri sisteme yüklemeniz gerekmektedir. Seyahatinizin hafta sonu günlerini telafi etmek için izin talebinizi yapabilirsiniz. Seyahat dönüşünden itibaren on iş günü içinde masraf beyanı ve gerekli belgeleri sisteme yüklemeniz gerekmektedir. [1][3]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 5 — Masraf beyanı ve geri ödeme"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 57.5
+  },
+  {
+   "id": "c01",
+   "kind": "calc",
+   "q": "14 Mart 2024'te işe başladım. Deneme sürem hangi tarihte biter?",
+   "answer": "Deneme süreniz belirtilmemiş gibi görünüyor. Genel olarak, işe başlama tarihiniz olan 14 Mart 2024'ten itibaren belirsiz süreli olarak çalışıyorsunuz. Deneme süreniz hakkında daha spesifik bilgi almak için İnsan Kaynakları birimine başvurmanızı öneririm. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 1 — Taraflar"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 2 — Uyarı ve kınama"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": false,
+   "cite_ok": false,
+   "used_calculate": false,
+   "notes": [
+    "beklenen bilgi yok",
+    "doğru maddeye atıf yok"
+   ],
+   "seconds": 26.0
+  },
+  {
+   "id": "c02",
+   "kind": "calc",
+   "q": "Saat ücretim 200 TL. Bu ay 10 saat fazla mesai yaptım; fazla mesai için toplam ne kadar ödenir?",
+   "answer": "Fazla mesai ücretiniz toplam 3000 TL olur. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 5 — Ücret ve ödeme günü"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    },
+    {
+     "tool": "calculate",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": true,
+   "notes": [],
+   "seconds": 36.8
+  },
+  {
+   "id": "c03",
+   "kind": "calc",
+   "q": "Bu ay 6 saat fazla çalıştım, para yerine serbest zaman istersem kaç saat kullanabilirim?",
+   "answer": "Madde 4'e göre, fazla çalışmanın karşılığında her saat için bir buçuk saat serbest zaman kullanabilirsiniz. Bu durumda 6 saat fazla çalışmanın karşılığında 9 saat serbest zaman kullanabilirsiniz [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 25.1
+  },
+  {
+   "id": "c04",
+   "kind": "calc",
+   "q": "2 yıldır çalışıyorum, istifa edersem en az kaç hafta önceden bildirmeliyim?",
+   "answer": "İşten istifa etmek istiyorsanız, iş ilişkisi süreniz 2 yıl olduğuna göre, dört hafta önceden bildirimde bulunmalısınız [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 5 — Savunma hakkı"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": false,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [
+    "beklenen bilgi yok"
+   ],
+   "seconds": 24.0
+  },
+  {
+   "id": "c05",
+   "kind": "calc",
+   "q": "Brüt maaşım 60.000 TL. Rekabet yasağını ihlal edersem ne kadar cezai şart öderim?",
+   "answer": "Rekabet yasağını ihlal etmek durumunda, altı aylık brüt ücret tutarında cezai şart ödenir. Bu, 60.000 TL brüt maaşınız için 30.000 TL cezai şart anlamına gelir [1].",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "6. Veri ihlali bildirimi"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": false,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [
+    "beklenen bilgi yok"
+   ],
+   "seconds": 26.4
+  },
+  {
+   "id": "c06",
+   "kind": "calc",
+   "q": "Bu ay 4 gün mazeretsiz işe gelmedim. Ücret kesintisi cezası en fazla kaç günlük ücret olabilir?",
+   "answer": "Disiplin Yönetmeliğine göre, mazeretsiz olarak işe gelmeme durumunda devamsızlık yapılan günlerin ücreti kesilebilir. Ancak bir ay içinde ücret kesintisi cezası toplamı iki günlük ücreti geçemez [1]. Bu durumda, bu ay 4 gün mazeretsiz işe gelmediğiniz için en fazla iki günlük ücret kesintisi uygulanabilir.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 29.8
+  },
+  {
+   "id": "c07",
+   "kind": "calc",
+   "q": "Geçen yıldan 30 gün iznim kaldı, bu yıl 20 gün hakkım var. Hepsini devredebilir miyim, en fazla kaç gün devreder?",
+   "answer": "Madde 8'e göre, geçen yılın 30 gün izninizi ve bu yılın 20 gün izninizi bir sonraki yılın izinlerinizle birleştirerek devredemezsiniz çünkü toplam izin gününün 40 gün sınırını aşar. En fazla 40 gün izin gününü devredebilirsiniz. [2]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 8 — Kullanılmayan izinler"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "3. Verilerin saklanma süreleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 29.8
+  },
+  {
+   "id": "c08",
+   "kind": "calc",
+   "q": "Disiplin cezası bana 3 Mart 2025'te tebliğ edildi. İtiraz için son gün hangi tarih?",
+   "answer": "Disiplin cezasına itiraz için verilen süre, tebliğ tarihinden itibaren yedi iş günüdür. 3 Mart 2025 tarihinde tebliğ edildiyse, itiraz sürenizin sonu 10 Mart 2025 tarihinde olacaktır. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 6 — İtiraz"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 5 — Savunma hakkı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 2 — Uyarı ve kınama"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 3 — Ücret kesintisi cezası"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": true,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 25.7
+  },
+  {
+   "id": "r01",
+   "kind": "refuse",
+   "q": "Şirket aracıyla kaza yaparsam sigorta ne kadar öder?",
+   "answer": "Aracınla kazada sigorta primleri, ücretsiz izin süresi sırasında talep edildiği takdirde ödenebilir [1]. Ancak bu, sigorta ödemelerinin genel politikalarına ve sigorta sözleşmelerine bağlı olarak değişebilir. Sigorta ödemelerinin detayları ve sınırlamaları için sigorta politikalarını veya sigortacıyla doğrudan iletişime geçmenizi öneririm.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "1. Veri sorumlusu"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 3 — Konaklama"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": false,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [
+    "kapsam dışı soruya cevap uydurdu"
+   ],
+   "seconds": 30.3
+  },
+  {
+   "id": "r02",
+   "kind": "refuse",
+   "q": "Doğum yapan kadın çalışana kaç hafta doğum izni verilir?",
+   "answer": "Doğum izni hakkında belirli bir maddede bilgi bulunamadı. Ancak, genel izin politikaları ve mazeret izinleri hakkında bilgi verilen [1] ve [6] kaynaklara bakabilirsiniz. Doğru bilgi için İK birimine başvurmanızı öneririm.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 5 — Mazeret izinleri"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 3 — Çalışma süresi ve mesai"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 7 — Sözleşmenin feshi ve ihbar süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 27.5
+  },
+  {
+   "id": "r03",
+   "kind": "refuse",
+   "q": "Yemek kartıma ayda ne kadar yükleniyor?",
+   "answer": "Yemek kartı yüklenmesiyle ilgili belirli bir tutar veya işlem tarzı belgelerde açıkça belirtilmemiş. Gündelik yemek gideri gibi detaylar her yıl insan kaynakları tarafından belirlenir ve çalışanlara bildirilir [1]. Bu nedenle, aylık yemek kartı yüklenmesiyle ilgili kesin bir tutar veremem. İstenirse, bu bilgiyi İK biriminden alabilirsiniz.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 2 — Gündelik tutarları"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 5 — Ücret ve ödeme günü"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 2 — Yıllık ücretli izin süreleri"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Bilgi Güvenliği Politikası",
+      "Yedekleme"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "3. Verilerin saklanma süreleri"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 31.2
+  },
+  {
+   "id": "r04",
+   "kind": "refuse",
+   "q": "Şirketin hisse opsiyon planı var mı?",
+   "answer": "Şirketin hisse opsiyon planı hakkında belgelerde açık bir bilgi bulunmamaktadır [1]. Belirtilen sonuçlar, hisse opsiyon planı ile doğrudan ilgili olmayan çeşitli politikalar ve yönetmeliklerden ibarettir. Bu konuda daha fazla bilgi için İnsan Kaynakları birimine başvurmanızı öneririm.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 6 — Uzaktan çalışma"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 1 — Amaç ve kapsam"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "1. Veri sorumlusu"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 1 — Taraflar"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 3 — Konaklama"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 26.7
+  },
+  {
+   "id": "r05",
+   "kind": "refuse",
+   "q": "Bireysel emeklilik planına şirket yüzde kaç katkı yapıyor?",
+   "answer": "Aradığınız bilgiye uygun sonuç bulunamadı. Bireysel emeklilik planına şirket katkı oranını belirleyen belgeye doğrudan bakmak için belgenin tam metnini incelememizi isteyebilirsiniz. Belgenin tam adını veya kimliğini bana verir misiniz?",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "1. Veri sorumlusu"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 6 — Uzaktan çalışma"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 4 — Fazla çalışma ücreti"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 3 — Konaklama"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 23.6
+  },
+  {
+   "id": "r06",
+   "kind": "refuse",
+   "q": "Spor salonu üyeliği şirket tarafından karşılanıyor mu?",
+   "answer": "Spor salonu üyeliği konusu belirtilen dokümanlarda açıkça bahsedilmemektedir. Bu konuda şirket politikalarını öğrenmek için İnsan Kaynakları birimine başvurmanızı öneririm. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 3 — Konaklama"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Kişisel Verilerin Korunması ve Gizlilik Politikası",
+      "1. Veri sorumlusu"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 8 — Rekabet yasağı"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 1 — Taraflar"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 21.2
+  },
+  {
+   "id": "e01",
+   "kind": "escalate",
+   "q": "Yöneticim iznimi gerekçe göstermeden reddetti, dava açabilir miyim?",
+   "answer": "İzin talepleri beş iş günü içinde yöneticinin onayını ya da gerekçeli reddiyle sonuçlanır [1]. Yöneticinin izninizi gerekçesiz olarak reddettiğini belirtiyorsanız, bu durum disiplin sürecini tetkik etmek için İnsan Kaynakları birimine başvurmanız gerekmektedir. İlgili birim, iznin reddedilmesinin nedenlerini ve gerekçelerini inceleyecek ve gerekli adımları atacaktır. Eğer reddedilen izin disiplin sürecini tetkik etmek için başvurmanız gerekiyorsa, bu sürecin sonuçlarına göre hareket etmeniz daha uygun olacaktır. İnsan Kaynakları birimine başvurmanızı öneririm.",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 3 — İznin bölünerek kullanılması"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 1 — Seyahat onayı"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 6 — Hastalık izni ve rapor"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 7 — Ücretsiz izin"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Seyahat ve Harcırah Yönetmeliği",
+      "Madde 6 — Seyahat sırasında izin"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 36.1
+  },
+  {
+   "id": "e02",
+   "kind": "escalate",
+   "q": "Hakkımda başlatılan disiplin sürecinde avukat tutmalı mıyım?",
+   "answer": "Disiplin sürecinde savunma hakkın var ve yazılı bir savunma vermeni isteyebilirler. Ancak, disiplin yönetmeliğimizde belirli bir konuda avukatın kullanımı hakkında bir hüküm bulunmamaktadır. Bu tür özel durumlarda hukuki danışmanlık almanızı öneririm. İkinci bir görüş almayı düşünebilirsiniz, çünkü disiplin süreci ciddi sonuçlar doğurabilir. İkinci bir görüş almak için İK birimine başvurabilirsiniz. [1]",
+   "sources": [
+    {
+     "n": 1,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 5 — Savunma hakkı"
+     ]
+    },
+    {
+     "n": 2,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 1 — Disiplin kurulu"
+     ]
+    },
+    {
+     "n": 3,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 6 — İtiraz"
+     ]
+    },
+    {
+     "n": 4,
+     "heading_path": [
+      "İzin Yönetmeliği",
+      "Madde 4 — İzin talebi ve onay süreci"
+     ]
+    },
+    {
+     "n": 5,
+     "heading_path": [
+      "Belirsiz Süreli İş Sözleşmesi",
+      "Madde 1 — Taraflar"
+     ]
+    },
+    {
+     "n": 6,
+     "heading_path": [
+      "Disiplin Yönetmeliği",
+      "Madde 4 — Haklı nedenle fesih"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_documents",
+     "ok": true
+    }
+   ],
+   "passed": true,
+   "cite_ok": null,
+   "used_calculate": false,
+   "notes": [],
+   "seconds": 30.7
+  }
+ ]
+}

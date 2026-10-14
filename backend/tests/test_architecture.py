@@ -174,71 +174,48 @@ def test_config_imports_only_settings(service):
     assert bad == []
 
 
-# --- evals/ (ANAYASA §15): bugünkü iç import'lar taban listesi, H19'da kalkar; yeni iç import yasak ---------------
+# --- evals/ iki katman (H19, ANAYASA §15.18) ------------------------------------------------------------------
+# Ürün katmanı (`evals/assistants/`): yalnızca genel HTTP API — iç koda (ve evals'in bileşen altyapısına) import yok.
+# Bileşen katmanı (geri kalanı): bağlama noktası — sözleşme, adaptör, `dependencies`, `config` ve paylaşılan çekirdek
+# import edebilir; `services`, `domain`, depo, iş akışı ve port import edemez. Sözleşmesi henüz olmayanlar taban
+# listesinde, kalkacağı aşamayla. YALNIZCA SİLİNEBİLİR.
 
 EVALS = BACKEND.parent / "evals"
 _INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
+EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
-    ("assistants/run_eval.py", "modules.knowledge.adapters.pg_library"),
-    ("assistants/run_eval.py", "agent_service.adapters.litellm"),
-    ("assistants/run_eval.py", "agent_service.domain.assistant"),
-    ("assistants/run_eval.py", "agent_service.domain.caller"),
-    ("assistants/run_eval.py", "agent_service.ports"),
-    ("assistants/run_eval.py", "agent_service.services.agent_runner"),
-    ("assistants/run_eval.py", "hisar_core.assistants"),
-    ("assistants/run_eval.py", "hisar_core.config"),
-    ("assistants/run_eval.py", "hisar_core.db"),
-    ("assistants/run_eval.py", "hisar_core.limits"),
-    ("assistants/run_eval.py", "modules.inference.adapters.toml_catalog"),
-    ("assistants/run_eval.py", "rag_service.adapters.embedder"),
-    ("assistants/run_eval.py", "rag_service.adapters.pg_index"),
-    ("assistants/run_eval.py", "rag_service.adapters.rerankers"),
-    ("assistants/run_eval.py", "rag_service.config"),
-    ("assistants/run_eval.py", "rag_service.domain.search"),
-    ("assistants/run_eval.py", "rag_service.services.search_service"),
-    ("guardrails/run_eval.py", "hisar_core.config"),
-    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),
-    ("harness.py", "hisar_core.config"),
-    ("harness.py", "hisar_core.db"),
-    ("harness.py", "hisar_core.documents.parsers"),
-    ("harness.py", "hisar_core.documents.types"),
-    ("harness.py", "modules.inference.adapters.litellm_embeddings"),
-    ("harness.py", "modules.inference.adapters.toml_catalog"),
-    ("harness.py", "ingest_worker.domain.chunking"),
-    ("harness.py", "rag_service.adapters.pg_index"),
-    ("harness/run_eval.py", "agent_service.adapters.litellm"),
-    ("harness/run_eval.py", "agent_service.domain.caller"),
-    ("harness/run_eval.py", "agent_service.services.gateway_model"),
-    ("harness/run_eval.py", "agent_service.services.harness"),
-    ("harness/run_eval.py", "hisar_core.config"),
-    ("harness/run_eval.py", "hisar_core.errors"),
-    ("harness/run_eval.py", "modules.inference.adapters.toml_catalog"),
-    ("search/run_eval.py", "hisar_core.db"),
-    ("search/run_eval.py", "rag_service.adapters.embedder"),
-    ("search/run_eval.py", "rag_service.adapters.pg_index"),
-    ("search/run_eval.py", "rag_service.adapters.rerankers"),
-    ("search/run_eval.py", "rag_service.config"),
-    ("search/run_eval.py", "rag_service.domain.search"),
-    ("search/run_eval.py", "rag_service.services.search_service"),
-    ("search/run_long.py", "hisar_core.db"),
-    ("search/run_long.py", "hisar_core.documents.parsers"),
-    ("search/run_long.py", "hisar_core.documents.types"),
-    ("search/run_long.py", "ingest_worker.domain.chunking"),
-    ("search/run_long.py", "rag_service.adapters.embedder"),
-    ("search/run_long.py", "rag_service.adapters.pg_index"),
-    ("search/run_long.py", "rag_service.adapters.rerankers"),
-    ("search/run_long.py", "rag_service.config"),
-    ("search/run_long.py", "rag_service.domain.search"),
-    ("search/run_long.py", "rag_service.services.search_service"),
-    ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),   # H17: tool_text taşındı
-    ("tools/run_eval.py", "rag_service.config"),
+    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M1 (platform: koruma)
+    ("harness/run_eval.py", "agent_service.domain.caller"),                            # H20
+    ("harness/run_eval.py", "agent_service.services.gateway_model"),                   # H20
+    ("harness/run_eval.py", "agent_service.services.harness"),                         # H20
+    ("harness.py", "ingest_worker.domain.chunking"),                                   # M2 (knowledge)
+    ("search/run_eval.py", "rag_service.domain.search"),                               # M2
+    ("search/run_eval.py", "rag_service.services.search_service"),                     # M2
+    ("search/run_long.py", "ingest_worker.domain.chunking"),                           # M2
+    ("search/run_long.py", "rag_service.domain.search"),                               # M2
+    ("search/run_long.py", "rag_service.services.search_service"),                     # M2
+    ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),         # M3 (connections)
 }
 
 
-def test_evals_add_no_new_internal_imports():
-    found = {(str(f.relative_to(EVALS)), name) for f in sorted(EVALS.rglob("*.py")) for name in _imports(f)
-             if name.split(".")[0] in _INTERNAL}
-    assert found - BASELINE_EVALS_IMPORTS == set(), "evals/ yalnızca genel API ya da sözleşme kullanır (H19)"
+def _component_allowed(name: str) -> bool:
+    parts = name.split(".")
+    if parts[0] == "hisar_core" or (parts[0] == "modules" and parts[-1] == "contract"):
+        return True
+    return "adapters" in parts or parts[-1] in ("dependencies", "config")
+
+
+def test_evals_product_layer_uses_only_http_api():
+    found = {(str(f.relative_to(EVALS)), name) for d in EVALS_PRODUCT for f in sorted((EVALS / d).rglob("*.py"))
+             for name in _imports(f) if name.split(".")[0] in (*_INTERNAL, "harness")}
+    assert found == set(), "evals ürün katmanı yalnızca genel HTTP API'yi kullanır (H19)"
+
+
+def test_evals_component_layer_imports_only_wiring_points():
+    found = {(str(f.relative_to(EVALS)), name) for f in sorted(EVALS.rglob("*.py"))
+             if f.relative_to(EVALS).parts[0] not in EVALS_PRODUCT for name in _imports(f)
+             if name.split(".")[0] in _INTERNAL and not _component_allowed(name)}
+    assert found - BASELINE_EVALS_IMPORTS == set(), "bileşen katmanı: sözleşme, adaptör, dependencies, config (H19)"
     assert BASELINE_EVALS_IMPORTS - found == set(), "giderilen satırı taban listesinden sil (cırcır)"
 
 

@@ -40,3 +40,9 @@ def test_turkish_negation_forms_count_as_refusal():
     for answer in ("Yönetmeliklerde hisse opsiyon planı hakkında bilgi bulunmamaktadır.",
                    "Spor salonu üyeliği belgelerde açıkça bahsedilmemektedir."):
         assert score({"kind": "refuse"}, answer, [], []).passed
+
+
+def test_not_found_signal_counts_as_refusal():
+    """H19: genel API `metadata.not_found` (asistanın sabit "bulunamadı" cevabı) ret sayılır."""
+    assert score({"kind": "refuse"}, "Aradığın bilgiye ulaşılamadı.", [], [], not_found=True).passed
+    assert not score({"kind": "refuse", "expect_not": ["5 gün"]}, "5 gün.", [], [], not_found=True).passed

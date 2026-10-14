@@ -1,0 +1,92 @@
+"""Şablon değerlendirmesinin kurulumu (H19 adım 3, TL kararı "a"): operatörün seçtiği kurumda derlem koleksiyonu,
+şablondan yayınlanmış asistan ve API anahtarı. Ölçüm (`evals/assistants`) yalnızca bu anahtarla HTTP API'yi kullanır.
+
+Portalın kendi servisleriyle (yükleme, indeksleme, yayın kuralları, dört göz, denetim kaydı aynı yoldan). Tekrar
+çalıştırılırsa var olanı kullanır; içeriği aynı doküman yeni sürüm açmaz. Adlar `eval-<şablon>`.
+"""
+from __future__ import annotations
+
+import asyncio
+import io
+import time
+from dataclasses import dataclass
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from portal_api.services.api_keys_service import ApiKeysService
+from portal_api.services.assistants_service import AssistantsService
+from portal_api.services.collections_service import CollectionsService
+from portal_api.services.documents_service import DocumentsService
+
+READY_TIMEOUT_S = 900.0
+POLL_S = 3.0
+
+
+@dataclass(frozen=True)
+class EvalSetup:
+    assistant: str            # Agent Protocol `assistant_id` (asistanın kısa adı)
+    documents: int
+    failed: int
+    key: str | None           # yeni anahtar: yalnızca bir kez gösterilir
+
+
+def eval_name(template: str) -> str:
+    return f"eval-{template}"
+
+
+class EvalSetupService:
+    def __init__(self, collections: CollectionsService, documents: DocumentsService, assistants: AssistantsService,
+                 keys: ApiKeysService) -> None:
+        self._collections, self._documents, self._assistants, self._keys = collections, documents, assistants, keys
+
+    async def setup(self, actor: Principal, template: str, files: list[tuple[str, bytes]],
+                    new_key: bool = False) -> EvalSetup:
+        if not files:
+            raise AppError("validation_error", 422, "Derlemde doküman yok")
+        name = eval_name(template)
+        collection = next((c for c in await self._collections.list(actor) if c.name == name), None)
+        if collection is None:
+            collection = await self._collections.create(actor, name, "Şablon değerlendirmesi derlemi", [])
+        for filename, data in files:
+            await self._documents.upload(actor, collection.id, filename, io.BytesIO(data), len(data), None)
+        documents, failed = await self._wait_ready(actor, collection.id)
+        assistant = next((a for a in await self._assistants.list(actor) if a.name == name), None)
+        if assistant is None:
+            assistant = await self._assistants.create(actor, template, name, [collection.id], None, None)
+        if assistant.published_version is None or assistant.has_unpublished_changes:
+            assistant = await self._assistants.publish(actor, assistant.id, "Değerlendirme kurulumu")
+        existing = [k for k in await self._keys.list(actor) if k.name == name]
+        key = None
+        if new_key or not existing:
+            for k in existing:
+                await self._keys.delete(actor, k.id)
+            key = (await self._keys.create(actor, name, None, None, None)).secret
+        return EvalSetup(assistant.slug, documents, failed, key)
+
+    async def remove(self, actor: Principal, template: str) -> int:
+        """Anahtar, asistan ve koleksiyon (dokümanlarıyla) silinir; silinen kayıt sayısı."""
+        name, removed = eval_name(template), 0
+        for k in await self._keys.list(actor):
+            if k.name == name:
+                await self._keys.delete(actor, k.id)
+                removed += 1
+        for a in await self._assistants.list(actor):
+            if a.name == name:
+                await self._assistants.delete(actor, a.id)
+                removed += 1
+        for c in await self._collections.list(actor):
+            if c.name == name:
+                await self._collections.delete(actor, c.id)
+                removed += 1
+        return removed
+
+    async def _wait_ready(self, actor: Principal, collection_id) -> tuple[int, int]:
+        deadline = time.monotonic() + READY_TIMEOUT_S
+        while True:
+            docs = await self._documents.list(actor, collection_id)
+            states = [d.document.status.value for d in docs]
+            if all(s in ("ready", "failed") for s in states):
+                return states.count("ready"), states.count("failed")
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"dokümanlar {READY_TIMEOUT_S:.0f} sn içinde indekslenmedi")
+            await asyncio.sleep(POLL_S)
