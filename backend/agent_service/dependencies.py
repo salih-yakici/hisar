@@ -94,7 +94,7 @@ def build_runner(state) -> AgentRunner:
     return AgentRunner(LiteLLMGateway(state.http), PgTenantLimits(state.sessions, state.limit_defaults),
                        RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
                        PgLibrary(state.sessions), state.agent_gate, store,
-                       state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(state.http),
+                       state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
                        calculator=SimpleEvalCalculator(),
@@ -127,7 +127,7 @@ def get_agent_runner(
 ) -> AgentRunner:
     s = get_agent_settings()
     return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
-                       PgToolCatalog(request.app.state.sessions, PgAuditLog), LiteLLMMcpClient(request.app.state.http),
+                       PgToolCatalog(request.app.state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
                        model_fallback=catalog(s.models_file, s.model_backend).fallback,
                        calculator=SimpleEvalCalculator(),

@@ -7,9 +7,23 @@ import pytest
 from hisar_core.errors import AppError
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
 
+INIT = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "litellm",
+                                                                                       "version": "1"}}
+
 
 def _gw(handler):
-    return LiteLLMMcp(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="http://l", master_key="mk")
+    def mcp_handler(r):                       # MCP oturumu (H20 adım 6): GET akışı / DELETE sonlandırma, sonra POST
+        return httpx.Response(405 if r.method == "GET" else 200) if r.method != "POST" else handler(r)
+
+    def factory(headers=None, timeout=None, auth=None):
+        return httpx.AsyncClient(transport=httpx.MockTransport(mcp_handler), headers=headers, timeout=timeout,
+                                 auth=auth)
+    return LiteLLMMcp(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base_url="http://l", master_key="mk",
+                      mcp_client_factory=factory)
+
+
+def _rpc(body, result):
+    return {"jsonrpc": "2.0", "id": body["id"], "result": result}
 
 
 async def test_create_server_is_inert_and_stores_secret_in_litellm():
@@ -33,13 +47,16 @@ async def test_list_tools_reads_annotations_over_sse_and_strips_prefix():
         body = json.loads(r.content)
         calls.append((r.url.path, body.get("method"), r.headers.get("mcp-session-id")))
         if body.get("method") == "initialize":
-            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}}, headers={"mcp-session-id": "s1"})
+            return httpx.Response(200, json=_rpc(body, INIT), headers={"mcp-session-id": "s1"})
         if body.get("method") == "tools/list":
-            tools = [{"name": "hx_ik-oku", "description": "okur", "annotations": {"readOnlyHint": True, "title": "Oku"}},
-                     {"name": "hx_ik-yaz", "description": "yazar", "annotations": {"readOnlyHint": False}},
-                     {"name": "hx_ik-isaretsiz", "description": "?"}]
-            return httpx.Response(200, text="event: message\ndata: " + json.dumps(
-                {"jsonrpc": "2.0", "id": 2, "result": {"tools": tools}}) + "\n\n")
+            schema = {"type": "object"}
+            tools = [{"name": "hx_ik-oku", "description": "okur", "inputSchema": schema,
+                      "annotations": {"readOnlyHint": True, "title": "Oku"}},
+                     {"name": "hx_ik-yaz", "description": "yazar", "inputSchema": schema,
+                      "annotations": {"readOnlyHint": False}},
+                     {"name": "hx_ik-isaretsiz", "description": "?", "inputSchema": schema}]
+            return httpx.Response(200, text="event: message\ndata: " + json.dumps(_rpc(body, {"tools": tools}))
+                                  + "\n\n", headers={"content-type": "text/event-stream"})
         return httpx.Response(202)
 
     tools = await _gw(handler).list_tools("hx_ik")
@@ -49,7 +66,10 @@ async def test_list_tools_reads_annotations_over_sse_and_strips_prefix():
 
 
 async def test_list_tools_error_is_unreachable():
-    handler = lambda r: httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -1}})  # noqa: E731
+    def handler(r):
+        body = json.loads(r.content)
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body.get("id", 1),
+                                         "error": {"code": -1, "message": "x"}})
     with pytest.raises(AppError) as e:
         await _gw(handler).list_tools("hx_ik")
     assert e.value.code == "mcp_unreachable"
@@ -74,8 +94,10 @@ async def test_auth_rejected_by_server_is_explicit_not_empty_list():
         if body.get("method") == "tools/list":
             meta = {"litellm.ai/server_outcomes": {"hx_ik": {"status": "auth_required", "http_status": 401}}}
             return httpx.Response(200, text="event: message\ndata: " + json.dumps(
-                {"jsonrpc": "2.0", "id": 2, "result": {"_meta": meta, "tools": []}}) + "\n\n")
-        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}})
+                _rpc(body, {"_meta": meta, "tools": []})) + "\n\n", headers={"content-type": "text/event-stream"})
+        if body.get("method") == "initialize":
+            return httpx.Response(200, json=_rpc(body, INIT))
+        return httpx.Response(202)
 
     with pytest.raises(AppError) as e:
         await _gw(handler).list_tools("hx_ik")

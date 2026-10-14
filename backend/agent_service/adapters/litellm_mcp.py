@@ -1,51 +1,65 @@
-"""McpTools'un LiteLLM uygulaması: MCP protokol ucu (/mcp), müşterinin anahtarıyla (ADR-009, ADR-021).
+"""McpTools'un LiteLLM uygulaması: MCP protokol ucu (`/<sunucu>/mcp`), müşterinin anahtarıyla (ADR-009, ADR-021).
 
-LiteLLM takım izni (object_permission) yalnızca kurumun açtığı salt okunur araçları listeler ve çağırtır;
-sunucuya giden bağlantı mcp-egress vekilinden geçer. Bu adaptörde master key yoktur.
+MCP oturumu ve taşıma `langchain-mcp-adapters`'ın (`create_session`, Streamable HTTP; resmî `mcp` SDK'sı): başlatma,
+oturum kimliği ve SSE çerçevenindir (H20 adım 6). LiteLLM takım izni (object_permission) yalnızca kurumun açtığı
+araçları listeler ve çağırtır; sunucuya giden bağlantı mcp-egress vekilinden geçer. Bu adaptörde master key yoktur.
 """
 from __future__ import annotations
 
-import httpx
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from typing import Any
+
+from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
+from mcp.types import TextContent
 
 from agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
-from hisar_core.mcp_rpc import initialize_message, rpc_result
 from modules.connections.contract import TOOL_OUTPUT_LIMIT
 
+log = logging.getLogger("hisar.agent")
 _UNREACHABLE = ("mcp_unreachable", 502, "Bağlı sisteme ulaşılamadı")
 OUTPUT_LIMIT = TOOL_OUTPUT_LIMIT              # connections sözleşmesi (HS)
+TIMEOUT_S = 40
+
+
+def _kinds(exc: BaseException) -> list[str]:
+    """İstisna ağacının yaprak türleri (anyio görev grubu iç içe sarar), MCP hata kodu ve HTTP durumu; içerik yok."""
+    if isinstance(exc, BaseExceptionGroup):
+        return [k for e in exc.exceptions for k in _kinds(e)]
+    kind = type(exc).__name__
+    code = getattr(getattr(exc, "error", None), "code", None)
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return [kind + (f":{code}" if code is not None else "") + (f":http{status}" if status else "")]
 
 
 class LiteLLMMcpClient:
-    def __init__(self, client: httpx.AsyncClient) -> None:
-        self._client = client
+    def __init__(self, base_url: str, client_factory: Any = None) -> None:
+        """`client_factory`: httpx istemcisi kuran işlev (testte sahte taşıma); yoksa adaptörün varsayılanı."""
+        self._base, self._factory = base_url.rstrip("/"), client_factory
 
-    async def _session(self, caller: CallerKey, path: str) -> dict:
-        headers = {"Authorization": f"Bearer {caller.key}", "Accept": "application/json, text/event-stream"}
-        r = await self._post(path, headers, initialize_message("hisar-agent"))
-        if r.status_code != 200:
-            raise AppError(*_UNREACHABLE)
-        if r.headers.get("mcp-session-id"):
-            headers["mcp-session-id"] = r.headers["mcp-session-id"]
-        await self._post(path, headers, {"jsonrpc": "2.0", "method": "notifications/initialized"})
-        return headers
+    @asynccontextmanager
+    async def _session(self, caller: CallerKey, server: str):
+        connection: StreamableHttpConnection = {
+            "transport": "streamable_http", "url": f"{self._base}/{server}/mcp", "timeout": TIMEOUT_S,
+            "headers": {"Authorization": f"Bearer {caller.key}"}}
+        if self._factory is not None:
+            connection["httpx_client_factory"] = self._factory
+        async with create_session(connection) as session:
+            await session.initialize()              # adaptörün oturumu başlatılmamış verir (MultiServerMCPClient gibi)
+            yield session
 
     async def call(self, caller: CallerKey, name: str, arguments: dict) -> tuple[str, bool]:
         """`name`: `<sunucu>-<araç>`. Çağrı o sunucunun ucundan (`/<sunucu>/mcp`, ADR-048): bir bağlantının sorunu
-        diğerlerini etkilemez; takım izni yine LiteLLM'de denetlenir."""
-        path = f"/{name.split('-', 1)[0]}/mcp"
-        headers = await self._session(caller, path)
-        r = await self._post(path, headers, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                                             "params": {"name": name, "arguments": arguments}})
+        diğerlerini etkilemez; takım izni yine LiteLLM'de denetlenir. Taşıma / oturum hatası `mcp_unreachable`."""
         try:
-            result = rpc_result(r.text)
-        except ValueError:
-            raise AppError(*_UNREACHABLE) from None
-        text = "\n".join(str(c.get("text", "")) for c in result.get("content") or [] if c.get("type") == "text")
-        return text[:OUTPUT_LIMIT], bool(result.get("isError"))
-
-    async def _post(self, path: str, headers: dict, body: dict) -> httpx.Response:
-        try:
-            return await self._client.post(path, headers=headers, json=body, timeout=40)
-        except httpx.HTTPError:
-            raise AppError(*_UNREACHABLE) from None
+            async with self._session(caller, name.split("-", 1)[0]) as session:
+                result = await session.call_tool(name, arguments)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — taşıma, oturum, protokol hatası: bağlı sisteme ulaşılamadı
+            log.warning("agent.mcp_unreachable", extra={"errors": _kinds(exc)})     # türler ve kodlar; metin yok
+            raise AppError(*_UNREACHABLE) from exc
+        text = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
+        return text[:OUTPUT_LIMIT], bool(result.isError)

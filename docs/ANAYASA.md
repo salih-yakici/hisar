@@ -429,6 +429,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
 | | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.2; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
 | | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
+| | ↳ MCP istemcisi | `langchain-mcp-adapters` (MIT, 0.3.2; resmî `mcp` SDK'sı): oturum ve taşıma (`create_session`, Streamable HTTP); araç tanımı katalogdan (ADR-048) | yürürlükte (H20 adım 6) | M3'teki sunucu tarafıyla aynı `mcp` yığını |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
@@ -699,7 +700,8 @@ yine kırılır.
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
    motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
 5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
-   `documents/`, `mcp_rpc`, `sandbox_net`) → sahip modüllerin sözleşmesine. **`models` ve `embeddings` kapandı
+   `documents/`, `sandbox_net`) → sahip modüllerin sözleşmesine. `mcp_rpc` kapandı (H20 adım 6:
+   `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):

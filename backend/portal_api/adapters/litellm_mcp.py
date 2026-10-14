@@ -1,17 +1,19 @@
 """McpGateway'in LiteLLM uygulaması (ADR-021), master key yalnızca portal-api'de.
 
-Araç keşfi MCP protokol ucundan (`/<sunucu>/mcp`, JSON-RPC): REST listesi readOnlyHint'i düşürüyor
-(ölçüldü, LiteLLM 1.103). LiteLLM'in sunucuya giden bağlantısı mcp-egress vekilinden geçer.
+Araç keşfi MCP protokol ucundan (`/<sunucu>/mcp`): REST listesi readOnlyHint'i düşürüyor (ölçüldü, LiteLLM 1.103).
+Oturum ve taşıma `langchain-mcp-adapters`'ın (`create_session`, resmî `mcp` SDK'sı; H20 adım 6). LiteLLM'in sunucuya
+giden bağlantısı mcp-egress vekilinden geçer.
 """
 from __future__ import annotations
 
+import asyncio
 import json
+from typing import Any
 
 import httpx
+from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
 
 from hisar_core.errors import AppError
-from hisar_core.mcp_rpc import initialize_message
-from hisar_core.mcp_rpc import rpc_result as parse_rpc
 from portal_api.domain.mcp import McpTool
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
@@ -21,16 +23,11 @@ _AUTH_FAILED = ("mcp_auth_failed", 502,
 _AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
 
-def rpc_result(response: httpx.Response) -> dict:
-    try:
-        return parse_rpc(response.text)
-    except ValueError:
-        raise AppError(*_UNREACHABLE) from None
-
-
 class LiteLLMMcp:
-    def __init__(self, client: httpx.AsyncClient, *, base_url: str, master_key: str) -> None:
-        self._client, self._base = client, base_url
+    def __init__(self, client: httpx.AsyncClient, *, base_url: str, master_key: str,
+                 mcp_client_factory: Any = None) -> None:
+        """`mcp_client_factory`: MCP oturumunun httpx istemcisini kuran işlev (testte sahte taşıma)."""
+        self._client, self._base, self._factory = client, base_url, mcp_client_factory
         self._headers = {"Authorization": f"Bearer {master_key}"}
 
     async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
@@ -63,39 +60,37 @@ class LiteLLMMcp:
             raise AppError(*_UNAVAILABLE)
 
     async def list_tools(self, server_name: str) -> list[McpTool]:
-        endpoint = f"/{server_name}/mcp"
-        headers = {**self._headers, "Accept": "application/json, text/event-stream"}
-        init = await self._call("POST", endpoint, headers=headers, json=initialize_message())
-        if init.status_code != 200:
-            raise AppError(*_UNREACHABLE)
-        session = init.headers.get("mcp-session-id")
-        if session:
-            headers["mcp-session-id"] = session
-        initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
-        await self._call("POST", endpoint, headers=headers, json=initialized)
-        listing = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
-        r = await self._call("POST", endpoint, headers=headers, json=listing)
-        if r.status_code != 200:
-            raise AppError(*_UNREACHABLE)
+        connection: StreamableHttpConnection = {
+            "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": dict(self._headers),
+            "timeout": 40}
+        if self._factory is not None:
+            connection["httpx_client_factory"] = self._factory
+        try:
+            async with create_session(connection) as session:
+                await session.initialize()
+                listed = await session.list_tools()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — taşıma, oturum, protokol hatası: sunucuya ulaşılamadı
+            raise AppError(*_UNREACHABLE) from exc
         prefix = f"{server_name}-"
-        result = rpc_result(r)
         # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
-        outcome = ((result.get("_meta") or {}).get("litellm.ai/server_outcomes") or {}).get(server_name) or {}
+        outcome = ((listed.meta or {}).get("litellm.ai/server_outcomes") or {}).get(server_name) or {}
         if outcome.get("status") == "auth_required" or outcome.get("http_status") in (401, 403):
             raise AppError(*_AUTH_FAILED)
-        if outcome.get("status") not in (None, "ok", "success") and not result.get("tools"):
+        if outcome.get("status") not in (None, "ok", "success") and not listed.tools:
             raise AppError(*_UNREACHABLE)
         tools = []
-        for t in result.get("tools") or []:
-            name = str(t.get("name") or "")
-            annotations = t.get("annotations") or {}
-            tools.append(McpTool(name=name.removeprefix(prefix), title=annotations.get("title") or t.get("title"),
-                                 description=str(t.get("description") or "")[:500],
-                                 read_only=annotations.get("readOnlyHint") is True,
-                                 destructive=annotations.get("destructiveHint") is True,
-                                 schema_tokens=_tokens(t),
-                                 input_schema=t.get("inputSchema") if isinstance(t.get("inputSchema"), dict)
-                                 else {"type": "object"}))
+        for t in listed.tools:
+            annotations = t.annotations
+            raw = t.model_dump(by_alias=True, exclude_none=True)
+            tools.append(McpTool(name=t.name.removeprefix(prefix),
+                                 title=(annotations.title if annotations else None) or t.title,
+                                 description=str(t.description or "")[:500],
+                                 read_only=bool(annotations and annotations.readOnlyHint is True),
+                                 destructive=bool(annotations and annotations.destructiveHint is True),
+                                 schema_tokens=_tokens(raw),
+                                 input_schema=t.inputSchema if isinstance(t.inputSchema, dict) else {"type": "object"}))
         return tools
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
