@@ -203,7 +203,7 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   | `hisar-ingest` | ingest-worker | `ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
   | `hisar-portal` | portal-api (süreç içi) | `eval` (evaluation modülü, kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `notify` (e-posta, alıcı başına iş); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
   | `hisar-webhook` | webhook-worker | `webhook` (yeniden deneme dayanıklı uykuyla) |
-  | `hisar-runs` | runs-worker | `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları) |
+  | `hisar-runs` | runs-worker | `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları); `harness-events`: `harness.on_thread_deleted`, `harness.on_installation_removed` (MP) |
 
 - **Executor kimliği**: her kopyaya benzersiz ve kalıcı `DBOS__VMID` (compose'ta `<servis>-1`). Yarım kalan iş
   yalnızca aynı kimlikle yeniden başlayan işçide kurtarılır; kopya eklerken her birine ayrı kimlik verilir.
@@ -218,6 +218,10 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3
   kurtarma). Müşteri anahtarı koşu satırında `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki koşular
   `failed`. Sağlık denetimi iç metrik ucu (9464).
+- **Pazaryeri mühürü** (MP, ADR-062): `MARKETPLACE_SEAL_KEY` yalnızca agent-service ve runs-worker'a verilir
+  (compose mimari testi); kurulu ajanın içeriği yalnızca bu süreçlerin belleğinde açılır. Anahtar yoksa `agent:`
+  kaynağı kurulmaz. Operatörün yayım aracı yalnızca açık anahtarı (`MARKETPLACE_SEAL_PUBLIC_KEY`) okur; yayım
+  `make package-publish p=<paket>` (`catalog/marketplace/`). Pazaryeri kurum başına `marketplace_enabled` ile açılır.
 - **webhook-worker**: `python -m agent_service.webhook_worker`; yalnızca `hookegress` ağında ve **webhook-egress**
   vekilinden dışarı (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi). Redis yok.
 - **Redis**: `agent` ACL kullanıcısı yalnızca `gate:*` ve kapının komutları (Lua, sıralı küme); agent-service ve

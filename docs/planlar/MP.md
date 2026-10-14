@@ -1,6 +1,7 @@
-# MP — Ajan pazaryeri altyapısı (taslak plan)
+# MP — Ajan pazaryeri altyapısı
 
-**Durum: onaylandı (TL, 2026-10-14: "uygundur başla"; MK2–MK5 öneri yönünde). Yön: TL, 2026-10-13 ("uygundur";
+**Durum: kapandı (2026-10-14, ADR-062); kapalı altyapı, açılış öncesi kontrol listesi docs/20 › MP.** Plan:
+onaylandı (TL, 2026-10-14: "uygundur başla"; MK2–MK5 öneri yönünde). Yön: TL, 2026-10-13 ("uygundur";
 K1–K7). Kapsam revizyonu (TL, 2026-10-14: "marketplace ilk aşamada açık olmayacak … şimdilik bir altyapı olarak
 tasarlıyoruz"; değerlendirme "uygundur"): pazaryeri kapalı altyapı olarak kurulur, şablonlar ayrı kalır (K5
 değişti), portal ekranları açılışa.** Genişleme noktaları HS adım 4'te kuruldu; H20 bitti (ADR-059).
@@ -368,3 +369,9 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
   eklenmesi.
 - **Canlı:** servisler `sealed.md` ile açıldı (sağlıklı). Model çağrılı canlı deneme yapılmadı: deneme kurumunun günlük
   API anahtarı sınırı 4b'de doldu.
+
+### Adım 6 — kapanış
+- ADR-062 (`docs/adr/README.md`). ANAYASA §8 (asimetrik mühür satırı), §15.26 (kapalı altyapı), §16 (pazaryeri
+  açılışı satırı); §2 modül satırı adım 1'de. docs/02 (kitle, kaldırma olayı, tam kimlik, `hisar_sealed`), docs/03
+  (adım 3–5), docs/08 (mühür anahtarı, `harness-events`), docs/11 ve docs/18 (adım 1–2, bayrak kuralı).
+- Açılış öncesi kontrol listesi (§15) docs/20 › MP'ye taşındı; tetikleyici ANAYASA §16.

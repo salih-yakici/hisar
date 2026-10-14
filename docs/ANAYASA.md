@@ -421,6 +421,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
+| | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
@@ -761,6 +762,9 @@ yine kırılır.
     portal deposuyla uygular (`portal_api/adapters/evaluation.py`) → M4'te studio sözleşmesinin uygulaması olur.
 25. **Eski koşu tabloları** (`assistant_runs`, `api_runs`): H20 adım 7'den (göç 0055, `runs`) beri okunmaz,
     yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
+26. **Pazaryeri kapalı altyapı** (MP, ADR-062): `marketplace_enabled` hiçbir kurumda açık değil; uçlar portal-api'de,
+    ekran yok. Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede çağrılamaz. Açılış öncesi kontrol listesi
+    docs/20 › MP açılışı; tetikleyici §16.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
@@ -795,6 +799,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | GraphRAG | knowledge | Getirme stratejisi kayıt defteri (hibrit, graf) + `GraphIndex` portu | hibrit arama | 2027 2Y |
 | Değerlendirme ölçeği | evaluation | İş akışı ayrı sürece (`eval-worker`): `AssistantProbe` platform anahtar sözleşmesi + harness `Runs` ile (H20 adım 9, yapıldı); kalan giriş dosyası + compose servisi; modül kodu değişmez | portal-api süreç içi DBOS | toplu / otomatik değerlendirme (gece gerileme testi, pazaryeri paketi doğrulaması, model değişiminde bütün setler) |
 | Kayıtsız araç yanıtı | evaluation + harness | `LLMToolEmulator` (LangChain) kipi: kayıt yoksa taklit et, sonuç "taklit" işaretli ve yayın kapısına sayılmaz; kayıtlı yanıtlarla aynı `wrap_tool_call` kancası (H20) | kayıt yoksa açık "kayıtlı yanıt yok" hatası | kurum talebi + TL kararı |
+| Ajan pazaryeri açılışı | marketplace + harness | Paket biçimi (`catalog/marketplace/`), `agent:` kaynağı (`AgentSources`), yapılandırma şeması (harness `ConfigSchema`), mühür ve kanarya | kapalı altyapı; tek iç paket (`hisar-ornek`, `internal`) | ilk kurumda açılma kararı (TL) — önce docs/20 › MP açılışı kontrol listesi |
 | Sektörel agent'lar | studio | Paket biçimi: asistan + skill + bağlantı ön ayarı + değerlendirme seti, katalogdan kurulur | tekil şablon | 2027 2Y |
 | Otonom iş akışları | harness | İş akışı grafiği (LangGraph), tetikleyiciler (zaman, olay), otonomi kademesi (politika ara katmanı) | onaylı yazma | 2028 |
 | Voice | voice (yeni) | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | yok | 2027 1Ç |

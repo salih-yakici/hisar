@@ -81,7 +81,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 6 | **H18** inference modülü + dış modeller için genişleme noktası (dış modeller kapalı) | HS | M | ADR-057 |
 | 7 | **H19** evaluation modülü | HS, H16 | M | ADR-058 |
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı. **Kapandı (2026-10-14):** `docs/planlar/H20.md` §8 | HS, H17, H19 | L + XL | ADR-059 |
-| 8a | **MP** ajan pazaryeri: `marketplace` modülü, mühürlü paketler, kurulum, yapılandırma paneli, kapalı şablon paket (`docs/planlar/MP.md`; genişleme noktaları HS adım 4'te) | H20 | L | ADR-062 |
+| 8a | **MP** ajan pazaryeri: `marketplace` modülü, mühürlü paketler, kurulum, kapalı şablon paket (`docs/planlar/MP.md`; genişleme noktaları HS adım 4'te). **Kapandı (2026-10-14):** kapalı altyapı; açılış öncesi kontrol listesi aşağıda (MP) | H20 | L | ADR-062 |
 | 9–14 | **M1–M6** modül taşımaları | HS (M2 ayrıca H17; M3 ayrıca H20 — MCP yığını; M4 ayrıca H19; M6 ayrıca M1–M5) | M / L | M2: ADR-061; §8'e dokunan her aşama ADR ister |
 | ∥ | **F1** ön yüz yeniden yapısı | P0 | L | — |
 
@@ -433,6 +433,28 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
 
 **Anayasa:** §8 (deepagents kalkar; `langchain[mcp]` eklenir), §14'e ADR-041 notu, §15.1, §15.3, §15.8, §15.14.
 ADR-059.
+
+### MP — Ajan pazaryeri, kapalı altyapı (L, ADR-062)
+
+Yapılan (`docs/planlar/MP.md` §16): `marketplace` modülü ve şema (göç 0058), paket biçimi ve operatörün yayımı
+(`make package-publish`), asimetrik mühür, katalog ve kurulum sözleşmesi + owner/admin uçları, harness'in `agent:`
+kaynağı (değerler talimata, bağlantıya, koleksiyona), mühürlü ajanın gizliliği (adımlar, thread durumu), kaldırma
+olayı, talimat koruması ve kanarya. `marketplace_enabled` hiçbir kurumda açık değil (ANAYASA §15.26).
+
+**Açılış öncesi kontrol listesi** (tetikleyici: pazaryerinin ilk kurumda açılması, TL kararı; ANAYASA §16):
+1. Portal: pazaryeri ekranı, kurulu ajanın sayfası, şemadan üretilen yapılandırma paneli (F1 ile; sihirbazın panele
+   geçişi dahil).
+2. Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede (MP adım 4 D4); değerlendirmede yalnızca soru, cevap,
+   skor.
+3. Kendi şablonlarımızın Hisar yayıncısının `open` paketlerine taşınması (K5'in ilk hâli) ve `open` paketin kuruma
+   çatallanması.
+4. Sızdırma: çıktı koruyucusunda talimata benzerlik denetimi, sızdırma ölçüm seti (`evals/`) ve eşik; eşiği
+   geçmeyen paket yayımlanmaz (MK3'ün açılış kısmı). Çeviri / özet yoluyla kalan risk partner sözleşmesine.
+5. Operatör konsolunda paket yönetimi ekranı (görünürlük, kurum seçimi, kitle).
+6. Partner sözleşmesi (kalan sızdırma riski; onay kartında yazma aracının adı ve argümanları görünür, `hide_tools`
+   pakette de) ve partner portalı kararı (K3 b).
+7. Kurulu ajanın canlı model denemesi: mühürlü adımlar, thread durumu ve kanarya gerçek modelle (MP 4b / 5'te
+   kurumun günlük anahtar sınırı nedeniyle yalnızca birim testle doğrulandı).
 
 ### M1–M6 — Modül taşımaları
 

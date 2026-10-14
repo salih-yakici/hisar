@@ -856,6 +856,11 @@ installations     (tenant_id, id, slug, package_id, version, config jsonb, statu
 Katalogu yalnızca `hisar_ops` yazar (operatörün yayımı), `hisar_app` okur (`model_prices` deseni). `sealed_content`
 platformun açık anahtarıyla şifreli (X25519 + AES-GCM, bağlam paket + sürüm); yalnızca harness çözer. `hisar_ro`
 `sealed_content`'i ve kurulumun `config`'ini göremez (sütun yetkisi). Paket silinmez, görünürlüğü daralır.
+`package_audience` hem `private` hem `internal` paketin kitlesidir (`public` herkese); kitle her yayımda paketin
+`package.yaml`'ıyla eşitlenir. Kurulum silinince `marketplace.installation_removed` olayı aynı transaction'da
+(harness kurulu ajanın karar bekleyen onaylarını siler). Kurulu ajan koşu kaydında, onay kaydında ve üretilen dosyada
+tam kimlikle (`assistant_slug = 'agent:<kurulum>'`, MP adım 4 D2; göç yok, yalnızca uzunluk kısıtı var). Mühürlü
+ajanın koştuğu thread'in checkpoint meta verisinde `hisar_sealed` (thread durumu dışarı içeriksiz, MP D3).
 
 ## evaluation modülü (göç 0054, H19, ADR-058)
 

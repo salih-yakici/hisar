@@ -2530,3 +2530,50 @@ yürütmek (akışta metin parçası kalmazdı, K10); LiteLLM `/customer/daily/a
 **Kalan.** Eski `assistant_runs` / `api_runs` tablolarının silinmesi (§15.25, sonraki aşamanın göçü);
 `tenant_sandbox_domains` (M1); değerlendirmenin ayrı sürece alınması (§16); istek sürecinde süren thread koşusunun
 silmeden sonra yazabileceği yetim checkpoint (seyrek; gerekirse sayaç).
+
+## ADR-062 — Ajan pazaryeri kapalı altyapı olarak; mühürlü paket, `agent:` kaynağı, kurumun değerleri (MP, 2026-10-14)
+
+**Karar.** Pazaryeri bu aşamada **kapalı altyapıdır** (`docs/planlar/MP.md`; kanıtlar §16): `marketplace_enabled`
+hiçbir kurumda açık değil, ekran yok, şablonlar ayrı kalır (K5 revizyonu, TL).
+- **Modül (adım 1):** `marketplace` (§2): kiracısız katalog (`publishers`, `agent_packages`, `package_versions`;
+  yazan yalnızca `hisar_ops`) + kurumun tabloları (`package_audience`, `installations`; RLS + FORCE). `hisar_ro`
+  mühürlü içeriği ve kurulum değerlerini görmez. Kısıt bayrakları (`catalog.FLAGS`) yalnızca 0 / 1, iki kat kuralı
+  dışı.
+- **Paket ve mühür (adım 2, MK2):** `catalog/marketplace/<paket>/` (şablonla aynı `Definition.validated`); yayım
+  operatörün aracı (`make package-publish`), aynı içerik bir kez, değişen içerik yeni sürüm. İçerik platformun
+  **açık** anahtarıyla mühürlenir (X25519 + HKDF + AES-GCM, `hisar_core/sealedbox.py`, bağlam paket + sürüm); gizli
+  anahtar (`MARKETPLACE_SEAL_KEY`) yalnızca agent-service ve runs-worker'da. Yayımda talimatın yer tutucuları ve
+  paketin skill'leri harness'in ayrıştırıcılarıyla denetlenir.
+- **Katalog ve kurulum (adım 3):** sözleşme `Catalog` + `Installations` (içeriksiz); görünürlük tek yerde (kapalıyken
+  boş / 404, `public` herkese, `private` / `internal` kitleye); değerler harness'in doğrulayıcısıyla
+  (`ContextValidator` harness sözleşmesinde); owner/admin uçları `/marketplace/…`.
+- **Kurulu ajan (adım 4a, MK5):** harness'in ikinci kaynağı `agent:<kurulum>` (`MarketplaceAgentSource`, HS'nin
+  `AgentSources` noktası); içerik yalnızca bellekte açılır; değerler talimata LangChain mustache ile (D1), bağlantı
+  ve koleksiyon alanları bağlamaya. İçeride tam kimlik (D2). `/v1/chat/completions`, `/v1/runs`, Agent Protocol,
+  alt asistan; önizleme, değerlendirme, gömme yok (D4).
+- **Gizlilik (adım 4b, MK4):** adımlar tek yoldan (`ToolRun.add_step` → `seal_step`): mühürlüde argüman, ileti, kod
+  çıktısı ve skill adı yok, `hide_tools` pakette bağlı sistem araç adı da yok. Thread durumu yalnızca konuşma
+  (checkpoint meta verisinde `hisar_sealed`, thread'de kalıcı; D3). Kaldırma olayı `marketplace.installation_removed`
+  → harness bekleyen onayları siler.
+- **Sızdırmaya karşı (adım 5, MK3 küçültülmüş):** mühürlü ajana ek platform kuralı (`catalog/harness/sealed.md`);
+  kurulum başına gizli kanarya (gizli anahtarla HMAC); cevapta görülürse sabit metin, koşu `guard` / `sealed`,
+  thread durumunda da; mühürlü ajanda akış denetimden sonra tek parça.
+
+**Gerekçe.** Satılan şey içeriğin binadan ve yayıncının elinden çıkmaması. Mühür veritabanını, portal'ı ve operatör
+aracını içerikten ayırır; içerik yalnızca çalıştığı süreçte açılır. Pazaryerini şimdi açmak yerine altyapı olarak
+kurmak HS'nin genişleme noktalarını gerçek bir ikinci kaynakla doğruladı; şablonları taşımak yeni kod olmadan
+açılışa kaldı.
+
+**Önceki ADR'lere ek.** ADR-060: `AgentSources`'ın ikinci kaynağı, `ConfigSchema`'nın ilk kullanıcısı, `ResolvedAgent`
+`sealed` / `hide_tools` / `canary`. ADR-059: adımlar tek yoldan; checkpoint meta verisine `hisar_sealed`;
+`harness-events`'e ikinci tüketici. ADR-043: kurulu ajanın sürümü kurulumda sabit, yükseltme kurumun eylemi.
+
+**Reddedilenler.** Simetrik mühür (`SecretBox` ile; yayım aracının da açabilmesi gerekirdi; MK2 b). Şablonların
+şimdi pakete taşınması (K5 revizyonu). Kanaryayı kurulum tablosunda saklamak (sırdan türetmek yetiyor). Mühürlü
+ajanın thread durumunu tamamen gizlemek (kullanıcı kendi konuşmasını görebilmeli, D3). Değerleri talimatın sonuna
+blok olarak eklemek (yazar yerini seçemezdi, D1). Onay kartında araç adını ve argümanları gizlemek (kullanıcı
+görmeden onaylayamaz).
+
+**Kalan.** Açılış öncesi kontrol listesi (docs/20 › MP; tetikleyici ANAYASA §16): portal ekranları ve yapılandırma
+paneli, gömme / portal sohbeti / değerlendirme, şablonların `open` paketlere taşınması, benzerlik denetimi ve
+sızdırma ölçüm seti, operatör paket ekranı, partner sözleşmesi, kurulu ajanın canlı model denemesi.
