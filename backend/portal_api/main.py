@@ -35,6 +35,7 @@ from portal_api.api import (
     general_chat,
     guardrails,
     health,
+    marketplace,
     mcp,
     models,
     overview,
@@ -160,6 +161,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(webhooks.router)
     app.include_router(sandbox_domains.router)
     app.include_router(change_requests.router)
+    app.include_router(marketplace.router)
     return app
 
 

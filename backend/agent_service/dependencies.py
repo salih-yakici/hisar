@@ -48,6 +48,7 @@ from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
+from modules.harness.adapters.context_config import json_schema as context_json_schema
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog
@@ -214,7 +215,7 @@ def get_assistant_directory(
     limits: TenantLimits = Depends(get_tenant_limits),
     store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AssistantDirectory:
-    return AssistantDirectory(agent_sources(store), limits)
+    return AssistantDirectory(agent_sources(store), limits, context_json_schema)
 
 
 def get_threads(request: Request) -> Threads:

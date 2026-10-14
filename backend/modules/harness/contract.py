@@ -99,6 +99,18 @@ class AgentInfo:
     config_schema: ConfigSchema = ConfigSchema()
 
 
+class ContextValidator(Protocol):
+    """Kiracının yapılandırma değerleri (MP adım 3): biçim + kiracıdaki kayıtlar (koleksiyon, onaylı bağlantı).
+    Geçersizse `AppError(config_invalid, 422)`, alan adlarıyla; değer metne dökülmez."""
+
+    async def validate(self, tenant_id: UUID, schema: ConfigSchema, values: Mapping[str, object]) -> dict[str, object]:
+        ...
+
+    def json_schema(self, schema: ConfigSchema) -> dict:
+        """Panelin ve Agent Protocol'ün (`context_schema`) okuduğu JSON Schema."""
+        ...
+
+
 class AgentSource(Protocol):
     """Bir ajan kaynağı (studio asistanı; sonra pazaryeri). `prefix` kayıt defterindeki ad (`assistant:<kimlik>`)."""
 

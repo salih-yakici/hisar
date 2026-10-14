@@ -2,6 +2,7 @@
 Agent Protocol için JSON Schema da ondan üretilir (LangGraph `context_schema` yaklaşımı, ANAYASA §6.1).
 
 Kiracının kayıtlarına bağlı türler (koleksiyon, bağlantı) biçim doğrulamasından sonra kiracıda denetlenir.
+`ContextValidator` uygulaması (MP adım 3): harness ve pazaryerinin kurulumu aynı doğrulayıcıyı kullanır.
 """
 from __future__ import annotations
 
@@ -85,3 +86,16 @@ async def validate_context(tenant_id: UUID, schema: ConfigSchema, values: Mappin
     if bad:
         raise _invalid(bad)
     return clean
+
+
+class PydanticContextValidator:
+    """`ContextValidator`: kiracının kayıtlarına (koleksiyon, onaylı bağlantı) sözleşmelerle bakar."""
+
+    def __init__(self, library: Library, tools: ToolCatalog) -> None:
+        self._library, self._tools = library, tools
+
+    async def validate(self, tenant_id: UUID, schema: ConfigSchema, values: Mapping[str, object]) -> dict[str, object]:
+        return await validate_context(tenant_id, schema, values, self._library, self._tools)
+
+    def json_schema(self, schema: ConfigSchema) -> dict:
+        return json_schema(schema)

@@ -150,9 +150,23 @@ def notifier():
 
 
 @pytest.fixture
+def market():
+    """MP adım 3: bellek içi katalog deposu + kısıtlar (pazaryeri kurumda açık); servis gerçek."""
+    from tests.marketplace.test_catalog import Limits, Store
+    return Store([]), Limits()
+
+
+@pytest.fixture
+def marketplace(market):
+    from modules.marketplace.services.catalog import MarketplaceService
+    from tests.marketplace.test_catalog import Contexts
+    return MarketplaceService(*market, Contexts())
+
+
+@pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
                  guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
-                 webhook_queue, api_bridge):
+                 webhook_queue, api_bridge, marketplace):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -182,6 +196,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_sandbox_files: lambda: sandbox_files,
         deps.get_api_bridge: lambda: api_bridge,
         deps.get_api_secret_box: lambda: SecretBox("t" * 40),
+        deps.get_marketplace: lambda: marketplace,
     })
     async with (
         app.router.lifespan_context(app),

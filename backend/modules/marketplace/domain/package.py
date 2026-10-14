@@ -47,7 +47,7 @@ class PackageSource:
     version: int
     card: Card
     config_schema: ConfigSchema
-    audience: tuple[str, ...]          # private: kurumların kısa adları
+    audience: tuple[str, ...]          # private / internal: görebilen kurumların kısa adları
     content: dict                      # mühürlenecek: {"definition": {...}, "skills": {ad: {"md", "files"}}}
 
     @property
@@ -106,8 +106,8 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     if not 1 <= len(card.name) <= 120 or not 1 <= len(card.description) <= 2000:
         raise _bad("card: name 1–120, description 1–2000 karakter")
     audience = tuple(str(a) for a in meta.get("audience") or ())
-    if audience and visibility != "private":
-        raise _bad("audience yalnızca private pakette")
+    if audience and visibility == "public":
+        raise _bad("audience yalnızca private / internal pakette (public herkese açık)")
     schema = schema_from(meta.get("config_schema"))
     if any(len(t) > FILE_MAX for s in skills.values() for t in s["files"].values()):
         raise _bad(f"skill dosyası en çok {FILE_MAX} karakter")

@@ -12,11 +12,13 @@ from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.contract import Evaluations
 from modules.evaluation.services.evaluation_service import EvaluationService
 from modules.evaluation.services.runner import EvalRunner
+from modules.harness.adapters.context_config import PydanticContextValidator
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.inference.adapters.litellm_models import LiteLLMModels
@@ -27,10 +29,14 @@ from modules.inference.contract import ModelCatalog
 from modules.inference.services.reconciler import ModelReconciler
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.contract import Library
+from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+from modules.marketplace.contract import Marketplace
+from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
@@ -359,6 +365,14 @@ def get_dependencies_service(request: Request, scope: TenantScope = Depends(get_
 
 def get_tool_rules_service(scope: TenantScope = Depends(get_scope)) -> ToolRulesService:
     return ToolRulesService(scope)
+
+
+def get_marketplace(request: Request) -> Marketplace:
+    """Ajan pazaryeri (MP adım 3): katalog + kurulum; değerler harness'in doğrulayıcısıyla."""
+    state = request.app.state
+    return MarketplaceService(PgMarketplaceStore(state.sessions), PgTenantLimits(state.sessions, state.limit_defaults),
+                              PydanticContextValidator(PgLibrary(state.sessions), PgToolCatalog(state.sessions,
+                                                                                                   PgAuditLog)))
 
 
 def get_webhooks_service(scope: TenantScope = Depends(get_scope)) -> WebhooksService:

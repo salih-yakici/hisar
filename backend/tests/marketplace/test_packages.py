@@ -43,7 +43,7 @@ def test_template_package_loads_and_seals_content_only():
     ({"publisher": {"slug": "x", "name": "X", "kind": "dukkan"}}, "publisher"),
     ({"visibility": "herkes"}, "visibility"),
     ({"version": 0}, "version"),
-    ({"audience": ["acme"]}, "audience"),
+    ({"visibility": "public", "audience": ["acme"]}, "audience"),
     ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": []}}, "mcp"),
     ({"definition": {"model": "strong", "tools": [], "delegates": [{"assistant": "x", "when": "y"}]}}, "alt asistan"),
     ({"definition": {"model": "strong", "tools": [], "system_prompt": "sızma"}}, "instructions.md"),

@@ -5,15 +5,15 @@ asistan studio'da yönetilir (yayın, dört göz, değerlendirme). Gömme anahta
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from agent_service.domain.caller import CallerKey
 from agent_service.ports import TenantLimits
-from agent_service.services.agent_config import json_schema
 from agent_service.services.agent_sources import AgentSources
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.harness.contract import AGENT_SORTS, AgentInfo, fold_name
+from modules.harness.contract import AGENT_SORTS, AgentInfo, ConfigSchema, fold_name
 
 ASSISTANT_FIELDS = ("assistant_id", "graph_id", "config", "context", "metadata", "version", "name", "description",
                     "created_at", "updated_at")
@@ -37,8 +37,10 @@ def assistant_out(info: AgentInfo) -> dict:
 
 
 class AssistantDirectory:
-    def __init__(self, sources: AgentSources, limits: TenantLimits) -> None:
-        self._sources, self._limits = sources, limits
+    def __init__(self, sources: AgentSources, limits: TenantLimits,
+                 context_schema: Callable[[ConfigSchema], dict]) -> None:
+        """`context_schema`: yapılandırma şeması → JSON Schema (harness'in doğrulayıcısıyla aynı model)."""
+        self._sources, self._limits, self._context_schema = sources, limits, context_schema
 
     async def search(self, caller: CallerKey, payload: object) -> list[dict]:
         q = await self._query(caller, payload)
@@ -70,7 +72,7 @@ class AssistantDirectory:
         info = await self._info(caller, assistant_id)
         return {"graph_id": info.assistant_id.partition(":")[0], "input_schema": INPUT_SCHEMA,
                 "output_schema": OUTPUT_SCHEMA, "state_schema": OUTPUT_SCHEMA, "config_schema": None,
-                "context_schema": json_schema(info.config_schema)}
+                "context_schema": self._context_schema(info.config_schema)}
 
     async def _info(self, caller: CallerKey, assistant_id: str) -> AgentInfo:
         if caller.is_embed and assistant_id != f"assistant:{caller.embed_assistant}":

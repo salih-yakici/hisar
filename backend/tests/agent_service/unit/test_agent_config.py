@@ -4,8 +4,8 @@ import uuid
 
 import pytest
 
-from agent_service.services.agent_config import FIELD_BUILDERS, json_schema, validate_context
 from hisar_core.errors import AppError
+from modules.harness.adapters.context_config import FIELD_BUILDERS, json_schema, validate_context
 from modules.harness.contract import FIELD_TYPES, ConfigField, ConfigSchema
 from tests.contracts.connections.fakes import FakeToolCatalog, _Connection
 from tests.contracts.knowledge.fakes import FakeLibrary, _Collection

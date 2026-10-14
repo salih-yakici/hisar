@@ -727,6 +727,32 @@ DELETE /tenants/me/sandbox-domains/{id}          → 204
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir).
 
+### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
+
+```
+GET    /marketplace/packages                     → [{slug, publisher, kind, version, name, description, category,
+                                                     release_note, config_schema, published_at}]  (son sürüm)
+GET    /marketplace/packages/{package}           → aynı kart
+GET    /marketplace/installations                → [{id, slug, assistant_id, package, version, config, status,
+                                                     installed_by, created_at, updated_at}]
+POST   /marketplace/installations {package, slug, config} → 201
+GET    /marketplace/installations/{slug}
+PUT    /marketplace/installations/{slug}/config {config}
+POST   /marketplace/installations/{slug}/upgrade {config?}   → paketin son sürümüne
+DELETE /marketplace/installations/{slug}         → 204
+```
+
+- Bu aşamada kapalı: kurumda `marketplace_enabled` = 0 ise katalog `[]`, diğer uçlar `not_found` (404). Görünen
+  paket: `public` herkese; `private` / `internal` yalnızca kitlesindeki kuruma. Görünmeyen paket de 404 (varlık
+  sızdırılmaz).
+- Hiçbir uç mühürlü içeriği döndürmez; yalnızca kart, şema ve kurumun kendi değerleri.
+- `slug` kurumda tekil kısa ad (`[a-z0-9][a-z0-9-]{1,62}`, `installation_exists` 409); çağrı kimliği
+  `assistant_id` = `agent:<slug>` (sohbet, `/v1/runs`, Agent Protocol; MP adım 4). Sınır `installations_per_tenant`
+  (`installation_limit_reached` 429).
+- Değerler kurulu sürümün şemasıyla harness'in doğrulayıcısından geçer (`config_invalid`, `details` yalnızca alan
+  adları). Yükseltmede mevcut ya da verilen değerler yeni şemaya uymuyorsa `config_invalid` döner ve kurulum eski
+  sürümde kalır.
+
 ### Onaylı yazma (ADR-040)
 
 - Asistan sohbetinde (`POST /assistants/{id}/chat[/stream]`, `message` + `conversation_id` ile) yanıt
@@ -961,6 +987,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `environment_empty` | 409 | Test ortamında sürüm yok; önce teste yayınlanır |
 | `four_eyes_needs_two_admins` | 409 | Dört göz açılamaz: kurumda en az iki owner/admin yok |
 | `four_eyes_self` | 403 | İsteyen kendi isteğini onaylayamaz |
+| `installation_exists` | 409 | Pazaryeri (MP): bu kısa adla kurulu bir ajan var |
+| `installation_limit_reached` | 429 | Pazaryeri (MP): kurumun kurulu ajan sınırı (`installations_per_tenant`) |
 | `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu |
 | `sandbox_domain_exists` | 409 | Alan adı izin listesinde zaten var |
 | `sandbox_domain_invalid` | 422 | Alan adı biçimi geçersiz (ADR-053) |

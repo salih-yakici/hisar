@@ -264,3 +264,25 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
   `make package-publish p=<paket>`. Şablon paket `catalog/marketplace/hisar-ornek` (`internal`, mühürlü; iki şema alanı,
   paketin kendi skill'i). Canlı: ilk yayım `published`, ikincisi `unchanged`; içerik veritabanında `s1.` mührü.
 - **Mimari test:** `SealedBoxOpener` / `MARKETPLACE_SEAL_KEY` yalnızca `agent_service/` ve çekirdekte.
+
+### Adım 3 — sözleşme, servis, kurulum API'si
+- **Sözleşme** `modules/marketplace/contract.py`: `PackageCard`, `Installation`, `Catalog` (list, get), `Installations`
+  (installations, installation, install, configure, upgrade, remove), `Marketplace`. İçerik taşımaz.
+- **Doğrulayıcı harness sözleşmesinde:** `ContextValidator` (`modules/harness/contract.py`), uygulaması
+  `modules/harness/adapters/context_config.py` (`PydanticContextValidator`; eski `agent_service/services/agent_config.py`
+  taşındı). Asistan dizini yalnızca JSON şema işlevini alır; portal kurulum değerlerini aynı doğrulayıcıyla denetler.
+- **Servis** `services/catalog.py` (görünürlük tek yerde; kapalıyken `[]` / 404, görünmeyen paket de 404; kısa ad,
+  `installations_per_tenant`, değerler kurulu sürümün şemasıyla; geçersiz değerle yükseltme kurulumu eski sürümde
+  bırakır), depo `adapters/pg_marketplace.py` (`sealed_content` hiç seçilmez; kitle RLS'le kurumun kendi satırı).
+- **Uçlar** `portal_api/api/marketplace.py` (owner/admin; `assistant_id` = `agent:<kısa ad>`), Traefik
+  `/api/marketplace/`, docs/03 bölümü ve hata kodları; ekran yok (§15).
+- **Testler:** servis (`tests/marketplace/test_catalog.py`), HTTP (`tests/portal_api/api/test_marketplace_api.py`),
+  gerçek SQL (`tests/db/test_marketplace_schema.py`: kitle kuruma göre, `installation_exists`, kurum ayrımı).
+- **Canlı (`deneme-1884ab`):** Traefik üzerinden oturumsuz 401. Bayrak DB'de 0 → katalog `[]`. Bayrak yalnızca deneme
+  betiğinde açık, geçici kitle satırıyla: `hisar-ornek` v1 görünür (`ton`, `imza`); geçersiz `ton` → `config_invalid`;
+  kurulum `active`; aynı kısa ad → `installation_exists`; yükseltme v1'de kalır; kaldırma. Kitle satırı silindi.
+- **Kayan:** `package_installed` / `package_removed` olayları adım 4'e. `JobEvents` abonesi olmayan olayı yayımlamaz,
+  tüketici (kurulu ajanın bekleyen onaylarını düşüren harness) adım 4'teki kaynakla doğar. `SealedPackages` da
+  yalnızca harness bağlamasında olduğundan adım 4'te.
+- **Açık bulgu:** `marketplace_enabled` operatör aracıyla açılamıyor. Kısıtın "tek seferde en çok iki kat" kuralı
+  (docs/11) 0 → 1'i reddediyor (`limit_increase_too_large`). Açma/kapama bayrağı için TL kararı bekliyor.

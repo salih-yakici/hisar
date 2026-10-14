@@ -3,10 +3,90 @@
 Paketin üç parçası: **kart** (ad, açıklama, kategori, sürüm notu — kuruma görünür), **mühürlü içerik** (talimat,
 skill'ler, araç gereksinimleri, alt ajanlar — yalnızca harness açar; platformun açık anahtarıyla şifreli, MP MK2) ve
 **yapılandırma şeması** (kurumun dolduracağı alanlar; harness sözleşmesinin `ConfigSchema`'sı). Kurulum içeriği
-kopyalamaz: kurumun değerleri kurulumda, içerik pakette kalır. Katalog ve kurulum uçları MP adım 3'te.
+kopyalamaz: kurumun değerleri kurulumda, içerik pakette kalır.
+
+Görünürlük (tek yerde, `services/catalog.py`): kurumda `marketplace_enabled` kapalıysa katalog boş ve kurulum yok
+(404); `public` paket pazaryeri açık her kuruma, `private` ve `internal` yalnızca kitle listesindeki kurumlara
+(`internal`: platformun kendi test paketleri; test kurumu operatörün listesine eklediği kurum). Bu sözleşme içerik
+taşımaz: mühürlü içerik yalnızca harness'in kaynağında açılır (MP adım 4).
 """
 from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+from uuid import UUID
+
+from modules.harness.contract import ConfigSchema
 
 VISIBILITIES = ("public", "private", "internal")   # internal: yalnızca platform (şablon paket, testler)
 PACKAGE_KINDS = ("open", "sealed")                  # open: kurum kendi asistanına çatallayabilir (açılışta, §15)
 PUBLISHER_KINDS = ("hisar", "partner")
+
+INSTALL_STATUSES = ("active", "needs_config")        # needs_config: değerler artık geçersiz (ör. koleksiyon silindi)
+
+
+@dataclass(frozen=True)
+class PackageCard:
+    """Kuruma görünen paket (içeriksiz): kart, yayıncı, son görünür sürüm ve yapılandırma şeması."""
+    slug: str
+    publisher: str
+    kind: str                         # open | sealed
+    version: int
+    name: str
+    description: str
+    category: str | None
+    release_note: str | None
+    config_schema: ConfigSchema
+    published_at: datetime
+
+
+@dataclass(frozen=True)
+class Installation:
+    """Kurumun kurulumu: `agent:<slug>` ile çağrılır (MP MK5). `config` kurumun değerleri (kendi verisi)."""
+    id: UUID
+    slug: str
+    package: str
+    version: int
+    config: Mapping[str, object] = field(default_factory=dict)
+    status: str = "active"
+    installed_by: str = ""
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class Catalog(Protocol):
+    async def list(self, tenant_id: UUID) -> list[PackageCard]:
+        """Kurumun görebildiği paketler; pazaryeri kapalıysa boş."""
+        ...
+
+    async def get(self, tenant_id: UUID, package: str) -> PackageCard:
+        """Görünmüyorsa (ya da pazaryeri kapalıysa) AppError(not_found, 404)."""
+        ...
+
+
+class Installations(Protocol):
+    """Kurumun kurulumları (owner / admin yetkisi çağıranda). Pazaryeri kapalıysa hepsi 404."""
+
+    async def installations(self, tenant_id: UUID) -> list[Installation]: ...
+
+    async def installation(self, tenant_id: UUID, slug: str) -> Installation: ...
+
+    async def install(self, tenant_id: UUID, package: str, slug: str, config: Mapping[str, object],
+                      actor: str) -> Installation:
+        """Son görünür sürümü kurar; değerler şemayla ve kurumun kayıtlarıyla doğrulanır (`config_invalid`)."""
+        ...
+
+    async def configure(self, tenant_id: UUID, slug: str, config: Mapping[str, object]) -> Installation: ...
+
+    async def upgrade(self, tenant_id: UUID, slug: str, config: Mapping[str, object] | None = None) -> Installation:
+        """Son görünür sürüme geçer; değerler (`config` ya da mevcut) yeni şemayla doğrulanır. Geçersizse
+        `config_invalid` ve hiçbir şey değişmez (eski sürüm çalışmaya devam eder)."""
+        ...
+
+    async def remove(self, tenant_id: UUID, slug: str) -> None: ...
+
+
+class Marketplace(Catalog, Installations, Protocol):
+    """Portalın pazaryeri uçlarının gördüğü tek yüzey (katalog + kurulumlar)."""

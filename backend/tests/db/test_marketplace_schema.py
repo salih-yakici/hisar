@@ -115,3 +115,34 @@ async def test_catalog_writer_publishes_versions_and_audience(ops_engine, app_en
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert (await s.execute(text("""SELECT count(*) FROM package_audience a JOIN agent_packages p
                                         ON p.id = a.package_id WHERE p.slug = :s"""), {"s": slug})).scalar() == 0
+
+
+async def test_marketplace_store_audience_and_installations(ops_engine, app_engine, tenants):
+    """MP adım 3, gerçek SQL: kitle bilgisi kuruma göre (RLS), mühürlü içerik okunmaz; kurulum ekle / değiştir / sil,
+    aynı kısa ad `installation_exists`, kurulum başka kuruma görünmez."""
+    from hisar_core.errors import AppError
+    from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    pkg, version = await _package(ops_engine, "c" * 64)
+    async with ops_engine.begin() as conn:
+        slug = (await conn.execute(text("SELECT slug FROM agent_packages WHERE id = :p"), {"p": pkg})).scalar_one()
+        await conn.execute(text("INSERT INTO package_audience (package_id, tenant_id) VALUES (:p, :t)"),
+                           {"p": pkg, "t": acme})
+    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False))
+    for tenant, seen in ((acme, True), (globex, False)):
+        row = await store.package(tenant, slug)
+        assert (row.visibility, row.in_audience, row.card.version) == ("internal", seen, version)
+        assert slug in [r.card.slug for r in await store.packages(tenant)]
+    assert "mühürlü" not in repr(row)                                # kart + şema; mühürlü içerik seçilmez
+    assert (await store.version_schema(slug, version)).fields == ()
+    made = await store.add_installation(acme, pkg, version, "ornek-db", {"ton": "resmi"}, "u-1")
+    assert (made.package, made.config, made.status) == (slug, {"ton": "resmi"}, "active")
+    with pytest.raises(AppError) as e:
+        await store.add_installation(acme, pkg, version, "ornek-db", {}, "u-1")
+    assert e.value.code == "installation_exists"
+    changed = await store.update_installation(acme, "ornek-db", config={"ton": "samimi"}, status="needs_config")
+    assert (changed.config, changed.status, changed.version) == ({"ton": "samimi"}, "needs_config", version)
+    assert await store.installation(globex, "ornek-db") is None and await store.count_installations(acme) >= 1
+    assert not await store.remove_installation(globex, "ornek-db")   # başka kurum silemez
+    assert await store.remove_installation(acme, "ornek-db")
+    assert await store.installation(acme, "ornek-db") is None
