@@ -201,7 +201,7 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   | Uygulama | Süreç | Kuyruk / zamanlanmış iş |
   |---|---|---|
   | `hisar-ingest` | ingest-worker | `ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
-  | `hisar-portal` | portal-api (süreç içi) | `eval` (kiracı başına bölümlü), `notify` (e-posta, alıcı başına iş); `platform.idempotency_retention`, `platform.dbos_retention`, `connections.refresh_tools` |
+  | `hisar-portal` | portal-api (süreç içi) | `eval` (kiracı başına bölümlü), `notify` (e-posta, alıcı başına iş); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
   | `hisar-webhook` | webhook-worker | `webhook` (yeniden deneme dayanıklı uykuyla) |
   | `hisar-runs` | runs-worker | `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları) |
 

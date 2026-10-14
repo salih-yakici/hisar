@@ -346,3 +346,20 @@ tests:
               summary: "conversations.assistant: 2 yetim bağ"
               description: "Başka modüldeki silinmiş kayda işaret eden bağ var. Olay tüketicisinin işlerine bak (JobsFailing, Loki'de job_id); kök neden bulunmadan elle silme."
               runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- ModelCatalogDrift: katalog dışı model silindiyse → alarm; yalnızca güncelleme → yok
+  - interval: 5m
+    input_series:
+      - series: 'hisar_models_reconciled_total{job="app", service="portal-api", action="removed_foreign"}'
+        values: "0 0 1 1 1"
+      - series: 'hisar_models_reconciled_total{job="app", service="portal-api", action="updated"}'
+        values: "0 1 2 3 4"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ModelCatalogDrift
+        exp_alerts:
+          - exp_labels: {severity: warning, job: app, service: portal-api, action: removed_foreign}
+            exp_annotations:
+              summary: "Katalog dışı model silindi"
+              description: "LiteLLM'e models.toml dışında model eklenmiş (ana anahtarla); uzlaştırıcı sildi. Kimin eklediğini LiteLLM ve model_reconcile_log'dan bul; dış model açmak anayasa kararı ister (§7.13)."
+              runbook: docs/08-dagitim.md#izleme-adr-016

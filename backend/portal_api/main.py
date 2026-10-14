@@ -81,6 +81,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         if unknown:                                   # kart olmayan skill önermesin (ADR-045)
             raise RuntimeError(f"mcp kataloğu: bilinmeyen skill {sorted(unknown)}")
         engine = make_engine()
+        app.state.engine = engine
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
         # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar

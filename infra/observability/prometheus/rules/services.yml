@@ -106,6 +106,13 @@ groups:
 
       # HS (K2): modüller arası FK yerine olay + idempotent tüketici. Başka modüldeki silinmiş kayda işaret eden bağ
       # beklenmez; görülürse tüketici başarısız kalmış ya da yazma silmeyle yarışmıştır. Kendiliğinden silinmez.
+      - alert: ModelCatalogDrift
+        expr: increase(hisar_models_reconciled_total{action="removed_foreign"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Katalog dışı model silindi"
+          description: "LiteLLM'e models.toml dışında model eklenmiş (ana anahtarla); uzlaştırıcı sildi. Kimin eklediğini LiteLLM ve model_reconcile_log'dan bul; dış model açmak anayasa kararı ister (§7.13)."
+          runbook: docs/08-dagitim.md#izleme-adr-016
       - alert: DanglingReferences
         expr: max by (reference) (hisar_dangling_references) > 0
         for: 30m

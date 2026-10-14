@@ -2407,3 +2407,38 @@ onay bu checkpointer'a dayanacak.
 
 **Geri dönüş koşulu.** Kiracı başına havuz bağlantı sayısında sorun çıkarırsa (çok sayıda eşzamanlı kiracı) havuz
 üst sınırı ve boşta kapanma süresi; gerekirse bağlantı başına `SET` ile tek havuz (paketin açık API'si izin verirse).
+
+---
+
+## ADR-057 — inference modülü; dış (frontier) modeller mekanizmayla kapalı (H18, 2026-10-14)
+
+**Karar.** Model katmanı `backend/modules/inference/` (ilk bütünüyle taşınan modül).
+- **Sözleşme:** `ModelCatalog` (rol → ad, yedek, bağlam, `available_models(kiracı)`, eski önekli adların eşlemesi),
+  `EmbeddingGateway`, `Pricing` ve fiyat tipleri. `hisar_core/models.py` ve `embeddings.py` kalktı (§15.5).
+- **Model adı öneki `hisar`** (TL): `hisar-<model>`; eski önek (`bp`) `previous_prefixes`'te, kullanım geçmişi
+  güncel ada birleşir; fiyat göçle taşındı (göç 0052).
+- **Sağlayıcı kayıt defteri** (Strategy, yalnızca yerel): `Ollama`, `Vllm`; arka uç `if/else`'i kalktı, LiteLLM
+  çıktısı birebir aynı.
+- **Dış model reddi:** `models.toml`'da kayıt dışı bölüm ya da `type` / `provider` / `api_key` / `api_base` alanı
+  ayrıştırmada hata (açılış ve `make models` durur); yerel modelin yedeği yalnızca yerel.
+- **Asistan model seçimi katalogdan** (`GET /api/models`); asistan tanımında **rol** saklanır (kural 3), ekranda
+  **modelin gerçek adı** görünür (TL).
+- **Uzlaştırıcı** (portal-api zamanlanmış işi, 5 dk; `make models-sync`): LiteLLM model listesi = katalog + güncel
+  fiyat; katalog dışı her model (ana anahtarla elle eklenen dahil) silinir, `model_reconcile_log`'a yazılır, alarm
+  `ModelCatalogDrift`. Değişmeyen model ve doğru izinli takım yeniden yazılmaz (parmak izi, fark). portal-api
+  `model_prices`'ı yalnızca okur (göç 0053, TL "a"; ana anahtarla aynı fiyatı LiteLLM'den zaten okuyabildiği için yeni
+  bilgi açılmaz); yazma yalnızca `hisar_ops`.
+
+**Gerekçe.** `models.toml` model adlarının tek kaynağı (ADR-026); dış modele özgü hiçbir bileşen eklemeden genişleme
+noktası (sözleşme + kayıt defteri) hazır. Dış modelin kapalılığı bir testle ve mekanizmayla korunur, belgeyle değil.
+
+**Reddedilenler.** Uzlaştırıcının yalnızca alarm üretmesi (katalog dışı model kalır); uzlaştırıcıyı ops-api'ye taşıma
+(DBOS ve rol yetkisi genişlerdi); eksik modeli kurmayı ops-api'ye bırakma (elle silinen model eşitlemeye kadar
+çalışmaz); asistanda model adı saklama (model değişince bütün asistanların göçü).
+
+**Kalan risk (security görüşüne).** Ana anahtar sahibi iki uzlaştırma turu arasında (≤ 5 dk) LiteLLM'e model ekleyip
+kullanabilir; ekleme silinir, kaydedilir ve alarm üretir. Kapatmak LiteLLM'in model yazma API'sini ana anahtardan
+ayırmayı (ayrı yetki) gerektirir — LiteLLM yeteneğine bağlı, ayrı karar.
+
+**Geri dönüş koşulu.** Dış model açma kararı (anayasa §7.13 + ADR): b (kurum bazlı açma), d (zorunlu maskeleme), f
+(ayrı çıkış vekili) birlikte kurulur, ret kaldırılır.

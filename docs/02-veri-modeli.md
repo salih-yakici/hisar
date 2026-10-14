@@ -801,6 +801,21 @@ bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conv
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
 kalır.
 
+## Model uzlaştırması (göç 0053, H18, ADR-057)
+
+```sql
+GRANT SELECT ON model_prices TO hisar_app;           -- portal-api uzlaştırıcısı güncel fiyatı okur; yazma hisar_ops
+CREATE TABLE model_reconcile_log (                    -- inference; kiracısız, yalnızca eklenir
+  id bigserial PRIMARY KEY,
+  action text NOT NULL CHECK (action IN ('created', 'updated', 'removed_stale', 'removed_foreign')),
+  model text NOT NULL, model_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);  -- hisar_app SELECT + INSERT; hisar_ops, hisar_ro SELECT
+```
+
+## Model adı öneki bp → hisar (göç 0052, H18)
+
+`model_prices`'a her `bp-` modelinin güncel fiyatı `hisar-` adıyla eklendi (tablo yalnızca eklenir).
+
 ## LangGraph checkpointer (göç 0051, ADR-064)
 
 `langgraph-checkpoint-postgres` 3.1.2'nin tabloları birebir (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,

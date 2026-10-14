@@ -91,13 +91,13 @@ async def test_general_assistant_ratings_reach_health_report(client, idp, world,
 async def test_analytics_view_for_builtin_assistant(client, idp, world, assistants):
     """Analitik asistan görünümü (ADR-038 eki): yerleşik genel asistan slug'la; günlük 👍/👎 ve sağlık; değerlendirme
     yok; bilinmeyen slug 404; üye 403; sağlık raporunda ısı haritası satırları ve bekleyen aday sayısı."""
-    from datetime import date
+    from datetime import UTC, datetime
 
     t = await _setup(client, idp, world)
     cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
     await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": -1, "reason": "wrong"},
                      headers=CSRF)
-    today = date.today()
+    today = datetime.now(UTC).date()          # günler UTC (depo ve sahte); yerel tarih 00–03'te kayardı
     world.run_stats = {t.id: {
         "per_assistant": [{"assistant_slug": "genel-asistan", "runs": 2, "answered": 1, "not_found": 0, "errors": 1,
                            "avg_ms": 900, "p95_ms": 1200}],

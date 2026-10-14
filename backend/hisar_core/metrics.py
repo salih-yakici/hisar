@@ -60,6 +60,9 @@ def observe_empty_answer() -> None:
 
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
 # türü (ör. conversations.assistant); kiracı yok.
+MODEL_RECONCILED = Counter("hisar_models_reconciled_total",
+                           "Uzlaştırıcının LiteLLM'de yaptığı değişiklik (H18); removed_foreign = katalog dışı model",
+                           ["action"])
 DANGLING_REFERENCES = Gauge("hisar_dangling_references", "Başka modüldeki silinmiş kayda işaret eden bağ",
                             ["reference"])
 
@@ -103,3 +106,9 @@ def serve(port: int | None) -> Iterator[None]:
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def observe_reconciled(changes) -> None:
+    """Model uzlaştırıcısının değişiklikleri (eylem başına sayaç)."""
+    for c in changes:
+        MODEL_RECONCILED.labels(c.action).inc()

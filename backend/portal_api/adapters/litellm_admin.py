@@ -65,13 +65,15 @@ class LiteLLMAdmin:
 
     async def sync_models(self) -> tuple[int, bool]:
         """models.toml değişince (ad, önek, model): kurum takımlarının model izni ve sistem indeksleme
-        anahtarının modeli yeni adlara çekilir. Yeniden uygulanabilir. Döner: (güncellenen takım, anahtar var mı)."""
+        anahtarının modeli yeni adlara çekilir; zaten doğru olan takım yeniden yazılmaz. Yeniden uygulanabilir.
+        Döner: (güncellenen takım, anahtar var mı)."""
         names = self._models.customer_names() if self._models else None
         if names is None:
             raise RuntimeError("model kataloğu verilmedi (LiteLLMAdmin(models=...))")
         r = await self._request("GET", "/team/list")
         await self._ok(r)
-        teams = [t for t in r.json() if (t.get("metadata") or {}).get("tenant_id")]
+        teams = [t for t in r.json() if (t.get("metadata") or {}).get("tenant_id")
+                 and sorted(t.get("models") or []) != sorted(names)]          # yalnızca farklı olanlar (5 dk iş)
         for t in teams:
             await self._ok(await self._request("POST", "/team/update", json={"team_id": t["team_id"], "models": names}))
         r = await self._request("GET", "/key/list", params={"key_alias": SYSTEM_INGEST_ALIAS,
@@ -79,7 +81,7 @@ class LiteLLMAdmin:
         await self._ok(r)
         keys = [k for k in r.json().get("keys") or []
                 if isinstance(k, dict) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
-        for k in keys:
+        for k in (k for k in keys if (k.get("models") or []) != [self._embedding_name()]):
             await self._ok(await self._request("POST", "/key/update",
                                                json={"key": k["token"], "models": [self._embedding_name()]}))
         return len(teams), bool(keys)

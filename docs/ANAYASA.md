@@ -80,7 +80,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | Modül | Sorumluluk | Sahip olduğu tablolar | Bağımsız çalışır |
 |---|---|---|---|
 | **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, koruma kuralları (guardrails), denetim kaydı, idempotency, onay (dört göz, genel onay sözleşmesi; HS) | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` `audit_log` `idempotency_keys` `change_requests` `tenant_approval_rules` | çekirdek; diğerleri buna bağlı |
-| **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` | evet — OpenAI uyumlu API (LiteLLM) |
+| **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` `model_reconcile_log` | evet — OpenAI uyumlu API (LiteLLM) |
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, değerlendirme, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `assistant_mock_tools` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `eval_cases` `eval_runs` `eval_results` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
 | **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` (eski, sonraki göçte silinir) `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
@@ -368,7 +368,11 @@ ve Agent Protocol biçimindedir (Ç6).
     model ve token düzeyinde durur (içerik değil). Yerel modelin yedeği hiçbir zaman dış model olamaz. Çıkış yalnızca
     sağlayıcı izin listesindeki adreslere, ayrı bir çıkış yolundan yapılır. Sağlayıcının veri saklamama ve eğitimde
     kullanmama koşulu sözleşmede olmalı. Portal ve API'de "veri yurt dışına çıkar" uyarısı gösterilir. **Ön koşullar
-    (§15 madde 10) tamamlanmadan hiçbir dış model eklenmez.**
+    (§15 madde 10) tamamlanmadan hiçbir dış model eklenmez.** Bugün dış sağlayıcı tanımı **mekanizmayla reddedilir**
+    (H18): `models.toml`'da kayıt dışı bölüm ya da `type` / `provider` / `api_key` / `api_base` alanı ayrıştırmada
+    hata; LiteLLM'e elle eklenen katalog dışı model uzlaştırıcı tarafından silinir. Dış model açma kararı kurum bazlı
+    açmayı (b), zorunlu maskelemeyi (d) ve ayrı çıkış yolunu (f), bağlama yolu ve lisansı dahil, **birlikte** belirler
+    ve ilk dış modelden önce kurar; ret o kararla (anayasa değişikliği + ADR) kaldırılır.
 14. **Tedarik zinciri kilitlidir.** Compose imajları sürüm + `sha256` özetiyle (`tests/test_images_pinned.py`),
     Dockerfile taban imajları tam sürümle (özete taşınması §15 madde 11),
     her Python ve JS bağımlılığı kilit dosyasıyla (`uv.lock`, `package-lock.json`, özetli) kurulur. CI kilitli
@@ -411,7 +415,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
 | | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
 | | Model sunumu | vLLM (sunucu), Ollama (yerel) | yürürlükte | `infra/models.toml` → LiteLLM |
-| | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı; ön koşullar §15.10 | §7.13 |
+| | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı (mekanizmayla, H18); açma koşulları §7.13, açık kalemler (b, d, f) §16 | §7.13 |
 | | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) ve kurum koruyucuları (LiteLLM `custom_code`) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |
 | | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
@@ -704,18 +708,11 @@ yine kırılır.
 9. **Kodun `backend/modules/` yapısında olmaması** (§4) → modüller aşama aşama taşınır. `modules/*` ve `apps/*` için
    tablo sahipliği, modül import'u (B2, göreli import yasağı), katman yönü ve dosya boyutu testleri hazır; ilk taşınan
    modülle birlikte devreye girer.
-10. **Dış (frontier) model ön koşulları** (§7.13), hepsi tamamlanmadan dış model eklenmez:
-    a. `models.toml` dış sağlayıcı bölümü (`provider`, anahtarın ortam başvurusu, sağlayıcı maliyeti ve para birimi)
-       ve üreticinin arka uç `if/else`'i yerine sağlayıcı kayıt defteri (§5 O);
-    b. kurum bazlı açma: bugün `customer = true` her modeli bütün kurum takımlarına veriyor (`litellm_admin`,
-       `models-sync`); dış model varsayılan kapalı olmalı;
-    c. asistan model seçimi sabit demetten (`strong`, `medium`) katalogdan okunmalı;
-    d. dış modele bağlı zorunlu maskeleme koruyucusu;
-    e. yedek kuralı: yerel modelin yedeği dış model olamaz (doğrulama);
-    f. ayrı çıkış yolu: LiteLLM'in MCP trafiği ve model trafiği bugün aynı açık vekilden çıkıyor (`mcp-egress`);
-       model sağlayıcıları için alan adı izin listeli ayrı vekil (security vetosu: yeni dış erişim);
-    g. LiteLLM `STORE_MODEL_IN_DB` ile ana anahtar sahibi `models.toml`'u atlayıp model ekleyebiliyor; operatör
-       yetkisi ve denetimle sınırlanmalı.
+10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
+    c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
+    g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
+    arası ≤ 5 dk). **§16'ya taşındı:** b (kurum bazlı açma), d (zorunlu maskeleme), f (ayrı çıkış vekili) — dış model
+    açma kararıyla birlikte kurulur.
 11. **Kapandı (P0):** Dockerfile taban imajları sürüm + özetle; `ubuntu/squid` yalnızca kanal etiketi yayımlandığı
     için özetle sabit, gerekçeli istisna (`tests/test_images_pinned.py`).
 12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
@@ -768,7 +765,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Yapı taşı | Sahip | Genişleme noktası | Bugün | Tetikleyici |
 |---|---|---|---|---|
 | Model Hub: paylaşımlı → ayrılmış → kurum içi | inference | Model kataloğu (`models.toml` → LiteLLM), kuruma erişim politikası, ayrılmış uç tanımı | paylaşımlı, yerel modeller | yol haritası |
-| Dış (frontier) modeller | inference | LiteLLM sağlayıcısı + §7.13 politikası (açma, maskeleme, kayıt, çıkış izin listesi) | yok; ön koşullar §15 madde 10 (a–g) | kurum talebi |
+| Dış (frontier) modeller | inference | LiteLLM sağlayıcısı + §7.13 politikası (açma, maskeleme, kayıt, çıkış izin listesi) | kapalı; genişleme noktası `ModelCatalog` (`available_models`, sağlayıcı kayıt defteri); açık kalemler b (kurum bazlı açma), d (zorunlu maskeleme), f (ayrı çıkış vekili) | kurum talebi + TL kararı |
 | RAGaaS → Knowledge Layer | knowledge | Kaynak bağlayıcı kayıt defteri (SharePoint, Confluence, dosya sunucusu …), artımlı senkron + ACL yayılımı | yükleme | 2027 1Ç |
 | GraphRAG | knowledge | Getirme stratejisi kayıt defteri (hibrit, graf) + `GraphIndex` portu | hibrit arama | 2027 2Y |
 | Sektörel agent'lar | studio | Paket biçimi: asistan + skill + bağlantı ön ayarı + değerlendirme seti, katalogdan kurulur | tekil şablon | 2027 2Y |

@@ -3,8 +3,11 @@ yapılandırma dosyasında değil LiteLLM veritabanında (STORE_MODEL_IN_DB). Ö
 model hemen çağrılabilir, PATCH /model/{id}/update ile değişen fiyat sonraki çağrının harcamasına yansır,
 api_base'deki `os.environ/…` çözülür. Yapılandırma dosyasındaki model API ile düzenlenemez.
 
-Yalnızca `hisar-` kimlikli modeller yönetilir; elle eklenmiş başka model varsa dokunulmaz.
+Fiyat eşitlemesi (`sync` / `apply`) yalnızca `hisar-` kimlikli modellere dokunur; uzlaştırıcı (`reconcile`, H18)
+katalog dışı her modeli siler.
 """
+import hashlib
+import json
 from collections.abc import Mapping
 
 import httpx
@@ -12,8 +15,16 @@ import httpx
 from hisar_core.errors import AppError
 from modules.inference.adapters.litellm_deployments import DEPLOYMENT_PREFIX, deployments
 from modules.inference.contract import ModelCatalog
+from modules.inference.ports import ReconcileChange
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
+FINGERPRINT = "hisar_fingerprint"     # model_info'da: dağıtımın özeti; uzlaştırıcı değişmeyeni yeniden yazmaz
+
+
+def _fingerprinted(entry: dict) -> dict:
+    digest = hashlib.sha256(json.dumps({k: entry[k] for k in ("model_name", "litellm_params")},
+                                       sort_keys=True).encode()).hexdigest()[:16]
+    return entry | {"model_info": entry["model_info"] | {FINGERPRINT: digest}}
 
 
 class LiteLLMModels:
@@ -25,34 +36,52 @@ class LiteLLMModels:
         return await self.apply(deployments(catalog, prices))
 
     async def apply(self, desired: list[dict]) -> tuple[int, int, int]:
-        """İstenen dağıtım listesine eşitler: (eklenen, güncellenen, silinen)."""
-        existing = await self._managed_ids()
-        wanted = {d["model_info"]["id"]: d for d in desired}
-        created = updated = 0
+        """İstenen dağıtım listesine eşitler (yalnızca `hisar-` kimlikliler): (eklenen, güncellenen, silinen)."""
+        changes = await self._converge(desired, prune_foreign=False, skip_unchanged=False)
+        return tuple(sum(c.action == a for c in changes) for a in ("created", "updated", "removed_stale"))  # type: ignore[return-value]
+
+    async def reconcile(self, catalog: ModelCatalog,
+                        prices: Mapping[str, tuple[float, float]]) -> list[ReconcileChange]:
+        """Uzlaştırıcı (H18 K2): LiteLLM model listesi = katalog. Katalog dışı her model silinir (ana anahtarla elle
+        eklenen dahil); değişmeyen model yeniden yazılmaz (parmak izi). Yapılan her değişiklik döner."""
+        return await self._converge(deployments(catalog, prices), prune_foreign=True, skip_unchanged=True)
+
+    async def _converge(self, desired: list[dict], *, prune_foreign: bool,
+                        skip_unchanged: bool) -> list[ReconcileChange]:
+        existing = await self._db_models()
+        wanted = {d["model_info"]["id"]: _fingerprinted(d) for d in desired}
+        changes: list[ReconcileChange] = []
         for model_id, entry in wanted.items():
-            if model_id in existing:
+            current = existing.get(model_id)
+            if current is None:
+                await self._call("POST", "/model/new", json=entry)
+                changes.append(ReconcileChange("created", entry["model_name"], model_id))
+            elif not (skip_unchanged and current[1] == entry["model_info"][FINGERPRINT]):
                 # PATCH birleştirir: verilen alanlar güncellenir (model, adres, fiyat)
                 await self._call("PATCH", f"/model/{model_id}/update", json={
                     "model_name": entry["model_name"], "litellm_params": entry["litellm_params"],
                     "model_info": entry["model_info"]})
-                updated += 1
-            else:
-                await self._call("POST", "/model/new", json=entry)
-                created += 1
-        stale = existing - wanted.keys()
-        for model_id in sorted(stale):
-            await self._call("POST", "/model/delete", json={"id": model_id})
-        return created, updated, len(stale)
+                changes.append(ReconcileChange("updated", entry["model_name"], model_id))
+        for model_id in sorted(existing.keys() - wanted.keys()):
+            ours = model_id.startswith(DEPLOYMENT_PREFIX)
+            if ours or prune_foreign:
+                await self._call("POST", "/model/delete", json={"id": model_id})
+                changes.append(ReconcileChange("removed_stale" if ours else "removed_foreign",
+                                               existing[model_id][0], model_id))
+        return changes
 
-    async def _managed_ids(self) -> set[str]:
-        ids, page, pages = set(), 1, 1
+    async def _db_models(self) -> dict[str, tuple[str, str | None]]:
+        """LiteLLM veritabanındaki modeller: kimlik → (ad, parmak izi). Yapılandırma dosyasında model yok."""
+        out: dict[str, tuple[str, str | None]] = {}
+        page, pages = 1, 1
         while page <= pages:                # /v2/model/info sayfalı (varsayılan 50)
             body = (await self._call("GET", "/v2/model/info", params={"page": page})).json()
-            ids |= {m["model_info"]["id"] for m in body.get("data") or []
-                    if (m.get("model_info") or {}).get("db_model")
-                    and str(m["model_info"].get("id", "")).startswith(DEPLOYMENT_PREFIX)}
+            for m in body.get("data") or []:
+                info = m.get("model_info") or {}
+                if info.get("db_model") and info.get("id"):
+                    out[str(info["id"])] = (str(m.get("model_name") or ""), info.get(FINGERPRINT))
             pages, page = int(body.get("total_pages") or 1), page + 1
-        return ids
+        return out
 
     async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
         try:

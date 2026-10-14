@@ -137,7 +137,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 |---|---|---|---|
 | `hisar` | `POSTGRES_PASSWORD` | yalnızca kurulum, yedek, bakım | süper kullanıcı; hiçbir servis bununla bağlanmaz |
 | `hisar_owner` | `HISAR_OWNER_PASSWORD` | `make migrate` | tablo sahibi; şema değiştirir |
-| `hisar_app` | `HISAR_APP_PASSWORD` | portal-api, ops-api, agent-service, rag-service, ingest-worker | veri okur/yazar; **RLS'e tabidir** (ADR-010) |
+| `hisar_app` | `HISAR_APP_PASSWORD` | portal-api, ops-api, agent-service, rag-service, ingest-worker | veri okur/yazar; **RLS'e tabidir** (ADR-010). `model_prices`'ı yalnızca okur (uzlaştırıcı, H18) |
 | `hisar_ops` | `HISAR_OPS_PASSWORD` | ops-api, operatör komutları | yalnızca kurum dizini ve içeriksiz sayılar |
 | `hisar_ro` | `HISAR_RO_PASSWORD` | yalnızca kişisel hata ayıklama | salt okuma (bazı tablolar kapalı) |
 | `hisar_monitor` | `MONITOR_DB_PASSWORD` | postgres-exporter | yalnızca ölçüm |

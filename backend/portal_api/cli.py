@@ -26,8 +26,9 @@ from hisar_core.errors import AppError
 from modules.inference.adapters.toml_catalog import catalog
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.config import get_ops_settings
+from portal_api.dependencies import build_model_reconciler
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import build_mcp, build_pricing, build_provisioning
+from portal_api.ops_dependencies import build_mcp, build_provisioning
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 
 
@@ -86,14 +87,12 @@ async def _run(args: argparse.Namespace) -> int:
             admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                                  models=catalog(s.models_file, s.model_backend))
             if args.command == "models-sync":
-                created, updated, deleted = await build_pricing(http, ro_engine).sync()
-                print(f"LiteLLM modelleri (güncel fiyatla): {created} eklendi, {updated} güncellendi, "
-                      f"{deleted} silindi")
-                teams, ingest = await admin.sync_models()
+                # Uzlaştırıcıyla aynı iş (H18): LiteLLM = katalog + güncel fiyat, katalog dışı model silinir,
+                # kurum takımlarının izni ve indeksleme anahtarı katalogdaki adlara
+                changes = await build_model_reconciler(http, app_engine).run()
                 names = catalog(s.models_file, s.model_backend).customer_names()
-                print(f"{teams} kurum takımı → {', '.join(names)}")
-                print("sistem indeksleme anahtarı güncellendi" if ingest
-                      else "sistem indeksleme anahtarı yok (make ingest-key)")
+                print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
+                      f"{', '.join(names)}")
                 return 0
             if args.command == "ingest-key":
                 key = await admin.create_system_ingest_key()
