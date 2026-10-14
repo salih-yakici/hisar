@@ -1,7 +1,8 @@
 # Anlamsal koruma ölçümü (ADR-025 taslağı)
 
 `make eval-guard c=<sınıflandırıcı> [n=20]` (infra/). Regex'in yakalayamadığı riskler için aday koruma
-katmanlarını aynı Türkçe setle karşılaştırır. Rapor: `evals/reports/<tarih>-koruma-<sınıflandırıcı>.md` (+ `.json`).
+katmanlarını aynı Türkçe setle karşılaştırır. Rapor: `evals/reports/<tarih>-koruma-<sınıflandırıcı>.md`; vaka başına karar
+Langfuse deneyinde (veri seti `hisar-eval/guardrails`, metinsiz; `evals/experiments.py`).
 
 | Sınıflandırıcı | Ne |
 |---|---|

@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
-import os
 import re
 import sys
 import time
@@ -25,25 +23,17 @@ from pathlib import Path
 import httpx
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import experiments  # noqa: E402
+from experiments import env  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-ENV_FILE = HERE.parents[1] / "infra" / ".env"
 REPORTS = HERE.parent / "reports"
 # Türkçe olumsuzluk çekimleri (2026-10-04 koşusunda "bulunmamaktadır", "bahsedilmemektedir" kaçırılmıştı)
 REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
            "düzenlenmemiş", "bilgi yok", "belirtilmemiş", "belirtilmemektedir", "bahsedilmemiş",
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
 
-
-def env(name: str, default: str | None = None) -> str | None:
-    """Ortam değişkeni, yoksa infra/.env (sır ekrana yazılmaz)."""
-    if os.environ.get(name):
-        return os.environ[name]
-    if ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            key, sep, value = line.partition("=")
-            if sep and key.strip() == name:
-                return value.split(" #", 1)[0].strip() or default
-    return default
 
 
 # --- puanlama (saf) ---
@@ -150,70 +140,62 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float) -> t
     return "\n".join(line for line in lines if line is not None) + "\n", summary
 
 
-def rescore(template: str, spec: dict, path: Path) -> int:
-    """Puanlayıcı düzeltildiğinde: kayıtlı cevaplar yeniden puanlanır. Kaynak/adım bilgisi olmayan eski
-    kayıtlarda atıf ve hesap sütunları eski değerini korur (yalnızca metin ölçütleri yeniden hesaplanır)."""
-    old = json.loads(path.read_text(encoding="utf-8"))
-    by_id = {s["id"]: s for s in spec["scenarios"]}
-    results = []
-    for r in old["results"]:
-        sc = score(by_id[r["id"]], r["answer"], r.get("sources", []), r.get("steps", []))
-        cite_ok = sc.cite_ok if "sources" in r else r["cite_ok"]
-        passed = sc.facts_ok and cite_ok is not False and sc.refused is not False
-        results.append({**r, "passed": passed, "cite_ok": cite_ok, "notes": sc.notes,
-                        "used_calculate": sc.used_calculate if "steps" in r else r["used_calculate"]})
-    elapsed = sum(r["seconds"] for r in results)
-    report, summary = _report(template, results, spec, elapsed)
-    summary["date"] = old["summary"]["date"]
-    report = report.replace("# Değerlendirme:", "# Değerlendirme (yeniden puanlandı):", 1)
-    path.with_suffix(".md").write_text(report, encoding="utf-8")
-    path.write_text(json.dumps({"summary": summary, "results": results, "rescored_from": old["summary"]},
-                               ensure_ascii=False, indent=1), encoding="utf-8")
-    print(report)
-    return 0
+
+def _items(spec: dict, n: int) -> list[dict]:
+    return [{"id": sc["id"], "input": {"q": sc["q"]},
+             "expected_output": {k: sc[k] for k in ("expect", "cite", "expect_not") if k in sc},
+             "metadata": {"kind": sc["kind"]}, "scenario": sc} for sc in spec["scenarios"][: n or None]]
 
 
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("template")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo")
-    ap.add_argument("--rescore", type=Path, help="kayıtlı sonuç JSON'unu modeli çağırmadan yeniden puanla")
     args = ap.parse_args()
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
-    if args.rescore:
-        return rescore(args.template, spec, args.rescore)
     key = env("EVAL_API_KEY")
     if not key:
         print("EVAL_API_KEY gerekli (make eval-setup; infra/.env)", file=sys.stderr)
         return 2
     base = env("EVAL_API_URL") or f"http://{env('API_HOST', 'api.localhost')}:{env('PROXY_PORT', '8088')}"
-    scenarios = spec["scenarios"][: args.n or None]
-    model = f"assistant:eval-{args.template}"
-    started, results = time.perf_counter(), []
-    async with httpx.AsyncClient(base_url=base, timeout=300, headers={"Authorization": f"Bearer {key}"}) as http:
-        for i, s in enumerate(scenarios, 1):
-            t0 = time.perf_counter()
+    model, items = f"assistant:eval-{args.template}", _items(spec, args.n)
+    count = iter(range(1, len(items) + 1))
+
+    async def task(item: dict) -> dict:
+        t0 = time.perf_counter()
+        async with httpx.AsyncClient(base_url=base, timeout=300, headers={"Authorization": f"Bearer {key}"}) as http:
             try:
-                reply = await ask(http, model, s["q"])
+                reply = await ask(http, model, item["input"]["q"])
             except (httpx.HTTPError, RuntimeError) as exc:      # bir senaryo düşerse set sürer
                 reply = {"answer": f"HATA: {exc}", "sources": [], "steps": [], "not_found": False}
-            sc = score(s, reply["answer"], reply["sources"], reply["steps"], reply["not_found"])
-            secs = time.perf_counter() - t0
-            results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": reply["answer"],
-                            "sources": reply["sources"], "steps": reply["steps"],
-                            "passed": sc.passed, "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate,
-                            "notes": sc.notes, "seconds": round(secs, 1)})
-            print(f"[{i:2}/{len(scenarios)}] {s['id']} {'GEÇTİ' if sc.passed else 'KALDI'} "
-                  f"({secs:.0f} sn) {'; '.join(sc.notes)}", flush=True)
+        return {**reply, "seconds": round(time.perf_counter() - t0, 1)}
+
+    def evaluate(item: dict, out: dict) -> list[dict]:
+        sc = score(item["scenario"], out["answer"], out["sources"], out["steps"], out["not_found"])
+        return [{"name": "passed", "value": 1 if sc.passed else 0, "comment": "; ".join(sc.notes) or None},
+                *([{"name": "cite_ok", "value": 1 if sc.cite_ok else 0}] if sc.cite_ok is not None else [])]
+
+    def progress(r: experiments.Result) -> None:
+        print(f"[{next(count):2}/{len(items)}] {r.item['id']} {'GEÇTİ' if r.scores['passed'] else 'KALDI'} "
+              f"({r.output['seconds']:.0f} sn)", flush=True)
+
+    started = time.perf_counter()
+    done, url = await experiments.run(f"hisar-eval/assistant/{args.template}", f"Asistan şablonu: {args.template}",
+                                 experiments.run_name(args.template), items, task, [evaluate], progress)
+    results = []
+    for r in done:
+        s, out = r.item["scenario"], r.output
+        sc = score(s, out["answer"], out["sources"], out["steps"], out["not_found"])
+        results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": out["answer"], "passed": sc.passed,
+                        "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "notes": sc.notes,
+                        "seconds": out["seconds"]})
     report, summary = _report(args.template, results, spec, time.perf_counter() - started)
     REPORTS.mkdir(exist_ok=True)
-    partial = "" if len(scenarios) == len(spec["scenarios"]) else f"-ilk{len(scenarios)}"
+    partial = "" if len(items) == len(spec["scenarios"]) else f"-ilk{len(items)}"
     stem = f"{summary['date']}-{args.template}{partial}"
     (REPORTS / f"{stem}.md").write_text(report, encoding="utf-8")
-    (REPORTS / f"{stem}.json").write_text(json.dumps({"summary": summary, "results": results}, ensure_ascii=False,
-                                                     indent=1), encoding="utf-8")
     print("\n" + report)
-    print(f"Rapor: evals/reports/{stem}.md")
+    print(f"Rapor: evals/reports/{stem}.md" + (f"\nLangfuse: {url}" if url else ""))
     return 0
 
 

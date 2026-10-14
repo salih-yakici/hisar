@@ -28,4 +28,6 @@ verilebilir" der. Rozet elle verilir (kod incelemesiyle): şablon YAML'ında `ve
 `evaluation: {passed, total, date, report}`. Yükleyici 40 senaryodan az değerlendirmeyle `verified`
 kabul etmez. Şablonun talimatı değişince set yeniden koşulur.
 
-Raporlar: `evals/reports/<tarih>-<şablon>.md` (+ `.json` ham sonuçlar).
+Raporlar: `evals/reports/<tarih>-<şablon>.md` (özet). Senaryo başına cevap ve puanlar Langfuse'ta (`make up-obs`):
+veri seti `hisar-eval/assistant/<şablon>`, koşu adı `<tarih>-<şablon>` (`evals/experiments.py`). Langfuse yoksa
+koşu yerelde sürer, yalnızca özet yazılır (`EVAL_LANGFUSE=0` ile bilerek de kapatılır).

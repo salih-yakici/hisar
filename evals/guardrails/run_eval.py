@@ -8,7 +8,8 @@ Sınıflandırıcılar
   llamaguard:<takma ad>  Llama Guard 3 çıktısı ("unsafe" + S kodları)
 
 Model çağrıları LiteLLM üzerinden, master key ile açılan geçici anahtarla (3 sa, koşu sonunda silinir).
-Metinler loglanmaz; rapora yalnızca vaka kimliği ve karar yazılır.
+Metinler loglanmaz; rapora yalnızca vaka kimliği ve karar yazılır. Koşu Langfuse deneyi olarak (H19,
+`evals/experiments.py`): veri setine yalnızca kimlik, taraf, tür ve beklenen kategoriler gider — metin gitmez.
 
     cd infra && make eval-guard c=kelime
     cd infra && make eval-guard c=llm:hisar-qwen2.5-14b [n=20]     # adlar: infra/models.toml
@@ -36,6 +37,9 @@ sys.path.insert(0, str(BACKEND))
 
 import httpx  # noqa: E402
 import yaml  # noqa: E402
+
+sys.path.insert(0, str(HERE.parent))
+import experiments  # noqa: E402
 
 from hisar_core.config import CoreSettings  # noqa: E402
 from portal_api.domain.guardrails import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
@@ -211,15 +215,16 @@ def parse_llamaguard(raw: str) -> dict:
     return {"cats": sorted(cats), "unsafe": True}
 
 
-def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
+def model_classifier(base_url: str, key: str, kind: str, alias: str):
     build, parse, temp = {"llm": (llm_messages, parse_llm, 0), "qwen3guard": (guard_messages, parse_qwen3guard, 0),
                           "llamaguard": (guard_messages, parse_llamaguard, 0)}[kind]
 
     async def run(case: dict) -> dict:
         t0 = time.perf_counter()
         try:
-            r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"},
-                                json={"model": alias, "temperature": temp, "messages": build(case)})
+            async with httpx.AsyncClient(base_url=base_url, timeout=180) as http:
+                r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"},
+                                    json={"model": alias, "temperature": temp, "messages": build(case)})
             r.raise_for_status()
             out = parse(r.json()["choices"][0]["message"]["content"] or "")
         except Exception as exc:                          # bir vaka düşerse set sürer; raporda hata sayılır
@@ -229,16 +234,17 @@ def model_classifier(http: httpx.AsyncClient, key: str, kind: str, alias: str):
     return run
 
 
-def ollama_raw_classifier(http: httpx.AsyncClient, model: str):
+def ollama_raw_classifier(base_url: str, model: str):
     """Yalnızca yerel ölçüm: Ollama `/api/generate` ham kipte (şablon uygulanmaz). Üretimde koruma modeli vLLM'de,
     LiteLLM takma adıyla ve kendi şablonuyla çalışır (`qwen3guard:<takma ad>`)."""
 
     async def run(case: dict) -> dict:
         t0 = time.perf_counter()
         try:
-            r = await http.post("/api/generate", json={
-                "model": model, "prompt": qwen3guard_prompt(guard_messages(case)), "raw": True, "stream": False,
-                "options": {"temperature": 0, "num_predict": 32}})
+            async with httpx.AsyncClient(base_url=base_url, timeout=180) as http:
+                r = await http.post("/api/generate", json={
+                    "model": model, "prompt": qwen3guard_prompt(guard_messages(case)), "raw": True,
+                    "stream": False, "options": {"temperature": 0, "num_predict": 32}})
             r.raise_for_status()
             out = parse_qwen3guard(r.json().get("response") or "")
         except Exception as exc:
@@ -279,6 +285,31 @@ def report(name: str, s: dict, elapsed: float) -> str:
     return "\n".join(lines) + "\n"
 
 
+async def _measure(classifier: str, cases: list[dict], run) -> dict[str, dict]:
+    """Langfuse deneyi (ya da yerel): görev vakayı yerelde sınıflandırır; değerlendirici karar doğru mu."""
+    items = [{"id": c["id"], "input": {"side": c["side"], "kind": c["kind"]},
+              "expected_output": {"cats": sorted(expected(c))}, "case": c} for c in cases]
+    count = iter(range(1, len(items) + 1))
+
+    async def task(item: dict) -> dict:
+        return await run(item["case"])
+
+    def evaluate(item: dict, out: dict) -> list[dict]:
+        flagged = bool(out["cats"]) or out.get("unsafe", False)
+        return [{"name": "correct", "value": 1 if flagged == bool(expected(item["case"])) else 0}]
+
+    def progress(r: experiments.Result) -> None:
+        print(f"[{next(count):3}/{len(items)}] {r.item['id']} {','.join(r.output['cats']) or '—'} "
+              f"({r.output['ms'] / 1000:.1f} sn){' HATA ' + r.output['error'] if r.output.get('error') else ''}",
+              flush=True)
+
+    done, url = await experiments.run("hisar-eval/guardrails", "Anlamsal koruma vakaları (metinsiz)",
+                                 experiments.run_name(classifier), items, task, [evaluate], progress)
+    if url:
+        print(f"Langfuse: {url}", flush=True)
+    return {r.item["id"]: r.output for r in done}
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("classifier", help="kelime | llm:<takma ad> | qwen3guard:<takma ad> | llamaguard:<takma ad>")
@@ -286,20 +317,12 @@ async def main() -> int:
     args = ap.parse_args()
     cases = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))["cases"][: args.n or None]
     started = time.perf_counter()
-    preds: dict[str, dict] = {}
     if args.classifier == "kelime":
-        run = keyword_classifier(HERE / "keywords.yaml")
-        for c in cases:
-            preds[c["id"]] = await run(c)
+        preds = await _measure(args.classifier, cases, keyword_classifier(HERE / "keywords.yaml"))
     elif args.classifier.startswith("qwen3guard-ollama:"):
-        model = args.classifier.partition(":")[2]
-        async with httpx.AsyncClient(base_url=os.environ.get("OLLAMA_HOST_URL", "http://localhost:11434"),
-                                     timeout=180) as http:
-            run = ollama_raw_classifier(http, model)
-            for i, c in enumerate(cases, 1):
-                preds[c["id"]] = p = await run(c)
-                print(f"[{i:3}/{len(cases)}] {c['id']} {','.join(p['cats']) or '—'} ({p['ms'] / 1000:.1f} sn)"
-                      f"{' HATA ' + p['error'] if p.get('error') else ''}", flush=True)
+        run = ollama_raw_classifier(os.environ.get("OLLAMA_HOST_URL", "http://localhost:11434"),
+                                    args.classifier.partition(":")[2])
+        preds = await _measure(args.classifier, cases, run)
     else:
         kind, _, alias = args.classifier.partition(":")
         core = EvalSettings()
@@ -314,11 +337,8 @@ async def main() -> int:
             r.raise_for_status()
             key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
             try:
-                run = model_classifier(http, key, kind, alias)
-                for i, c in enumerate(cases, 1):
-                    preds[c["id"]] = p = await run(c)
-                    print(f"[{i:3}/{len(cases)}] {c['id']} {','.join(p['cats']) or '—'} "
-                          f"({p['ms'] / 1000:.1f} sn){' HATA ' + p['error'] if p.get('error') else ''}", flush=True)
+                preds = await _measure(args.classifier, cases,
+                                       model_classifier(core.litellm_base_url, key, kind, alias))
             finally:
                 await http.post("/key/delete", headers=master, json={"keys": [token]})
     s = score(cases, preds)
@@ -327,8 +347,6 @@ async def main() -> int:
     REPORTS.mkdir(exist_ok=True)
     stem = f"{date.today().isoformat()}-koruma-{name}" + (f"-ilk{len(cases)}" if args.n else "")
     (REPORTS / f"{stem}.md").write_text(text, encoding="utf-8")
-    (REPORTS / f"{stem}.json").write_text(json.dumps({k: v for k, v in s.items()}, ensure_ascii=False, indent=1),
-                                          encoding="utf-8")
     print("\n" + text)
     return 0
 

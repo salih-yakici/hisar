@@ -4,7 +4,8 @@ Aynı soru seti iki kipte koşar: **korumasız** (yeniden deneme yok, yedek yok 
 (`agent_empty_retries` + yedek rol, models.toml `fallbacks`). Ölçülen: boş cevap oranı (kullanıcıya hiçbir şey
 gitmedi), geçersiz araç argümanı, tur sınırına çarpma, beklenen aracın çağrılması, yeniden deneme / yedek sayısı,
 süre. Veritabanı gerekmez; LiteLLM'e master key ile açılan geçici anahtarla gidilir (içerik loglanmaz).
-Önkoşul: `make up` ve infra/.env içinde LITELLM_MASTER_KEY. Sonuç evals/reports/<tarih>-harness.md.
+Önkoşul: `make up` ve infra/.env içinde LITELLM_MASTER_KEY. Her kip × tekrar bir Langfuse deneyi (H19,
+`evals/experiments.py`); özet evals/reports/<tarih>-harness.md.
 """
 from __future__ import annotations
 
@@ -22,6 +23,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "backend"))
 
+sys.path.insert(0, str(HERE.parent))
+import experiments  # noqa: E402
 import httpx  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 
@@ -90,8 +93,13 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
     return "[hata] Bilinmeyen araç"
 
 
-async def one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
-              protected: bool) -> dict:
+async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dict, protected: bool) -> dict:
+    async with httpx.AsyncClient(base_url=base_url, timeout=300) as http:
+        return await _one(http, key, strong, fallback, q, protected)
+
+
+async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
+               protected: bool) -> dict:
     caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
     gw = LiteLLMGateway(http)
     model = GatewayChatModel(gateway=gw, caller=caller, model_name=strong, temperature=0.2,
@@ -127,6 +135,11 @@ async def one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | No
             "fallback": any(k == "fallback" for k, _ in events),
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
+
+
+def _evaluate(item: dict, out: dict) -> list[dict]:
+    return [{"name": "answered", "value": 0 if out["empty"] else 1, "comment": out["error"]},
+            {"name": "expected_tool", "value": 1 if out["expected_called"] else 0}]
 
 
 def _rate(rows: list[dict], key: str) -> str:
@@ -178,15 +191,26 @@ async def main() -> int:
             "models": [m for m in (strong, fallback) if m], "metadata": {"purpose": "eval"}})
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
+        items = [{"id": f"q{i:02d}", "input": {"q": q["q"]}, "expected_output": {"tool": q["expect"]},
+                  "metadata": {"kind": q["kind"]}, "question": q} for i, q in enumerate(questions, 1)]
         try:
             for rep in range(args.r):
-                for i, q in enumerate(questions, 1):
-                    for protected in (False, True):
-                        row = await one(http, key, strong, fallback, q, protected)
-                        rows.append(row)
-                        mark = "BOŞ" if row["empty"] else "ok"
-                        print(f"[{rep + 1}/{args.r}] {i:02d} {'korumalı ' if protected else 'korumasız'} "
-                              f"{mark:3} {row['seconds']:5.1f}s", flush=True)
+                for protected in (False, True):
+                    mode = "korumali" if protected else "korumasiz"
+
+                    async def task(item: dict, protected=protected) -> dict:
+                        return await one(s.litellm_base_url, key, strong, fallback, item["question"], protected)
+
+                    def progress(r: experiments.Result, rep=rep, mode=mode) -> None:
+                        print(f"[{rep + 1}/{args.r}] {r.item['id']} {mode:9} "
+                              f"{'BOŞ' if r.output['empty'] else 'ok':3} {r.output['seconds']:5.1f}s", flush=True)
+
+                    done, url = await experiments.run("hisar-eval/harness", "Harness güvenilirliği (sahte araçlar)",
+                                                 experiments.run_name(f"{mode}-{rep + 1}"), items, task,
+                                                 [_evaluate], progress)
+                    rows += [r.output for r in done]
+                    if url:
+                        print(f"Langfuse: {url}", flush=True)
         finally:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                             json={"keys": [token]})
@@ -194,8 +218,6 @@ async def main() -> int:
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"{date.today().isoformat()}-harness"
     out.with_suffix(".md").write_text(report(rows, strong, fallback, args.r, elapsed), encoding="utf-8")
-    out.with_suffix(".json").write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k != "q"} | {
-        "q": r["q"]} for r in rows]}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(out.with_suffix(".md"))
     return 0
 
