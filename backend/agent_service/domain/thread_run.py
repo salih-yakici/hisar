@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
+from agent_service.domain.assistant import AGENT_ID_PREFIXES
 from agent_service.domain.run import CONTENT_MAX, MESSAGES_MAX, Run, end_user_of
 from hisar_core.errors import AppError
 
@@ -42,7 +43,7 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
     if unsupported:
         raise AppError("validation_error", 422, f"Desteklenmeyen alan: {sorted(unsupported)[0]}")
     assistant = payload.get("assistant_id")
-    if not isinstance(assistant, str) or not assistant.startswith("assistant:") or len(assistant) > 120:
+    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES) or len(assistant) > 120:
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     strategy = payload.get("multitask_strategy") or "reject"
     if strategy not in STRATEGIES:

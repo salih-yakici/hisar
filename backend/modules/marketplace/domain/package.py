@@ -5,6 +5,8 @@ Biçim şablonla aynı tanımı kullanır (`Definition`, `Definition.validated`)
 istemez (MP §14). Mühürlenen içerik `SealedContent` (tanım + paketin skill'leri); kart ve şema mühürsüz durur.
 Kurallar: paketin bağlı sistem gereksinimi (`mcp`), kurumun kurulumda seçeceği `connection` türü şema alanlarıyla
 birebir (alan anahtarı = bağlantı adı); alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı).
+Talimattaki yer tutucular (MP adım 4 D1, mustache): değer `{{&alan}}`, koşullu blok `{{#alan}}…{{/alan}}` ya da
+`{{^alan}}…{{/alan}}`; anahtar şemada olmalı, HTML kaçışlı `{{alan}}` ve parça (`{{>…}}`) yok.
 """
 from __future__ import annotations
 
@@ -12,8 +14,11 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass
 
+from langchain_core.utils.mustache import ChevronError, tokenize
+
 from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
+from hisar_core.skills import skill_from_md
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES
 
@@ -111,6 +116,11 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     schema = schema_from(meta.get("config_schema"))
     if any(len(t) > FILE_MAX for s in skills.values() for t in s["files"].values()):
         raise _bad(f"skill dosyası en çok {FILE_MAX} karakter")
+    for name, skill in skills.items():            # harness çalışma anında aynı ayrıştırıcıyla açar
+        try:
+            skill_from_md(name, skill["md"], skill["files"], source=f"marketplace:{slug}")
+        except ValueError as exc:
+            raise _bad(f"skills/{name}: {exc}") from None
     definition = _definition(meta.get("definition") or {}, instructions, schema, platform_skills | frozenset(skills))
     return PackageSource(slug, publisher, visibility, kind, bool(meta.get("hide_tools", False)), version, card,
                          schema, audience, {"definition": definition.to_dict(), "skills": skills})
@@ -123,12 +133,31 @@ def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
     if instructions is None:
         raise _bad("instructions.md yok")
+    _check_placeholders(instructions, schema)
     connections = frozenset(f.key for f in schema.fields if f.type == "connection")
     definition = Definition.from_dict({**raw, "system_prompt": instructions})
     validated = definition.validated(MAX_TOOLS, known_skills, connections)
     if set(validated.mcp) != connections:
         raise _bad("mcp gereksinimleri connection türü şema alanlarıyla birebir olmalı")
     return validated
+
+
+_PLACEHOLDER_TAGS = {"no escape", "section", "inverted section", "end"}
+
+
+def _check_placeholders(instructions: str, schema: ConfigSchema) -> None:
+    keys = {f.key for f in schema.fields}
+    try:
+        tags = [(kind, key) for kind, key in tokenize(instructions) if kind not in ("literal", "comment")]
+    except ChevronError as exc:
+        raise _bad(f"instructions.md yer tutucusu bozuk: {exc}") from None
+    for kind, key in tags:
+        if kind == "variable":
+            raise _bad(f"yer tutucu {{{{&{key}}}}} biçiminde yazılır (HTML kaçışı yok)")
+        if kind not in _PLACEHOLDER_TAGS:
+            raise _bad("instructions.md: yalnızca {{&alan}} ve {{#alan}}…{{/alan}}")
+        if key not in keys:
+            raise _bad(f"yer tutucu şemada yok: {key}")
 
 
 def _bad(message: str) -> AppError:

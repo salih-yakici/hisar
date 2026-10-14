@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from modules.harness.contract import ConfigSchema
-from modules.marketplace.contract import Installation, PackageCard
+from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
 from modules.marketplace.domain.package import PackageSource
 
 # Kurumların kısa adı → kimlik (platformun kiracı dizini; operatör bağlamasında verilir); bilinmeyen dönmez
@@ -69,3 +69,11 @@ class MarketplaceStore(Protocol):
                                   config: dict | None = None, status: str | None = None) -> Installation: ...
 
     async def remove_installation(self, tenant_id: UUID, slug: str) -> bool: ...
+
+    # Harness'in yüzü (MP adım 4): kurulu ajan + mühürlü içerik (pazaryeri bayrağı serviste)
+    async def agents(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[InstalledAgent]: ...
+
+    async def count_agents(self, tenant_id: UUID, name: str | None) -> int: ...
+
+    async def agent(self, tenant_id: UUID, slug: str) -> InstalledAgent | None: ...

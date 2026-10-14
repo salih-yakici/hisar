@@ -15,7 +15,12 @@ from agent_service.adapters.catalog_files import load_harness, load_mcp_hints  #
 from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  # noqa: E402
 from agent_service.api import agent_protocol, chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
-from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
+from agent_service.dependencies import (  # noqa: E402
+    build_file_store,
+    build_marketplace_source,
+    build_sandbox,
+    build_scaling,
+)
 from hisar_core import durable, errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
@@ -41,6 +46,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
+        app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
         app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)
         try:
             async with httpx.AsyncClient(

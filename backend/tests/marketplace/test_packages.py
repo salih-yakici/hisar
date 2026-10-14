@@ -30,11 +30,11 @@ def _build(meta=None, instructions="Talimat.", skills=None):
 
 def test_template_package_loads_and_seals_content_only():
     src = load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS)
-    assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-ornek", "internal", "sealed", 1)
+    assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-ornek", "internal", "sealed", 3)
     content = json.loads(src.sealed_bytes)
     assert content["definition"]["system_prompt"].startswith("Sen Hisar'ın örnek") and "selamlama" in content["skills"]
     token = SealedBox(public_key_of(SECRET)).seal(src.sealed_bytes, src.context())
-    assert json.loads(SealedBoxOpener(SECRET).open(token, "hisar-ornek:1")) == content
+    assert json.loads(SealedBoxOpener(SECRET).open(token, "hisar-ornek:3")) == content
     assert src.digest == load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS).digest   # kararlı
 
 
@@ -61,7 +61,7 @@ def test_unknown_skill_and_missing_instructions():
     with pytest.raises(AppError):
         _build(instructions=None)
     assert "kendi" in _build(META | {"definition": {**META["definition"], "skills": ["kendi"]}},
-                             skills={"kendi": {"md": "---\ntitle: K\n---\nx", "files": {}}}).content["skills"]
+                             skills={"kendi": {"md": "---\nname: kendi\ndescription: Kendi skill'i\n---\nYönerge.", "files": {}}}).content["skills"]
 
 
 class Writer:
@@ -96,3 +96,28 @@ async def test_publish_once_new_content_needs_new_version_and_known_audience():
     with pytest.raises(AppError) as e:
         await publisher.publish(private, "ops:x")
     assert "yok" in e.value.message and len(writer.applied) == 3                    # yarım yayım yok
+
+
+@pytest.mark.parametrize(("instructions", "message"), [
+    ("Ton: {{ton}}", "{{&ton}} biçiminde"),                     # HTML kaçışı değeri bozardı
+    ("Ton: {{&renk}}", "şemada yok: renk"),
+    ("{{>parca}}", "yalnızca"),
+    ("{{#jira}}açık", "bozuk"),
+])
+def test_placeholders_must_be_raw_and_known(instructions, message):
+    with pytest.raises(AppError) as e:
+        _build(instructions=instructions)
+    assert message in e.value.message
+
+
+def test_placeholders_raw_and_sections_accepted():
+    src = _build(instructions="Bağlantı {{&jira}}.{{#jira}} Var.{{/jira}}{{^jira}} Yok.{{/jira}}{{! not }}")
+    assert "{{&jira}}" in json.loads(src.sealed_bytes)["definition"]["system_prompt"]
+
+
+def test_package_skill_must_parse_like_the_harness():
+    """Harness kurulu ajanın skill'ini çalışma anında `skill_from_md` ile açar: biçim yayımda denetlenir."""
+    with pytest.raises(AppError) as e:
+        _build(META | {"definition": {**META["definition"], "skills": ["kendi"]}},
+               skills={"kendi": {"md": "---\ntitle: K\n---\nx", "files": {}}})
+    assert "skills/kendi" in e.value.message

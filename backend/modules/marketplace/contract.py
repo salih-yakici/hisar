@@ -90,3 +90,41 @@ class Installations(Protocol):
 
 class Marketplace(Catalog, Installations, Protocol):
     """Portalın pazaryeri uçlarının gördüğü tek yüzey (katalog + kurulumlar)."""
+
+
+# --- Harness'in gördüğü yüz (MP adım 4): kurulu ajan + mühürlü içerik ------------------------------------------
+# Yalnızca harness bağlamasında kurulur; içeriği açan gizli anahtar harness'tedir (MK2). Pazaryeri kapalı kurumda
+# kurulu ajan yok sayılır (çağrılamaz, aramada görünmez).
+
+
+@dataclass(frozen=True)
+class InstalledAgent:
+    """Kurulu ajan (`agent:<slug>`): kart, kurulu sürümün şeması, kurumun değerleri ve mühürlü içerik."""
+    slug: str
+    name: str
+    description: str
+    package: str
+    version: int
+    kind: str                          # open | sealed
+    hide_tools: bool                   # koşu izinde araç adları da gizli (MK4)
+    config: Mapping[str, object]
+    status: str                        # INSTALL_STATUSES
+    config_schema: ConfigSchema
+    sealed_content: str                # SealedBox metni; bağlamı `seal_context`
+    created_at: datetime
+    updated_at: datetime
+
+    @property
+    def seal_context(self) -> str:
+        return f"{self.package}:{self.version}"
+
+
+class InstalledAgents(Protocol):
+    async def search(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[InstalledAgent]:
+        """`name` alt dize (`fold_name`), `sort` harness'in AGENT_SORTS'u."""
+        ...
+
+    async def count(self, tenant_id: UUID, name: str | None) -> int: ...
+
+    async def get(self, tenant_id: UUID, slug: str) -> InstalledAgent | None: ...

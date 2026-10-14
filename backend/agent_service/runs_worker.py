@@ -25,6 +25,7 @@ from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  #
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import (  # noqa: E402
     build_file_store,
+    build_marketplace_source,
     build_run_service,
     build_runner,
     build_sandbox,
@@ -59,6 +60,7 @@ async def main() -> None:
     state.sessions = async_sessionmaker(engine, expire_on_commit=False)
     state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
     state.file_store = build_file_store(settings, state.sessions)
+    state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     state.sandbox_http = httpx.AsyncClient(timeout=60.0)
     state.sandbox = build_sandbox(settings, state.sandbox_http)

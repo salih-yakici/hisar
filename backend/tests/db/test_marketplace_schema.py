@@ -146,3 +146,35 @@ async def test_marketplace_store_audience_and_installations(ops_engine, app_engi
     assert not await store.remove_installation(globex, "ornek-db")   # başka kurum silemez
     assert await store.remove_installation(acme, "ornek-db")
     assert await store.installation(acme, "ornek-db") is None
+
+
+async def test_installed_agents_for_harness_follow_the_flag(ops_engine, app_engine, tenants):
+    """MP adım 4a, gerçek SQL: harness'in yüzü kurulu ajanı mühürlü içeriğiyle verir; pazaryeri kapalı kurumda yok;
+    ad araması Türkçe harf duyarsız; başka kurum görmez."""
+    from hisar_core.limits import Limit
+    from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+    from modules.marketplace.services.catalog import InstalledAgentDirectory
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    pkg, version = await _package(ops_engine, "d" * 64)
+    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False))
+    await store.add_installation(acme, pkg, version, "kurulu-db", {"ton": "resmi"}, "u-1")
+
+    class Flag:
+        value = 0
+
+        async def get(self, tenant_id, limit):
+            assert limit is Limit.MARKETPLACE_ENABLED
+            return self.value
+
+    flag = Flag()
+    agents = InstalledAgentDirectory(store, flag)
+    assert await agents.get(acme, "kurulu-db") is None and await agents.count(acme, None) == 0
+    assert await agents.search(acme, name=None, sort="name", descending=False, limit=10, offset=0) == []
+    flag.value = 1
+    got = await agents.get(acme, "kurulu-db")
+    assert (got.name, got.version, got.kind, got.config) == ("Örnek", version, "sealed", {"ton": "resmi"})
+    assert got.sealed_content == "v1.mühürlü" and got.seal_context == f"{got.package}:{version}"
+    found = await agents.search(acme, name="ÖRN", sort="updated_at", descending=True, limit=50, offset=0)
+    assert "kurulu-db" in [a.slug for a in found] and await agents.count(acme, "örn") >= 1
+    assert await agents.get(globex, "kurulu-db") is None
+    assert await store.remove_installation(acme, "kurulu-db")

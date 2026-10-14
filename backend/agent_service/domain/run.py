@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from agent_service.domain.assistant import AGENT_ID_PREFIXES
 from hisar_core.errors import AppError
 
 STATUSES = ("queued", "running", "requires_action", "completed", "failed", "cancelled")
@@ -91,8 +92,8 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
     if not isinstance(body, dict):
         raise AppError("validation_error", 422, "Gövde JSON nesnesi olmalı")
     model = str(body.get("model") or "")
-    if not model.startswith("assistant:") or len(model) > 120:
-        raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN]")
+    if not model.startswith(AGENT_ID_PREFIXES) or len(model) > 120:
+        raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN] ya da agent:<kurulum>")
     raw = body.get("input")
     if isinstance(raw, str):
         raw = [{"role": "user", "content": raw}]

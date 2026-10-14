@@ -1056,6 +1056,10 @@ POST /v1/chat/completions
 
 `model` alanı `assistant:<slug>` biçimindeyse ajan çalıştırılır; düz model adıysa
 doğrudan LiteLLM'e geçirilir.
+`agent:<kurulum>` pazaryerinden kurulu ajandır (MP adım 4): `/v1/chat/completions`, `/v1/runs`, Agent Protocol
+(`graph_id: "agent"`) ve kurumun asistanının alt asistanı olarak (`delegates[].assistant: "agent:<kurulum>"`)
+çağrılır. Kurulu sürüm çalışır; sürüm eki (`@vN`, `@test`), önizleme, değerlendirme ve gömme yok (`assistant_not_found`).
+Pazaryeri kurumda kapalıysa kurulu ajan da yoktur. Yanıttaki `model` ve koşu kaydı tam kimliği taşır.
 OpenAI `user` alanı (son kullanıcı, H20 adım 8d): ajan koşusunda `[A-Za-z0-9._:-]{1,64}` biçimindeyse koşu kaydına ve
 LiteLLM'e (kiracı önekiyle) gider, kırılım `GET /usage/end-users`; biçim dışıysa ölçülmez (OpenAI bu alanda serbest
 metne izin verir, istemci bozulmaz). Düz model çağrısında olduğu gibi LiteLLM'e geçer.
@@ -1291,7 +1295,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
 | `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
 | `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
-| `assistant_not_found` | 404 | `assistant:<slug>` bu kiracıda yok |
+| `assistant_not_found` | 404 | `assistant:<slug>` ya da `agent:<kurulum>` bu kiracıda yok (pazaryeri kapalıysa kurulu ajan da yok) |
 | `thread_exists` | 409 | Agent Protocol: bu kimlikle bir thread var (`if_exists: do_nothing` ile mevcut döner) |
 | `thread_limit_reached` | 429 | Agent Protocol: anahtar başına thread sınırı (`threads_per_key`) |
 | `thread_busy` | 409 | Agent Protocol: thread'de kuyrukta ya da süren koşu var (`multitask_strategy: reject`); `enqueue` ile sıraya alınır |
@@ -1299,6 +1303,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `thread_not_interrupted` | 409 | Agent Protocol: `command.resume` geldi ama thread onay beklemiyor |
 | `run_active` | 409 | Agent Protocol: süren ya da kuyruktaki koşu silinmek istendi (önce iptal) |
 | `webhook_not_registered` | 422 | Agent Protocol: koşunun `webhook` adresi kurumun kayıtlı ve etkin webhook adreslerinden biri değil |
+| `installation_needs_config` | 409 | Kurulu ajan (`agent:<ad>`, MP): yapılandırma değerleri artık geçersiz; owner/admin değerleri yeniden kaydeder |
 | `package_version_exists` | 409 | Operatör (MP): paketin içeriği değişti ama sürüm numarası artırılmadı (`make package-publish`) |
 | `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |

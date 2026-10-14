@@ -27,7 +27,8 @@ class RunMetadata(BaseModel):
 
 
 class RunCreate(BaseModel):
-    model: str = Field(pattern=r"^assistant:", max_length=120, examples=["assistant:ik-asistani"])
+    model: str = Field(pattern=r"^(assistant|agent):", max_length=120,
+                       examples=["assistant:ik-asistani", "agent:destek"])
     input: str | Annotated[list[Message], Field(min_length=1, max_length=MESSAGES_MAX)] = Field(
         description="Tek kullanıcı iletisi ya da konuşma; son ileti kullanıcının")
     attachments: list[Attachment] = Field(default_factory=list, description="Kod çalıştırmada `girdi/` klasörüne")

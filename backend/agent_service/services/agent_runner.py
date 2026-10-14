@@ -19,7 +19,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from agent_service.domain.agent import AgentResult, conversation
-from agent_service.domain.assistant import ASSISTANT_PREFIX, AssistantDefinition
+from agent_service.domain.assistant import ASSISTANT_PREFIX, AssistantDefinition, agent_id
 from agent_service.domain.attachments import Attachment, read_attachments
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
@@ -172,7 +172,8 @@ class AgentRunner:
         `protocol`: akışın tel biçimi — "openai" (müşteri API'si) ya da "agent" (Agent Protocol, portal; HS 4c).
         `durable` / `recovering`: arka plan koşusu (DBOS işi, H20 adım 7b) ve onun kurtarılması. `thread`: Agent
         Protocol thread'i (8a); geçmiş checkpoint'te, iletiler yalnızca bu koşunun girdisi."""
-        slug = str(body.get("model", ""))[len(ASSISTANT_PREFIX):]
+        model = str(body.get("model", ""))
+        slug = model.removeprefix(ASSISTANT_PREFIX)          # kurulu ajan tam kimlikle kalır (agent:<ad>, MP D2)
         messages = conversation(body.get("messages"))
         if not messages or messages[-1]["role"] != "user":
             raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
@@ -204,7 +205,7 @@ class AgentRunner:
             # başlatılmazsa (yanıt akmadan istek kesildi) `finally` çalışmaz: kira süreyle bırakılır (ADR-050)
             lease = GateLease(self._gate, tenant, STREAM_START_GRACE_S)
             encoder = AgentProtocolParts() if protocol == "agent" else \
-                OpenAIChunks(f"{ASSISTANT_PREFIX}{assistant.slug}")
+                OpenAIChunks(agent_id(assistant.slug))
             return Stream(self._stream_events(ctx, assistant, messages, collections, body.get("max_tokens"),
                                               started, attachments, write, decision, lease, encoder))
         try:
@@ -216,7 +217,7 @@ class AgentRunner:
         finally:
             GateLease(self._gate, tenant).release()     # istek iptal edilse de bırakılır (ADR-050)
         await self._record(ctx, assistant, started, result, None)
-        body_out = completion(f"{ASSISTANT_PREFIX}{assistant.slug}", result)
+        body_out = completion(agent_id(assistant.slug), result)
         if not body.get("stream"):
             return Completion(body_out)
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
@@ -268,7 +269,7 @@ class AgentRunner:
         """Akış: metin parçaları, araç adımları, sonda **yetkili cevap** (atıf onarımı / kaynak koruması sonrası)
         ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py)."""
         queue: asyncio.Queue = asyncio.Queue()
-        model = f"{ASSISTANT_PREFIX}{assistant.slug}"
+        model = agent_id(assistant.slug)
         out = encoder or OpenAIChunks(model)
 
         begun = started if started is not None else time.monotonic()

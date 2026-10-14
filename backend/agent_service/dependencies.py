@@ -18,7 +18,7 @@ from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.webhook_http import HttpWebhookSender
 from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
-from agent_service.domain.assistant import ASSISTANT_PREFIX
+from agent_service.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
 from agent_service.domain.caller import CallerKey
 from agent_service.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
@@ -31,7 +31,7 @@ from agent_service.ports import (
     TenantLimits,
 )
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from agent_service.services.agent_sources import AgentSources, StudioAgentSource
+from agent_service.services.agent_sources import AgentSources, MarketplaceAgentSource, StudioAgentSource
 from agent_service.services.assistant_directory import AssistantDirectory
 from agent_service.services.caller_service import CallerService
 from agent_service.services.chat_service import ChatService
@@ -44,6 +44,7 @@ from agent_service.services.webhook_service import WebhookDeliverer, WebhookNoti
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.sealedbox import SealedBoxOpener
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
@@ -51,6 +52,8 @@ from modules.conversations.contract import Threads
 from modules.harness.adapters.context_config import json_schema as context_json_schema
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
+from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -93,9 +96,19 @@ def assistant_roles(s) -> frozenset[str]:
     return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
 
 
-def agent_sources(store: AssistantCatalog) -> AgentSources:
-    """Ajan kaynakları (HS 4b, docs/planlar/MP.md §6): pazaryeri ikinci kaynak olarak buraya eklenir."""
-    return AgentSources((StudioAgentSource(store),))
+def build_marketplace_source(settings, state) -> MarketplaceAgentSource | None:
+    """Pazaryerinden kurulu ajan (MP adım 4): mühür anahtarı verilmişse; açılışta bir kez kurulur."""
+    if not settings.marketplace_seal_key:
+        return None
+    installed = InstalledAgentDirectory(PgMarketplaceStore(state.sessions),
+                                        PgTenantLimits(state.sessions, state.limit_defaults))
+    return MarketplaceAgentSource(installed, SealedBoxOpener(settings.marketplace_seal_key).open, state.skills)
+
+
+def agent_sources(state, store: AssistantCatalog) -> AgentSources:
+    """Ajan kaynakları (HS 4b, docs/planlar/MP.md §6): studio asistanı + kurulu ajan (varsa)."""
+    marketplace = getattr(state, "marketplace_source", None)
+    return AgentSources((StudioAgentSource(store),) + ((marketplace,) if marketplace else ()))
 
 
 def build_runner(state) -> AgentRunner:
@@ -113,7 +126,7 @@ def build_runner(state) -> AgentRunner:
                        checkpoints=state.checkpointers,
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
-                       sources=agent_sources(store),
+                       sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s))
 
 
@@ -166,7 +179,8 @@ def get_agent_runner(
                        model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
                        sandbox=getattr(request.app.state, "sandbox", None),
                        files=getattr(request.app.state, "file_store", None),
-                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions), sources=agent_sources(store),
+                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions),
+                       sources=agent_sources(request.app.state, store),
                        assistant_models=assistant_roles(s))
 
 
@@ -212,10 +226,11 @@ def build_file_store(settings, sessions):
 
 
 def get_assistant_directory(
+    request: Request,
     limits: TenantLimits = Depends(get_tenant_limits),
     store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AssistantDirectory:
-    return AssistantDirectory(agent_sources(store), limits, context_json_schema)
+    return AssistantDirectory(agent_sources(request.app.state, store), limits, context_json_schema)
 
 
 def get_threads(request: Request) -> Threads:
@@ -241,6 +256,7 @@ def get_chat_service(
     s = get_agent_settings()
     service = ChatService(models, limits, catalog(s.models_file, s.model_backend).context_of)
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
+    service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service
 
 

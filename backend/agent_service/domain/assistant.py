@@ -8,6 +8,13 @@ from hisar_core.assistants import Definition, Delegate, Skill, compose_system_pr
 from hisar_core.skills import select
 
 ASSISTANT_PREFIX = "assistant:"
+AGENT_PREFIX = "agent:"                       # pazaryerinden kurulu ajan (MP MK5); içeride tam kimlikle (adım 4 D2)
+AGENT_ID_PREFIXES = (ASSISTANT_PREFIX, AGENT_PREFIX)
+
+
+def agent_id(slug: str) -> str:
+    """İçerideki kısa ad → çağrı kimliği: studio asistanı öneksiz taşınır, kurulu ajan zaten `agent:<ad>`."""
+    return slug if slug.startswith(AGENT_PREFIX) else f"{ASSISTANT_PREFIX}{slug}"
 
 
 DOCUMENT_TOOLS = frozenset({"search_documents", "list_documents", "get_document"})

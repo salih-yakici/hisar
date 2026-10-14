@@ -1,6 +1,6 @@
-"""`MarketplaceStore` uygulaması (MP adım 3; göç 0058): katalog uygulama rolüyle yalnızca okunur, mühürlü içerik
-sütunu hiç seçilmez; kitle satırı RLS ile yalnızca kurumun kendisi; kurulumlar `tenant_session` (RLS + açık
-tenant_id, ANAYASA §7.1)."""
+"""`MarketplaceStore` uygulaması (MP adım 3; göç 0058): katalog uygulama rolüyle yalnızca okunur; kitle satırı RLS
+ile yalnızca kurumun kendisi; kurulumlar `tenant_session` (RLS + açık tenant_id, ANAYASA §7.1). Mühürlü içerik
+yalnızca kurulu ajan sorgusunda (`_AGENTS`, harness'in yüzü, MP adım 4) seçilir; portalın sorgularında hiç yok."""
 from __future__ import annotations
 
 import json
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.harness.contract import ConfigSchema
-from modules.marketplace.contract import Installation, PackageCard
+from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
 from modules.marketplace.domain.package import schema_from
 from modules.marketplace.ports import CatalogRow
 
@@ -30,6 +30,18 @@ _INSTALL = ("i.id, i.slug, p.slug AS package, i.version, i.config, i.status, i.i
             "i.updated_at")
 
 
+_AGENTS = """
+    SELECT i.slug, v.name, v.description, p.slug AS package, i.version, p.kind, p.hide_tools, i.config, i.status,
+           v.config_schema, v.sealed_content, i.created_at, i.updated_at
+      FROM installations i
+      JOIN agent_packages p ON p.id = i.package_id
+      JOIN package_versions v ON v.package_id = i.package_id AND v.version = i.version
+     WHERE i.tenant_id = :t AND (CAST(:slug AS text) IS NULL OR i.slug = :slug)
+       AND (CAST(:name AS text) IS NULL
+            OR strpos(translate(lower(v.name), 'ı', 'i'), translate(lower(:name), 'ı', 'i')) > 0)"""
+_AGENT_SORT = {"name": "v.name", "created_at": "i.created_at", "updated_at": "i.updated_at"}
+
+
 def _json(v):
     return v if isinstance(v, dict) else json.loads(v)
 
@@ -43,6 +55,12 @@ def _row(r) -> CatalogRow:
 def _installation(r) -> Installation:
     return Installation(r.id, r.slug, r.package, r.version, _json(r.config), r.status, r.installed_by, r.created_at,
                         r.updated_at)
+
+
+def _agent(r) -> InstalledAgent:
+    return InstalledAgent(r.slug, r.name, r.description, r.package, r.version, r.kind, bool(r.hide_tools),
+                          _json(r.config), r.status, schema_from(_json(r.config_schema)), r.sealed_content,
+                          r.created_at, r.updated_at)
 
 
 class PgMarketplaceStore:
@@ -115,3 +133,21 @@ class PgMarketplaceStore:
             result = await s.execute(text("DELETE FROM installations WHERE tenant_id = :t AND slug = :s"),
                                      {"t": tenant_id, "s": slug})
         return bool(result.rowcount)
+
+    async def agents(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[InstalledAgent]:
+        order = f"{_AGENT_SORT[sort]} {'DESC' if descending else 'ASC'}, i.slug"
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(text(f"{_AGENTS} ORDER BY {order} LIMIT :lim OFFSET :off"),
+                                   {"t": tenant_id, "slug": None, "name": name, "lim": limit, "off": offset})
+            return [_agent(r) for r in rows]
+
+    async def count_agents(self, tenant_id: UUID, name: str | None) -> int:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return int((await s.execute(text(f"SELECT count(*) FROM ({_AGENTS}) x"),
+                                        {"t": tenant_id, "slug": None, "name": name})).scalar_one())
+
+    async def agent(self, tenant_id: UUID, slug: str) -> InstalledAgent | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text(_AGENTS), {"t": tenant_id, "slug": slug, "name": None})).first()
+        return _agent(row) if row else None

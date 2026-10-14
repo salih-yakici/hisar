@@ -28,6 +28,7 @@ DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 8
 MAX_SKILLS = 6
 # Kiracı asistanına verilemez: yerleşik asistan ve kaydedilmemiş taslak (docs/03)
+INSTALLED_AGENT = re.compile(r"agent:[a-z0-9][a-z0-9-]{1,62}")   # pazaryerinden kurulu ajan (MP adım 4)
 RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})
 DRAFT_SLUG = "taslak"
 
@@ -135,7 +136,7 @@ class Definition:
         delegates: dict[str, Delegate] = {}
         for x in self.delegates:
             slug, when = x.assistant.strip(), " ".join(unicodedata.normalize("NFC", x.when).split())
-            if not SLUG_PATTERN.match(slug) or slug in RESERVED_SLUGS:
+            if not (INSTALLED_AGENT.fullmatch(slug) or SLUG_PATTERN.match(slug) and slug not in RESERVED_SLUGS):
                 raise AppError("delegate_invalid", 422, f"Geçersiz alt asistan: {slug[:60]}")
             if not when or len(when) > DELEGATE_WHEN_MAX:
                 raise AppError("validation_error", 422,

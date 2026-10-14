@@ -590,6 +590,8 @@ services:
       # Çok kopya (ADR-048): ortak eşzamanlılık kapısı ve /v1/runs arka plan kuyruğu; anahtar kuyrukta şifreli
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
+      # Pazaryeri (MP MK2): kurulu ajanın mühürlü içeriğini yalnızca harness açar (agent-service, runs-worker)
+      MARKETPLACE_SEAL_KEY: ${MARKETPLACE_SEAL_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -633,6 +635,7 @@ services:
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
+      MARKETPLACE_SEAL_KEY: ${MARKETPLACE_SEAL_KEY:-}
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
       DBOS__VMID: runs-worker-1                          # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
       METRICS_PORT: "9464"                               # iç metrik ucu (sağlık denetimi), dışarı açık değil

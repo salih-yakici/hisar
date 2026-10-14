@@ -250,3 +250,12 @@ def test_marketplace_seal_secret_only_in_harness():
                    and not str(f.relative_to(BACKEND)).startswith(allowed)
                    and ("SealedBoxOpener" in (t := f.read_text(encoding="utf-8")) or "marketplace_seal_key" in t))
     assert not leaks, f"gizli mühür anahtarı harness dışında: {leaks}"
+
+
+def test_marketplace_seal_secret_only_in_harness_containers():
+    """MP adım 4: compose'da gizli mühür anahtarı yalnızca agent-service ve runs-worker'a verilir."""
+    import yaml
+    services = yaml.safe_load((BACKEND.parent / "infra" / "compose.yml").read_text(encoding="utf-8"))["services"]
+    given = sorted(name for name, svc in services.items()
+                   if "MARKETPLACE_SEAL_KEY" in (svc.get("environment") or {}))
+    assert given == ["agent-service", "runs-worker"]

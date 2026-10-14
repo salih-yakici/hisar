@@ -1,14 +1,29 @@
 """Ajan kaynakları kayıt defteri (HS adım 4b, docs/planlar/MP.md §6): harness ajanı "kaynak + kimlik" ile çözer.
 
-Bugün tek kaynak studio'nun asistanıdır. Pazaryeri ikinci kaynak olarak bağlamada eklenir; harness değişmez.
+İki kaynak: studio'nun asistanı (`assistant:`) ve pazaryerinden kurulu ajan (`agent:`, MP adım 4). Kurulu ajanın
+içeriği yalnızca burada, bellekte açılır; kurumun değerleri talimata (mustache, D1), bağlantılara ve koleksiyonlara
+uygulanır.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+import json
+import logging
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 from uuid import UUID
 
-from modules.harness.contract import AgentInfo, AgentSource, ResolvedAgent
+from langchain_core.utils.mustache import render
+
+from hisar_core.assistants import Definition
+from hisar_core.errors import AppError
+from hisar_core.sealedbox import SealedBoxError
+from hisar_core.skills import Skill, skill_from_md
+from modules.harness.contract import AgentInfo, AgentSource, ConfigSchema, ResolvedAgent
+from modules.marketplace.contract import InstalledAgent, InstalledAgents
 from modules.studio.contract import AssistantCatalog, AssistantSummary
+
+log = logging.getLogger(__name__)
+_SCALAR = ("text", "number", "boolean", "select")
 
 
 class AgentSources:
@@ -90,3 +105,72 @@ class StudioAgentSource:
 
     def _info(self, a: AssistantSummary) -> AgentInfo:
         return AgentInfo(f"{self.prefix}:{a.slug}", a.name, a.description, a.version, a.created_at, a.updated_at)
+
+
+class MarketplaceAgentSource:
+    """Kurulu ajan → `agent:<kurulum>`. Sürüm sabitleme, taslak ve test ortamı yok (kurulu sürüm çalışır).
+    `open_sealed(metin, bağlam)`: platformun gizli anahtarıyla açar (yalnızca harness süreçlerinde, MK2)."""
+
+    prefix = "agent"
+
+    def __init__(self, agents: InstalledAgents, open_sealed: Callable[[str, str], bytes],
+                 platform_skills: Mapping[str, Skill]) -> None:
+        self._agents, self._open, self._platform_skills = agents, open_sealed, platform_skills
+
+    async def resolve(self, tenant_id: UUID, ident: str, version: int | str | None) -> ResolvedAgent | None:
+        got = await self._agents.get(tenant_id, ident) if version is None else None
+        if got is None:
+            return None
+        if got.status != "active":
+            raise AppError("installation_needs_config", 409, "Kurulu ajanın yapılandırması yeniden yapılmalı")
+        values = _with_defaults(got.config_schema, got.config)
+        try:
+            content = json.loads(self._open(got.sealed_content, got.seal_context))
+            definition, collections = _apply(Definition.from_dict(content["definition"]), got.config_schema, values)
+            snapshot = self._snapshot(got.package, definition.skills, content.get("skills") or {})
+        except (SealedBoxError, ValueError, KeyError, TypeError):   # içerik ve anahtar loga yazılmaz
+            log.error("marketplace.unseal_failed", extra={"package": got.package, "version": got.version})
+            raise AppError("internal_error", 500, "Kurulu ajan açılamadı") from None
+        return ResolvedAgent(f"{self.prefix}:{got.slug}", got.name, None, definition, collections, snapshot,
+                             values, got.config_schema, sealed=got.kind == "sealed")
+
+    def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict]) -> dict:
+        """Paketin skill'leri (mühürlü içerikten) + seçili platform skill'leri: yayın sürümü gibi sabit kopya."""
+        out: dict = {}
+        for slug in selected:
+            if slug in own:
+                out[slug] = skill_from_md(slug, own[slug]["md"], own[slug].get("files") or {},
+                                          source=f"marketplace:{package}").snapshot()
+            elif slug in self._platform_skills:
+                out[slug] = self._platform_skills[slug].snapshot()
+        return out
+
+    async def search(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[AgentInfo]:
+        return [self._info(a) for a in await self._agents.search(
+            tenant_id, name=name, sort=sort, descending=descending, limit=limit, offset=offset)]
+
+    async def count(self, tenant_id: UUID, name: str | None) -> int:
+        return await self._agents.count(tenant_id, name)
+
+    async def describe(self, tenant_id: UUID, ident: str) -> AgentInfo | None:
+        got = await self._agents.get(tenant_id, ident)
+        return self._info(got) if got else None
+
+    def _info(self, a: InstalledAgent) -> AgentInfo:
+        return AgentInfo(f"{self.prefix}:{a.slug}", a.name, a.description, a.version, a.created_at, a.updated_at,
+                         a.config_schema)
+
+
+def _with_defaults(schema: ConfigSchema, values: Mapping[str, object]) -> dict[str, object]:
+    return {f.key: values.get(f.key, f.default) for f in schema.fields}
+
+
+def _apply(d: Definition, schema: ConfigSchema, values: Mapping[str, object]) -> tuple[Definition, tuple[UUID, ...]]:
+    """Kurumun değerleri: talimattaki yer tutucular, paketin bağlantı adı → kurumun bağlantısı (seçilmemişse yok),
+    koleksiyon alanları → aranacak koleksiyonlar."""
+    kinds = {f.key: f.type for f in schema.fields}
+    prompt = render(d.system_prompt, {k: v for k, v in values.items() if kinds[k] in _SCALAR})
+    mcp = tuple(dict.fromkeys(str(values[name]) for name in d.mcp if values.get(name)))
+    collections = tuple(UUID(str(v)) for k, v in values.items() if kinds[k] == "collection" and v)
+    return replace(d, system_prompt=prompt, mcp=mcp), collections

@@ -3,12 +3,12 @@ publisher: {slug: hisar, name: Hisar, kind: hisar}
 visibility: internal          # müşteriye hiçbir koşulda görünmez (testler ve platform ekibi)
 kind: sealed
 hide_tools: false
-version: 1
+version: 3
 card:
   name: Hisar örnek ajan
   description: Pazaryeri altyapısının şablon paketi; mühürlü içerik, kurumun yapılandırma değerleri ve kurulum akışı bununla denenir.
   category: Örnek
-  release_note: İlk sürüm.
+  release_note: Ton ve imza talimata kurumun değerleriyle yerleşir.
 config_schema:
   fields:
     - {key: ton, type: select, label: Cevap tonu, required: true, options: [resmi, samimi], default: resmi}

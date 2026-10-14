@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from agent_service.domain.agent import requested_collections
 from agent_service.domain.assistant import (
+    AGENT_PREFIX,
     ASSISTANT_PREFIX,
     BUILTIN_ASSISTANTS,
     GENERAL_ASSISTANT,
@@ -22,6 +23,7 @@ from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.skills import Skill
+from modules.harness.contract import ResolvedAgent
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
@@ -71,6 +73,30 @@ class AssistantResolver:
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
             assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
+        if slug.startswith(AGENT_PREFIX):
+            # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
+            # değerlendirme ve gömme bu adımda kapalı (D4)
+            stored = None if "@" in slug or channel in ("preview", "eval") or caller.is_embed else \
+                await self._sources.resolve(tenant, slug, None)
+        else:
+            stored = await self._studio(tenant, slug, channel, delegate, environment)
+        if stored is None:
+            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+        # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
+        available = self._skills if stored.skills_snapshot is not None else \
+            await self.available_skills(tenant, stored.definition.skills)
+        own = stored.assistant_id if stored.assistant_id.startswith(AGENT_PREFIX) else \
+            stored.assistant_id.partition(":")[2]
+        assistant = AssistantDefinition.from_definition(own, stored.name, stored.definition, available,
+                                                        stored.skills_snapshot, sealed=stored.sealed)
+        bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
+        if caller.narrows_by_groups:
+            return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
+        granted, groups = await self._library.collection_grants(tenant, bound)
+        return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
+    async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, delegate: bool,
+                      environment: str) -> ResolvedAgent | None:
         # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
         # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
         slug, pinned = split_version(slug)
@@ -78,27 +104,13 @@ class AssistantResolver:
             # Alt asistan (ADR-047): üst asistanın ortamındaki yayın — taslak hiçbir zaman (önizleme, değerlendirme
             # dahil); test ortamında test etiketi yoksa üretim sürümü
             agent_id = f"{ASSISTANT_PREFIX}{slug}"
-            stored = (await self._sources.resolve(tenant, agent_id, "test")
-                      if environment == "test" else None) \
+            return (await self._sources.resolve(tenant, agent_id, "test")
+                    if environment == "test" else None) \
                 or await self._sources.resolve(tenant, agent_id, None)
-        else:
-            # Değerlendirme test / üretim hedefinde sürümü sabitler (ADR-047); sürümsüz değerlendirme taslak
-            stored = await self._sources.resolve(tenant, f"{ASSISTANT_PREFIX}{slug}",
-                                                 pinned if channel == "eval" and pinned is not None else
-                                                 "draft" if channel in ("preview", "eval") else pinned)
-        if stored is None:
-            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
-        available = self._skills if stored.skills_snapshot is not None else \
-            await self.available_skills(tenant, stored.definition.skills)
-        assistant = AssistantDefinition.from_definition(stored.assistant_id.partition(":")[2], stored.name,
-                                                        stored.definition, available, stored.skills_snapshot,
-                                                        sealed=stored.sealed)
-        bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
-        if caller.narrows_by_groups:
-            return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
-        granted, groups = await self._library.collection_grants(tenant, bound)
-        return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+        # Değerlendirme test / üretim hedefinde sürümü sabitler (ADR-047); sürümsüz değerlendirme taslak
+        return await self._sources.resolve(tenant, f"{ASSISTANT_PREFIX}{slug}",
+                                           pinned if channel == "eval" and pinned is not None else
+                                           "draft" if channel in ("preview", "eval") else pinned)
 
     async def delegates(self, tenant: uuid.UUID, assistant: AssistantDefinition, depth: int,
                          chain: tuple[str, ...] = ()) -> dict[str, str]:

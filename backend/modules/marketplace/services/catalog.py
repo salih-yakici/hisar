@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.contract import ContextValidator
-from modules.marketplace.contract import Installation, PackageCard
+from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
 from modules.marketplace.ports import CatalogRow, MarketplaceStore
 from modules.platform.contract import TenantLimits
 
@@ -103,3 +103,26 @@ class MarketplaceService:
 
 def _visible(row: CatalogRow) -> bool:
     return row.visibility == "public" or row.in_audience
+
+
+class InstalledAgentDirectory:
+    """`InstalledAgents` (harness'in yüzü, MP adım 4): pazaryeri kapalı kurumda kurulu ajan yok sayılır."""
+
+    def __init__(self, store: MarketplaceStore, limits: TenantLimits) -> None:
+        self._store, self._limits = store, limits
+
+    async def _enabled(self, tenant_id: UUID) -> bool:
+        return bool(await self._limits.get(tenant_id, Limit.MARKETPLACE_ENABLED))
+
+    async def search(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
+                     offset: int) -> list[InstalledAgent]:
+        if not await self._enabled(tenant_id):
+            return []
+        return await self._store.agents(tenant_id, name=name, sort=sort, descending=descending, limit=limit,
+                                        offset=offset)
+
+    async def count(self, tenant_id: UUID, name: str | None) -> int:
+        return await self._store.count_agents(tenant_id, name) if await self._enabled(tenant_id) else 0
+
+    async def get(self, tenant_id: UUID, slug: str) -> InstalledAgent | None:
+        return await self._store.agent(tenant_id, slug) if await self._enabled(tenant_id) else None

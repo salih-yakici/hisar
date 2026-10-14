@@ -13,6 +13,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Protocol
 
+from agent_service.domain.assistant import AGENT_ID_PREFIXES
 from hisar_core.errors import AppError
 
 
@@ -115,7 +116,7 @@ def chat_body(payload: object, stream: bool) -> dict:
     if unsupported:
         raise AppError("validation_error", 422, f"Desteklenmeyen alan: {sorted(unsupported)[0]}")
     assistant = payload.get("assistant_id")
-    if not isinstance(assistant, str) or not assistant.startswith("assistant:"):
+    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES):
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     inp = payload.get("input") if isinstance(payload.get("input"), dict) else {}
     context = payload.get("context") if isinstance(payload.get("context"), dict) else {}

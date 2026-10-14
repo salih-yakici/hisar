@@ -35,6 +35,9 @@ class AgentSettings(CoreSettings):
     # Kuyruğa giren müşteri anahtarı RUNS_KEY_SECRET ile şifrelenir; ikisi birlikte verilmezse süreç içi kip
     agent_redis_url: str | None = None           # REDIS_URL değil: portal'ın Redis kimliği yüklenmesin (Z4)
     runs_key_secret: str | None = None
+    # Pazaryeri (MP MK2): kurulu ajanın mühürlü içeriğini açan gizli anahtar; yalnızca harness süreçlerinde
+    # (agent-service, runs-worker). Yoksa `agent:` kaynağı kurulmaz (kurulu ajan çağrılamaz)
+    marketplace_seal_key: str | None = None
     # Webhook (ADR-048): teslim yalnızca çıkış vekilinden (webhook-egress); runs-worker kullanır
     webhook_proxy: str | None = None
     webhook_timeout_s: float = 10.0

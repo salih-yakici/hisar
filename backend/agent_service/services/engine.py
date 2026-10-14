@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.types import Command
 
 from agent_service.domain.agent import AgentResult
-from agent_service.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition
+from agent_service.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition, agent_id
 from agent_service.domain.attachments import Attachment, attachment_message
 from agent_service.domain.context import (
     CHARS_PER_TOKEN,
@@ -229,7 +229,7 @@ class AgentEngine:
         session = str(ctx.run_id or uuid.uuid4())     # Langfuse: izler koşuya göre (ADR-050)
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
                                  temperature=assistant.temperature, max_tokens=max_tokens,
-                                 tags_metadata=[f"t:{tenant}:assistant:{assistant.slug}"],   # ADR-018 etiketi
+                                 tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
                                  session_id=session,
                                  # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
                                  end_user=f"t:{tenant}:{ctx.end_user}" if ctx.end_user else None)

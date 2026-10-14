@@ -17,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from agent_service.domain.assistant import ASSISTANT_PREFIX
 from agent_service.domain.run import Claimed, Run
 from agent_service.ports import run_job
 from hisar_core.db import tenant_session
@@ -46,7 +47,8 @@ def _json(v):
 
 
 def _slug(model: str) -> str | None:
-    return model.partition(":")[2].split("@")[0][:80] or None
+    """Koşu kaydının ajanı: studio asistanı öneksiz, kurulu ajan tam kimlikle (`agent:<ad>`, MP adım 4 D2)."""
+    return model.removeprefix(ASSISTANT_PREFIX).split("@")[0][:80] or None
 
 
 def _run(r) -> Run:
@@ -67,7 +69,7 @@ class DbRunStore:
                 INSERT INTO runs (tenant_id, key_ref, key_alias, model, status, input, channel, assistant_slug)
                 VALUES (:t, :k, :a, :m, :st, CAST(:i AS jsonb), 'api', :slug) RETURNING {_COLS}"""),
                 {"t": tenant_id, "k": key_ref, "a": key_alias, "m": model, "st": _TO_DB[status],
-                 "slug": model.partition(":")[2].split("@")[0][:80] or None,
+                 "slug": _slug(model),
                  "i": json.dumps(input, ensure_ascii=False)})).one()
         return _run(row)
 

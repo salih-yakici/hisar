@@ -191,6 +191,20 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
   kopyalanmaz, dışa aktarılmaz; başka asistanın alt asistanı olabilir.
 - Mimari test: müşteriye dönen şemalarda tanım alanı yok; portal-api ve ops aracı gizli anahtarı yüklemez.
 
+- **Adım 4 kararları (TL, 2026-10-14):**
+  - **D1 değerler:** talimatta yer tutucu, LangChain'in mustache işleyicisiyle (§6). Değer `{{&alan}}` (HTML kaçışı
+    yok), koşullu blok `{{#alan}}…{{/alan}}`. Yayımda talimat aynı ayrıştırıcıyla denetlenir: şemada olmayan anahtar
+    ya da kaçışlı `{{alan}}` yayımı durdurur. `connection` alanı paketin `mcp` adını kurumun seçtiği bağlantıya,
+    `collection` alanı koleksiyona bağlar.
+  - **D2 kimlik:** pazaryeri ajanı içeride hep tam kimlikle (`agent:<kısa ad>`): koşu kaydı, alt asistan zinciri,
+    onay kaydı, LiteLLM etiketi. Studio asistanı bugünkü gibi öneksiz; göç yok.
+  - **D3 thread durumu:** mühürlü ajanda `values` / `state` yalnızca kullanıcı iletileri ve ajanın metin cevapları;
+    araç çağrıları ve araç sonuçları dışarı verilmez (checkpoint'te kalır).
+  - **D4 kanallar:** `/v1/chat/completions`, `/v1/runs`, Agent Protocol, kurumun asistanının alt asistanı. Gömme,
+    portal sohbeti ve kurulu ajanın değerlendirmesi açılış öncesi kontrol listesinde (§15).
+  - Uygulama iki parça: **4a** kaynak + yüzeyler + değerler; **4b** gizlilik yolları (iz, thread durumu, webhook,
+    araç adları), kaldırma olayı ve tüketicisi, sızıntı testleri.
+
 ### Adım 5 — talimat koruması ve kanarya (MK3, küçültülmüş)
 - Harness talimatına mühürlü içerik koruması (`catalog/harness/system.md`, yalnızca mühürlü ajanda).
 - Mühürlü talimata kurulum başına gizli **kanarya** işareti gömülür; cevapta görülürse cevap sabit metinle değişir,
@@ -243,6 +257,7 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
 - Çıktı koruyucusunda talimata benzerlik denetimi; sızdırma ölçüm seti (`evals/`) ve eşik.
 - Operatör konsolunda paket yönetimi ekranı (görünürlük, kurum seçimi).
 - Partner sözleşmesi (kalan sızdırma riski), partner portalı kararı (K3 b).
+- Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede (adım 4 D4).
 
 
 ## 16. Adım kanıtları
@@ -287,3 +302,27 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
 - **Bulgu (kapandı, TL kararı a):** `marketplace_enabled` operatör aracıyla açılamıyordu; iki kat kuralı 0 → 1'i
   reddediyordu. Bayraklar artık `hisar_core/limits/catalog.FLAGS`: yalnızca 0 / 1, iki kat kuralı dışı (docs/11).
   Canlı: `deneme-1884ab`'de 2 reddedildi, 0 → 1 açıldı, `limit-reset` ile 0'a döndü.
+
+### Adım 4a — kurulu ajan: kaynak, yüzeyler, değerler
+- **Sözleşme:** `marketplace.contract.InstalledAgent` / `InstalledAgents` (harness'in yüzü; adım 3'teki
+  `SealedPackages`), servis `InstalledAgentDirectory` (pazaryeri kapalı kurumda kurulu ajan yok), depo `_AGENTS`
+  sorgusu (mühürlü içeriği yalnızca bu yol seçer).
+- **Kaynak** `agent_service/services/agent_sources.py` `MarketplaceAgentSource` (`agent:`): içerik bellekte açılır;
+  değerler talimata (`langchain_core.utils.mustache`, D1), `connection` alanı → kurumun bağlantısı (seçilmemişse
+  yok), `collection` alanı → koleksiyon; paketin skill'leri + seçili platform skill'leri sabit kopya. Sürüm eki,
+  taslak, test yok; `needs_config` → `installation_needs_config` (409); açılamayan içerik → `internal_error`,
+  log içeriksiz. Açılışta bir kez kurulur (`build_marketplace_source`), anahtar yoksa kaynak yok.
+- **Yüzeyler:** `/v1/chat/completions`, `/v1/runs`, Agent Protocol (`graph_id: "agent"`), alt asistan
+  (`delegates[].assistant: "agent:<kurulum>"`). İçeride tam kimlik (D2): yanıttaki `model`, koşu kaydı, LiteLLM
+  etiketi, onay kaydı. Önizleme, değerlendirme ve gömme kapalı (D4).
+- **Yayım denetimi genişledi:** talimattaki yer tutucular (ham `{{&alan}}`, şemadaki anahtar) ve paketin skill'leri
+  harness'in ayrıştırıcısıyla (`skill_from_md`). Canlıda yakalanan hata: `hisar-ornek` v2'nin skill'inde `name`
+  yoktu; çalışma anında ayrıştırılamadı. Yayım artık bunu durduruyor; şablon paket v3.
+- **Compose:** `MARKETPLACE_SEAL_KEY` yalnızca agent-service ve runs-worker (mimari test compose'u da okur).
+- **Canlı (`deneme-1884ab`):** bayrak `make limit-set` ile açıldı; geçici kitle; `ornek` kurulumu (ton `samimi`,
+  imza `Hisar Deneme`).
+  - v2 → kontrollü `internal_error` + `marketplace.unseal_failed` logu.
+  - Yükseltme v3 `active`; `/v1/chat/completions` → `model: agent:ornek`, cevap sonunda kurumun imzası.
+  - `/v1/runs` `completed`; Agent Protocol thread koşusu (`human`, `ai`); koşu kaydı `assistant_slug = agent:ornek`.
+  - `agent:ornek@v2` ve `agent:yok` → `assistant_not_found`.
+  - Temizlik: kurulum, kitle, bayrak (`limit-reset`), değerlendirme kurulumu ve anahtar silindi.
