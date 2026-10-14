@@ -34,6 +34,7 @@ def _write(tmp_path, overrides: dict[str, str] | None = None, drop: str | None =
     ({"overrides": {"agent_max_turns": "-1"}}, "negatif olmayan"),
     ({"overrides": {"agent_max_turns": "true"}}, "negatif olmayan"),
     ({"overrides": {"agent_max_turns": "8.5"}}, "negatif olmayan"),
+    ({"overrides": {"marketplace_enabled": "2"}}, "bayraktır"),
 ])
 def test_broken_file_fails_fast(tmp_path, kwargs, message):
     with pytest.raises(LimitsConfigError, match=message):

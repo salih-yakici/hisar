@@ -199,7 +199,9 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 
 1. İlgili metrik ölçülür (GPU doluluk, p95 gecikme, parça sayısı)
 2. Kısıt tek seferde **iki katından fazla** artırılmaz — kiracı değerinde kod
-   uygular (`limit_increase_too_large`); varsayılanda PR incelemesi
+   uygular (`limit_increase_too_large`); varsayılanda PR incelemesi. Açma / kapama
+   bayrakları (`marketplace_enabled`, `agent_fallback_enabled`; `catalog.FLAGS`) bu kuralın dışındadır: yalnızca
+   0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır
 3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
    varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.limits.catalog import Limit, Scope, scope_of
+from hisar_core.limits.catalog import FLAGS, Limit, Scope, scope_of
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
@@ -36,11 +36,13 @@ class LimitsService:
             raise AppError("limit_not_tenant_scoped", 400, f"{limit} yalnızca platform varsayılanıdır")
         if value < 0:
             raise AppError("limit_invalid_value", 400, "Değer negatif olamaz")
+        if limit in FLAGS and value not in (0, 1):
+            raise AppError("limit_invalid_value", 400, f"{limit} bayraktır: 0 ya da 1")
         if not reason.strip():
             raise AppError("limit_reason_required", 400, "Gerekçe (metrik kanıtı) zorunlu")
 
         current = await self.get(tenant_id, limit)
-        if value > current * MAX_INCREASE_FACTOR:
+        if limit not in FLAGS and value > current * MAX_INCREASE_FACTOR:
             raise AppError(
                 "limit_increase_too_large", 400,
                 f"{limit}: {current} → {value} iki katını aşıyor; en fazla {current * MAX_INCREASE_FACTOR}",

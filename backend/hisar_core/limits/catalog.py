@@ -120,6 +120,9 @@ _GLOBAL = {
 }
 
 
+# Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
+FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED})
+
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
 
 

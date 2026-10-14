@@ -284,5 +284,6 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
 - **Kayan:** `package_installed` / `package_removed` olayları adım 4'e. `JobEvents` abonesi olmayan olayı yayımlamaz,
   tüketici (kurulu ajanın bekleyen onaylarını düşüren harness) adım 4'teki kaynakla doğar. `SealedPackages` da
   yalnızca harness bağlamasında olduğundan adım 4'te.
-- **Açık bulgu:** `marketplace_enabled` operatör aracıyla açılamıyor. Kısıtın "tek seferde en çok iki kat" kuralı
-  (docs/11) 0 → 1'i reddediyor (`limit_increase_too_large`). Açma/kapama bayrağı için TL kararı bekliyor.
+- **Bulgu (kapandı, TL kararı a):** `marketplace_enabled` operatör aracıyla açılamıyordu; iki kat kuralı 0 → 1'i
+  reddediyordu. Bayraklar artık `hisar_core/limits/catalog.FLAGS`: yalnızca 0 / 1, iki kat kuralı dışı (docs/11).
+  Canlı: `deneme-1884ab`'de 2 reddedildi, 0 → 1 açıldı, `limit-reset` ile 0'a döndü.

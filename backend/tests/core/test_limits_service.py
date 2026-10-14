@@ -6,7 +6,8 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit, LimitsService
 
-DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8}
+DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
+            Limit.MARKETPLACE_ENABLED: 0}
 T = uuid.uuid4()
 
 
@@ -108,3 +109,13 @@ async def test_reset_rejections(overrides, reason, code):
     with pytest.raises(AppError) as e:
         await svc.reset(T, Limit.REQUEST_OUTPUT_TOKENS, "ops", reason)
     assert e.value.code == code
+
+
+async def test_flag_opens_from_zero_but_accepts_only_zero_or_one():
+    """Bayrak 0 → 1 açılır (iki kat kuralı bayrakta yok: 0'ın iki katı 0); 0 / 1 dışı reddedilir."""
+    svc, store = _svc()
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.MARKETPLACE_ENABLED, 2, "salih", "deneme kurumu")
+    assert exc.value.code == "limit_invalid_value" and store.saved == []
+    assert await svc.change(T, Limit.MARKETPLACE_ENABLED, 1, "salih", "deneme kurumu") == 0
+    assert await svc.get(T, Limit.MARKETPLACE_ENABLED) == 1
