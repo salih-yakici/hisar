@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
 from modules.harness.contract import ConfigSchema
@@ -54,6 +54,23 @@ class Installation:
     installed_by: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class InstallationRemoved:
+    """Kurulum kaldırıldı (MP adım 4b). Tüketici: harness (kurulu ajanın karar bekleyen onayları düşer; koşu özetleri
+    kalır). Veriyle aynı transaction'da; yalnızca kimlik."""
+    NAME: ClassVar[str] = "marketplace.installation_removed"
+    tenant_id: UUID
+    installation_id: UUID
+    slug: str
+
+    @property
+    def key(self) -> str:
+        return str(self.installation_id)
+
+    def args(self) -> tuple[str, ...]:
+        return (str(self.tenant_id), self.slug)
 
 
 class Catalog(Protocol):

@@ -180,3 +180,77 @@ async def test_studio_assistant_delegates_to_installed_agent():
     (step,) = out.body["metadata"]["steps"]
     assert step["tool"] == "asistan:agent:destek" and step["ok"] is True
     assert "Ton: resmi. İmza: Hisar" in model.calls[1][1]["messages"][0]["content"]
+
+
+# --- 4b: mühürlü ajanın dışarı verdiği şey ---------------------------------------------------------------------
+
+def test_seal_step_strips_content_and_hides_names_when_flagged():
+    from agent_service.domain.agent import Step
+    from agent_service.domain.run_trail import seal_step
+    mcp = Step("mcp:jira/createIssue", {"summary": "gizli"}, False, "tool_error", message="Jira: hata")
+    code = Step("kod_calistir", {"dil": "python", "kod": "print(1)"}, True, output="1")
+    skill = Step("skill:selamlama", {"ad": "selamlama"}, True)
+    assert seal_step(mcp, sealed=False) is mcp                                    # mühürsüzde aynısı
+    assert seal_step(mcp, sealed=True) == Step("mcp:jira/createIssue", {}, False, "tool_error")
+    assert seal_step(mcp, sealed=True, hide_tools=True).tool == "mcp"               # paketin işareti (MK4)
+    assert seal_step(code, sealed=True) == Step("kod_calistir", {"dil": "python"}, True)
+    assert seal_step(skill, sealed=True) == Step("skill", {}, True)
+
+
+async def test_sealed_steps_and_run_record_carry_no_content():
+    model, log = ScriptedModel(tool_call("skill_oku", {"ad": "selamlama"}),
+                               tool_call("calculate", {"expression": "12*7"}, cid="c2"), answer("84.")), RunLog()
+    out = await _runner(model, log).handle(CALLER, body(model="agent:destek"))
+    steps = out.body["metadata"]["steps"]
+    assert [(s["tool"], s["arguments"]) for s in steps] == [("skill", {}), ("calculate", {})]
+    assert "selamlama" not in json.dumps(out.body["metadata"]) and "12*7" not in json.dumps(out.body["metadata"])
+    run = log.records[-1][1]
+    assert [c.tool for c in run.tool_calls] == ["skill", "calculate"] and "selamlama" not in repr(run.timeline)
+
+
+def test_sealed_thread_state_is_conversation_only():
+    from types import SimpleNamespace
+
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from agent_service.domain.run_trail import SEALED_KEY
+    from agent_service.services.thread_service import state_out
+    messages = [HumanMessage("Selam"), AIMessage("", tool_calls=[{"id": "c1", "name": "skill_oku",
+                                                                  "args": {"ad": "selamlama"}}]),
+                ToolMessage("Gizli selamlama yönergesi.", tool_call_id="c1"), AIMessage("Merhaba!")]
+    tup = SimpleNamespace(checkpoint={"channel_values": {"messages": messages}, "ts": None}, pending_writes=[],
+                          config={"configurable": {}}, parent_config=None, metadata={SEALED_KEY: True})
+    shown = state_out(uuid.uuid4(), tup)["values"]["messages"]
+    assert [(m["type"], m["content"]) for m in shown] == [("human", "Selam"), ("ai", "Merhaba!")]
+    assert shown[1]["tool_calls"] == [] and "Gizli" not in json.dumps(shown)
+    tup.metadata = {}
+    assert len(state_out(uuid.uuid4(), tup)["values"]["messages"]) == 4                 # mühürsüz thread: aynısı
+
+
+async def test_sealed_flag_sticks_to_the_thread():
+    """Mühürlü ajandan sonra aynı thread'de mühürsüz koşu: önceki araç iletileri yine dışarı verilmez (D3)."""
+    from agent_service.services.agent_sources import StudioAgentSource
+    from modules.studio.contract import StoredAssistant
+    from tests.agent_service.fakes import checkpoints_of
+    from tests.agent_service.unit.test_thread_runs import World
+
+    from .test_mcp_write import API
+    world = World(ScriptedModel(tool_call("skill_oku", {"ad": "selamlama"}), answer("Merhaba!"),
+                                answer("İkinci cevap.")))
+    plain = StoredAssistant("sade", "Sade", Definition("medium", "Sade asistan.", ()), ())
+    sources = AgentSources((StudioAgentSource(Store(plain)), _source(replace(_installed({}), slug="destek"))))
+
+    def handle(caller, body, **kw):
+        return AgentRunner(world.model, Limits(), Search(), Library(), ConcurrencyGate(), Store(plain), PLATFORM,
+                           checkpoints=checkpoints_of(world.saver), sources=sources).handle(caller, body, **kw)
+    world.handle = handle
+    runs, threads = world.service()
+    tid = await world.thread()
+    first = await runs.wait(API, tid, {"assistant_id": "agent:destek",
+                                       "input": {"messages": [{"role": "user", "content": "Selam"}]}})
+    assert [m["type"] for m in first["messages"]] == ["human", "ai"]
+    await runs.wait(API, tid, {"assistant_id": "assistant:sade",
+                               "input": {"messages": [{"role": "user", "content": "Devam"}]}})
+    state = (await threads.state(API, tid))["values"]["messages"]
+    assert [m["type"] for m in state] == ["human", "ai", "human", "ai"]
+    assert "Gizli selamlama" not in json.dumps(await threads.history(API, tid, {"limit": 20}))

@@ -44,13 +44,14 @@ class AssistantDefinition:
     api_write: str = "off"          # API'de yazma (ADR-046): off | approve | auto
     api_auto_tools: tuple[str, ...] = ()
     delegates: tuple[Delegate, ...] = ()   # alt asistanlar (ADR-047)
-    sealed: bool = False            # mühürlü kaynak (pazaryeri, HS 4b): kodu ve çıktısı adımda gösterilmez
+    sealed: bool = False            # mühürlü kaynak (pazaryeri): adımda argüman, çıktı, skill adı yok (MP 4b)
+    hide_tools: bool = False        # mühürlüde bağlı sistem araç adları da gizli (paketin işareti, MK4)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
                         skills: Mapping[str, Skill] | None = None,
                         skills_snapshot: Mapping[str, object] | None = None,
-                        sealed: bool = False) -> AssistantDefinition:
+                        sealed: bool = False, hide_tools: bool = False) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""
         return cls(slug=slug, name=name, model=d.model,
@@ -64,7 +65,8 @@ class AssistantDefinition:
                    stream=d.stream, mcp_write=d.mcp_write,
                    code_exec=d.code_exec, code_network=d.code_network, api_write=d.api_write,
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
-                   skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed)
+                   skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
+                   hide_tools=sealed and hide_tools)
 
 
 NO_COLLECTIONS_ANSWER = (

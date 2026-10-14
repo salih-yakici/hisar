@@ -76,6 +76,7 @@ class ResolvedAgent:
     context: Mapping[str, object] = field(default_factory=dict)   # kiracının yapılandırma değerleri
     config_schema: ConfigSchema = ConfigSchema()
     sealed: bool = False
+    hide_tools: bool = False              # mühürlü ajanda bağlı sistem araç adları da gizli (paketin işareti, MK4)
 
 
 AGENT_SORTS = ("name", "created_at", "updated_at")

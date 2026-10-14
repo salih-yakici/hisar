@@ -45,10 +45,7 @@ class SearchTool:
         if found:
             self.run.toolbox.add_mcp({k: self.spare.pop(k) for k in found})
             self.allow(found)
-        self.run.result.steps.append(Step(SEARCH_TOOLS, {"sorgu": query}, True, None, count=len(found),
-                                          empty=not found))
-        await self.run.emit({"type": "step", "tool": SEARCH_TOOLS, "ok": True, "arguments": {"sorgu": query},
-                             "count": len(found), **({"empty": True} if not found else {})})
+        await self.run.add_step(Step(SEARCH_TOOLS, {"sorgu": query}, True, None, count=len(found), empty=not found))
         log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
         if not found:
             return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
@@ -134,10 +131,8 @@ class DelegateTool:
                 for key in result.usage:
                     result.usage[key] += child.usage.get(key, 0)
                 proposed = child.pending_action
-                result.steps.append(Step(step_name, shown, True, None, pending=proposed is not None,
-                                         children=tuple(child.steps)))
-                await run.emit({"type": "step", "tool": step_name, "ok": True, "arguments": shown,
-                                **({"pending": True} if proposed else {})})
+                await run.add_step(Step(step_name, shown, True, None, pending=proposed is not None,
+                                        children=tuple(child.steps)))
                 log.info("agent.tool", extra={"tool": "delegate", "ok": True, "pending": proposed is not None})
                 if proposed is not None:
                     result.pending_action = replace(proposed, via=(slug, *proposed.via))
@@ -147,8 +142,6 @@ class DelegateTool:
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
         children = tuple(sub.steps) if sub is not None else ()
-        result.steps.append(Step(step_name, shown, ok, error, children=children))
-        await run.emit({"type": "step", "tool": step_name, "ok": ok, "arguments": shown,
-                        **({"error": error} if error else {})})
+        await run.add_step(Step(step_name, shown, ok, error, children=children))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)

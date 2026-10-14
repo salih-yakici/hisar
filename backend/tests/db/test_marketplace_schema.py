@@ -117,6 +117,14 @@ async def test_catalog_writer_publishes_versions_and_audience(ops_engine, app_en
                                         ON p.id = a.package_id WHERE p.slug = :s"""), {"s": slug})).scalar() == 0
 
 
+class _Published:
+    def __init__(self):
+        self.events = []
+
+    async def publish(self, event):
+        self.events.append(event)
+
+
 async def test_marketplace_store_audience_and_installations(ops_engine, app_engine, tenants):
     """MP adım 3, gerçek SQL: kitle bilgisi kuruma göre (RLS), mühürlü içerik okunmaz; kurulum ekle / değiştir / sil,
     aynı kısa ad `installation_exists`, kurulum başka kuruma görünmez."""
@@ -128,7 +136,8 @@ async def test_marketplace_store_audience_and_installations(ops_engine, app_engi
         slug = (await conn.execute(text("SELECT slug FROM agent_packages WHERE id = :p"), {"p": pkg})).scalar_one()
         await conn.execute(text("INSERT INTO package_audience (package_id, tenant_id) VALUES (:p, :t)"),
                            {"p": pkg, "t": acme})
-    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False))
+    published = _Published()
+    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False), lambda session: published)
     for tenant, seen in ((acme, True), (globex, False)):
         row = await store.package(tenant, slug)
         assert (row.visibility, row.in_audience, row.card.version) == ("internal", seen, version)
@@ -144,8 +153,11 @@ async def test_marketplace_store_audience_and_installations(ops_engine, app_engi
     assert (changed.config, changed.status, changed.version) == ({"ton": "samimi"}, "needs_config", version)
     assert await store.installation(globex, "ornek-db") is None and await store.count_installations(acme) >= 1
     assert not await store.remove_installation(globex, "ornek-db")   # başka kurum silemez
+    assert published.events == []
     assert await store.remove_installation(acme, "ornek-db")
     assert await store.installation(acme, "ornek-db") is None
+    (event,) = published.events                                       # kaldırma olayı (MP adım 4b), yalnızca kimlik
+    assert event.args() == (str(acme), "ornek-db") and event.key == str(made.id)
 
 
 async def test_installed_agents_for_harness_follow_the_flag(ops_engine, app_engine, tenants):
@@ -156,7 +168,7 @@ async def test_installed_agents_for_harness_follow_the_flag(ops_engine, app_engi
     from modules.marketplace.services.catalog import InstalledAgentDirectory
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     pkg, version = await _package(ops_engine, "d" * 64)
-    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False))
+    store = PgMarketplaceStore(async_sessionmaker(app_engine, expire_on_commit=False), lambda session: _Published())
     await store.add_installation(acme, pkg, version, "kurulu-db", {"ton": "resmi"}, "u-1")
 
     class Flag:

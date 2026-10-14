@@ -6,6 +6,8 @@
 - thread'in öteki koşuları (girdi ve çıktı içerikleri) silinir;
 - karar verilmemiş onaylar silinir (karar verilmiş olanlar denetim için kalır);
 - checkpoint'ler (thread'in durumu ve iletileri) silinir.
+`marketplace.installation_removed` (MP adım 4b) → kurulu ajanın (`agent:<kısa ad>`) karar bekleyen onayları silinir;
+karar verilmiş onaylar ve koşu özetleri kalır.
 Olay iki kez gelse de sonuç aynı. Yalnızca kimlik taşır.
 """
 from __future__ import annotations
@@ -15,7 +17,7 @@ from uuid import UUID
 from dbos import DBOS
 from sqlalchemy import text
 
-from agent_service.ports import ON_THREAD_DELETED
+from agent_service.ports import ON_INSTALLATION_REMOVED, ON_THREAD_DELETED
 from hisar_core.durable import datasource
 
 
@@ -40,3 +42,15 @@ async def _purge_thread(tenant_id: str, thread_id: str) -> int:
 @DBOS.workflow(name=ON_THREAD_DELETED)
 async def on_thread_deleted(tenant_id: str, thread_id: str) -> int:
     return await _purge_thread(tenant_id, thread_id)
+
+
+@datasource.transaction
+async def _drop_installation_approvals(tenant_id: str, slug: str) -> int:
+    return (await datasource.session().execute(text("""
+        DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND assistant_slug = :a AND status = 'pending'"""),
+        {"t": UUID(tenant_id), "a": f"agent:{slug}"})).rowcount or 0
+
+
+@DBOS.workflow(name=ON_INSTALLATION_REMOVED)
+async def on_installation_removed(tenant_id: str, slug: str) -> int:
+    return await _drop_installation_approvals(tenant_id, slug)

@@ -207,3 +207,38 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
                                        {"t": acme, "th": th})).scalar()
     assert [(r.id, r.status, r.error_code) for r in runs] == [(active, "interrupted", "cancelled")]
     assert pending == ["approved"] and checkpoints == 0
+
+
+async def test_installation_removed_event_drops_pending_approvals(app_engine, ops_engine, client, tenants):
+    """MP adım 4b: kurulum kaldırılınca olay silmeyle aynı transaction'da (portal-api); harness tüketicisi
+    (runs-worker) kurulu ajanın karar bekleyen onaylarını siler, karar verilmişler ve başka ajanınkiler kalır."""
+    from agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from agent_service.workflows.harness import events as harness_events  # noqa: F401 — tüketici kaydolur
+    from hisar_core.durable import DbosJobs
+    from hisar_core.jobs import JobEvents
+    from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+    from portal_api.ports import EVENT_SUBSCRIPTIONS
+    from tests.db.test_marketplace_schema import _package
+
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    pkg, version = await _package(ops_engine, "e" * 64)
+    store = PgMarketplaceStore(sessions, lambda s: JobEvents(DbosJobs(s, client), EVENT_SUBSCRIPTIONS))
+    made = await store.add_installation(acme, pkg, version, "silinecek", {}, "u-1")
+    async with tenant_session(sessions, acme) as s:
+        for slug, status in (("agent:silinecek", "pending"), ("agent:silinecek", "approved"), ("x", "pending")):
+            await s.execute(text("""INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug,
+                                        connection_slug, tool, arguments, status, expires_at, thread_id, tool_call_id)
+                                    VALUES (:t, 'api:x', :a, 'jira', 'yaz', '{}', :st, now() + interval '1 hour',
+                                            :th, :c)"""),
+                            {"t": acme, "a": slug, "st": status, "th": str(uuid.uuid4()), "c": uuid.uuid4().hex})
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+        assert await store.remove_installation(acme, "silinecek")
+        assert await _result(f"evt:marketplace.installation_removed:{made.id}:harness.on_installation_removed") == 1
+    async with tenant_session(sessions, acme) as s:
+        left = sorted(tuple(r) for r in await s.execute(text("""SELECT assistant_slug, status FROM mcp_pending_actions
+                                 WHERE tenant_id = :t AND assistant_slug IN ('agent:silinecek', 'x')"""), {"t": acme}))
+        await s.execute(text("DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND assistant_slug IN "
+                             "('agent:silinecek', 'x')"), {"t": acme})
+    assert ("agent:silinecek", "pending") not in left and ("agent:silinecek", "approved") in left
+    assert ("x", "pending") in left

@@ -132,7 +132,7 @@ class MarketplaceAgentSource:
             log.error("marketplace.unseal_failed", extra={"package": got.package, "version": got.version})
             raise AppError("internal_error", 500, "Kurulu ajan açılamadı") from None
         return ResolvedAgent(f"{self.prefix}:{got.slug}", got.name, None, definition, collections, snapshot,
-                             values, got.config_schema, sealed=got.kind == "sealed")
+                             values, got.config_schema, sealed=got.kind == "sealed", hide_tools=got.hide_tools)
 
     def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict]) -> dict:
         """Paketin skill'leri (mühürlü içerikten) + seçili platform skill'leri: yayın sürümü gibi sabit kopya."""

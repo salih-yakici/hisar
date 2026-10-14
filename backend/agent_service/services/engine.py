@@ -31,7 +31,7 @@ from agent_service.domain.context import (
 from agent_service.domain.policy import Decision
 from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from agent_service.domain.run_context import RunContext
-from agent_service.domain.run_trail import RUN_KEY, THREAD_KEY
+from agent_service.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
 from agent_service.ports import (
     AssistantCatalog,
     Calculator,
@@ -215,6 +215,7 @@ class AgentEngine:
                 and not resuming and not recovered:
             messages = await self._setup.prefetch(toolbox, result, messages, timeout_s,
                                                   str(ctx.run_id) if ctx.run_id else None)
+            result.steps[-1] = seal_step(result.steps[-1], assistant.sealed, assistant.hide_tools)
             if sink is not None:
                 last = result.steps[-1]
                 await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
@@ -270,6 +271,10 @@ class AgentEngine:
                 config["metadata"] = {RUN_KEY: str(ctx.run_id)}
             if ctx.thread is not None:         # thread'in durumu kalıcı: saklama işi süpürmez (H20 adım 8a)
                 config.setdefault("metadata", {})[THREAD_KEY] = True
+            # Mühürlü ajan koştuysa thread'in durumu dışarı içeriksiz (MP D3); işaret thread'de kalır: sonraki
+            # mühürsüz koşunun checkpoint'i de öncekilerin araç iletilerini taşır
+            if assistant.sealed or (ctx.thread is not None and await _sealed_thread(saver, thread)):
+                config.setdefault("metadata", {})[SEALED_KEY] = True
         graph_input: Any = resume if resume is not None else {"messages": history}
         if recovered:
             # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
@@ -327,3 +332,8 @@ class AgentEngine:
             await self._pending.failed(caller.tenant_id, action_id)
             raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
         return str(pending.thread_id)
+
+
+async def _sealed_thread(saver: Any, thread: str) -> bool:
+    last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
+    return bool(last is not None and (last.metadata or {}).get(SEALED_KEY))

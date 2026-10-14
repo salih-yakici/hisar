@@ -7,7 +7,7 @@ araç sonucundan fazlası değildir.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +17,7 @@ KEY = "hisar"
 RUN_KEY = "hisar_run"         # pay hangi koşunun (thread'de önceki koşuların payı kurtarmaya karışmaz); checkpoint
                               # meta verisinde de aynı ad
 THREAD_KEY = "hisar_thread"   # checkpoint meta verisi: Agent Protocol thread'i (saklama süpürmez; silme olayla)
+SEALED_KEY = "hisar_sealed"   # checkpoint meta verisi: thread'de mühürlü ajan koştu; durum dışarı içeriksiz (MP D3)
 _STEP_FIELDS = frozenset(f.name for f in fields(Step))
 
 
@@ -40,6 +41,17 @@ def unpack(artifact: Any, run: str | None = None) -> tuple[list[Step], list[Sour
     except (KeyError, TypeError, ValueError):
         return [], [], []
     return steps, sources, [t for t in data.get("trace") or [] if isinstance(t, dict)]
+
+
+def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:
+    """Mühürlü ajanın adımı (MP adım 4b): argüman, bağlı sistem iletisi ve kod çıktısı yok (yalnızca kodun dili);
+    skill adı paketin içeriğidir; paket işaretlerse (MK4) bağlı sistem aracının adı da yok. Mühürsüzde aynısı."""
+    if not sealed:
+        return step
+    tool = "skill" if step.tool.startswith("skill:") else "mcp" if hide_tools and step.tool.startswith("mcp:") \
+        else step.tool
+    shown = {"dil": step.arguments["dil"]} if step.tool == "kod_calistir" and "dil" in step.arguments else {}
+    return replace(step, tool=tool, arguments=shown, message=None, output=None)
 
 
 def step_event(step: Step) -> dict:

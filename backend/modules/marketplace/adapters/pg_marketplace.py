@@ -4,6 +4,7 @@ yalnızca kurulu ajan sorgusunda (`_AGENTS`, harness'in yüzü, MP adım 4) seç
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from uuid import UUID
 
 from sqlalchemy import text
@@ -12,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from hisar_core.jobs import Events
 from modules.harness.contract import ConfigSchema
-from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
+from modules.marketplace.contract import Installation, InstallationRemoved, InstalledAgent, PackageCard
 from modules.marketplace.domain.package import schema_from
 from modules.marketplace.ports import CatalogRow
 
@@ -64,8 +66,10 @@ def _agent(r) -> InstalledAgent:
 
 
 class PgMarketplaceStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession],
+                 events: Callable[[AsyncSession], Events] | None = None) -> None:
+        # events: oturuma bağlı olay yayımcısı (kaldırma olayı veriyle aynı transaction'da; MP adım 4b)
+        self._sessions, self._events = sessions, events
 
     async def packages(self, tenant_id: UUID) -> list[CatalogRow]:
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -129,10 +133,15 @@ class PgMarketplaceStore:
         return await self.installation(tenant_id, slug)
 
     async def remove_installation(self, tenant_id: UUID, slug: str) -> bool:
+        if self._events is None:
+            raise RuntimeError("kurulum kaldırma olayı bağlanmadı (PgMarketplaceStore events)")
         async with tenant_session(self._sessions, tenant_id) as s:
-            result = await s.execute(text("DELETE FROM installations WHERE tenant_id = :t AND slug = :s"),
-                                     {"t": tenant_id, "s": slug})
-        return bool(result.rowcount)
+            removed = (await s.execute(text(
+                "DELETE FROM installations WHERE tenant_id = :t AND slug = :s RETURNING id"),
+                {"t": tenant_id, "s": slug})).scalar()
+            if removed is not None:
+                await self._events(s).publish(InstallationRemoved(tenant_id, removed, slug))
+        return removed is not None
 
     async def agents(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
                      offset: int) -> list[InstalledAgent]:

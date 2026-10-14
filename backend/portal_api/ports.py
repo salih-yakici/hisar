@@ -16,6 +16,7 @@ from modules.harness.contract import GeneratedFiles as GeneratedFileRepository  
 from modules.harness.contract import RunStats as AssistantRunRepository  # noqa: F401
 from modules.harness.contract import WebhookSettings as WebhookRepository  # noqa: F401
 from modules.knowledge.contract import CollectionDeleted
+from modules.marketplace.contract import InstallationRemoved
 from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
     NOTIFY_QUEUE,
     NOTIFY_WORKFLOW,
@@ -359,6 +360,8 @@ EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_CONVERSATIONS),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_ASSISTANT_DELETED_CONVERSATIONS),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_ASSISTANT_DELETED_EVALUATION),
+    # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (agent_service.ports ile aynı adlar)
+    Subscription(InstallationRemoved.NAME, "hisar-runs", "harness-events", "harness.on_installation_removed"),
 )
 
 

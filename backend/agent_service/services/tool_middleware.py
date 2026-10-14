@@ -87,6 +87,12 @@ class ToolRun:
         """Akış olayı (Ç7): akışlı koşuda `custom` parçası, değilse etkisiz."""
         get_stream_writer()(event)
 
+    async def add_step(self, step: Step) -> None:
+        """Adımın tek yolu: mühürlü ajanda içeriği ayıklanır (MP adım 4b), sonuca eklenir ve akışa yayılır."""
+        shown = run_trail.seal_step(step, self.assistant.sealed, self.assistant.hide_tools)
+        self.result.steps.append(shown)
+        await self.emit(run_trail.step_event(shown))
+
     def binding(self, request: ToolCallRequest) -> McpBinding | None:
         return self.toolbox.binding(request.tool_call["name"])
 
@@ -104,11 +110,10 @@ def _args(request: ToolCallRequest) -> dict:
     return dict(request.tool_call.get("args") or {})
 
 
-def step_args(step: str, args: dict, caller: CallerKey, sealed: bool = False) -> dict:
+def step_args(step: str, args: dict, caller: CallerKey) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
-    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7)."""
-    if step == "kod_calistir" and sealed:                     # mühürlü ajanın kodu ortağın içeriğidir (MP K3)
-        return {"dil": str(args.get("dil") or "python")}
+    portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7).
+    Mühürlü ajanda `ToolRun.add_step` ayrıca ayıklar (MP K3)."""
     if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
         return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
@@ -189,10 +194,8 @@ class ToolRules(AgentMiddleware):
         rule = verdict.rule
         note = f"{rule.name}" + (f": {rule.message}" if rule.message else "")
         shown = step_args(binding.step, args, ctx.caller)
-        run.result.steps.append(Step(binding.step, shown, False, "policy_denied",
-                                     message=None if ctx.caller.is_embed else short(note)))
-        await run.emit({"type": "step", "tool": binding.step, "ok": False, "arguments": shown,
-                        "error": "policy_denied", **({} if ctx.caller.is_embed else {"message": short(note)})})
+        await run.add_step(Step(binding.step, shown, False, "policy_denied",
+                                message=None if ctx.caller.is_embed else short(note)))
         if run.directory is not None and rule.id is not None:
             await run.directory.record_rule(ctx.caller.tenant_id, rule.id, binding.tool, "deny")
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
@@ -243,8 +246,7 @@ class WriteGate(AgentMiddleware):
         """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
         run = self._run
         shown = step_args(binding.step, args, ctx.caller)
-        run.result.steps.append(Step(binding.step, shown, True, None, dry_run=True))
-        await run.emit({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "dry_run": True})
+        await run.add_step(Step(binding.step, shown, True, None, dry_run=True))
         log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
         return _message(request, "[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı "
                                  f"onayıyla şu çağrı yapılırdı: {binding.tool}("
@@ -273,8 +275,7 @@ class WriteGate(AgentMiddleware):
             run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
                                                        saved.expires_at.isoformat())
             shown = step_args(binding.step, args, ctx.caller)
-            run.result.steps.append(Step(binding.step, shown, True, None, pending=True))
-            await run.emit({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "pending": True})
+            await run.add_step(Step(binding.step, shown, True, None, pending=True))
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
             action_id = saved.id
         else:
@@ -283,8 +284,7 @@ class WriteGate(AgentMiddleware):
         if decision == "approve":
             return action_id
         run.result.decision = ActionDecision(action_id, "rejected")
-        run.result.steps.append(Step(binding.step, {}, False, "rejected"))
-        await run.emit({"type": "step", "tool": binding.step, "ok": False, "arguments": {}, "error": "rejected"})
+        await run.add_step(Step(binding.step, {}, False, "rejected"))
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "rejected"})
         return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
 
@@ -332,17 +332,12 @@ class ToolSteps(AgentMiddleware):
                 "truncated": len(output) > recorded_mod.RECORD_OUTPUT_MAX})
         # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
         outcome = tool_result.classify(output, failed=not ok)
-        shown = step_args(step, args, caller, run.assistant.sealed)
-        # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede ve mühürlü ajanda yok, loglanmaz
-        code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat \
-            and not run.assistant.sealed else None
-        run.result.steps.append(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                     empty=outcome.status == "empty", output=code_out))
-        await run.emit({"type": "step", "tool": step, "ok": ok, "arguments": shown,
-                        **({"output": code_out} if code_out else {}),
-                        **({"error": error} if error else {}), **({"message": message} if message else {}),
-                        **({"count": outcome.count} if outcome.count is not None else {}),
-                        **({"empty": True} if outcome.status == "empty" else {})})
+        shown = step_args(step, args, caller)
+        # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede yok (mühürlüde de, add_step),
+        # loglanmaz
+        code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
+        await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
+                                empty=outcome.status == "empty", output=code_out))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,
                                       **({"decision": "approved"} if binding is not None and binding.write else {})})

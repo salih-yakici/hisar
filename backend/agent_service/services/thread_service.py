@@ -15,7 +15,7 @@ from uuid import UUID
 from agent_service.domain import run_trail
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import key_ref
-from agent_service.domain.run_trail import RUN_KEY
+from agent_service.domain.run_trail import RUN_KEY, SEALED_KEY
 from agent_service.ports import RunStore, TenantLimits
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -61,6 +61,23 @@ def _interrupts(tup: Any, required: dict | None) -> list[dict]:
     return out
 
 
+def _conversation_only(messages: list[dict]) -> list[dict]:
+    """Mühürlü ajanın thread'i (MP D3): kullanıcı iletileri ve ajanın metin cevapları; araç çağrısı ve araç sonucu
+    (skill metni, kod çıktısı, bağlı sistem yanıtı) dışarı verilmez, checkpoint'te kalır."""
+    out = []
+    for m in messages:
+        if m.get("type") == "human":
+            out.append(m)
+        elif m.get("type") == "ai":
+            content = m.get("content")
+            text = content if isinstance(content, str) else "".join(
+                b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text")
+            if text.strip():
+                out.append({**m, "content": text, "tool_calls": [], "invalid_tool_calls": [],
+                            "additional_kwargs": {}})
+    return out
+
+
 def state_out(thread_id: UUID, tup: Any, required: dict | None = None) -> dict:
     """Checkpoint → Agent Protocol thread durumu."""
     if tup is None:
@@ -68,7 +85,10 @@ def state_out(thread_id: UUID, tup: Any, required: dict | None = None) -> dict:
                 "metadata": {}, "created_at": None, "parent_checkpoint": None, "tasks": [], "interrupts": []}
     interrupts = _interrupts(tup, required)
     meta = tup.metadata or {}
-    return {"values": {"messages": [message_out(m) for m in tup.checkpoint["channel_values"].get("messages", [])]},
+    messages = [message_out(m) for m in tup.checkpoint["channel_values"].get("messages", [])]
+    if meta.get(SEALED_KEY):
+        messages = _conversation_only(messages)
+    return {"values": {"messages": messages},
             "next": ["tools"] if interrupts else [], "checkpoint": _checkpoint(thread_id, tup.config),
             "metadata": {"source": meta.get("source"), "step": meta.get("step"), "run_id": meta.get(RUN_KEY)},
             "created_at": tup.checkpoint.get("ts"), "parent_checkpoint": _checkpoint(thread_id, tup.parent_config),

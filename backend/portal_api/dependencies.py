@@ -6,9 +6,9 @@ from fastapi import Depends, Request
 
 from hisar_core import metrics
 from hisar_core.documents.archive import bounds_from
-from hisar_core.durable import DbosRetention
+from hisar_core.durable import DbosJobs, DbosRetention
 from hisar_core.errors import AppError
-from hisar_core.jobs import Schedule
+from hisar_core.jobs import JobEvents, Schedule
 from hisar_core.limits import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
@@ -67,6 +67,7 @@ from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
 from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
+    EVENT_SUBSCRIPTIONS,
     PORTAL_APP,
     ApiBridge,
     ApiKeyGateway,
@@ -370,7 +371,12 @@ def get_tool_rules_service(scope: TenantScope = Depends(get_scope)) -> ToolRules
 def get_marketplace(request: Request) -> Marketplace:
     """Ajan pazaryeri (MP adım 3): katalog + kurulum; değerler harness'in doğrulayıcısıyla."""
     state = request.app.state
-    return MarketplaceService(PgMarketplaceStore(state.sessions), PgTenantLimits(state.sessions, state.limit_defaults),
+
+    def events(session):                       # kaldırma olayı kurulumla aynı transaction'da (MP adım 4b)
+        return JobEvents(DbosJobs(session, state.jobs_client), EVENT_SUBSCRIPTIONS)
+
+    return MarketplaceService(PgMarketplaceStore(state.sessions, events),
+                              PgTenantLimits(state.sessions, state.limit_defaults),
                               PydanticContextValidator(PgLibrary(state.sessions), PgToolCatalog(state.sessions,
                                                                                                    PgAuditLog)))
 

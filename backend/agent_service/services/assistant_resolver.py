@@ -88,7 +88,8 @@ class AssistantResolver:
         own = stored.assistant_id if stored.assistant_id.startswith(AGENT_PREFIX) else \
             stored.assistant_id.partition(":")[2]
         assistant = AssistantDefinition.from_definition(own, stored.name, stored.definition, available,
-                                                        stored.skills_snapshot, sealed=stored.sealed)
+                                                        stored.skills_snapshot, sealed=stored.sealed,
+                                                        hide_tools=stored.hide_tools)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)

@@ -326,3 +326,25 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
   - `/v1/runs` `completed`; Agent Protocol thread koşusu (`human`, `ai`); koşu kaydı `assistant_slug = agent:ornek`.
   - `agent:ornek@v2` ve `agent:yok` → `assistant_not_found`.
   - Temizlik: kurulum, kitle, bayrak (`limit-reset`), değerlendirme kurulumu ve anahtar silindi.
+
+### Adım 4b — mühürlü ajanın gizliliği ve kaldırma olayı
+- **Adımlar tek yoldan:** `ToolRun.add_step` (araç katmanları, alt asistan, `arac_ara`, ön arama) →
+  `run_trail.seal_step`. Mühürlüde argüman, bağlı sistem iletisi ve kod çıktısı yok (kodun dili kalır); skill adımı
+  `skill`; paket işaretlerse (`hide_tools`, MK4) bağlı sistem adımı `mcp`. Aynı adım akışa, yanıta, `/v1/runs`
+  çıktısına, koşu izine ve kurtarma payına gider. Alt asistan olarak çağrılan mühürlü ajanın adımları kendi
+  çalıştırmasında ayıklanır; iç iletileri kökün thread durumuna girmez (iç içe grafik, kendi ad alanı).
+- **Thread durumu (D3):** mühürlü koşunun checkpoint meta verisinde `hisar_sealed` (LangGraph `config.metadata`,
+  `hisar_run` / `hisar_thread` emsali). İşaret thread'de kalır. `state_out` işaretli checkpoint'te yalnızca kullanıcı
+  iletileri ve metin cevapları verir (state, history, values).
+- **Olay:** `marketplace.installation_removed` (yalnızca kimlik) kurulumun silinmesiyle aynı transaction'da
+  (`PgMarketplaceStore` olay yayımcısı, `PgThreads` emsali); tüketici runs-worker `harness.on_installation_removed`
+  → kurulu ajanın karar bekleyen onayları silinir; karar verilmişler ve koşu özetleri kalır.
+- **Zaten içeriksiz olanlar:** webhook yükü (durum + kimlik), Langfuse (`turn_off_message_logging`), log
+  (`agent.tool` yalnızca tür).
+- **Bilinçli açık:** onay kartında yazma aracının adı ve argümanları görünür (kullanıcı kendi sistemine yazılacak
+  veriyi görmeden onaylayamaz). `hide_tools` paketinde de böyle; partner sözleşmesine yazılır (§15).
+- **Testler:** `seal_step`; mühürlü ajanın adımları ve koşu kaydı içeriksiz; thread durumu süzülür; işaret mühürsüz
+  sonraki koşuda da kalır (InMemorySaver); kaldırma olayı gerçek DBOS ile (`tests/db/test_workflows.py`).
+- **Canlı (`deneme-1884ab`):** kurulum → kaldırma; runs-worker'da `harness.on_installation_removed` `SUCCESS`.
+  Model çağrılı canlı deneme yapılamadı: kurumun günlük API anahtarı sınırı doldu (`rate_limited`; 4a'da canlı
+  model çağrıları yapıldı). Sınır aşılmadı. Temizlik: kitle, bayrak, değerlendirme kurulumu.
