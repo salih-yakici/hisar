@@ -694,9 +694,10 @@ yine kırılır.
 2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
 3. **portal-api harness ve sandbox tablolarında** (`assistant_runs`, `generated_files`, `tenant_webhooks`,
    `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
-4. **400 satırı aşan dosyalar** (`agent_runner.py` 1.327, `portal_api/api/schemas.py`, `portal_api/ports.py`,
+4. **400 satırı aşan dosyalar** (`portal_api/api/schemas.py`, `portal_api/ports.py`,
    `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
-   kapandı (H19: `modules/evaluation/domain/` dört dosya).
+   kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
+   motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
 5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
    `documents/`, `mcp_rpc`, `sandbox_net`) → sahip modüllerin sözleşmesine. **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).

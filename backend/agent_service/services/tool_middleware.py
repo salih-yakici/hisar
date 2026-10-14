@@ -33,6 +33,7 @@ from agent_service.domain import tool_result
 from agent_service.domain.agent import ActionDecision, AgentResult, ProposedAction, Step
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.policy import Decision, auto_approved
+from agent_service.domain.run_context import RunContext
 from agent_service.ports import PendingActions, ToolCatalog
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core import tool_rules
@@ -59,10 +60,10 @@ class ApprovalScope:
 
 @dataclass
 class ToolRun:
-    """Bir çalıştırmanın araç katmanlarının paylaştığı bağlam (H20 adım 3'te `runtime.context`'e geçer)."""
-    caller: CallerKey
+    """Bir ajan çalıştırmasının (kök ya da alt asistan) araç katmanlarının paylaştığı durum: asistan, yazma kipi,
+    araç kutusu, biriken sonuç, onay kapsamı. Değişmez istek bağlamı (çağıran, kanal) burada değil,
+    `runtime.context`'te (`RunContext`, Ç3)."""
     assistant: Any                              # AssistantDefinition
-    channel: str
     write: Decision
     toolbox: Toolbox
     result: AgentResult
@@ -72,15 +73,13 @@ class ToolRun:
     thread: str | None = None
     pending: PendingActions | None = None
     directory: ToolCatalog | None = None
-    recorded: recorded_mod.Recorded | None = None
-    record_mode: bool = False
     hint: Callable[[McpBinding | None, str, str], str | None] = lambda binding, name, status: None
     harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, arac_ara)
     _rules: list = field(default_factory=list)
 
-    async def rules(self) -> list:
+    async def rules(self, ctx: RunContext) -> list:
         if not self._rules and self.directory is not None:
-            self._rules.append(await self.directory.rules(self.caller.tenant_id, self.assistant.mcp))
+            self._rules.append(await self.directory.rules(ctx.caller.tenant_id, self.assistant.mcp))
         return self._rules[0] if self._rules else []
 
     async def emit(self, event: dict) -> None:
@@ -94,6 +93,10 @@ class ToolRun:
 def _message(request: ToolCallRequest, content: str) -> ToolMessage:
     call = request.tool_call
     return ToolMessage(content=content, tool_call_id=call["id"], name=call["name"])
+
+
+def _ctx(request: ToolCallRequest) -> RunContext:
+    return request.runtime.context
 
 
 def _args(request: ToolCallRequest) -> dict:
@@ -158,22 +161,22 @@ class ToolRules(AgentMiddleware):
         run, binding = self._run, self._run.binding(request)
         if binding is None:
             return await handler(request)
-        args = _args(request)
-        verdict = tool_rules.evaluate(await run.rules(), binding.connection_slug, binding.tool, args,
-                                      run.assistant.slug, run.channel, binding.write)
+        args, ctx = _args(request), _ctx(request)
+        verdict = tool_rules.evaluate(await run.rules(ctx), binding.connection_slug, binding.tool, args,
+                                      run.assistant.slug, ctx.channel, binding.write)
         if verdict.effect == "approve":
             self.forced.add(str(request.tool_call.get("id") or ""))
         if verdict.effect != "deny":
             return await handler(request)
         rule = verdict.rule
         note = f"{rule.name}" + (f": {rule.message}" if rule.message else "")
-        shown = step_args(binding.step, args, run.caller)
+        shown = step_args(binding.step, args, ctx.caller)
         run.result.steps.append(Step(binding.step, shown, False, "policy_denied",
-                                     message=None if run.caller.is_embed else short(note)))
+                                     message=None if ctx.caller.is_embed else short(note)))
         await run.emit({"type": "step", "tool": binding.step, "ok": False, "arguments": shown,
-                        "error": "policy_denied", **({} if run.caller.is_embed else {"message": short(note)})})
+                        "error": "policy_denied", **({} if ctx.caller.is_embed else {"message": short(note)})})
         if run.directory is not None and rule.id is not None:
-            await run.directory.record_rule(run.caller.tenant_id, rule.id, binding.tool, "deny")
+            await run.directory.record_rule(ctx.caller.tenant_id, rule.id, binding.tool, "deny")
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
         return _message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle "
                                  "yapma; uygunsa girdiyi kurala uygun hâle getir, değilse kullanıcıya yapılamadığını "
@@ -192,20 +195,20 @@ class WriteGate(AgentMiddleware):
         run, binding = self._run, self._run.binding(request)
         if binding is None or not binding.write:
             return await handler(request)
-        args, call_id = _args(request), str(request.tool_call.get("id") or "")
+        args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
         if run.write == "dry_run":
-            return await self._dry_run(request, binding, args)
+            return await self._dry_run(request, binding, args, ctx)
         forced = call_id in self._rules.forced
         action_id: uuid.UUID | None = None
-        if not forced and auto_approved(run.channel, run.assistant.api_write, run.assistant.api_auto_tools,
+        if not forced and auto_approved(ctx.channel, run.assistant.api_write, run.assistant.api_auto_tools,
                                         binding.tool):
             # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
             if run.pending is not None:
-                await run.pending.record_auto(run.caller.tenant_id, run.caller.user or "api", run.assistant.slug,
+                await run.pending.record_auto(ctx.caller.tenant_id, ctx.caller.user or "api", run.assistant.slug,
                                               binding.connection_slug, binding.tool)
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "auto"})
         else:
-            approval = await self._await_approval(binding, args, call_id)
+            approval = await self._await_approval(binding, args, call_id, ctx)
             if isinstance(approval, str):
                 return _message(request, approval)
             action_id = approval
@@ -214,13 +217,14 @@ class WriteGate(AgentMiddleware):
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
             run.result.decision = ActionDecision(action_id, "approved" if ok else "failed")
             if not ok and run.pending is not None:
-                await run.pending.failed(run.caller.tenant_id, action_id)
+                await run.pending.failed(ctx.caller.tenant_id, action_id)
         return response
 
-    async def _dry_run(self, request: ToolCallRequest, binding: McpBinding, args: dict) -> ToolMessage:
+    async def _dry_run(self, request: ToolCallRequest, binding: McpBinding, args: dict,
+                       ctx: RunContext) -> ToolMessage:
         """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
         run = self._run
-        shown = step_args(binding.step, args, run.caller)
+        shown = step_args(binding.step, args, ctx.caller)
         run.result.steps.append(Step(binding.step, shown, True, None, dry_run=True))
         await run.emit({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "dry_run": True})
         log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
@@ -228,12 +232,13 @@ class WriteGate(AgentMiddleware):
                                  f"onayıyla şu çağrı yapılırdı: {binding.tool}("
                                  f"{json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin yapıldığını söyleme.")
 
-    async def _await_approval(self, binding: McpBinding, args: dict, call_id: str) -> uuid.UUID | str:
+    async def _await_approval(self, binding: McpBinding, args: dict, call_id: str,
+                              ctx: RunContext) -> uuid.UUID | str:
         """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
         çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
         run = self._run
-        assert run.pending is not None and run.caller.user is not None and run.thread is not None
-        approvals, tenant = run.approvals, run.caller.tenant_id
+        assert run.pending is not None and ctx.caller.user is not None and run.thread is not None
+        approvals, tenant = run.approvals, ctx.caller.tenant_id
         call_id = f"{approvals.prefix}{call_id}" if call_id else call_id     # alt asistanda zincirle önekli
         existing = await run.pending.find(tenant, approvals.thread, call_id) if call_id else None
         if existing is None:
@@ -244,12 +249,12 @@ class WriteGate(AgentMiddleware):
             claimed.append(call_id)
             ttl = await run.limits.get(tenant, Limit.MCP_ACTION_TTL_S)
             # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
-            saved = await run.pending.propose(tenant, run.caller.user, approvals.slug, binding.connection_slug,
+            saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                               binding.tool, args, ttl, thread_id=approvals.thread,
                                               tool_call_id=call_id)
             run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
                                                        saved.expires_at.isoformat())
-            shown = step_args(binding.step, args, run.caller)
+            shown = step_args(binding.step, args, ctx.caller)
             run.result.steps.append(Step(binding.step, shown, True, None, pending=True))
             await run.emit({"type": "step", "tool": binding.step, "ok": True, "arguments": shown, "pending": True})
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
@@ -282,7 +287,8 @@ class ToolSteps(AgentMiddleware):
         run.toolbox.last_exec = None
         error: str | None = None
         message: str | None = None
-        caller = run.caller
+        ctx = _ctx(request)
+        caller = ctx.caller
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
             output, ok, error = f"Araç başarısız: Bilinmeyen araç: {name}", False, "failed"
         else:
@@ -299,7 +305,7 @@ class ToolSteps(AgentMiddleware):
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
                 message = short(exc.message) if caller.is_portal_chat else None
-        if run.record_mode and binding is not None and not binding.write:
+        if ctx.record_mode and binding is not None and not binding.write:
             # Kayıt kipi (ADR-047): okunan yanıt senaryoya kaydedilmek üzere döner (loglanmaz)
             run.result.recorded.append({
                 "connection": binding.connection_slug, "connection_name": binding.connection, "tool": binding.tool,
@@ -336,10 +342,10 @@ class RecordedAnswers(AgentMiddleware):
         self._run = run
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
-        run, binding = self._run, self._run.binding(request)
-        if run.recorded is None or binding is None:
+        recorded, binding = _ctx(request).recorded, self._run.binding(request)
+        if recorded is None or binding is None:
             return await handler(request)
-        text, failed = run.recorded.answer(binding.connection, binding.tool, _args(request))
+        text, failed = recorded.answer(binding.connection, binding.tool, _args(request))
         if failed:
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
         return _message(request, text or "Sonuç boş.")

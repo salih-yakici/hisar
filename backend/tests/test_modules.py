@@ -47,7 +47,7 @@ BASELINE_FOREIGN_TABLES = {
     ("portal_api", "webhook_deliveries"), ("portal_api", "tenant_sandbox_domains"),
 }
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
-    "agent_service/services/agent_runner.py", "portal_api/api/schemas.py", "portal_api/dependencies.py",
+    "portal_api/api/schemas.py", "portal_api/dependencies.py",
     "portal_api/ports.py", "portal_api/services/assistants_service.py",
 }
 BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)

@@ -152,12 +152,14 @@ class HisarMiddleware(AgentMiddleware):
 
 
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
-                middleware: AgentMiddleware | Sequence[AgentMiddleware], checkpointer: Any = None):
+                middleware: AgentMiddleware | Sequence[AgentMiddleware], checkpointer: Any = None,
+                context_schema: type | None = None):
     """Ara katmanlar dıştan içe (HisarMiddleware, araç katmanları). `checkpointer` yalnızca kesintili çalıştırmada
-    (onaylı yazma, ADR-044); yoksa durum saklanmaz."""
+    (onaylı yazma, ADR-044); yoksa durum saklanmaz. `context_schema`: çalıştırma bağlamının tipi (`runtime.context`,
+    Ç3)."""
     layers = [middleware] if isinstance(middleware, AgentMiddleware) else list(middleware)
     return create_agent(model, list(tools), system_prompt=system_prompt, middleware=layers,
-                        checkpointer=checkpointer)
+                        checkpointer=checkpointer, context_schema=context_schema)
 
 
 def _tool_name(tool: Any) -> str | None:

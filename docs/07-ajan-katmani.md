@@ -10,8 +10,13 @@
 - `services/harness.py` — `HisarMiddleware`: araç **izin listesi** (modele yalnızca bu çalıştırmanın araçları gider;
   uydurulan araç adı çerçeveye düşmez), tur sınırı, bağlam bütçesi kancası, kullanım, araç yürütme Hisar
   politikasıyla (onaylı yazma, süre, hata türü, adım). Çerçeve talimat eklemez, özetleme yapmaz.
-- `services/agent_runner.py` — asistanı çözer, talimatı ve bağlamı hazırlar, ön arama / onay kararını uygular,
-  harness'i çalıştırır (akışta `stream_mode=["messages","values"]`), kaynak korumasını ve atıfları tamamlar.
+- `domain/run_context.py` — `RunContext`: isteğin tipli, değişmez bağlamı (çağıran, kanal, ortam, koşu, sahip,
+  çalışma alanı, değerlendirme kaydı); ajana `runtime.context` olarak gider (§6.1 Ç3, H20).
+- `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
+  özeti. `services/engine.py` — motor: araçlar, katmanlı talimat, bağlam bütçesi, harness (akışta
+  `stream_mode=["messages","values","custom"]`), sonuç. Asistan çözme `assistant_resolver.py`, araç kurulumu
+  `tool_setup.py`, alt asistan ve `arac_ara` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
+  hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
 
 Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanıt. `max_tool_calls` ile sınırlı.
 
