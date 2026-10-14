@@ -1,7 +1,9 @@
 # MP — Ajan pazaryeri altyapısı (taslak plan)
 
-**Durum: yön onaylandı (TL, 2026-10-13: "uygundur"; K1–K7 öneri yönünde).** Genişleme noktaları HS adım 4'te;
-MP aşamasının ayrıntılı planı H20 bitince sunulur.
+**Durum: onaylandı (TL, 2026-10-14: "uygundur başla"; MK2–MK5 öneri yönünde). Yön: TL, 2026-10-13 ("uygundur";
+K1–K7). Kapsam revizyonu (TL, 2026-10-14: "marketplace ilk aşamada açık olmayacak … şimdilik bir altyapı olarak
+tasarlıyoruz"; değerlendirme "uygundur"): pazaryeri kapalı altyapı olarak kurulur, şablonlar ayrı kalır (K5
+değişti), portal ekranları açılışa.** Genişleme noktaları HS adım 4'te kuruldu; H20 bitti (ADR-059).
 
 **Amaç:** Partner firmaların geliştirdiği ajanların müşterilere kullanıma açılabileceği bir pazaryeri için altyapıyı
 bugünden doğru kurmak. Bu altyapıda üç şey sağlanmalı:
@@ -111,7 +113,7 @@ Bunlar §1'deki "aşırı tasarım sınırı"na takılmaz: hepsi bir modül sın
 | K2 | Açma / kapama | (a) **`marketplace_enabled` kısıtı:** global varsayılan kapalı, kiracı bazında açılır.<br>(b) Yalnızca ortam değişkeni (hep ya da hiç). | **(a).** Seçili kurumlarla pilot yapılabilir; mevcut kısıt mekanizması ve denetim kaydı kullanılır. |
 | K3 | Paketleri kim yükler | (a) **Bugün operatör** (depodaki paket dosyası + operatör konsolu); partner portalı sonra.<br>(b) Şimdiden partner portalı. | **(a).** Partner portalı ayrı bir yüz (kimlik, inceleme, sürüm akışı); ilk partner gelince ayrı aşama. Altyapı (yayıncı, sürüm, görünürlük) bugün hazır olur. |
 | K4 | İçerik koruma düzeyi | (a) **API + şifreli depolama + yalnızca harness'te çözme + çıktı koruyucusu.**<br>(b) Yalnızca API düzeyi. | **(a).** (b)'de bir portal hatası, yanlış yapılandırılmış rapor ya da veritabanı okuması içeriği sızdırır. Partnerin güveni pazaryerinin temeli. |
-| K5 | Kendi şablonlarımız | (a) **Aynı paket altyapısında, açık ve mühürlü iki tür.**<br>(b) Bugünkü kopyalanan şablonlar ayrı kalır. | **(a).** Tek altyapı, tek panel; iki ayrı sistem bakım yükü olur. |
+| K5 | Kendi şablonlarımız | (a) **Aynı paket altyapısında, açık ve mühürlü iki tür.**<br>(b) Bugünkü kopyalanan şablonlar ayrı kalır. | **(a).** Tek altyapı, tek panel; iki ayrı sistem bakım yükü olur. **Revize (TL, 2026-10-14):** pazaryeri kapalı altyapı; şablonlar bu aşamada ayrı kalır, taşıma açılış öncesi (§14, §15). |
 | K6 | Sıra | (a) **HS adım 4'e genişleme noktaları (§6); pazaryeri ayrı aşama (MP) H20'den sonra.**<br>(b) MP şimdi. | **(a).** H20 harness çekirdeğini yeniden yazıyor. MP'yi önce yaparsak çalıştırma yolunu iki kez yazarız. Genişleme noktaları bugün girerse MP temele dokunmadan gelir. |
 | K7 | Ücretlendirme / lisans | Kapsamda mı | **Hayır.** Kurulum kaydı ileride faturalamaya bağlanabilecek biçimde tutulur (`installations`), ama fiyat, ödeme ve gelir paylaşımı bu aşamada yok. |
 
@@ -123,3 +125,121 @@ portalıyla gelir), pazaryeri arama ve öneri.
 - HS adım 4'e eklenen genişleme noktaları: S.
 - MP aşaması: L — modül, göçler, şifreli depolama, kurulum ve yapılandırma uçları, panel (ön yüz), şablon paket,
   çıktı koruyucusu, testler. Ayrıntılı planı H20 bitince sunulur.
+
+
+---
+
+# Ayrıntılı plan (H20 sonrası, 2026-10-14)
+
+## 10. Bugünden başlangıç noktası (kanıt)
+- **Harness hazır:** `AgentSource` kayıt defteri (`agent_service/services/agent_sources.py`; tek kaynak
+  `StudioAgentSource`, önek `assistant`), `ResolvedAgent.sealed` / `context` / `config_schema`, `ConfigSchema` +
+  `ConfigField` (`text`, `number`, `boolean`, `select`, `collection`, `connection`), değerlerin kiracıdaki kayıtlarla
+  doğrulanması (`agent_config.py`, `config_invalid`), Agent Protocol `context_schema`. Mühürlü ajanda adım argümanı
+  ve kod çıktısı zaten gizleniyor (`tool_middleware.step_args`), skill içerikleri kaynaktan gelir.
+- **Eksik:** ikinci kaynak, paket deposu, şifreli içerik, kurulum, portal ekranları, çıktı koruyucusu,
+  `instructions` alan türü, mühürlü ajanın bütün dış yollarda (API, iz, değerlendirme, Agent Protocol, webhook)
+  içeriksiz olduğunu denetleyen mimari test.
+- **Şablonlar bugün** `catalog/*.yaml` → `assistants`'a kopyalanır (`assistants_service`); bu aşamada değişmez
+  (K5 revizyonu, §14).
+
+## 11. Adımlar
+Her adım ayrı rapor + TL onayıyla commit (H20 düzeni). Pazaryeri bu aşamada **kapalı altyapı**dır: hiçbir kurumda
+açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca deneme yalnızca `internal` şablon paketle
+(`hisar-ornek`) API üzerinden. E2E yalnızca dokunulan senaryolar.
+
+### Adım 1 — `marketplace` modülü ve şema (göç 0058)
+- `backend/modules/marketplace/` (contract, ports, domain, services, adapters); ANAYASA §2'ye dokuzuncu modül,
+  tablo sahipliği.
+- **Kurumlar arası katalog** (ürün kataloğu, kiracı verisi değil): `publishers` (ad, tür: hisar | partner),
+  `agent_packages` (kısa ad, yayıncı, görünürlük `public` | `private` | `internal`, tür `open` | `sealed`),
+  `package_versions` (sürüm, kart: ad, açıklama, kategori, sürüm notu; `config_schema` jsonb; `sealed_content`
+  şifreli; `content_digest`; yayın zamanı), `package_audience` (`private` paketin kurumları). `hisar_app` yalnızca
+  SELECT (yazma `hisar_ops`, `model_prices` deseni); `hisar_ro` `sealed_content`'i göremez.
+- **Kurumun tablosu** (RLS + FORCE): `installations` (kurum, paket, sabitlenen sürüm, kısa ad, yapılandırma
+  değerleri jsonb, durum, kuran, zaman). Kısıtlar `marketplace_enabled` (varsayılan 0; K2) ve
+  `installations_per_tenant`.
+
+### Adım 2 — paket biçimi, mühürleme, operatörün yayımı (K3 a, MK2)
+- Paket kaynağı depoda `catalog/marketplace/<paket>/`: `package.yaml` (kart, görünürlük, tür, şema, araç
+  gereksinimleri), `instructions.md`, `skills/`. **Biçim şablonla aynı tanımı kullanır** (`Definition`, araç
+  gereksinimleri, skill'ler, `Definition.validated`): şablonların açılışta pakete geçişi yeni kod istemez.
+- **Mühürleme (asimetrik):** içerik platformun açık anahtarıyla şifrelenir (X25519 + HKDF + AES-GCM,
+  `cryptography`; yeni bağımlılık yok). Gizli anahtar `MARKETPLACE_SEAL_KEY` yalnızca agent-service ve runs-worker'da;
+  yayımlayan operatör aracı ve portal-api içeriği çözemez. Bağlam = paket + sürüm.
+- `make package-publish p=<paket>` (ops CLI, `hisar_ops`): doğrula → mühürle → sürüm yaz; aynı içerik ikinci kez
+  yayımlanmaz (`content_digest`). Operatör konsolunda yalnızca liste (görünürlük ve kurum seçimi CLI'da; konsol
+  ekranı açılışa).
+- Şablon paket `hisar-ornek` (`internal`, `sealed`): testler ve platform ekibi için; hiçbir kuruma görünmez.
+
+### Adım 3 — sözleşme, servisler, kurulum API'si (bayrağın arkasında)
+- `marketplace.contract`: `Catalog` (kurumun görebildiği kartlar + şema; içeriksiz), `Installations` (kur,
+  yapılandır, sürüm yükselt, kaldır), `SealedPackages` (yalnızca harness bağlamasında), olaylar
+  `marketplace.package_installed` / `package_removed`.
+- Görünürlük kuralı tek yerde: `marketplace_enabled` kapalıysa katalog boş ve kurulum uçları 404; `internal` yalnızca
+  platform (test kurumu operatörün açtığı bayrakla); `private` yalnızca listedeki kurumlar. Kurulum owner/admin;
+  yapılandırma değerleri harness'in doğrulayıcısıyla (doğrulayıcı harness sözleşmesine taşınır, portal da çağırır).
+- Portal-api'de kurulum uçları (`/marketplace/…`); **ekran yok** (§15). Kaldırma olayıyla harness kurulu ajanın
+  bekleyen onaylarını düşürür; koşu özetleri kalır.
+
+### Adım 4 — harness'in ikinci kaynağı (`agent:<kurulum>`, MK5) ve mühür denetimi (MK4)
+- `MarketplaceAgentSource` (önek `agent`): kurulumu çözer, içeriği yalnızca bellekte açar,
+  `ResolvedAgent(sealed=True, context=kurulumun değerleri, config_schema=paketinki)`. `/v1/chat/completions`,
+  `/v1/runs`, Agent Protocol (asistan arama, thread koşuları) ve alt asistan çağrısı `agent:` önekini kabul eder.
+- Mühürlü ajanda talimat, skill metni, araç argümanı, kod çıktısı ve (paket işaretlerse) araç adları API'ye, koşu
+  izine, değerlendirme ayrıntısına, webhook'a, Langfuse'a ve loga gitmez. Kurulu ajan studio'da açılmaz,
+  kopyalanmaz, dışa aktarılmaz; başka asistanın alt asistanı olabilir.
+- Mimari test: müşteriye dönen şemalarda tanım alanı yok; portal-api ve ops aracı gizli anahtarı yüklemez.
+
+### Adım 5 — talimat koruması ve kanarya (MK3, küçültülmüş)
+- Harness talimatına mühürlü içerik koruması (`catalog/harness/system.md`, yalnızca mühürlü ajanda).
+- Mühürlü talimata kurulum başına gizli **kanarya** işareti gömülür; cevapta görülürse cevap sabit metinle değişir,
+  koşu `guard` kategorisinde (`guard_rule = sealed`), iz içeriksiz. Akışta metin, son parçada kanarya denetimi
+  geçene kadar tamponlanır (yalnızca mühürlü ajanda).
+
+### Adım 6 — kapanış
+- ADR-062; ANAYASA §2 (modül, tablolar), §8 (asimetrik mühürleme), §15 / §16; docs/02, 03, 08 (yeni sır), 11, 18.
+- §15'teki açılış öncesi kontrol listesi docs/20'ye ve ANAYASA §16'ya (tetikleyici: pazaryerinin ilk kurumda
+  açılması) yazılır.
+
+## 12. Test
+- **Sözleşme:** `Catalog` / `Installations` sahte + Postgres (kurum ayrımı, görünürlük, `marketplace_enabled`
+  kapalıyken boş / 404).
+- **DB:** RLS + FORCE (`installations`), katalog tablolarında `hisar_app` yazamaz, `hisar_ro` mühürlü içeriği
+  okuyamaz; mühürlü içerik yanlış anahtarla ya da başka sürüm bağlamıyla açılmaz.
+- **Harness:** `agent:` kaynağıyla koşu (sohbet, `/v1/runs`, thread, alt asistan); mühürlü ajanın bütün çıkış
+  yollarında içerik yok; kanarya (tek parça ve akış).
+- **Mimari:** müşteriye dönen şemalarda tanım alanı yok; gizli anahtar yalnızca harness süreçlerinde.
+- **Canlı / E2E:** `hisar-ornek` ile API üzerinden kur → yapılandır → sohbet → kaldır (test kurumunda bayrak
+  açılarak, sonra kapatılarak); bayrak kapalıyken katalog boş. Portal E2E'si yok (ekran yok).
+
+## 13. Riskler
+- **Modelden sızdırma** sıfırlanamaz (§3.5); bu aşamada yalnızca kanarya ve talimat koruması; benzerlik denetimi ve
+  ölçüm açılıştan önce (§15).
+- **Akış tamponu** mühürlü ajanda ilk metni geciktirir; pazaryeri kapalıyken etkisi yalnızca şablon pakette.
+- **Sürüm yükseltme:** yapılandırma şeması değişirse kurulum "yapılandırma gerekli" durumuna düşer, eski sürüm
+  çalışmaya devam eder.
+- **İki şablon kaynağı** (catalog kopyası + paket) açılışa kadar birlikte durur; biçim ortak tutularak geçiş
+  mekanik kalır.
+
+## 14. TL kararları (2026-10-14)
+
+| # | Konu | Karar |
+|---|---|---|
+| K5 (revize) | Kendi şablonlarımız | **Bu aşamada ayrı kalır** (TL, 2026-10-14). Paket biçimi şablonla aynı tanımı kullanır; şablonların pakete taşınması açılış öncesi kontrol listesinde. |
+| MK1 | Şablonların taşınması | (b) — K5 revizyonuyla aynı. |
+| MK2 | Mühürleme anahtarı | **(a) asimetrik**: açık anahtarla yayımla, gizli anahtar yalnızca harness'te. |
+| MK3 | Çıktı koruyucusu | **küçültülmüş (a)**: talimat koruması + kanarya şimdi; n-gram benzerliği ve sızdırma ölçümü açılıştan önce. |
+| MK4 | Partner araç adları | **(a)**: paket işaretlerse koşu izinde araç adı da gizlenir. |
+| MK5 | Kurulu ajanın kimliği | **(a)** `agent:<kurulum kısa adı>`. |
+
+**Boyut:** M (6 adım). Yeni bağımlılık yok; yeni sır `MARKETPLACE_SEAL_KEY` (yalnızca agent-service / runs-worker)
++ açık anahtar (yapılandırma).
+
+## 15. Açılış öncesi kontrol listesi (pazaryeri ilk kurumda açılmadan)
+- Portal: pazaryeri ekranı, kurulu ajanın sayfası, şemadan üretilen yapılandırma paneli (F1 ile; sihirbazın panele
+  geçişi dahil).
+- Kendi şablonlarımızın Hisar yayıncısının `open` paketlerine taşınması (K5'in ilk hâli).
+- Çıktı koruyucusunda talimata benzerlik denetimi; sızdırma ölçüm seti (`evals/`) ve eşik.
+- Operatör konsolunda paket yönetimi ekranı (görünürlük, kurum seçimi).
+- Partner sözleşmesi (kalan sızdırma riski), partner portalı kararı (K3 b).
