@@ -2442,3 +2442,41 @@ ayırmayı (ayrı yetki) gerektirir — LiteLLM yeteneğine bağlı, ayrı karar
 
 **Geri dönüş koşulu.** Dış model açma kararı (anayasa §7.13 + ADR): b (kurum bazlı açma), d (zorunlu maskeleme), f
 (ayrı çıkış vekili) birlikte kurulur, ret kaldırılır.
+
+## ADR-058 — evaluation modülü; ölçüm Langfuse deneyi; evals/ iki katman (H19, 2026-10-14)
+
+**Karar.** Asistan değerlendirmesi `backend/modules/evaluation/` (ADR-024, ADR-047'ye ek).
+- **Sözleşme:** `Evaluations` (set, koşu, kayıt, okuma — portal router'ı), `EvalRecords` / `EvalRecordsFor`
+  (çağıranın transaction'ında: yayın kapısı `LastEval`, içgörü, geri bildirim adayı `add_case`, bağımlılık uyarısı,
+  yetim bağ sayımı). Eşik karşılaştırması studio'da kalır. Tablolar `eval_cases`, `eval_runs`, `eval_results`,
+  `assistant_mock_tools` evaluation'ın (§2).
+- **Kara kutu (K1 a):** asistan çağrısı, yargıç (`judge` rolü) ve soru önerisi `AssistantProbe` portuyla; bugün
+  portal-api'de `ChatService` (kurumun portal anahtarı, harcama kurum takımına, dakikalık sınır ortak, sağlık
+  ölçüsüne girmez). Platform anahtar sözleşmesi gelince (M1) harness `Runs` ile (§15.23). Asistan bilgisi
+  `AssistantFacts`, portalın işlemiyle aynı transaction'da.
+- **Süreç (K2 a):** iş akışı portal-api süreç içi DBOS (`eval` kuyruğu, kiracı başına bölümlü). Ayırma koşulu
+  toplu / otomatik değerlendirme (§16): önce K1 (b), sonra ayrı süreç; modül kodu değişmez.
+- **FK yerine olay:** göç 0054 evaluation → studio FK'larını kaldırır; `studio.assistant_deleted` →
+  `evaluation.on_assistant_deleted`; yetim bağ `evaluation.assistant`. Aynı göç eski `agent_checkpoint*`
+  tablolarını siler (ADR-064). Soru önerisi pasajları knowledge `Library.sample_passages`.
+- **Sahte araç yanıtı (K4 a):** kayıtlı yanıtlar kalır (deterministik — yayın kapısı); H20'de LangChain
+  `wrap_tool_call` ara katmanına taşınır. `LLMToolEmulator` (sıcaklık 1, "çeşitlilik kat" istemi, yanıtı uyduran
+  ile cevaplayan ve yargılayan aynı yerel model) yalnızca isteğe bağlı "kayıt yoksa taklit et" kipi olarak §16'da.
+- **evals/ iki katman (K5 a):** ürün katmanı (`evals/assistants`) iç koda import etmez, çalışan yığına genel API
+  (`/v1/chat/completions`; Agent Protocol uçları dışarı H20'de) ile gider; kurulum `make eval-setup` (operatörün
+  seçtiği kurumda portal servisleriyle koleksiyon + yayınlanmış asistan + anahtar). Bileşen katmanı yalnızca
+  sözleşme, adaptör, `dependencies`, `config`, çekirdek; kalan 11 import aşamasıyla taban listesinde (§15.18).
+- **Ölçüm verisi (K3 a):** setler git'te; her koşu Langfuse veri seti + `run_experiment` (`evals/experiments.py`,
+  `langfuse` 4.15.6 yalnızca geliştirme grubu). Koruma setinde Langfuse'a metin gitmez. JSON raporlar silindi,
+  `.md` özetler kalır; Langfuse yoksa koşu yerelde.
+
+**Gerekçe.** Değerlendirme kendi verisi ve dili olan sınırlı bağlam (§16 kural 1); studio'nun içinde 595 satırlık
+domain ve portal UoW'sine dağılmış okumalar vardı. Süreç ayrımı bugün kazanç getirmez (darboğaz GPU, yük elle ve
+sınırlı); modül sınırı ve port esnekliği korur.
+
+**Reddedilenler.** Ayrı `eval-worker` şimdi (anahtar sözleşmesini öne çeker, ihtiyaç yok); `LLMToolEmulator`'a geçiş;
+ürün katmanının süreç içi kalması (ölçülen yol müşterinin yolu değil); yeni bir kurumu otomatik açan kurulum (başvuru
+ve onay akışını betikleştirmek, TL "a").
+
+**Kalan.** `AssistantProbe` → harness `Runs` (M1, §15.23); bileşen katmanı tabanı (M1, M2, M3, H20); `--rescore`
+yerine Langfuse'tan yeniden puanlama gerekirse ayrı iş.

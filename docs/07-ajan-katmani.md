@@ -258,8 +258,10 @@ Son parçada `metadata.answer` yetkili cevaptır. Ayar kapalıysa önceki gibi t
 ## Değerlendirme
 
 Her katalog şablonunun değerlendirme seti olmalı (en az 40 senaryo, doğru
-cevaplarıyla). Uygulama (1.7): `evals/assistants/<şablon>.yaml`, `make eval-assistant`, deterministik
-puanlama (evals/assistants/README.md). Katalog yükleyici `verified: true`'yu ≥ 40 senaryoluk
+cevaplarıyla). Uygulama (1.7; H19'dan beri ürün katmanı): `evals/assistants/<şablon>.yaml`; kurulum
+`make eval-setup` (seçilen kurumda koleksiyon + yayınlanmış asistan + anahtar), ölçüm `make eval-assistant` —
+çalışan yığına genel API'den (`/v1/chat/completions`), deterministik puanlama, senaryo sonuçları Langfuse deneyi
+(evals/assistants/README.md, `evals/experiments.py`). Katalog yükleyici `verified: true`'yu ≥ 40 senaryoluk
 `evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Atıf onarımı
 (`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.
@@ -273,5 +275,9 @@ olarak kuruma doküman eksiğini gösterir.
 (portalda satır satır ya da Excel/CSV), asistan formunun son adımında "Değerlendir" ile koşar. Puan: yargıç
 modeli (`judge` takma adı) beklenen cevapla karşılaştırır + kesin kontroller (olmazsa olmaz ifadeler, beklenen
 kaynağa atıf, kapsam dışında "bulunamadı"). Kaydedilmemiş ayarlar da değerlendirilebilir; sonuç önceki koşuyla
-soru soru karşılaştırılır. Sonuç bilgi verir, yayını engellemez. Bizim şablon setlerimizden farkı: müşterinin
+soru soru karşılaştırılır. Sonuç bilgi verir; kurum yayın kuralı (eşik) tanımladıysa yayın kapısıdır (ADR-043).
+Kod `modules/evaluation/` (H19, ADR-058): sözleşme `Evaluations` / `EvalRecords`, asistan çağrısı
+`AssistantProbe` portuyla (bugün portal-api'de kurumun portal anahtarıyla, M1'de harness `Runs`), iş akışı
+portal-api süreç içi DBOS. Bağlı sistem yanıtları kayıttan (ADR-047); `LLMToolEmulator` kullanılmaz (rastgele
+yanıt yayın kapısını oynak yapar; §16'da isteğe bağlı kip). Bizim şablon setlerimizden farkı: müşterinin
 dokümanı ve müşterinin doğru cevabı — model ya da talimat değişince kendi işinde neyin bozulduğunu görür.

@@ -801,6 +801,15 @@ bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conv
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
 kalır.
 
+## evaluation modülü (göç 0054, H19, ADR-058)
+
+`eval_cases`, `eval_runs`, `eval_results`, `assistant_mock_tools` evaluation modülünün (`modules/evaluation/`;
+önceden studio). `eval_cases` / `eval_runs` / `assistant_mock_tools → assistants` FK'ları kalktı; silme olayla:
+`studio.assistant_deleted` → `evaluation.on_assistant_deleted` (set, koşular sonuçlarıyla, kayıtlı araç şemaları).
+Yetim bağ göstergesine `evaluation.assistant`. Modül içi FK (`eval_results → eval_runs`) ve `tenants` FK'sı kalır.
+Bağ yazılırken asistanın varlığı aynı işlemde servis denetler (başka kiracının asistanı RLS'le görünmez → 404).
+Aynı göçte eski `agent_checkpoints`, `agent_checkpoint_writes`, `agent_checkpoint_blobs` silindi (ADR-064).
+
 ## Model uzlaştırması (göç 0053, H18, ADR-057)
 
 ```sql
@@ -825,8 +834,7 @@ tenant_id  uuid NOT NULL DEFAULT NULLIF(current_setting('app.tenant_id', true), 
 created_at timestamptz NOT NULL DEFAULT now()          -- saklama (karar verilmemiş checkpoint 24 saat)
 -- RLS + FORCE, politika tenant_id = app.tenant_id; hisar_ro kapalı
 ```
-`checkpoint_migrations` kiracısız, yalnızca okunur (0–9). Eski `agent_checkpoint*` tabloları okunmaz, sonraki
-göçte silinir.
+`checkpoint_migrations` kiracısız, yalnızca okunur (0–9). Eski `agent_checkpoint*` tabloları göç 0054'te silindi.
 
 ## Agent Protocol thread'leri (göç 0050, AP adım 2, ADR-063)
 

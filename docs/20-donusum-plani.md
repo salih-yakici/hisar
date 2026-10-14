@@ -412,6 +412,8 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
    - **Sınırlar:** başka modüllerin tablolarına erişim sözleşmelere geçer (§15.1); harness uçları harness
      router'ına taşınır (§15.3).
    - **Ölçüm:** H19 takımıyla önce ve sonra ölçülür; tam E2E TL'ye önerilir.
+   - **Değerlendirmenin kayıtlı yanıtları (H19, ADR-058):** `RecordedMcpTools` yerine LangChain `wrap_tool_call`
+     ara katmanı (aynı deterministik eşleşme); `LLMToolEmulator` kipi §16'da, istenirse aynı kancayla.
 
 3. **Agent Protocol'ün kalanı (AP'den taşındı, TL 2026-10-13: "B"; LangGraph'ın kendi yöntemi):**
    - Thread durumu ve geçmişi LangGraph checkpointer'ından (`thread_id` = conversations thread'i); onayda durma
@@ -421,7 +423,8 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
      yeniden bağlanma (K-B: metin parçalarının saklanması TL kararı), thread silinince çalışan koşunun iptali.
    - `/v1/runs` arka plan kuyruğu Arq'tan DBOS'a (anahtar koşu kaydında şifreli; §15.13).
    - Koşu başına webhook (yalnızca kayıtlı adres), müşteriye `/agent` ile açma, isteğe bağlı son kullanıcı ölçümü
-     (`metadata.user_id` / `user`; TL kararı, AP.md).
+     (`metadata.user_id` / `user`; TL kararı, AP.md). Dışarı açılınca `evals/assistants` isteğe bağlı olarak
+     `/runs/wait` ile de ölçer (H19).
 
 **Anayasa:** §8 (deepagents kalkar; `langchain[mcp]` eklenir), §14'e ADR-041 notu, §15.1, §15.3, §15.8, §15.14.
 ADR-059.

@@ -441,6 +441,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
+| | Ölçüm (`evals/`) | Langfuse Python SDK 4.15 (yalnızca geliştirme grubu; veri seti + `run_experiment`, H19) | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
 | **Kuruma açılan araçlar** (yol haritası) | Katalog | Qdrant, Neo4j, JupyterLab, Langflow … | yok | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
 
@@ -578,13 +579,13 @@ Sıra değişmez:
 | **TL** | İnsan | Kapsam, öncelik, ADR, birleştirme | Son karar |
 | **SME** | İnsan | Değerlendirme setlerindeki doğru cevaplar | Set onayı |
 | **denetmen** | Ajan, bağımsız | Mimari uygunluk, anayasaya bağlılık, sapma tespiti | Tasarım ve teslim kapısı; **UYGUN DEĞİL = durdurur** |
-| `backend` | Ajan | platform, inference (portal tarafı; LiteLLM ve `models.toml` devops ile), studio, conversations; göçler; `hisar_core` | — |
+| `backend` | Ajan | platform, inference (portal tarafı; LiteLLM ve `models.toml` devops ile), studio, conversations, evaluation (kodu; set, eşik ve veto `ai-quality`'de); göçler; `hisar_core` | — |
 | `ai-engineer` | Ajan | harness, connections, sandbox modülünün kodu | — |
 | `rag-engineer` | Ajan | knowledge (`hisar_core/documents` dahil, taşınana kadar) | — |
 | `frontend` | Ajan | `frontend/` (portal, operatör konsolu) | — |
 | `devops` | Ajan | `infra/`, CI, dağıtım, sandbox altyapısı | — |
 | `security` | Ajan | Çapraz: RLS, yetki, sır, denetim kaydı, dış erişim | **Veto:** yazma aracı, yeni dış erişim, loglama, kimlik doğrulama değişikliği. Yeni tablo / RLS otomatik korumalarla (RLS ve `hisar_ro` DB testleri); ayrıca tur gerekmez |
-| `ai-quality` | Ajan (test ve kalite) | `evals/`, değerlendirme, gerileme, yayın kapısı, E2E senaryolarının bakımı | **Veto:** set ve eşik olmadan şablon/arama değişikliği |
+| `ai-quality` | Ajan (test ve kalite) | `evals/` (setler, ölçüm; Langfuse veri seti / deneyi), değerlendirme setleri ve eşikleri, gerileme, yayın kapısının eşiği, E2E senaryolarının bakımı | **Veto:** set ve eşik olmadan şablon/arama değişikliği |
 | `reviewer` | Ajan | Kod düzeyi inceleme (doğruluk, test, okunabilirlik) | Kod kapısı |
 
 - Bir ajan kendi modülü dışında değişiklik gerektiğini görürse yapmaz, sahibine ve TL'ye söyler.
@@ -776,6 +777,8 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Dış (frontier) modeller | inference | LiteLLM sağlayıcısı + §7.13 politikası (açma, maskeleme, kayıt, çıkış izin listesi) | kapalı; genişleme noktası `ModelCatalog` (`available_models`, sağlayıcı kayıt defteri); açık kalemler b (kurum bazlı açma), d (zorunlu maskeleme), f (ayrı çıkış vekili) | kurum talebi + TL kararı |
 | RAGaaS → Knowledge Layer | knowledge | Kaynak bağlayıcı kayıt defteri (SharePoint, Confluence, dosya sunucusu …), artımlı senkron + ACL yayılımı | yükleme | 2027 1Ç |
 | GraphRAG | knowledge | Getirme stratejisi kayıt defteri (hibrit, graf) + `GraphIndex` portu | hibrit arama | 2027 2Y |
+| Değerlendirme ölçeği | evaluation | İş akışı ayrı sürece (`eval-worker`): önce `AssistantProbe`'un platform anahtar sözleşmesiyle uygulanması (§15.23), sonra giriş dosyası + compose servisi; modül kodu değişmez | portal-api süreç içi DBOS | toplu / otomatik değerlendirme (gece gerileme testi, pazaryeri paketi doğrulaması, model değişiminde bütün setler) |
+| Kayıtsız araç yanıtı | evaluation + harness | `LLMToolEmulator` (LangChain) kipi: kayıt yoksa taklit et, sonuç "taklit" işaretli ve yayın kapısına sayılmaz; kayıtlı yanıtlarla aynı `wrap_tool_call` kancası (H20) | kayıt yoksa açık "kayıtlı yanıt yok" hatası | kurum talebi + TL kararı |
 | Sektörel agent'lar | studio | Paket biçimi: asistan + skill + bağlantı ön ayarı + değerlendirme seti, katalogdan kurulur | tekil şablon | 2027 2Y |
 | Otonom iş akışları | harness | İş akışı grafiği (LangGraph), tetikleyiciler (zaman, olay), otonomi kademesi (politika ara katmanı) | onaylı yazma | 2028 |
 | Voice | voice (yeni) | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | yok | 2027 1Ç |
