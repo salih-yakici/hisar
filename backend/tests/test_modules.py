@@ -86,12 +86,14 @@ def table_owners() -> dict[str, str]:
 
 
 def migration_tables() -> set[str]:
-    created = set()
+    """Bugün var olan tablolar: göçlerin `upgrade` kısmında kurulan − silinen (geri dönüş kısmı sayılmaz)."""
+    created, dropped = set(), set()
     for f in (BACKEND / "migrations" / "versions").glob("*.py"):
-        text = f.read_text(encoding="utf-8")
+        text = f.read_text(encoding="utf-8").split("def downgrade", 1)[0]
         created |= set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?([a-z_]+)", text))
         created |= set(re.findall(r"op\.create_table\(\s*[\"']([a-z_]+)", text))
-    return created
+        dropped |= set(re.findall(r"DROP TABLE (?:IF EXISTS )?([a-z_]+)", text))
+    return created - dropped
 
 
 def _rel(f: Path) -> str:

@@ -40,6 +40,12 @@ class FakeEvalStore:
         await self.replace_cases(assistant_id, clean_cases([*existing, replace(case, id=None)], limit))
         return await self.cases(assistant_id)
 
+    async def assistant_ids(self):
+        ids = {a for (t, a), cases in self._w.eval_cases.items() if t == self._t and cases}
+        ids |= {r.assistant_id for t, r, _ in self._w.eval_runs.values() if t == self._t}
+        ids |= {a for (t, a), tools in self._w.__dict__.get("mock_tools", {}).items() if t == self._t and tools}
+        return ids
+
     async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None):
         run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
                       created_at=datetime.now(UTC), target=target, version=version)

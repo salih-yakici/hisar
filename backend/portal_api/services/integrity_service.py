@@ -15,7 +15,7 @@ from portal_api.ports import TenantDirectory, TenantScope
 
 log = logging.getLogger("hisar.integrity")
 REFERENCES = ("assistant_collections.collection", "conversations.assistant", "conversations.collection",
-              "message_feedback.assistant", "message_feedback.collection")
+              "message_feedback.assistant", "message_feedback.collection", "evaluation.assistant")
 
 
 class DanglingReferences:
@@ -38,8 +38,10 @@ class DanglingReferences:
             collections = await uow.collections.ids()
             conv_assistants, conv_collections = await uow.conversations.target_ids()
             fb_assistants, fb_collections = await uow.feedback.target_ids()
+            eval_assistants = await uow.evals.assistant_ids()
         return {"assistant_collections.collection": len(linked - collections),
                 "conversations.assistant": len(conv_assistants - assistants),
                 "conversations.collection": len(conv_collections - collections),
                 "message_feedback.assistant": len(fb_assistants - assistants),
-                "message_feedback.collection": len(fb_collections - collections)}
+                "message_feedback.collection": len(fb_collections - collections),
+                "evaluation.assistant": len(eval_assistants - assistants)}

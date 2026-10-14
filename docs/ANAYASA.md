@@ -84,7 +84,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı (eşik karşılaştırması dahil), kurum skill'i, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
 | **evaluation** (değerlendirme; H19) | Asistanın altın seti, kayıtlı araç yanıtları, değerlendirme koşusu ve puanlama (yargıç `judge` rolüyle), yayın kapısına son sonuç (`LastEval`) | `eval_cases` `eval_runs` `eval_results` `assistant_mock_tools` | portal içinde (iş akışı portal-api süreç içi; ayırma koşulu §16) |
-| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` (eski, sonraki göçte silinir) `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
+| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
@@ -736,8 +736,8 @@ yine kırılır.
 21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `four_eyes_*` sütunları kapandı (AP, göç 0049). Kalan: onay iş
     akışı servisi (`ChangeRequestsService`) ve router'ı platformun kodu olarak portal-api'de → platform modülü
     taşınırken (M aşaması) `modules/platform/`'a.
-22. **Eski checkpoint tabloları** (`agent_checkpoints`, `agent_checkpoint_writes`, `agent_checkpoint_blobs`):
-    ADR-064'ten beri okunmaz, yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
+22. **Kapandı (H19, göç 0054):** eski checkpoint tabloları (`agent_checkpoints`, `agent_checkpoint_writes`,
+    `agent_checkpoint_blobs`) silindi.
 23. **evaluation'ın asistan çağrısı portal-api üzerinden** (H19): `AssistantProbe` portu bugün `ChatService` ile
     (kurumun portal anahtarı ve dakikalık sınırı portal-api'de) → platform anahtar sözleşmesi gelince (M1) harness
     `Runs` ile; o zamana kadar değerlendirme portal-api dışında koşamaz. Yeni çağıran bu portu kullanır, `ChatService`'i

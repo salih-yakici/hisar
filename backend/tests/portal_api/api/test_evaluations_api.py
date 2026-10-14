@@ -168,6 +168,8 @@ async def test_fatal_error_fails_run_and_empty_set_and_cross_tenant(client, idp,
         kwargs = {"headers": CSRF, "json": {}} if method == "post" else {}
         r = await getattr(client, method)(url, **kwargs)
         assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
+    r = await client.put(f"/assistants/{b['id']}/eval/cases", json=CASES, headers=CSRF)   # FK yok (göç 0054): yazmada
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")             # sahip denetimi servis
 
 
 async def test_run_and_job_commit_together(client, idp, world, eval_queue):

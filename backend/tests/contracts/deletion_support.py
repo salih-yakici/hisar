@@ -14,6 +14,7 @@ from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Queue
 from portal_api.ports import EVENT_SUBSCRIPTIONS, EVENTS_QUEUE, PORTAL_APP
 from portal_api.workflows.conversations import events as _conversations  # noqa: F401 — tüketici kaydı
+from portal_api.workflows.evaluation import events as _evaluation  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.studio import events as _studio  # noqa: F401 — tüketici kaydı
 
 
@@ -27,7 +28,8 @@ async def consumers(app_engine):
 
 
 async def world(sessions, tenant, user) -> dict:
-    """Asistan + koleksiyon + bağ; asistanla ve koleksiyonla açılmış birer konuşma, her birinde geri bildirim."""
+    """Asistan + koleksiyon + bağ; asistanla ve koleksiyonla açılmış birer konuşma, her birinde geri bildirim;
+    asistanın değerlendirme seti, sonuçlu bir koşusu ve kayıtlı araç şeması (H19)."""
     ids = {"assistant": uuid.uuid4(), "collection": uuid.uuid4(), "by_assistant": uuid.uuid4(),
            "by_collection": uuid.uuid4()}
     async with tenant_session(sessions, tenant) as s:
@@ -48,6 +50,18 @@ async def world(sessions, tenant, user) -> dict:
             await s.execute(text("INSERT INTO message_feedback (tenant_id, conversation_id, seq, user_id, "
                                  "assistant_id, collection_id, rating) VALUES (:t, :id, 0, :u, :a, :c, 1)"),
                             {"t": tenant, "id": conv, "u": user, "a": a, "c": c})
+        await s.execute(text("INSERT INTO eval_cases (tenant_id, assistant_id, position, question, expected) "
+                             "VALUES (:t, :a, 0, 'Soru?', 'Cevap')"), {"t": tenant, "a": ids["assistant"]})
+        run = (await s.execute(text("INSERT INTO eval_runs (tenant_id, assistant_id, status, cases, actor, total) "
+                                    "VALUES (:t, :a, 'done', '[]', '{}', 1) RETURNING id"),
+                               {"t": tenant, "a": ids["assistant"]})).scalar_one()
+        await s.execute(text("INSERT INTO eval_results (tenant_id, run_id, position, question, expected, refuse, "
+                             "answer, verdict, passed) VALUES (:t, :r, 0, 'Soru?', 'Cevap', false, 'x', 'correct', "
+                             "true)"), {"t": tenant, "r": run})
+        await s.execute(text("INSERT INTO assistant_mock_tools (tenant_id, assistant_id, connection, tool, "
+                             "input_schema) VALUES (:t, :a, 'jira', 'search', '{}')"),
+                        {"t": tenant, "a": ids["assistant"]})
+        ids["eval_run"] = run
     return ids
 
 
@@ -73,6 +87,9 @@ async def tidy(sessions, tenant, ids: dict) -> None:
     async with tenant_session(sessions, tenant) as s:
         for conv in (ids["by_assistant"], ids["by_collection"]):
             await s.execute(text("DELETE FROM conversations WHERE tenant_id = :t AND id = :c"), {"t": tenant, "c": conv})
+        for table in ("eval_runs", "eval_cases", "assistant_mock_tools"):      # FK yok (göç 0054)
+            await s.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t AND assistant_id = :a"),
+                            {"t": tenant, "a": ids["assistant"]})
         await s.execute(text("DELETE FROM assistants WHERE tenant_id = :t AND id = :a"),
                         {"t": tenant, "a": ids["assistant"]})
         await s.execute(text("DELETE FROM collections WHERE tenant_id = :t AND id = :c"),

@@ -183,6 +183,10 @@ class EvalRecords(Protocol):
         """Sete bir soru ekler (doğrulanır); aynı soru varsa `eval_case_duplicate` (409). Güncel seti döner."""
         ...
 
+    async def assistant_ids(self) -> set[UUID]:
+        """Değerlendirme verisinin bağlı olduğu asistanlar (yetim bağ göstergesi, ANAYASA §2)."""
+        ...
+
 
 # (açık transaction, kiracı) → EvalRecords. Transaction çağıranın veritabanı oturumudur.
 EvalRecordsFor = Callable[[Any, UUID], EvalRecords]

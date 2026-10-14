@@ -54,6 +54,7 @@ from portal_api.dependencies import build_eval_runner, build_notifications, buil
 from portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
 from portal_api.workflows.conversations import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.evaluation import eval as eval_workflow
+from portal_api.workflows.evaluation import events as _evaluation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.platform import notify as notify_workflow
 from portal_api.workflows.studio import events as _studio_events  # noqa: F401 — tüketici kaydı
 

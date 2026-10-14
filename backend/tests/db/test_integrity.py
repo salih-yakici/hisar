@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.limits import load_defaults
+from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.repositories.uow import PgTenantScope
@@ -17,7 +18,8 @@ from portal_api.services.integrity_service import DanglingReferences
 @pytest.fixture
 def integrity(app_engine):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals)
+    scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals,
+                          evals=PgEvalStore)
     return DanglingReferences(None, scope), sessions
 
 
@@ -36,4 +38,21 @@ async def test_dangling_conversation_is_counted_not_deleted(integrity, tenants):
     async with tenant_session(sessions, globex["tenant"]) as s:          # kendiliğinden silinmedi
         assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"), {"c": conv})).scalar() == 1
         await s.execute(text("DELETE FROM conversations WHERE id = :c"), {"c": conv})
+    assert await checker.count(globex["tenant"]) == before
+
+
+async def test_dangling_evaluation_set_is_counted_not_deleted(integrity, tenants):
+    """H19 (göç 0054): değerlendirme → asistan FK'sı yok; tüketici kaçırırsa yetim set görünür olur."""
+    checker, sessions = integrity
+    globex = tenants["globex"]
+    before = await checker.count(globex["tenant"])
+    ghost = uuid.uuid4()
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        await s.execute(text("INSERT INTO eval_cases (tenant_id, assistant_id, position, question, expected) "
+                             "VALUES (:t, :a, 0, 'Soru?', 'Cevap')"), {"t": globex["tenant"], "a": ghost})
+    counts = await checker.count(globex["tenant"])
+    assert counts["evaluation.assistant"] == before["evaluation.assistant"] + 1
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        await s.execute(text("DELETE FROM eval_cases WHERE tenant_id = :t AND assistant_id = :a"),
+                        {"t": globex["tenant"], "a": ghost})
     assert await checker.count(globex["tenant"]) == before

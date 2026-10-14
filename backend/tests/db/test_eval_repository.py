@@ -1,7 +1,4 @@
 """PgEvalStore (göç 0015): set değiştirme, koşu kopyası, sonuç + sayaçlar, kiracı yalıtımı, FK."""
-import pytest
-from sqlalchemy.exc import IntegrityError
-
 from hisar_core.db import tenant_session
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.contract import CaseResult, EvalCase, RunActor, RunStatus, Verdict
@@ -44,9 +41,8 @@ async def test_cases_runs_results_and_isolation(app_sessions, tenants):
         repo = PgEvalStore(s, globex["tenant"])
         assert await repo.run(run_id) is None and await repo.results(run_id) == []
         assert await repo.cases(acme["assistant"]) == [] and await repo.runs_since(24) == 0
-    with pytest.raises(IntegrityError):                                                  # başka kiracının asistanı
-        async with tenant_session(app_sessions, globex["tenant"]) as s:
-            await PgEvalStore(s, globex["tenant"]).replace_cases(acme["assistant"], [EvalCase("X?", "y")])
+    # Modüller arası FK yok (göç 0054, ANAYASA §2): asistanın varlığı servis katmanında aynı işlemde denetlenir
+    # (EvaluationService, `AssistantFacts`); başka kiracının asistanı orada RLS'le görünmez → 404 (API testi).
 
 
 async def test_passages_only_ready_long_text_of_given_collections(app_engine, app_sessions, tenants):

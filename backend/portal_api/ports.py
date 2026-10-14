@@ -366,10 +366,12 @@ EVENTS_QUEUE = "events"
 ON_COLLECTION_DELETED_STUDIO = "studio.on_collection_deleted"
 ON_COLLECTION_DELETED_CONVERSATIONS = "conversations.on_collection_deleted"
 ON_ASSISTANT_DELETED_CONVERSATIONS = "conversations.on_assistant_deleted"
+ON_ASSISTANT_DELETED_EVALUATION = "evaluation.on_assistant_deleted"
 EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_STUDIO),
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_CONVERSATIONS),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_ASSISTANT_DELETED_CONVERSATIONS),
+    Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_ASSISTANT_DELETED_EVALUATION),
 )
 
 

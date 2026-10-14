@@ -107,6 +107,13 @@ class PgEvalStore:
         await self.replace_cases(assistant_id, cases)
         return await self.cases(assistant_id)
 
+    async def assistant_ids(self) -> set[UUID]:
+        rows = await self._s.execute(text("""
+            SELECT assistant_id FROM eval_cases WHERE tenant_id = :t
+            UNION SELECT assistant_id FROM eval_runs WHERE tenant_id = :t
+            UNION SELECT assistant_id FROM assistant_mock_tools WHERE tenant_id = :t"""), {"t": self._t})
+        return {r.assistant_id for r in rows}
+
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
                          draft: dict | None, fingerprint: str | None = None, target: str = "draft",
