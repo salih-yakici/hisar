@@ -195,7 +195,7 @@ EvalRecordsFor = Callable[[Any, UUID], EvalRecords]
 # --- Barındıran sürecin uyguladığı portlar (H19) ----------------------------------------------------------------
 # Asistanın bilgisi (studio) ve değerlendirme kanalında çalıştırılması. Bugün portal-api'de: studio deposu (aynı
 # transaction) ve kurumun portal anahtarı (harcama kurum takımına, dakikalık sınır ortak, sağlık ölçüsüne girmez).
-# Platform anahtar sözleşmesi gelince (M1) `AssistantProbe` harness `Runs` ile uygulanır (ANAYASA §15).
+# H20'de platform anahtar sözleşmesiyle `AssistantProbe` harness `Runs` ile uygulanır (ANAYASA §15.23).
 
 @dataclass(frozen=True)
 class EvalAssistant:

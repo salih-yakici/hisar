@@ -414,6 +414,11 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
    - **Ölçüm:** H19 takımıyla önce ve sonra ölçülür; tam E2E TL'ye önerilir.
    - **Değerlendirmenin kayıtlı yanıtları (H19, ADR-058):** `RecordedMcpTools` yerine LangChain `wrap_tool_call`
      ara katmanı (aynı deterministik eşleşme); `LLMToolEmulator` kipi §16'da, istenirse aynı kancayla.
+   - **Değerlendirmenin asistan çağrısı (H19, §15.23; TL 2026-10-14):** platform anahtar sözleşmesi (kurumun kısa
+     ömürlü çağrı anahtarı ve dakikalık sınır; bugün portal-api `ChatService`'te) yazılır; evaluation'ın
+     `AssistantProbe` portu harness `Runs` ile uygulanır. Değerlendirme portal-api'ye bağlı kalmaz.
+   - **`evals/harness` (§15.18):** ölçüm ajanı yeni çekirdeğin bağlama noktasıyla (sözleşme / adaptör) kurar;
+     `agent_service.domain.caller`, `services.gateway_model`, `services.harness` import'ları taban listesinden silinir.
 
 3. **Agent Protocol'ün kalanı (AP'den taşındı, TL 2026-10-13: "B"; LangGraph'ın kendi yöntemi):**
    - Thread durumu ve geçmişi LangGraph checkpointer'ından (`thread_id` = conversations thread'i); onayda durma
@@ -442,11 +447,11 @@ Her taşımada ortak kurallar:
 | Aşama | Kapsam | Ek iş |
 |---|---|---|
 | **M1 sandbox** (M) | `sandbox_service`, `sandbox_net`, izin listesi uçları | **Çok kopya desteği:** oturum durumu konteyner etiketinde ya da Redis'te; süpürme yaşa ve etikete göre; kiracı başına sayaç `Lease` ile (canlı istek kapısı).<br>**`sandbox-egress`:** squid'in harici ACL özelliği kanıtıyla değerlendirilir; seçilirse §8 değişir ve ADR yazılır.<br>İlk `apps/` bileşimi bu aşamada kurulur. |
-| **M2 knowledge** (L, ADR-061) | `documents`, rag-service, ingest-worker, portal uçları | **`VectorIndex` yazma yolu** (§15.6).<br>**Genel RAG API'si:** müşteri anahtarıyla `/v1/collections`, `/v1/documents`, `/v1/search`; doküman yükleme uçları `Idempotency-Key` alır.<br>**"Arama dene"** müşteri anahtarına geçer (K7a). |
-| **M3 connections** (L) | api-bridge, MCP/API uçları, `api_tools`, `tool_rules`, `patterns`, `mcp_rpc` | **MCP:** sunucu `fastmcp` (doğrudan bağımlılık), istemci H20'deki `langchain.mcp`; ikisi aynı FastMCP sürümü.<br>**OpenAPI → araç:** FastMCP `from_openapi` kanıtıyla ve security görüşüyle değerlendirilir; çıkış vekili (`httpx2`) M3 planında security görüşüyle belirlenir.<br>**LiteLLM takım uzlaştırması** DBOS iş akışıyla. |
-| **M4 studio** (L) | `assistants_service` bölünür; `assistants`, `skills` taşınır | `schemas` ve `ports` dosyalarından studio'ya düşen pay ayrılır. |
+| **M2 knowledge** (L, ADR-061) | `documents`, rag-service, ingest-worker, portal uçları | **`VectorIndex` yazma yolu** (§15.6).<br>**Genel RAG API'si:** müşteri anahtarıyla `/v1/collections`, `/v1/documents`, `/v1/search`; doküman yükleme uçları `Idempotency-Key` alır.<br>**"Arama dene"** müşteri anahtarına geçer (K7a).<br>**`evals/` (§15.18):** `evals/search` ve `evals/harness.py` arama hattını ve parçalayıcıyı knowledge sözleşmesi / adaptörüyle kullanır; 6 import taban listesinden silinir. |
+| **M3 connections** (L) | api-bridge, MCP/API uçları, `api_tools`, `tool_rules`, `patterns`, `mcp_rpc` | **MCP:** sunucu `fastmcp` (doğrudan bağımlılık), istemci H20'deki `langchain.mcp`; ikisi aynı FastMCP sürümü.<br>**OpenAPI → araç:** FastMCP `from_openapi` kanıtıyla ve security görüşüyle değerlendirilir; çıkış vekili (`httpx2`) M3 planında security görüşüyle belirlenir.<br>**LiteLLM takım uzlaştırması** DBOS iş akışıyla.<br>**`evals/` (§15.18):** `evals/tools` araç metnini connections sözleşmesinden alır; 1 import silinir. |
+| **M4 studio** (L) | `assistants_service` bölünür; `assistants`, `skills` taşınır | `schemas` ve `ports` dosyalarından studio'ya düşen pay ayrılır.<br>**evaluation'ın asistan bilgisi (§15.24):** `AssistantFacts` studio sözleşmesinin uygulaması olur (`portal_api/adapters/evaluation.py`'deki depo okuması kalkar). |
 | **M5 conversations** (M) | sohbet, ekler, geri bildirim, içgörüler | Router'daki UoW kullanımı kalkar; tek bir yükleme fonksiyonu; `keep_raw` bayrak parametresi iki ayrı fonksiyona bölünür. |
-| **M6 platform + bileşim** (L) | `apps/portal_api`, `apps/ops_api` | `schemas.py`, `ports.py`, `dependencies.py` ve tek UoW kalkar (§15.4, §15.7).<br>Giriş akışı birleşir.<br>dnspython kanıtıyla değerlendirilir. |
+| **M6 platform + bileşim** (L) | `apps/portal_api`, `apps/ops_api` | `schemas.py`, `ports.py`, `dependencies.py` ve tek UoW kalkar (§15.4, §15.7).<br>Giriş akışı birleşir.<br>dnspython kanıtıyla değerlendirilir.<br>**`evals/` (§15.18):** `evals/guardrails` koruma kurallarını platform sözleşmesinden alır; 1 import silinir. |
 
 ### F1 — Ön yüz yeniden yapısı (L, paralel)
 

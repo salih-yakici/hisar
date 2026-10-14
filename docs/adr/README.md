@@ -2452,7 +2452,7 @@ ayırmayı (ayrı yetki) gerektirir — LiteLLM yeteneğine bağlı, ayrı karar
   `assistant_mock_tools` evaluation'ın (§2).
 - **Kara kutu (K1 a):** asistan çağrısı, yargıç (`judge` rolü) ve soru önerisi `AssistantProbe` portuyla; bugün
   portal-api'de `ChatService` (kurumun portal anahtarı, harcama kurum takımına, dakikalık sınır ortak, sağlık
-  ölçüsüne girmez). Platform anahtar sözleşmesi gelince (M1) harness `Runs` ile (§15.23). Asistan bilgisi
+  ölçüsüne girmez). H20'de platform anahtar sözleşmesi + harness `Runs` ile (§15.23). Asistan bilgisi
   `AssistantFacts`, portalın işlemiyle aynı transaction'da.
 - **Süreç (K2 a):** iş akışı portal-api süreç içi DBOS (`eval` kuyruğu, kiracı başına bölümlü). Ayırma koşulu
   toplu / otomatik değerlendirme (§16): önce K1 (b), sonra ayrı süreç; modül kodu değişmez.
@@ -2478,5 +2478,11 @@ sınırlı); modül sınırı ve port esnekliği korur.
 ürün katmanının süreç içi kalması (ölçülen yol müşterinin yolu değil); yeni bir kurumu otomatik açan kurulum (başvuru
 ve onay akışını betikleştirmek, TL "a").
 
-**Kalan.** `AssistantProbe` → harness `Runs` (M1, §15.23); bileşen katmanı tabanı (M1, M2, M3, H20); `--rescore`
+**Kalan.** `AssistantProbe` → harness `Runs` (H20, §15.23); `AssistantFacts` → studio sözleşmesi (M4, §15.24);
+bileşen katmanı tabanı (H20, M2, M3, M6; CI'da import denetimi); `--rescore`
 yerine Langfuse'tan yeniden puanlama gerekirse ayrı iş.
+
+**Düzeltme (2026-10-14, TL).** İlk metinde platform anahtar sözleşmesi ve koruma import'u "M1" diye yazıldı; M1
+sandbox'ın taşınmasıdır, platform M6'dadır ve M6'nın kapsamında anahtar sözleşmesi yoktu (sahipsiz geçiş kaydı).
+TL kararı: anahtar sözleşmesi ve `AssistantProbe` → `Runs` H20'de. Koruma import'u M6. `AssistantFacts` geçişi
+(M4) ve aşamaların `evals/` işleri docs/20'ye yazıldı; `evals/` betikleri CI'da import edilerek denetlenir.

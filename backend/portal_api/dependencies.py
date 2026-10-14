@@ -358,7 +358,7 @@ def get_library(request: Request) -> Library:
 def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
                            chat: ChatService = Depends(get_chat_service),
                            library: Library = Depends(get_library)) -> Evaluations:
-    """evaluation modülü (H19): portalın kiracı işlemi, asistan çağrısı ChatService ile (M1'e kadar)."""
+    """evaluation modülü (H19): portalın kiracı işlemi, asistan çağrısı ChatService ile (H20'ye kadar, §15.23)."""
     importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
     return EvaluationService(eval_scope(scope), importer, ChatAssistantProbe(chat), library, PORTAL_APP,
                              get_portal_settings().eval_suggest_batch)

@@ -730,8 +730,9 @@ yine kırılır.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
 18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py`). **H19:** iki katman — ürün katmanı
     (`evals/assistants/`) yalnızca genel HTTP API (iç import yok); bileşen katmanı yalnızca sözleşme, adaptör,
-    `dependencies`, `config` ve çekirdek. Kalan taban (11 import): arama hattı ve parçalayıcı → M2, koruma domain'i
-    → M1, harness servisleri → H20, araç kataloğu metni → M3.
+    `dependencies`, `config` ve çekirdek. Kalan taban (11 import), her biri o aşamanın iş listesinde (docs/20):
+    harness servisleri → H20, arama hattı ve parçalayıcı → M2, araç kataloğu metni → M3, koruma domain'i → M6.
+    Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **`sandbox_service/egress.py`** (süreç kökünde giriş noktası, ağ döngüsü) → M1'de `apps/sandbox_egress/`.
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
@@ -742,9 +743,11 @@ yine kırılır.
 22. **Kapandı (H19, göç 0054):** eski checkpoint tabloları (`agent_checkpoints`, `agent_checkpoint_writes`,
     `agent_checkpoint_blobs`) silindi.
 23. **evaluation'ın asistan çağrısı portal-api üzerinden** (H19): `AssistantProbe` portu bugün `ChatService` ile
-    (kurumun portal anahtarı ve dakikalık sınırı portal-api'de) → platform anahtar sözleşmesi gelince (M1) harness
-    `Runs` ile; o zamana kadar değerlendirme portal-api dışında koşamaz. Yeni çağıran bu portu kullanır, `ChatService`'i
-    doğrudan değil.
+    (kurumun portal anahtarı ve dakikalık sınırı portal-api'de) → **H20'de** (TL 2026-10-14) platform anahtar
+    sözleşmesi + harness `Runs` ile; o zamana kadar değerlendirme portal-api dışında koşamaz. Yeni çağıran bu portu
+    kullanır, `ChatService`'i doğrudan değil.
+24. **evaluation'ın asistan bilgisi studio deposundan** (H19): `AssistantFacts`'i portal-api adaptörü studio'nun
+    portal deposuyla uygular (`portal_api/adapters/evaluation.py`) → M4'te studio sözleşmesinin uygulaması olur.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
@@ -777,7 +780,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Dış (frontier) modeller | inference | LiteLLM sağlayıcısı + §7.13 politikası (açma, maskeleme, kayıt, çıkış izin listesi) | kapalı; genişleme noktası `ModelCatalog` (`available_models`, sağlayıcı kayıt defteri); açık kalemler b (kurum bazlı açma), d (zorunlu maskeleme), f (ayrı çıkış vekili) | kurum talebi + TL kararı |
 | RAGaaS → Knowledge Layer | knowledge | Kaynak bağlayıcı kayıt defteri (SharePoint, Confluence, dosya sunucusu …), artımlı senkron + ACL yayılımı | yükleme | 2027 1Ç |
 | GraphRAG | knowledge | Getirme stratejisi kayıt defteri (hibrit, graf) + `GraphIndex` portu | hibrit arama | 2027 2Y |
-| Değerlendirme ölçeği | evaluation | İş akışı ayrı sürece (`eval-worker`): önce `AssistantProbe`'un platform anahtar sözleşmesiyle uygulanması (§15.23), sonra giriş dosyası + compose servisi; modül kodu değişmez | portal-api süreç içi DBOS | toplu / otomatik değerlendirme (gece gerileme testi, pazaryeri paketi doğrulaması, model değişiminde bütün setler) |
+| Değerlendirme ölçeği | evaluation | İş akışı ayrı sürece (`eval-worker`): önce `AssistantProbe`'un platform anahtar sözleşmesiyle uygulanması (§15.23, H20), sonra giriş dosyası + compose servisi; modül kodu değişmez | portal-api süreç içi DBOS | toplu / otomatik değerlendirme (gece gerileme testi, pazaryeri paketi doğrulaması, model değişiminde bütün setler) |
 | Kayıtsız araç yanıtı | evaluation + harness | `LLMToolEmulator` (LangChain) kipi: kayıt yoksa taklit et, sonuç "taklit" işaretli ve yayın kapısına sayılmaz; kayıtlı yanıtlarla aynı `wrap_tool_call` kancası (H20) | kayıt yoksa açık "kayıtlı yanıt yok" hatası | kurum talebi + TL kararı |
 | Sektörel agent'lar | studio | Paket biçimi: asistan + skill + bağlantı ön ayarı + değerlendirme seti, katalogdan kurulur | tekil şablon | 2027 2Y |
 | Otonom iş akışları | harness | İş akışı grafiği (LangGraph), tetikleyiciler (zaman, olay), otonomi kademesi (politika ara katmanı) | onaylı yazma | 2028 |

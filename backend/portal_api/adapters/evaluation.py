@@ -4,7 +4,7 @@
   aynı işlemde okunur (ANAYASA §2).
 - `ChatAssistantProbe`: asistanı değerlendirme kanalında `ChatService` ile çalıştırır — kurumun portal anahtarı,
   harcama kurum takımına, dakikalık sınır ortak, sağlık ölçüsüne girmez (ADR-031). Platform anahtar sözleşmesi
-  gelince (M1) harness `Runs` ile değişir (ANAYASA §15).
+  gelince (H20) harness `Runs` ile değişir (ANAYASA §15.23).
 """
 from __future__ import annotations
 

@@ -184,7 +184,7 @@ EVALS = BACKEND.parent / "evals"
 _INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
-    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M1 (platform: koruma)
+    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M6 (platform: koruma)
     ("harness/run_eval.py", "agent_service.domain.caller"),                            # H20
     ("harness/run_eval.py", "agent_service.services.gateway_model"),                   # H20
     ("harness/run_eval.py", "agent_service.services.harness"),                         # H20
