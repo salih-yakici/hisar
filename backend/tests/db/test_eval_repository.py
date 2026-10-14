@@ -1,10 +1,10 @@
-"""PgEvalRepository (göç 0015): set değiştirme, koşu kopyası, sonuç + sayaçlar, kiracı yalıtımı, FK."""
+"""PgEvalStore (göç 0015): set değiştirme, koşu kopyası, sonuç + sayaçlar, kiracı yalıtımı, FK."""
 import pytest
 from sqlalchemy.exc import IntegrityError
 
 from hisar_core.db import tenant_session
-from portal_api.domain.evaluation import CaseResult, EvalCase, RunActor, RunStatus, Verdict
-from portal_api.repositories.evals import PgEvalRepository
+from modules.evaluation.adapters.pg_evals import PgEvalStore
+from modules.evaluation.contract import CaseResult, EvalCase, RunActor, RunStatus, Verdict
 
 ACTOR = RunActor("kc-1", "admin", ("ik",))
 
@@ -17,7 +17,7 @@ def _result(position: int, ok: bool, verdict=Verdict.CORRECT) -> CaseResult:
 async def test_cases_runs_results_and_isolation(app_sessions, tenants):
     acme, globex = tenants["acme"], tenants["globex"]
     async with tenant_session(app_sessions, acme["tenant"]) as s:
-        repo = PgEvalRepository(s, acme["tenant"])
+        repo = PgEvalStore(s, acme["tenant"])
         await repo.replace_cases(acme["assistant"], [EvalCase("A?", "x", ("x",), "a.pdf"), EvalCase("B?", refuse=True)])
         first = await repo.cases(acme["assistant"])
         await repo.replace_cases(acme["assistant"], [first[1], EvalCase("C?", "y")])     # A silinir, B korunur
@@ -41,17 +41,20 @@ async def test_cases_runs_results_and_isolation(app_sessions, tenants):
         results = await repo.results(run_id)
         assert [r.position for r in results] == [0, 1] and results[0].sources[0]["filename"] == "a.pdf"
     async with tenant_session(app_sessions, globex["tenant"]) as s:
-        repo = PgEvalRepository(s, globex["tenant"])
+        repo = PgEvalStore(s, globex["tenant"])
         assert await repo.run(run_id) is None and await repo.results(run_id) == []
         assert await repo.cases(acme["assistant"]) == [] and await repo.runs_since(24) == 0
     with pytest.raises(IntegrityError):                                                  # başka kiracının asistanı
         async with tenant_session(app_sessions, globex["tenant"]) as s:
-            await PgEvalRepository(s, globex["tenant"]).replace_cases(acme["assistant"], [EvalCase("X?", "y")])
+            await PgEvalStore(s, globex["tenant"]).replace_cases(acme["assistant"], [EvalCase("X?", "y")])
 
 
 async def test_passages_only_ready_long_text_of_given_collections(app_engine, app_sessions, tenants):
+    """Soru önerisi pasajları knowledge `Library` üzerinden (H19)."""
     from sqlalchemy import text as sql
     from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from modules.knowledge.adapters.pg_library import PgLibrary
 
     from .test_search_index import _chunk, _collection
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
@@ -62,29 +65,26 @@ async def test_passages_only_ready_long_text_of_given_collections(app_engine, ap
     await _chunk(app_engine, acme, cid, did, "kısa", 61, ordinal=2)
     await _chunk(app_engine, acme, cid, did, "| A | B |\n" + long, 62, ordinal=3)
     await _chunk(app_engine, acme, other_cid, other_did, long, 63, ordinal=1)
-    async with tenant_session(app_sessions, acme) as s:
-        repo = PgEvalRepository(s, acme)
-        assert await repo.passages([cid], 250, 10) == []                                  # doküman henüz hazır değil
+    library = PgLibrary(app_sessions)
+    assert await library.sample_passages(acme, (cid,), 250, 10) == []                    # doküman henüz hazır değil
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         await s.execute(sql("UPDATE documents SET status = 'ready' WHERE tenant_id = :t"), {"t": acme})
-    async with tenant_session(app_sessions, acme) as s:
-        found = await PgEvalRepository(s, acme).passages([cid], 250, 10)
-        assert [p.content for p in found] == [long] and found[0].document_id == did and found[0].filename
-    async with tenant_session(app_sessions, globex) as s:
-        assert await PgEvalRepository(s, globex).passages([cid], 250, 10) == []           # çapraz kiracı
+    found = await library.sample_passages(acme, (cid,), 250, 10)
+    assert [p.content for p in found] == [long] and found[0].document_id == did and found[0].filename
+    assert await library.sample_passages(globex, (cid,), 250, 10) == []                 # çapraz kiracı
 
 
 async def test_agent_fields_results_and_mock_tools_roundtrip(app_sessions, tenants):
     """ADR-047: ajan beklentileri, kayıtlı yanıtlar, adımlı sonuç, hedef / sürüm ve araç şemaları gerçek SQL ile."""
     from dataclasses import replace
 
-    from portal_api.domain.evaluation import MockSpec, ToolExpectation
+    from modules.evaluation.contract import MockSpec, ToolExpectation
     acme, globex = tenants["acme"], tenants["globex"]
     case = EvalCase("Jira?", expect_tools=(ToolExpectation("search", {"jql": "re:SCRUM"}, 1, 2),),
                     forbid_tools=("create",), behavior="asks_approval", max_steps=4, max_tokens=900,
                     mocks=(MockSpec("search", "SCRUM-1", {"jql": "SCRUM"}),))
     async with tenant_session(app_sessions, acme["tenant"]) as s:
-        repo = PgEvalRepository(s, acme["tenant"])
+        repo = PgEvalStore(s, acme["tenant"])
         await repo.replace_cases(acme["assistant"], [case])
         (saved,) = await repo.cases(acme["assistant"])
         assert replace(saved, id=None) == case
@@ -104,4 +104,4 @@ async def test_agent_fields_results_and_mock_tools_roundtrip(app_sessions, tenan
         tools = [t for t in await repo.mock_tools(acme["assistant"]) if t["connection"] == "jira"]
         assert [(t["tool"], t["description"]) for t in tools] == [("search", "yeni")]
     async with tenant_session(app_sessions, globex["tenant"]) as s:
-        assert await PgEvalRepository(s, globex["tenant"]).mock_tools(acme["assistant"]) == []
+        assert await PgEvalStore(s, globex["tenant"]).mock_tools(acme["assistant"]) == []

@@ -1,23 +1,27 @@
+"""evaluation deposunun Postgres uygulaması (göç 0015, 0040): RLS + her sorguda açık tenant_id (ANAYASA §7.1).
+Çağıranın açık transaction'ında çalışır (`EvalRecordsFor`, `EvalUnit`)."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.evaluation import (
+from hisar_core.errors import AppError
+from modules.evaluation.contract import (
     CaseResult,
     EvalCase,
     EvalRun,
+    LastEval,
     MockSpec,
-    Passage,
     RunActor,
     RunStatus,
     ToolExpectation,
     Verdict,
 )
-from portal_api.domain.publish import LastEval
+from modules.evaluation.domain.cases import clean_cases, norm
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
                   created_at, started_at, finished_at, target, version"""
@@ -52,8 +56,8 @@ def _run(r) -> EvalRun:
                    r.failed, r.error, r.created_at, r.started_at, r.finished_at, r.target, r.version)
 
 
-class PgEvalRepository:
-    """Altın set, koşular, sonuçlar (göç 0015): RLS + her sorguda açık tenant_id (ANAYASA §7.1)."""
+class PgEvalStore:
+    """`EvalStore` (ve sözleşmedeki `EvalRecords`): altın set, koşular, sonuçlar, kayıtlı araç şemaları."""
 
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
@@ -94,6 +98,14 @@ class PgEvalRepository:
                                         max_tokens, mocks)
                 VALUES (:t, :a, :p, :q, :e, :m, :s, :r, :g, CAST(:et AS jsonb), :ft, :b, :ms, :mt,
                         CAST(:mk AS jsonb))"""), params)
+
+    async def add_case(self, assistant_id: UUID, case: EvalCase, limit: int) -> list[EvalCase]:
+        existing = await self.cases(assistant_id)
+        if any(norm(c.question) == norm(case.question) for c in existing):
+            raise AppError("eval_case_duplicate", 409, "Bu soru değerlendirme setinde zaten var")
+        cases = clean_cases([*existing, replace(case, id=None)], limit)
+        await self.replace_cases(assistant_id, cases)
+        return await self.cases(assistant_id)
 
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
@@ -140,21 +152,6 @@ class PgEvalRepository:
              WHERE tenant_id = :t AND assistant_id = :a AND status IN ('queued', 'running')
              ORDER BY created_at DESC LIMIT 1"""), {"t": self._t, "a": assistant_id})).first()
         return _run(row) if row else None
-
-    async def passages(self, collection_ids: list[UUID], min_chars: int, limit: int) -> list[Passage]:
-        rows = await self._s.execute(text("""
-            SELECT ch.document_id, d.filename, ch.heading_path, ch.content FROM chunks ch
-              JOIN documents d ON d.tenant_id = ch.tenant_id AND d.id = ch.document_id AND d.status = 'ready'
-             WHERE ch.tenant_id = :t AND ch.collection_id = ANY(:c) AND ch.is_active
-               AND char_length(ch.content) >= :m AND ch.content NOT LIKE '| %' AND ch.content NOT LIKE 'Dipnot: %'
-             ORDER BY random() LIMIT :n"""), {"t": self._t, "c": collection_ids, "m": min_chars, "n": limit})
-        return [Passage(r.document_id, r.filename, tuple(r.heading_path or ()), r.content) for r in rows]
-
-    async def active_runs(self) -> list[EvalRun]:
-        rows = await self._s.execute(text(f"""
-            SELECT {_RUN_COLUMNS} FROM eval_runs WHERE tenant_id = :t AND status IN ('queued', 'running')
-             ORDER BY created_at"""), {"t": self._t})
-        return [_run(r) for r in rows]
 
     async def runs_since(self, hours: int) -> int:
         return (await self._s.execute(text("""

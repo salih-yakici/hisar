@@ -1,10 +1,11 @@
 """knowledge sözleşmesinin sahteleri (ANAYASA §9): bellek içi, Postgres uygulamasının anlamıyla aynı."""
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from uuid import UUID
 
-from modules.knowledge.contract import DocumentInfo, DocumentText
+from modules.knowledge.contract import DocumentInfo, DocumentText, Passage
 
 
 @dataclass(frozen=True)
@@ -91,3 +92,12 @@ class FakeLibrary:
             return None
         return DocumentText(DocumentInfo(document_id, d.collection, d.filename, d.page_count, len(sections)),
                             sections)
+
+    async def sample_passages(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], min_chars: int,
+                              limit: int) -> list[Passage]:
+        out = [Passage(c.document, d.filename, c.heading, c.content) for c in self.chunks
+               if c.active and (d := self.documents[c.document]).tenant == tenant_id and d.ready
+               and d.collection in collection_ids and len(c.content) >= min_chars
+               and not c.content.startswith(("| ", "Dipnot: "))]
+        random.shuffle(out)
+        return out[:limit]

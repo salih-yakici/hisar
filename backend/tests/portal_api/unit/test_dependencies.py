@@ -1,5 +1,6 @@
 """ADR-049 bağımlılık hesabı (saf): her sorun türü, taslak ↔ yayın önemi, değerlendirme araç / şema denetimi."""
 from hisar_core.assistants import Definition, Delegate
+from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation
 from portal_api.domain.dependencies import (
     Connection,
     Peer,
@@ -9,7 +10,6 @@ from portal_api.domain.dependencies import (
     mock_hash,
     uses,
 )
-from portal_api.domain.evaluation import EvalCase, MockSpec, ToolExpectation
 
 SCHEMA = {"type": "object", "properties": {"gun": {"type": "integer"}}}
 STATE = TenantState(

@@ -8,9 +8,9 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
+from modules.evaluation.contract import RunStatus
 from portal_api.domain.assistant_health import BUILTIN_NAMES
 from portal_api.domain.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
-from portal_api.domain.evaluation import RunStatus
 from portal_api.domain.usage import clean_range, fill_days, price_days, total
 from portal_api.ports import TenantScope, UsageSource
 from portal_api.services.assistant_health_service import AssistantHealthService

@@ -100,3 +100,15 @@ async def test_read_applies_chunk_acl_pages_and_tenant(world):
     assert await lib.read_document(acme, (ids["ik"],), (), ids["doc"], None, None) is None  # koleksiyon dışı
     assert await lib.read_document(acme, (), (), ids["doc"], None, None) is None
     assert await lib.read_document(globex, cols, (), ids["doc"], None, None) is None     # çapraz kiracı
+
+
+async def test_sample_passages_ready_active_long_enough_and_tenant_only(world):
+    """H19: değerlendirme sorusu önerisi — grup süzgeci yok (owner/admin işlemi), kiracı ve hazırlık süzgeci var."""
+    lib, acme, globex, ids = world
+    got = await lib.sample_passages(acme, (ids["open"],), 1, 10)
+    assert sorted(p.content for p in got) == ["birinci bölüm", "gizli bölüm"]             # etkin olmayan yok
+    assert {p.document_id for p in got} == {ids["doc"]} and {p.heading_path for p in got} == {("Madde 1",)}
+    assert [p.content for p in await lib.sample_passages(acme, (ids["open"],), 12, 10)] == ["birinci bölüm"]
+    assert len(await lib.sample_passages(acme, (ids["open"],), 1, 1)) == 1
+    assert await lib.sample_passages(acme, (), 1, 10) == []
+    assert await lib.sample_passages(globex, (ids["open"],), 1, 10) == []               # çapraz kiracı

@@ -1,5 +1,5 @@
-"""Değerlendirme koşusu iş akışı (ADR-024; H17): portal-api süreç içi işçisinde, `eval` kuyruğu (kiracı başına
-bölümlü).
+"""Değerlendirme koşusu iş akışı (ADR-024; H17; evaluation modülü, H19): portal-api süreç içi işçisinde, `eval`
+kuyruğu (kiracı başına bölümlü).
 
 Tek adım: çalıştırıcı her soruyu ayrı işlemde yazar ve yazılmış soruları atlar. İşçi yarıda kalırsa DBOS iş akışını
 kurtarır, adım kaldığı yerden sürer. İçerik (soru, cevap) DBOS'a girmez; adımın sonucu yalnızca koşu durumu.
@@ -8,18 +8,26 @@ Beklenmeyen hata adımda yakalanır (hata metni DBOS'a yazılmaz), koşu `intern
 from __future__ import annotations
 
 import logging
+from typing import Protocol
 from uuid import UUID
 
 from dbos import DBOS
 
-from portal_api.ports import EVAL_WORKFLOW
-from portal_api.services.evaluation_service import EvalRunner
+from modules.evaluation.contract import EVAL_WORKFLOW, RunStatus
 
 log = logging.getLogger("hisar.eval")
-_runner: EvalRunner | None = None
 
 
-def bind(runner: EvalRunner) -> None:
+class Runner(Protocol):
+    async def execute(self, tenant_id: UUID, run_id: UUID) -> RunStatus: ...
+
+    async def abort(self, tenant_id: UUID, run_id: UUID) -> None: ...
+
+
+_runner: Runner | None = None
+
+
+def bind(runner: Runner) -> None:
     """Süreç açılışında bağlanır (portal_api.main)."""
     global _runner
     _runner = runner

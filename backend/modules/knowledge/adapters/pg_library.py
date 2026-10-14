@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from modules.knowledge.contract import DocumentInfo, DocumentText
+from modules.knowledge.contract import DocumentInfo, DocumentText, Passage
 
 _COLLECTION_ACL = "(cardinality(c.allowed_groups) = 0 OR c.allowed_groups && CAST(:groups AS text[]))"
 
@@ -49,6 +49,14 @@ _CHUNKS = text("""
      LIMIT 400
 """)
 
+
+_SAMPLE = text("""
+    SELECT ch.document_id, d.filename, ch.heading_path, ch.content FROM chunks ch
+      JOIN documents d ON d.tenant_id = ch.tenant_id AND d.id = ch.document_id AND d.status = 'ready'
+     WHERE ch.tenant_id = :t AND ch.collection_id = ANY(:c) AND ch.is_active
+       AND char_length(ch.content) >= :m AND ch.content NOT LIKE '| %' AND ch.content NOT LIKE 'Dipnot: %'
+     ORDER BY random() LIMIT :n
+""")
 
 _NAMES = text("SELECT name FROM collections WHERE tenant_id = :t AND id = ANY(:ids) ORDER BY name")
 
@@ -101,3 +109,9 @@ class PgLibrary:
             return None
         return DocumentText(DocumentInfo(doc.id, doc.collection_id, doc.filename, doc.page_count, len(sections)),
                             sections)
+
+    async def sample_passages(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], min_chars: int,
+                              limit: int) -> list[Passage]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(_SAMPLE, {"t": tenant_id, "c": list(collection_ids), "m": min_chars, "n": limit})
+        return [Passage(r.document_id, r.filename, tuple(r.heading_path or ()), r.content) for r in rows]

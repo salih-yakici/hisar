@@ -11,6 +11,7 @@ from hisar_core.assistants import Definition
 from hisar_core.identity import Role
 from hisar_core.jobs import Events, Job, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
+from modules.evaluation.contract import EvalRecords
 from modules.knowledge.contract import CollectionDeleted
 from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
     NOTIFY_QUEUE,
@@ -29,14 +30,13 @@ from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
-from portal_api.domain.evaluation import CaseResult, EvalCase, EvalRun, Passage, RunActor, RunStatus
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 from portal_api.domain.general_assistant import GeneralAssistantSettings
 from portal_api.domain.generated_file import GeneratedFile
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
-from portal_api.domain.publish import AssistantVersion, LastEval, PublishRules
+from portal_api.domain.publish import AssistantVersion, PublishRules
 from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
 from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
@@ -354,66 +354,11 @@ class EmbedRepository(Protocol):
     async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None: ...
 
 
-class EvalRepository(Protocol):
-    """Asistan değerlendirmesi (ADR-024): altın set, koşular, sonuçlar."""
-
-    async def cases(self, assistant_id: UUID) -> list[EvalCase]: ...
-
-    async def replace_cases(self, assistant_id: UUID, cases: list[EvalCase]) -> None: ...
-
-    async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None, fingerprint: str | None = None) -> UUID: ...
-
-    async def latest_done(self, assistant_id: UUID) -> LastEval | None:
-        """Son biten değerlendirmenin skoru ve hangi taslakla koştuğu (ADR-043)."""
-        ...
-
-    async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None: ...
-
-    async def run_cases(self, run_id: UUID) -> list[EvalCase]:
-        """Koşunun başlatıldığı andaki set kopyası."""
-        ...
-
-    async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]: ...
-
-    async def active_run(self, assistant_id: UUID) -> EvalRun | None: ...
-
-    async def passages(self, collection_ids: list[UUID], min_chars: int, limit: int) -> list[Passage]:
-        """Bağlı koleksiyonlardan rastgele, yeterince uzun parçalar (tablo ve dipnot hariç; hazır dokümanlar)."""
-        ...
-
-    async def active_runs(self) -> list[EvalRun]:
-        """Kiracının kuyrukta ya da çalışan bütün koşuları (kurtarıcı için)."""
-        ...
-
-    async def runs_since(self, hours: int) -> int: ...
-
-    async def set_status(self, run_id: UUID, status: RunStatus, error: str | None = None) -> None: ...
-
-    async def results(self, run_id: UUID) -> list[CaseResult]: ...
-
-    async def add_result(self, run_id: UUID, result: CaseResult) -> None:
-        """Sonuç + sayaçlar; aynı sıra ikinci kez yazılmaz (işçi yeniden başlarsa)."""
-        ...
-
-
-class CaseImporter(Protocol):
-    def parse(self, filename: str, data: bytes) -> list[EvalCase]:
-        """Excel/CSV satırları → vakalar (doğrulanmamış). Bilinmeyen biçim: AppError(unsupported_eval_file)."""
-        ...
-
-
 # İş tanımları (H17): servis `uow.jobs.enqueue(...)` ile verisiyle aynı transaction'da kuyruğa koyar.
 PORTAL_APP = "hisar-portal"                    # portal-api süreç içi işçisi (DBOS)
-EVAL_QUEUE, EVAL_WORKFLOW = "eval", "studio.eval"
 # Webhook teslimi agent-service'in webhook-worker'ında; sözleşme agent_service.ports ile aynı (servisler birbirini
 # import etmez)
 WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
-
-
-def eval_job(tenant_id: UUID, run_id: UUID) -> Job:
-    """Değerlendirme koşusu (ADR-024): kiracı başına bölümlü, indekslemeden ayrı kuyruk."""
-    return Job(PORTAL_APP, EVAL_QUEUE, EVAL_WORKFLOW, f"eval:{run_id}", (tenant_id, run_id), partition=str(tenant_id))
 
 
 # Modüller arası olaylar (HS adım 3, K2): abone listesi açık ve tek yerde; tüketiciler portal-api süreç içi işçisinde
@@ -789,7 +734,7 @@ class TenantUnitOfWork(Protocol):
     guardrails: GuardrailRepository
     embeds: EmbedRepository
     mcp: McpRepository
-    evals: EvalRepository
+    evals: EvalRecords                  # evaluation sözleşmesi (H19); işlemle birlikte
     billing: BillingRepository
     runs: AssistantRunRepository
     conversations: ConversationRepository

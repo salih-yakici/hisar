@@ -20,7 +20,7 @@ APPS_DIR = BACKEND / "apps"
 # Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Alt dizin anahtarı (H17): sürecin
 # `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
-    "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference"},
+    "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation"},
     "agent_service": {"harness"},
     "rag_service": {"knowledge"},
     "ingest_worker": {"knowledge"},
@@ -48,7 +48,7 @@ BASELINE_FOREIGN_TABLES = {
 }
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
     "agent_service/services/agent_runner.py", "portal_api/api/schemas.py", "portal_api/dependencies.py",
-    "portal_api/domain/evaluation.py", "portal_api/ports.py", "portal_api/services/assistants_service.py",
+    "portal_api/ports.py", "portal_api/services/assistants_service.py",
 }
 BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
     "api_tools.py", "assistants.py", "documents", "mcp_rpc.py", "patterns.py",
@@ -129,7 +129,7 @@ def test_every_table_has_exactly_one_owner_module():
     missing = migration_tables() - set(owners)
     assert not missing, f"Anayasa §2'de sahibi olmayan tablo(lar): {sorted(missing)} — bir modüle ata"
     assert set(owners.values()) == {"platform", "inference", "knowledge", "studio", "harness", "connections",
-                                    "sandbox", "conversations"}
+                                    "sandbox", "conversations", "evaluation"}
 
 
 def test_processes_touch_only_their_modules_tables():

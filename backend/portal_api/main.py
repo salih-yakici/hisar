@@ -16,6 +16,7 @@ from hisar_core.documents.jobs import INGEST_QUEUE
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from modules.evaluation.contract import EVAL_QUEUE
 from modules.platform.contract import PendingApproval
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog
@@ -50,10 +51,10 @@ from portal_api.api import (
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules
-from portal_api.ports import EVAL_QUEUE, EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
+from portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
 from portal_api.workflows.conversations import events as _conversation_events  # noqa: F401 — tüketici kaydı
+from portal_api.workflows.evaluation import eval as eval_workflow
 from portal_api.workflows.platform import notify as notify_workflow
-from portal_api.workflows.studio import eval as eval_workflow
 from portal_api.workflows.studio import events as _studio_events  # noqa: F401 — tüketici kaydı
 
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)

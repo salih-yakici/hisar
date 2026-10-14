@@ -13,6 +13,7 @@ from uuid import UUID
 from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.skills import Skill, from_snapshot
+from modules.evaluation.contract import LastEval
 
 NOTE_MAX = 500
 
@@ -68,13 +69,6 @@ class PublishRules:
     changed_by: str | None = None
     changed_at: datetime | None = None
     # Dört göz bayrakları platformun onay sözleşmesinde (`ApprovalRules`, HS)
-
-
-@dataclass(frozen=True)
-class LastEval:
-    score: int                            # 0–100
-    fingerprint: str | None
-    finished_at: datetime | None
 
 
 @dataclass(frozen=True)

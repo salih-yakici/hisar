@@ -162,6 +162,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_rate_limiter: lambda: limiter,
         deps.get_directory: lambda: world,
         deps.get_scope: lambda: world,
+        deps.get_library: lambda: world,
         deps.get_identity_users: lambda: identities,
         deps.get_api_key_gateway: lambda: gateway,
         deps.get_object_store: lambda: store,

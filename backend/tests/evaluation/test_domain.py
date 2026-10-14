@@ -6,26 +6,12 @@ import pytest
 
 from hisar_core.documents.archive import ArchiveBounds
 from hisar_core.errors import AppError
-from portal_api.adapters.eval_import import SpreadsheetCaseImporter
-from portal_api.domain.evaluation import (
-    AgentRules,
-    EvalCase,
-    MockSpec,
-    Passage,
-    ToolExpectation,
-    Verdict,
-    agent_checks,
-    checks,
-    clean_case,
-    clean_cases,
-    judge_prompt,
-    parse_judgement,
-    parse_suggestions,
-    passed,
-    spread,
-    suggest_prompt,
-    suggest_record,
-)
+from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
+from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation, Verdict
+from modules.evaluation.domain.cases import AgentRules, clean_case, clean_cases
+from modules.evaluation.domain.checks import agent_checks, checks, passed
+from modules.evaluation.domain.judge import judge_prompt, parse_judgement
+from modules.evaluation.domain.suggest import Passage, parse_suggestions, spread, suggest_prompt, suggest_record
 
 SOURCES = [{"n": 1, "filename": "izin.pdf", "heading_path": ["Madde 2 — Yıllık izin"], "page_from": 3},
            {"n": 2, "filename": "ucret.pdf", "heading_path": ["Madde 5"], "page_from": 1}]

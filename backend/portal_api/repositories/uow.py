@@ -10,6 +10,7 @@ from hisar_core.durable import DbosJobs
 from hisar_core.jobs import Job, JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
+from modules.evaluation.contract import EvalRecordsFor
 from modules.platform.contract import ApprovalsFor, AuditLogFor
 from portal_api.ports import EVENT_SUBSCRIPTIONS
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
@@ -22,7 +23,6 @@ from portal_api.repositories.collections import PgCollectionRepository
 from portal_api.repositories.conversations import PgConversationRepository
 from portal_api.repositories.documents import PgDocumentRepository
 from portal_api.repositories.embeds import PgEmbedRepository
-from portal_api.repositories.evals import PgEvalRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
 from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
 from portal_api.repositories.generated_files import PgGeneratedFileRepository
@@ -48,10 +48,17 @@ class _NoJobs:
         raise RuntimeError("iş kuyruğu bağlanmadı (PgTenantScope jobs_client)")
 
 
+class _NoEvals:
+    """Değerlendirme deposu bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
+
+    def __getattr__(self, name: str):
+        raise RuntimeError("değerlendirme deposu bağlanmadı (PgTenantScope evals)")
+
+
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
-                 approvals: ApprovalsFor) -> None:
+                 approvals: ApprovalsFor, evals: EvalRecordsFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -68,7 +75,8 @@ class PgTenantUnitOfWork:
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         self.embeds = PgEmbedRepository(session, tenant_id)
         self.mcp = PgMcpRepository(session, tenant_id)
-        self.evals = PgEvalRepository(session, tenant_id)
+        # değerlendirme: evaluation modülü (H19), aynı transaction'da
+        self.evals = evals(session, tenant_id) if evals is not None else _NoEvals()
         self.billing = PgBillingRepository(session, tenant_id)
         self.runs = PgAssistantRunRepository(session, tenant_id)
         self.conversations = PgConversationRepository(session, tenant_id)
@@ -98,12 +106,13 @@ class PgTenantScope:
     """TenantScope: tenant_session (RLS bağlamı + tek işlem) içinde repository'ler."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
-                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor) -> None:
+                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
+                 evals: EvalRecordsFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
-        self._audit, self._approvals = audit, approvals
+        self._audit, self._approvals, self._evals = audit, approvals, evals
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
-                                     approvals=self._approvals)
+                                     approvals=self._approvals, evals=self._evals)

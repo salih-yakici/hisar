@@ -10,13 +10,13 @@ from hisar_core.assistants import Definition, Skill, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.evaluation.contract import LastEval
 from modules.platform.contract import ApprovalRules, ChangeRequest, Proposal, change, digest
 from modules.studio.contract import AssistantDeleted
 from portal_api.domain.assistant import Assistant, clean_collection_ids, clean_description, clean_name, slug_base
 from portal_api.domain.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
 from portal_api.domain.publish import (
     AssistantVersion,
-    LastEval,
     PublishRules,
     RuleResult,
     SkillUpdate,

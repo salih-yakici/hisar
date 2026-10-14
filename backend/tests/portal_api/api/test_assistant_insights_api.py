@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from hisar_core.identity import Role
-from portal_api.domain.evaluation import EvalRun, RunActor, RunStatus
+from modules.evaluation.contract import EvalRun, RunActor, RunStatus
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in

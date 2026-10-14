@@ -12,6 +12,11 @@ from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
+from modules.evaluation.adapters.pg_evals import PgEvalStore
+from modules.evaluation.contract import Evaluations
+from modules.evaluation.services.evaluation_service import EvaluationService
+from modules.evaluation.services.runner import EvalRunner
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
@@ -19,6 +24,8 @@ from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
 from modules.inference.services.reconciler import ModelReconciler
+from modules.knowledge.adapters.pg_library import PgLibrary
+from modules.knowledge.contract import Library
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
@@ -28,7 +35,7 @@ from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
-from portal_api.adapters.eval_import import SpreadsheetCaseImporter
+from portal_api.adapters.evaluation import ChatAssistantProbe, eval_scope
 from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
@@ -50,6 +57,7 @@ from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
 from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
+    PORTAL_APP,
     ApiBridge,
     ApiKeyGateway,
     AssistantGateway,
@@ -93,7 +101,6 @@ from portal_api.services.conversation_service import ConversationService
 from portal_api.services.dependencies_service import DependenciesService
 from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
-from portal_api.services.evaluation_service import EvalRunner, EvaluationService
 from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
 from portal_api.services.general_assistant_service import GeneralAssistantService
@@ -171,7 +178,7 @@ def get_model_catalog() -> ModelCatalog:
 def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
-                         approvals=PgApprovals)
+                         approvals=PgApprovals, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:
@@ -344,10 +351,17 @@ def get_webhooks_service(scope: TenantScope = Depends(get_scope)) -> WebhooksSer
     return WebhooksService(scope, get_portal_settings().mcp_dev_host_set)
 
 
+def get_library(request: Request) -> Library:
+    return PgLibrary(request.app.state.sessions)
+
+
 def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
-                           chat: ChatService = Depends(get_chat_service)) -> EvaluationService:
+                           chat: ChatService = Depends(get_chat_service),
+                           library: Library = Depends(get_library)) -> Evaluations:
+    """evaluation modülü (H19): portalın kiracı işlemi, asistan çağrısı ChatService ile (M1'e kadar)."""
     importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
-    return EvaluationService(scope, importer, chat, get_portal_settings().eval_suggest_batch)
+    return EvaluationService(eval_scope(scope), importer, ChatAssistantProbe(chat), library, PORTAL_APP,
+                             get_portal_settings().eval_suggest_batch)
 
 
 def build_eval_runner(state) -> EvalRunner:
@@ -361,7 +375,7 @@ def build_eval_runner(state) -> EvalRunner:
                        RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis), frozenset(state.skills),
                        streaming=False, model_name=get_model_catalog().name,
                        assistant_models=assistant_roles(get_model_catalog()))
-    return EvalRunner(tenant_scope(state), chat)
+    return EvalRunner(eval_scope(tenant_scope(state)), ChatAssistantProbe(chat))
 
 
 def build_schedules(state) -> list[Schedule]:

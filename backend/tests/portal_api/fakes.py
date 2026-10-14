@@ -18,6 +18,7 @@ from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 from portal_api.ports import EVENT_SUBSCRIPTIONS
+from tests.contracts.evaluation.fakes import FakeEvalStore
 from tests.contracts.platform.fakes import FakeApprovals
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
@@ -142,7 +143,7 @@ class FakeWorld:
         self.eval_runs: dict[UUID, tuple[UUID, object, list]] = {}  # koşu → (tenant, EvalRun, set kopyası)
         self.eval_results: dict[UUID, list] = {}                   # koşu → [CaseResult]
         self.eval_cases_per_assistant = 100
-        self.eval_passages: dict[UUID, list] = {}                  # tenant → [Passage]
+        self.eval_passages: dict[UUID, list] = {}                  # tenant → [Passage] (knowledge `Library`)
         self.eval_runs_per_day = 10
         self.sso: dict[UUID, tuple] = {}                           # tenant → (SsoConfig, sır)
 
@@ -183,6 +184,10 @@ class FakeWorld:
     async def active_count(self) -> int:
         return sum(t.status is TenantStatus.ACTIVE for t in self.tenants.values())
 
+    async def sample_passages(self, tenant_id, collection_ids, min_chars, limit):
+        """knowledge `Library` (H19: değerlendirme sorusu önerisi): test pasajları olduğu gibi."""
+        return list(self.eval_passages.get(tenant_id, []))[:limit]
+
     async def tenant_ids(self) -> list[UUID]:
         return [t.id for t in self.tenants.values()
                 if t.status in (TenantStatus.ACTIVE, TenantStatus.PROVISIONING, TenantStatus.SUSPENDED)]
@@ -222,7 +227,7 @@ class _FakeUoW:
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
         self.mcp = _FakeMcp(world, tenant_id)
-        self.evals = _FakeEvals(world, tenant_id)
+        self.evals = FakeEvalStore(world, tenant_id)
         self.billing = _FakeBilling(world, tenant_id)
         self.runs = _FakeRuns(world, tenant_id)
         self.conversations = _FakeConversations(world, tenant_id)
@@ -1353,103 +1358,6 @@ class FakeObjectStore:
         for k in keys:
             del self.objects[k]
         return len(keys)
-
-
-class _FakeEvals:
-    """EvalRepository: kiracıya süzülü (RLS gibi); listeler yerinde değiştirilmez (geri alma kopyası bozulmasın)."""
-
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    async def cases(self, assistant_id):
-        return list(self._w.eval_cases.get((self._t, assistant_id), []))
-
-    async def replace_cases(self, assistant_id, cases):
-        existing = {c.id for c in self._w.eval_cases.get((self._t, assistant_id), [])}
-        self._w.eval_cases[(self._t, assistant_id)] = [replace(c, id=c.id if c.id in existing else uuid4())
-                                                        for c in cases]
-
-    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None):
-        from portal_api.domain.evaluation import EvalRun, RunStatus
-        run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
-                      created_at=datetime.now(UTC), target=target, version=version)
-        self._w.eval_runs[run.id] = (self._t, run, list(cases))
-        self._w.__dict__.setdefault("eval_fingerprints", {})[run.id] = fingerprint
-        return run.id
-
-    async def latest_done(self, assistant_id):
-        from portal_api.domain.evaluation import RunStatus
-        from portal_api.domain.publish import LastEval
-        done = [r for t, r, _ in self._w.eval_runs.values()
-                if t == self._t and r.assistant_id == assistant_id and r.status == RunStatus.DONE]
-        if not done:
-            return None
-        last = max(done, key=lambda r: r.finished_at or r.created_at)
-        return LastEval(round(100 * last.passed / last.total) if last.total else 0,
-                        self._w.__dict__.get("eval_fingerprints", {}).get(last.id), last.finished_at)
-
-    def _get(self, run_id):
-        entry = self._w.eval_runs.get(run_id)
-        return entry if entry and entry[0] == self._t else None
-
-    async def run(self, run_id, *, lock=False):
-        entry = self._get(run_id)
-        return entry[1] if entry else None
-
-    async def run_cases(self, run_id):
-        entry = self._get(run_id)
-        return list(entry[2]) if entry else []
-
-    async def runs(self, assistant_id, limit):
-        mine = [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.assistant_id == assistant_id]
-        return sorted(mine, key=lambda r: r.created_at, reverse=True)[:limit]
-
-    async def active_run(self, assistant_id):
-        from portal_api.domain.evaluation import ACTIVE
-        return next((r for r in await self.runs(assistant_id, 1000) if r.status in ACTIVE), None)
-
-    async def passages(self, collection_ids, min_chars, limit):
-        return list(self._w.eval_passages.get(self._t, []))[:limit]
-
-    async def active_runs(self):
-        from portal_api.domain.evaluation import ACTIVE
-        return [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.status in ACTIVE]
-
-    async def runs_since(self, hours):
-        return sum(t == self._t for t, _, _ in self._w.eval_runs.values())
-
-    async def set_status(self, run_id, status, error=None):
-        entry = self._get(run_id)
-        if entry:
-            now = datetime.now(UTC)
-            run = replace(entry[1], status=status, error=error or entry[1].error,
-                          started_at=entry[1].started_at or (now if status.value == "running" else None),
-                          finished_at=now if status.value in ("done", "failed", "cancelled") else None)
-            self._w.eval_runs[run_id] = (entry[0], run, entry[2])
-
-    async def results(self, run_id):
-        return list(self._w.eval_results.get(run_id, [])) if self._get(run_id) else []
-
-    async def add_result(self, run_id, result):
-        entry = self._get(run_id)
-        current = self._w.eval_results.get(run_id, [])
-        if not entry or any(r.position == result.position for r in current):
-            return
-        self._w.eval_results[run_id] = current + [result]
-        run = entry[1]
-        ok, partial = result.passed, (not result.passed and result.verdict.value == "partial")
-        run = replace(run, done=run.done + 1, passed=run.passed + ok, partial=run.partial + partial,
-                      failed=run.failed + (not ok and not partial))
-        self._w.eval_runs[run_id] = (entry[0], run, entry[2])
-
-    async def mock_tools(self, assistant_id):
-        return [t for (tid, aid), items in self._w.__dict__.get("mock_tools", {}).items()
-                if tid == self._t and aid == assistant_id for t in items.values()]
-
-    async def save_mock_tools(self, assistant_id, tools):
-        store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
-        for t in tools:
-            store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
 
 
 class _FakeApiConnections:

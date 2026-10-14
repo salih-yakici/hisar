@@ -1,0 +1,143 @@
+"""Değerlendirme koşusu (ADR-024, ADR-047): işçide soru soru asistanı çağırır, yargıca sorar, kesin ve ajan
+kontrollerini uygular, sonucu hemen yazar — işçi yeniden başlarsa kaldığı yerden devam eder. İptal soru aralarında
+denetlenir. Sorular, cevaplar ve gerekçeler loglanmaz (ANAYASA §7.7).
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from uuid import UUID
+
+from hisar_core.assistants import Definition
+from hisar_core.errors import AppError
+from hisar_core.identity import Actor, Principal, Role
+from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, RunStatus, Verdict
+from modules.evaluation.domain.checks import agent_checks, checks, passed
+from modules.evaluation.domain.judge import JUDGE_SYSTEM, judge_prompt, parse_judgement
+from modules.evaluation.ports import EvalScope
+
+log = logging.getLogger("hisar.eval")
+
+RATE_RETRY_S = 15.0
+RATE_RETRIES = 8
+# Bu hatalar her soruda tekrarlanır: koşu durur (asistan silindi, kurum askıda, taslak geçersiz)
+_FATAL = {"not_found", "tenant_not_active", "forbidden", "validation_error", "tool_limit_reached",
+          "collection_not_found", "invalid_api_key"}
+
+
+class EvalRunner:
+    """İşçide tek koşu. Her soru ayrı işlemde yazılır."""
+
+    def __init__(self, scope: EvalScope, probe: AssistantProbe,
+                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+        self._scope, self._probe, self._sleep = scope, probe, sleep
+
+    async def execute(self, tenant_id: UUID, run_id: UUID) -> RunStatus:
+        async with self._scope(tenant_id) as unit:
+            run = await unit.evals.run(run_id, lock=True)
+            if run is None or run.status not in ACTIVE:
+                return run.status if run else RunStatus.FAILED
+            await unit.evals.set_status(run_id, RunStatus.RUNNING)
+            cases = await unit.evals.run_cases(run_id)
+            done = {r.position for r in await unit.evals.results(run_id)}
+            tools = [{k: t[k] for k in ("connection", "tool", "description", "input_schema")}
+                     for t in await unit.evals.mock_tools(run.assistant_id)]
+        actor = Principal(tenant_id, Actor.USER, run.actor.subject, Role(run.actor.role) if run.actor.role else None,
+                          run.actor.groups)
+        draft = None
+        if run.draft:
+            draft = (Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]])
+        try:
+            for position, case in enumerate(cases):
+                if position in done:
+                    continue
+                if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
+                    return RunStatus.CANCELLED
+                result = await self._evaluate(actor, run.assistant_id, draft, position, case, run.version, tools)
+                async with self._scope(tenant_id) as unit:
+                    await unit.evals.add_result(run_id, result)
+        except AppError as exc:
+            log.warning("eval.run_failed", extra={"run_id": str(run_id), "code": exc.code})
+            await self._finish(tenant_id, run_id, RunStatus.FAILED, exc.code)
+            return RunStatus.FAILED
+        await self._finish(tenant_id, run_id, RunStatus.DONE)
+        return RunStatus.DONE
+
+    async def _evaluate(self, actor: Principal, assistant_id: UUID, draft, position: int,
+                        case: EvalCase, version: int | None = None, tools: list[dict] | None = None) -> CaseResult:
+        started = time.monotonic()
+        # Bağlı sistem yanıtları kayıttan (ADR-047): koşu dış sisteme gitmez
+        eval_data = {"tools": tools or [],
+                     "mocks": [{"tool": m.tool, "args": m.args or None, "response": m.response, "is_error": m.is_error}
+                               for m in case.mocks]}
+        try:
+            reply = await self._retrying(lambda: self._probe.ask(actor, assistant_id, case.question, draft, version,
+                                                                 eval_data))
+        except AppError as exc:
+            if exc.code in _FATAL:
+                raise
+            return _error_result(position, case, f"Asistan cevap veremedi ({exc.code})")
+        sources = list(reply.sources)
+        duration = round((time.monotonic() - started) * 1000)
+        steps = list(reply.steps)
+        agent = agent_checks(case, steps, reply.answer, reply.tokens) if case.agentic or case.mocks else None
+        c = checks(case, reply.answer, sources)
+        if case.judged:
+            verdict, reason = await self._judge(actor, case, reply.answer)
+        else:   # yalnızca ajan beklentisi: yargıç yok, karar ajan kontrollerinden
+            ok = agent is not None and False not in (agent.tools_ok, agent.behavior_ok, agent.budget_ok)
+            verdict, reason = (Verdict.CORRECT if ok else Verdict.INCORRECT), "Ajan kontrolleri"
+        notes = (*c.notes, *(agent.notes if agent else ()))
+        reason = " ".join(filter(None, [reason, *(f"({n})" for n in notes)]))
+        return CaseResult(position, case.id, case.question, case.expected, case.refuse, reply.answer, verdict,
+                          reason, c.must_include_ok, c.source_ok, c.refuse_ok, passed(verdict, c, case.refuse, agent),
+                          tuple(sources), duration, reply.tokens, tuple(steps),
+                          agent.tools_ok if agent else None, agent.behavior_ok if agent else None,
+                          agent.budget_ok if agent else None, agent.step_count if agent else len(steps),
+                          tuple(notes))
+
+    async def _judge(self, actor: Principal, case: EvalCase, answer: str) -> tuple[Verdict, str]:
+        for _ in range(2):                     # okunamayan yargıç cevabı bir kez yeniden sorulur
+            try:
+                raw = await self._retrying(lambda: self._probe.judge(actor, JUDGE_SYSTEM, judge_prompt(case, answer)))
+            except AppError as exc:
+                if exc.code in _FATAL:
+                    raise
+                return Verdict.ERROR, f"Yargıç cevap veremedi ({exc.code})"
+            parsed = parse_judgement(raw)
+            if parsed:
+                return parsed
+        return Verdict.ERROR, "Yargıç cevabı okunamadı"
+
+    async def _retrying(self, call):
+        """Dakikalık asistan sınırı (portal sohbetiyle ortak) dolarsa bekleyip yeniden dener."""
+        for attempt in range(RATE_RETRIES + 1):
+            try:
+                return await call()
+            except AppError as exc:
+                if exc.code != "rate_limited" or attempt == RATE_RETRIES:
+                    raise
+                await self._sleep(RATE_RETRY_S)
+        raise AssertionError("ulaşılamaz")
+
+    async def _status(self, tenant_id: UUID, run_id: UUID) -> RunStatus | None:
+        async with self._scope(tenant_id) as unit:
+            run = await unit.evals.run(run_id)
+        return run.status if run else None
+
+    async def abort(self, tenant_id: UUID, run_id: UUID) -> None:
+        """Beklenmeyen hata: koşu failed (`internal_error`); ayrıntı logda."""
+        await self._finish(tenant_id, run_id, RunStatus.FAILED, "internal_error")
+
+    async def _finish(self, tenant_id: UUID, run_id: UUID, status: RunStatus, error: str | None = None) -> None:
+        async with self._scope(tenant_id) as unit:
+            run = await unit.evals.run(run_id, lock=True)
+            if run and run.status in ACTIVE:                 # iptal edildiyse iptal kalır
+                await unit.evals.set_status(run_id, status, error)
+
+
+def _error_result(position: int, case: EvalCase, reason: str) -> CaseResult:
+    return CaseResult(position, case.id, case.question, case.expected, case.refuse, "", Verdict.ERROR, reason,
+                      None, None, None, False)

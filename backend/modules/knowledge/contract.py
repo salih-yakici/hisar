@@ -1,7 +1,8 @@
 """knowledge sözleşmesi (ANAYASA §2, B2; HS): koleksiyon, doküman, arama.
 
 Olaylar FK yerine (HS adım 3, K2): tüketiciler kendi tablolarındaki bağı kendileri temizler (B1, B4).
-Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu tek yol (HS 4a).
+Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu tek yol (HS 4a); evaluation'ın soru
+önerisi pasajları (H19).
 """
 from __future__ import annotations
 
@@ -42,6 +43,15 @@ class DocumentText:
     info: DocumentInfo
     sections: tuple[tuple[tuple[str, ...], int | None, str], ...]   # (heading_path, page_from, içerik)
 
+
+@dataclass(frozen=True)
+class Passage:
+    """Hazır bir dokümandan okunabilir bir parça (değerlendirme sorusu önerisi, H19)."""
+    document_id: UUID
+    filename: str
+    heading_path: tuple[str, ...]
+    content: str
+
 class Library(Protocol):
     """Kiracının dokümanları — her çağrı kiracı + koleksiyon + grup süzgeçli (ANAYASA §7.1)."""
 
@@ -62,4 +72,10 @@ class Library(Protocol):
 
     async def read_document(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], groups: tuple[str, ...],
                             document_id: UUID, page_from: int | None, page_to: int | None) -> DocumentText | None:
+        ...
+
+    async def sample_passages(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], min_chars: int,
+                              limit: int) -> list[Passage]:
+        """Rastgele pasajlar: hazır dokümanlar, etkin parçalar, en az `min_chars`; tablo satırı ve dipnot değil.
+        Grup süzgeci yok — yalnızca owner/admin işlemi (değerlendirme sorusu önerisi) çağırır."""
         ...

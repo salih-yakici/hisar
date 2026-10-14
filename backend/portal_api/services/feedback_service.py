@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from portal_api.domain.evaluation import EvalCase, clean_cases, norm
+from modules.evaluation.contract import EvalCase
 from portal_api.domain.feedback import (
     CANDIDATE_TAG,
     CANDIDATES_LIMIT,
@@ -94,12 +94,8 @@ class FeedbackService:
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             await self._open_candidate(uow, assistant_id, candidate_id)
-            existing = await uow.evals.cases(assistant_id)
-            if any(norm(c.question) == norm(case.question) for c in existing):
-                raise AppError("eval_case_duplicate", 409, "Bu soru değerlendirme setinde zaten var")
-            new = replace(case, id=None, tag=case.tag or CANDIDATE_TAG)
-            cases = clean_cases([*existing, new], (await uow.effective_limits())[Limit.EVAL_CASES_PER_ASSISTANT])
-            await uow.evals.replace_cases(assistant_id, cases)
+            cases = await uow.evals.add_case(assistant_id, replace(case, id=None, tag=case.tag or CANDIDATE_TAG),
+                                             (await uow.effective_limits())[Limit.EVAL_CASES_PER_ASSISTANT])
             await uow.feedback.set_candidate_status(candidate_id, "accepted")
             await uow.audit.append("eval_candidate.accepted", resource=str(assistant_id), actor_type="user",
                                    detail={"cases": len(cases)})

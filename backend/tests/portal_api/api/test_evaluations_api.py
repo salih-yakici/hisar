@@ -4,10 +4,12 @@ from uuid import UUID, uuid4
 import pytest
 
 from hisar_core.identity import Role
+from modules.evaluation.contract import RunStatus
+from modules.evaluation.services.runner import EvalRunner
+from modules.knowledge.contract import Passage
+from portal_api.adapters.evaluation import ChatAssistantProbe, eval_scope
 from portal_api.dependencies import get_model_catalog
-from portal_api.domain.evaluation import Passage, RunStatus
 from portal_api.services.chat_service import ChatService
-from portal_api.services.evaluation_service import EvalRunner
 
 from ..fakes import FakeModelGateway, claims
 from .conftest import CSRF, sign_in
@@ -37,7 +39,7 @@ def _runner(world, gateway, assistants, chat_keys, limiter):
     async def sleep(s):
         sleeps.append(s)
     chat = ChatService(world, gateway, assistants, FakeModelGateway(assistants), chat_keys, limiter, frozenset())
-    return EvalRunner(world, chat, sleep=sleep), sleeps
+    return EvalRunner(eval_scope(world), ChatAssistantProbe(chat), sleep=sleep), sleeps
 
 
 async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):

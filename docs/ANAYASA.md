@@ -82,7 +82,8 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, koruma kuralları (guardrails), denetim kaydı, idempotency, onay (dört göz, genel onay sözleşmesi; HS) | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` `audit_log` `idempotency_keys` `change_requests` `tenant_approval_rules` | çekirdek; diğerleri buna bağlı |
 | **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` `model_reconcile_log` | evet — OpenAI uyumlu API (LiteLLM) |
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
-| **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, değerlendirme, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `assistant_mock_tools` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `eval_cases` `eval_runs` `eval_results` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
+| **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı (eşik karşılaştırması dahil), kurum skill'i, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
+| **evaluation** (değerlendirme; H19) | Asistanın altın seti, kayıtlı araç yanıtları, değerlendirme koşusu ve puanlama (yargıç `judge` rolüyle), yayın kapısına son sonuç (`LastEval`) | `eval_cases` `eval_runs` `eval_results` `assistant_mock_tools` | portal içinde (iş akışı portal-api süreç içi; ayırma koşulu §16) |
 | **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `agent_checkpoints` `agent_checkpoint_writes` `agent_checkpoint_blobs` (eski, sonraki göçte silinir) `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` | evet |
@@ -104,7 +105,7 @@ akış — **içerik ve müşteri anahtarı yoktur, yalnızca kimlikler** (§7.2
 LangGraph checkpoint tabloları bu istisnaya girmez: harness'ın kiracı tablolarıdır, içerik taşır, RLS + FORCE'a
 tabidir.
 
-**Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations;
+**Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
 (knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox). Bir süreç birden çok modülü
@@ -694,7 +695,8 @@ yine kırılır.
 3. **portal-api harness ve sandbox tablolarında** (`assistant_runs`, `generated_files`, `tenant_webhooks`,
    `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
 4. **400 satırı aşan dosyalar** (`agent_runner.py` 1.327, `portal_api/api/schemas.py`, `portal_api/ports.py`,
-   `portal_api/dependencies.py`, `portal_api/domain/evaluation.py`, `portal_api/services/assistants_service.py`).
+   `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
+   kapandı (H19: `modules/evaluation/domain/` dört dosya).
 5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
    `documents/`, `mcp_rpc`, `sandbox_net`) → sahip modüllerin sözleşmesine. **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
@@ -736,6 +738,10 @@ yine kırılır.
     taşınırken (M aşaması) `modules/platform/`'a.
 22. **Eski checkpoint tabloları** (`agent_checkpoints`, `agent_checkpoint_writes`, `agent_checkpoint_blobs`):
     ADR-064'ten beri okunmaz, yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
+23. **evaluation'ın asistan çağrısı portal-api üzerinden** (H19): `AssistantProbe` portu bugün `ChatService` ile
+    (kurumun portal anahtarı ve dakikalık sınırı portal-api'de) → platform anahtar sözleşmesi gelince (M1) harness
+    `Runs` ile; o zamana kadar değerlendirme portal-api dışında koşamaz. Yeni çağıran bu portu kullanır, `ChatService`'i
+    doğrudan değil.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

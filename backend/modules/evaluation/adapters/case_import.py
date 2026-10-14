@@ -15,7 +15,7 @@ import zipfile
 
 from hisar_core.documents.archive import ArchiveBounds, ArchiveTooLarge, check_archive
 from hisar_core.errors import AppError
-from portal_api.domain.evaluation import EvalCase
+from modules.evaluation.contract import EvalCase
 
 MAX_ROWS = 1000
 _COLUMNS = {

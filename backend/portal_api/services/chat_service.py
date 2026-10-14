@@ -21,7 +21,6 @@ from portal_api.domain.chat import (
     clean_messages,
 )
 from portal_api.domain.collection import Collection, can_view, is_manager, search_groups
-from portal_api.domain.evaluation import JUDGE_MODEL
 from portal_api.domain.general_assistant import GENERAL_MODEL
 from portal_api.ports import (
     ApiKeyGateway,
@@ -34,6 +33,7 @@ from portal_api.ports import (
 
 log = logging.getLogger("hisar.chat")
 
+JUDGE_MODEL = "judge"             # değerlendirme yargıcının rolü (kural 3)
 CHAT_KEY_TTL_S = 3600            # LiteLLM anahtarının ömrü
 CHAT_KEY_CACHE_S = 3300          # Redis'te bundan önce düşer: süresi dolmak üzere anahtar kullanılmaz
 
