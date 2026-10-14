@@ -801,6 +801,22 @@ bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conv
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
 kalır.
 
+## Tek koşu tablosu `runs` (göç 0055, H20 adım 7, harness)
+
+`assistant_runs` (koşu özeti) ve `api_runs` (çalıştırma API'si) birleşti. Her satır bir çalıştırma (LangGraph run):
+portal / gömme / değerlendirme / önizleme koşusu bitince tek satır; `/v1/runs` nesnesi ilk çalıştırmanın satırı
+(girdi, çıktı, yaşam döngüsü), onaydan sonraki devam alt satır (`parent_id`). `thread_id` adım 8 için.
+```sql
+status text CHECK (status IN ('pending','running','interrupted','success','error'))   -- Agent Protocol
+-- /v1/runs dış adları: pending→queued, running, interrupted→requires_action (bekleyen işlem varsa) | cancelled,
+--                      success→completed, error→failed (dış sözleşme değişmedi)
+-- özet sütunları aynı adlarla (outcome, finish, duration_ms, tool_calls, timeline …); analitik `outcome IS NOT NULL`
+TRIGGER runs_finished_immutable   -- success / error satırı değiştirilemez (eski "yalnızca eklenir" güvencesi)
+GRANT SELECT (özet sütunları) ON runs TO hisar_ro   -- input / output / required_action kapalı
+```
+Veri taşındı (`api_runs` → üst satırlar, `assistant_runs` → satırlar, `api_run_id` → `parent_id`);
+`assistant_ops_health` yeni tablodan. Eski iki tablo okunmaz, yazılmaz; sonraki aşamanın göçünde silinir.
+
 ## evaluation modülü (göç 0054, H19, ADR-058)
 
 `eval_cases`, `eval_runs`, `eval_results`, `assistant_mock_tools` evaluation modülünün (`modules/evaluation/`;

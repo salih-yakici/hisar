@@ -242,7 +242,7 @@ class AgentRunner:
             sum(1 for e in result.trace if e.get("k") == "model") if result else 0,
             result.retries if result else 0, bool(result and result.fallback_used),
             finish(exc, result), tuple(result.trace) if result else (),
-            str(ctx.run_id) if ctx.run_id else None)
+            str(ctx.run_id) if ctx.run_id else None, ctx.resuming)
         if record.retries or record.fallback_used:
             metrics.observe_recovery(record.retries, record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,

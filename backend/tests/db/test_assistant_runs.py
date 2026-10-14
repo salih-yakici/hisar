@@ -1,5 +1,6 @@
-"""Asistan koşu özeti (göç 0020, ADR-031): agent-service yazar, portal kendi kurumununkini toplar; RLS kurumları
-ayırır; değerlendirme koşuları ölçüye girmez; satır değiştirilemez; süpürücü saklama süresi dolanı siler."""
+"""Asistan koşu özeti (ADR-031; göç 0055 `runs`): agent-service yazar, portal kendi kurumununkini toplar; RLS
+kurumları ayırır; değerlendirme koşuları ölçüye girmez; biten koşu değiştirilemez; `hisar_ro` yalnızca içeriksiz
+sütunları okur; süpürücü saklama süresi dolanı siler."""
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -56,14 +57,20 @@ async def test_runs_are_aggregated_per_tenant_without_eval(app_engine, tenants):
     assert [p["assistant_slug"] for p in (await _stats(app_engine, globex))[0]] == ["satis"]   # RLS
 
 
-async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, tenants):
+async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, ro_engine, tenants):
     acme = tenants["acme"]["tenant"]
     log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     await log.record(acme, _run(slug="eski", started=NOW - timedelta(days=120)))
     await log.record(acme, _run(slug="yeni"))
-    with pytest.raises(DBAPIError, match="permission denied"):
+    with pytest.raises(DBAPIError, match="biten koşu değiştirilemez"):                   # göç 0055 tetikleyicisi
         async with tenant_session(async_sessionmaker(app_engine), acme) as s:
-            await s.execute(text("UPDATE assistant_runs SET outcome = 'answered' WHERE tenant_id = :t"), {"t": acme})
+            await s.execute(text("UPDATE runs SET outcome = 'answered' WHERE tenant_id = :t AND assistant_slug = 'yeni'"),
+                            {"t": acme})
+    async with ro_engine.connect() as conn:                                               # hisar_ro: özet evet, içerik hayır
+        await conn.execute(text("SELECT assistant_slug, outcome, duration_ms FROM runs LIMIT 1"))
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with ro_engine.connect() as conn:
+            await conn.execute(text("SELECT input FROM runs LIMIT 1"))
     with pytest.raises(DBAPIError):                                                       # içerik alanı yok, biçim
         await log.record(acme, _run(rule="kötü kelime var"))
     async with PgHarnessRetentionScope(async_sessionmaker(app_engine, expire_on_commit=False))(acme) as store:
@@ -158,3 +165,36 @@ async def test_day_range_is_utc_whatever_the_process_time_zone(app_engine, tenan
     finally:
         monkeypatch.delenv("TZ")
         _time.tzset()
+
+
+async def test_api_run_lifecycle_in_single_table(app_engine, app_sessions, tenants):
+    """H20 adım 7 (göç 0055): /v1/runs koşusu ve özetleri tek tabloda. Dış durum adları aynı; ilk çalıştırmanın özeti
+    API satırına, onaydan sonraki devam alt satır; portal koşu izi API koşusuna bağlanır; biten koşu değişmez."""
+    from dataclasses import replace
+
+    from agent_service.adapters.runs_db import DbRunStore
+    acme = tenants["acme"]["tenant"]
+    store, log = DbRunStore(app_sessions), DbRunLog(app_sessions)
+    run = await store.create(acme, "e" * 24, "anahtar", "assistant:yasam@v2", "queued", {"messages": []})
+    assert run.status == "queued"
+    await store.claim(acme, run.id)
+    first = replace(_run(slug="yasam", channel="api"), api_run_id=str(run.id), finish="approval")
+    await log.record(acme, first)                                                     # özet API satırına
+    paused = await store.update(acme, run.id, "requires_action", {"text": "onay"}, {"type": "approve_tool_call"})
+    assert paused.status == "requires_action"
+    await log.record(acme, replace(first, finish="answered", resumed=True))           # devam: alt satır
+    done = await store.update(acme, run.id, "completed", {"text": "tamam"})
+    assert done.status == "completed" and done.output == {"text": "tamam"}
+    async with tenant_session(app_sessions, acme) as s:
+        rows = (await s.execute(text("SELECT id, parent_id, status, outcome FROM runs WHERE tenant_id = :t "
+                                     "AND (id = :r OR parent_id = :r) ORDER BY parent_id NULLS FIRST"),
+                                {"t": acme, "r": run.id})).all()
+        repo = PgAssistantRunRepository(s, acme)
+        child = await repo.get_run(rows[1].id)
+    assert [(r.parent_id, r.status, r.outcome) for r in rows] == [(None, "success", "answered"),
+                                                                   (run.id, "success", "answered")]
+    assert child["api_run_id"] == run.id
+    with pytest.raises(DBAPIError, match="biten koşu değiştirilemez"):
+        await store.update(acme, run.id, "failed", error_code="x")
+    cancelled = await store.create(acme, "e" * 24, None, "assistant:yasam", "queued", {"messages": []})
+    assert (await store.update(acme, cancelled.id, "cancelled")).status == "cancelled"   # interrupted, işlemsiz

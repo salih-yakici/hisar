@@ -1,6 +1,6 @@
 """Çalıştırma API'si (ADR-046): `/v1/runs` — senkron, akış (SSE) ve arka plan; onay (`requires_action`) ve devam.
 
-Asistan aynı ajan döngüsüyle (AgentRunner) çalışır; çalıştırma kaydı (api_runs) yalnızca başlatan anahtarındır.
+Asistan aynı ajan döngüsüyle (AgentRunner) çalışır; çalıştırma kaydı (`runs`, göç 0055) yalnızca başlatan anahtarındır.
 Onaya düşen çalıştırma aynı kimlikle `actions` ucundan sürer: karar ajan döngüsüne `hisar_action` olarak gider ve
 checkpointer'daki thread kaldığı yerden devam eder (ADR-044). Arka plan görevleri süreç içidir (tek kopya): süreç
 yeniden başlarsa yarım kalan çalıştırma okunurken `failed: interrupted` olur. İçerik loglanmaz (ANAYASA §7.7).

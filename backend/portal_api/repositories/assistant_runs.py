@@ -1,5 +1,6 @@
-"""Asistan koşu özetleri (göç 0020, ADR-031): yalnızca okuma; RLS + açık tenant_id (ANAYASA §7.1).
-Değerlendirme ve önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
+"""Asistan koşu özetleri (ADR-031; göç 0055 `runs`, harness tablosu): yalnızca okuma; RLS + açık tenant_id (ANAYASA
+§7.1). Özeti yazılmış koşular (`outcome` dolu; çalıştırma API'sinin henüz koşmamış kaydı değil). Değerlendirme ve
+önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
@@ -8,7 +9,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_RANGE = ("tenant_id = :t AND channel NOT IN ('eval', 'preview') AND started_at >= :s AND started_at < :e"
+_RANGE = ("tenant_id = :t AND outcome IS NOT NULL AND channel NOT IN ('eval', 'preview') AND started_at >= :s"
+          " AND started_at < :e"
           " AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)")
 
 
@@ -37,7 +39,7 @@ class PgAssistantRunRepository:
                    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms,
                    round(avg(context_tokens) FILTER (WHERE context_tokens > 0))::int AS avg_context_tokens,
                    count(*) FILTER (WHERE history_dropped > 0) AS windowed
-              FROM assistant_runs WHERE {_RANGE}
+              FROM runs WHERE {_RANGE}
              GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
@@ -48,20 +50,20 @@ class PgAssistantRunRepository:
                    count(*) FILTER (WHERE outcome = 'error') AS errors,
                    count(*) FILTER (WHERE outcome = 'not_found') AS not_found,
                    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms
-              FROM assistant_runs WHERE {_RANGE}
+              FROM runs WHERE {_RANGE}
              GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
     async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
-            SELECT assistant_slug, error_category, count(*) AS n FROM assistant_runs
+            SELECT assistant_slug, error_category, count(*) AS n FROM runs
              WHERE {_RANGE} AND outcome = 'error' GROUP BY assistant_slug, error_category"""),
             self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
     async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
-            SELECT coalesce(guard_rule, 'word') AS rule, count(*) AS n FROM assistant_runs
+            SELECT coalesce(guard_rule, 'word') AS rule, count(*) AS n FROM runs
              WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
@@ -74,7 +76,7 @@ class PgAssistantRunRepository:
                    count(*) FILTER (WHERE c->>'error' = 'unreachable') AS unreachable,
                    count(*) FILTER (WHERE c->>'error' = 'tool_error') AS tool_error,
                    count(*) FILTER (WHERE c->>'error' = 'timeout') AS timeout
-              FROM assistant_runs r, jsonb_array_elements(r.tool_calls) AS c
+              FROM runs r, jsonb_array_elements(r.tool_calls) AS c
              WHERE {_RANGE.replace('tenant_id', 'r.tenant_id')} AND c->>'tool' LIKE 'mcp:%'
              GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
@@ -82,7 +84,7 @@ class PgAssistantRunRepository:
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT id, started_at, assistant_slug, error_code, error_category, guard_rule, request_id
-              FROM assistant_runs WHERE {_RANGE} AND outcome = 'error'
+              FROM runs WHERE {_RANGE} AND outcome = 'error'
              ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, n=limit))
         return [dict(r._mapping) for r in rows]
 
@@ -91,8 +93,8 @@ class PgAssistantRunRepository:
                         limit: int, before: datetime | None = None) -> list[dict]:
         """Koşu listesi (değerlendirme ve önizleme dahil; kanal süzgeciyle). İçerik yok."""
         rows = await self._s.execute(text(f"""
-            SELECT {_RUN_COLS} FROM assistant_runs
-             WHERE tenant_id = :t AND started_at >= :s AND started_at < :e
+            SELECT {_RUN_COLS} FROM runs
+             WHERE tenant_id = :t AND outcome IS NOT NULL AND started_at >= :s AND started_at < :e
                AND (CAST(:a AS text) IS NULL OR assistant_slug = :a)
                AND (CAST(:c AS text) IS NULL OR channel = :c)
                AND (CAST(:f AS text) IS NULL OR coalesce(finish, CASE outcome WHEN 'error' THEN 'error'
@@ -104,6 +106,8 @@ class PgAssistantRunRepository:
 
     async def get_run(self, run_id: UUID) -> dict | None:
         row = (await self._s.execute(text(f"""
-            SELECT {_RUN_COLS}, timeline, context_tokens, history_dropped, api_run_id
-              FROM assistant_runs WHERE tenant_id = :t AND id = :id"""), {"t": self._t, "id": run_id})).first()
+            SELECT {_RUN_COLS}, timeline, context_tokens, history_dropped,
+                   coalesce(parent_id, CASE WHEN key_ref IS NOT NULL THEN id END) AS api_run_id
+              FROM runs WHERE tenant_id = :t AND id = :id AND outcome IS NOT NULL"""),
+            {"t": self._t, "id": run_id})).first()
         return dict(row._mapping) if row else None

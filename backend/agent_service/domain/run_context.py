@@ -31,6 +31,7 @@ class RunContext:
     record_mode: bool = False                   # değerlendirme kayıt kipi (ADR-047)
     recorded: recorded_mod.Recorded | None = None   # değerlendirmenin kayıtlı yanıtları
     inline_files: Mapping[str, bytes] = field(default_factory=dict)   # çalıştırma API'sinin girdi dosyaları
+    resuming: bool = False                      # onay kararıyla devam (aynı koşunun yeni çalıştırması)
 
 
 def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -49,7 +50,7 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         caller.user or embed_session(caller, body),
         workspace(caller, body) if channel == "portal" else None,
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
-        dict(inline_files or {}))
+        dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict))
 
 
 def split_version(slug: str) -> tuple[str, int | str | None]:

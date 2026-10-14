@@ -84,7 +84,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı (eşik karşılaştırması dahil), kurum skill'i, gömme ayarı, kurum talimatı, genel asistan ayarı | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `tenant_agent_settings` `tenant_general_assistant` | portal içinde |
 | **evaluation** (değerlendirme; H19) | Asistanın altın seti, kayıtlı araç yanıtları, değerlendirme koşusu ve puanlama (yargıç `judge` rolüyle), yayın kapısına son sonuç (`LastEval`) | `eval_cases` `eval_runs` `eval_results` `assistant_mock_tools` | portal içinde (iş akışı portal-api süreç içi; ayırma koşulu §16) |
-| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `api_runs` `assistant_runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
+| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `runs` `api_runs` `assistant_runs` (eski iki tablo, sonraki göçte silinir) `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
@@ -693,7 +693,7 @@ yine kırılır.
 1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
    (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
 2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
-3. **portal-api harness ve sandbox tablolarında** (`assistant_runs`, `generated_files`, `tenant_webhooks`,
+3. **portal-api harness ve sandbox tablolarında** (`runs`, `generated_files`, `tenant_webhooks`,
    `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
 4. **400 satırı aşan dosyalar** (`portal_api/api/schemas.py`, `portal_api/ports.py`,
    `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
@@ -752,6 +752,8 @@ yine kırılır.
     kullanır, `ChatService`'i doğrudan değil.
 24. **evaluation'ın asistan bilgisi studio deposundan** (H19): `AssistantFacts`'i portal-api adaptörü studio'nun
     portal deposuyla uygular (`portal_api/adapters/evaluation.py`) → M4'te studio sözleşmesinin uygulaması olur.
+25. **Eski koşu tabloları** (`assistant_runs`, `api_runs`): H20 adım 7'den (göç 0055, `runs`) beri okunmaz,
+    yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

@@ -53,7 +53,13 @@ class RunRecord:
     fallback_used: bool = False
     finish: str | None = None            # answered | not_found | empty | turn_limit | approval | error
     timeline: tuple[dict, ...] = ()
-    api_run_id: str | None = None
+    api_run_id: str | None = None        # çalıştırma API'sinin koşusu (ADR-046)
+    resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)
+
+    @property
+    def status(self) -> str:
+        """Agent Protocol durumu (göç 0055): onayda duran `interrupted`, hata `error`, gerisi `success`."""
+        return "interrupted" if self.finish == "approval" else "error" if self.outcome == "error" else "success"
 
 
 def classify(exc: BaseException) -> tuple[str, str, str | None]:

@@ -199,7 +199,8 @@ class FileStore(Protocol):
 
 # --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------
 class RunStore(Protocol):
-    """api_runs (göç 0039): kiracı süzgeçli; yalnızca başlatan anahtarın izi (key_ref) ile okunur."""
+    """Çalıştırma API'si koşuları (göç 0055 `runs`): kiracı süzgeçli; yalnızca başlatan anahtarın izi (key_ref)
+    ile okunur."""
 
     async def create(self, tenant_id: UUID, key_ref: str, key_alias: str | None, model: str, status: str,
                      input: dict) -> Run: ...

@@ -37,14 +37,16 @@ class PgHarnessRetention:
         return result.rowcount or 0
 
     async def purge_assistant_runs(self, older_than: timedelta) -> int:
+        """Portal / gömme / değerlendirme koşuları (anahtarsız; göç 0055 `runs`)."""
         return await self._delete(
-            "DELETE FROM assistant_runs WHERE tenant_id = :t AND started_at < now() - CAST(:ttl AS interval)",
-            ttl=older_than)
+            "DELETE FROM runs WHERE tenant_id = :t AND key_ref IS NULL AND parent_id IS NULL "
+            "AND coalesce(started_at, created_at) < now() - CAST(:ttl AS interval)", ttl=older_than)
 
     async def purge_api_runs(self, older_than: timedelta) -> int:
+        """Çalıştırma API'si koşuları ve devamları (kurumun `api_run_retention_days` kısıtı)."""
         return await self._delete(
-            "DELETE FROM api_runs WHERE tenant_id = :t AND updated_at < now() - CAST(:ttl AS interval)",
-            ttl=older_than)
+            "DELETE FROM runs WHERE tenant_id = :t AND (key_ref IS NOT NULL OR parent_id IS NOT NULL) "
+            "AND updated_at < now() - CAST(:ttl AS interval)", ttl=older_than)
 
     async def purge_generated_files(self) -> int:
         return await self._delete("DELETE FROM generated_files WHERE tenant_id = :t AND expires_at < now()")
