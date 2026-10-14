@@ -665,10 +665,11 @@ güncel, sır yok.
 - `docs/12-gelistirme-sureci.md`, `docs/13-roller.md`, `docs/14-kod-mimarisi.md` **kaldırıldı**; yerlerini bu belge aldı.
 - Kodda ve belgelerde eski numaralı kurallara ("kural N") verilen atıflar `ANAYASA §7.N` biçimine çevrildi.
 - **ADR-041** (Deep Agents harness'ı): araçları ve ara katmanları kapatıp kendi yürütücüsünü yazma kısmı §6.1 Ç2 ile
-  geçersizdir; harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşınır (yeni ADR ile).
+  geçersizdir. **ADR-059 (H20):** harness LangChain `create_agent` + `wrap_tool_call` / `wrap_model_call` ara
+  katmanları + `ContextEditingMiddleware` üzerinde; deepagents kalktı.
 - Eski "Kullanılmayanlar: Outbox" kararı geçersizdir; modüller arası olaylar outbox ile (§5).
-- **ADR-047 / ADR-054**'teki elle iç içe onay (`ApprovalScope`) geçici çözümdür; §6.1 Ç1'e göre alt çizge ad alanlarına
-  taşınır.
+- **ADR-047 / ADR-054**'teki elle iç içe onay: **ADR-059 (H20 adım 5)** ile LangGraph iç içe grafik ad alanlarına
+  taşındı; `ApprovalScope` yalnızca bekleyen işlem kaydının anahtarı.
 - Süreç başına katman modeli (servis = birim) yerini modül sınırlarına bırakır (§2–§4).
 - **ADR-055 eki 1 (2026-10-12):** yama yasağı (§1.1), kapısız kod yasağı ve TL → denetmen → kod sırası (§10),
   yetenek iddiasında kanıt (§6, §12), bağlayıcı teknoloji yığını tablosu (§8), altyapı tabloları (§2).
@@ -692,8 +693,10 @@ yine kırılır.
 1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
    (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
 2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
-3. **portal-api harness ve sandbox tablolarında** (`runs`, `generated_files`, `tenant_webhooks`,
-   `webhook_deliveries`, `tenant_sandbox_domains`) → o modülün router'ı olarak.
+3. **portal-api sandbox tablosunda** (`tenant_sandbox_domains`) → M1. **Harness tabloları kapandı (H20 adım 10):**
+   `runs`, `generated_files`, `tenant_webhooks`, `webhook_deliveries` harness sözleşmesinden (`RunStats`,
+   `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`), SQL `modules/harness/adapters/`'ta; portal router'ı
+   sözleşmeyi çağırır (H19 emsali; router'lar M6'da `apps/` bileşimine).
 4. **400 satırı aşan dosyalar** (`portal_api/api/schemas.py`, `portal_api/ports.py`,
    `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
@@ -706,9 +709,10 @@ yine kırılır.
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **knowledge yazma yolu port dışında** (`ingest-worker` → `chunks`'a doğrudan pgvector yazımı) → `VectorIndex`.
 7. **`portal-api` tek UoW'si bütün tabloları taşıyor** → modül başına UoW.
-8. **Ajan çalıştırıcısı çerçeveyi atlıyor** (§6.1 Ç1–Ç3, Ç7: girdi bugün metin) → motor + bağlam + araç
-   sağlayıcıları + ara katmanlar + olay akışlı girdi/çıktı;
-   çalıştırma varlığı birleşir (`api_runs` + `assistant_runs`), dayanıklı çalıştırma ve kira gelir.
+8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
+   katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
+   (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
+   thread koşuları. Eski `api_runs` / `assistant_runs` tabloları sonraki aşamanın göçünde silinir (madde 25).
 9. **Kodun `backend/modules/` yapısında olmaması** (§4) → modüller aşama aşama taşınır. `modules/*` ve `apps/*` için
    tablo sahipliği, modül import'u (B2, göreli import yasağı), katman yönü ve dosya boyutu testleri hazır; ilk taşınan
    modülle birlikte devreye girer.

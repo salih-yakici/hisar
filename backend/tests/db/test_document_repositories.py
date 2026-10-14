@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults
+from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -19,7 +20,7 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 @pytest.fixture
 def scope(app_engine):
-    return PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
+    return PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables)
 
 
 async def _doc(uow, collection_id, name="a.pdf"):

@@ -18,6 +18,7 @@ from modules.evaluation.contract import Evaluations
 from modules.evaluation.services.evaluation_service import EvaluationService
 from modules.evaluation.services.runner import EvalRunner
 from modules.harness.adapters.http_runs import HttpRuns
+from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
@@ -182,7 +183,7 @@ def get_model_catalog() -> ModelCatalog:
 def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
-                         approvals=PgApprovals, idempotency=PgIdempotency, evals=PgEvalStore)
+                         approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:

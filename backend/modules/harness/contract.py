@@ -6,13 +6,16 @@ Adım 4b — pazaryeri genişleme noktaları (docs/planlar/MP.md §6):
   Sözleşme yalnızca standart kütüphane kullandığından `langgraph_sdk` tipleri içe aktarılmaz; adlar aynıdır.
 - Kiracının yapılandırma değerleri LangGraph'ın `context` kavramıdır; şeması JSON Schema olarak dışarı verilir
   (doğrulama ve JSON Schema üretimi harness uygulamasında, Pydantic ile).
+
+H20 adım 10 (§15.3): portalın harness tablolarına erişimi (koşu istatistikleri ve izi, üretilen dosya, webhook
+ayarları) bu sözleşmeden; SQL harness'in adaptörlerinde. Portal'ın kiracı işlemine `HarnessTablesFor` ile bağlanır.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Protocol, TypedDict
+from datetime import date, datetime
+from typing import Any, Protocol, TypedDict
 from uuid import UUID
 
 from langgraph_sdk.schema import Command, StreamPart
@@ -156,3 +159,117 @@ class Runs(Protocol):
                command: Command | None = None) -> AsyncIterator[StreamPart]:
         """`metadata`, `messages` (metin), `custom` (adım), `values` (son durum), `error`, `end` parçaları."""
         ...
+
+
+# --- Portalın harness tablolarına erişimi (H20 adım 10, §15.3) ---------------------------------------------------
+# Kiracı işlemine bağlı (oturum + kiracı): portalın denetim, onay ve değerlendirme sözleşmeleriyle aynı desen.
+
+# Tarayıcıda çalıştırılabilir / betik taşıyabilen türler (html, svg, js…) asla kendi türüyle dönmez
+SAFE_TYPES = frozenset({
+    "application/pdf", "text/csv", "text/plain", "application/json", "image/png", "image/jpeg",
+    "application/zip",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+})
+
+
+@dataclass(frozen=True)
+class GeneratedFile:
+    """Sandbox'ta üretilen dosya (ADR-042): yalnızca üreten kullanıcı (ya da kurum yöneticisi) indirir."""
+    id: UUID
+    user_subject: str
+    assistant_slug: str
+    name: str
+    size: int
+    content_type: str
+    object_key: str
+    created_at: datetime
+    expires_at: datetime
+
+    @property
+    def served_type(self) -> str:
+        return self.content_type if self.content_type in SAFE_TYPES else "application/octet-stream"
+
+
+@dataclass(frozen=True)
+class Webhook:
+    id: UUID
+    url: str
+    events: tuple[str, ...]
+    status: str                    # active | suspended
+    failures: int
+    last_status: str | None
+    last_error: str | None
+    last_at: datetime | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Delivery:
+    id: UUID
+    event: str
+    status: str                    # pending | delivered | failed
+    attempts: int
+    last_error: str | None
+    created_at: datetime
+    delivered_at: datetime | None
+
+
+class RunStats(Protocol):
+    """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma."""
+
+    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+
+    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+
+    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+
+    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+
+    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+
+    async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
+
+    async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
+                        limit: int, before: datetime | None = None) -> list[dict]: ...
+
+    async def get_run(self, run_id: UUID) -> dict | None: ...
+
+    async def end_users(self, start: date, end: date, limit: int) -> list[dict]:
+        """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
+        ...
+
+
+class GeneratedFiles(Protocol):
+    async def get(self, file_id: UUID) -> GeneratedFile | None: ...
+
+
+class WebhookSettings(Protocol):
+    """Kurumun webhook'ları ve teslim kaydı (göç 0041, ADR-048)."""
+
+    async def list(self) -> list[Webhook]: ...
+
+    async def get(self, webhook_id: UUID) -> Webhook | None: ...
+
+    async def create(self, url: str, events: tuple[str, ...], secret: str, actor: str) -> UUID: ...
+
+    async def delete(self, webhook_id: UUID) -> None: ...
+
+    async def set_secret(self, webhook_id: UUID, secret: str) -> None: ...
+
+    async def activate(self, webhook_id: UUID) -> None: ...
+
+    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict) -> UUID: ...
+
+    async def deliveries(self, webhook_id: UUID, limit: int) -> list[Delivery]: ...
+
+
+class HarnessTables(Protocol):
+    runs: RunStats
+    generated_files: GeneratedFiles
+    webhooks: WebhookSettings
+
+
+# (açık transaction, kiracı) → HarnessTables
+HarnessTablesFor = Callable[[Any, UUID], HarnessTables]

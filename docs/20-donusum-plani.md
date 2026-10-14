@@ -80,7 +80,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 5a | **AP** Agent Protocol: asistan uçları ve thread kaydı (adım 0–2). **Kapandı (2026-10-13):** kalan iş (thread'de koşu, arka plan koşusu, onay, kayıtlı webhook, dışarı açma) LangGraph'ın kendi yöntemiyle H20'de (`docs/planlar/AP.md` §8) | HS | M | ADR-063 |
 | 6 | **H18** inference modülü + dış modeller için genişleme noktası (dış modeller kapalı) | HS | M | ADR-057 |
 | 7 | **H19** evaluation modülü | HS, H16 | M | ADR-058 |
-| 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı | HS, H17, H19 | L + XL | ADR-059 |
+| 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı. **Kapandı (2026-10-14):** `docs/planlar/H20.md` §8 | HS, H17, H19 | L + XL | ADR-059 |
 | 8a | **MP** ajan pazaryeri: `marketplace` modülü, mühürlü paketler, kurulum, yapılandırma paneli, kapalı şablon paket (`docs/planlar/MP.md`; genişleme noktaları HS adım 4'te) | H20 | L | ADR-062 |
 | 9–14 | **M1–M6** modül taşımaları | HS (M2 ayrıca H17; M3 ayrıca H20 — MCP yığını; M4 ayrıca H19; M6 ayrıca M1–M5) | M / L | M2: ADR-061; §8'e dokunan her aşama ADR ister |
 | ∥ | **F1** ön yüz yeniden yapısı | P0 | L | — |

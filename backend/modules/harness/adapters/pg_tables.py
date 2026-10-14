@@ -1,0 +1,17 @@
+"""`HarnessTablesFor` uygulaması (H20 adım 10, §15.3): portalın kiracı işlemine harness tablolarının erişimi."""
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from modules.harness.adapters.pg_generated_files import PgGeneratedFileRepository
+from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
+from modules.harness.adapters.pg_webhook_settings import PgWebhookRepository
+
+
+class PgHarnessTables:
+    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
+        self.runs = PgAssistantRunRepository(session, tenant_id)
+        self.generated_files = PgGeneratedFileRepository(session, tenant_id)
+        self.webhooks = PgWebhookRepository(session, tenant_id)

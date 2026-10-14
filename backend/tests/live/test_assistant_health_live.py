@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.main import create_app
 from hisar_core.db import make_engine, tenant_session
-from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
 from .db_helpers import owner_exec
 from .test_agent_spend_live import tenant_key  # noqa: F401 — fixture

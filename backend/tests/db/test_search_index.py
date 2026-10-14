@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.limits import load_defaults
+from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -29,7 +30,7 @@ def _lit(v: list[float]) -> str:
 
 
 async def _collection(app_engine, tenant_id, groups=()):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables)
     async with scope(tenant_id) as uow:
         cid = await uow.collections.create(f"arama-{uuid.uuid4().hex[:6]}", None, groups)
         did = uuid.uuid4()

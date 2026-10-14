@@ -2486,3 +2486,47 @@ yerine Langfuse'tan yeniden puanlama gerekirse ayrı iş.
 sandbox'ın taşınmasıdır, platform M6'dadır ve M6'nın kapsamında anahtar sözleşmesi yoktu (sahipsiz geçiş kaydı).
 TL kararı: anahtar sözleşmesi ve `AssistantProbe` → `Runs` H20'de. Koruma import'u M6. `AssistantFacts` geçişi
 (M4) ve aşamaların `evals/` işleri docs/20'ye yazıldı; `evals/` betikleri CI'da import edilerek denetlenir.
+
+## ADR-059 — harness çerçevenin üzerinde; tek koşu tablosu, DBOS'ta dayanıklı koşu, Agent Protocol (H20, 2026-10-14)
+
+**Karar.** Ajan çalışma zamanı (harness) LangChain v1 / LangGraph'ın kendi mekanizmalarıyla yeniden kuruldu
+(`docs/planlar/H20.md`, K1–K12; adım kanıtları §8).
+- **Çerçeve (adım 1–6):** deepagents kalktı; `create_agent` + `HisarMiddleware` (`wrap_model_call`: boş / bozuk
+  cevap, yedek model) + araç katmanları (`wrap_tool_call`: iz, kurum kuralı, yazma kipi / onay, adım, kayıtlı yanıt;
+  yürütme ToolNode'da). Tipli bağlam `RunContext` (`runtime.context`). Bağlam bütçesi `ContextEditingMiddleware`
+  (kendi `ContextEdit`'imiz). `HumanInTheLoopMiddleware`, `ModelFallbackMiddleware`, `Model/ToolCallLimitMiddleware`
+  kanıtla değerlendirildi, kullanılmadı (K2–K4). Alt asistan iç içe grafik: onay LangGraph ad alanlarıyla, tek
+  `Command(resume)` zinciri sürer. MCP oturumu ve taşıma `langchain-mcp-adapters` (resmî `mcp` SDK'sı); araç tanımı
+  katalogdan (K5).
+- **Koşu (adım 7):** `assistant_runs` + `api_runs` → harness'in tek `runs` tablosu (Agent Protocol durumları, özet
+  sütunları, biten koşu değişmez, `hisar_ro` yalnızca özet; K6). `/v1/runs` arka plan koşusu DBOS'ta (`agent-runs`,
+  runs-worker DBOS işçisi; Arq kalktı): DBOS'ta yalnızca kimlik, şifreli anahtar / dosya / karar satırda ve koşu
+  bitince silinir; işçi düşerse grafik checkpointer'daki son süper adımdan sürer, koşu birikimleri (adım, kaynak, iz)
+  `ToolMessage.artifact` ile checkpoint'e girer. `/v1/runs` Pydantic şemaları ve `Idempotency-Key` (platform
+  sözleşmesi).
+- **Agent Protocol (adım 8):** thread durumu ve geçmişi checkpointer'dan; thread'de koşu (arka plan, wait, stream,
+  liste, iptal, join, sil), `multitask_strategy` reject / enqueue (K8, K10), onayda `command.resume` (K12), akışa
+  yeniden bağlanma (K7a: metin parçası saklanmaz), thread silme olayı → harness tüketicisi, koşu başına webhook
+  (kurumun kayıtlı adresi), son kullanıcı ölçümü (`runs.end_user`, LiteLLM `user` kiracı önekli). Dışarıda yalnızca
+  `/agent/threads…` (K9).
+- **Sınırlar (adım 9–10):** platform `CallKeys` (kısa ömürlü çağrı anahtarı, dakikalık sınır); değerlendirme
+  `RunsAssistantProbe` (harness `Runs` + `CallKeys`) ile portal sohbetinden bağımsız. Portalın harness tablolarına
+  erişimi harness sözleşmesinden (`RunStats`, `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`); router
+  portal'da kalır (H19 emsali, TL), M6'da `apps/` bileşimine. `evals/harness` ajanı bağlama noktasından kurar.
+
+**Gerekçe.** §6 / §6.1: önce kullandığımız çerçevenin yeteneği. Kendi döngümüz, süpürücümüz, kuyruğumuz ve elle iç
+içe onayımız çerçevenin karşıladığı işi tekrar yapıyordu; her biri ayrı hata yüzeyiydi.
+
+**Önceki ADR'lere ek.** ADR-041: deepagents ve kendi yürütücü kalktı (§14). ADR-044: kesintili çalıştırma
+checkpointer'da; thread koşularında durum kalıcı (`hisar_thread`). ADR-046: `/v1/runs` arka planı DBOS'ta, şema ve
+`Idempotency-Key`; sync / stream istek sürecinde. ADR-047 / ADR-054: alt asistan onayı iç içe grafik ad alanlarıyla;
+değerlendirme yoklaması `Runs` + `CallKeys`. ADR-048: Redis yalnızca kiracı kapısı (`gate:*`).
+
+**Reddedilenler.** `HumanInTheLoopMiddleware` (onay kaydı, kurum kuralı ve kuru çalıştırma kendi katmanımızda kalır;
+kanıt H20 §8 adım 4); `convert_mcp_tool_to_langchain_tool` (ad ve şema katalogdan); her thread koşusunu DBOS'ta
+yürütmek (akışta metin parçası kalmazdı, K10); LiteLLM `/customer/daily/activity` ile son kullanıcı kırılımı
+(kiracıya göre süzmüyor); router'ları şimdi modüle taşımak (M6'da iki kez taşınırdı).
+
+**Kalan.** Eski `assistant_runs` / `api_runs` tablolarının silinmesi (§15.25, sonraki aşamanın göçü);
+`tenant_sandbox_domains` (M1); değerlendirmenin ayrı sürece alınması (§16); istek sürecinde süren thread koşusunun
+silmeden sonra yazabileceği yetim checkpoint (seyrek; gerekirse sayaç).

@@ -7,9 +7,11 @@
 
 - `services/gateway_model.py` — `GatewayChatModel`: LangChain sohbet modeli, var olan `ModelGateway` portunu
   sarar (LiteLLM, müşterinin anahtarı, ADR-009). Gövde biçimi öncekiyle aynı; `langchain-openai` kullanılmaz.
-- `services/harness.py` — `HisarMiddleware`: araç **izin listesi** (modele yalnızca bu çalıştırmanın araçları gider;
-  uydurulan araç adı çerçeveye düşmez), tur sınırı, bağlam bütçesi kancası, kullanım, araç yürütme Hisar
-  politikasıyla (onaylı yazma, süre, hata türü, adım). Çerçeve talimat eklemez, özetleme yapmaz.
+- `services/harness.py` — `HisarMiddleware` (`wrap_model_call`): araç **izin listesi** (modele yalnızca bu
+  çalıştırmanın araçları gider; uydurulan araç adı çerçeveye düşmez), tur sınırı, boş / bozuk cevapta yeniden deneme
+  ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen
+  kaygıları `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım,
+  kayıtlı yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
 - `domain/run_context.py` — `RunContext`: isteğin tipli, değişmez bağlamı (çağıran, kanal, ortam, koşu, sahip,
   çalışma alanı, değerlendirme kaydı); ajana `runtime.context` olarak gider (§6.1 Ç3, H20).
 - `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
@@ -17,6 +19,9 @@
   `stream_mode=["messages","values","custom"]`), sonuç. Asistan çözme `assistant_resolver.py`, araç kurulumu
   `tool_setup.py`, alt asistan ve `arac_ara` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
+- **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`agent-runs`,
+  runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol
+  thread'inin durumu checkpointer'da kalıcıdır; thread silinince olayla temizlenir. Uçlar ve biçim docs/03.
 
 Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanıt. `max_tool_calls` ile sınırlı.
 

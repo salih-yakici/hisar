@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.contract import Library
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -52,7 +53,7 @@ async def world(request, app_engine, tenants):
     await _chunk(app_engine, acme, open_c, doc, "eski bölüm", 42, active=False, ordinal=3)
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     pending = uuid4()
-    scope = PgTenantScope(sessions, DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency)
+    scope = PgTenantScope(sessions, DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables)
     async with scope(acme) as uow:                              # kuyrukta kalan (hazır olmayan) doküman
         await uow.documents.create(pending, open_c, "zz-bekleyen.md", "text/markdown", f"k/{pending}", 1, "h", None)
     async with tenant_session(sessions, acme) as s:

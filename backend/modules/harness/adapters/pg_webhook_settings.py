@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.webhook import Delivery, Webhook
+from modules.harness.contract import Delivery, Webhook
 
 _COLS = "id, url, events, status, failures, last_status, last_error, last_at, created_at"
 

@@ -12,6 +12,9 @@ from hisar_core.identity import Role
 from hisar_core.jobs import Events, Job, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
 from modules.evaluation.contract import EvalRecords
+from modules.harness.contract import GeneratedFiles as GeneratedFileRepository  # noqa: F401 — H20 adım 10
+from modules.harness.contract import RunStats as AssistantRunRepository  # noqa: F401
+from modules.harness.contract import WebhookSettings as WebhookRepository  # noqa: F401
 from modules.knowledge.contract import CollectionDeleted
 from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
     NOTIFY_QUEUE,
@@ -33,7 +36,6 @@ from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 from portal_api.domain.general_assistant import GeneralAssistantSettings
-from portal_api.domain.generated_file import GeneratedFile
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
@@ -554,31 +556,6 @@ class ConversationRepository(Protocol):
     async def delete_all(self, user_id: UUID) -> int: ...
 
 
-class AssistantRunRepository(Protocol):
-    """Asistan koşu özetleri (ADR-031): içeriksiz, yalnızca okuma; değerlendirme koşuları hariç."""
-
-    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
-
-    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
-
-    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
-
-    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
-
-    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
-
-    async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
-
-    async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
-                        limit: int, before: datetime | None = None) -> list[dict]: ...
-
-    async def get_run(self, run_id: UUID) -> dict | None: ...
-
-    async def end_users(self, start: date, end: date, limit: int) -> list[dict]:
-        """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
-        ...
-
-
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
 
@@ -594,10 +571,6 @@ class AttachmentRepository(Protocol):
     async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
-
-
-class GeneratedFileRepository(Protocol):
-    async def get(self, file_id: UUID) -> GeneratedFile | None: ...
 
 
 class SandboxFiles(Protocol):
@@ -648,26 +621,6 @@ class GeneralAssistantRepository(Protocol):
     async def get(self) -> GeneralAssistantSettings: ...
 
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
-
-
-class WebhookRepository(Protocol):
-    """Kurumun webhook'ları ve teslim kaydı (göç 0041, ADR-048)."""
-
-    async def list(self) -> list: ...
-
-    async def get(self, webhook_id: UUID): ...
-
-    async def create(self, url: str, events: tuple[str, ...], secret: str, actor: str) -> UUID: ...
-
-    async def delete(self, webhook_id: UUID) -> None: ...
-
-    async def set_secret(self, webhook_id: UUID, secret: str) -> None: ...
-
-    async def activate(self, webhook_id: UUID) -> None: ...
-
-    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict) -> UUID: ...
-
-    async def deliveries(self, webhook_id: UUID, limit: int) -> list: ...
 
 
 class SandboxDomainRepository(Protocol):

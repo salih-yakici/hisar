@@ -110,7 +110,7 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
     from datetime import UTC, datetime, timedelta
 
     from agent_service.adapters.run_log_db import DbRunLog
-    from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+    from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
     from .test_assistant_runs import _run
 

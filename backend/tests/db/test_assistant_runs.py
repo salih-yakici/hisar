@@ -12,7 +12,7 @@ from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.domain.run_record import RunRecord, ToolCall
 from agent_service.workflows.harness.retention import PgHarnessRetentionScope
 from hisar_core.db import tenant_session
-from portal_api.repositories.assistant_runs import PgAssistantRunRepository
+from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
 NOW = datetime.now(UTC)
 TODAY = NOW.date()

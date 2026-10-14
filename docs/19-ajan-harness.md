@@ -16,7 +16,8 @@ yeteneklerden biri. Her asistan aynı harness'te, sürümlü, test edilip yayın
 ## 2. Temel: hazır harness, bizim politikamız
 
 > **Kısmen geçersiz — ANAYASA §6, §14, ADR-055.** Deep Agents'ın araçlarını ve ara katmanlarını kapatıp kendi
-> yürütücüsünü yazma yaklaşımı geçersizdir; harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşınır.
+> yürütücüsünü yazma yaklaşımı geçersizdir; harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşındı
+> (**H20, ADR-059**; güncel yapı docs/07). Aşağıdaki tarihçe olduğu gibi kalır.
 
 **Seçim: LangChain Deep Agents** (MIT; LangChain `create_agent` + middleware + LangGraph üzerinde). Claude Code /
 Claude Agent SDK'nın kalıplarını izler; ihtiyacımızın çoğu kutudan çıkar:

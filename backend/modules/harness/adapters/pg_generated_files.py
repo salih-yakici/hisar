@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.generated_file import GeneratedFile
+from modules.harness.contract import GeneratedFile
 
 
 class PgGeneratedFileRepository:

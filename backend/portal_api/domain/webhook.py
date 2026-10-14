@@ -7,39 +7,13 @@ from __future__ import annotations
 
 import ipaddress
 import secrets
-from dataclasses import dataclass
-from datetime import datetime
 from urllib.parse import urlsplit
-from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.harness.contract import Delivery, Webhook  # noqa: F401 — tipler harness sözleşmesinde (H20 adım 10)
 
 EVENTS = ("run.requires_action", "run.completed", "run.failed")
 URL_MAX = 500
-
-
-@dataclass(frozen=True)
-class Webhook:
-    id: UUID
-    url: str
-    events: tuple[str, ...]
-    status: str                    # active | suspended
-    failures: int
-    last_status: str | None
-    last_error: str | None
-    last_at: datetime | None
-    created_at: datetime
-
-
-@dataclass(frozen=True)
-class Delivery:
-    id: UUID
-    event: str
-    status: str                    # pending | delivered | failed
-    attempts: int
-    last_error: str | None
-    created_at: datetime
-    delivered_at: datetime | None
 
 
 def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:

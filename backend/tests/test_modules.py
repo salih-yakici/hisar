@@ -42,9 +42,8 @@ CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/l
 
 # --- Taban listeleri (geçiş, §15). YALNIZCA SİLİNEBİLİR. -------------------------------------------------------
 BASELINE_FOREIGN_TABLES = {
-    # §15 madde 3: portal → harness ve sandbox yönetim uçları
-    ("portal_api", "runs"), ("portal_api", "generated_files"), ("portal_api", "tenant_webhooks"),
-    ("portal_api", "webhook_deliveries"), ("portal_api", "tenant_sandbox_domains"),
+    # §15 madde 3: portal → sandbox yönetim ucu (M1); harness tabloları H20 adım 10'da harness sözleşmesine geçti
+    ("portal_api", "tenant_sandbox_domains"),
 }
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
     "portal_api/api/schemas.py", "portal_api/dependencies.py",
