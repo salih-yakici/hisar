@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -156,6 +156,12 @@ mcp-approve: ## MCP bağlantısını onayla: make mcp-approve id=<bağlantı-id>
 
 mcp-reject: ## MCP bağlantısını reddet: make mcp-reject id=<bağlantı-id> r="<gerekçe>"
 	cd ../backend && uv run python -m portal_api.cli mcp-reject $(id) --reason "$(r)"
+
+marketplace-keys: ## Pazaryeri mühür anahtarları (MP): gizli anahtar yoksa üretilir, açık anahtar .env'e yazılır
+	cd ../backend && uv run python -m scripts.marketplace_keys
+
+package-publish: ## Ajan paketini yayımla (make package-publish p=<paket>; catalog/marketplace/<paket>)
+	cd ../backend && uv run python -m portal_api.cli package-publish $(p)
 
 tenant-pending: ## Onay bekleyen başvurular
 	cd ../backend && uv run python -m portal_api.cli pending

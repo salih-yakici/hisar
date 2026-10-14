@@ -210,6 +210,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   thread_not_interrupted: k("Thread onay beklemiyor; durumunu yeniden sorgula."),
   run_active: k("Süren koşu silinemez. Önce iptal et, sonra sil."),
   webhook_not_registered: k("Webhook adresi kurumun kayıtlı ve etkin adreslerinden biri olmalı. Adresi portalda Webhook'lar sayfasından ekle."),
+  package_version_exists: k("Paketin içeriği değişti; yayımlamak için sürüm numarasını artır."),
   background_run_limit: k("Kurumun arka plan koşusu sınırı dolu. Biri bitince yeniden dene ya da yöneticinden sınırı artırmasını iste."),
   config_invalid: k("Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet."),
   request_token_limit_exceeded: k("İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür."),

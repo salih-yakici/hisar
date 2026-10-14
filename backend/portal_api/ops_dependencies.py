@@ -6,6 +6,7 @@ operatör realm'i istemci sırrı. Müşteriye açık portal-api bu modülü iç
 from __future__ import annotations
 
 from functools import lru_cache
+from uuid import UUID
 
 import httpx
 from dbos import DBOSClient
@@ -14,12 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
+from hisar_core.sealedbox import SealedBox
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import Pricing
 from modules.inference.services.pricing_service import PricingService
+from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
+from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -79,6 +83,18 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
                      models=catalog(s.models_file, s.model_backend)),
         PgProvisioningLock(app_engine), defaults,
     )
+
+
+def build_package_publisher(ops_engine: AsyncEngine) -> PackagePublisher:
+    """Ajan paketi yayımı (MP adım 2): katalogu `hisar_ops` yazar; içerik yalnızca açık anahtarla mühürlenir."""
+    key = get_ops_settings().marketplace_seal_public_key
+    if not key:
+        raise RuntimeError("MARKETPLACE_SEAL_PUBLIC_KEY yok (make marketplace-keys)")
+    directory = PgOpsDirectory(ops_engine)
+
+    async def tenant_ids(slugs: tuple[str, ...]) -> dict[str, UUID]:
+        return {r["slug"]: r["tenant_id"] for r in await directory.list() if r["slug"] in slugs}
+    return PackagePublisher(PgCatalogWriter(ops_engine), SealedBox(key), tenant_ids)
 
 
 def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:

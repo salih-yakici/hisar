@@ -35,6 +35,7 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from modules.inference.adapters.toml_catalog import catalog
+from modules.marketplace.adapters.package_files import load_package
 from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.redis_stores import RedisRateLimiter
@@ -42,7 +43,7 @@ from portal_api.adapters.s3_store import S3ObjectStore
 from portal_api.config import get_ops_settings, get_portal_settings
 from portal_api.dependencies import assistant_roles, build_model_reconciler, get_model_catalog, tenant_scope
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ops_dependencies import build_mcp, build_provisioning
+from portal_api.ops_dependencies import build_mcp, build_package_publisher, build_provisioning
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 from portal_api.services.api_keys_service import ApiKeysService
@@ -142,9 +143,32 @@ async def _eval_setup(args: argparse.Namespace) -> int:
         await engine.dispose()
 
 
+async def _package_publish(args: argparse.Namespace) -> int:
+    """Depodaki ajan paketini yayımla (MP adım 2): doğrula → açık anahtarla mühürle → katalog (`hisar_ops`)."""
+    s = get_ops_settings()
+    if not s.ops_database_url:
+        print("HATA: OPS_DATABASE_URL gerekli (infra/.env)", file=sys.stderr)
+        return 2
+    folder = s.catalog_dir / "marketplace" / args.package
+    ops_engine = make_engine(s.ops_database_url)
+    try:
+        source = load_package(folder, frozenset(load_skills(s.catalog_dir / "skills")))
+        done = await build_package_publisher(ops_engine).publish(source, f"ops:{getpass.getuser()}")
+        print(f">> {done.slug} v{done.version}: {'yayımlandı' if done.status == 'published' else 'içerik aynı'}"
+              f" ({source.visibility}, {source.kind})")
+        return 0
+    except AppError as exc:
+        print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
+        return 1
+    finally:
+        await ops_engine.dispose()
+
+
 async def _run(args: argparse.Namespace) -> int:
     if args.command == "eval-setup":
         return await _eval_setup(args)
+    if args.command == "package-publish":
+        return await _package_publish(args)
     s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key and s.kc_admin_client_secret):
         print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)",
@@ -244,6 +268,8 @@ def main() -> int:
     mode = ev.add_mutually_exclusive_group()
     mode.add_argument("--new-key", action="store_true", help="anahtarı yeniden üret")
     mode.add_argument("--remove", action="store_true", help="kurulumu sil")
+    sub.add_parser("package-publish", help="ajan paketini yayımla (MP): catalog/marketplace/<paket>").add_argument(
+        "package")
     rej = sub.add_parser("reject")
     rej.add_argument("slug")
     rej.add_argument("--reason", required=True)

@@ -1,0 +1,98 @@
+"""Ajan paketi (MP adım 2): depodaki kaynağın doğrulanması, mühürlenen içerik ve yayım kuralları (aynı içerik bir
+kez, değişen içerik yeni sürüm, private paketin kitlesi bilinen kurumlar)."""
+import json
+from dataclasses import replace
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
+from hisar_core.skills import load_skills
+from modules.marketplace.adapters.package_files import load_package
+from modules.marketplace.domain.package import build_package
+from modules.marketplace.ports import PackageState
+from modules.marketplace.services.publishing import PackagePublisher
+
+CATALOG = Path(__file__).resolve().parents[3] / "catalog"
+PLATFORM_SKILLS = frozenset(load_skills(CATALOG / "skills"))
+SECRET = "p" * 40
+META = {"slug": "deneme", "publisher": {"slug": "hisar", "name": "Hisar", "kind": "hisar"}, "version": 1,
+        "card": {"name": "Deneme", "description": "Deneme ajanı"},
+        "config_schema": {"fields": [{"key": "jira", "type": "connection", "label": "Jira"}]},
+        "definition": {"model": "strong", "tools": ["calculate"], "mcp": ["jira"]}}
+
+
+def _build(meta=None, instructions="Talimat.", skills=None):
+    return build_package("deneme", meta or META, instructions, skills or {}, PLATFORM_SKILLS)
+
+
+def test_template_package_loads_and_seals_content_only():
+    src = load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS)
+    assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-ornek", "internal", "sealed", 1)
+    content = json.loads(src.sealed_bytes)
+    assert content["definition"]["system_prompt"].startswith("Sen Hisar'ın örnek") and "selamlama" in content["skills"]
+    token = SealedBox(public_key_of(SECRET)).seal(src.sealed_bytes, src.context())
+    assert json.loads(SealedBoxOpener(SECRET).open(token, "hisar-ornek:1")) == content
+    assert src.digest == load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS).digest   # kararlı
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"slug": "baska"}, "klasör"),
+    ({"publisher": {"slug": "x", "name": "X", "kind": "dukkan"}}, "publisher"),
+    ({"visibility": "herkes"}, "visibility"),
+    ({"version": 0}, "version"),
+    ({"audience": ["acme"]}, "audience"),
+    ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": []}}, "mcp"),
+    ({"definition": {"model": "strong", "tools": [], "delegates": [{"assistant": "x", "when": "y"}]}}, "alt asistan"),
+    ({"definition": {"model": "strong", "tools": [], "system_prompt": "sızma"}}, "instructions.md"),
+    ({"config_schema": {"fields": [{"key": "a b", "type": "text", "label": "x"}]}}, "config_schema"),
+])
+def test_invalid_packages_are_rejected_with_reason(change, message):
+    with pytest.raises(AppError) as e:
+        _build(META | change)
+    assert e.value.code == "validation_error" and message in e.value.message
+
+
+def test_unknown_skill_and_missing_instructions():
+    with pytest.raises(AppError):
+        _build(META | {"definition": {**META["definition"], "skills": ["yok-boyle"]}})
+    with pytest.raises(AppError):
+        _build(instructions=None)
+    assert "kendi" in _build(META | {"definition": {**META["definition"], "skills": ["kendi"]}},
+                             skills={"kendi": {"md": "---\ntitle: K\n---\nx", "files": {}}}).content["skills"]
+
+
+class Writer:
+    def __init__(self, tenants=None):
+        self.versions, self.applied, self.tenants = {}, [], tenants or {}
+
+    async def state(self, slug):
+        return PackageState(dict(self.versions)) if self.versions else None
+
+    async def tenant_ids(self, slugs):
+        """Platformun kiracı dizini (operatör bağlamasında verilir)."""
+        return {s: self.tenants[s] for s in slugs if s in self.tenants}
+
+    async def apply(self, source, sealed, audience, actor):
+        self.applied.append((source.version, sealed is not None, audience))
+        if sealed:
+            self.versions[source.version] = source.digest
+
+
+async def test_publish_once_new_content_needs_new_version_and_known_audience():
+    writer, box = Writer({"acme": uuid4()}), SealedBox(public_key_of(SECRET))
+    publisher = PackagePublisher(writer, box, writer.tenant_ids)
+    src = _build()
+    assert (await publisher.publish(src, "ops:x")).status == "published"
+    assert (await publisher.publish(src, "ops:x")).status == "unchanged"            # aynı içerik bir kez
+    changed = _build(instructions="Yeni talimat.")
+    with pytest.raises(AppError) as e:
+        await publisher.publish(changed, "ops:x")
+    assert e.value.code == "package_version_exists"
+    assert (await publisher.publish(replace(changed, version=2), "ops:x")).status == "published"
+    private = replace(_build(META | {"visibility": "private", "audience": ["acme", "yok"]}), version=3)
+    with pytest.raises(AppError) as e:
+        await publisher.publish(private, "ops:x")
+    assert "yok" in e.value.message and len(writer.applied) == 3                    # yarım yayım yok

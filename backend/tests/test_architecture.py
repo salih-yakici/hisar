@@ -239,3 +239,14 @@ def _names(path: Path) -> set[str]:
 def test_customer_api_never_carries_resolved_agent(service):
     bad = [f"{f.relative_to(BACKEND)} → {n}" for f in _files(service, "api") for n in _names(f) & _SEALED_NAMES]
     assert bad == []
+
+
+def test_marketplace_seal_secret_only_in_harness():
+    """MP MK2: pazaryeri içeriğini açan gizli anahtar (`SealedBoxOpener`, `MARKETPLACE_SEAL_KEY`) yalnızca harness
+    süreçlerinde; portal-api, operatör aracı ve diğer süreçler yalnızca açık anahtarla mühürler."""
+    allowed = ("agent_service/", "hisar_core/sealedbox.py")
+    leaks = sorted(str(f.relative_to(BACKEND)) for f in BACKEND.rglob("*.py")
+                   if ".venv" not in f.parts and f.relative_to(BACKEND).parts[0] not in ("tests", "scripts")
+                   and not str(f.relative_to(BACKEND)).startswith(allowed)
+                   and ("SealedBoxOpener" in (t := f.read_text(encoding="utf-8")) or "marketplace_seal_key" in t))
+    assert not leaks, f"gizli mühür anahtarı harness dışında: {leaks}"

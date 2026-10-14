@@ -1271,6 +1271,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `thread_not_interrupted` | 409 | Agent Protocol: `command.resume` geldi ama thread onay beklemiyor |
 | `run_active` | 409 | Agent Protocol: süren ya da kuyruktaki koşu silinmek istendi (önce iptal) |
 | `webhook_not_registered` | 422 | Agent Protocol: koşunun `webhook` adresi kurumun kayıtlı ve etkin webhook adreslerinden biri değil |
+| `package_version_exists` | 409 | Operatör (MP): paketin içeriği değişti ama sürüm numarası artırılmadı (`make package-publish`) |
 | `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |

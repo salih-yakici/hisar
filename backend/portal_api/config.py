@@ -143,6 +143,8 @@ class OpsSettings(PortalSettings):
     ops_redis_url: str | None = None
     ops_session_idle_s: int = 3600                       # hisar-ops realm'iyle hizalı
     ops_session_max_s: int = 28800
+    # Ajan pazaryeri (MP MK2): yalnızca AÇIK anahtar — yayım mühürler, açamaz (gizli anahtar harness'te)
+    marketplace_seal_public_key: str | None = None
 
     # Konsoldaki araç bağlantıları (operatör ayrıntıya gider). Boş = gizli. Sunucuda bunlar yalnızca VPN / SSH tüneliyle
     # açılan iç adreslerdir (bileşenlerin portları 127.0.0.1'e bağlı); konsol yalnızca bağlantı verir, vekil değildir.

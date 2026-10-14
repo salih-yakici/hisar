@@ -5,7 +5,8 @@ Revises: 0057
 
 Pazaryeri bu aşamada kapalı altyapıdır (`marketplace_enabled` = 0). İki tür tablo:
 - **Katalog** (ürün kataloğu, kiracı verisi değil; `model_prices` deseni): `publishers`, `agent_packages`,
-  `package_versions`, `package_audience` (kitle satırı kiracı başına, RLS + FORCE). Yazan yalnızca `hisar_ops` (operatörün yayımı, `make package-publish`);
+  `package_versions`, `package_audience` (kitle satırı kiracı başına, RLS + FORCE). Yazan yalnızca `hisar_ops`
+  (operatörün yayımı, `make package-publish`);
   `hisar_app` yalnızca okur. Mühürlü içerik (`sealed_content`) platformun açık anahtarıyla şifrelidir, yalnızca
   harness çözer (MP MK2); `hisar_ro` o sütunu da göremez (sütun yetkisi).
 - **Kurumun tablosu** `installations` (RLS + FORCE): kurulan paket sürümü, kurumdaki kısa ad (`agent:<kısa ad>`,
@@ -76,6 +77,8 @@ def upgrade() -> None:
     op.execute("ALTER TABLE package_audience FORCE ROW LEVEL SECURITY")
     op.execute(f"""CREATE POLICY package_audience_tenant ON package_audience
                    USING (tenant_id = {_CURRENT_TENANT}) WITH CHECK (tenant_id = {_CURRENT_TENANT})""")
+    # Operatör paketin bütün kitlesini yönetir (kitleyi değiştir / daralt); uygulama rolü yalnızca kendi satırını
+    op.execute("CREATE POLICY package_audience_ops ON package_audience TO hisar_ops USING (true) WITH CHECK (true)")
     op.execute("GRANT SELECT ON publishers, agent_packages, package_audience TO hisar_ro")
     op.execute("GRANT SELECT (package_id, version, name, description, category, release_note, config_schema, "
                "content_digest, published_by, published_at) ON package_versions TO hisar_ro")

@@ -1,0 +1,21 @@
+slug: hisar-ornek
+publisher: {slug: hisar, name: Hisar, kind: hisar}
+visibility: internal          # müşteriye hiçbir koşulda görünmez (testler ve platform ekibi)
+kind: sealed
+hide_tools: false
+version: 1
+card:
+  name: Hisar örnek ajan
+  description: Pazaryeri altyapısının şablon paketi; mühürlü içerik, kurumun yapılandırma değerleri ve kurulum akışı bununla denenir.
+  category: Örnek
+  release_note: İlk sürüm.
+config_schema:
+  fields:
+    - {key: ton, type: select, label: Cevap tonu, required: true, options: [resmi, samimi], default: resmi}
+    - {key: imza, type: text, label: Cevabın sonundaki imza, max_length: 60, help: Boş bırakılırsa imza eklenmez}
+definition:
+  model: strong
+  temperature: 0.2
+  tools: [calculate]
+  skills: [selamlama]
+  max_tool_calls: 4

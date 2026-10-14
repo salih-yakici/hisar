@@ -243,3 +243,24 @@ açılmaz (`marketplace_enabled` = 0), müşteriye ekran yoktur; uçtan uca dene
 - Çıktı koruyucusunda talimata benzerlik denetimi; sızdırma ölçüm seti (`evals/`) ve eşik.
 - Operatör konsolunda paket yönetimi ekranı (görünürlük, kurum seçimi).
 - Partner sözleşmesi (kalan sızdırma riski), partner portalı kararı (K3 b).
+
+
+## 16. Adım kanıtları
+
+### Adım 1 — modül ve şema
+- Göç 0058: katalog (`publishers`, `agent_packages`, `package_versions`, `package_audience`) ve `installations`.
+  `package_audience` kiracı sütunu taşıdığı için RLS + FORCE (kurum yalnızca kendi satırı; operatör `hisar_ops`
+  politikasıyla bütün kitleyi yönetir — rol RLS'i atlamaz). `hisar_ro` mühürlü içeriği ve kurulum değerlerini görmez.
+
+### Adım 2 — paket biçimi, mühürleme, yayım
+- **Mühür** `hisar_core/sealedbox.py` (X25519 + HKDF + AES-GCM, `cryptography`; `secretbox`'ın asimetrik eşi, çekirdek
+  altyapısı): açık anahtar mühürler, gizli anahtar açar; bağlam paket + sürüm.
+- **Paket** `modules/marketplace/domain/package.py` (doğrulama: şablonla aynı `Definition.validated`; bağlı sistem
+  gereksinimi `connection` şema alanlarıyla birebir; pakette alt asistan yok), dosya okuyucu
+  `adapters/package_files.py`, yayım `services/publishing.py` (aynı içerik bir kez; değişen içerik yeni sürüm;
+  private kitle bilinen kurumlar, yarım yayım yok), operatör deposu `adapters/pg_catalog_writer.py` (tek transaction).
+  Kurum kısa adı → kimlik platformun dizininden (operatör bağlaması, `PgOpsDirectory`; modül sınırı).
+- **Operatör:** `make marketplace-keys` (gizli anahtar yoksa üretir, açık anahtarı türetir; değer basmaz),
+  `make package-publish p=<paket>`. Şablon paket `catalog/marketplace/hisar-ornek` (`internal`, mühürlü; iki şema alanı,
+  paketin kendi skill'i). Canlı: ilk yayım `published`, ikincisi `unchanged`; içerik veritabanında `s1.` mührü.
+- **Mimari test:** `SealedBoxOpener` / `MARKETPLACE_SEAL_KEY` yalnızca `agent_service/` ve çekirdekte.

@@ -1,0 +1,135 @@
+"""Ajan paketi (MP adım 2): depodaki kaynağın doğrulanmış hâli. Dosyaları okuyan `adapters/package_files.py`
+(`catalog/marketplace/<paket>/`: `package.yaml`, `instructions.md`, `skills/<ad>/`).
+
+Biçim şablonla aynı tanımı kullanır (`Definition`, `Definition.validated`): şablonların açılışta pakete geçişi yeni kod
+istemez (MP §14). Mühürlenen içerik `SealedContent` (tanım + paketin skill'leri); kart ve şema mühürsüz durur.
+Kurallar: paketin bağlı sistem gereksinimi (`mcp`), kurumun kurulumda seçeceği `connection` türü şema alanlarıyla
+birebir (alan anahtarı = bağlantı adı); alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, dataclass
+
+from hisar_core.assistants import Definition
+from hisar_core.errors import AppError
+from modules.harness.contract import ConfigField, ConfigSchema
+from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES
+
+SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
+MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kurulumda ayrıca)
+FILE_MAX = 200_000                 # skill dosyası başına karakter
+
+
+@dataclass(frozen=True)
+class Publisher:
+    slug: str
+    name: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class Card:
+    name: str
+    description: str
+    category: str | None = None
+    release_note: str | None = None
+
+
+@dataclass(frozen=True)
+class PackageSource:
+    slug: str
+    publisher: Publisher
+    visibility: str
+    kind: str
+    hide_tools: bool
+    version: int
+    card: Card
+    config_schema: ConfigSchema
+    audience: tuple[str, ...]          # private: kurumların kısa adları
+    content: dict                      # mühürlenecek: {"definition": {...}, "skills": {ad: {"md", "files"}}}
+
+    @property
+    def sealed_bytes(self) -> bytes:
+        return json.dumps(self.content, ensure_ascii=False, sort_keys=True).encode()
+
+    @property
+    def digest(self) -> str:
+        """İçerik + şema + kart (aynısı ikinci kez yayımlanmaz)."""
+        card = json.dumps([self.card.__dict__, schema_dict(self.config_schema)], ensure_ascii=False, sort_keys=True)
+        return hashlib.sha256(self.sealed_bytes + card.encode()).hexdigest()
+
+    def context(self) -> str:
+        """Mührün bağlamı: başka pakete ya da sürüme taşınamaz."""
+        return f"{self.slug}:{self.version}"
+
+
+def schema_dict(schema: ConfigSchema) -> dict:
+    """Şema → JSON (`package_versions.config_schema`); boş alanlar yazılmaz."""
+    return {"fields": [{k: list(v) if isinstance(v, tuple) else v for k, v in asdict(f).items()
+                        if v not in (None, "", ())} for f in schema.fields]}
+
+
+def schema_from(raw: object) -> ConfigSchema:
+    fields = (raw or {}).get("fields") if isinstance(raw, dict) else None
+    if fields is None:
+        return ConfigSchema()
+    if not isinstance(fields, list):
+        raise _bad("config_schema.fields liste olmalı")
+    try:
+        return ConfigSchema(tuple(ConfigField(**{**f, "options": tuple(f.get("options") or ())}) for f in fields))
+    except (TypeError, ValueError) as exc:
+        raise _bad(f"config_schema: {exc}") from None
+
+
+def build_package(folder_name: str, meta: dict, instructions: str | None, skills: dict[str, dict],
+                  platform_skills: frozenset[str]) -> PackageSource:
+    """Okunmuş paket → doğrulanmış kaynak. Hata `AppError(validation_error)`, nedeniyle. `skills`: ad →
+    {"md": SKILL.md, "files": {yol: metin}}."""
+    slug = str(meta.get("slug") or "")
+    if slug != folder_name or not 2 <= len(slug) <= 63 or set(slug) - SLUG_CHARS or slug[0] == "-":
+        raise _bad("slug klasör adıyla aynı olmalı: küçük harf, rakam, tire")
+    pub = meta.get("publisher") or {}
+    publisher = Publisher(str(pub.get("slug") or ""), str(pub.get("name") or ""), str(pub.get("kind") or ""))
+    if not publisher.slug or not publisher.name or publisher.kind not in PUBLISHER_KINDS:
+        raise _bad("publisher: {slug, name, kind: hisar | partner}")
+    visibility, kind = meta.get("visibility", "internal"), meta.get("kind", "sealed")
+    if visibility not in VISIBILITIES or kind not in PACKAGE_KINDS:
+        raise _bad("visibility: public | private | internal; kind: open | sealed")
+    version = meta.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise _bad("version ≥ 1 tamsayı")
+    card_raw = meta.get("card") or {}
+    card = Card(str(card_raw.get("name") or ""), str(card_raw.get("description") or ""),
+                card_raw.get("category"), card_raw.get("release_note"))
+    if not 1 <= len(card.name) <= 120 or not 1 <= len(card.description) <= 2000:
+        raise _bad("card: name 1–120, description 1–2000 karakter")
+    audience = tuple(str(a) for a in meta.get("audience") or ())
+    if audience and visibility != "private":
+        raise _bad("audience yalnızca private pakette")
+    schema = schema_from(meta.get("config_schema"))
+    if any(len(t) > FILE_MAX for s in skills.values() for t in s["files"].values()):
+        raise _bad(f"skill dosyası en çok {FILE_MAX} karakter")
+    definition = _definition(meta.get("definition") or {}, instructions, schema, platform_skills | frozenset(skills))
+    return PackageSource(slug, publisher, visibility, kind, bool(meta.get("hide_tools", False)), version, card,
+                         schema, audience, {"definition": definition.to_dict(), "skills": skills})
+
+
+def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str]) -> Definition:
+    if not isinstance(raw, dict) or "system_prompt" in raw:
+        raise _bad("definition nesne; talimat instructions.md'de")
+    if raw.get("delegates"):
+        raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
+    if instructions is None:
+        raise _bad("instructions.md yok")
+    connections = frozenset(f.key for f in schema.fields if f.type == "connection")
+    definition = Definition.from_dict({**raw, "system_prompt": instructions})
+    validated = definition.validated(MAX_TOOLS, known_skills, connections)
+    if set(validated.mcp) != connections:
+        raise _bad("mcp gereksinimleri connection türü şema alanlarıyla birebir olmalı")
+    return validated
+
+
+def _bad(message: str) -> AppError:
+    return AppError("validation_error", 422, f"Paket: {message}")

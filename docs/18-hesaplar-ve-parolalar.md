@@ -204,6 +204,8 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
 | `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
+| `MARKETPLACE_SEAL_KEY` | agent-service, runs-worker (MP adım 4'ten) | pazaryeri paketlerinin mühürünü açan gizli anahtar (X25519; MP MK2); `make marketplace-keys` üretir, ekrana yazmaz. portal-api ve operatör aracı bu değişkeni okumaz (mimari test) |
+| `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | LiteLLM → köprü bağlantı belirtecinin anahtarı (HMAC) ve portal → köprü servis belirteci (ADR-051) |
 | `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
 | `SANDBOX_DEV_RUNC` | sandbox-service, sandbox-docker-api | sır değil; **yalnızca yerel** (gVisor yok). Sunucuda boş — `make check-env` denetler |
@@ -233,6 +235,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → sandbox-service ve sandbox-egress birlikte yeniden başlatılır; açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
+| `MARKETPLACE_SEAL_KEY` | **değiştirme:** yayımlanmış her paket sürümü bu anahtarla mühürlü; değişirse kurulu ajanlar açılamaz. Sızarsa: yeni anahtar (`make marketplace-keys` öncesi satırı sil) + bütün paketleri yeni sürümle yeniden yayımla + kurulumları yükselt |
 | `RUNS_KEY_SECRET` | **elle:** kuyrukta koşu yokken değiştir (`runs` satırlarında `key_sealed` boş); agent-service ve runs-worker birlikte yeniden başlatılır. Kuyruktaki koşular yeni anahtarla açılamaz → `failed` |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".

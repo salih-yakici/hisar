@@ -57,7 +57,9 @@ BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
 CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py",
               "objectstore.py",
-              "limits", "log.py", "metrics.py", "secretbox.py", "__pycache__"}
+              "limits", "log.py", "metrics.py", "secretbox.py",
+              "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)
+              "__pycache__"}
 MAX_LINES = 400
 
 SQL = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)")

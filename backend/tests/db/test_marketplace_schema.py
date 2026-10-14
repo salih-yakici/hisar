@@ -77,3 +77,41 @@ async def test_installations_are_tenant_isolated(app_engine, ops_engine, tenants
     async with tenant_session(sessions, acme) as s:                  # kendi deneme satırını temizle
         await s.execute(text("DELETE FROM installations WHERE tenant_id = :t AND package_id = :p"),
                         {"t": acme, "p": pkg})
+
+
+async def test_catalog_writer_publishes_versions_and_audience(ops_engine, app_engine, tenants):
+    """MP adım 2, gerçek SQL: operatör yazar (yayıncı, paket, sürüm, kitle tek transaction'da), kurum yalnızca kendi
+    kitle satırını görür; mühürlü içerik yalnızca gizli anahtarla açılır."""
+    import json
+    from dataclasses import replace
+
+    from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
+    from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
+    from modules.marketplace.services.publishing import PackagePublisher
+    from tests.marketplace.test_packages import META, _build
+    acme, globex = tenants["acme"], tenants["globex"]
+    slug = f"deneme-{uuid.uuid4().hex[:8]}"
+    async with ops_engine.connect() as conn:
+        acme_slug = (await conn.execute(text("SELECT slug FROM tenant_directory WHERE tenant_id = :t"),
+                                        {"t": acme["tenant"]})).scalar_one()
+    src = replace(_build(META | {"visibility": "private", "audience": [acme_slug]}), slug=slug)
+    secret = "q" * 40
+    async def tenant_ids(slugs):
+        return {acme_slug: acme["tenant"]} if acme_slug in slugs else {}
+    publisher = PackagePublisher(PgCatalogWriter(ops_engine), SealedBox(public_key_of(secret)), tenant_ids)
+    assert (await publisher.publish(src, "ops:test")).status == "published"
+    assert (await publisher.publish(src, "ops:test")).status == "unchanged"
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    for tenant, seen in ((acme["tenant"], 1), (globex["tenant"], 0)):
+        async with tenant_session(sessions, tenant) as s:
+            assert (await s.execute(text("""SELECT count(*) FROM package_audience a JOIN agent_packages p
+                                            ON p.id = a.package_id WHERE p.slug = :s"""), {"s": slug})).scalar() == seen
+    async with app_engine.connect() as conn:
+        sealed, schema = (await conn.execute(text("""SELECT v.sealed_content, v.config_schema FROM package_versions v
+                          JOIN agent_packages p ON p.id = v.package_id WHERE p.slug = :s"""), {"s": slug})).one()
+    assert json.loads(SealedBoxOpener(secret).open(sealed, f"{slug}:1"))["definition"]["mcp"] == ["jira"]
+    assert schema["fields"][0] == {"key": "jira", "type": "connection", "label": "Jira", "required": False}
+    await publisher.publish(replace(src, visibility="internal", audience=()), "ops:test")      # kitle daraldı
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        assert (await s.execute(text("""SELECT count(*) FROM package_audience a JOIN agent_packages p
+                                        ON p.id = a.package_id WHERE p.slug = :s"""), {"s": slug})).scalar() == 0
