@@ -12,18 +12,23 @@ Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → L
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain.agents.middleware import AgentMiddleware, ContextEditingMiddleware, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from pydantic import BaseModel
 
-from agent_service.services.gateway_model import INJECTED_PREFIX
+from agent_service.domain.context import COMPACTED, CONTEXT_TOO_LONG, compact_tool_results, total_tokens
+from agent_service.services.gateway_model import INJECTED_PREFIX, to_openai
 from hisar_core.errors import AppError
+
+log = logging.getLogger("hisar.agent")
 
 
 def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
@@ -83,14 +88,13 @@ def response_problem(message: AIMessage | None, limited: bool) -> str | None:
 
 class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
-                 prepare: Callable[[list[BaseMessage]], list[BaseMessage]],
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict], None] = lambda kind, data: None) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek)."""
         super().__init__()
         self._allowed, self._max_turns = set(allowed), max_turns
-        self._prepare, self._on_response = prepare, on_response
+        self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
         self.fallback_used = False
 
@@ -103,7 +107,7 @@ class HisarMiddleware(AgentMiddleware):
         rounds = _tool_rounds(request.messages)
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in self._allowed]
-        messages = self._prepare(list(request.messages))
+        messages = list(request.messages)
         base = request.override(tools=tools, messages=messages)
         attempt, hint = 0, None
         while True:
@@ -149,6 +153,34 @@ class HisarMiddleware(AgentMiddleware):
                                     tool_calls=[] if limited else message.tool_calls)
             out.append(message)
         return ModelResponse(result=out, structured_response=response.structured_response)
+
+
+@dataclass
+class BudgetEdit:
+    """Bağlam bütçesi (ADR-032) çerçevenin `ContextEditingMiddleware`'i içinde (`ContextEdit`, H20 adım 4): bütçe
+    aşılırsa en eski araç çıktıları (sonuncusu hariç) yer tutucuya, **sığana kadar**; yine sığmazsa
+    `context_too_long`. Hazır `ClearToolUsesEdit` aşımda sonuncusu dışındakilerin hepsini siler (daha az bağlam);
+    bugünkü davranış bu düzenlemeyle korunur. `on_measure`: modele giden konuşmanın tahmini (token)."""
+    room: int
+    on_measure: Callable[[int], None] = lambda used: None
+
+    def apply(self, messages: list[BaseMessage], *, count_tokens: Callable[..., int]) -> None:
+        convo, compacted = compact_tool_results([to_openai(m) for m in messages], self.room)
+        used = total_tokens(convo)
+        if used > self.room:
+            raise AppError(*CONTEXT_TOO_LONG)
+        self.on_measure(used)
+        if compacted:
+            for i, (before, after) in enumerate(zip(messages, convo, strict=True)):
+                if isinstance(before, ToolMessage) and after.get("content") == COMPACTED \
+                        and before.content != COMPACTED:
+                    messages[i] = before.model_copy(update={"content": COMPACTED})
+            log.info("agent.tool_results_compacted", extra={"count": compacted})
+
+
+def context_budget(room: int, on_measure: Callable[[int], None]) -> ContextEditingMiddleware:
+    return ContextEditingMiddleware(edits=[BudgetEdit(room, on_measure)],
+                                    token_counter=lambda messages: total_tokens([to_openai(m) for m in messages]))
 
 
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,

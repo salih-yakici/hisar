@@ -37,3 +37,25 @@ def test_compact_tool_results_spares_latest():
     assert total_tokens(out) <= 3000 and msgs[1]["content"] != COMPACTED            # girdi değişmez
     same, n = compact_tool_results(msgs, budget=100_000)
     assert n == 0 and same == msgs
+
+
+def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
+    """H20 adım 4: aynı kural çerçevenin ContextEditingMiddleware'i içinde (BudgetEdit)."""
+    import pytest
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from agent_service.services.harness import BudgetEdit
+    from hisar_core.errors import AppError
+
+    def tool(i):
+        return [AIMessage("", tool_calls=[{"id": f"c{i}", "name": "ara", "args": {}}]),
+                ToolMessage("x" * 6000, tool_call_id=f"c{i}")]
+    messages = [HumanMessage("x" * 30), *tool(1), *tool(2), *tool(3)]
+    seen: list[int] = []
+    BudgetEdit(5000, seen.append).apply(messages, count_tokens=len)
+    contents = [m.content for m in messages if isinstance(m, ToolMessage)]
+    assert contents[:1] == [COMPACTED] and contents[1:] == ["x" * 6000] * 2     # yalnızca sığacak kadar
+    assert seen and seen[0] <= 5000
+    with pytest.raises(AppError) as e:                                          # sonuncusu korunur: sığmaz
+        BudgetEdit(1000).apply([HumanMessage("x" * 30), *tool(1), *tool(2)], count_tokens=len)
+    assert e.value.code == "context_too_long"

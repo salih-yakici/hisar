@@ -112,7 +112,7 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
         called.append(name)
         return await run_tool(name, args, call_id)
     middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in TOOLS], max_turns=MAX_TURNS,
-                                 prepare=lambda m: m, on_response=lambda m: None,
+                                 on_response=lambda m: None,
                                  retries=2 if protected else 0, fallback=fb,
                                  on_event=lambda kind, data: events.append((kind, data)))
     agent = build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: tool(n, args)) for t in TOOLS],

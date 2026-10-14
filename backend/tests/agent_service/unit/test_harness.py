@@ -55,8 +55,7 @@ def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=N
     async def run_tool(name, args, call_id=""):
         ran.append((name, args))
         return "2"
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, prepare=lambda m: m,
-                                 on_response=lambda m: None, retries=retries, fallback=fallback,
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, on_response=lambda m: None, retries=retries, fallback=fallback,
                                  on_event=lambda kind, data: (events if events is not None else []).append(
                                      (kind, data.get("reason") or data.get("problem"))))
     return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("calculate", args))], "SİSTEM", middleware)
@@ -153,3 +152,26 @@ async def test_exhausted_empty_answer_is_left_empty_for_the_caller():
     gw = Gateway(EMPTY, EMPTY, EMPTY)
     out = await _agent(gw, [], retries=2).ainvoke({"messages": [HumanMessage("x")]})
     assert out["messages"][-1].content == "" and len(gw.bodies) == 3
+
+
+async def test_context_budget_runs_inside_framework_context_editing():
+    """H20 adım 4: eski araç çıktısı ContextEditingMiddleware içinde (BudgetEdit) yer tutucuya; son çıktı korunur."""
+    from agent_service.domain.context import COMPACTED
+    from agent_service.services.harness import context_budget
+
+    gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c2", "type": "function", "function": {"name": "calculate", "arguments": '{"expression": "2"}'}}]},
+        {"role": "assistant", "content": "bitti"})
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+    seen: list[int] = []
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None)
+
+    async def big(args):
+        return "x" * 6000                                     # ~2000 token
+    agent = build_agent(model, [hisar_tool(SCHEMA, big)], "S", [middleware, context_budget(3000, seen.append)])
+    out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
+    third = gw.bodies[2][1]["messages"]
+    tools = [m["content"] for m in third if m["role"] == "tool"]
+    assert tools == [COMPACTED, "x" * 6000] and out["messages"][-1].content == "bitti"
+    assert max(seen) <= 3000
+    assert [m.content for m in out["messages"] if m.type == "tool"] == ["x" * 6000] * 2   # durum değişmez

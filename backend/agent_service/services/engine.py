@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.types import Command
 
 from agent_service.domain.agent import AgentResult
@@ -21,7 +21,7 @@ from agent_service.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDe
 from agent_service.domain.attachments import Attachment, attachment_message
 from agent_service.domain.context import (
     CHARS_PER_TOKEN,
-    compact_tool_results,
+    CONTEXT_TOO_LONG,
     estimate_tokens,
     fit_history,
     input_budget,
@@ -44,8 +44,8 @@ from agent_service.ports import (
     ToolCatalog,
 )
 from agent_service.services.assistant_resolver import AssistantResolver
-from agent_service.services.gateway_model import GatewayChatModel, to_langchain, to_openai
-from agent_service.services.harness import HisarMiddleware, build_agent, delegate_tool, hisar_tool
+from agent_service.services.gateway_model import GatewayChatModel, to_langchain
+from agent_service.services.harness import HisarMiddleware, build_agent, context_budget, delegate_tool, hisar_tool
 from agent_service.services.harness_tools import DelegateTool, SearchTool
 from agent_service.services.run_result import finish_answer
 from agent_service.services.tool_middleware import ApprovalScope, ToolRun, tool_layers
@@ -63,8 +63,6 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 
 log = logging.getLogger("hisar.agent")
-_CONTEXT_TOO_LONG = ("context_too_long", 400,
-                     "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
 AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
@@ -141,7 +139,7 @@ class AgentEngine:
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
         messages, result.history_dropped = fit_history(messages, max(0, min(history_cap, room)))
         if total_tokens(messages) > room:
-            raise AppError(*_CONTEXT_TOO_LONG)
+            raise AppError(*CONTEXT_TOO_LONG)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
         attached = bool(attachments)
@@ -153,17 +151,9 @@ class AgentEngine:
             messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]
             log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})
 
-        def prepare(history: list[BaseMessage]) -> list[BaseMessage]:
-            """Bağlam bütçesi (ADR-032): eski araç çıktıları gerekirse yer tutucuya; yine sığmazsa hata."""
-            convo, compacted = compact_tool_results([to_openai(m) for m in history], room)
-            used = total_tokens(convo)
-            if used > room:
-                raise AppError(*_CONTEXT_TOO_LONG)
+        def measured(used: int) -> None:
+            """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
             result.context_tokens = max(result.context_tokens, used + fixed)
-            if compacted:
-                log.info("agent.tool_results_compacted", extra={"count": compacted})
-                return to_langchain(convo)
-            return history
 
         def on_response(message: AIMessage) -> None:
             usage = message.usage_metadata or {}
@@ -232,7 +222,7 @@ class AgentEngine:
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in spare.items()]
         middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in tool_schemas], max_turns=max_turns,
-                                     prepare=prepare, on_response=on_response,
+                                     on_response=on_response,
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      fallback=fallback, on_event=on_event)
 
@@ -250,7 +240,8 @@ class AgentEngine:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
-        agent = build_agent(model, list(tools.values()), system_prompt, [middleware, *layers], checkpointer=saver,
+        agent = build_agent(model, list(tools.values()), system_prompt,
+                            [middleware, context_budget(room, measured), *layers], checkpointer=saver,
                             context_schema=RunContext)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if thread is not None:

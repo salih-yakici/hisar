@@ -40,7 +40,7 @@ def _agent(saver, tenant, ran, gateway):
         return f"karar={decision}"
     model = GatewayChatModel(gateway=gateway, caller=CallerKey(key="k", tenant_id=tenant, alias=None),
                              model_name="x")
-    mw = HisarMiddleware(allowed=["yaz"], max_turns=5, prepare=lambda m: m, on_response=lambda m: None)
+    mw = HisarMiddleware(allowed=["yaz"], max_turns=5, on_response=lambda m: None)
     return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("yaz", args))], "S", mw,
                        checkpointer=saver)
 
