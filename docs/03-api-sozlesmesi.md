@@ -1089,10 +1089,14 @@ POST /v1/chat/completions   → OpenAI uyumlu
 `metadata.pending_action` ve `metadata.hisar = {run_id, required_action}` taşır; bir çalıştırma kaydı açılır ve
 devam aşağıdaki `actions` ucuyla verilir.
 
-### İç koşu uçları — Agent Protocol (HS 4c)
+### Agent Protocol (HS 4c; H20 adım 8)
 
-Portalın asistan koşusu için iç taşıması; müşteri API'si değildir (dışarı açma AP adım 4) (Traefik dışarı açmaz, API anahtarı `404
-not_found`). Biçim LangGraph Agent Protocol'ünün durumsuz koşusudur; istemci `langgraph_sdk` (harness `Runs`
+**Dışarıda** (H20 adım 8e, K9): `https://<API_HOST>/agent` altında yalnızca **thread'ler ve thread koşuları**
+(`/agent/threads…`), müşterinin API anahtarıyla; istemci `langgraph_sdk`
+(`get_client(url="https://<API_HOST>/agent", headers={"Authorization": "Bearer sk-..."})`).
+
+**İçeride:** durumsuz `/runs/wait`, `/runs/stream` ve `/assistants…` portalın asistan koşusu için iç taşımasıdır;
+müşteri API'si değildir (Traefik dışarı açmaz, API anahtarı `404 not_found`). Biçim LangGraph Agent Protocol'ünün durumsuz koşusudur; istemci `langgraph_sdk` (harness `Runs`
 sözleşmesi, `modules/harness/adapters/http_runs.py`).
 
 ```

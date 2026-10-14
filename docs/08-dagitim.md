@@ -210,6 +210,9 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Saklama**: biten iş kayıtları `dbos_retention_days` (7) sonra silinir; `audit_log` ayrıdır, silinmez.
 - **Göstergeler**: `hisar_jobs_queued`, `hisar_jobs_wait_p95_seconds`, `hisar_jobs_failed_recent` (portal-api
   kazınır); alarmlar `JobsWaitingTooLong`, `JobsFailing`.
+- **Agent Protocol dışarıda** (H20 adım 8e): Traefik `agent-protocol-public` — `API_HOST`'ta `/agent/threads…`
+  agent-service'e (`/agent` öneki kırpılır, akış tamponlanmaz); durumsuz `/runs` ve `/assistants` dışarı kapalı.
+  `tests/test_proxy_allowlist.py` yalnızca thread yollarının açık olduğunu denetler.
 - **runs-worker**: `python -m agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
   kuyruğu, bölüm = koşunun thread'i; H20 adım 7b), agent-service imajı ve ağları (sandbox dahil, edge yok). Kopya
   eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3

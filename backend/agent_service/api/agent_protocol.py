@@ -7,7 +7,8 @@
   thread'leri; durum checkpointer'dan (H20 adım 8a).
 - Thread'de koşu `/threads/{id}/runs` (arka plan), `/runs/wait`, `/runs/stream`, koşu listesi, oku, iptal, bekle
   (`join`), sil (services/thread_runs.py; H20 adım 8a); akışa yeniden bağlanma (8b, K7a).
-Şimdilik müşteri API'si değildir: yalnızca portal sohbet ve gömme anahtarı (dışarı açma AP adım 4; docs/03)."""
+Durumsuz koşu ve asistanlar portalın iç taşıması (yalnızca portal sohbet ve gömme anahtarı). Thread ve thread koşusu
+uçları müşteri API'si: Traefik `https://<API_HOST>/agent/threads…` (H20 adım 8e, K9; docs/03)."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response

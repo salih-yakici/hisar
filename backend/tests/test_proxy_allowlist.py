@@ -111,3 +111,19 @@ def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
     for router in ("    ops-api:\n", "    ops-portal:\n"):
         block = text[text.index(router):]
         assert "ops-ip-allow" in block.split("service:")[0], router
+
+
+def test_agent_protocol_face_exposes_only_threads():
+    """H20 adım 8e (K9): api.* üzerinde /agent yalnızca thread ve thread koşusu uçları; agent-service'in bütün
+    /threads uçlarına ulaşır, iç uçlara (/runs, /assistants, /metrics) ulaşmaz."""
+    from agent_service.main import create_app as agent_app
+    text = DYNAMIC.read_text()
+    block = text[text.index("    agent-protocol-public:\n"): text.index("    portal-embed:\n")]
+    exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
+    prefixes = set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+    assert exact == {"/agent/threads"} and prefixes == {"/agent/threads/"} and "strip-agent" in block
+    paths = [re.sub(r"\{[^}]+\}", "x", p) for p in agent_app().openapi()["paths"]]
+    assert all(_allowed("/agent" + p, exact, prefixes) for p in paths if p.startswith("/threads"))
+    for internal in ("/runs/wait", "/runs/stream", "/assistants/search", "/metrics", "/v1/runs"):
+        assert not _allowed("/agent" + internal, exact, prefixes)
+    assert "buffering" not in block

@@ -8,6 +8,9 @@ http:
     strip-api:
       stripPrefix:
         prefixes: ["/api"]
+    strip-agent:
+      stripPrefix:
+        prefixes: ["/agent"]
     # Gövde üst sınırı (doküman yükleme; üçüncü hat — uygulama kiracı sınırını Content-Length ile
     # gövde okunmadan, okurken de denetler). Kiracı document_max_bytes 2× kuralıyla en çok 100 MB.
     body-limit:
@@ -128,6 +131,15 @@ http:
       rule: Host(`{{ env "API_HOST" }}`) && (Path(`/v1/chat/completions`) || Path(`/v1/runs`) || PathPrefix(`/v1/runs/`))
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       # buffering yok: müşterinin stream: true yanıtı tamponlanırdı; gövde sınırı agent-service'te
+      service: agent-service
+      priority: 60
+    # Agent Protocol (H20 adım 8e, K9): thread'ler ve thread koşuları, yalnızca API anahtarı (agent-service denetler);
+    # istemci `langgraph_sdk` adresi https://<API_HOST>/agent. Durumsuz /runs ve /assistants portalın iç uçları:
+    # dışarı açılmaz. Akış tamponlanmaz; gövde sınırı agent-service'te.
+    agent-protocol-public:
+      rule: Host(`{{ env "API_HOST" }}`) && (Path(`/agent/threads`) || PathPrefix(`/agent/threads/`))
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      middlewares: [strip-agent]
       service: agent-service
       priority: 60
     # Gömme (ADR-020): müşteri arka ucu oturum açar (API anahtarı), iframe + widget + sohbet (opak belirteç).
