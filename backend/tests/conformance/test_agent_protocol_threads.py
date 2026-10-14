@@ -132,6 +132,9 @@ async def test_runs_state_and_history_from_checkpointer(world):
     got = await client.runs.get(tid, runs[0]["run_id"], **_as("sk-api"))
     assert got["thread_id"] == tid and got["assistant_id"] == "assistant:jira-asistani"
     assert (await client.runs.join(tid, runs[0]["run_id"], **_as("sk-api")))["messages"][-1]["content"] == "3 gün."
+    parts = [p async for p in client.runs.join_stream(tid, runs[0]["run_id"], **_as("sk-api"))]   # yeniden bağlanma
+    assert [p.event for p in parts] == ["metadata", "values", "end"]
+    assert parts[0].data["run_id"] == runs[0]["run_id"] and parts[1].data["messages"][-1]["content"] == "3 gün."
     await client.runs.delete(tid, runs[1]["run_id"], **_as("sk-api"))
     assert len(await client.runs.list(tid, **_as("sk-api"))) == 1
     assert key_ref("sk-api") == threads.threads[(T, uuid.UUID(tid))][0]       # sahip anahtarın izi

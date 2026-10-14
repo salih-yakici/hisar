@@ -234,3 +234,32 @@ async def test_prefetch_messages_accumulate_with_valid_tool_pairs(monkeypatch):
         if m["type"] == "tool":
             assert m["tool_call_id"] in called
     assert len(called) == 2
+
+
+def _parse(raw: bytes) -> list[tuple[str, object]]:
+    return [(b.split("\n")[0][7:], json.loads(b.split("\n")[1][6:])) for b in raw.decode().strip().split("\n\n")]
+
+
+async def test_reconnect_streams_steps_then_final_state_without_text_chunks():
+    """K7a: bağlanan istemci checkpoint'e giren adımları (koşu sürerken yenileri), son durumu ve `end`'i alır."""
+    world = World(ScriptedModel(tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}), answer("Bulundu.")))
+    runs, _ = world.service()
+    tid = await world.thread()
+    queued = await runs.background(API, tid, ask("Ara"))
+    rid = uuid.UUID(queued["run_id"])
+    follow = asyncio.create_task(_collect(await runs.reconnect(API, tid, rid)))      # koşu başlamadan bağlandı
+    await asyncio.sleep(0)
+    svc = RunService(world.store, world.handle, Limits(), Files(), BOX, None, authenticate)
+    assert await svc.execute_queued(API.tenant_id, rid) == "completed"
+    live = _parse(await follow)
+    names = [n for n, _ in live]
+    assert names[0] == "metadata" and names[-2:] == ["values", "end"] and "messages" not in names
+    steps = [d for n, d in live if n == "custom"]
+    assert [s["tool"] for s in steps] == ["mcp:Atlassian Cloud/searchJiraIssuesUsingJql"] and steps[0]["ok"] is True
+    assert dict(live)["values"]["messages"][-1]["content"] == "Bulundu."
+    again = _parse(await _collect(await runs.reconnect(API, tid, rid)))                # bittikten sonra
+    assert [n for n, _ in again] == ["metadata", "custom", "values", "end"]
+
+
+async def _collect(chunks) -> bytes:
+    return b"".join([c async for c in chunks])

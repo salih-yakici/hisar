@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
+from agent_service.domain import run_trail
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import key_ref
 from agent_service.domain.run_trail import RUN_KEY
@@ -166,6 +167,18 @@ class ThreadService:
         return [state_out(t.id, tup) async for tup in saver.alist(
             {"configurable": {"thread_id": str(t.id), "checkpoint_ns": ""}}, filter=metadata or None, before=before,
             limit=limit)]
+
+    async def run_steps(self, caller: CallerKey, thread_id: UUID, run_id: UUID) -> list[tuple[str, dict]]:
+        """Koşunun checkpoint'e girmiş adımları (araç iletilerinin `artifact` payı): (ileti kimliği, adım olayı).
+        Yeniden bağlanan akış (K7a) bunlardan yeni olanları verir; metin parçası saklanmaz."""
+        saver = await self._checkpoints(caller.tenant_id)
+        tup = await saver.aget_tuple({"configurable": {"thread_id": str(thread_id), "checkpoint_ns": ""}})
+        out = []
+        for m in (tup.checkpoint["channel_values"].get("messages", []) if tup else []):
+            if getattr(m, "type", None) == "tool":
+                steps, _, _ = run_trail.unpack(m.artifact, str(run_id))
+                out += [(f"{m.id}:{i}", run_trail.step_event(s)) for i, s in enumerate(steps)]
+        return out
 
     async def owned(self, caller: CallerKey, thread_id: str | UUID) -> Thread:
         """Çağıranın thread'i; değilse 404."""

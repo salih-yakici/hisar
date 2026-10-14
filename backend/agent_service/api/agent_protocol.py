@@ -6,7 +6,7 @@
   `/threads/{id}/state`, `/threads/{id}/history` (services/thread_service.py): yalnızca API anahtarının kendi
   thread'leri; durum checkpointer'dan (H20 adım 8a).
 - Thread'de koşu `/threads/{id}/runs` (arka plan), `/runs/wait`, `/runs/stream`, koşu listesi, oku, iptal, bekle
-  (`join`), sil (services/thread_runs.py; H20 adım 8a).
+  (`join`), sil (services/thread_runs.py; H20 adım 8a); akışa yeniden bağlanma (8b, K7a).
 Şimdilik müşteri API'si değildir: yalnızca portal sohbet ve gömme anahtarı (dışarı açma AP adım 4; docs/03)."""
 from uuid import UUID
 
@@ -188,6 +188,14 @@ async def cancel_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(g
 async def join_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
                    runs: ThreadRunService = Depends(get_thread_run_service)):
     return await runs.join(caller, thread_id, run_id)
+
+
+@router.get("/threads/{thread_id}/runs/{run_id}/stream")
+async def reconnect_run(thread_id: str, run_id: UUID, caller: CallerKey = Depends(get_caller),
+                        runs: ThreadRunService = Depends(get_thread_run_service)):
+    """Koşunun akışına yeniden bağlanma (K7a): adımlar, son durum, `end`; metin parçası yok."""
+    return StreamingResponse(await runs.reconnect(caller, thread_id, run_id), media_type="text/event-stream",
+                             headers=_SSE)
 
 
 @router.delete("/threads/{thread_id}/runs/{run_id}", status_code=204)

@@ -74,6 +74,11 @@ class ThreadRunService:
     async def join(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict:
         return await self._joined(caller, await self._run(caller, thread_id, run_id))
 
+    async def reconnect(self, caller: CallerKey, thread_id: str, run_id: UUID) -> AsyncIterator[bytes]:
+        """Koşunun akışına yeniden bağlanma (K7a): kimlik, checkpoint'e giren adımlar (koşu sürerken yenileri),
+        son durum ve `end`. Metin parçası saklanmadığı için tekrar gönderilmez; son durum cevabı taşır."""
+        return self._follow(caller, await self._run(caller, thread_id, run_id))
+
     async def cancel(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict:
         """Kuyruktaki koşu hiç başlamaz; süren koşunun sonucu yazılmaz (`interrupted`)."""
         run = await self._run(caller, thread_id, run_id)
@@ -158,11 +163,25 @@ class ThreadRunService:
             if not settled:                    # istemci koptu ya da akış yarıda bitti: sonuç bilinmiyor
                 await self._store.update(run.tenant_id, run.id, "failed", error_code="interrupted")
 
-    async def _join_stream(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
-        """Sıradaki (arka plan) koşuya bağlanan akış: kimlik, bitince son durum ve `end` (K7a: parça yok)."""
+    def _join_stream(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
+        """Sıradaki (arka plan) koşuya bağlanan akış: yeniden bağlanmayla aynı (K7a)."""
+        return self._follow(caller, run)
+
+    async def _follow(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
         yield _event("metadata", {"run_id": str(run.id), "thread_id": str(run.thread_id)})
-        values = await self._joined(caller, run)
-        yield _event("values", values)
+        sent: set[str] = set()
+        waited = 0.0
+        while True:
+            for key, step in await self._threads.run_steps(caller, run.thread_id, run.id):
+                if key not in sent:
+                    sent.add(key)
+                    yield _event("custom", step)
+            if run.status not in ACTIVE or waited >= JOIN_MAX_S:
+                break
+            await asyncio.sleep(JOIN_POLL_S)
+            waited += JOIN_POLL_S
+            run = await self._store.get(caller.tenant_id, run.id, key_ref(caller.key)) or run
+        yield _event("values", await self._values(caller, run))
         yield _event("end", None)
 
     async def _joined(self, caller: CallerKey, run: Run) -> dict:

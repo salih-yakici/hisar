@@ -1151,6 +1151,9 @@ GET    /threads/{id}/runs              ?limit&offset&status → [Run], yeniden e
 GET    /threads/{id}/runs/{run_id}     → Run
 POST   /threads/{id}/runs/{run_id}/cancel  → Run (kuyruktaki başlamaz, sürenin sonucu yazılmaz: interrupted)
 GET    /threads/{id}/runs/{run_id}/join    → değerler (koşu bitene ya da onaya düşene kadar bekler)
+GET    /threads/{id}/runs/{run_id}/stream  → text/event-stream, yeniden bağlanma (8b, K7a): metadata · custom (koşunun
+                                       checkpoint'e giren adımları; sürerken yenileri) · values · end. Metin parçası
+                                       saklanmaz, tekrar gönderilmez; cevap son durumda
 DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   RunCreate = {assistant_id: "assistant:<kısa ad>[@vN]", input?: {messages: [{role|type, content}]},
                command?: {resume: approve | reject | {decision}}, metadata?, context?: {collection_ids?},
@@ -1159,7 +1162,7 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
                status: pending | running | interrupted | success | error, metadata, multitask_strategy, kwargs: {}}
 ```
 - **Yürütme (K10):** thread boşsa wait / stream istek sürecinde. Meşgulse `reject` (varsayılan) `thread_busy` (409);
-  `enqueue` arka plana düşer, wait / stream ona bağlanır (bağlanan son durumu alır; metin parçası yok). Arka plan
+  `enqueue` arka plana düşer, wait / stream ona bağlanır (yeniden bağlanmayla aynı: adımlar + son durum). Arka plan
   koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
 - **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
   (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan.

@@ -42,6 +42,18 @@ def unpack(artifact: Any, run: str | None = None) -> tuple[list[Step], list[Sour
     return steps, sources, [t for t in data.get("trace") or [] if isinstance(t, dict)]
 
 
+def step_event(step: Step) -> dict:
+    """Adım → akıştaki adım olayı (canlı akıştakiyle aynı alanlar; boş olanlar yok)."""
+    out: dict = {"type": "step", "tool": step.tool, "ok": step.ok, "arguments": step.arguments}
+    for name in ("error", "message", "count", "output"):
+        if getattr(step, name) is not None:
+            out[name] = getattr(step, name)
+    for name in ("pending", "dry_run", "empty"):
+        if getattr(step, name):
+            out[name] = True
+    return out
+
+
 def _step_out(step: Step) -> dict:
     return {**{f: getattr(step, f) for f in _STEP_FIELDS if f != "children"},
             "children": [_step_out(c) for c in step.children]}
