@@ -18,6 +18,7 @@ from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
 from agent_service.domain.assistant import ASSISTANT_PREFIX
 from agent_service.ports import (
+    THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,
     DocumentSearch,
     KeyVerifier,
@@ -35,6 +36,8 @@ from agent_service.services.run_service import RunService
 from agent_service.services.thread_runs import ThreadRunService
 from agent_service.services.thread_service import ThreadService
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
+from hisar_core.durable import DbosJobs
+from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
@@ -193,7 +196,9 @@ def get_assistant_directory(
 
 
 def get_threads(request: Request) -> Threads:
-    return PgThreads(request.app.state.sessions)
+    """Thread silinince olay aynı transaction'da (harness temizler, H20 adım 8c)."""
+    jobs = request.app.state.jobs_client
+    return PgThreads(request.app.state.sessions, lambda s: JobEvents(DbosJobs(s, jobs), THREAD_EVENT_SUBSCRIPTIONS))
 
 
 def get_thread_service(

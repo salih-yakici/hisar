@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
-from modules.conversations.contract import THREAD_SORTS, Thread, clean_metadata
+from modules.conversations.contract import THREAD_SORTS, Thread, ThreadDeleted, clean_metadata
 
 
 class FakeThreads:
@@ -15,6 +15,7 @@ class FakeThreads:
     def __init__(self) -> None:
         self.threads: dict[tuple[UUID, UUID], tuple[str, Thread]] = {}       # (kiracı, kimlik) → (sahip, thread)
         self._clock = datetime(2026, 10, 1, tzinfo=UTC)
+        self.events: list[ThreadDeleted] = []                                 # yayımlanan silme olayları
 
     def _now(self) -> datetime:
         self._clock += timedelta(seconds=1)
@@ -68,4 +69,10 @@ class FakeThreads:
         if self._owned(tenant_id, owner, thread_id) is None:
             return False
         del self.threads[(tenant_id, thread_id)]
+        self.events.append(ThreadDeleted(tenant_id, thread_id))
         return True
+
+    async def touch(self, tenant_id: UUID, owner: str, thread_id: UUID) -> None:
+        current = self._owned(tenant_id, owner, thread_id)
+        if current is not None:
+            self.threads[(tenant_id, thread_id)] = (owner, replace(current, updated_at=self._now()))

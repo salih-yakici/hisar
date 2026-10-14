@@ -1,9 +1,10 @@
-"""runs-worker (ADR-048; H20 adım 7b): `/v1/runs` arka plan koşuları, DBOS işçisi. Çalıştır: python -m
-agent_service.runs_worker
+"""runs-worker (ADR-048; H20 adım 7b): arka plan koşuları (`/v1/runs` ve thread koşuları), DBOS işçisi. Çalıştır:
+python -m agent_service.runs_worker
 
 agent-service imajı, aynı yapılandırma; kopya sayısı ölçeklenebilir (her kopyanın `DBOS__VMID`'i ayrı; iş tek
-yürütücüde, düşen kopyanın işi kurtarılır). Aynı süreçte harness kayıtlarının saklama işi (zamanlanmış) ve webhook
-teslim işlerinin kuyruğa konması. Webhook teslimi webhook-worker'da. `/metrics` iç portta (sağlık denetimi de oradan).
+yürütücüde, düşen kopyanın işi kurtarılır). Aynı süreçte harness kayıtlarının saklama işi (zamanlanmış), webhook
+teslim işlerinin kuyruğa konması ve harness'in olay tüketicileri (thread silme, H20 adım 8c). Webhook teslimi
+webhook-worker'da. `/metrics` iç portta (sağlık denetimi de oradan).
 """
 from __future__ import annotations
 
@@ -29,8 +30,8 @@ from agent_service.dependencies import (  # noqa: E402
     build_sandbox,
     build_scaling,
 )
-from agent_service.ports import RUNS_APP, RUNS_QUEUE  # noqa: E402
-from agent_service.workflows.harness import runs  # noqa: E402
+from agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, RUNS_QUEUE  # noqa: E402
+from agent_service.workflows.harness import events, runs  # noqa: E402, F401 — events: tüketiciler kaydolur
 from agent_service.workflows.harness.retention import HarnessRetention  # noqa: E402
 from hisar_core import durable, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
@@ -74,7 +75,8 @@ async def main() -> None:
     with metrics.serve(settings.metrics_port):
         # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
         await durable.launch(RUNS_APP, engine, [Queue(RUNS_QUEUE, worker_concurrency=WORKER_RUNS,
-                                                      partition_concurrency=1)],
+                                                      partition_concurrency=1),
+                                                Queue(HARNESS_EVENTS_QUEUE, worker_concurrency=2)],
                              [Schedule("harness.retention", "*/5 * * * *", retention.run)])
         try:
             await stop.wait()

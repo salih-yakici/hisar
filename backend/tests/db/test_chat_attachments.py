@@ -14,6 +14,15 @@ from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.conversations import PgConversationRepository
 
 
+class Published:
+    """Olay yayımcısı (kayıt): konuşma saklaması API thread'i silince olay yayımlar (H20 adım 8c)."""
+
+    def __init__(self):
+        self.events = []
+
+    async def publish(self, event):
+        self.events.append(event)
+
 async def test_attachment_lifecycle(app_engine, ro_engine, tenants):
     acme, globex = tenants["acme"], tenants["globex"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
@@ -31,7 +40,7 @@ async def test_attachment_lifecycle(app_engine, ro_engine, tenants):
                              "WHERE tenant_id = :t"), {"t": acme["tenant"]})
     async with tenant_session(sessions, globex["tenant"]) as s:                       # RLS
         assert (await s.execute(text("SELECT count(*) FROM conversation_attachments"))).scalar() == 0
-    async with PgConversationRetentionScope(sessions)(acme["tenant"]) as store:
+    async with PgConversationRetentionScope(sessions, lambda s: Published())(acme["tenant"]) as store:
         assert await store.purge_pending_attachments(timedelta(hours=24)) == 1           # yalnızca gönderilmemiş
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert await PgConversationRepository(s, acme["tenant"]).delete(acme["user"], conv.id)

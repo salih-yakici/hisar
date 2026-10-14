@@ -263,3 +263,23 @@ async def test_reconnect_streams_steps_then_final_state_without_text_chunks():
 
 async def _collect(chunks) -> bytes:
     return b"".join([c async for c in chunks])
+
+
+async def test_run_touches_thread_and_delete_publishes_event():
+    """Koşu thread'in son etkinliğini günceller (konuşma saklaması kullanılan thread'i silmesin); silme olayı (8c)."""
+    from agent_service.domain.run import key_ref
+    world = World(ScriptedModel(answer("Tamam.")))
+    runs, threads = world.service()
+    tid = await world.thread()
+    before = (await world.threads.get(API.tenant_id, key_ref(API.key), uuid.UUID(tid))).updated_at
+    await runs.wait(API, tid, ask("x"))
+    assert (await world.threads.get(API.tenant_id, key_ref(API.key), uuid.UUID(tid))).updated_at > before
+    await threads.delete(API, tid)
+    assert [e.thread_id for e in world.threads.events] == [uuid.UUID(tid)]
+
+
+def test_thread_event_subscriptions_match_across_publishers():
+    """Yayımcı iki süreç (agent-service, ingest-worker) aynı aboneyi bilir (servisler birbirini import etmez)."""
+    from agent_service.ports import THREAD_EVENT_SUBSCRIPTIONS as AGENT
+    from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS as INGEST
+    assert AGENT == INGEST

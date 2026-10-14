@@ -180,6 +180,10 @@ class ThreadService:
                 out += [(f"{m.id}:{i}", run_trail.step_event(s)) for i, s in enumerate(steps)]
         return out
 
+    async def touch(self, caller: CallerKey, thread: Thread) -> None:
+        """Thread'de koşu: son etkinlik güncellenir (konuşma saklaması buradan sayar)."""
+        await self._threads.touch(caller.tenant_id, _owner(caller), thread.id)
+
     async def owned(self, caller: CallerKey, thread_id: str | UUID) -> Thread:
         """Çağıranın thread'i; değilse 404."""
         t = await self._threads.get(caller.tenant_id, _owner(caller), _uuid(thread_id))

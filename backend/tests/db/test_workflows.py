@@ -166,3 +166,43 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
             await uow.jobs.enqueue(job)
         assert await _result(job.job_id) == "sent"
     assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok
+
+
+async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(app_engine, client, tenants):
+    """H20 adım 8c: thread silinince olay silmeyle aynı transaction'da; harness tüketicisi (runs-worker) süren koşuyu
+    iptal eder, öteki koşuları, karar verilmemiş onayları ve checkpoint'leri siler; karar verilmişler kalır."""
+    from agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, THREAD_EVENT_SUBSCRIPTIONS
+    from agent_service.workflows.harness import events as harness_events  # noqa: F401 — tüketici kaydolur
+    from hisar_core.durable import DbosJobs
+    from hisar_core.jobs import JobEvents
+    from modules.conversations.adapters.pg_threads import PgThreads
+
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    threads = PgThreads(sessions, lambda s: JobEvents(DbosJobs(s, client), THREAD_EVENT_SUBSCRIPTIONS))
+    thread = await threads.create(acme, "d" * 24, {})
+    th, active, done = str(thread.id), uuid.uuid4(), uuid.uuid4()
+    async with tenant_session(sessions, acme) as s:
+        for rid, status in ((active, "running"), (done, "success")):
+            await s.execute(text("""INSERT INTO runs (tenant_id, id, thread_id, key_ref, model, status, channel)
+                                    VALUES (:t, :id, :th, :k, 'assistant:x', :st, 'api')"""),
+                            {"t": acme, "id": rid, "th": thread.id, "k": "d" * 24, "st": status})
+        for status in ("pending", "approved"):
+            await s.execute(text("""INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug,
+                                        connection_slug, tool, arguments, status, expires_at, thread_id, tool_call_id)
+                                    VALUES (:t, 'api:x', 'x', 'jira', 'yaz', '{}', :st, now() + interval '1 hour',
+                                            :th, :st)"""), {"t": acme, "th": th, "st": status})
+        await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
+                                VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": th})
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+        assert await threads.delete(acme, "d" * 24, thread.id)
+        assert await _result(f"evt:conversations.thread_deleted:{th}:harness.on_thread_deleted") == 2
+    async with tenant_session(sessions, acme) as s:
+        runs = (await s.execute(text("SELECT id, status, error_code FROM runs WHERE tenant_id = :t AND thread_id = :th"),
+                                {"t": acme, "th": thread.id})).all()
+        pending = (await s.execute(text("SELECT status FROM mcp_pending_actions WHERE tenant_id = :t AND thread_id = :th"),
+                                   {"t": acme, "th": th})).scalars().all()
+        checkpoints = (await s.execute(text("SELECT count(*) FROM checkpoints WHERE tenant_id = :t AND thread_id = :th"),
+                                       {"t": acme, "th": th})).scalar()
+    assert [(r.id, r.status, r.error_code) for r in runs] == [(active, "interrupted", "cancelled")]
+    assert pending == ["approved"] and checkpoints == 0

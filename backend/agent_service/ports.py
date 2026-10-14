@@ -8,7 +8,7 @@ from uuid import UUID
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.run import Claimed, Run
 from agent_service.domain.run_record import RunRecord
-from hisar_core.jobs import Job
+from hisar_core.jobs import Job, Subscription
 from modules.connections.contract import CatalogTool, McpServer, ToolCatalog  # noqa: F401 — sözleşmeler (HS 4a)
 from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
 from modules.platform.contract import TenantGuard, TenantLimits  # noqa: F401 — port sözleşmesi platformun (HS)
@@ -278,6 +278,14 @@ def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: U
     """Bölüm = thread (thread'de koşular sırayla, `enqueue`); /v1/runs koşusunun thread'i koşunun kendisi."""
     return Job(RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW, f"run:{run_id}:{dispatch}", (tenant_id, run_id),
                partition=str(thread_id or run_id))
+
+
+# Thread silme olayı (H20 adım 8c): harness tüketicisi runs-worker'da. Yayımcılar agent-service (thread silme ucu) ve
+# ingest-worker (konuşma saklaması); ingest_worker.ports'taki liste bununla aynı (servisler birbirini import etmez)
+HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED = "harness-events", "harness.on_thread_deleted"
+THREAD_EVENT_SUBSCRIPTIONS = (
+    Subscription("conversations.thread_deleted", RUNS_APP, HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED),
+)
 
 
 # Webhook teslim işi (H17): webhook-worker yürütür; sözleşme portal_api.ports ile aynı (servisler birbirini import

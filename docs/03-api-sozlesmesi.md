@@ -1126,7 +1126,7 @@ POST   /threads/search         {metadata?, ids?, status?, limit, offset, sort_by
 POST   /threads/count          {metadata?, status?}                                               → sayı
 GET    /threads/{id}           → Thread (values = son durum)
 PATCH  /threads/{id}           {metadata}  (birleştirir)                                          → Thread
-DELETE /threads/{id}           → 204
+DELETE /threads/{id}           → 204 (harness'teki koşular, bekleyen onaylar ve durum da silinir; süren koşu iptal)
 GET    /threads/{id}/state     → ThreadState (checkpoint'ten)
 POST   /threads/{id}/history   {limit?, before?: {configurable: {checkpoint_id}}, metadata?}  → [ThreadState]
                                 (checkpoint'ler, en yeni önce)

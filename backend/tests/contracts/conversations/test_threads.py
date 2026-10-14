@@ -17,17 +17,19 @@ from hisar_core.errors import AppError
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
 from tests.contracts.conversations.fakes import FakeThreads
+from tests.db.test_chat_attachments import Published
 
 KEY, OTHER_KEY = "a" * 24, "b" * 24
 
 
 @pytest.fixture(params=["sahte", "postgres"])
 async def threads(request, app_sessions, tenants):
-    """→ (threads, kiracı, öteki kiracı)"""
+    """→ (threads, kiracı, öteki kiracı); silme olayları `threads.events`'te"""
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     if request.param == "sahte":
         yield FakeThreads(), acme, globex
         return
+    published = Published()
     created: list[tuple] = []
 
     class Tracking(PgThreads):
@@ -36,7 +38,9 @@ async def threads(request, app_sessions, tenants):
             created.append((tenant_id, t.id))
             return t
 
-    yield Tracking(app_sessions), acme, globex
+    tracking = Tracking(app_sessions, lambda s: published)
+    tracking.events = published.events
+    yield tracking, acme, globex
     async with tenant_session(app_sessions, acme) as s:          # kendi satırlarını temizle
         for tenant, tid in created:
             if tenant == acme:
@@ -59,6 +63,8 @@ async def test_owner_only_and_duplicate_id(threads):
         await c.create(t, OTHER_KEY, {}, fixed)
     assert (e.value.code, e.value.status) == ("thread_exists", 409)
     assert await c.delete(t, KEY, made.id) is True and await c.get(t, KEY, made.id) is None
+    assert [(e.NAME, e.tenant_id, e.thread_id) for e in th.events] == [
+        ("conversations.thread_deleted", t, made.id)]                         # silinen thread için olay, bir kez
 
 
 async def test_search_filters_sort_paging_and_count(threads):
@@ -83,6 +89,10 @@ async def test_search_filters_sort_paging_and_count(threads):
     updated = await th.update_metadata(t, KEY, first.id, {"tur": "hukuk", "yeni": True})
     assert updated.metadata == {"etiket": tag, "tur": "hukuk", "yeni": True}
     assert (await th.search(t, KEY, metadata=mine, limit=1))[0].id == first.id    # son güncellenen önce
+    await th.touch(t, KEY, second.id)                                               # koşu: son etkinlik
+    assert (await th.search(t, KEY, metadata=mine, limit=1))[0].id == second.id
+    await th.touch(t, OTHER_KEY, third.id)                                          # başkasınınki değişmez
+    assert (await th.search(t, KEY, metadata=mine, limit=1))[0].id == second.id
 
 
 @pytest.mark.parametrize("bad", [{"ic": {"x": 1}}, {"": 1}, {"k": "x" * 5000}, ["liste"]])

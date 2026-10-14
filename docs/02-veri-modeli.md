@@ -833,7 +833,12 @@ CREATE UNIQUE INDEX runs_thread_running ON runs (tenant_id, thread_id) WHERE sta
 CREATE INDEX runs_thread_list ON runs (tenant_id, thread_id, created_at DESC) WHERE thread_id IS NOT NULL
 ```
 Thread başına tek süren koşu DB'de: istek sürecindeki koşu ile işçi yarışırsa ikincisi durur (işçi bekleyip yeniden
-dener). Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
+dener). **Thread silinince (8c):** `conversations.thread_deleted` olayı silmeyle aynı transaction'da (Agent
+Protocol `DELETE /threads/{id}` ve konuşma saklaması; saklama yalnızca API thread'leri için yayımlar) → harness
+tüketicisi `harness.on_thread_deleted` (runs-worker, `harness-events` kuyruğu): süren / kuyruktaki koşu `interrupted`
+(`cancelled`), öteki koşular, karar verilmemiş onaylar ve checkpoint'ler silinir; karar verilmiş onaylar denetim için
+kalır. Abone listesi `agent_service/ports.py` ve `ingest_worker/ports.py`'de aynı (eşitlik testte). Thread'de koşu
+başlarken `conversations.updated_at` güncellenir (`Threads.touch`): kullanılan thread saklamada silinmez. Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
 checkpoint'i meta veride `hisar_thread` işaretli; saklama işi onu süpürmez.
 
 ## evaluation modülü (göç 0054, H19, ADR-058)

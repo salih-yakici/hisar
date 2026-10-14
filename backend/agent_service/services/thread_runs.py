@@ -110,6 +110,7 @@ class ThreadRunService:
             messages = req.messages
         run_input = {"messages": messages, "metadata": req.metadata, "multitask_strategy": req.strategy,
                      "assistant_id": req.assistant}
+        await self._threads.touch(caller, thread)                # kullanılan thread saklamada silinmez
         if isinstance(req.context.get("collection_ids"), list):
             run_input["collection_ids"] = [str(c) for c in req.context["collection_ids"]]
         return thread, run_input, command

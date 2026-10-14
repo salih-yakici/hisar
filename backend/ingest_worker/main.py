@@ -36,6 +36,7 @@ async def main() -> None:
             await stop.wait()
         finally:
             await durable.shutdown()
+            wired.jobs.destroy()
             await wired.http.aclose()
             for bucket in wired.buckets:
                 await bucket.aclose()

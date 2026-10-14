@@ -5,10 +5,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 import httpx
+from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from hisar_core import durable
 from hisar_core.db import make_engine
-from hisar_core.jobs import Schedule
+from hisar_core.durable import DbosJobs
+from hisar_core.jobs import JobEvents, Schedule
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
@@ -16,6 +19,7 @@ from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
 from ingest_worker.adapters.pg_jobs import PgTenantJobScope
 from ingest_worker.adapters.s3_store import S3ObjectStore
 from ingest_worker.config import IngestSettings
+from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
 from ingest_worker.services.ingest_service import IngestService, Throttle
 from ingest_worker.services.object_sweep import DocumentObjectSweep
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
@@ -40,6 +44,7 @@ class Wired:
     schedules: list[Schedule]
     buckets: tuple[S3Bucket, ...]
     audit: AuditLogFor                       # iş akışının transaction'larında denetim kaydı (platform sözleşmesi)
+    jobs: DBOSClient                          # olaylar veriyle aynı transaction'da (thread silme, H20 adım 8c)
 
 
 def wire(settings: IngestSettings) -> Wired:
@@ -50,6 +55,10 @@ def wire(settings: IngestSettings) -> Wired:
     defaults = load_defaults(settings.limits_file)
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+    jobs = durable.make_client()
+
+    def thread_events(session):
+        return JobEvents(DbosJobs(session, jobs), THREAD_EVENT_SUBSCRIPTIONS)
     http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
                   settings.objectstore_secure)
@@ -73,10 +82,10 @@ def wire(settings: IngestSettings) -> Wired:
                  ToolCatalogJob(directory, PgToolCatalogScope(sessions), embedder).run),
         Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),
         Schedule("conversations.retention", "*/5 * * * *",
-                 ConversationRetention(directory, PgConversationRetentionScope(sessions), limits).run),
+                 ConversationRetention(directory, PgConversationRetentionScope(sessions, thread_events), limits).run),
         Schedule("sandbox.sweep_objects", "*/5 * * * *", SandboxObjectSweep(directory, store, limits).run),
     ]
-    return Wired(engine, http, ingest, schedules, buckets, PgAuditLog)
+    return Wired(engine, http, ingest, schedules, buckets, PgAuditLog, jobs)
 
 
 def _count(run):

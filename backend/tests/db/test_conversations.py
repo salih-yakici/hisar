@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from ingest_worker.workflows.conversations.retention import PgConversationRetentionScope
+from modules.conversations.adapters.pg_threads import PgThreads  # noqa: E402
 from portal_api.domain.conversation import StoredMessage, Target
 from portal_api.repositories.conversations import PgConversationRepository
+from tests.db.test_chat_attachments import Published  # noqa: E402
 
 
 async def _new(app_engine, ids, title="İzin sorusu"):
@@ -53,9 +55,17 @@ async def test_cascade_and_retention(app_engine, owner_engine, tenants):
         await s.execute(text("UPDATE conversations SET updated_at = now() - interval '200 days' WHERE id = :c"),
                         {"c": conv.id})
     fresh = await _new(app_engine, acme, "Yeni")
-    async with PgConversationRetentionScope(async_sessionmaker(app_engine, expire_on_commit=False))(
-            acme["tenant"]) as store:
-        assert await store.purge_conversations(timedelta(days=90)) == 1
+    api_thread = await PgThreads(async_sessionmaker(app_engine, expire_on_commit=False)).create(
+        acme["tenant"], "c" * 24, {})                                     # Agent Protocol thread'i (API anahtarı)
+    async with tenant_session(async_sessionmaker(owner_engine), acme["tenant"]) as s:
+        await s.execute(text("UPDATE conversations SET updated_at = now() - interval '200 days' WHERE id = :c"),
+                        {"c": api_thread.id})
+    published = Published()
+    async with PgConversationRetentionScope(async_sessionmaker(app_engine, expire_on_commit=False),
+                                            lambda s: published)(acme["tenant"]) as store:
+        assert await store.purge_conversations(timedelta(days=90)) == 2
+    # yalnızca API thread'i için olay: durumu harness'te (H20 adım 8c); portal konuşmasının harness izi yok
+    assert [(e.NAME, e.thread_id) for e in published.events] == [("conversations.thread_deleted", api_thread.id)]
     async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
         left = {r.id for r in await s.execute(text("SELECT id FROM conversations"))}
         assert conv.id not in left and fresh.id in left

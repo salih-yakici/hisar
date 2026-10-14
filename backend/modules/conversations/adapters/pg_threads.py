@@ -3,6 +3,7 @@ sorguda sahip (`owner_key_ref`). Portal konuşmaları (kullanıcılı) bu sorgul
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from uuid import UUID
 
 from sqlalchemy import text
@@ -11,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from modules.conversations.contract import Thread, clean_metadata
+from hisar_core.jobs import Events
+from modules.conversations.contract import Thread, ThreadDeleted, clean_metadata
 
 _COLUMNS = "id, metadata, assistant_id, message_count, created_at, updated_at"
 _SORT_COLUMNS = {"created_at": "created_at", "updated_at": "updated_at"}
@@ -25,8 +27,10 @@ def _thread(r) -> Thread:
 
 
 class PgThreads:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+    def __init__(self, sessions: async_sessionmaker[AsyncSession],
+                 events: Callable[[AsyncSession], Events] | None = None) -> None:
+        # events: oturuma bağlı olay yayımcısı (silme olayı veriyle aynı transaction'da; H20 adım 8c)
+        self._sessions, self._events = sessions, events
 
     async def create(self, tenant_id: UUID, owner: str, metadata: dict, thread_id: UUID | None = None) -> Thread:
         meta = clean_metadata(metadata)
@@ -97,7 +101,16 @@ class PgThreads:
         return _thread(row) if row else None
 
     async def delete(self, tenant_id: UUID, owner: str, thread_id: UUID) -> bool:
+        if self._events is None:
+            raise RuntimeError("thread silme olayı bağlanmadı (PgThreads events)")
         async with tenant_session(self._sessions, tenant_id) as s:
             result = await s.execute(text(f"DELETE FROM conversations WHERE {_OWNED} AND id = :id"),
                                      {"t": tenant_id, "o": owner, "id": thread_id})
+            if result.rowcount:
+                await self._events(s).publish(ThreadDeleted(tenant_id, thread_id))
         return bool(result.rowcount)
+
+    async def touch(self, tenant_id: UUID, owner: str, thread_id: UUID) -> None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            await s.execute(text(f"UPDATE conversations SET updated_at = now() WHERE {_OWNED} AND id = :id"),
+                            {"t": tenant_id, "o": owner, "id": thread_id})

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
 THREAD_SORTS = ("created_at", "updated_at")
@@ -24,6 +24,22 @@ class Thread:
     message_count: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class ThreadDeleted:
+    """Agent Protocol thread'i silindi (sahibi sildi ya da saklama süresi doldu; H20 adım 8c). Tüketici: harness
+    (süren koşuyu iptal eder; koşuları, bekleyen onayları ve checkpoint'leri siler). Veriyle aynı transaction'da."""
+    NAME: ClassVar[str] = "conversations.thread_deleted"
+    tenant_id: UUID
+    thread_id: UUID
+
+    @property
+    def key(self) -> str:
+        return str(self.thread_id)
+
+    def args(self) -> tuple[str, ...]:
+        return (str(self.tenant_id), str(self.thread_id))
 
 
 class Threads(Protocol):
@@ -47,7 +63,13 @@ class Threads(Protocol):
         """Birleştirir (Agent Protocol PATCH): verilen anahtarlar yazılır, ötekiler kalır."""
         ...
 
-    async def delete(self, tenant_id: UUID, owner: str, thread_id: UUID) -> bool: ...
+    async def delete(self, tenant_id: UUID, owner: str, thread_id: UUID) -> bool:
+        """Silinirse `ThreadDeleted` aynı transaction'da yayımlanır."""
+        ...
+
+    async def touch(self, tenant_id: UUID, owner: str, thread_id: UUID) -> None:
+        """Thread'de koşu başladı: son etkinlik (`updated_at`) güncellenir; saklama süresi buradan sayılır."""
+        ...
 
 
 def clean_metadata(raw: object) -> dict:
