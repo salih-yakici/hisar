@@ -366,7 +366,8 @@ kararı"; §15.5 kapanır; §15.10 a, c, e, g kapanır, b, d, f §16'ya taşın�
 ### H19 — evaluation modülü (M, ADR-058)
 
 **Kapsam:**
-- **Modül:** `evaluation`, kendi `eval-worker` süreciyle (DBOS). Tabloları: `eval_cases`, `eval_runs`,
+- **Modül:** `evaluation`; iş akışı portal-api süreç içi DBOS işçisinde (aşağıdaki iş tablosu; ayrı süreç toplu /
+  otomatik değerlendirme gelince, H19 planı K2). Tabloları: `eval_cases`, `eval_runs`,
   `eval_results`, `assistant_mock_tools`.
 - **Kara kutu:** modül yalnızca sözleşmeleri kullanır:
   - harness koşu sözleşmesi (HS'den, Agent Protocol biçiminde);
