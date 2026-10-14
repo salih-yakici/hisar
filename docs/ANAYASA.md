@@ -64,7 +64,7 @@ Yama sayılanlar:
    (§4'teki dinamik SQL listesi taban listesi değildir; kuralın kendisidir.)
 
 **Geçiş kodu yama değildir** yalnızca şu koşulla: §15'te aşaması, kaldırma koşulu yazılı olsun ve yeni kullanımı
-yasaklansın (ör. H20'ye kadar `/v1/runs` kuyruğunda Arq, H15'e kadar `minio` istemcisi). §15'te yazılı olmayan "geçici" kod yamadır.
+yasaklansın (ör. H15'e kadar `minio` istemcisi, H20'ye kadar `/v1/runs` kuyruğunda Arq; ikisi de kalktı). §15'te yazılı olmayan "geçici" kod yamadır.
 
 Yama şüphesi taşıyan her çözüm planda **"Yama değildir, çünkü …"** gerekçesiyle yazılır; denetmen doğrular (§12).
 TL izniyle yazılan yama: izin kaydı (`docs/denetim/`), kaldırma koşulu ve tarihi, kodda yerinde
@@ -409,7 +409,6 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ön yüz | React + TypeScript + Vite, Tailwind | yürürlükte | — |
 | | Paket ve kilit | uv (`uv.lock`), npm (`package-lock.json`) | yürürlükte | — |
 | **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu (`hisar_core/jobs.py`); adaptörü DBOS (`hisar_core/durable.py`, `DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | yürürlükte (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
-| | ↳ eski | Redis + Arq — yalnızca `/v1/runs` kuyruğu (H17 K1: yükü içerik ve şifreli anahtar taşıyor) | geçişte, H20'de kalkar | — |
 | | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
 | | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir; `hisar_core/objectstore.py`); yönetim `rc` (rustfs/cli, 1.0 öncesi, özetle sabit) | yürürlükte | `ObjectStore` → başka S3 |
 | | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
@@ -723,8 +722,10 @@ yine kırılır.
 12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
     kapandı ve bizim kullanımımızda — ad yok, yalnızca izinli fonksiyon — etkisiz), domain'den adaptöre taşındı.
     npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
-13. **§8'de "geçişte" olan bileşenler** (yeni kullanım yasak, kaldırma aşaması): Redis + Arq yalnızca `/v1/runs`
-    kuyruğunda (H20; H17 K1). (MinIO istemcisi, `mc` ve `minio-eski` H15'te; `deepagents` H20 adım 1'de kalktı.)
+13. **Kapandı (H20 adım 7b):** `/v1/runs` arka plan kuyruğu DBOS'ta (`agent-runs`, runs-worker DBOS işçisi); Arq,
+    Redis'teki Arq izinleri ve kendi koşu süpürücümüz kalktı. DBOS'ta yalnızca koşu kimliği; şifreli anahtar, satır
+    içi dosyalar ve devam kararı `runs` satırında, koşu bitince silinir (göç 0056). Düşen iş kurtarılır, grafik
+    checkpointer'dan sürer. (MinIO istemcisi, `mc` ve `minio-eski` H15'te; `deepagents` H20 adım 1'de kalktı.)
 14. **Kapandı (H20 adım 5):** iç içe onay LangGraph'ın iç içe grafik mekanizmasıyla — alt asistan üstün aracında
     koşar, interrupt'ı kökün thread'inde ad alanıyla durur, tek `Command(resume)` zinciri sürer. Elle alt thread,
     "durdu mu" yoklaması ve ara interrupt kalktı; `ApprovalScope` yalnızca bekleyen işlem kaydının anahtarı.

@@ -2,12 +2,13 @@
 
 Asistan aynı ajan döngüsüyle (AgentRunner) çalışır; çalıştırma kaydı (`runs`, göç 0055) yalnızca başlatan anahtarındır.
 Onaya düşen çalıştırma aynı kimlikle `actions` ucundan sürer: karar ajan döngüsüne `hisar_action` olarak gider ve
-checkpointer'daki thread kaldığı yerden devam eder (ADR-044). Arka plan görevleri süreç içidir (tek kopya): süreç
-yeniden başlarsa yarım kalan çalıştırma okunurken `failed: interrupted` olur. İçerik loglanmaz (ANAYASA §7.7).
+checkpointer'daki thread kaldığı yerden devam eder (ADR-044). İçerik loglanmaz (ANAYASA §7.7).
 
-Çok kopya (ADR-048): kuyruk verilmişse arka plan çalıştırması Redis + Arq'a gider (`runs-worker`); müşteri anahtarı
-iş yükünde şifreli (SecretBox, bağlam = çalıştırma kimliği). İşçi çalıştırmayı atomik alır (queued → running): iki
-kopya aynı işi yürütmez. Durum değişince kurumun webhook'larına bildirim (içeriksiz) kuyruğa atılır.
+Arka plan (H20 adım 7b, §15.13): koşu satırı ve DBOS işi aynı transaction'da; `runs-worker` yürütür. DBOS'ta yalnızca
+kimlikler (§2): müşteri anahtarı satırda şifreli (SecretBox, bağlam = koşu kimliği), işçi çağıranı LiteLLM'den yeniden
+doğrular (anahtar iptal edildiyse ya da kiracı durdurulduysa koşu başlamaz). İş tek yürütücüdedir; işçi düşerse DBOS
+işi kurtarır ve grafik checkpointer'daki son süper adımdan sürer. Senkron ve akış koşusu istek sürecindedir: süreç
+düşerse koşu okunurken `failed: interrupted` olur. Durum değişince kurumun webhook'larına bildirim (içeriksiz).
 """
 from __future__ import annotations
 
@@ -24,15 +25,16 @@ from uuid import UUID
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import ChatOutcome, Completion, Stream
 from agent_service.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
-from agent_service.ports import FileStore, RunQueue, RunStore, TenantLimits
+from agent_service.ports import FileStore, RunStore, TenantLimits
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox, SecretBoxError
 
 log = logging.getLogger("hisar.runs")
-RUN_STALE = timedelta(minutes=45)        # işçinin iş süresi sınırından (30 dk) uzun: hâlâ running ise düştü
+RUN_STALE = timedelta(minutes=45)        # istek sürecindeki koşu (senkron / akış): ağ geçidi süresinden çok uzun
 
 Handler = Callable[..., Awaitable[ChatOutcome]]
+Authenticate = Callable[[str], Awaitable[CallerKey]]
 
 
 @dataclass(frozen=True)
@@ -53,12 +55,11 @@ class Events:
 
 class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
-                 tasks: dict[UUID, asyncio.Task], booted_at: datetime, queue: RunQueue | None = None,
-                 box: SecretBox | None = None, notify: Callable[[UUID, dict], Awaitable[None]] | None = None) -> None:
+                 box: SecretBox | None = None, notify: Callable[[UUID, dict], Awaitable[None]] | None = None,
+                 authenticate: Authenticate | None = None) -> None:
+        """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular."""
         self._store, self._handle, self._limits, self._files = store, handle, limits, files
-        self._tasks, self._booted = tasks, booted_at
-        self._queue, self._box, self._notify = (queue, box, notify) if queue is not None and box is not None \
-            else (None, None, notify)
+        self._box, self._notify, self._authenticate = box, notify, authenticate
 
     # --- başlat ----------------------------------------------------------------------------------------------
     async def start(self, caller: CallerKey, body: object) -> Accepted | Done | Events:
@@ -66,12 +67,17 @@ class RunService:
         t = caller.tenant_id
         req = parse_request(body, await self._limits.get(t, Limit.API_RUN_FILES_MAX),
                             await self._limits.get(t, Limit.API_RUN_FILE_MAX_BYTES))
-        run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model,
-                                       "queued" if req.background else "running",
-                                       {"messages": req.messages, "collection_ids": req.collection_ids,
-                                        "files": sorted(req.files)})
-        return await self._dispatch(caller, run, _chat_body(req.model, req.messages, req.collection_ids,
-                                                            req.max_tokens), req.files, req.stream, req.background)
+        input = {"messages": req.messages, "collection_ids": req.collection_ids, "files": sorted(req.files)}
+        if req.max_tokens:
+            input["max_tokens"] = req.max_tokens
+        if req.background:
+            run_id = uuid.uuid4()
+            run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, req.model, input,
+                                            self._sealer().seal(caller.key, str(run_id)),
+                                            {k: base64.b64encode(v).decode() for k, v in req.files.items()})
+            return Accepted(public(run))
+        run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
+        return await self._run_here(caller, run, _chat_body(run), req.files, req.stream)
 
     async def act(self, caller: CallerKey, run_id: UUID, action_id: UUID, body: object) -> Accepted | Done | Events:
         """Onay / ret: aynı anahtar, bekleyen işlem bu çalıştırmanın."""
@@ -83,46 +89,53 @@ class RunService:
         waiting = (run.required_action or {}).get("action") or {}
         if run.status != "requires_action" or str(waiting.get("id")) != str(action_id):
             raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
-        run = await self._store.update(run.tenant_id, run.id, "queued" if b.get("background") else "running")
-        chat = _chat_body(run.model, run.input["messages"], run.input.get("collection_ids"), None)
-        chat["metadata"]["hisar_action"] = {"id": str(action_id), "decision": b["decision"]}
-        return await self._dispatch(caller, run, chat, {}, b.get("stream") is True, b.get("background") is True)
+        command = {"action": {"id": str(action_id), "decision": b["decision"]}}
+        if b.get("background") is True:
+            queued = await self._store.requeue(run.tenant_id, run.id, action_id,
+                                               self._sealer().seal(caller.key, str(run.id)), command)
+            if queued is None:                       # arada başka karar geldi
+                raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
+            return Accepted(public(queued))
+        run = await self._store.update(run.tenant_id, run.id, "running")
+        return await self._run_here(caller, run, _chat_body(run, command), {}, b.get("stream") is True)
 
-    async def _dispatch(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes], stream: bool,
-                        background: bool) -> Accepted | Done | Events:
-        if background and self._queue is not None and self._box is not None:
-            # Çok kopya: iş Redis'e; anahtar şifreli, bağlam çalıştırma kimliği (başka işe taşınamaz)
-            await self._queue.enqueue_run(f"run:{run.id}:{uuid.uuid4().hex[:8]}", {
-                "run_id": str(run.id), "tenant_id": str(caller.tenant_id),
-                "key": self._box.seal(caller.key, str(run.id)), "alias": caller.alias, "team_id": caller.team_id,
-                "user_groups": list(caller.user_groups), "user": caller.user, "chat": chat,
-                "files": {k: base64.b64encode(v).decode() for k, v in files.items()}})
-            return Accepted(public(run))
-        if background:
-            task = asyncio.create_task(self._execute(caller, run, chat, files))
-            self._tasks[run.id] = task
-            task.add_done_callback(lambda _t, rid=run.id: self._tasks.pop(rid, None))
-            return Accepted(public(run))
+    async def _run_here(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
+                        stream: bool) -> Done | Events:
+        """Senkron ya da akış: bu istek sürecinde."""
         if stream:
             return Events(self._stream(caller, run, chat, files))
         return Done(public(await self._execute(caller, run, chat, files, raise_errors=True)))
 
-    async def execute_queued(self, payload: dict) -> str:
-        """İşçi (runs-worker): kuyruktaki çalıştırmayı tek kopya alır ve yürütür. Anahtar çözülemezse failed."""
-        tenant_id, run_id = UUID(payload["tenant_id"]), UUID(payload["run_id"])
-        run = await self._store.claim(tenant_id, run_id)
-        if run is None:                       # başka kopya aldı, iptal edildi ya da zaten bitti
+    def _sealer(self) -> SecretBox:
+        if self._box is None:
+            raise AppError("queue_unavailable", 502, "Arka plan çalıştırma kapalı (RUNS_KEY_SECRET)")
+        return self._box
+
+    async def execute_queued(self, tenant_id: UUID, run_id: UUID) -> str:
+        """İşçi (runs-worker, DBOS işi): kuyruktaki koşuyu alır ve yürütür. Anahtar çözülemez ya da artık geçerli
+        değilse koşu başlamaz (failed)."""
+        claimed = await self._store.claim(tenant_id, run_id)
+        if claimed is None:                   # iptal edildi, bitti ya da kuyruk koşusu değil
             return "skipped"
+        run = claimed.run
         try:
-            key = self._box.open(payload["key"], str(run_id)) if self._box is not None else ""
+            key = self._sealer().open(claimed.key_sealed, str(run_id))
+            if self._authenticate is None:
+                raise RuntimeError("işçide anahtar doğrulama bağlanmadı (RunService authenticate)")
+            caller = await self._authenticate(key)
         except SecretBoxError:
-            await self._settle(await self._store.update(tenant_id, run_id, "failed", error_code="internal_error"))
-            return "failed"
-        caller = CallerKey(key=key, tenant_id=tenant_id, alias=payload.get("alias"), team_id=payload.get("team_id"),
-                           user_groups=tuple(payload.get("user_groups") or ()), user=payload.get("user"))
-        files = {k: base64.b64decode(v) for k, v in (payload.get("files") or {}).items()}
-        done = await self._execute(caller, run, payload["chat"], files)
+            return (await self._fail(run, "internal_error")).status
+        except AppError as exc:                # anahtar iptal, kiracı durduruldu, ağ geçidi yok
+            return (await self._fail(run, exc.code)).status
+        if caller.tenant_id != tenant_id or key_ref(caller.key) != run.key_ref:
+            return (await self._fail(run, "internal_error")).status
+        files = {k: base64.b64decode(v) for k, v in claimed.files.items()}
+        done = await self._execute(caller, run, _chat_body(run, claimed.command), files, durable=True,
+                                   recovering=claimed.recovered)
         return done.status
+
+    async def _fail(self, run: Run, code: str) -> Run:
+        return await self._settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=code))
 
     async def _settle(self, run: Run) -> Run:
         """Durum değişikliğinin bildirimi (webhook, ADR-048); bildirim hatası sonucu etkilemez."""
@@ -131,11 +144,10 @@ class RunService:
         return run
 
     async def _execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                       raise_errors: bool = False) -> Run:
-        if run.status == "queued":
-            run = await self._store.update(run.tenant_id, run.id, "running")
+                       raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
         try:
-            outcome = await self._handle(caller, chat, run_id=run.id, inline_files=files)
+            outcome = await self._handle(caller, chat, run_id=run.id, inline_files=files,
+                                         **({"durable": True, "recovering": recovering} if durable else {}))
         except asyncio.CancelledError:
             await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
             raise
@@ -198,9 +210,6 @@ class RunService:
 
     async def cancel(self, caller: CallerKey, run_id: UUID) -> dict:
         run = await self._get(caller, run_id)
-        task = self._tasks.get(run.id)
-        if task is not None and not task.done():
-            task.cancel()
         if run.status in (*ACTIVE, "requires_action"):
             run = await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
         return public(run)
@@ -234,16 +243,10 @@ class RunService:
         run = await self._store.get(caller.tenant_id, run_id, key_ref(caller.key))
         if run is None:
             raise AppError("run_not_found", 404, "Çalıştırma bulunamadı")
-        if run.status in ACTIVE and run.id not in self._tasks and self._stale(run):
-            # Yarım kalmış: süreç içi kipte bu süreç başlamadan önce, kuyruk kipinde işçinin süre sınırını aştı
+        if run.status in ACTIVE and not run.durable and run.updated_at < datetime.now(UTC) - RUN_STALE:
+            # İstek sürecindeki koşu yarım kaldı (süreç düştü); arka plan koşusunu DBOS kurtarır
             run = await self._store.update(run.tenant_id, run.id, "failed", error_code="interrupted")
         return run
-
-
-    def _stale(self, run: Run) -> bool:
-        if self._queue is not None:
-            return run.updated_at < datetime.now(UTC) - RUN_STALE
-        return run.updated_at < self._booted
 
 
 def _api_only(caller: CallerKey) -> None:
@@ -251,12 +254,15 @@ def _api_only(caller: CallerKey) -> None:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
-def _chat_body(model: str, messages: list[dict], collections: list[str] | None, max_tokens: int | None) -> dict:
-    body: dict = {"model": model, "messages": messages, "metadata": {}}
-    if collections:
-        body["metadata"]["collection_ids"] = collections
-    if max_tokens:
-        body["max_tokens"] = max_tokens
+def _chat_body(run: Run, command: dict | None = None) -> dict:
+    """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
+    body: dict = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
+    if run.input.get("collection_ids"):
+        body["metadata"]["collection_ids"] = run.input["collection_ids"]
+    if run.input.get("max_tokens"):
+        body["max_tokens"] = run.input["max_tokens"]
+    if command is not None:
+        body["metadata"]["hisar_action"] = command["action"]
     return body
 
 
@@ -279,7 +285,3 @@ async def _single(outcome: ChatOutcome) -> AsyncIterator[bytes]:
     if isinstance(outcome, Completion):
         body = outcome.body
         yield f"data: {json.dumps({'choices': [{'delta': {'content': body['choices'][0]['message']['content']}}], 'metadata': body.get('metadata')}, ensure_ascii=False)}\n\n".encode()  # noqa: E501
-
-
-def booted_now() -> datetime:
-    return datetime.now(UTC)

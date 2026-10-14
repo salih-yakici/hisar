@@ -8,10 +8,13 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 
-from agent_service.domain.run import Run, key_ref, outcome_of, parse_request
+from agent_service.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
+from agent_service.ports import run_job
 from agent_service.services.run_service import Accepted, Done, Events, RunService
 from hisar_core.errors import AppError
+from hisar_core.secretbox import SecretBox
 
 from .test_agent_runner import ScriptedModel, answer, tool_call
 from .test_mcp_write import API, ARGS, PORTAL, WRITE_DEF, Client, Pending, ask, runner, tool_names
@@ -21,9 +24,13 @@ AUTO_DEF = replace(WRITE_DEF, api_write="auto", api_auto_tools=("createJiraIssue
 
 
 class Store:
+    """Koşu deposu; arka plan koşusunun yürütme verisi (`exec`) ve DBOS işleri (`jobs`) — gerçeği DB testinde."""
+
     def __init__(self):
         self.rows: dict = {}
         self.files: dict = {}
+        self.exec: dict = {}
+        self.jobs: list = []
 
     async def create(self, tenant_id, key_ref, key_alias, model, status, input):
         now = datetime.now(UTC)
@@ -36,20 +43,41 @@ class Store:
         return run if run and run.tenant_id == tenant_id and run.key_ref == key_ref else None
 
     async def update(self, tenant_id, run_id, status, output=None, required_action=None, error_code=None):
+        if status not in ACTIVE:
+            self.exec.pop(run_id, None)                          # kuyruktan çıkınca yürütme verisi boşalır
         run = self.rows[run_id]
         run = replace(run, status=status, output=output if output is not None else run.output,
-                      required_action=required_action, error_code=error_code, updated_at=datetime.now(UTC))
+                      required_action=required_action, error_code=error_code, updated_at=datetime.now(UTC),
+                      durable=run_id in self.exec)
         self.rows[run_id] = run
+        return run
+
+    async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files):
+        now = datetime.now(UTC)
+        run = Run(run_id, tenant_id, key_ref, key_alias, model, "queued", input, None, None, None, now, now, True)
+        self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": None}
+        self.jobs.append(run_job(tenant_id, run_id))
+        return run
+
+    async def requeue(self, tenant_id, run_id, action_id, key_sealed, command):
+        run = self.rows[run_id]
+        if run.status != "requires_action" or run.required_action["action"]["id"] != str(action_id):
+            return None
+        self.exec[run_id] = {"key": key_sealed, "files": {}, "command": command}
+        self.rows[run_id] = run = replace(run, status="queued", durable=True)
+        self.jobs.append(run_job(tenant_id, run_id, str(action_id)))
         return run
 
     async def file(self, tenant_id, run_id, file_id):
         return self.files.get((run_id, file_id))
 
     async def claim(self, tenant_id, run_id):
-        run = self.rows.get(run_id)
-        if run is None or run.tenant_id != tenant_id or run.status != "queued":
+        run, ex = self.rows.get(run_id), self.exec.get(run_id)
+        if run is None or ex is None or run.tenant_id != tenant_id or run.status not in ACTIVE:
             return None
-        return await self.update(tenant_id, run_id, "running")
+        recovered = run.status == "running"
+        self.rows[run_id] = run = replace(run, status="running")
+        return Claimed(run, ex["key"], ex["files"], ex["command"], recovered)
 
     async def status(self, tenant_id, run_id):
         run = self.rows.get(run_id)
@@ -67,9 +95,18 @@ class Files:
         return b"XLSX" if key == "generated/x" else None
 
 
-def service(handle, store=None, tasks=None):
-    return RunService(store or Store(), handle, Limits(), Files(), tasks if tasks is not None else {},
-                      datetime.now(UTC) - timedelta(minutes=1))
+BOX = SecretBox("s" * 40)
+
+
+async def authenticate(key):
+    """İşçide anahtarın yeniden doğrulanması (LiteLLM + kiracı bağı); iptal edilen anahtar geçmez."""
+    if key != API.key:
+        raise AppError("invalid_api_key", 401, "x")
+    return API
+
+
+def service(handle, store=None, box=BOX, notify=None):
+    return RunService(store or Store(), handle, Limits(), Files(), box, notify, authenticate)
 
 
 # --- saf alan ---------------------------------------------------------------------------------------------------
@@ -150,33 +187,155 @@ async def test_stream_events_and_requires_action():
     assert names[0] == "run.created" and names[-1] == "run.requires_action" and "run.step" in names
 
 
-async def test_background_run_completes_and_cancel():
-    gate = asyncio.Event()
+async def test_background_run_is_queued_with_sealed_key_and_one_worker_executes():
+    store, notified, seen = Store(), [], []
 
-    async def slow(caller, body, **kw):
-        await gate.wait()
+    async def notify(tenant_id, run):
+        notified.append(run["status"])
+
+    async def handle(caller, body, **kw):
+        seen.append((caller.key, kw.get("durable"), kw.get("recovering"), dict(kw["inline_files"])))
         return await runner(ScriptedModel(answer("Bitti."))).handle(caller, body, **kw)
-    store, tasks = Store(), {}
-    svc = service(slow, store, tasks)
-    accepted = await svc.start(API, {"model": "assistant:jira-asistani", "input": "x", "background": True})
+    svc = service(handle, store, notify=notify)
+    accepted = await svc.start(API, {"model": "assistant:jira-asistani", "input": "x", "background": True,
+                                     "attachments": [{"name": "a.csv", "content_b64": base64.b64encode(b"1,2").decode()}]})
     assert isinstance(accepted, Accepted) and accepted.run["status"] == "queued"
     rid = uuid.UUID(accepted.run["id"])
-    gate.set()
-    await tasks[rid]
-    assert (await svc.get(API, rid))["status"] == "completed"
-    gate.clear()
-    second = await svc.start(API, {"model": "assistant:jira-asistani", "input": "y", "background": True})
-    sid = uuid.UUID(second.run["id"])
-    await asyncio.sleep(0)
-    assert (await svc.cancel(API, sid))["status"] == "cancelled"
+    (job,) = store.jobs
+    assert job.args == (str(API.tenant_id), str(rid)) and job.partition == str(rid)       # DBOS'ta yalnızca kimlik
+    assert API.key not in json.dumps(store.rows[rid].input) and store.exec[rid]["key"].startswith("v1.")
+    assert await svc.execute_queued(API.tenant_id, rid) == "completed"
+    assert seen == [(API.key, True, False, {"a.csv": b"1,2"})]
+    assert rid not in store.exec and not store.rows[rid].durable                          # anahtar ve dosya silindi
+    assert await svc.execute_queued(API.tenant_id, rid) == "skipped"                      # ikinci kez yürümez
+    assert notified == ["completed"]
 
 
-async def test_interrupted_run_is_reported_failed_after_restart():
+async def test_queued_run_with_moved_or_revoked_key_fails_and_cancelled_is_skipped():
+    store = Store()
+    svc = service(lambda *a, **k: None, store)
+    first, second = [uuid.UUID((await svc.start(API, {"model": "assistant:jira-asistani", "input": "x",
+                                                      "background": True})).run["id"]) for _ in range(2)]
+    store.exec[second]["key"] = store.exec[first]["key"]                       # anahtar başka koşuya taşınmaz
+    assert await svc.execute_queued(API.tenant_id, second) == "failed"
+    assert store.rows[second].error_code == "internal_error"
+    store.exec[first]["key"] = BOX.seal("sk-iptal", str(first))               # anahtar bu arada iptal edildi
+    assert await svc.execute_queued(API.tenant_id, first) == "failed"
+    assert store.rows[first].error_code == "invalid_api_key"
+    third = uuid.UUID((await svc.start(API, {"model": "assistant:jira-asistani", "input": "x",
+                                             "background": True})).run["id"])
+    assert (await svc.cancel(API, third))["status"] == "cancelled"
+    assert await svc.execute_queued(API.tenant_id, third) == "skipped" and third not in store.exec
+
+
+async def test_background_needs_secret_box():
+    with pytest.raises(AppError) as exc:
+        await service(None, box=None).start(API, {"model": "assistant:x", "input": "x", "background": True})
+    assert exc.value.code == "queue_unavailable"
+
+
+async def test_decision_in_background_resumes_on_worker():
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı."))
+    client, pending, store = Client(), Pending(), Store()
+    svc = service(lambda caller, body, **kw: runner(model, APPROVE_DEF, client, pending).handle(caller, body, **kw),
+                  store)
+    done = await svc.start(API, {"model": "assistant:jira-asistani", "input": "SCRUM'a kayıt aç"})
+    rid, aid = uuid.UUID(done.run["id"]), uuid.UUID(done.run["required_action"]["action"]["id"])
+    queued = await svc.act(API, rid, aid, {"decision": "approve", "background": True})
+    assert isinstance(queued, Accepted) and queued.run["status"] == "queued"
+    assert store.jobs[-1].job_id == f"run:{rid}:{aid}"
+    with pytest.raises(AppError) as again:                                   # karar bir kez
+        await svc.act(API, rid, aid, {"decision": "approve", "background": True})
+    assert again.value.code == "run_not_waiting"
+    assert await svc.execute_queued(API.tenant_id, rid) == "completed" and len(client.calls) == 1
+
+
+async def test_recovered_run_continues_from_checkpoint_without_repeating_steps():
+    """DBOS işi kurtarınca grafik checkpointer'daki son süper adımdan sürer: tamamlanan araç yeniden çağrılmaz."""
+    model = ScriptedModel(tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}), answer("Bulundu."))
+    complete, calls, stuck = model.complete, {"n": 0}, asyncio.Event()
+
+    async def stall_once(caller, body):
+        calls["n"] += 1
+        if calls["n"] == 2:                                   # araç adımı bitti, ikinci model turunda süreç düşer
+            stuck.set()
+            await asyncio.sleep(3600)
+        return await complete(caller, body)
+    model.complete = stall_once
+    client, saver, rid = Client(), InMemorySaver(), uuid.uuid4()
+    task = asyncio.create_task(runner(model, client=client, saver=saver).handle(API, ask("ara"), run_id=rid,
+                                                                                durable=True))
+    await stuck.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(client.calls) == 1
+    out = await runner(model, client=client, saver=saver).handle(API, ask("ara"), run_id=rid, durable=True,
+                                                                 recovering=True)
+    assert out.body["choices"][0]["message"]["content"] == "Bulundu." and len(client.calls) == 1
+    assert [m["role"] for m in model.calls[-1][1]["messages"]][-2:] == ["assistant", "tool"]   # baştan değil
+    assert await saver.aget_tuple({"configurable": {"thread_id": str(rid)}}) is None   # bitti: durum tutulmaz
+
+
+async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):
+    """Kaynaklar ve adımlar araç iletisinin `artifact`'ında checkpoint'e girer: ön aramadan sonra düşen koşu
+    kurtarılınca dayanak kaybolmaz (kaynak koruması cevabı "bulunamadı" ile değiştirmez) ve özet adımı içerir."""
+    from agent_service.domain import assistant as assistants
+    from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+    from tests.agent_service.fakes import checkpoints_of
+
+    from .test_agent_runner import CALLER, Library, Search, body
+    from .test_agent_runner import Limits as RunnerLimits
+    from .test_agent_runner import Store as Assistants
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    model, stuck, saver, rid = ScriptedModel(answer("On dört gün [1].")), asyncio.Event(), InMemorySaver(), uuid.uuid4()
+    complete = model.complete
+
+    async def stall_first(caller, body):
+        if not stuck.is_set():
+            stuck.set()
+            await asyncio.sleep(3600)
+        return await complete(caller, body)
+    model.complete = stall_first
+
+    def make():
+        return AgentRunner(model, RunnerLimits(), Search(), Library(), ConcurrencyGate(), Assistants(),
+                           checkpoints=checkpoints_of(saver))
+    task = asyncio.create_task(make().handle(CALLER, body(), run_id=rid, durable=True))
+    await stuck.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    out = await make().handle(CALLER, body(), run_id=rid, durable=True, recovering=True)
+    assert out.body["choices"][0]["message"]["content"] == "On dört gün [1]."
+    assert [s["n"] for s in out.body["metadata"]["sources"]] == [1]
+    assert [s["tool"] for s in out.body["metadata"]["steps"]] == ["search_documents"]
+
+
+async def test_recovered_decision_is_not_recorded_twice():
+    """Kararla devam eden arka plan koşusu düştüyse kurtarmada karar yeniden yazılmaz (aynı karar geçerli)."""
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Açıldı."))
+    client, pending, saver = Client(), Pending(), InMemorySaver()
+    out = await runner(model, APPROVE_DEF, client, pending, saver).handle(API, ask())
+    aid = out.body["metadata"]["pending_action"]["id"]
+    decision = ask("Onaylıyorum", hisar_action={"id": aid, "decision": "approve"})
+    await pending.decide(API.tenant_id, uuid.UUID(aid), "api:" + key_ref(API.key), "jira-asistani", True)
+    done = await runner(model, APPROVE_DEF, client, pending, saver).handle(
+        API, decision, run_id=uuid.uuid4(), durable=True, recovering=True)
+    assert done.body["choices"][0]["message"]["content"] == "Açıldı." and len(client.calls) == 1
+    assert len(pending.decided) == 1
+
+
+async def test_interrupted_request_run_is_reported_failed_but_queued_run_is_not():
     store = Store()
     run = await store.create(API.tenant_id, key_ref(API.key), None, "assistant:x", "running", {"messages": []})
     store.rows[run.id] = replace(run, updated_at=datetime.now(UTC) - timedelta(hours=1))
     got = await service(None, store).get(API, run.id)
     assert got["status"] == "failed" and got["error"] == {"code": "interrupted"}
+    queued = await store.enqueue(API.tenant_id, uuid.uuid4(), key_ref(API.key), None, "assistant:x",
+                                 {"messages": []}, "v1.x", {})
+    store.rows[queued.id] = replace(queued, updated_at=datetime.now(UTC) - timedelta(hours=1))
+    assert (await service(None, store).get(API, queued.id))["status"] == "queued"         # DBOS kurtarır
 
 
 async def test_run_file_download_only_for_its_run():
@@ -227,15 +386,6 @@ async def test_embed_write_needs_tenant_switch_and_visitor_identity():
 # --- çok kopyalı yürütücü ve webhook (ADR-048) ----------------------------------------------------------------
 from agent_service.domain import webhook  # noqa: E402
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier  # noqa: E402
-from hisar_core.secretbox import SecretBox  # noqa: E402
-
-
-class Queue:
-    def __init__(self):
-        self.runs, self.hooks = [], []
-
-    async def enqueue_run(self, job_id, payload):
-        self.runs.append((job_id, payload))
 
 
 class Hooks:
@@ -270,37 +420,6 @@ class Sender:
     async def post(self, url, body, headers):
         self.sent.append((url, body, headers))
         return (True, None) if self.ok else (False, "HTTP 500")
-
-
-async def test_background_run_goes_to_queue_with_sealed_key_and_one_worker_claims():
-    queue, store, box = Queue(), Store(), SecretBox("s" * 40)
-    model = ScriptedModel(answer("Bitti."))
-    notified = []
-
-    async def notify(tenant_id, run):
-        notified.append(run["status"])
-    svc = RunService(store, lambda caller, body, **kw: runner(model).handle(caller, body, **kw), Limits(), Files(),
-                     {}, datetime.now(UTC), queue, box, notify)
-    accepted = await svc.start(API, {"model": "assistant:jira-asistani", "input": "x", "background": True})
-    assert accepted.run["status"] == "queued" and len(queue.runs) == 1
-    job_id, payload = queue.runs[0]
-    assert API.key not in json.dumps(payload) and payload["key"].startswith("v1.")      # anahtar şifreli
-    assert job_id.startswith(f"run:{accepted.run['id']}:")
-    assert await svc.execute_queued(payload) == "completed"
-    assert await svc.execute_queued(payload) == "skipped"                                 # ikinci kopya alamaz
-    assert notified == ["completed"]
-    tampered = {**payload, "run_id": str(uuid.uuid4())}
-    store.rows[uuid.UUID(tampered["run_id"])] = replace(store.rows[uuid.UUID(payload["run_id"])],
-                                                        id=uuid.UUID(tampered["run_id"]), status="queued")
-    assert await svc.execute_queued(tampered) == "failed"                                 # anahtar başka işe taşınmaz
-
-
-async def test_cancelled_while_queued_is_not_executed():
-    queue, store = Queue(), Store()
-    svc = RunService(store, lambda *a, **k: None, Limits(), Files(), {}, datetime.now(UTC), queue, SecretBox("s" * 40))
-    accepted = await svc.start(API, {"model": "assistant:jira-asistani", "input": "x", "background": True})
-    await svc.cancel(API, uuid.UUID(accepted.run["id"]))
-    assert await svc.execute_queued(queue.runs[0][1]) == "skipped"
 
 
 async def test_webhook_notify_sign_retry_and_final():

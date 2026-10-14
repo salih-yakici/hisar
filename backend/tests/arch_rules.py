@@ -3,5 +3,5 @@
 # İç katmanların (domain, services) import edemeyeceği çerçeve, IO ve dış kütüphaneler; adaptör / bağlama işidir
 FRAMEWORKS = frozenset({
     "fastapi", "starlette", "httpx", "sqlalchemy", "psycopg", "alembic",
-    "redis", "arq", "minio", "simpleeval", "yaml", "PIL", "aiobotocore", "botocore", "aiohttp", "dbos",
+    "redis", "minio", "simpleeval", "yaml", "PIL", "aiobotocore", "botocore", "aiohttp", "dbos",
 })

@@ -817,6 +817,15 @@ GRANT SELECT (özet sütunları) ON runs TO hisar_ro   -- input / output / requi
 Veri taşındı (`api_runs` → üst satırlar, `assistant_runs` → satırlar, `api_run_id` → `parent_id`);
 `assistant_ops_health` yeni tablodan. Eski iki tablo okunmaz, yazılmaz; sonraki aşamanın göçünde silinir.
 
+**Göç 0056 (H20 adım 7b):** arka plan koşusunun yürütme verisi satırda (DBOS'ta yalnızca koşu kimliği):
+```sql
+key_sealed  text    -- müşteri anahtarı, SecretBox (bağlam = koşu kimliği)
+input_files jsonb   -- satır içi dosyalar (ad → base64), ilk çalıştırma için
+command     jsonb   -- onay kararıyla devam: {"action": {"id", "decision"}}
+CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS NULL AND command IS NULL))
+```
+Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
+
 ## evaluation modülü (göç 0054, H19, ADR-058)
 
 `eval_cases`, `eval_runs`, `eval_results`, `assistant_mock_tools` evaluation modülünün (`modules/evaluation/`;

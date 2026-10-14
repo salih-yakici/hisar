@@ -39,6 +39,18 @@ class Run:
     error_code: str | None
     created_at: datetime
     updated_at: datetime
+    durable: bool = False              # arka plan (DBOS, H20 adım 7b): işçi yürütür, düşerse kurtarılır
+
+
+@dataclass(frozen=True)
+class Claimed:
+    """İşçinin aldığı kuyruk koşusu (göç 0056): şifreli anahtar, satır içi dosyalar (base64), devam kararı.
+    `recovered`: koşu zaten running'di — DBOS düşen işi yeniden yürütüyor; grafik checkpointer'dan sürer."""
+    run: Run
+    key_sealed: str
+    files: dict[str, str]
+    command: dict | None
+    recovered: bool
 
 
 @dataclass(frozen=True)

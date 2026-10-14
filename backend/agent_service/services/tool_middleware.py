@@ -1,7 +1,8 @@
 """Araç çağrısının kesişen kaygıları (H20 adım 2, ANAYASA §6.1 Ç1–Ç2): her biri `wrap_tool_call` ara katmanı ve
 yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kurum kuralı → yazma kipi → adım → kayıtlı yanıt.
 
-- **iz** (ADR-050): adımın adı, süresi, sonucu, kayıt sayısı; girdi / çıktı yok (§7.7).
+- **iz** (ADR-050): adımın adı, süresi, sonucu, kayıt sayısı; girdi / çıktı yok (§7.7). Adımın birikimleri
+  (adım, kaynak, iz) araç iletisinin `artifact`'ında checkpoint'e girer: kurtarılan koşu onlardan sürer (7b).
 - **kurum kuralı** (ADR-049): bağlı sistem çağrısından önce, yalnızca daraltır; `deny` → araç çalışmaz.
 - **yazma kipi** (ADR-040, ADR-044, ADR-046): kuru çalıştırma, API'de otomatik onay, onay için durma (`interrupt`).
   Yazma aracı ToolNode'a yalnızca onaydan sonra, onaylanmış araç nesnesiyle gider (`request.override(tool=…)`).
@@ -29,7 +30,7 @@ from langgraph.config import get_stream_writer
 from langgraph.types import interrupt
 
 from agent_service.domain import recorded as recorded_mod
-from agent_service.domain import tool_result
+from agent_service.domain import run_trail, tool_result
 from agent_service.domain.agent import ActionDecision, AgentResult, ProposedAction, Step
 from agent_service.domain.caller import CallerKey
 from agent_service.domain.policy import Decision, auto_approved
@@ -136,10 +137,11 @@ class ToolTrace(AgentMiddleware):
         self._run = run
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
-        result = self._run.result
-        before, started_at = len(result.steps), time.monotonic()
+        result, toolbox = self._run.result, self._run.toolbox
+        before, cited, traced = len(result.steps), len(toolbox.sources), len(result.trace)
+        started_at = time.monotonic()
         try:
-            return await handler(request)
+            out = await handler(request)
         finally:
             ms = int((time.monotonic() - started_at) * 1000)
             for s in result.steps[before:] or [Step(request.tool_call["name"], {}, False, "failed")]:
@@ -147,6 +149,19 @@ class ToolTrace(AgentMiddleware):
                                      **({"error": s.error} if s.error else {}),
                                      **({"count": s.count} if s.count is not None else {}),
                                      **({"pending": True} if s.pending else {})})
+        if isinstance(out, ToolMessage) and out.artifact is None:
+            out.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:])
+        return out
+
+
+def restore_trail(messages: list, result: AgentResult, toolbox: Toolbox) -> None:
+    """Kurtarılan koşu (H20 adım 7b): checkpoint'teki araç iletilerinin `artifact`'ından adımlar, kaynaklar ve iz."""
+    for message in messages:
+        if isinstance(message, ToolMessage):
+            steps, sources, trace = run_trail.unpack(message.artifact)
+            result.steps.extend(steps)
+            toolbox.restore_sources(sources)
+            result.trace.extend(trace)
 
 
 class ToolRules(AgentMiddleware):

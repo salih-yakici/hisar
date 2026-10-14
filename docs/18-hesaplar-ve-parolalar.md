@@ -151,7 +151,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 |---|---|---|---|
 | `portal` | `REDIS_PORTAL_PASSWORD` | portal-api | oturum, giriş, hız sınırı, kuyruk anahtarları |
 | `ingest` | `REDIS_INGEST_PASSWORD` | ingest-worker | yalnızca iş kuyruğu (`arq:*`) |
-| `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker, webhook-worker | iş kuyruğu (`arq:*`) ve eşzamanlılık kapısı (`gate:*`, ADR-048) |
+| `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker | yalnızca eşzamanlılık kapısı (`gate:*`, ADR-048) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
@@ -233,7 +233,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → sandbox-service ve sandbox-egress birlikte yeniden başlatılır; açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
-| `RUNS_KEY_SECRET` | **elle:** kuyruk boşken değiştir (`arq:runs` boş); agent-service, runs-worker, webhook-worker birlikte yeniden başlatılır. Kuyruktaki işler yeni anahtarla açılamaz → `failed` |
+| `RUNS_KEY_SECRET` | **elle:** kuyrukta koşu yokken değiştir (`runs` satırlarında `key_sealed` boş); agent-service ve runs-worker birlikte yeniden başlatılır. Kuyruktaki koşular yeni anahtarla açılamaz → `failed` |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
 

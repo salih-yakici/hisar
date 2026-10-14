@@ -2,7 +2,6 @@
 import httpx
 from fastapi import Depends, Request
 
-from agent_service.adapters.arq_runs import ArqRunQueue
 from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import S3FileStore
 from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
@@ -107,14 +106,14 @@ def build_runner(state) -> AgentRunner:
 
 
 def build_run_service(state, handle) -> RunService:
-    """Kuyruk ve şifre kutusu varsa çok kopya kipi. Webhook bildirimi iş kuyruğu (DBOS) bağlıyken; teslimi
-    webhook-worker yapar."""
-    queue = getattr(state, "run_queue", None)
+    """Arka plan koşusu ve webhook bildirimi iş kuyruğuyla (DBOS); koşuyu runs-worker, teslimi webhook-worker
+    yürütür. Şifre kutusu yoksa arka plan istenemez. İşçi anahtarı LiteLLM'den yeniden doğrular."""
     jobs = getattr(state, "jobs_client", None)
     notify = WebhookNotifier(DbWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
-    return RunService(DbRunStore(state.sessions), handle, PgTenantLimits(state.sessions, state.limit_defaults),
-                      getattr(state, "file_store", None), state.run_tasks, state.booted_at, queue,
-                      getattr(state, "secret_box", None), notify)
+    callers = CallerService(LiteLLMKeyVerifier(state.http), PgTenantGuard(state.sessions))
+    return RunService(DbRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
+                      getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
+                      callers.authenticate)
 
 
 def get_agent_runner(
@@ -149,16 +148,16 @@ def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_
 
 
 def build_scaling(state, settings) -> None:
-    """Çok kopya (ADR-048): Redis + şifre anahtarı verilmişse ortak kapı ve kuyruk; yoksa süreç içi."""
+    """Çok kopya (ADR-048): Redis verilmişse kopyalar arası ortak kiracı kapısı, yoksa süreç içi. Şifre anahtarı
+    verilmişse arka plan koşusu (anahtar satırda şifreli, H20 adım 7b)."""
+    if settings.runs_key_secret:
+        state.secret_box = SecretBox(settings.runs_key_secret)
     if not settings.agent_redis_url:
         state.agent_gate = ConcurrencyGate()
         return
-    from arq.connections import ArqRedis
-    state.redis = ArqRedis.from_url(settings.agent_redis_url)
+    from redis.asyncio import Redis
+    state.redis = Redis.from_url(settings.agent_redis_url)
     state.agent_gate = RedisGate(state.redis)
-    if settings.runs_key_secret:
-        state.run_queue = ArqRunQueue(state.redis)
-        state.secret_box = SecretBox(settings.runs_key_secret)
 
 
 def build_webhook_deliverer(state, settings) -> WebhookDeliverer:

@@ -60,11 +60,14 @@ class DbPendingActions:
                              row.thread_id)
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool) -> PendingAction:
+                     approve: bool, again: bool = False) -> PendingAction:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_LOCK, {"t": tenant_id, "i": action_id})).first()
             if row is None or row.user_subject != user or row.assistant_slug != assistant_slug:
                 raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
+            if again and row.status == ("approved" if approve else "rejected"):     # kurtarma: karar zaten yazıldı
+                return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}),
+                                     row.expires_at, row.thread_id)
             if row.status != "pending":
                 raise AppError("mcp_action_decided", 409, "Bu işlem için zaten karar verildi")
             if row.expires_at <= datetime.now(UTC):

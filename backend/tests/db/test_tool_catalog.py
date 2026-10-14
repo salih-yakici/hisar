@@ -1,8 +1,10 @@
 """ADR-048 gerçek SQL: araç kataloğu (portal yazar, ingest gömer, ajan okur ve sıralar), webhook teslim kaydı,
-çalıştırmanın atomik alınması; kiracı ayrımı."""
+arka plan koşusunun kuyruğa girmesi ve alınması (DBOS, H20 adım 7b); kiracı ayrımı."""
 import uuid
 
+import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.webhooks_db import DbWebhooks
@@ -93,10 +95,40 @@ async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine
     assert audit >= 1
 
 
-async def test_run_claim_is_atomic(app_sessions, tenants):
-    acme = tenants["acme"]["tenant"]
-    store = DbRunStore(app_sessions)
-    run = await store.create(acme, "d" * 24, None, "assistant:x", "queued", {"messages": []})
-    first, second = await store.claim(acme, run.id), await store.claim(acme, run.id)
-    assert first is not None and first.status == "running" and second is None
-    assert await store.status(acme, run.id) == "running"
+async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessions, owner_engine, ro_engine, urls,
+                                                                      tenants):
+    """Koşu satırı ve DBOS işi aynı transaction'da (yalnızca kimlikler); işçi tek alır, kurtarmada yeniden alır;
+    koşu bitince şifreli anahtar, dosyalar ve karar silinir; onaylı devam yalnızca beklenen işlemle kuyruğa girer."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    client = make_client(urls["app"])
+    store = DbRunStore(app_sessions, client)
+    rid, aid = uuid.uuid4(), uuid.uuid4()
+    run = await store.enqueue(acme, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.gizli", {"a": "MQ=="})
+    assert run.status == "queued" and run.durable
+    assert await store.claim(globex, rid) is None                                          # kiracı ayrımı
+    first, again = await store.claim(acme, rid), await store.claim(acme, rid)
+    assert first.run.status == "running" and not first.recovered and first.files == {"a": "MQ=="}
+    assert again.recovered and again.key_sealed == "v1.gizli"                             # düşen işin kurtarılması
+    await store.update(acme, rid, "requires_action", {"text": "onay"}, {"action": {"id": str(aid)}})
+    assert await store.claim(acme, rid) is None                                            # beklerken alınmaz
+    assert await store.requeue(acme, rid, uuid.uuid4(), "v1.yeni", {"action": {}}) is None   # başka işlem
+    queued = await store.requeue(acme, rid, aid, "v1.yeni", {"action": {"id": str(aid), "decision": "approve"}})
+    assert queued.status == "queued" and (await store.claim(acme, rid)).command["action"]["decision"] == "approve"
+    await store.update(acme, rid, "completed", {"text": "tamam"})
+    client.destroy()
+    async with owner_engine.connect() as conn:
+        jobs = (await conn.execute(text("""
+            SELECT w.workflow_uuid, w.queue_name, w.queue_partition_key, coalesce(w.inputs, i.inputs) AS inputs
+              FROM dbos.workflow_status w LEFT JOIN dbos.workflow_input i USING (workflow_uuid)
+             WHERE w.workflow_uuid LIKE :p ORDER BY w.created_at"""), {"p": f"run:{rid}:%"})).all()
+    assert [(j.workflow_uuid, j.queue_name, j.queue_partition_key) for j in jobs] == [
+        (f"run:{rid}:start", "agent-runs", str(rid)), (f"run:{rid}:{aid}", "agent-runs", str(rid))]
+    assert all(j.inputs and str(rid) in j.inputs and "gizli" not in j.inputs and "yeni" not in j.inputs
+               for j in jobs)                                                              # DBOS'ta yalnızca kimlik
+    async with tenant_session(app_sessions, acme) as s:                                    # RLS: kiracı bağlamı
+        left = (await s.execute(text("SELECT key_sealed, input_files, command FROM runs WHERE tenant_id = :t "
+                                     "AND id = :id"), {"t": acme, "id": rid})).one()
+    assert tuple(left) == (None, None, None)
+    async with ro_engine.connect() as conn:                                                # hisar_ro göremez
+        with pytest.raises(DBAPIError):
+            await conn.execute(text("SELECT key_sealed FROM runs LIMIT 1"))

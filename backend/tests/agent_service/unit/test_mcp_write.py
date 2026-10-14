@@ -79,10 +79,12 @@ class Pending:
     async def find(self, tenant_id, thread_id, tool_call_id):
         return next((r[2] for r in self.rows.values() if r[2].thread_id == thread_id and r[3] == tool_call_id), None)
 
-    async def decide(self, tenant_id, action_id, user, assistant_slug, approve):
+    async def decide(self, tenant_id, action_id, user, assistant_slug, approve, again=False):
         row = self.rows.get(action_id)
         if row is None or row[0] != user or row[1] != assistant_slug:
             raise AppError("mcp_action_not_found", 404, "x")
+        if again and row[4] == ("approved" if approve else "rejected"):        # kurtarma: aynı karar
+            return row[2]
         if row[4] != "pending":
             raise AppError("mcp_action_decided", 409, "x")
         self.rows[action_id] = (*row[:4], "approved" if approve else "rejected")

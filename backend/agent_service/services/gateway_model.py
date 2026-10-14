@@ -158,7 +158,8 @@ def to_langchain(messages: list[dict]) -> list[BaseMessage]:
                 message.id = f"{INJECTED_PREFIX}{len(out)}"
             out.append(message)
         elif role == "tool":
-            out.append(ToolMessage(content=m.get("content") or "", tool_call_id=m.get("tool_call_id") or ""))
+            out.append(ToolMessage(content=m.get("content") or "", tool_call_id=m.get("tool_call_id") or "",
+                                   artifact=m.get("artifact")))     # koşu birikimleri (ön arama); modele gitmez
         elif role == "system":
             out.append(SystemMessage(content=m.get("content") or ""))
     return out

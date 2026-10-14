@@ -210,15 +210,16 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
 - **Saklama**: biten iş kayıtları `dbos_retention_days` (7) sonra silinir; `audit_log` ayrıdır, silinmez.
 - **Göstergeler**: `hisar_jobs_queued`, `hisar_jobs_wait_p95_seconds`, `hisar_jobs_failed_recent` (portal-api
   kazınır); alarmlar `JobsWaitingTooLong`, `JobsFailing`.
-- **runs-worker**: `/v1/runs` arka plan çalıştırmaları H20'ye kadar Arq'ta (`arq:runs`, H17 K1), agent-service imajı
-  ve ağları (sandbox dahil, edge yok). Kopya sayısı artırılabilir (`docker compose up -d --scale runs-worker=N`):
-  çalıştırma atomik alınır. Müşteri anahtarı kuyrukta `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki işler
-  `failed`.
+- **runs-worker**: `python -m agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
+  kuyruğu, bölüm = koşunun thread'i; H20 adım 7b), agent-service imajı ve ağları (sandbox dahil, edge yok). Kopya
+  eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3
+  kurtarma). Müşteri anahtarı koşu satırında `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki koşular
+  `failed`. Sağlık denetimi iç metrik ucu (9464).
 - **webhook-worker**: `python -m agent_service.webhook_worker`; yalnızca `hookegress` ağında ve **webhook-egress**
   vekilinden dışarı (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi). Redis yok.
-- **Redis**: `agent` ACL kullanıcısı (`arq:*` yalnızca runs kuyruğu, `gate:*`); agent-service ve runs-worker
-  `AGENT_REDIS_URL` ile bağlanır (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı (`agent_concurrency`)
-  Redis'te ortak. Portal kullanıcısında `arq:*` yok.
+- **Redis**: `agent` ACL kullanıcısı yalnızca `gate:*` ve kapının komutları (Lua, sıralı küme); agent-service ve
+  runs-worker `AGENT_REDIS_URL` ile bağlanır (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı
+  (`agent_concurrency`) Redis'te ortak. Kuyruk Redis'te değil (DBOS).
 - **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
   dakikada bir gömmesi eksik araçları gömer.
 

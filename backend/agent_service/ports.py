@@ -6,7 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from agent_service.domain.caller import CallerKey
-from agent_service.domain.run import Run
+from agent_service.domain.run import Claimed, Run
 from agent_service.domain.run_record import RunRecord
 from hisar_core.jobs import Job
 from modules.connections.contract import CatalogTool, McpServer, ToolCatalog  # noqa: F401 — sözleşmeler (HS 4a)
@@ -105,9 +105,10 @@ class PendingActions(Protocol):
         ...
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool) -> PendingAction:
+                     approve: bool, again: bool = False) -> PendingAction:
         """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
-        kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409)."""
+        kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409).
+        `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner."""
         ...
 
     async def failed(self, tenant_id: UUID, action_id: UUID) -> None: ...
@@ -214,17 +215,33 @@ class RunStore(Protocol):
         """(ad, tür, nesne anahtarı) — dosya bu çalıştırmanınsa."""
         ...
 
-    async def claim(self, tenant_id: UUID, run_id: UUID) -> Run | None:
-        """queued → running atomik (çok kopyada tek işçi, ADR-048)."""
+    async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
+                      input: dict, key_sealed: str, files: dict[str, str]) -> Run:
+        """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`)."""
+        ...
+
+    async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_sealed: str,
+                      command: dict) -> Run | None:
+        """Onayda duran koşu kararla arka planda sürer: interrupted → pending + iş, aynı transaction'da. Koşu bu
+        işlem için beklemiyorsa (başka karar önce geldi) None."""
+        ...
+
+    async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | None:
+        """Kuyruktaki koşuyu al: pending → running (ya da kurtarmada running kalır). Kuyruk koşusu değilse, iptal
+        edildiyse ya da bittiyse None."""
         ...
 
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None: ...
 
 
-class RunQueue(Protocol):
-    """Arka plan çalıştırma kuyruğu (Redis + Arq, ADR-048). H20'ye kadar Arq'ta (H17 K1); webhook teslimi DBOS'ta."""
+# Arka plan koşusu (H20 adım 7b, §15.13): runs-worker yürütür. DBOS'ta yalnızca kimlikler (§2); bölüm = koşunun
+# thread'i (bugün koşu kimliği; Agent Protocol thread'leri adım 8'de). İş kimliği dağıtım başına tekil.
+RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW = "hisar-runs", "agent-runs", "harness.run_background"
 
-    async def enqueue_run(self, job_id: str, payload: dict) -> None: ...
+
+def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start") -> Job:
+    return Job(RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW, f"run:{run_id}:{dispatch}", (tenant_id, run_id),
+               partition=str(run_id))
 
 
 # Webhook teslim işi (H17): webhook-worker yürütür; sözleşme portal_api.ports ile aynı (servisler birbirini import

@@ -176,6 +176,14 @@ class Toolbox:
         return f"# {skill.name}\n\n{skill.instruction}" + (f"\n\nEk dosyalar (`dosya` ile oku):{listing}"
                                                              if listing else "")
 
+    def restore_sources(self, sources: list[Source]) -> None:
+        """Kurtarılan koşu (H20 adım 7b): checkpoint'teki araç iletilerinden atıf kaynakları, aynı numaralarla."""
+        for s in sources:
+            key = (s.document_id, s.heading_path, s.page_from)
+            if key not in self._source_index:
+                self._source_index[key] = s.n
+                self.sources.append(s)
+
     def _cite(self, document_id: UUID, filename: str, heading_path: tuple[str, ...], page: int | None) -> int:
         key = (document_id, heading_path, page)
         if key not in self._source_index:

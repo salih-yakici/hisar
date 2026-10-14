@@ -15,7 +15,6 @@ dependencies = [
     "pyjwt[crypto]>=2.9",
     "redis>=5.0",
     "prometheus-client>=0.26.0",
-    "arq>=0.28.0",
     "python-multipart>=0.0.32",
     "aiobotocore>=3.9.2",          # nesne deposu: S3 uyumlu RustFS (ADR-028, H15); botocore üzerine async
     "pdfplumber>=0.11.10",

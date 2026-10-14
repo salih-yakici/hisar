@@ -48,7 +48,7 @@ from agent_service.services.gateway_model import GatewayChatModel, to_langchain
 from agent_service.services.harness import HisarMiddleware, build_agent, context_budget, delegate_tool, hisar_tool
 from agent_service.services.harness_tools import DelegateTool, SearchTool
 from agent_service.services.run_result import finish_answer
-from agent_service.services.tool_middleware import ApprovalScope, ToolRun, tool_layers
+from agent_service.services.tool_middleware import ApprovalScope, ToolRun, restore_trail, tool_layers
 from agent_service.services.tool_setup import (
     CODE_ENVIRONMENT,
     DELEGATE_TOOL,
@@ -184,13 +184,14 @@ class AgentEngine:
 
         # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
+        # Arka plan koşusu (DBOS, H20 adım 7b) her zaman checkpointer'lı: işçi düşerse grafik kaldığı yerden sürer
         pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
-            bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed"))
+            bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed")) or ctx.durable
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
         saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
             else None
         thread: str | None = scope.thread if nested and scope is not None else (
-            str(uuid.uuid4()) if saver is not None else None)
+            (str(ctx.run_id) if ctx.durable else str(uuid.uuid4())) if saver is not None else None)
         # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
         approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])
 
@@ -199,7 +200,11 @@ class AgentEngine:
             thread = await self._resume_thread(ctx, assistant, action, saver)
             resume = Command(resume="approve" if action[1] else "reject")
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
-        elif assistant.prefetch_search and "search_documents" in assistant.tools and not resuming:
+        # Kurtarma (DBOS): thread'in checkpoint'i varsa grafik oradan sürer; yoksa koşu baştan başlar
+        recovered = ctx.recovering and not nested and saver is not None and thread is not None and (
+            await saver.aget_tuple({"configurable": {"thread_id": thread}})) is not None
+        if action is None and assistant.prefetch_search and "search_documents" in assistant.tools \
+                and not resuming and not recovered:
             messages = await self._setup.prefetch(toolbox, result, messages, timeout_s)
             if sink is not None:
                 last = result.steps[-1]
@@ -239,7 +244,7 @@ class AgentEngine:
             tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], DelegateTool(
                 ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run,
                 saver is not None or (nested and thread is not None), depth, chain, deadline, self._release,
-                resuming or action is not None))
+                resuming or action is not None or recovered))
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
@@ -251,6 +256,12 @@ class AgentEngine:
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
         graph_input: Any = resume if resume is not None else {"messages": history}
+        if recovered:
+            # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
+            snapshot = await agent.aget_state(config)
+            graph_input = resume if resume is not None and snapshot.interrupts else None
+            if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
+                restore_trail(snapshot.values.get("messages") or [], result, toolbox)
         try:
             if sink is None:
                 final = await agent.ainvoke(graph_input, config=config, context=ctx)
@@ -293,7 +304,8 @@ class AgentEngine:
         action_id, approve = action
         caller = ctx.caller
         assert self._pending is not None and caller.user is not None
-        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug, approve)
+        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug, approve,
+                                             again=ctx.recovering)
         state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
             if saver is not None and pending.thread_id else None
         if state is None:

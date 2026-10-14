@@ -8,7 +8,7 @@ import logging
 import re
 from dataclasses import replace
 
-from agent_service.domain import tool_result
+from agent_service.domain import run_trail, tool_result
 from agent_service.domain.agent import AgentResult, Step
 from agent_service.domain.assistant import AssistantDefinition
 from agent_service.domain.attachments import Attachment
@@ -205,7 +205,7 @@ class ToolSetup:
     async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int) -> list[dict]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
         args = {"query": messages[-1]["content"][:500]}
-        error = None
+        cited, error = len(toolbox.sources), None
         try:
             output, ok = await asyncio.wait_for(toolbox.run("search_documents", args), timeout=timeout_s), True
         except (ToolError, AppError, TimeoutError) as exc:
@@ -213,14 +213,16 @@ class ToolSetup:
             error = "timeout" if isinstance(exc, TimeoutError) else "failed"
         outcome = tool_result.classify(output, failed=not ok)
         output = tool_result.render(outcome, output, BUILTIN_HINTS["search_documents"].get(outcome.status))
-        result.steps.append(Step("search_documents", public_args(args), ok, error, empty=outcome.status == "empty"))
+        step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == "empty")
+        result.steps.append(step)
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = "prefetch-search"
         return [*messages,
                 {"role": "assistant", "content": "", "hisar_injected": True,
                  "tool_calls": [{"id": call_id, "type": "function", "function": {
                      "name": "search_documents", "arguments": json.dumps(args, ensure_ascii=False)}}]},
-                {"role": "tool", "tool_call_id": call_id, "content": output}]
+                {"role": "tool", "tool_call_id": call_id, "content": output,
+                 "artifact": run_trail.pack([step], toolbox.sources[cited:], [])}]
 
 
 def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[str, McpBinding], int]:

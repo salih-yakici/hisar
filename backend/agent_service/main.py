@@ -16,7 +16,6 @@ from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  #
 from agent_service.api import agent_protocol, chat, health, runs  # noqa: E402
 from agent_service.config import get_agent_settings  # noqa: E402
 from agent_service.dependencies import build_file_store, build_sandbox, build_scaling  # noqa: E402
-from agent_service.services.run_service import booted_now  # noqa: E402
 from hisar_core import durable, errors, metrics  # noqa: E402
 from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
@@ -35,8 +34,6 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
         build_scaling(app.state, settings)            # tek kopya: süreç içi kapı; Redis varsa ortak (ADR-048)
-        app.state.run_tasks = {}                       # arka plan çalıştırmaları (ADR-046), süreç içi
-        app.state.booted_at = booted_now()
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.harness = load_harness(settings.catalog_dir / "harness" / "system.md")       # ADR-041
         app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")

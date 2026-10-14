@@ -1167,9 +1167,12 @@ Run = {id, object: "run", model, status: queued|running|requires_action|complete
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `girdi/` klasörüne konur.
-- Arka plan çalıştırması (ADR-048) Redis + Arq kuyruğunda, `runs-worker` yürütür (kopya sayısı ölçeklenir, iş tek
-  kopyaya düşer); işçinin süre sınırını aşan çalıştırma `failed` (`error.code: interrupted`). Kuyruk yapılandırılmamış
-  kurulumda süreç içi (tek kopya). Onay süresi dolduysa karar `mcp_action_expired`.
+- Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`agent-runs`), `runs-worker` yürütür (kopya sayısı
+  ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
+  yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
+  hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
+  `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_unavailable`). Onay süresi dolduysa karar
+  `mcp_action_expired`.
 - **Webhook** (ADR-048): kurumun adreslerine `run.requires_action`, `run.completed`, `run.failed` olaylarında POST.
   Gövde içeriksiz: `{id: "evt_…", type, created, data: {run_id, status, model, tool?, error?}}`; ayrıntı
   `GET /v1/runs/{id}`. Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:

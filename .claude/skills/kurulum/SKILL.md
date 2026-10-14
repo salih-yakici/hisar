@@ -167,7 +167,7 @@ var, yalnızca kendi anahtar önekleri ve gereken komut sınıfları:
 |---|---|---|
 | `portal` | `sess:*` `login:*` `rl:*` `chatkey:*` `embedsess:*` — yalnızca kullandığı komutlar (açık liste, Y10) | portal-api |
 | `health` | — (yalnızca PING) | sağlık kontrolü |
-| `agent` | `arq:*` (yalnızca `/v1/runs` kuyruğu, H20'ye kadar) `gate:*` | agent-service, runs-worker |
+| `agent` | `gate:*` (kiracı kapısı; kuyruk DBOS'ta) | agent-service, runs-worker |
 | `monitor` | — (INFO, CONFIG GET, CLIENT LIST, SLOWLOG, LATENCY; anahtar okuyamaz) | redis-exporter (ADR-016) |
 | `admin` | hepsi | yalnızca bakım (`docker exec ... redis-cli --user admin`); servise verilmez |
 

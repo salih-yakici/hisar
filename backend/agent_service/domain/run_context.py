@@ -32,10 +32,13 @@ class RunContext:
     recorded: recorded_mod.Recorded | None = None   # değerlendirmenin kayıtlı yanıtları
     inline_files: Mapping[str, bytes] = field(default_factory=dict)   # çalıştırma API'sinin girdi dosyaları
     resuming: bool = False                      # onay kararıyla devam (aynı koşunun yeni çalıştırması)
+    durable: bool = False                       # arka plan koşusu (DBOS): checkpointer'lı, thread = koşu kimliği
+    recovering: bool = False                    # düşen arka plan koşusu yeniden yürütülüyor: grafik kaldığı yerden
 
 
 def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
-                inline_files: Mapping[str, bytes] | None = None) -> RunContext:
+                inline_files: Mapping[str, bytes] | None = None, durable: bool = False,
+                recovering: bool = False) -> RunContext:
     """İstek gövdesinden bağlam. Çağıranın onaylayan öznesi (ADR-046) bağlamdaki `caller.user`'a yazılır."""
     slug = str(body.get("model", "")).partition(":")[2]
     channel = channel_of(caller, body)
@@ -50,7 +53,8 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         caller.user or embed_session(caller, body),
         workspace(caller, body) if channel == "portal" else None,
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
-        dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict))
+        dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
+        recovering and durable and run_id is not None)
 
 
 def split_version(slug: str) -> tuple[str, int | str | None]:

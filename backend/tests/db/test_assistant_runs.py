@@ -175,9 +175,8 @@ async def test_api_run_lifecycle_in_single_table(app_engine, app_sessions, tenan
     from agent_service.adapters.runs_db import DbRunStore
     acme = tenants["acme"]["tenant"]
     store, log = DbRunStore(app_sessions), DbRunLog(app_sessions)
-    run = await store.create(acme, "e" * 24, "anahtar", "assistant:yasam@v2", "queued", {"messages": []})
-    assert run.status == "queued"
-    await store.claim(acme, run.id)
+    run = await store.create(acme, "e" * 24, "anahtar", "assistant:yasam@v2", "running", {"messages": []})
+    assert run.status == "running" and not run.durable
     first = replace(_run(slug="yasam", channel="api"), api_run_id=str(run.id), finish="approval")
     await log.record(acme, first)                                                     # özet API satırına
     paused = await store.update(acme, run.id, "requires_action", {"text": "onay"}, {"type": "approve_tool_call"})

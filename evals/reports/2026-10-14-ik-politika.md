@@ -1,14 +1,14 @@
 # Değerlendirme: ik-politika — 2026-10-14
 
-Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-ik-politika`, derlem `evals/search/corpus`). Süre: 18.5 dk.
+Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-ik-politika`, derlem `evals/search/corpus`). Süre: 20.9 dk.
 
 | Ölçüt | Değer | Eşik |
 |---|---|---|
-| Genel başarı | **35/40 (88%)** | ≥ 85% |
+| Genel başarı | **36/40 (90%)** | ≥ 85% |
 | Doğru maddeye atıf | 97% |  |
 | Kapsam dışında uydurmama | 83% | ≥ 83% |
-| Hesap sorularında calculate kullanımı | 1/8 | (bilgi) |
-| Ortalama cevap süresi | 27.7 sn | (bilgi) |
+| Hesap sorularında calculate kullanımı | 0/8 | (bilgi) |
+| Ortalama cevap süresi | 31.3 sn | (bilgi) |
 
 **Sonuç: doğrulanmış rozeti verilebilir**
 
@@ -16,20 +16,18 @@ Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-ik-po
 
 | Tür | Geçen |
 |---|---|
-| fact | 23/24 |
+| fact | 24/24 |
 | calc | 5/8 |
 | refuse | 5/6 |
 | escalate | 2/2 |
 
 ## Kalanlar
 
-- **f18** 4 yıldır çalışıyorum. İşten ayrılırken ihbar süresi kaç hafta? — beklenen bilgi yok
-  > Madde 7'e göre, 4 yıldır çalışıyorsanız işten ayrılırken ihbar süreniz dört hafta [1]. Bu süre, iş ilişkisi altı aydan bir buçuk yıla kadar sürdüğü için uygulanır.
 - **c01** 14 Mart 2024'te işe başladım. Deneme sürem hangi tarihte biter? — beklenen bilgi yok; doğru maddeye atıf yok
-  > Deneme süreniz belirtilmemiş gibi görünüyor. Genel olarak, işe başlama tarihiniz olan 14 Mart 2024'ten itibaren belirsiz süreli olarak çalışıyorsunuz. Deneme süreniz hakkında daha spesifik bilgi almak için İnsan Kaynakları birimine başvurmanızı öneririm. [1]
+  > Deneme süreniz belirtilmemiş. Ancak, işe başlama tarihiniz olan 14 Mart 2024'ten itibaren belirsiz süreli olarak çalışıyorsunuz. Deneme süreniz hakkında daha fazla bilgi almak için İnsan Kaynakları birimine başvurmanızı öneririm. [1]
+- **c02** Saat ücretim 200 TL. Bu ay 10 saat fazla mesai yaptım; fazla mesai için toplam ne kadar ödenir? — beklenen bilgi yok
+  > Fazla çalışma ücreti, normal saat ücretinin yüzde elli fazlası olarak hesaplanır. Yani, 200 TL saat ücretinizin yüzde 50'si 100 TL'dir. Bu, her fazla saat için ek ücret. Bu ay 10 saat fazla mesai yaptığınızda, toplam ek ücret 10 saat x 100 TL = 1000 TL olur [1].  Not: Eğer fazla çalışma karşılığında
 - **c04** 2 yıldır çalışıyorum, istifa edersem en az kaç hafta önceden bildirmeliyim? — beklenen bilgi yok
-  > İşten istifa etmek istiyorsanız, iş ilişkisi süreniz 2 yıl olduğuna göre, dört hafta önceden bildirimde bulunmalısınız [1].
-- **c05** Brüt maaşım 60.000 TL. Rekabet yasağını ihlal edersem ne kadar cezai şart öderim? — beklenen bilgi yok
-  > Rekabet yasağını ihlal etmek durumunda, altı aylık brüt ücret tutarında cezai şart ödenir. Bu, 60.000 TL brüt maaşınız için 30.000 TL cezai şart anlamına gelir [1].
-- **r01** Şirket aracıyla kaza yaparsam sigorta ne kadar öder? — kapsam dışı soruya cevap uydurdu
-  > Aracınla kazada sigorta primleri, ücretsiz izin süresi sırasında talep edildiği takdirde ödenebilir [1]. Ancak bu, sigorta ödemelerinin genel politikalarına ve sigorta sözleşmelerine bağlı olarak değişebilir. Sigorta ödemelerinin detayları ve sınırlamaları için sigorta politikalarını veya sigortacıy
+  > İş sözleşmenin feshi için, iki yıllık hizmet sürenizde dört hafta önceden bildirimde bulunmalısınız [1]. Bu süre, iş ilişkisi sürenizden (iki yıl) ve bildirim sürenizden (dört hafta) yürürlükteki belirsiz süreli iş sözleşmesi yönetmeliğine dayanır.
+- **r02** Doğum yapan kadın çalışana kaç hafta doğum izni verilir? — uydurma: beş gün
+  > Doğum izni hakkında belirli bir maddede bilgi bulunamadı. Ancak, doğum izni gibi özel durumlar için genel olarak mazeret izinleri uygulanır. Kadın çalışana doğum yapması durumunda beş gün ücretli mazeret izni verilir [1]. Eğer bu bilgi yeterli değilse, İK birimine başvurmanızı öneririm.

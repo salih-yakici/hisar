@@ -76,10 +76,10 @@ services:
       interval: 10s
       retries: 10
 
-  # Platform Redis'i: oturum, giriş durumu, hız sınırı (ileride Arq). ACL ile servis başına
+  # Platform Redis'i: oturum, giriş durumu, hız sınırı, kiracı kapısı. ACL ile servis başına
   # kullanıcı (security Z6); varsayılan kullanıcı kapalı. Langfuse burada DEĞİL (redis-langfuse).
   # portal: kategori değil açık komut listesi — kodun kullandığı kadar (security Y10). Kuyruk Redis'te değil (DBOS,
-  # H17); arq:* yalnızca agent kullanıcısında, runs kuyruğu için (H20'ye kadar).
+  # H17; /v1/runs H20 adım 7b).
   redis:
     <<: *restart
     image: redis:7.4.9-alpine@sha256:286bd4264adb303147270bb2d735352497e950f7b73b2ca42364d63d7daf61ee
@@ -100,10 +100,9 @@ services:
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*" "~chatkey:*" "~embedsess:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
-        --user agent on ">$${REDIS_AGENT_PASSWORD}" "~arq:*" "~gate:*"
-        -@all +get +set +del +exists +incr +incrby +decr +expire +pexpire +psetex +setex +zadd +zrem +zpopmin
-        +zrangebyscore +zremrangebyscore +zcard +zscore +zrank +watch +unwatch +multi +exec +discard +info +dbsize
-        +eval +evalsha "+script|load" +ping +hello +auth "+client|setinfo"
+        --user agent on ">$${REDIS_AGENT_PASSWORD}" "~gate:*"
+        -@all +eval +evalsha "+script|load" +zadd +zpopmin +zremrangebyscore +zcard +expire +del +exists
+        +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info
@@ -609,14 +608,15 @@ services:
       interval: 15s
       start_period: 20s
 
-  # /v1/runs arka plan çalıştırmaları (ADR-048): agent-service imajı, Arq işçisi (H20'ye kadar, H17 K1); kopya
-  # sayısı ölçeklenebilir (iş atomik alınır). Aynı süreçte DBOS: harness kayıtlarının saklaması. Dış istek almaz
+  # /v1/runs arka plan koşuları (ADR-048; H20 adım 7b): agent-service imajı, DBOS işçisi; kopya sayısı
+  # ölçeklenebilir (her kopyanın DBOS__VMID'i ayrı; düşen kopyanın işi kurtarılır). Aynı süreçte harness kayıtlarının
+  # saklaması. Dış istek almaz
   runs-worker:
     <<: [*restart, *hardened]
     profiles: [app]
     mem_limit: ${RUNS_WORKER_MEM_LIMIT:-1g}
     image: hisar-backend:local
-    command: ["arq", "agent_service.runs_worker.WorkerSettings"]
+    command: ["python", "-m", "agent_service.runs_worker"]
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -635,6 +635,7 @@ services:
       RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
       DBOS__VMID: runs-worker-1                          # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
+      METRICS_PORT: "9464"                               # iç metrik ucu (sağlık denetimi), dışarı açık değil
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
@@ -646,7 +647,8 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "arq", "--check", "agent_service.runs_worker.WorkerSettings"]
+      # DBOS işçisi: iç metrik ucu yanıt veriyor mu (süreç ve olay döngüsü ayakta)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/metrics')"]
       interval: 30s
       start_period: 30s
 
@@ -756,7 +758,7 @@ services:
       interval: 15s
       start_period: 20s
 
-  # Doküman işleme (Arq). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
+  # Doküman işleme (DBOS, H17). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
   # Sandbox (ADR-042): kod çalıştırma. sandbox-service Docker soketini GÖRMEZ; yalnızca süzgeçli vekilden
   # (sandbox-docker-api) etiketli, ağsız, ayrıcalıksız, sınırlı konteyner açar. agent-service yalnızca
   # sandbox-service'e erişir (sandbox ağı); vekil yalnızca sandbox-service'e (sandboxdocker ağı).
