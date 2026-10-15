@@ -117,9 +117,10 @@ from modules.platform.ports import (
 )
 from modules.platform.services.access import AccessService
 from modules.platform.services.api_keys import ApiKeysService
-from modules.platform.services.auth import AuthService
 from modules.platform.services.change_requests import ChangeRequestsService
 from modules.platform.services.guardrails import GuardrailsService
+from modules.platform.services.login import LoginService
+from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.me import MeService
 from modules.platform.services.notification import NotificationService
 from modules.platform.services.signup import SignupService
@@ -215,8 +216,10 @@ def get_auth_service(
     directory: TenantDirectory = Depends(get_directory),
     scope: TenantScope = Depends(get_scope),
     limiter: RateLimiter = Depends(get_rate_limiter),
-) -> AuthService:
-    return AuthService(idp, sessions, login_states, directory, scope, limiter, request.app.state.limit_defaults)
+) -> LoginService:
+    """Portal girişi (M6: tek giriş servisi, kurum üyeliği politikası)."""
+    per_minute = request.app.state.limit_defaults[Limit.LOGIN_PER_MINUTE_PER_IP]
+    return LoginService(idp, sessions, login_states, limiter, per_minute, TenantMembership(directory, scope))
 
 
 def get_me_service(

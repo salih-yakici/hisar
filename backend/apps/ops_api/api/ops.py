@@ -57,7 +57,7 @@ from modules.platform.domain.operator import TenantSummary, operator_actor, ops_
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import status_label
 from modules.platform.domain.tenant import TenantStatus
-from modules.platform.services.ops_auth import OpsAuthService
+from modules.platform.services.login import LoginService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 
@@ -68,7 +68,7 @@ auth_router = APIRouter(prefix="/auth")
 router = APIRouter(prefix="/ops")
 
 
-async def current_operator(request: Request, auth: OpsAuthService = Depends(get_ops_auth_service)) -> SessionData:
+async def current_operator(request: Request, auth: LoginService = Depends(get_ops_auth_service)) -> SessionData:
     return await auth.session(request.cookies.get(OPS_SESSION_COOKIE))
 
 
@@ -79,7 +79,7 @@ def _actor(op: SessionData) -> str:
 # --- giriş ------------------------------------------------------------------------------------------------
 
 @auth_router.get("/login")
-async def login(request: Request, next: str | None = None, auth: OpsAuthService = Depends(get_ops_auth_service)):
+async def login(request: Request, next: str | None = None, auth: LoginService = Depends(get_ops_auth_service)):
     s = get_ops_settings()
     start = await auth.begin_login(next or "/yonetim", client_ip(request))
     response = RedirectResponse(start.authorize_url, 302)
@@ -90,7 +90,7 @@ async def login(request: Request, next: str | None = None, auth: OpsAuthService 
 
 @auth_router.get("/callback")
 async def callback(request: Request, code: str | None = None, state: str | None = None,
-                   auth: OpsAuthService = Depends(get_ops_auth_service)):
+                   auth: LoginService = Depends(get_ops_auth_service)):
     s = get_ops_settings()
     try:
         if not code or not state:
@@ -110,7 +110,7 @@ async def callback(request: Request, code: str | None = None, state: str | None 
 
 
 @auth_router.post("/logout", response_model=LogoutOut)
-async def logout(request: Request, auth: OpsAuthService = Depends(get_ops_auth_service)):
+async def logout(request: Request, auth: LoginService = Depends(get_ops_auth_service)):
     response = JSONResponse(LogoutOut(logout_url=await auth.logout(request.cookies.get(OPS_SESSION_COOKIE)))
                             .model_dump())
     response.delete_cookie(OPS_SESSION_COOKIE, path="/")

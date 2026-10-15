@@ -10,7 +10,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_auth_service, get_features, get_me_service, get_model_catalog
 from hisar_core.errors import AppError
 from modules.platform.domain.session import SessionData
-from modules.platform.services.auth import AuthService, LoginStart
+from modules.platform.services.login import LoginService, LoginStart
 from modules.platform.services.me import MeService
 
 router = APIRouter(prefix="/auth")
@@ -30,14 +30,14 @@ def _to_idp(start: LoginStart) -> RedirectResponse:
 
 @router.get("/login")
 async def login(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
-                auth: AuthService = Depends(get_auth_service)):
-    return _to_idp(await auth.begin_login(next, register=False, client_ip=client_ip(request), lang=lang))
+                auth: LoginService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, client_ip(request), register=False, lang=lang))
 
 
 @router.get("/register")
 async def register(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
-                   auth: AuthService = Depends(get_auth_service)):
-    return _to_idp(await auth.begin_login(next, register=True, client_ip=client_ip(request), lang=lang))
+                   auth: LoginService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, client_ip(request), register=True, lang=lang))
 
 
 @router.get("/callback")
@@ -45,7 +45,7 @@ async def callback(
     request: Request,
     code: str | None = None,
     state: str | None = None,
-    auth: AuthService = Depends(get_auth_service),
+    auth: LoginService = Depends(get_auth_service),
 ):
     if not code or not state:   # Keycloak ?error=... ile döndüğünde de buraya düşer
         raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
@@ -63,14 +63,14 @@ async def callback(
 
 
 @router.post("/logout", response_model=LogoutOut)
-async def logout(request: Request, auth: AuthService = Depends(get_auth_service)):
+async def logout(request: Request, auth: LoginService = Depends(get_auth_service)):
     response = JSONResponse(LogoutOut(logout_url=await auth.logout(session_id(request))).model_dump())
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response
 
 
 @router.post("/backchannel-logout", include_in_schema=False)
-async def backchannel_logout(request: Request, auth: AuthService = Depends(get_auth_service)):
+async def backchannel_logout(request: Request, auth: LoginService = Depends(get_auth_service)):
     """Keycloak → portal-api (sunucudan sunucuya). CSRF başlığı yok; güven imzalı token'dan.
 
     Gövde application/x-www-form-urlencoded; tek alan için python-multipart eklenmedi.

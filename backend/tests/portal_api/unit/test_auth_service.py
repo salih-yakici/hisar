@@ -3,8 +3,10 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from hisar_core.limits import Limit as _Limit
 from modules.platform.domain.tenant import TenantStatus
-from modules.platform.services.auth import AuthService
+from modules.platform.services.login import LoginService
+from modules.platform.services.login_policies import TenantMembership
 
 from ..fakes import (
     PLATFORM_LIMITS,
@@ -34,7 +36,8 @@ def sessions():
 
 @pytest.fixture
 def auth(world, idp, sessions):
-    return AuthService(idp, sessions, FakeLoginStateStore(), world, world, FakeRateLimiter(), PLATFORM_LIMITS)
+    return LoginService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
+                        TenantMembership(world, world))
 
 
 async def _login(auth, idp, who, next_path="/x"):

@@ -1,11 +1,11 @@
 """Kurum SSO'su (ADR-034): sihirbaz kuralları, DNS kanıtı, operatör onayı, girişte kuruma bağlama."""
-import struct
 
 import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from modules.platform.adapters.dns_txt import build_query, parse_response
+from hisar_core.limits import Limit as _Limit
+from modules.platform.adapters.dns_txt import SystemTxtResolver
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.domain.sso import (
     SsoStatus,
@@ -19,7 +19,8 @@ from modules.platform.domain.sso import (
     slug_of_alias,
     status_label,
 )
-from modules.platform.services.auth import AuthService
+from modules.platform.services.login import LoginService
+from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.sso import SsoService
 
@@ -84,22 +85,34 @@ def test_group_mapping_and_alias():
     assert status_label(None) == "none"
 
 
-def _txt_response(qid: int, name: str, values: list[bytes], rcode: int = 0) -> bytes:
-    q = build_query(name, qid)[12:]
-    answers = b""
-    for v in values:
-        chunks = b"".join(bytes([len(v[i:i + 255])]) + v[i:i + 255] for i in range(0, len(v), 255))
-        answers += b"\xc0\x0c" + struct.pack(">HHIH", 16, 1, 60, len(chunks)) + chunks
-    return struct.pack(">HHHHHH", qid, 0x8180 | rcode, 1, len(values), 0, 0) + q + answers
+class _Record:
+    def __init__(self, *strings: bytes) -> None:
+        self.strings = strings
 
 
-def test_dns_txt_parsing_handles_long_records_and_errors():
+class _Resolver:
+    """dnspython çözücüsünün yerine: ada göre kayıtlar ya da hata."""
+
+    def __init__(self, answers: dict) -> None:
+        self.answers, self.lifetime = answers, None
+
+    async def resolve(self, name, rdtype):
+        assert rdtype == "TXT"
+        found = self.answers[name]
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
+async def test_dns_txt_joins_long_records_and_hides_errors():
+    import dns.exception
+    import dns.resolver
     long = b"hisar-sso=" + b"x" * 300                     # 255 baytı aşan kayıt birden çok dizeden birleşir
-    values, truncated = parse_response(_txt_response(7, "_hisar-sso.acme.com.tr", [b"v=spf1", long]), 7)
-    assert values == ["v=spf1", long.decode()] and not truncated
-    assert parse_response(_txt_response(7, "a.com", [], rcode=3), 7) == ([], False)       # NXDOMAIN
-    with pytest.raises(ValueError):
-        parse_response(_txt_response(8, "a.com", [b"x"]), 7)                              # başka sorgunun yanıtı
+    resolver = SystemTxtResolver(_Resolver({
+        "_hisar-sso.acme.com.tr": [_Record(b"v=spf1"), _Record(long[:255], long[255:])],
+        "yok.com": dns.resolver.NXDOMAIN(), "yavas.com": dns.exception.Timeout()}))
+    assert await resolver.txt("_hisar-sso.acme.com.tr") == ["v=spf1", long.decode()]
+    assert await resolver.txt("yok.com") == [] and await resolver.txt("yavas.com") == []
 
 
 # --- sihirbaz + onay -------------------------------------------------------------------------------------------
@@ -233,7 +246,8 @@ def _sso_claims(subject, email, alias="sso-acme", groups=()):
 
 async def _login(world, who):
     idp, sessions = FakeIdP(), FakeSessionStore()
-    auth = AuthService(idp, sessions, FakeLoginStateStore(), world, world, FakeRateLimiter(), PLATFORM_LIMITS)
+    auth = LoginService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
+                        TenantMembership(world, world))
     await auth.begin_login("/", register=False, client_ip="1.1.1.1")
     login, _ = idp.authorized[-1]
     sid, _ = await auth.complete_login(idp.issue(who, login.nonce), login.state, login.state, "1.1.1.1")
