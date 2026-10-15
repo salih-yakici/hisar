@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from hisar_core.jobs import Job
 from modules.evaluation.contract import pattern_check, pattern_matches, pattern_text  # noqa: F401 — ADR-047
 
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
@@ -278,6 +279,17 @@ class ApiDetail:
 class SavedRule:
     rule: ToolRule
     warnings: tuple[str, ...]
+
+
+# --- LiteLLM takım izni (M3 adım 5): bağlantı değişikliğiyle aynı transaction'da kuyruğa, portal-api'nin DBOS işçisi
+# kurumun güncel onaylı bağlantılarından izni yazar (idempotent; kurum başına sıralı, yanıt yoksa yeniden dener).
+TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW = "hisar-portal", "connections", "connections.sync_team"
+
+
+def team_sync_job(tenant_id: UUID, change_id: str) -> Job:
+    """`change_id`: değişikliğin kimliği (her değişiklik ayrı iş; hepsi o anki güncel durumu yazar)."""
+    return Job(TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW, f"team-sync:{tenant_id}:{change_id}", (tenant_id,),
+               partition=str(tenant_id))
 
 
 # (açık transaction, kiracı) → ConnectionsTables (.mcp, .api_connections, .tool_rules). SQL modülün adaptörlerinde.

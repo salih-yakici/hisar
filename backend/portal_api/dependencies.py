@@ -237,6 +237,14 @@ def get_notifier() -> Notifier:
     return SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, s.ops_console_url, smtp_security(s))
 
 
+def build_team_sync(state) -> McpService:
+    """LiteLLM takım izni iş akışının servisi (M3 adım 5): yalnızca `sync_team` kullanılır."""
+    s = get_portal_settings()
+    return McpService(tenant_scope(state), LiteLLMMcp(state.http, base_url=s.litellm_base_url,
+                                                      master_key=s.litellm_master_key or ""),
+                      SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
+
+
 def build_notifications(state) -> NotificationService:
     return NotificationService(tenant_scope(state), get_notifier(),
                                get_portal_settings().ops_notify_email)

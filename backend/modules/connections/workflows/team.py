@@ -1,0 +1,40 @@
+"""LiteLLM takım izni iş akışı (M3 adım 5): portal-api süreç içi işçisinde, `connections` kuyruğu (kurum başına
+sıralı). Tek adım: kurumun güncel onaylı bağlantılarından izni yazar; geçit yanıt vermezse üstel geri çekilmeyle
+yeniden dener. İş yalnızca kurum kimliği taşır; hata metni DBOS'a yazılmaz."""
+from __future__ import annotations
+
+import logging
+from uuid import UUID
+
+from dbos import DBOS
+from dbos._error import DBOSMaxStepRetriesExceeded
+
+from hisar_core.errors import AppError
+from modules.connections.contract import TEAM_SYNC_WORKFLOW
+from modules.connections.services.mcp_service import McpService
+
+log = logging.getLogger("hisar.connections")
+_service: McpService | None = None
+
+
+def bind(service: McpService) -> None:
+    """Süreç açılışında bağlanır (portal_api.main)."""
+    global _service
+    _service = service
+
+
+@DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=10, backoff_rate=2,
+           should_retry=lambda exc: isinstance(exc, AppError))
+async def _sync(tenant_id: str) -> bool:
+    if _service is None:
+        raise RuntimeError("takım izni iş akışı bağlanmadı (portal_api.main)")
+    return await _service.sync_team(UUID(tenant_id))
+
+
+@DBOS.workflow(name=TEAM_SYNC_WORKFLOW)
+async def sync_team(tenant_id: str) -> str:
+    try:
+        return "synced" if await _sync(tenant_id) else "skipped"
+    except DBOSMaxStepRetriesExceeded:
+        log.warning("connections.team_sync_gave_up", extra={"tenant_id": tenant_id})
+        return "failed"

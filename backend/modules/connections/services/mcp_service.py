@@ -3,13 +3,13 @@ from __future__ import annotations
 import logging
 import re
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.urls import check_resolved, clean_url
-from modules.connections.contract import CatalogServer, McpConnection, McpTool
+from modules.connections.contract import CatalogServer, McpConnection, McpTool, team_sync_job
 from modules.connections.domain.mcp import (
     auto_approvable,
     check_tools,
@@ -176,7 +176,7 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             await uow.mcp.set_tools(connection_id, chosen, writes)
             await uow.mcp.save_catalog(connection_id, listed)
-            await self._sync_team(uow)
+            await uow.jobs.enqueue(team_sync_job(actor.tenant_id, uuid4().hex))   # izin LiteLLM'e iş akışıyla
             await uow.audit.append("mcp.tools_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject, "tools": list(chosen)})
             if writes != connection.write_tools:
@@ -260,7 +260,7 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
             await uow.mcp.delete(connection_id)
-            await self._sync_team(uow)                    # önce izin kalkar
+            await uow.jobs.enqueue(team_sync_job(actor.tenant_id, uuid4().hex))   # izin iş akışıyla kalkar
             if connection.server_id:
                 await self._gateway.delete_server(connection.server_id)
             await uow.audit.append("mcp.deleted", resource=str(connection_id), actor_type="user",
@@ -284,11 +284,16 @@ class McpService:
         assert reviewed is not None
         return reviewed
 
-    async def _sync_team(self, uow) -> None:
-        team = await uow.tenants.litellm_team()
+    async def sync_team(self, tenant_id: UUID) -> bool:
+        """İş akışının adımı (`workflows/team.py`): kurumun güncel onaylı bağlantılarından LiteLLM takım izni (tam
+        liste, üzerine yazar — idempotent). Takım yoksa (kurum etkin değil) False. Geçit yanıt vermezse AppError."""
+        async with self._scope(tenant_id) as uow:
+            team = await uow.tenants.litellm_team()
+            connections = await uow.mcp.list()
         if team is None:
-            raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
-        await self._gateway.set_team_permissions(team, team_permissions(await uow.mcp.list()))
+            return False
+        await self._gateway.set_team_permissions(team, team_permissions(connections))
+        return True
 
 
 def _found(connection: McpConnection | None) -> McpConnection:

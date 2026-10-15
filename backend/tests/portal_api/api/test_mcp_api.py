@@ -1,5 +1,6 @@
 """HTTP sözleşmesi: MCP marketplace ve bağlantılar (docs/03 › MCP, ADR-021)."""
 from hisar_core.identity import Role
+from modules.connections.contract import TEAM_SYNC_WORKFLOW
 from modules.connections.services.mcp_service import McpService
 
 from ..fakes import claims
@@ -17,6 +18,14 @@ async def _connect(client, body=None):
 
 def _operator(world, mcp_gw, resolver, app_catalog):
     return McpService(world, mcp_gw, resolver, app_catalog)
+
+
+async def _run_team_sync(world, mcp_gw, resolver, tenant_id):
+    """M3 adım 5: takım izni istek içinde değil, kuyruktaki iş akışında (portal-api DBOS işçisi) yazılır."""
+    pending = [j for j in world.jobs if j.workflow == TEAM_SYNC_WORKFLOW]
+    assert pending and all(j.partition == str(tenant_id) for j in pending)
+    world.jobs[:] = [j for j in world.jobs if j.workflow != TEAM_SYNC_WORKFLOW]
+    assert await McpService(world, mcp_gw, resolver, {}).sync_team(tenant_id)
 
 
 async def _approve(client, world, mcp_gw, resolver, tenant, connection_id):
@@ -104,21 +113,26 @@ async def test_approve_then_enable_only_read_only_tools(client, idp, world, mcp_
     r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
     assert r.status_code == 200 and r.json()["enabled_tools"] == ["izin_bakiyesi"]
     (sid,) = mcp_gw.servers
+    assert "team-acme" not in mcp_gw.team_permissions                         # istek LiteLLM'e yazmaz
+    await _run_team_sync(world, mcp_gw, resolver, t.id)
     assert mcp_gw.team_permissions["team-acme"] == {sid: ["izin_bakiyesi"]}
 
     # Onaylı yazma (ADR-040): ayrı listede açılır, izne eklenir; okuma listesi değişmez
     r = await client.put(f"/mcp/connections/{c['id']}/tools",
                          json={"tools": ["izin_bakiyesi"], "write_tools": ["izin_talebi_olustur"]}, headers=CSRF)
     assert r.status_code == 200 and r.json()["write_tools"] == ["izin_talebi_olustur"]
+    await _run_team_sync(world, mcp_gw, resolver, t.id)
     assert mcp_gw.team_permissions["team-acme"] == {sid: ["izin_bakiyesi", "izin_talebi_olustur"]}
     tools = {x["name"]: x for x in (await client.get(f"/mcp/connections/{c['id']}/tools")).json()["tools"]}
     assert tools["izin_talebi_olustur"]["write_enabled"] and not tools["izin_talebi_olustur"]["enabled"]
     r = await client.put(f"/mcp/connections/{c['id']}/tools", json={"tools": ["izin_bakiyesi"]}, headers=CSRF)
     assert r.json()["write_tools"] == ["izin_talebi_olustur"]                  # write_tools verilmezse değişmez
 
-    # Silme: önce takım izni kalkar, sonra LiteLLM sunucusu
+    # Silme: LiteLLM sunucusu hemen, takım izni iş akışıyla kalkar
     r = await client.delete(f"/mcp/connections/{c['id']}", headers=CSRF)
-    assert r.status_code == 204 and mcp_gw.team_permissions["team-acme"] == {} and mcp_gw.servers == {}
+    assert r.status_code == 204 and mcp_gw.servers == {}
+    await _run_team_sync(world, mcp_gw, resolver, t.id)
+    assert mcp_gw.team_permissions["team-acme"] == {}
 
 
 async def test_reject_removes_server(client, idp, world, mcp_gw, resolver):

@@ -16,6 +16,8 @@ from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+from modules.connections.contract import TEAM_SYNC_QUEUE
+from modules.connections.workflows import team as team_workflow
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import PendingApproval
@@ -51,7 +53,7 @@ from portal_api.api import (
 )
 from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
-from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules
+from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
 from portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
 from portal_api.workflows.conversations import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.evaluation import eval as eval_workflow
@@ -62,7 +64,7 @@ from portal_api.workflows.studio import events as _studio_events  # noqa: F401 �
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
 EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
-JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE)
+JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE)
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -104,6 +106,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                         # yalnızca portal-api'de kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez.
                         eval_workflow.bind(build_eval_runner(app.state))
                         notify_workflow.bind(build_notifications(app.state))
+                        team_workflow.bind(build_team_sync(app.state))
                         # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
                         collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
                         REGISTRY.register(collector)
@@ -111,7 +114,10 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                                              [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
                                                     partition_concurrency=1),
                                               Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS),
-                                              Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS)],
+                                              Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS),
+                                              # takım izni: kurum başına sıralı (M3 adım 5)
+                                              Queue(TEAM_SYNC_QUEUE, worker_concurrency=EVENT_JOBS,
+                                                    partition_concurrency=1)],
                                              build_schedules(app.state))
                         try:
                             yield
