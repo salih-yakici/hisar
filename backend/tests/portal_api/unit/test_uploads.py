@@ -2,8 +2,8 @@
 from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
+from apps.portal_api.api.uploads import single_file
 from hisar_core import errors
-from portal_api.api.uploads import single_file
 
 
 def _app() -> FastAPI:

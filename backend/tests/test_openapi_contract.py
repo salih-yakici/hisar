@@ -15,7 +15,7 @@ LIB = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
 
 @pytest.mark.parametrize(("app_name", "snapshot"), [("portal", "openapi.json"), ("ops", "ops-openapi.json")])
 def test_frontend_openapi_snapshot_is_current(app_name, snapshot, monkeypatch):
-    from portal_api.config import get_ops_settings
+    from apps.portal_api.config import get_ops_settings
 
     if app_name == "ops":       # ops-api açılış denetimi sır ister: yalnızca şema için, test sonunda geri alınır
         for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):

@@ -10,10 +10,10 @@ import secrets
 import httpx
 import pytest
 
+from apps.ops_api.cli import build_provisioning
+from apps.portal_api.config import get_ops_settings as get_settings
+from apps.portal_api.main import create_app
 from hisar_core.db import make_engine
-from portal_api.cli import build_provisioning
-from portal_api.config import get_ops_settings as get_settings
-from portal_api.main import create_app
 
 from .db_helpers import drop_tenant, fresh_client_ip
 from .keycloak_helpers import Browser, admin_client, mailpit_link

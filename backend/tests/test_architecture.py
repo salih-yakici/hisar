@@ -16,7 +16,19 @@ from tests.arch_rules import FRAMEWORKS
 
 BACKEND = Path(__file__).resolve().parents[1]
 # Servis = kendi main.py'si olan paket (agent_service, portal_api, ...)
-SERVICES = sorted(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file())
+# Portal ve operatör süreçleri M6'da `apps/`'e taşındı; aynı katman kuralları onlarda da (öteki `apps/` bileşimleri
+# modül kodu taşımaz)
+SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api"])
+# Geçiş (M6 adım 2'de kalkar): operatör süreci platform kodunu bugün portal paketinden alıyor
+BASELINE_CROSS_SERVICE = {("apps/ops_api", "apps/portal_api")}
+
+
+def _dotted(service: str) -> str:
+    return service.replace("/", ".")
+
+
+def _in_service(name: str, service: str) -> bool:
+    return name == _dotted(service) or name.startswith(_dotted(service) + ".")
 JUNK_NAMES = {"utils.py", "helpers.py", "common.py", "misc.py"}
 
 
@@ -41,7 +53,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"agent_service", "portal_api", "ingest_worker"} <= set(SERVICES)          # rag-service: apps/ (M2)
+    assert {"agent_service", "apps/portal_api", "apps/ops_api", "ingest_worker"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -55,20 +67,20 @@ def test_inner_layers_are_framework_free(service, layer):
 def test_api_does_not_reach_adapters(service):
     bad = _violations(
         _files(service, "api"),
-        lambda n: n.startswith((f"{service}.adapters", f"{service}.repositories")),
+        lambda n: n.startswith((f"{_dotted(service)}.adapters", f"{_dotted(service)}.repositories")),
     )
     assert bad == []
 
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_no_cross_service_imports(service):
-    others = tuple(s for s in SERVICES if s != service)
-    bad = _violations(_files(service), lambda n: n.split(".")[0] in others)
+    others = [s for s in SERVICES if s != service and (service, s) not in BASELINE_CROSS_SERVICE]
+    bad = _violations(_files(service), lambda n: any(_in_service(n, o) for o in others))
     assert bad == []
 
 
 def test_core_does_not_depend_on_services():
-    bad = _violations(sorted((BACKEND / "hisar_core").rglob("*.py")), lambda n: n.split(".")[0] in SERVICES)
+    bad = _violations(sorted((BACKEND / "hisar_core").rglob("*.py")), lambda n: any(_in_service(n, s) for s in SERVICES))
     assert bad == []
 
 
@@ -102,18 +114,17 @@ def test_agent_settings_ignore_secrets_present_in_env(monkeypatch):
 
 
 def test_portal_web_settings_have_no_ops_secrets():
-    from portal_api.config import PortalSettings
+    from apps.portal_api.config import PortalSettings
 
     assert _SECRETS_FORBIDDEN_IN_PORTAL_WEB.isdisjoint(PortalSettings.model_fields)
 
 
 # Operatör süreçleri (CLI ve konsol, ADR-029): Keycloak yönetim sırrı, hisar_ops rolü yalnızca bunlarda
-_OPS_FILES = {"portal_api/config.py", "portal_api/cli.py", "portal_api/ops_dependencies.py", "portal_api/ops_main.py",
-              "portal_api/api/ops.py"}
+_OPS_FILES = {"apps/portal_api/config.py"}          # ayar sınıfı; operatör süreci `apps/ops_api` (M6)
 
 
 def test_only_operator_processes_load_ops_settings():
-    users = [str(f.relative_to(BACKEND)) for f in _files("portal_api")
+    users = [str(f.relative_to(BACKEND)) for f in _files("apps/portal_api")
              if str(f.relative_to(BACKEND)) not in _OPS_FILES and "get_ops_settings" in f.read_text()]
     assert users == []
 
@@ -123,9 +134,9 @@ def test_customer_portal_does_not_import_operator_modules():
     import subprocess
     import sys
 
-    code = ("import sys, portal_api.main; "
-            "print(sorted(m for m in sys.modules if m in ('portal_api.ops_dependencies', 'portal_api.api.ops', "
-            "'portal_api.ops_main', 'portal_api.services.ops_console_service')))")
+    code = ("import sys, apps.portal_api.main; "
+            "print(sorted(m for m in sys.modules if m in ('apps.ops_api.dependencies', 'apps.ops_api.api.ops', "
+            "'apps.ops_api.main', 'apps.portal_api.services.ops_console_service')))")
     out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "[]"
 
@@ -160,7 +171,9 @@ def test_process_root_holds_only_wiring_and_entry_points(service):
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_ports_import_only_domain_core_and_stdlib(service):
-    allowed = (f"{service}.domain", "hisar_core", "modules.")
+    allowed = (f"{_dotted(service)}.domain", "hisar_core", "modules.")
+    if not (BACKEND / service / "ports.py").exists():
+        pytest.skip("ports.py yok")
     bad = _violations([BACKEND / service / "ports.py"],
                       lambda n: n.split(".")[0] not in _STDLIB and not n.startswith(allowed))
     assert bad == []
@@ -169,6 +182,8 @@ def test_ports_import_only_domain_core_and_stdlib(service):
 @pytest.mark.parametrize("service", SERVICES)
 def test_config_imports_only_settings(service):
     allowed = ("hisar_core.config", "pydantic", "pydantic_settings")
+    if not (BACKEND / service / "config.py").exists():
+        pytest.skip("config.py yok")
     bad = _violations([BACKEND / service / "config.py"],
                       lambda n: n.split(".")[0] not in _STDLIB and not n.startswith(allowed))
     assert bad == []
@@ -181,10 +196,10 @@ def test_config_imports_only_settings(service):
 # listesinde, kalkacağı aşamayla. YALNIZCA SİLİNEBİLİR.
 
 EVALS = BACKEND.parent / "evals"
-_INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
+_INTERNAL = (*(s for s in SERVICES if "/" not in s), "apps", "hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
-    ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M6 (platform: koruma)
+    ("guardrails/run_eval.py", "apps.portal_api.domain.guardrails"),                       # M6 (platform: koruma)
 }
 
 

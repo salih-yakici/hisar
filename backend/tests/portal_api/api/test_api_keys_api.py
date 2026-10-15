@@ -81,7 +81,7 @@ async def test_key_budget_is_in_customer_price_and_stored_in_list_units(client, 
     """ADR-030: kurum bütçeyi kendi fiyatıyla girer/görür; LiteLLM liste biriminde keser (bütçe / çarpan)."""
     from dataclasses import replace
 
-    from portal_api.domain.billing import Billing
+    from apps.portal_api.domain.billing import Billing
 
     world.billing = {acme.id: Billing(price_factor=0.5)}
     await sign_in(client, idp, claims("kc-acme-admin"))

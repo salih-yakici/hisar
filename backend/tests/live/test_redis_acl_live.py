@@ -3,7 +3,7 @@ import pytest
 from redis.asyncio import Redis
 from redis.exceptions import AuthenticationError, ConnectionError, NoPermissionError, ResponseError
 
-from portal_api.config import get_portal_settings
+from apps.portal_api.config import get_portal_settings
 
 pytestmark = pytest.mark.live
 

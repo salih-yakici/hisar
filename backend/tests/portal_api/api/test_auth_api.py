@@ -3,10 +3,10 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from apps.portal_api.api.security import SESSION_COOKIE
+from apps.portal_api.config import get_ops_settings as get_settings
+from apps.portal_api.domain.tenant import TenantStatus
 from hisar_core.identity import Role
-from portal_api.api.security import SESSION_COOKIE
-from portal_api.config import get_ops_settings as get_settings
-from portal_api.domain.tenant import TenantStatus
 
 from ..fakes import claims
 from .conftest import CSRF
@@ -44,7 +44,7 @@ async def test_login_passes_chosen_language_to_idp(client, idp):
 async def test_binding_cookie_path_follows_proxy_prefix(client, monkeypatch, api_url, path):
     """1.2c: ters proxy portal-api'yi /api önekiyle sunar. Çerez yolu /auth/callback kalırsa tarayıcı
     /api/auth/callback'e göndermez → her giriş invalid_login_state (E2E konteyner koşusunda bulundu)."""
-    from portal_api.config import get_portal_settings
+    from apps.portal_api.config import get_portal_settings
 
     monkeypatch.setenv("PORTAL_API_URL", api_url)
     get_portal_settings.cache_clear()
@@ -60,8 +60,8 @@ async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessi
     """Saldırgan kendi tarayıcısında girişi başlatır; callback bağlantısını kurban açar."""
     import httpx
 
-    from portal_api import dependencies as deps
-    from portal_api.main import create_app
+    from apps.portal_api import dependencies as deps
+    from apps.portal_api.main import create_app
 
     from ..fakes import FakeLoginStateStore, FakeRateLimiter
 
@@ -200,8 +200,8 @@ async def test_backchannel_logout_rejects_bad_token(client, data):
 
 def test_https_portal_requires_secure_cookie(monkeypatch):
     """Ö5: TLS arkasında Secure olmayan oturum çerezi yapılandırması reddedilir."""
-    from portal_api.config import get_portal_settings
-    from portal_api.main import create_app
+    from apps.portal_api.config import get_portal_settings
+    from apps.portal_api.main import create_app
 
     monkeypatch.setenv("PORTAL_URL", "https://portal.hisar.test")
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
@@ -216,8 +216,8 @@ def test_https_portal_requires_secure_cookie(monkeypatch):
 async def test_identity_provider_is_one_instance_per_app():
     """Ö7: JWKS önbelleği istekler arasında korunsun diye tek nesne."""
 
-    from portal_api.dependencies import get_identity_provider
-    from portal_api.main import create_app
+    from apps.portal_api.dependencies import get_identity_provider
+    from apps.portal_api.main import create_app
 
     app = create_app()
     async with app.router.lifespan_context(app):

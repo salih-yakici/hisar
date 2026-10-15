@@ -1,8 +1,8 @@
 """HTTP sözleşmesi: sohbet akışı (SSE) — delta / step / done / error, sınırlar akıştan önce, gövde sınırı."""
 import json
 
+from apps.portal_api import dependencies as deps
 from modules.studio.contract import Definition
-from portal_api import dependencies as deps
 
 from .conftest import CSRF
 from .test_assistants_api import _create, _setup

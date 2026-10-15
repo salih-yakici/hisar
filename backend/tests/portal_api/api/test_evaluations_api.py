@@ -3,6 +3,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from apps.portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
+from apps.portal_api.dependencies import get_model_catalog
 from hisar_core.identity import Role
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
 from modules.evaluation.contract import RunStatus
@@ -10,8 +12,6 @@ from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.studio.adapters.assistant_facts import StudioAssistantFacts
-from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
-from portal_api.dependencies import get_model_catalog
 
 from ..fakes import FakeModelGateway, claims
 from .conftest import CSRF, sign_in

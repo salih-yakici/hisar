@@ -3,6 +3,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.repositories.uow import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
@@ -14,7 +15,6 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.contract import Definition
-from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)
 DEF = Definition("strong", "Talimat — Türkçe", ("search_documents", "calculate"), 0.1, "markdown", 6)

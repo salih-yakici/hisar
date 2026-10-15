@@ -1,4 +1,4 @@
-"""portal_api port'larının bellek içi sahteleri (ANAYASA §9: port sözleşmesine uyar)."""
+"""apps.portal_api port'larının bellek içi sahteleri (ANAYASA §9: port sözleşmesine uyar)."""
 from __future__ import annotations
 
 import secrets
@@ -7,17 +7,17 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from apps.portal_api.domain.api_key import ApiKey
+from apps.portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
+from apps.portal_api.domain.session import SessionData
+from apps.portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
+from apps.portal_api.ports import EVENT_SUBSCRIPTIONS
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, Document, DocumentStatus
 from modules.studio.contract import Assistant
-from portal_api.domain.api_key import ApiKey
-from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
-from portal_api.domain.session import SessionData
-from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
-from portal_api.ports import EVENT_SUBSCRIPTIONS
 from tests.contracts.evaluation.fakes import FakeEvalStore
 from tests.contracts.platform.fakes import FakeApprovals
 
@@ -756,7 +756,7 @@ class _FakeBilling:
         self._w, self._t = world, tenant_id
 
     async def get(self):
-        from portal_api.domain.billing import Billing
+        from apps.portal_api.domain.billing import Billing
         return getattr(self._w, "billing", {}).get(self._t, Billing())
 
 
@@ -910,7 +910,7 @@ class _FakeSso:
         return row[0] if row else None
 
     async def save_draft(self, d):
-        from portal_api.domain.sso import Protocol, SsoConfig, SsoStatus, new_domain_token
+        from apps.portal_api.domain.sso import Protocol, SsoConfig, SsoStatus, new_domain_token
         if any(c.domain == d.domain for t, (c, _) in self._w.sso.items() if t != self._t):
             raise AppError("sso_domain_taken", 409, "x")
         current = self._w.sso.get(self._t)
@@ -928,17 +928,17 @@ class _FakeSso:
         self._put(domain_verified_at=_now())
 
     async def submit(self, actor):
-        from portal_api.domain.sso import SsoStatus
+        from apps.portal_api.domain.sso import SsoStatus
         self._put(status=SsoStatus.SUBMITTED, submitted_by=actor, submitted_at=_now(), review_note=None)
 
     async def review(self, approved, actor, note):
-        from portal_api.domain.sso import SsoStatus
+        from apps.portal_api.domain.sso import SsoStatus
         cfg, _ = self._w.sso[self._t]
         self._put(status=SsoStatus.APPROVED if approved else SsoStatus.REJECTED, reviewed_by=actor,
                   reviewed_at=_now(), review_note=note, has_secret=False, secret=None, live=cfg.live or approved)
 
     async def unlink(self, actor, note):
-        from portal_api.domain.sso import SsoStatus
+        from apps.portal_api.domain.sso import SsoStatus
         self._put(live=False, status=SsoStatus.DRAFT, has_secret=False, secret=None, reviewed_by=actor,
                   review_note=note)
 
@@ -1208,7 +1208,7 @@ class FakeApiKeyGateway:
         return key, secret
 
     async def verify_secret(self, secret):
-        from portal_api.domain.api_key import VerifiedKey
+        from apps.portal_api.domain.api_key import VerifiedKey
         if secret in self.secrets:
             key_id, tenant = self.secrets[secret]
         elif secret in self.chat_secrets:
@@ -1462,7 +1462,7 @@ class _FakeSandboxDomains:
     async def add(self, domain, note, actor):
         from datetime import UTC, datetime
 
-        from portal_api.domain.sandbox_domains import SandboxDomain
+        from apps.portal_api.domain.sandbox_domains import SandboxDomain
         if any(d.domain == domain for d in await self.list()):
             raise AppError("sandbox_domain_exists", 409, "Bu alan adı listede zaten var")
         d = SandboxDomain(uuid4(), domain, note, actor, datetime.now(UTC))
@@ -1495,7 +1495,7 @@ class _FakeWebhooks:
         return self._mine().get(webhook_id)
 
     async def create(self, url, events, secret, actor):
-        from portal_api.domain.webhook import Webhook
+        from apps.portal_api.domain.webhook import Webhook
         w = Webhook(uuid4(), url, tuple(events), "active", 0, None, None, None, _now())
         self._w.webhooks[w.id] = (self._t, w)
         self._w.__dict__.setdefault("webhook_secrets", {})[w.id] = secret
@@ -1513,7 +1513,7 @@ class _FakeWebhooks:
         self._w.webhooks[webhook_id] = (t, replace(w, status="active", failures=0))
 
     async def add_delivery(self, webhook_id, event, payload):
-        from portal_api.domain.webhook import Delivery
+        from apps.portal_api.domain.webhook import Delivery
         d = Delivery(uuid4(), event, "pending", 0, None, _now(), None)
         self._w.webhook_deliveries[d.id] = (self._t, webhook_id, d, payload)
         return d.id
@@ -1550,7 +1550,7 @@ def notices(world: FakeWorld) -> list[tuple[str, str, str]]:
 
 async def deliver_notices(world: FakeWorld, notifier, ops_email: str = "") -> list[bool]:
     """Bildirim işçisi gibi: kuyruktaki bildirim işlerini sırayla gönderir ve kuyruktan düşer."""
-    from portal_api.services.notification_service import NotificationService
+    from apps.portal_api.services.notification_service import NotificationService
     service, sent = NotificationService(world, notifier, ops_email), []
     for job in [j for j in world.jobs if j.workflow == "platform.notify"]:
         tenant, kind, ref, user = job.args
@@ -1708,20 +1708,20 @@ class FakeUsageSource:
         self.tag_calls: list[list[str]] = []
 
     async def team_days(self, team_id, start, end):
-        from portal_api.domain.usage import DayUsage, Metrics
+        from apps.portal_api.domain.usage import DayUsage, Metrics
 
         self.team_calls.append(team_id)
         return [DayUsage(end, Metrics(requests=4, prompt_tokens=40, completion_tokens=10, spend=0.2),
                          {"strong": Metrics(requests=4)}, {})]
 
     async def tag_totals(self, tags, start, end):
-        from portal_api.domain.usage import Metrics
+        from apps.portal_api.domain.usage import Metrics
 
         self.tag_calls.append(list(tags))
         return {t: Metrics(requests=1) for t in tags}
 
     async def tag_days(self, tag, start, end):
-        from portal_api.domain.usage import DayUsage, Metrics
+        from apps.portal_api.domain.usage import DayUsage, Metrics
 
         self.tag_calls.append([tag])
         return [DayUsage(end, Metrics(requests=3, prompt_tokens=300, completion_tokens=30, spend=0.5))]

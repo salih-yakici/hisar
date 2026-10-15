@@ -72,7 +72,7 @@ export default defineConfig({
     ? []
     : [
         {
-          command: "uv --directory ../backend run uvicorn portal_api.main:app --port 8100",
+          command: "uv --directory ../backend run uvicorn apps.portal_api.main:app --port 8100",
           url: "http://127.0.0.1:8100/health",
           reuseExistingServer: true,
           timeout: 60_000,

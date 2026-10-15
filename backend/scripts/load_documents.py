@@ -20,6 +20,8 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.repositories.uow import PgTenantScope
 from hisar_core import durable
 from hisar_core.db import make_engine, tenant_session
 from hisar_core.identity import Actor, Principal, Role
@@ -31,8 +33,6 @@ from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.config import get_portal_settings
-from portal_api.repositories.uow import PgTenantScope
 
 COUNT = int(os.environ.get("LOAD_DOCUMENTS", "100"))
 

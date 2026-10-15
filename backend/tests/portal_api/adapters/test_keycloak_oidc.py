@@ -12,9 +12,9 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from apps.portal_api.adapters.keycloak_oidc import KeycloakOIDC
+from apps.portal_api.domain.login import LoginState
 from hisar_core.errors import AppError
-from portal_api.adapters.keycloak_oidc import KeycloakOIDC
-from portal_api.domain.login import LoginState
 
 ISSUER = "http://kc.test/realms/hisar"
 CLIENT = "hisar-portal"

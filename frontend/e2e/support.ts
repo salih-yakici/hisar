@@ -58,7 +58,7 @@ export async function mailCount(to: string): Promise<number> {
 
 /** Operatör onayı — gerçek CLI (docs/04 › make tenant-approve). */
 export function approveTenant(slug: string) {
-  execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", "approve", slug], {
+  execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "apps.ops_api.cli", "approve", slug], {
     stdio: "pipe",
     timeout: 60_000,
   })
@@ -68,7 +68,7 @@ export function approveTenant(slug: string) {
 export function approveMcp(connectionId: string) {
   execFileSync(
     "uv",
-    ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", "mcp-approve", connectionId],
+    ["--directory", "../backend", "run", "python", "-m", "apps.ops_api.cli", "mcp-approve", connectionId],
     {
       stdio: "pipe",
       timeout: 90_000,
@@ -83,7 +83,7 @@ export function approveMcp(connectionId: string) {
  */
 export function retireTenant(slug: string) {
   const cli = (...args: string[]) =>
-    execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "portal_api.cli", ...args], {
+    execFileSync("uv", ["--directory", "../backend", "run", "python", "-m", "apps.ops_api.cli", ...args], {
       stdio: "pipe",
       timeout: 60_000,
     })

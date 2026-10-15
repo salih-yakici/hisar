@@ -8,14 +8,14 @@ from contextlib import asynccontextmanager
 from dbos import DBOS
 from sqlalchemy import text
 
+from apps.portal_api.ports import EVENT_SUBSCRIPTIONS, EVENTS_QUEUE, PORTAL_APP
+from apps.portal_api.workflows.evaluation import events as _evaluation  # noqa: F401 — tüketici kaydı
+from apps.portal_api.workflows.studio import events as _studio  # noqa: F401 — tüketici kaydı
 from hisar_core import durable
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Queue
 from modules.conversations.workflows import events as _conversations  # noqa: F401 — tüketici kaydı
-from portal_api.ports import EVENT_SUBSCRIPTIONS, EVENTS_QUEUE, PORTAL_APP
-from portal_api.workflows.evaluation import events as _evaluation  # noqa: F401 — tüketici kaydı
-from portal_api.workflows.studio import events as _studio  # noqa: F401 — tüketici kaydı
 
 
 @asynccontextmanager

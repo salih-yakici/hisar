@@ -72,5 +72,5 @@ ignore = ["B008"]
 "tests/**" = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["hisar_core", "modules", "portal_api", "agent_service", "ingest_worker",
+known-first-party = ["hisar_core", "modules", "apps", "agent_service", "ingest_worker",
                      "sandbox_service", "tests", "harness"]   # harness: evals/harness.py

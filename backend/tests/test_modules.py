@@ -20,13 +20,16 @@ APPS_DIR = BACKEND / "apps"
 # Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Alt dizin anahtarı (H17): sürecin
 # `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
-    "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
-                   "marketplace"},
+    "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
+                        "marketplace"},             # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
+    "apps/ops_api": {"platform", "inference", "connections", "marketplace"},
     "agent_service": {"harness"},
     "ingest_worker": {"knowledge"},
     "api_bridge": {"connections"},
 }
 PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
+# Tablo erişimi denetlenen süreçler: kök süreçler + `apps/` bileşimleri (M6: SQL çıkarılana kadar)
+TABLE_PROCESSES = [p for p in PROCESS_MODULES if (BACKEND / p / "main.py").is_file()]
 # Süreç kökündeki bağlama ve giriş noktaları (ANAYASA §4): modül uygulamalarını kurar, katmanlara enjekte eder
 WIRING = {"dependencies", "ops_dependencies", "main", "ops_main", "runs_worker", "webhook_worker", "cli"}
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
@@ -39,7 +42,7 @@ CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/l
 # --- Taban listeleri (geçiş, §15). YALNIZCA SİLİNEBİLİR. -------------------------------------------------------
 BASELINE_FOREIGN_TABLES: set[tuple[str, str]] = set()   # §15 madde 3 kapandı: harness (H20 adım 10), sandbox (M1 adım 2)
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
-    "portal_api/api/schemas.py", "portal_api/dependencies.py", "portal_api/ports.py",
+    "apps/portal_api/api/schemas.py", "apps/portal_api/dependencies.py", "apps/portal_api/ports.py",
 }
 BASELINE_CORE_BUSINESS: set[str] = set()   # §15 madde 5 kapandı (M4): hisar_core'da iş kavramı yok
 CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
@@ -126,7 +129,7 @@ def test_every_table_has_exactly_one_owner_module():
 
 def test_processes_touch_only_their_modules_tables():
     owners = table_owners()
-    access = {(_process_of(f), t) for p in PROCESSES for f in (BACKEND / p).rglob("*.py")
+    access = {(_process_of(f), t) for p in TABLE_PROCESSES for f in (BACKEND / p).rglob("*.py")
               for t in tables_in(f, owners)}
     foreign = {(p, t) for p, t in access if owners[t] not in PROCESS_MODULES[p]}
     new, fixed = foreign - BASELINE_FOREIGN_TABLES, BASELINE_FOREIGN_TABLES - foreign

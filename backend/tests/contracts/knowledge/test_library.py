@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.repositories.uow import PgTenantScope
 from hisar_core.db import tenant_session
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
@@ -26,7 +27,6 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
-from portal_api.repositories.uow import PgTenantScope
 from tests.contracts.knowledge.fakes import FakeLibrary, _Chunk, _Collection, _Document
 from tests.db.test_search_index import DEFAULTS, _chunk, _collection
 

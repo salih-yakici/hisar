@@ -1,5 +1,5 @@
 """1. tur Ö6: IPv6 adresleri /64 ağına göre kovalanır (adres değiştirerek sınır atlatılamaz)."""
-from portal_api.domain.client_ip import rate_bucket
+from apps.portal_api.domain.client_ip import rate_bucket
 
 
 def test_ipv6_shares_a_slash64_bucket_ipv4_per_address():

@@ -18,7 +18,7 @@ async def test_signup_flow(client, idp):
 
 
 async def test_signup_notifies_operator(client, idp, world, notifier, monkeypatch):
-    from portal_api.config import get_portal_settings
+    from apps.portal_api.config import get_portal_settings
     monkeypatch.setattr(get_portal_settings(), "ops_notify_email", "ops@hisar.test")
     await sign_in(client, idp, claims("kc-bildirim"))
     assert (await client.post("/signup", json=BODY, headers=CSRF)).status_code == 201

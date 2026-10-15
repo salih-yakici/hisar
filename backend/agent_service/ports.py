@@ -249,7 +249,7 @@ THREAD_EVENT_SUBSCRIPTIONS = (
 )
 
 
-# Webhook teslim işi (H17): webhook-worker yürütür; sözleşme portal_api.ports ile aynı (servisler birbirini import
+# Webhook teslim işi (H17): webhook-worker yürütür; sözleşme apps.portal_api.ports ile aynı (servisler birbirini import
 # etmez)
 WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
 

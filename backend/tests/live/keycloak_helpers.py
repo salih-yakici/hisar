@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 from dotenv import dotenv_values
 
+from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.config import ENV_FILE
-from portal_api.config import get_ops_settings as get_settings
 
 ENV = dotenv_values(ENV_FILE)
 KC = get_settings().keycloak_public_url

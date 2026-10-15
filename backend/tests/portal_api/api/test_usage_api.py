@@ -18,7 +18,7 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert usage.tag_calls == [[f"t:{t.id}:assistant:{s}" for s in ("dokuman-asistani", "genel-asistan",
                                                                     "ik-asistani")]]   # yalnızca kendi etiketleri
     assert len(body["daily"]) == 4 and body["totals"]["requests"] == 4 and body["totals"]["tokens"] == 50
-    from portal_api.dependencies import get_model_catalog
+    from apps.portal_api.dependencies import get_model_catalog
     assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel hisar- adı
     assert sorted((a["name"], a["ref"]) for a in body["by_assistant"]) == [
         ("Doküman asistanı", "dokuman-asistani"), ("Genel asistan", "genel-asistan"), ("İK Asistanı", "ik-asistani")]
@@ -43,7 +43,7 @@ async def test_tenant_without_team_gets_empty_report(client, idp, world, usage):
 
 async def test_usage_is_shown_at_customer_price_with_monthly_budget(client, idp, world, usage, gateway):
     """ADR-030: harcama kurum fiyatıyla (liste × çarpan); aylık bütçe ve bu ayki harcama da."""
-    from portal_api.domain.billing import Billing
+    from apps.portal_api.domain.billing import Billing
 
     t = await _setup(client, idp, world)
     world.billing = {t.id: Billing(price_factor=0.5, monthly_budget=100)}

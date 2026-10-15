@@ -3,11 +3,9 @@ import struct
 
 import pytest
 
-from hisar_core.errors import AppError
-from hisar_core.identity import Actor, Principal, Role
-from portal_api.adapters.dns_txt import build_query, parse_response
-from portal_api.domain.login import IdentityClaims
-from portal_api.domain.sso import (
+from apps.portal_api.adapters.dns_txt import build_query, parse_response
+from apps.portal_api.domain.login import IdentityClaims
+from apps.portal_api.domain.sso import (
     SsoStatus,
     clean_domain,
     clean_draft,
@@ -19,9 +17,11 @@ from portal_api.domain.sso import (
     slug_of_alias,
     status_label,
 )
-from portal_api.services.auth_service import AuthService
-from portal_api.services.ops_sso_service import OpsSsoService
-from portal_api.services.sso_service import SsoService
+from apps.portal_api.services.auth_service import AuthService
+from apps.portal_api.services.ops_sso_service import OpsSsoService
+from apps.portal_api.services.sso_service import SsoService
+from hisar_core.errors import AppError
+from hisar_core.identity import Actor, Principal, Role
 
 from ..api.test_ops_api import FakeOpsDirectory
 from ..fakes import (

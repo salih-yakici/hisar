@@ -5,16 +5,16 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from apps.portal_api.domain.login import IdentityClaims
+from apps.portal_api.domain.tenant import TenantStatus
+from apps.portal_api.services.ops_auth_service import OpsAuthService
+from apps.portal_api.services.ops_console_service import OpsConsoleService
+from apps.portal_api.services.provisioning_service import ProvisioningService
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.services.pricing_service import PricingService
-from portal_api.domain.login import IdentityClaims
-from portal_api.domain.tenant import TenantStatus
-from portal_api.services.ops_auth_service import OpsAuthService
-from portal_api.services.ops_console_service import OpsConsoleService
-from portal_api.services.provisioning_service import ProvisioningService
 
 from ..fakes import (
     FakeApiKeyGateway,
@@ -46,7 +46,7 @@ class FakeOpsDirectory:
                 for t in self._w.tenants.values() if status is None or t.status is status]
 
     async def stats(self):
-        from portal_api.domain.billing import Billing
+        from apps.portal_api.domain.billing import Billing
 
         billing = getattr(self._w, "billing", {})
         return [{"tenant_id": tid, "litellm_team_id": self._teams.teams.get(tid), "n_users": len(users),
@@ -109,8 +109,8 @@ def parts():
 
 @pytest.fixture
 async def client(parts, monkeypatch):
-    from portal_api import ops_dependencies as deps
-    from portal_api.config import get_ops_settings
+    from apps.ops_api import dependencies as deps
+    from apps.portal_api.config import get_ops_settings
 
     for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "test")
@@ -118,7 +118,7 @@ async def client(parts, monkeypatch):
     monkeypatch.setenv("OPS_REDIS_URL", "redis://ops:x@localhost:1/0")
     monkeypatch.setenv("OPS_URL", "http://ops.test")
     get_ops_settings.cache_clear()
-    from portal_api.ops_main import create_ops_app
+    from apps.ops_api.main import create_ops_app
 
     world, teams, idp, sessions = parts
     app = create_ops_app(sync_models=False)
@@ -131,15 +131,15 @@ async def client(parts, monkeypatch):
                                 FakeUsageSource(), teams=teams, keys=keys)
     pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
     app.state.test_pricing = pricing
-    from portal_api.domain.assistant_health import HealthThresholds
-    from portal_api.services.assistant_health_service import AssistantHealthService
-    from portal_api.services.ops_health_service import OpsHealthService
+    from apps.portal_api.domain.assistant_health import HealthThresholds
+    from apps.portal_api.services.assistant_health_service import AssistantHealthService
+    from apps.portal_api.services.ops_health_service import OpsHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
+    from apps.portal_api.services.ops_limits_service import OpsLimitsService
     from hisar_core.limits import load_defaults
-    from portal_api.services.ops_limits_service import OpsLimitsService
     limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
                               provisioning, model_context=16384)
-    from portal_api.services.ops_sso_service import OpsSsoService
+    from apps.portal_api.services.ops_sso_service import OpsSsoService
     app.state.test_kc = FakeSsoIdentity()
     sso = OpsSsoService(FakeOpsDirectory(world, teams), world, app.state.test_kc, FakeResolver())
     app.dependency_overrides[deps.get_ops_sso] = lambda: sso
@@ -232,7 +232,7 @@ async def test_logout_ends_operator_session(client, parts):
 
 
 async def test_customer_portal_has_no_operator_routes():
-    from portal_api.main import create_app
+    from apps.portal_api.main import create_app
 
     paths = {getattr(r, "path", "") for r in create_app().routes}
     assert not any(p.startswith("/ops") for p in paths)
@@ -261,7 +261,7 @@ async def test_billing_sets_customer_price_and_list_unit_team_budget(client, par
 
 
 async def test_tools_come_from_config_and_only_http(client, parts, monkeypatch):
-    from portal_api.config import get_ops_settings
+    from apps.portal_api.config import get_ops_settings
 
     _, _, idp, _ = parts
     assert (await client.get("/ops/tools")).status_code == 401
@@ -377,7 +377,7 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
 
 async def test_sso_queue_approve_and_remove(client, parts):
     """ADR-034: bekleyen istek kuyrukta; onay Keycloak'a uygular ve sırrı siler; kaldırma gerekçe ister."""
-    from portal_api.domain.sso import clean_draft
+    from apps.portal_api.domain.sso import clean_draft
 
     world, _, idp, _ = parts
     t = world.add_tenant("acme")

@@ -1,0 +1,175 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import Depends, FastAPI
+from prometheus_client import REGISTRY
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from apps.portal_api.adapters.guardrail_pack import load_pack
+from apps.portal_api.api import (
+    api_keys,
+    assistant_dependencies,
+    assistants,
+    auth,
+    change_requests,
+    collections,
+    conversations,
+    documents,
+    embed,
+    evaluations,
+    files,
+    general_chat,
+    guardrails,
+    health,
+    marketplace,
+    mcp,
+    models,
+    overview,
+    playground,
+    sandbox_domains,
+    signup,
+    skills,
+    sso,
+    tenants,
+    usage,
+    users,
+    webhooks,
+)
+from apps.portal_api.api.security import require_csrf
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
+from apps.portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
+from apps.portal_api.workflows.evaluation import eval as eval_workflow
+from apps.portal_api.workflows.evaluation import events as _evaluation_events  # noqa: F401 — tüketici kaydı
+from apps.portal_api.workflows.platform import notify as notify_workflow
+from apps.portal_api.workflows.studio import events as _studio_events  # noqa: F401 — tüketici kaydı
+from hisar_core import durable, errors, metrics
+from hisar_core.body_limit import BodyLimitMiddleware
+from hisar_core.config import docs_urls
+from hisar_core.db import make_engine
+from hisar_core.jobs import Queue
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.log import configure_logging
+from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+from modules.connections.contract import TEAM_SYNC_QUEUE
+from modules.connections.workflows import team as team_workflow
+from modules.conversations.workflows import events as _conversation_events  # noqa: F401 — tüketici kaydı
+from modules.evaluation.contract import EVAL_QUEUE
+from modules.knowledge.contract import INGEST_QUEUE
+from modules.platform.contract import PendingApproval
+from modules.studio.adapters.catalog_files import load_catalog, load_skills
+
+NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
+EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
+# Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
+JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE)
+
+
+def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+    """`http_transport` yalnızca testlerde sahte Keycloak vermek için."""
+    settings = get_portal_settings()
+    if settings.portal_url.startswith("https://") and not settings.session_cookie_secure:
+        # TLS arkasında Secure olmayan oturum çerezi düz HTTP'ye sızabilir (security Ö5)
+        raise RuntimeError("PORTAL_URL https iken SESSION_COOKIE_SECURE=true olmalı")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.limit_defaults = load_defaults(settings.limits_file)   # bozuksa başlamaz (docs/11)
+        # Hatalı şablon servisi başlatmaz; platform araç tavanıyla doğrulanır (catalog/README.md)
+        app.state.catalog = load_catalog(settings.catalog_dir, app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
+        app.state.skills = load_skills(settings.catalog_dir / "skills")
+        app.state.guardrail_pack = load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
+        app.state.mcp_catalog = load_mcp_catalog(settings.catalog_dir / "mcp" / "catalog.yaml")
+        unknown = {k for c in app.state.mcp_catalog.values() for k in c.skills} - set(app.state.skills)
+        if unknown:                                   # kart olmayan skill önermesin (ADR-045)
+            raise RuntimeError(f"mcp kataloğu: bilinmeyen skill {sorted(unknown)}")
+        engine = make_engine()
+        app.state.engine = engine
+        app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
+        app.state.jobs_client = durable.make_client()
+        app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
+        app.state.sandbox_bucket = None
+        try:
+            async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client, \
+                    httpx.AsyncClient(base_url=settings.agent_service_url, timeout=settings.agent_timeout_s,
+                                      transport=http_transport) as agent_http:
+                app.state.http = client
+                app.state.agent_http = agent_http      # asistan koşusu: Agent Protocol istemcisi (HS 4c)
+                app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
+                with metrics.serve(settings.metrics_port):
+                    if settings.eval_worker_enabled:
+                        # Süreç içi DBOS işçisi (H17): değerlendirme kuyruğu ve zamanlanmış işler. Master key
+                        # yalnızca portal-api'de kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez.
+                        eval_workflow.bind(build_eval_runner(app.state))
+                        notify_workflow.bind(build_notifications(app.state))
+                        team_workflow.bind(build_team_sync(app.state))
+                        # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
+                        collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
+                        REGISTRY.register(collector)
+                        await durable.launch(PORTAL_APP, engine,
+                                             [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
+                                                    partition_concurrency=1),
+                                              Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS),
+                                              Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS),
+                                              # takım izni: kurum başına sıralı (M3 adım 5)
+                                              Queue(TEAM_SYNC_QUEUE, worker_concurrency=EVENT_JOBS,
+                                                    partition_concurrency=1)],
+                                             build_schedules(app.state))
+                        try:
+                            yield
+                        finally:
+                            await durable.shutdown()
+                            REGISTRY.unregister(collector)
+                    else:
+                        yield
+        finally:
+            for bucket in (app.state.documents_bucket, app.state.sandbox_bucket):
+                if bucket is not None:
+                    await bucket.aclose()
+            await app.state.redis.aclose()
+            app.state.jobs_client.destroy()
+            await engine.dispose()
+
+    app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
+                  **docs_urls(settings.expose_api_docs))
+    errors.install(app, "portal-api", settings.metrics_port)
+    app.add_exception_handler(PendingApproval, change_requests.pending_approval_handler)   # dört göz: 202
+    # Akışlı uçlar Traefik'te tamponsuz (buffering yanıtı da tutar): gövde sınırı burada
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
+                       applies=lambda path: path.endswith("/stream") or path.startswith(("/embed/v1/", "/v1/embed/")))
+    app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(signup.router)
+    app.include_router(tenants.router)
+    app.include_router(sso.router)
+    app.include_router(users.router)
+    app.include_router(api_keys.router)
+    app.include_router(collections.router)
+    app.include_router(documents.router)
+    app.include_router(skills.router)
+    app.include_router(files.router)
+    app.include_router(assistant_dependencies.router)     # /assistants/{id} kalıbından önce
+    app.include_router(assistants.router)
+    app.include_router(conversations.router)
+    app.include_router(general_chat.router)
+    app.include_router(evaluations.router)
+    app.include_router(usage.router)
+    app.include_router(overview.router)
+    app.include_router(playground.router)
+    app.include_router(models.router)
+    app.include_router(guardrails.router)
+    app.include_router(embed.router)
+    app.include_router(mcp.router)
+    app.include_router(webhooks.router)
+    app.include_router(sandbox_domains.router)
+    app.include_router(change_requests.router)
+    app.include_router(marketplace.router)
+    return app
+
+
+configure_logging("portal-api")  # yalnızca uvicorn giriş noktası; testler create_app() kullanır
+app = create_app()

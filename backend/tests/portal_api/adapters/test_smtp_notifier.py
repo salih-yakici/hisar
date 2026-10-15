@@ -2,8 +2,8 @@
 
 import pytest
 
-from portal_api.adapters import smtp_notifier
-from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
+from apps.portal_api.adapters import smtp_notifier
+from apps.portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 
 
 class FakeSMTP:

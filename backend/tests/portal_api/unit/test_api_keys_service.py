@@ -1,8 +1,8 @@
 import pytest
 
+from apps.portal_api.services.api_keys_service import ApiKeysService
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from portal_api.services.api_keys_service import ApiKeysService
 
 from ..fakes import FakeApiKeyGateway, FakeRateLimiter, FakeWorld
 

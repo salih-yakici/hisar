@@ -521,7 +521,7 @@ services:
     profiles: [app]
     mem_limit: ${OPS_API_MEM_LIMIT:-512m}
     image: hisar-backend:local
-    command: ["uvicorn", "portal_api.ops_main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]
+    command: ["uvicorn", "apps.ops_api.main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       OPS_DATABASE_URL: postgresql+psycopg://hisar_ops:${HISAR_OPS_PASSWORD}@postgres:5432/${POSTGRES_DB}

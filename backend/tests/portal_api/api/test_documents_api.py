@@ -1,9 +1,9 @@
 """HTTP sözleşmesi: koleksiyonlar ve doküman yükleme (docs/03 › Koleksiyonlar ve dokümanlar)."""
 from uuid import UUID
 
+from apps.portal_api import dependencies as deps
 from hisar_core.identity import Role
 from modules.knowledge.contract import DocumentSection
-from portal_api import dependencies as deps
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in

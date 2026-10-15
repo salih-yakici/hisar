@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 from agent_service.main import create_app as create_agent
+from apps.portal_api.main import create_app as create_portal
 from hisar_core.config import CoreSettings
 from modules.inference.adapters.toml_catalog import load
-from portal_api.main import create_app as create_portal
 
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip

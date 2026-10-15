@@ -6,8 +6,8 @@ dosyasında dursa bile. Sunucuda her servise yalnızca kendi değişkenleri veri
 
   CoreSettings     tüm servisler: DB, kısıtlar, gateway adresi
   AgentSettings    agent_service/config.py — çekirdekten fazlası YOK (master key yok)
-  PortalSettings   portal_api/config.py — oturum, Keycloak portal istemcisi, LiteLLM master key
-  OpsSettings      portal_api/config.py — operatör aracı: Keycloak yönetim sırrı, hisar_ro, SMTP
+  PortalSettings   apps/portal_api/config.py — oturum, Keycloak portal istemcisi, LiteLLM master key
+  OpsSettings      apps/portal_api/config.py — operatör aracı: Keycloak yönetim sırrı, hisar_ro, SMTP
 """
 from functools import lru_cache
 from pathlib import Path

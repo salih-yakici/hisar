@@ -7,7 +7,7 @@ docs, backchannel) bu test yakalar.
 import re
 from pathlib import Path
 
-from portal_api.main import create_app
+from apps.portal_api.main import create_app
 
 DYNAMIC = Path(__file__).resolve().parents[2] / "infra" / "traefik" / "dynamic.yml"
 MUST_STAY_CLOSED = ["/api/metrics", "/api/docs", "/api/redoc", "/api/openapi.json", "/api/auth/backchannel-logout"]
@@ -90,7 +90,7 @@ def _ops_rules() -> tuple[set[str], set[str]]:
 
 def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
     """ops.* (ADR-029): ops-api'nin her ucu yönlendirilir; iç yollar ve müşteri uçları kapalı; IP izin listesi var."""
-    from portal_api.config import get_ops_settings
+    from apps.portal_api.config import get_ops_settings
 
     for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "x")
@@ -98,7 +98,7 @@ def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
     monkeypatch.setenv("OPS_REDIS_URL", "redis://x@localhost:1/0")
     get_ops_settings.cache_clear()
     try:
-        from portal_api.ops_main import create_ops_app
+        from apps.ops_api.main import create_ops_app
         paths = create_ops_app().openapi()["paths"]
     finally:
         get_ops_settings.cache_clear()

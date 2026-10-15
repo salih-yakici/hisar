@@ -61,6 +61,7 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
     import pytest
     from sqlalchemy import text
 
+    from apps.portal_api.repositories.uow import PgTenantScope
     from hisar_core.config import get_settings
     from hisar_core.db import tenant_session
     from hisar_core.errors import AppError
@@ -74,7 +75,6 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
     from modules.platform.adapters.pg_idempotency import PgIdempotency
     from modules.studio.adapters.pg_tables import PgStudioTables
     from modules.studio.services.checks import require_collections as _require_collections
-    from portal_api.repositories.uow import PgTenantScope
 
     acme, globex = tenants["acme"], tenants["globex"]
     scope = PgTenantScope(app_sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog,

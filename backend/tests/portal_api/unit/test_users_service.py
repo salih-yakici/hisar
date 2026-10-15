@@ -1,8 +1,8 @@
 import pytest
 
+from apps.portal_api.services.users_service import UsersService
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from portal_api.services.users_service import UsersService
 
 from ..fakes import FakeIdentityUsers, FakeRateLimiter, FakeWorld
 

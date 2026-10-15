@@ -10,13 +10,13 @@ import httpx
 import pytest
 
 from agent_service.main import create_app as create_agent
+from apps.portal_api.adapters.litellm_admin import LiteLLMAdmin
+from apps.portal_api.config import get_ops_settings
+from apps.portal_api.domain.billing import Billing
+from apps.portal_api.repositories.ops import PgOpsDirectory
 from hisar_core.config import CoreSettings
 from hisar_core.db import make_engine
 from modules.inference.adapters.toml_catalog import catalog, load
-from portal_api.adapters.litellm_admin import LiteLLMAdmin
-from portal_api.config import get_ops_settings
-from portal_api.domain.billing import Billing
-from portal_api.repositories.ops import PgOpsDirectory
 
 pytestmark = pytest.mark.live
 MEDIUM = load(CoreSettings().models_file, CoreSettings().model_backend).name("medium")

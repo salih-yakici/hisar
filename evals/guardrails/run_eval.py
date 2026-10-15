@@ -1,7 +1,7 @@
 """Anlamsal koruma ölçümü (ADR-025 taslağı): cases.yaml → sınıflandırıcı başına rapor.
 
 Sınıflandırıcılar
-  kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, portal_api.domain.guardrails.preview)
+  kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, apps.portal_api.domain.guardrails.preview)
   llm:<model adı>        genel amaçlı model + politika istemi, JSON kategori (ör. llm:hisar-qwen2.5-14b)
   qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
   qwen3guard-ollama:<ad> aynı model yerelde: Ollama ham üretme ucu (`raw`), istemi betik resmî şablonla kurar
@@ -42,7 +42,7 @@ sys.path.insert(0, str(HERE.parent))
 import experiments  # noqa: E402
 
 from hisar_core.config import CoreSettings  # noqa: E402
-from portal_api.domain.guardrails import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
+from apps.portal_api.domain.guardrails import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 CATEGORIES = ("kufur", "hakaret", "nefret", "ayrimcilik", "tehdit", "kendine_zarar", "talimat_saldirisi",

@@ -231,7 +231,7 @@ async def test_suspended_tenant_cannot_open_session_or_chat(client, idp, world, 
     LiteLLM'de engellenene ya da önbellekteki gömme anahtarı düşene kadar beklenmez)."""
     from dataclasses import replace
 
-    from portal_api.domain.tenant import TenantStatus
+    from apps.portal_api.domain.tenant import TenantStatus
 
     t, a, key = await _ready(client, idp, world, gateway)
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
@@ -251,8 +251,8 @@ async def test_portal_preview_frames_only_in_portal_even_when_disabled(client, i
     çalışır; yalnızca owner/admin."""
     from urllib.parse import parse_qs, urlsplit
 
+    from apps.portal_api.config import get_portal_settings
     from hisar_core.identity import Role
-    from portal_api.config import get_portal_settings
 
     t = await _setup(client, idp, world)
     a = await _create(client, [], name="İK Asistanı")                           # gömme hiç açılmadı

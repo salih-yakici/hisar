@@ -16,7 +16,7 @@ def pytest_collection_modifyitems(config, items):
     yalnızca yerel yığına karşı çalışır (security Y15)."""
     from urllib.parse import urlparse
 
-    from portal_api.config import get_ops_settings
+    from apps.portal_api.config import get_ops_settings
 
     s = get_ops_settings()
     urls = [s.keycloak_public_url, s.litellm_base_url, s.database_url or "", s.migration_database_url or ""]
@@ -56,9 +56,9 @@ async def two_tenants():
 @pytest.fixture
 async def provisioned_tenant():
     """Gerçek onay süreciyle kurulmuş kiracı: Keycloak org + LiteLLM takımı + owner (parolalı)."""
+    from apps.ops_api.cli import build_provisioning
+    from apps.portal_api.config import get_ops_settings
     from hisar_core.db import make_engine
-    from portal_api.cli import build_provisioning
-    from portal_api.config import get_ops_settings
 
     try:
         admin = await admin_client()

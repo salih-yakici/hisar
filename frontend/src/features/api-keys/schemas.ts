@@ -3,7 +3,7 @@ import { z } from "zod"
 import { k } from "@/lib/i18n"
 import type { ApiKeyCreateIn } from "./types"
 
-/** Backend ApiKeyCreateIn ile hizalı (portal_api/api/schemas.py). Boş alan = sınırsız. */
+/** Backend ApiKeyCreateIn ile hizalı (apps/portal_api/api/schemas.py). Boş alan = sınırsız. */
 const optionalNumber = (schema: z.ZodNumber) =>
   z
     .string()

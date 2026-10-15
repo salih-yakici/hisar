@@ -18,7 +18,7 @@ _service: McpService | None = None
 
 
 def bind(service: McpService) -> None:
-    """Süreç açılışında bağlanır (portal_api.main)."""
+    """Süreç açılışında bağlanır (apps.portal_api.main)."""
     global _service
     _service = service
 
@@ -27,7 +27,7 @@ def bind(service: McpService) -> None:
            should_retry=lambda exc: isinstance(exc, AppError))
 async def _sync(tenant_id: str) -> bool:
     if _service is None:
-        raise RuntimeError("takım izni iş akışı bağlanmadı (portal_api.main)")
+        raise RuntimeError("takım izni iş akışı bağlanmadı (apps.portal_api.main)")
     return await _service.sync_team(UUID(tenant_id))
 
 

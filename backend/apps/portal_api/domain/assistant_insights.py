@@ -1,0 +1,62 @@
+"""Asistan detayı (kurum sahibi/yöneticisi): kullanım, sağlık, kalite skoru, bağlantılar, soru konuları.
+
+İçerik yok: kullanım LiteLLM'in asistan etiketinden, sağlık koşu özetinden (ADR-031), kalite değerlendirme
+koşularından (ADR-024), soru konuları k-anonim toplulaştırmadan (ADR-033), memnuniyet geri bildirim sayılarından
+(ADR-036).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from uuid import UUID
+
+from apps.portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
+from apps.portal_api.domain.usage import DayUsage, Metrics
+from modules.conversations.contract import Satisfaction
+
+EVAL_HISTORY = 5
+
+
+@dataclass(frozen=True)
+class EvalScore:
+    run_id: UUID
+    finished_at: datetime | None
+    total: int
+    passed: int
+    partial: int
+    failed: int
+
+    @property
+    def score(self) -> float:
+        return self.passed / self.total if self.total else 0.0
+
+
+@dataclass(frozen=True)
+class QuestionTopic:
+    label: str                       # konunun temsilci sorusu (maskeli) — en az k farklı kişi sorduysa
+    questions: int
+    people: int
+    not_found: int                   # bu konuda cevapsız kalan (dokümanda yok)
+
+
+@dataclass(frozen=True)
+class AssistantInsights:
+    assistant_id: UUID | None        # yerleşik asistanda (genel, doküman) yok
+    slug: str
+    name: str
+    start: date
+    end: date
+    days: list[DayUsage]
+    totals: Metrics
+    health: AssistantHealth | None
+    guard_blocks: list[GuardBlocks]
+    connections: list[ConnectionHealth]
+    recent_errors: list[RecentError]
+    evals: list[EvalScore]
+    topics_enabled: bool = False
+    topics: list[QuestionTopic] = field(default_factory=list)
+    topics_computed_at: datetime | None = None
+    satisfaction: Satisfaction = field(default_factory=Satisfaction)   # 👍/👎 sayıları (ADR-036), içerik yok
+    builtin: bool = False
+    ratings_daily: list[tuple[date, int, int]] = field(default_factory=list)   # gün, 👍, 👎
+    health_daily: list[dict] = field(default_factory=list)                     # gün: çağrı, hata, bulamadım, p95

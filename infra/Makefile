@@ -133,7 +133,7 @@ eval-long: ## Uzun doküman: parça kalitesi + Recall@8 / MRR (kanıtla; make up
 
 eval-setup: ## Şablon değerlendirmesi kurulumu (H19): make eval-setup s=<kurum> t=ik-politika [new=1 | rm=1]; anahtar → .env EVAL_API_KEY
 	cd ../evals/search/corpus && COPYFILE_DISABLE=1 tar -cf - *.md | (cd $(CURDIR) && $(COMPOSE) exec -T portal-api \
-		python -m portal_api.cli eval-setup $(s) $(t) $(if $(new),--new-key,) $(if $(rm),--remove,))
+		python -m apps.ops_api.cli eval-setup $(s) $(t) $(if $(new),--new-key,) $(if $(rm),--remove,))
 
 eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval-setup): make eval-assistant t=ik-politika [n=5] → evals/reports/
 	cd ../backend && uv run python ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
@@ -202,51 +202,51 @@ limits: ## Kiracının etkin kısıtları (make limits t=<tenant_id>)
 
 limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=<değer> r="<gerekçe>"); team_* LiteLLM'e de
 	cd ../backend && uv run python -m scripts.limits set $(t) $(k) $(v) --reason "$(r)"
-	@case "$(k)" in team_*) cd ../backend && uv run python -m portal_api.cli limits-sync --tenant $(t) ;; esac
+	@case "$(k)" in team_*) cd ../backend && uv run python -m apps.ops_api.cli limits-sync --tenant $(t) ;; esac
 limit-reset: ## Kiracı kısıtını varsayılana döndür (make limit-reset t=<id> k=<anahtar> r="<gerekçe>")
 	cd ../backend && uv run python -m scripts.limits reset $(t) $(k) --reason "$(r)"
-	@case "$(k)" in team_*) cd ../backend && uv run python -m portal_api.cli limits-sync --tenant $(t) ;; esac
+	@case "$(k)" in team_*) cd ../backend && uv run python -m apps.ops_api.cli limits-sync --tenant $(t) ;; esac
 limits-sync: ## limits.toml team_tpm/team_rpm değişince tüm kurum takımlarına yaz (Y12)
-	cd ../backend && uv run python -m portal_api.cli limits-sync
+	cd ../backend && uv run python -m apps.ops_api.cli limits-sync
 
 mcp-pending: ## Onay bekleyen MCP bağlantıları (ADR-021)
-	cd ../backend && uv run python -m portal_api.cli mcp-pending
+	cd ../backend && uv run python -m apps.ops_api.cli mcp-pending
 
 mcp-approve: ## MCP bağlantısını onayla: make mcp-approve id=<bağlantı-id>
-	cd ../backend && uv run python -m portal_api.cli mcp-approve $(id)
+	cd ../backend && uv run python -m apps.ops_api.cli mcp-approve $(id)
 
 mcp-reject: ## MCP bağlantısını reddet: make mcp-reject id=<bağlantı-id> r="<gerekçe>"
-	cd ../backend && uv run python -m portal_api.cli mcp-reject $(id) --reason "$(r)"
+	cd ../backend && uv run python -m apps.ops_api.cli mcp-reject $(id) --reason "$(r)"
 
 marketplace-keys: ## Pazaryeri mühür anahtarları (MP): gizli anahtar yoksa üretilir, açık anahtar .env'e yazılır
 	cd ../backend && uv run python -m scripts.marketplace_keys
 
 package-publish: ## Ajan paketini yayımla (make package-publish p=<paket>; catalog/marketplace/<paket>)
-	cd ../backend && uv run python -m portal_api.cli package-publish $(p)
+	cd ../backend && uv run python -m apps.ops_api.cli package-publish $(p)
 
 tenant-pending: ## Onay bekleyen başvurular
-	cd ../backend && uv run python -m portal_api.cli pending
+	cd ../backend && uv run python -m apps.ops_api.cli pending
 
 tenant-list: ## Tüm kiracılar (make tenant-list st=active)
-	cd ../backend && uv run python -m portal_api.cli list $(if $(st),--status $(st))
+	cd ../backend && uv run python -m apps.ops_api.cli list $(if $(st),--status $(st))
 
 tenant-approve: ## Başvuruyu onayla ve kur (make tenant-approve s=<slug>)
-	cd ../backend && uv run python -m portal_api.cli approve $(s)
+	cd ../backend && uv run python -m apps.ops_api.cli approve $(s)
 
 tenant-reject: ## Başvuruyu reddet (make tenant-reject s=<slug> r="<gerekçe>")
-	cd ../backend && uv run python -m portal_api.cli reject $(s) --reason "$(r)"
+	cd ../backend && uv run python -m apps.ops_api.cli reject $(s) --reason "$(r)"
 
 tenant-resume: ## Yarıda kalan kurulumu tamamla (make tenant-resume s=<slug>)
-	cd ../backend && uv run python -m portal_api.cli resume $(s)
+	cd ../backend && uv run python -m apps.ops_api.cli resume $(s)
 
 tenant-suspend: ## Kiracıyı askıya al; anahtarlar anında durur (make tenant-suspend s=<slug> r="<gerekçe>")
-	cd ../backend && uv run python -m portal_api.cli suspend $(s) --reason "$(r)"
+	cd ../backend && uv run python -m apps.ops_api.cli suspend $(s) --reason "$(r)"
 
 tenant-reactivate: ## Askıyı kaldır (make tenant-reactivate s=<slug>)
-	cd ../backend && uv run python -m portal_api.cli reactivate $(s)
+	cd ../backend && uv run python -m apps.ops_api.cli reactivate $(s)
 
 ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; bir kez gösterilir → .env SYSTEM_INGEST_KEY, docs/05)
-	cd ../backend && uv run python -m portal_api.cli ingest-key
+	cd ../backend && uv run python -m apps.ops_api.cli ingest-key
 
 seed: ## Tohum verisi (iki kiracı)
 	cd ../backend && uv run python -m scripts.seed
@@ -277,7 +277,7 @@ models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026)
 	cd ../backend && uv run python -m modules.inference.adapters.gpu_compose render
 
 models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + kurum takımlarının model izni + indeksleme anahtarı (yeniden uygulanabilir)
-	cd ../backend && uv run python -m portal_api.cli models-sync
+	cd ../backend && uv run python -m apps.ops_api.cli models-sync
 
 GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.gpu.models.yml
 GPU_MODELS = docker compose --env-file .env.gpu -f compose.gpu.models.yml

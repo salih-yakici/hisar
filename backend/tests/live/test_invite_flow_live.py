@@ -9,7 +9,7 @@ import secrets
 import httpx
 import pytest
 
-from portal_api.main import create_app
+from apps.portal_api.main import create_app
 
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip

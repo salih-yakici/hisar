@@ -81,8 +81,8 @@ async def test_embed_write_needs_assistant_write_and_visitor(client, idp, world,
 
 async def test_embed_file_download_only_for_its_session_or_visitor(client, idp, world, mcp_gw, resolver, gateway,
                                                                     assistants, sandbox_files):
-    from portal_api.domain.embed import token_digest
-    from portal_api.domain.generated_file import GeneratedFile
+    from apps.portal_api.domain.embed import token_digest
+    from apps.portal_api.domain.generated_file import GeneratedFile
     t, r = await _write_assistant(client, idp, world, mcp_gw, resolver)
     a = r.json()
     await client.post(f"/assistants/{a['id']}/publish", json={"note": "İlk"}, headers=CSRF)

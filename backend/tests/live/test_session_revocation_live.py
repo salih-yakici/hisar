@@ -30,7 +30,7 @@ def portal_server():
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", 8100)) == 0:
             pytest.skip("8100 portu dolu (çalışan bir portal-api var)")
-    proc = subprocess.Popen(["uv", "run", "uvicorn", "portal_api.main:app", "--port", "8100"],
+    proc = subprocess.Popen(["uv", "run", "uvicorn", "apps.portal_api.main:app", "--port", "8100"],
                             cwd=BACKEND, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
@@ -85,7 +85,7 @@ async def test_keycloak_logout_revokes_portal_session(portal_server, two_tenants
 
 async def test_portal_logout_ends_keycloak_session_without_prompt(portal_server, two_tenants):
     a, _ = two_tenants
-    from portal_api.config import get_portal_settings
+    from apps.portal_api.config import get_portal_settings
 
     portal_url = get_portal_settings().portal_url
     browser = Browser(f"{API}/auth/callback", stop_at=(portal_url,))

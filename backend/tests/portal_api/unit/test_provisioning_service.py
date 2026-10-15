@@ -1,10 +1,10 @@
 import pytest
 
+from apps.portal_api.domain.tenant import TenantStatus
+from apps.portal_api.services.provisioning_service import ProvisioningService
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from portal_api.domain.tenant import TenantStatus
-from portal_api.services.provisioning_service import ProvisioningService
 
 from ..fakes import FakeLock, FakeOrgs, FakeTeams, FakeWorld, notices
 

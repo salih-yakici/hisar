@@ -2,13 +2,13 @@ import contextlib
 
 import pytest
 
+from apps.portal_api.domain.session import SessionData
+from apps.portal_api.domain.tenant import TenantStatus
+from apps.portal_api.services.notification_service import NoticeUndelivered
+from apps.portal_api.services.signup_service import SignupService
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from portal_api.domain.session import SessionData
-from portal_api.domain.tenant import TenantStatus
-from portal_api.services.notification_service import NoticeUndelivered
-from portal_api.services.signup_service import SignupService
 
 from ..fakes import FakeNotifier, FakeRateLimiter, FakeWorld, deliver_notices, notices
 

@@ -1,7 +1,7 @@
 """PgGuardrailRepository: kiracı başına tek satır, yeniden kaydetme üzerine yazar, RLS süzülü."""
+from apps.portal_api.domain.guardrails import CustomRule, EntityRule, GuardrailSettings
+from apps.portal_api.repositories.guardrails import PgGuardrailRepository
 from hisar_core.db import tenant_session
-from portal_api.domain.guardrails import CustomRule, EntityRule, GuardrailSettings
-from portal_api.repositories.guardrails import PgGuardrailRepository
 
 
 async def test_save_upserts_and_reads_back_only_own_row(app_sessions, tenants):

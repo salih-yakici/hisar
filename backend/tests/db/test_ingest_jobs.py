@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.repositories.uow import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
@@ -18,7 +19,6 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
-from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)
 VEC = [0.01] * 1024

@@ -5,11 +5,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.domain.sso import SsoStatus, clean_draft
+from apps.portal_api.repositories.ops import PgOpsDirectory
+from apps.portal_api.repositories.sso import PgSsoRepository
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from portal_api.domain.sso import SsoStatus, clean_draft
-from portal_api.repositories.ops import PgOpsDirectory
-from portal_api.repositories.sso import PgSsoRepository
 
 
 def _draft(domain: str):

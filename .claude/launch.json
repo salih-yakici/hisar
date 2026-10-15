@@ -9,7 +9,7 @@
         "backend",
         "run",
         "uvicorn",
-        "portal_api.main:app",
+        "apps.portal_api.main:app",
         "--port",
         "8100",
         "--reload"

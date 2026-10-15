@@ -1,0 +1,103 @@
+from typing import Literal
+from urllib.parse import parse_qs
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from apps.portal_api.api.schemas import FeaturesOut, LogoutOut, MeOut, SignupOut, TenantOut
+from apps.portal_api.api.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import get_auth_service, get_features, get_me_service, get_model_catalog
+from apps.portal_api.domain.session import SessionData
+from apps.portal_api.services.auth_service import AuthService, LoginStart
+from apps.portal_api.services.me_service import MeService
+from hisar_core.errors import AppError
+
+router = APIRouter(prefix="/auth")
+_BACKCHANNEL_MAX_BODY = 16_384
+
+
+def _to_idp(start: LoginStart) -> RedirectResponse:
+    """Keycloak'a yönlendir ve girişi bu tarayıcıya bağla (yalnızca callback yoluna gönderilir)."""
+    s = get_portal_settings()
+    response = RedirectResponse(start.authorize_url, 302)
+    response.set_cookie(
+        LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
+        samesite="lax", secure=s.session_cookie_secure, path=s.callback_cookie_path,
+    )
+    return response
+
+
+@router.get("/login")
+async def login(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
+                auth: AuthService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, register=False, client_ip=client_ip(request), lang=lang))
+
+
+@router.get("/register")
+async def register(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
+                   auth: AuthService = Depends(get_auth_service)):
+    return _to_idp(await auth.begin_login(next, register=True, client_ip=client_ip(request), lang=lang))
+
+
+@router.get("/callback")
+async def callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    auth: AuthService = Depends(get_auth_service),
+):
+    if not code or not state:   # Keycloak ?error=... ile döndüğünde de buraya düşer
+        raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
+    sid, next_path = await auth.complete_login(
+        code, state, request.cookies.get(LOGIN_COOKIE), client_ip(request), previous_session=session_id(request),
+    )
+    s = get_portal_settings()
+    response = RedirectResponse(f"{s.portal_url}{next_path}", 302)
+    response.set_cookie(
+        SESSION_COOKIE, sid, max_age=s.session_max_s, httponly=True,
+        samesite="lax", secure=s.session_cookie_secure, path="/",
+    )
+    response.delete_cookie(LOGIN_COOKIE, path=s.callback_cookie_path)
+    return response
+
+
+@router.post("/logout", response_model=LogoutOut)
+async def logout(request: Request, auth: AuthService = Depends(get_auth_service)):
+    response = JSONResponse(LogoutOut(logout_url=await auth.logout(session_id(request))).model_dump())
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return response
+
+
+@router.post("/backchannel-logout", include_in_schema=False)
+async def backchannel_logout(request: Request, auth: AuthService = Depends(get_auth_service)):
+    """Keycloak → portal-api (sunucudan sunucuya). CSRF başlığı yok; güven imzalı token'dan.
+
+    Gövde application/x-www-form-urlencoded; tek alan için python-multipart eklenmedi.
+    """
+    body = bytearray()
+    async for chunk in request.stream():      # kimliksiz uç: gövde sınırlı okunur (security Y6)
+        body += chunk
+        if len(body) > _BACKCHANNEL_MAX_BODY:
+            raise AppError("invalid_login_state", 400, "Gövde çok büyük")
+    token = parse_qs(body.decode("utf-8", "replace")).get("logout_token", [""])[0]
+    if not token:
+        raise AppError("invalid_login_state", 400, "logout_token eksik")
+    await auth.backchannel_logout(token)
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/me", response_model=MeOut)
+async def me(session: SessionData = Depends(current_session), svc: MeService = Depends(get_me_service),
+             features: dict[str, bool] = Depends(get_features)):
+    view = await svc.describe(session)
+    return MeOut(
+        email=view.email,
+        email_verified=view.email_verified,
+        tenant=TenantOut(**view.tenant.__dict__) if view.tenant else None,
+        role=view.role,
+        signup=SignupOut(tenant_id=view.signup.tenant_id, slug=view.signup.slug, status=view.signup.status)
+        if view.signup else None,
+        features=FeaturesOut(**features),
+        currency=get_model_catalog().currency,
+    )

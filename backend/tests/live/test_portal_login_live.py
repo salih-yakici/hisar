@@ -6,7 +6,7 @@ make up gerekir (keycloak dahil). 1.1.3'te kiracı kurulumu gerçek kayıt + ona
 import httpx
 import pytest
 
-from portal_api.main import create_app
+from apps.portal_api.main import create_app
 
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip

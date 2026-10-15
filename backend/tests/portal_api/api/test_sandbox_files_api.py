@@ -3,9 +3,9 @@ konuşmada kalır; indirme yalnızca üretene (ya da yöneticiye), süresi dolma
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+from apps.portal_api.domain.generated_file import GeneratedFile
 from hisar_core.identity import Role
 from modules.conversations.contract import ChatAnswer, ChatFile, ChatStep, ChatUsage
-from portal_api.domain.generated_file import GeneratedFile
 
 from ..fakes import _now, claims
 from .conftest import CSRF, sign_in

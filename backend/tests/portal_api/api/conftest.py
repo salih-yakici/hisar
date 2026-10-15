@@ -4,9 +4,9 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from apps.portal_api import dependencies as deps
+from apps.portal_api.main import create_app
 from hisar_core.secretbox import SecretBox
-from portal_api import dependencies as deps
-from portal_api.main import create_app
 
 from ..fakes import (
     FakeApiKeyGateway,

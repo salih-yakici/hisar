@@ -17,9 +17,9 @@ def schema(app_name: str) -> dict:
             os.environ.setdefault(name, "openapi")
         os.environ.setdefault("OPS_DATABASE_URL", "postgresql+psycopg://openapi:x@localhost:1/x")
         os.environ.setdefault("OPS_REDIS_URL", "redis://openapi@localhost:1/0")
-        from portal_api.ops_main import create_ops_app
+        from apps.ops_api.main import create_ops_app
         return create_ops_app().openapi()
-    from portal_api.main import create_app
+    from apps.portal_api.main import create_app
     return create_app().openapi()
 
 

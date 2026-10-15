@@ -12,7 +12,6 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 COPY hisar_core ./hisar_core
 COPY modules ./modules
-COPY portal_api ./portal_api
 COPY agent_service ./agent_service
 COPY ingest_worker ./ingest_worker
 COPY apps ./apps
@@ -30,4 +29,4 @@ USER 10001
 EXPOSE 8100 8300
 # Varsayılan portal-api; agent-service compose'da komutla seçilir.
 # --proxy-headers: istemci IP'si ters proxy'den (Ö6; sunucuda izinli IP traefik'e daraltılır, 1.9)
-CMD ["uvicorn", "portal_api.main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]
+CMD ["uvicorn", "apps.portal_api.main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]

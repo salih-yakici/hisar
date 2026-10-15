@@ -3,7 +3,7 @@ from datetime import date
 
 import httpx
 
-from portal_api.adapters.litellm_usage import LiteLLMUsage
+from apps.portal_api.adapters.litellm_usage import LiteLLMUsage
 
 DAY = {"date": "2026-10-04", "metrics": {"api_requests": 5, "failed_requests": 1, "prompt_tokens": 100,
                                          "completion_tokens": 20, "spend": 0.5},

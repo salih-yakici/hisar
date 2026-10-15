@@ -1,15 +1,15 @@
 """Gömme alanı (ADR-020): izinli adres, grup, süre, belirteç kuralları."""
 import pytest
 
-from hisar_core.errors import AppError
-from modules.studio.contract import clean_origin, clean_settings
-from portal_api.domain.embed import (
+from apps.portal_api.domain.embed import (
     clean_groups,
     clean_ttl,
     frame_ancestors,
     new_token,
     token_digest,
 )
+from hisar_core.errors import AppError
+from modules.studio.contract import clean_origin, clean_settings
 
 
 @pytest.mark.parametrize("raw,clean", [
