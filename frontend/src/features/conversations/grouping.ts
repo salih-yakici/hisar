@@ -1,4 +1,4 @@
-import type { Conversation } from "@/lib/conversations"
+import type { Conversation } from "@/lib/chat/api"
 import { k } from "@/lib/i18n"
 
 export const GROUP_LABELS = {

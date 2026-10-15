@@ -2,8 +2,8 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
-import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat"
-import { streamChat } from "@/lib/chat-stream"
+import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
+import { streamChat } from "@/lib/chat/api"
 import type {
   Assistant,
   AssistantCreateIn,

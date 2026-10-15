@@ -1,4 +1,4 @@
-import { useModelLabel } from "@/hooks/use-models"
+import { useModelLabel } from "@/lib/models/hooks"
 import { useId, useState } from "react"
 import {
   ArrowUpRightIcon,

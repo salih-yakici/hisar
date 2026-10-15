@@ -15,7 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import type { Conversation } from "@/lib/conversations"
+import type { Conversation } from "@/lib/chat/api"
 import { GROUP_LABELS, groupByDay } from "../grouping"
 
 /**

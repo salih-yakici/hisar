@@ -1,4 +1,4 @@
-import { useModelLabel } from "@/hooks/use-models"
+import { useModelLabel } from "@/lib/models/hooks"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { BarChart3Icon, CheckIcon, TriangleAlertIcon } from "lucide-react"

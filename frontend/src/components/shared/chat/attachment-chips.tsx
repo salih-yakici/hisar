@@ -2,7 +2,7 @@ import { FileTextIcon, LoaderCircleIcon, XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import type { AttachmentRef } from "@/lib/conversations"
+import type { AttachmentRef } from "@/lib/chat/api"
 import { errorMessage } from "@/lib/errors"
 import { formatCompact } from "@/lib/format"
 

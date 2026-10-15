@@ -1,15 +1,13 @@
 /**
- * Portal konuşma geçmişi (ADR-032): asistan, koleksiyon ve genel asistan (ADR-037) sohbetleri sunucuda saklanır,
- * yalnızca sahibi görür.
- * Özellikler arası ortak (asistanlar + koleksiyonlar) olduğu için lib'te; bileşenler veriyi bu hook'larla alır.
+ * Portal konuşma geçmişi ve sohbet çağrısı (ADR-032): tipler, sorgu anahtarları, istekler. Özellikler arası ortak
+ * (asistanlar, koleksiyonlar, Sohbet) olduğu için ortak katmanda (F1 K1 a); hook'lar `hooks.ts`.
  */
-import { useRef, useState } from "react"
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
-import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat"
-import { streamChat } from "@/lib/chat-stream"
+import { apiStream, type StreamEvent } from "@/lib/api-client"
+import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat/types"
 
 export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
@@ -48,10 +46,6 @@ export const myConversationsQueryOptions = queryOptions({
   queryKey: conversationKeys.all,
   queryFn: ({ signal }) => api.get<Conversation[]>("/conversations", { signal }),
 })
-
-export function useMyConversations() {
-  return useQuery(myConversationsQueryOptions)
-}
 
 /** Kayıtlı konuşmanın hedefi (geçmişten açarken). */
 export function targetOf(c: Conversation): ConversationTarget {
@@ -128,101 +122,23 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
   )
 }
 
-/**
- * Bir hedefin (asistan / koleksiyon) konuşmalı sohbet durumu: liste, seçili konuşma, yeni sohbet, gönderme.
- * `chatKey` yalnızca kullanıcı başka konuşma açınca ya da yeni sohbet başlatınca değişir (sohbet bileşeni
- * yeniden kurulur); gönderimle açılan konuşmada değişmez — ekrandaki turlar korunur.
- */
-export function useConversationChat(target: ConversationTarget, initialId: string | null = null) {
-  const queryClient = useQueryClient()
-  const list = useQuery(conversationsQueryOptions(target))
-  const [selected, setSelected] = useState<string | null>(initialId)
-  const [chatKey, setChatKey] = useState(initialId ? `c-${initialId}` : "yeni-0")
-  const activeRef = useRef<string | null>(initialId)
-  const [activeId, setActiveId] = useState<string | null>(initialId)
-  const detail = useQuery({ ...conversationQueryOptions(selected ?? ""), enabled: selected !== null })
-
-  // Hedefin listesi ve Sohbet ekranının bütün konuşmalar listesi birlikte tazelenir
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: ["conversations"] })
-  const activate = (id: string | null) => {
-    activeRef.current = id
-    setActiveId(id)
-  }
-  const open = (id: string) => {
-    setSelected(id)
-    activate(id)
-    setChatKey(`c-${id}`)
-  }
-  const startNew = () => {
-    setSelected(null)
-    activate(null)
-    setChatKey(`yeni-${Date.now()}`)
-  }
-  const send = async (
-    message: string,
-    onProgress?: (p: ChatProgress) => void,
-    attachmentIds: string[] = [],
-    action?: ChatDecision
-  ) => {
-    const reply = await sendConversationMessage({
-      target,
-      message,
-      conversationId: activeRef.current,
-      onProgress,
-      attachmentIds,
-      action,
-    })
-    if (reply.conversation_id) activate(reply.conversation_id)
-    void refreshList()
-    return reply
-  }
-  /** Silinen konuşma açıksa yeni sohbete geçilir. */
-  const forget = (id: string | null) => {
-    if (id === null || activeRef.current === id) startNew()
-  }
-  /** Açık konuşmadaki bir cevaba geri bildirim (ADR-036); konuşma yoksa (henüz gönderilmemiş) hata. */
-  const feedbackPath = (seq: number) => {
-    if (!activeRef.current) throw new Error("conversation not saved")
-    return `/conversations/${encodeURIComponent(activeRef.current)}/messages/${seq}/feedback`
-  }
-  const giveFeedback = async (seq: number, input: FeedbackInput) => {
-    const saved = await api.put<MessageFeedback>(feedbackPath(seq), input)
-    if (activeRef.current) void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(activeRef.current) })
-    return saved
-  }
-  const withdrawFeedback = async (seq: number) => {
-    await api.delete<void>(feedbackPath(seq))
-    if (activeRef.current) void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(activeRef.current) })
-  }
-
-  return {
-    list,
-    activeId,
-    chatKey,
-    /** Seçili konuşmanın turları; yükleniyorsa undefined (sohbet beklesin), yeni sohbette boş. */
-    initialTurns: selected === null ? [] : detail.data ? turnsOf(detail.data) : undefined,
-    detail,
-    open,
-    startNew,
-    send,
-    forget,
-    giveFeedback,
-    withdrawFeedback,
-  }
-}
-
-export function useDeleteConversation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => api.delete<void>(`/conversations/${encodeURIComponent(id)}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
-  })
-}
-
-export function useDeleteAllConversations() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => api.delete<{ deleted: number }>("/conversations"),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+export function streamChat(path: string, body: unknown, onProgress: (p: ChatProgress) => void): Promise<ChatReply> {
+  return apiStream<ChatReply>(path, body, (e: StreamEvent) => {
+    if (e.type === "delta") onProgress({ kind: "delta", text: e.text })
+    else if (e.type === "step")
+      onProgress({
+        kind: "step",
+        step: {
+          tool: e.tool,
+          ok: e.ok,
+          arguments: e.arguments,
+          error: e.error ?? null,
+          pending: e.pending ?? false,
+          message: e.message ?? null,
+          count: e.count ?? null,
+          empty: e.empty ?? false,
+          dry_run: e.dry_run ?? false,
+        },
+      })
   })
 }

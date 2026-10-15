@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
-import { ChatConversation } from "@/components/shared/chat-conversation"
-import { ConversationBar } from "@/components/shared/conversation-bar"
+import { ChatConversation } from "@/components/shared/chat/chat-conversation"
+import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
+import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 
 const EXAMPLES = [k("Bu koleksiyonda hangi dokümanlar var?"), k("En önemli süreleri ve tarihleri özetler misin?")]

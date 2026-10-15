@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { Conversation } from "@/lib/conversations"
+import type { Conversation } from "@/lib/chat/api"
 import { groupByDay } from "../grouping"
 import { ConversationList } from "./conversation-list"
 import { TargetPicker } from "./target-picker"

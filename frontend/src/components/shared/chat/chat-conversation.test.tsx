@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { ChatTurn } from "@/lib/conversations"
+import type { ChatTurn } from "@/lib/chat/api"
 import { ChatConversation } from "./chat-conversation"
 
 const SAVED: ChatTurn[] = [

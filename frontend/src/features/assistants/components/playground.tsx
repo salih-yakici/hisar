@@ -5,8 +5,8 @@ import { Trans, useTranslation } from "react-i18next"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { cn } from "cn"
 
-import { ChatConversation } from "@/components/shared/chat-conversation"
-import { ConversationBar } from "@/components/shared/conversation-bar"
+import { ChatConversation } from "@/components/shared/chat/chat-conversation"
+import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { CodeBlock } from "@/components/shared/code-block"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -25,11 +25,11 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat"
+import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { formatNumber } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/conversations"
+import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import type { PlaygroundModel } from "../api"
 import {
   useAssistantChat,
@@ -39,7 +39,7 @@ import {
   usePlaygroundChat,
 } from "../hooks/use-assistants"
 import { playgroundSnippets, type SnippetTarget } from "../playground-snippets"
-import { useAvailableModels, useModelLabel } from "@/hooks/use-models"
+import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
 

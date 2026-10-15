@@ -13,14 +13,14 @@ import {
 import { DownloadIcon, PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { ActionApproval } from "@/components/shared/action-approval"
-import { AnswerFeedback } from "@/components/shared/answer-feedback"
+import { ActionApproval } from "@/components/shared/chat/action-approval"
+import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
 import {
   ATTACHMENT_ACCEPT,
   PendingAttachments,
   SentAttachments,
   type PendingFile,
-} from "@/components/shared/attachment-chips"
+} from "@/components/shared/chat/attachment-chips"
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -35,8 +35,8 @@ import {
   type ChatReply,
   type ChatSourceRef,
   type ChatStepRef,
-} from "@/lib/chat"
-import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/conversations"
+} from "@/lib/chat/types"
+import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
 import { API_BASE } from "@/lib/auth-urls"
 import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"

@@ -3,7 +3,7 @@ import { CheckIcon, CircleSlashIcon, ClockIcon, PencilLineIcon, TriangleAlertIco
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import type { ChatActionResult, ChatPendingAction } from "@/lib/chat"
+import type { ChatActionResult, ChatPendingAction } from "@/lib/chat/types"
 
 const LONG = 280 // bundan uzun alan değeri katlanır
 

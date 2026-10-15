@@ -8,9 +8,9 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { RangeTabs } from "@/features/usage/components/range-tabs"
-import { RunsList } from "@/features/usage/components/runs-list"
-import { RANGES, rangeFor, type RangeKey } from "@/features/usage/range"
+import { RangeTabs } from "@/features/analytics/components/range-tabs"
+import { RunsList } from "@/features/analytics/components/runs-list"
+import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 const searchSchema = z.object({

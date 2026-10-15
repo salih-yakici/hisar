@@ -64,6 +64,22 @@ describe("frontend mimari kuralı", () => {
     expect(bad).toEqual([])
   })
 
+  it("veri katmanı: react-query ve api-client yalnızca api.ts, hooks.ts ya da hooks/ altında (F1)", () => {
+    const dataFile = (p: string) => /(^|\/)(api|hooks)\.ts$|\/hooks\/[^/]+\.ts$/.test(rel(p))
+    const bad = files(SRC)
+      .filter((p) => !/\.test\.tsx?$/.test(p) && !rel(p).startsWith("lib/api-client") && !dataFile(p))
+      .flatMap((p) => {
+        const src = readFileSync(p, "utf8")
+        // Uygulama kurulumu (QueryClient tipi / sağlayıcısı) serbest; sorgu ve hook tanımı yalnızca veri katmanında
+        const queryUse = /import\s*\{[^}]*\b(use[A-Z]\w*|queryOptions|infiniteQueryOptions|mutationOptions)\b[^}]*\}\s*from\s*["']@tanstack\/react-query["']/
+        return [
+          ...imports(p).filter((i) => i === "@/lib/api-client").map((i) => `${rel(p)} → ${i}`),
+          ...(queryUse.test(src) ? [`${rel(p)} → @tanstack/react-query (sorgu / hook)`] : []),
+        ]
+      })
+    expect(bad).toEqual([])
+  })
+
   it("components/ui ve lib özelliklere bağımlı olmaz", () => {
     const bad = [...files(join(SRC, "components", "ui")), ...files(join(SRC, "lib"))].flatMap((p) =>
       imports(p)
@@ -112,7 +128,7 @@ const SIZE_BASELINE: Record<string, number> = {
   "features/skills/components/skill-editor.tsx": 866,
   "features/mcp/components/tool-rules.tsx": 789,
   "features/mcp/components/api-connection.tsx": 734,
-  "components/shared/chat-conversation.tsx": 726,
+  "components/shared/chat/chat-conversation.tsx": 726,
   "features/assistants/components/lifecycle.tsx": 647,
   "routes/_app/analitik.tsx": 592,
   "features/assistants/components/playground.tsx": 587,

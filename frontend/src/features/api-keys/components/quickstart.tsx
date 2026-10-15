@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { CodeBlock } from "@/components/shared/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useModelNames } from "@/hooks/use-models"
+import { useModelNames } from "@/lib/models/hooks"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_USES, quickstartExamples } from "../quickstart"
 

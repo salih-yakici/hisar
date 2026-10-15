@@ -25,7 +25,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import type { Conversation } from "@/lib/conversations"
+import type { Conversation } from "@/lib/chat/api"
 import { formatDateTime } from "@/lib/format"
 
 /**

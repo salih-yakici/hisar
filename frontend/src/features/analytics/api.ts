@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query"
+import type { components } from "@/lib/api-types.gen"
 
 import { api } from "@/lib/api-client"
 import type { AssistantHealthReport, RunDetail, RunSummary, Usage } from "./types"
@@ -47,3 +48,6 @@ export const assistantHealthQueryOptions = (start: string, end: string) =>
       ),
     staleTime: 60_000,
   })
+
+/** Asistan ayrıntısı (kalite, memnuniyet, soru konuları): analitik bileşenleri okur. */
+export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
