@@ -17,8 +17,8 @@ from modules.connections.contract import (
     VALUE_MAX,
     Condition,
     ToolRule,
-    pattern_check,
 )
+from modules.evaluation.contract import pattern_check
 
 
 def _text(raw: object, limit: int, what: str) -> str:

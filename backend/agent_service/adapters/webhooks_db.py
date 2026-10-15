@@ -8,9 +8,9 @@ from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_service.ports import webhook_job
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
+from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
 
 

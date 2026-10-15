@@ -1,4 +1,3 @@
-import re
 import unicodedata
 
 # Keycloak organizasyon kısa adı olur; ikisi de değişmez (ADR-013, docs/03)
@@ -11,10 +10,6 @@ RESERVED_SLUGS = frozenset({
     "hisar", "keycloak", "langfuse", "litellm", "login", "mail", "minio", "operator", "platform",
     "portal", "root", "security", "status", "support", "system", "test", "www",
 })
-
-
-def is_valid_slug(slug: str) -> bool:
-    return re.fullmatch(SLUG_PATTERN, slug) is not None
 
 
 def is_reserved_slug(slug: str) -> bool:

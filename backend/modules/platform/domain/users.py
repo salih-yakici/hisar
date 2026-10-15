@@ -2,7 +2,6 @@
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
-from modules.platform.contract import GROUP_PATTERN, MAX_GROUPS, normalize_groups  # noqa: F401 — platform kuralı
 
 
 def require_can_assign(actor: Principal, target_role: Role, current_role: Role | None = None) -> None:

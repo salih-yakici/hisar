@@ -10,7 +10,6 @@ import secrets
 from urllib.parse import urlsplit
 
 from hisar_core.errors import AppError
-from modules.harness.contract import Delivery, Webhook  # noqa: F401 — tipler harness sözleşmesinde (H20 adım 10)
 
 EVENTS = ("run.requires_action", "run.completed", "run.failed")
 URL_MAX = 500

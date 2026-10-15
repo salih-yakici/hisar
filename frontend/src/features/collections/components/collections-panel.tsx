@@ -46,8 +46,7 @@ export function CollectionsPanel({
   const openDialog = () => setDialog((d) => ({ open: true, session: d.session + 1 }))
   useEffect(() => {
     if (openCreate) onCreateOpened?.()
-    // yalnızca ilk çizimde
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ilk çizimde (açılış bildirimi bir kez)
   }, [])
 
   let content

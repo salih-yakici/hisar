@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from modules.inference.contract import ModelCatalog
-from modules.inference.domain.catalog import parse
 from modules.inference.domain.providers import PROVIDERS
 
 DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
@@ -30,6 +29,3 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
             out.append({"model_name": name, "litellm_params": dict(params), "model_info": info})
     return out
 
-
-def litellm_model_list(raw: dict, backend: str) -> list[dict]:
-    return deployments(parse(raw, backend))

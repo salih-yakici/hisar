@@ -439,6 +439,8 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
 | | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.8) | yürürlükte (M6, ADR-069) | `TxtResolver` |
+| | Metrik dışa aktarımı | prometheus-client | yürürlükte | `hisar_core/metrics.py` |
+| | Çok parçalı form ayrıştırma | python-multipart (FastAPI / Starlette form bağımlılığı) | yürürlükte | `apps/portal_api/api/uploads.py` |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
 | **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |

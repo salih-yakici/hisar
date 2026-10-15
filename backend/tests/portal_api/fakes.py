@@ -1495,7 +1495,7 @@ class _FakeWebhooks:
         return self._mine().get(webhook_id)
 
     async def create(self, url, events, secret, actor):
-        from modules.harness.domain.webhook import Webhook
+        from modules.harness.contract import Webhook
         w = Webhook(uuid4(), url, tuple(events), "active", 0, None, None, None, _now())
         self._w.webhooks[w.id] = (self._t, w)
         self._w.__dict__.setdefault("webhook_secrets", {})[w.id] = secret
@@ -1513,7 +1513,7 @@ class _FakeWebhooks:
         self._w.webhooks[webhook_id] = (t, replace(w, status="active", failures=0))
 
     async def add_delivery(self, webhook_id, event, payload):
-        from modules.harness.domain.webhook import Delivery
+        from modules.harness.contract import Delivery
         d = Delivery(uuid4(), event, "pending", 0, None, _now(), None)
         self._w.webhook_deliveries[d.id] = (self._t, webhook_id, d, payload)
         return d.id

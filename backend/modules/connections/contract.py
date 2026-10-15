@@ -17,7 +17,7 @@ from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Job
-from modules.evaluation.contract import pattern_check, pattern_matches, pattern_text  # noqa: F401 — ADR-047
+from modules.evaluation.contract import pattern_matches, pattern_text  # argüman örüntüleri evaluation'da (ADR-047)
 
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
 # (api-bridge) aynı sınırı uygular.

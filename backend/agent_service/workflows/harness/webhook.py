@@ -11,8 +11,8 @@ from uuid import UUID
 
 from dbos import DBOS
 
-from agent_service.ports import WEBHOOK_WORKFLOW
 from agent_service.services.webhook_service import WebhookDeliverer
+from modules.harness.contract import WEBHOOK_WORKFLOW
 
 log = logging.getLogger("hisar.webhook")
 _deliverer: WebhookDeliverer | None = None

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
-from modules.harness.domain.generated_file import GeneratedFile
+from modules.harness.contract import GeneratedFile
 from modules.harness.ports import HarnessScope
 from modules.sandbox.contract import SandboxFiles
 

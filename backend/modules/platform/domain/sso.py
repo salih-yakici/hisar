@@ -14,7 +14,7 @@ from enum import StrEnum
 
 from hisar_core.errors import AppError
 from hisar_core.urls import check_resolved, clean_url
-from modules.platform.domain.users import normalize_groups
+from modules.platform.contract import normalize_groups
 
 ALIAS_PREFIX = "sso-"
 DNS_LABEL = "_hisar-sso"

@@ -13,8 +13,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.harness.contract import webhook_job
-from modules.harness.domain.webhook import Delivery, Webhook, clean_events, clean_url, new_secret
+from modules.harness.contract import Delivery, Webhook, webhook_job
+from modules.harness.domain.webhook import clean_events, clean_url, new_secret
 from modules.harness.ports import HarnessScope
 
 DELIVERY_HISTORY = 20

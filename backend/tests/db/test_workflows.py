@@ -9,7 +9,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.adapters.webhooks_db import DbWebhooks
-from agent_service.ports import WEBHOOK_APP, WEBHOOK_QUEUE
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from agent_service.workflows.harness import webhook as webhook_workflow
 from apps.portal_api.wiring.events import PORTAL_APP
@@ -22,6 +21,7 @@ from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.contract import WEBHOOK_APP, WEBHOOK_QUEUE
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE, ingest_job, ingest_job_id

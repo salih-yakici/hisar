@@ -5,8 +5,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.contract import User
-from modules.platform.domain.users import ensure_not_last_owner, normalize_groups, require_can_assign
+from modules.platform.contract import User, normalize_groups
+from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
 
 

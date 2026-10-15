@@ -249,15 +249,6 @@ THREAD_EVENT_SUBSCRIPTIONS = (
 )
 
 
-# Webhook teslim işi (H17): webhook-worker yürütür; sözleşme apps.portal_api.ports ile aynı (servisler birbirini import
-# etmez)
-WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
-
-
-def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
-    return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
-
-
 class Webhooks(Protocol):
     """Kurumun webhook adresleri ve teslim kaydı (göç 0041). Kiracı süzgeçli."""
 

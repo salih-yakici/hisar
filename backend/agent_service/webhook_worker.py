@@ -13,13 +13,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from agent_service.config import get_agent_settings
 from agent_service.dependencies import build_webhook_deliverer
-from agent_service.ports import WEBHOOK_APP, WEBHOOK_QUEUE
 from agent_service.workflows.harness import webhook
 from hisar_core import durable, metrics
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
+from modules.harness.contract import WEBHOOK_APP, WEBHOOK_QUEUE
 
 WORKER_JOBS = 10          # aynı anda teslim (G/Ç beklemesi)
 

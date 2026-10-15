@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from hisar_core.identity import Role
 from modules.conversations.contract import ChatAnswer, ChatFile, ChatStep, ChatUsage
-from modules.harness.domain.generated_file import GeneratedFile
+from modules.harness.contract import GeneratedFile
 
 from ..fakes import _now, claims
 from .conftest import CSRF, sign_in
