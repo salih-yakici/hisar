@@ -183,6 +183,30 @@ Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve
   aynı adı bilir). Kaçış denetimi ağ denemelerini de yapar (izinli alan 200; izinsiz alan, düz HTTP, IP, belirteçsiz
   istek reddedilir; vekili atlama, DNS, iç port kapalı) — internet gerektirir (example.com).
 
+### Sandbox kümesi: k3s + agent-sandbox (M1, geçişte; `docs/planlar/M1.md`)
+
+M1 boyunca isteğe bağlı profil (`sandbox-k8s`); adım 6'da varsayılan olur, yukarıdaki Docker yolu kalkar.
+- **sandbox-k8s** (`rancher/k3s`, özetle sabit, `privileged`: kendi containerd'si; Docker soketi yok). API yalnızca
+  `127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}`, ağı `outbound` (temel imajlar ve çıkış vekili için). Durum
+  `sandboxk8s` volume'unda; kümede yedeklenecek kalıcı veri yok, nesneler koddan yeniden kurulur.
+- **Açılışta uygulananlar** (k3s auto-deploy, salt okunur bağlı): `infra/sandbox/k8s/agent-sandbox-v1.0.6.yaml`
+  (yayın manifesti, özeti testte) ve `hisar-base.yaml` (namespace'ler, sandbox-service RBAC'ı, iki
+  ValidatingAdmissionPolicy: sandbox-service yalnızca `kurum-*` + `hisar.io/tenant` + Pod Security `restricted`
+  namespace'lerde yazar). Kubelet ek ayarı `kubelet.conf` (`podPidsLimit` 256 = platform tavanı,
+  `singleProcessOOMKill`).
+- **Komutlar**: `make sandbox-cluster-up` (küme + `sandbox-cluster-images`: sandbox ve `sandboxd` imajları kümenin
+  containerd'sine), `make sandbox-cluster-down` (durdurur, durum kalır), `make sandbox-check-k8s` (kaçış denetimi:
+  ağ, jeton, kök, yetki, fork bombası, bellek, süre, paketler, başka kurumdan `sandboxd`'ye erişim, sandbox-service'in
+  kurum dışı yazması, yetkili pod).
+- **`sandboxd`** (agent-sandbox'ın sandbox içi daemon'ı): sürümlü resmî imaj yok; `sandboxd-image` v1.0.6 commit'inden
+  projenin Dockerfile'ıyla derlenir, sandbox pod'una initContainer ile ikili olarak girer.
+- **Taşma davranışı**: fork bombası bellek sınırını doldurursa çekirdek `sandboxd`'yi de öldürebilir; Kubernetes
+  konteyneri yeniden başlatır (~1 sn), çalışma alanı korunur, yarıdaki komut ölür. Yalnızca o kurumun oturumu etkilenir.
+- **İzleme**: Prometheus kazıması adım 6'da (küme varsayılan olunca; önce eklenirse kapalı kümede `ServiceDown`).
+- **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
+  tanımlanır; şablonlar onu kullanır (adım 3). Sunucu hazır olunca `make sandbox-check-k8s` gVisor'la koşulur;
+  doğrulanmadan üretim yok (bugünkü kural).
+
 ### REST API köprüsü: api-bridge (ADR-051)
 
 - **api-bridge** (8500, backend imajı): müşterinin REST API'sini bağlantı başına MCP sunucusu olarak sunar. Ağlar

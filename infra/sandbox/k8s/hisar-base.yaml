@@ -1,0 +1,112 @@
+# Sandbox kümesinin temel nesneleri (M1 adım 1, docs/planlar/M1.md). k3s açılışta uygular (auto-deploy manifests).
+#
+# - hisar-sandbox: sandbox-service'in namespace'i (servis adım 3'te buraya gelir).
+# - sandbox-egress: ağ çıkış vekili (adım 4).
+# - Kurum namespace'leri (`kurum-<kısa ad>`) sandbox-service tarafından ilk kullanımda açılır; burada yok.
+#
+# Yetki: sandbox-service'in ClusterRole'ü yalnızca sandbox nesneleri, namespace ve kota. Kubernetes RBAC etiketle
+# daraltamaz; daraltma ValidatingAdmissionPolicy ile: sandbox-service YALNIZCA `kurum-` önekli, `hisar.io/tenant`
+# etiketli ve Pod Security `restricted` zorunlu namespace'lerde yazar; bu etiketleri kaldıramaz. Böylece şablona
+# yetkili bir pod koysa bile Pod Security Admission reddeder.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hisar-sandbox
+  labels: {hisar.io/role: sandbox-service, pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sandbox-egress
+  labels: {hisar.io/role: egress, pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: sandbox-service, namespace: hisar-sandbox}
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: hisar-sandbox-service}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: [""]
+    resources: [resourcequotas, limitranges]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [extensions.agents.x-k8s.io]
+    resources: [sandboxtemplates, sandboxwarmpools, sandboxclaims]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [agents.x-k8s.io]
+    resources: [sandboxes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: hisar-sandbox-service}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hisar-sandbox-service}
+subjects: [{kind: ServiceAccount, name: sandbox-service, namespace: hisar-sandbox}]
+---
+# Namespaced nesneler: yalnızca kurum namespace'lerinde
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: hisar-sandbox-tenant-objects}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["", extensions.agents.x-k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [resourcequotas, limitranges, sandboxtemplates, sandboxwarmpools, sandboxclaims]
+  matchConditions:
+    - name: sandbox-service
+      expression: request.userInfo.username == "system:serviceaccount:hisar-sandbox:sandbox-service"
+  validations:
+    - expression: >-
+        namespaceObject != null && namespaceObject.metadata.name.startsWith("kurum-")
+        && "hisar.io/tenant" in namespaceObject.metadata.labels
+      message: sandbox-service yalnızca kurum namespace'lerinde (kurum-*, hisar.io/tenant) yazabilir
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: hisar-sandbox-tenant-objects}
+spec:
+  policyName: hisar-sandbox-tenant-objects
+  validationActions: [Deny]
+---
+# Namespace'in kendisi: yalnızca kurum-* ve zorunlu etiketlerle; etiketler kaldırılamaz / gevşetilemez
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: hisar-sandbox-tenant-namespaces}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [namespaces]
+  matchConditions:
+    - name: sandbox-service
+      expression: request.userInfo.username == "system:serviceaccount:hisar-sandbox:sandbox-service"
+  variables:
+    - name: ns
+      expression: 'request.operation == "DELETE" ? oldObject : object'
+  validations:
+    - expression: >-
+        variables.ns.metadata.name.startsWith("kurum-")
+        && has(variables.ns.metadata.labels) && "hisar.io/tenant" in variables.ns.metadata.labels
+        && variables.ns.metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted"
+      message: kurum namespace'i kurum-* adlı, hisar.io/tenant etiketli ve Pod Security restricted olmalı
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: hisar-sandbox-tenant-namespaces}
+spec:
+  policyName: hisar-sandbox-tenant-namespaces
+  validationActions: [Deny]

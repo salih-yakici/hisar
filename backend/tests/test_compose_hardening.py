@@ -160,7 +160,8 @@ def test_sandbox_network_reaches_only_the_egress_proxy():
 
 # ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
-ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "gpu-test", "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
+ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandboxd-image", "gpu-test",
+            "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
 NO_SHELL_SCRAPED = {"loki", "redis-exporter", "alloy", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
                                                                           # + ServiceDown alarmı izler (P0 T3)
 
@@ -199,3 +200,46 @@ def test_langfuse_v4_write_mode_is_explicit():
     env = COMPOSE["x-langfuse-env"]
     assert env["LANGFUSE_MIGRATION_V4_WRITE_MODE"] == "events_only"
     assert env["TELEMETRY_ENABLED"] == "false"                      # veri dışarı çıkmaz (ADR-005)
+
+
+# --- M1: sandbox kümesi (k3s + agent-sandbox) ---------------------------------------------------------------
+K8S_DIR = INFRA_DIR / "sandbox/k8s"
+AGENT_SANDBOX_SHA256 = "e6fa909d82392b201ef80003dd91390450266ba356caa9be04a1c89c3caa65dc"   # v1.0.6 yayını
+SANDBOXD_COMMIT = "cd0761d5001baaf293460cd382ee318744d6b249"                                 # v1.0.6 etiketi
+
+
+def test_only_the_sandbox_cluster_is_privileged():
+    """M1 K4: k3s kendi containerd'sini yönetir; privileged yalnızca o, API yalnızca 127.0.0.1, Docker soketi yok."""
+    assert [n for n, s in SERVICES.items() if s.get("privileged")] == ["sandbox-k8s"]
+    k3s = SERVICES["sandbox-k8s"]
+    assert "@sha256:" in k3s["image"] and k3s["profiles"] == ["sandbox-k8s"]
+    assert all(p.startswith("127.0.0.1:") for p in k3s["ports"])
+    assert "docker.sock" not in " ".join(map(str, k3s["volumes"]))
+    assert all(v.endswith(":ro") for v in k3s["volumes"] if v.startswith("./"))
+
+
+def test_sandbox_cluster_components_are_pinned():
+    import hashlib
+    manifest = (K8S_DIR / "agent-sandbox-v1.0.6.yaml").read_bytes()
+    assert hashlib.sha256(manifest).hexdigest() == AGENT_SANDBOX_SHA256
+    assert b"agent-sandbox-controller:v1.0.6" in manifest
+    build = SERVICES["sandboxd-image"]["build"]
+    assert build["context"].endswith(f"#{SANDBOXD_COMMIT}") and SERVICES["sandboxd-image"]["profiles"] == ["build"]
+
+
+def test_sandbox_service_is_confined_to_tenant_namespaces():
+    """M1: RBAC etiketle daraltamaz; ValidatingAdmissionPolicy kurum-* + hisar.io/tenant + Pod Security restricted."""
+    docs = {(d["kind"], d["metadata"]["name"]): d
+            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))}
+    for name in ("hisar-sandbox-tenant-objects", "hisar-sandbox-tenant-namespaces"):
+        policy = docs[("ValidatingAdmissionPolicy", name)]["spec"]
+        assert policy["failurePolicy"] == "Fail"
+        assert docs[("ValidatingAdmissionPolicyBinding", name)]["spec"]["validationActions"] == ["Deny"]
+    rules = docs[("ValidatingAdmissionPolicy", "hisar-sandbox-tenant-namespaces")]["spec"]["validations"][0]
+    assert 'startsWith("kurum-")' in rules["expression"] and '"restricted"' in rules["expression"]
+    role = docs[("ClusterRole", "hisar-sandbox-service")]["rules"]
+    pods = next(r for r in role if r["resources"] == ["pods"])
+    assert set(pods["verbs"]) == {"get", "list", "watch"}           # pod oluşturamaz; sandbox'ı denetleyici açar
+    assert not any("*" in r["verbs"] or "secrets" in r["resources"] for r in role)
+    for ns in ("hisar-sandbox", "sandbox-egress"):
+        assert docs[("Namespace", ns)]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"

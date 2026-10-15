@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-down sandbox-check-k8s up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -59,6 +59,24 @@ sandbox-image: ## Sandbox imajı (ADR-042): python + kilitli paketler; konteyner
 
 sandbox-check: ## Sandbox kaçış denemeleri + vekil reddi (ADR-042); make up-app sonrası, sunucuda runsc ile de
 	$(COMPOSE) exec -T sandbox-service python - < sandbox/escape_check.py
+
+sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + temel nesneler; imajlar yüklenir
+	$(COMPOSE) --profile sandbox-k8s up -d --wait sandbox-k8s
+	$(MAKE) --no-print-directory sandbox-cluster-images
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller --timeout=180s
+
+sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
+	$(COMPOSE) --profile build build sandboxd-image
+	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:2} hisar-sandboxd:v1.0.6; do \
+		echo ">> $$img → sandbox-k8s"; \
+		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
+	done
+
+sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
+	$(COMPOSE) --profile sandbox-k8s stop sandbox-k8s
+
+sandbox-check-k8s: ## Sandbox kaçış denemeleri, Kubernetes sürümü (M1); küme açıkken
+	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}
 
 sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
 	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde SANDBOX_DEV_RUNC=1)"; exit 1; }

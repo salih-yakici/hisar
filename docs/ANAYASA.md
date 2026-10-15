@@ -434,7 +434,8 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
-| | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte | — |
+| | Docker API süzgeci | nginx-unprivileged (`docker-api`, `sandbox-docker-api`; güvenliğe duyarlı) | yürürlükte; `sandbox-docker-api` M1 adım 6'da kalkar | — |
+| | Sandbox orkestrasyonu | k3s (tek düğüm, Compose servisi) + agent-sandbox (kubernetes-sigs; denetleyici, `k8s-agent-sandbox` SDK, `sandboxd`; sürüm sabit) | **M1'de kuruluyor** (TL 2026-10-15; ADR-065 kapanışta) | `Sandboxes` sözleşmesi; çok düğüm / Kata §16 |
 | | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
 | | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
 | | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |

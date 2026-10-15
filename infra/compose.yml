@@ -845,6 +845,48 @@ services:
     image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
     build: ./sandbox
 
+  # agent-sandbox'ın sandbox içi daemon'ı (M1 K9): komut + dosya (gRPC / REST). Sürümlü resmî imaj yok (yalnızca
+  # staging `latest-main`); v1.0.6 etiketinin commit'inden projenin kendi Dockerfile'ıyla derlenir. Kümeye make
+  # sandbox-cluster-images yükler; sandbox pod'una initContainer ile ikili olarak girer.
+  sandboxd-image:
+    profiles: [build]
+    image: hisar-sandboxd:v1.0.6
+    build:
+      context: https://github.com/kubernetes-sigs/agent-sandbox.git#cd0761d5001baaf293460cd382ee318744d6b249
+      dockerfile: packages/sandboxd/Dockerfile
+      args: {GIT_VERSION: v1.0.6, GIT_SHA: cd0761d5001baaf293460cd382ee318744d6b249}
+
+  # Sandbox kümesi (M1, ADR-065 taslağı): tek düğümlü k3s; sandbox'lar agent-sandbox ile burada koşar. k3d'nin yaptığı
+  # gibi privileged konteyner (kendi containerd'si; Docker soketi yok). Temel nesneler ve agent-sandbox manifesti
+  # açılışta uygulanır (k3s auto-deploy). API yalnızca 127.0.0.1. Geçiş boyunca isteğe bağlı profil; adım 6'da
+  # varsayılan olur ve sandbox-service + sandbox-docker-api'nin Docker yolu kalkar.
+  sandbox-k8s:
+    <<: *restart
+    profiles: [sandbox-k8s]
+    image: rancher/k3s:v1.35.5-k3s1@sha256:2074403abe1bded11ef3dde09d457e13be8e0b64c218b1c4f8269b4565cfbc65
+    command:
+      - server
+      - --disable=traefik
+      - --disable=metrics-server
+      - --disable=servicelb
+      - --write-kubeconfig-mode=600
+      - --tls-san=sandbox-k8s
+    privileged: true            # M1 K4: k3s kendi kapsayıcı çalışma zamanını yönetir (k3d ile aynı)
+    tmpfs: ["/run", "/var/run"]
+    ulimits: {nproc: 65535, nofile: {soft: 65535, hard: 65535}}
+    mem_limit: ${SANDBOX_K8S_MEM_LIMIT:-6g}
+    volumes:
+      - sandboxk8s:/var/lib/rancher/k3s
+      - ./sandbox/k8s/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-hisar.conf:ro
+      - ./sandbox/k8s/agent-sandbox-v1.0.6.yaml:/var/lib/rancher/k3s/server/manifests/agent-sandbox.yaml:ro
+      - ./sandbox/k8s/hisar-base.yaml:/var/lib/rancher/k3s/server/manifests/hisar-base.yaml:ro
+    ports: ["127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}:6443"]
+    networks: [outbound]
+    healthcheck:
+      test: ["CMD", "kubectl", "get", "--raw", "/readyz"]
+      interval: 15s
+      start_period: 40s
+
   ingest-worker:
     <<: [*restart, *hardened]
     profiles: [app]
@@ -1131,6 +1173,7 @@ networks:
       config: [{subnet: 172.30.244.0/24, ip_range: 172.30.244.0/25}]
 
 volumes:
+  sandboxk8s:          # M1: k3s durumu (etcd yerine sqlite, imajlar, sandbox diskleri); kümeyi koddan yeniden kurmak yeter
   pgdata:
   redisdata:
   langfuseredisdata:
