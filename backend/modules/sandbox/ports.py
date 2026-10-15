@@ -17,3 +17,48 @@ class DomainStore(Protocol):
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> str | None:
         """Silinen alan adı; yoksa None."""
         ...
+
+
+class Docker(Protocol):
+    """Docker Engine API (yalnızca süzgeçli vekilden, sandbox-docker-api; ADR-042). M1 adım 6'da kalkar."""
+
+    async def create(self, spec: dict) -> str: ...
+
+    async def start(self, container_id: str) -> None: ...
+
+    async def exec(self, container_id: str, body: dict, max_bytes: int, timeout_s: float) -> tuple[bytes, int | None]:
+        """(çok kanallı akış, çıkış kodu). Akış `max_bytes`'ta kesilir."""
+        ...
+
+    async def state(self, container_id: str) -> dict | None: ...
+
+    async def remove(self, container_id: str) -> None: ...
+
+    async def list(self) -> list[dict]: ...
+
+
+class SandboxCluster(Protocol):
+    """Kubernetes'teki sandbox'lar (M1 adım 3): kurum alanının nesneleri ve agent-sandbox claim'leri. `namespace`
+    kurumun alanıdır (`domain/k8s.namespace_of`); claim adı oturum kimliğidir."""
+
+    async def ensure(self, namespace: str, objects: list[dict], keep: str) -> None:
+        """Nesneler idempotent kurulur; adı `keep` olmayan eski şablon / havuz silinir (sınır değişti)."""
+        ...
+
+    async def active(self, namespace: str) -> int:
+        """Kurumun açık claim sayısı (bütün kopyalar için ortak)."""
+        ...
+
+    async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str]) -> None:
+        """Havuzdan sandbox; hazır olana kadar bekler. Açılamazsa `sandbox_busy` ya da `sandbox_unavailable`."""
+        ...
+
+    async def run(self, namespace: str, name: str, command: str, timeout_s: int) -> tuple[int, str, str, bool]:
+        """(çıkış kodu, stdout, stderr, zaman aşımı). Oturum yoksa `sandbox_session_not_found`."""
+        ...
+
+    async def write(self, namespace: str, name: str, path: str, data: bytes) -> None: ...
+
+    async def read(self, namespace: str, name: str, path: str) -> bytes | None: ...
+
+    async def release(self, namespace: str, name: str) -> None: ...

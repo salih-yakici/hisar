@@ -720,7 +720,8 @@ yine kırılır.
    thread koşuları. Eski `api_runs` / `assistant_runs` tabloları sonraki aşamanın göçünde silinir (madde 25).
 9. **Kodun `backend/modules/` yapısında olmaması** (§4) → modüller aşama aşama taşınır. `modules/*` ve `apps/*` için
    tablo sahipliği, modül import'u (B2, göreli import yasağı), katman yönü ve dosya boyutu testleri hazır; ilk taşınan
-   modülle birlikte devreye girer.
+   modülle birlikte devreye girer. İlk `apps/` bileşimi M1 adım 3'te (`apps/sandbox_service`, `apps/sandbox_egress`;
+   `sandbox_service` paketi kalktı, kodu `modules/sandbox`'ta).
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
@@ -748,7 +749,8 @@ yine kırılır.
     arama hattı ve parçalayıcı → M2, araç kataloğu metni → M3, koruma domain'i → M6. (Harness servisleri H20 adım
     9'da kalktı: `evals/harness` ajanı `agent_service.dependencies.build_harness_agent` ile kurar.)
     Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).
-19. **`sandbox_service/egress.py`** (süreç kökünde giriş noktası, ağ döngüsü) → M1'de `apps/sandbox_egress/`.
+19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
+    `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te squid'e geçer.
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
     takım koşar.

@@ -202,6 +202,13 @@ M1 boyunca isteğe bağlı profil (`sandbox-k8s`); adım 6'da varsayılan olur, 
   projenin Dockerfile'ıyla derlenir, sandbox pod'una initContainer ile ikili olarak girer.
 - **Taşma davranışı**: fork bombası bellek sınırını doldurursa çekirdek `sandboxd`'yi de öldürebilir; Kubernetes
   konteyneri yeniden başlatır (~1 sn), çalışma alanı korunur, yarıdaki komut ölür. Yalnızca o kurumun oturumu etkilenir.
+- **sandbox-service kümede** (adım 3): `make sandbox-cluster-service` — backend imajını kümeye yükler, belirteci
+  `.env`'den Secret'a yazar (değer basılmaz), `infra/sandbox/k8s/sandbox-service.yaml`'ı uygular (2 kopya,
+  `SANDBOX_BACKEND=agent-sandbox`). agent-service ve runs-worker'ı oraya yöneltmek için `.env`'de
+  `SANDBOX_SERVICE_URL=http://sandbox-k8s:30840` (boşsa Docker yolu). Erişim yalnızca `sandboxk8s` iç ağından
+  (172.30.245.0/24; k3s `--node-ip` ve kube-proxy `nodeport-addresses` bu alt ağda); düğüm adı sabit
+  (`hostname: sandbox-k8s`). Kurumun alanı (`kurum-<kimlik>` namespace, kota, şablon, hazır havuz
+  `SANDBOX_WARM_POOL`) ilk oturumda kurulur; sınır değişince yeni şablon + havuz, eskisi silinir.
 - **İzleme**: Prometheus kazıması adım 6'da (küme varsayılan olunca; önce eklenirse kapalı kümede `ServiceDown`).
 - **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
   tanımlanır; şablonlar onu kullanır (adım 3). Sunucu hazır olunca `make sandbox-check-k8s` gVisor'la koşulur;

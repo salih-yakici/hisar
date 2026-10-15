@@ -1,4 +1,4 @@
-"""sandbox-egress (ADR-053): sandbox konteynerlerinin tek çıkışı. `python -m sandbox_service.egress`
+"""sandbox-egress (ADR-053): sandbox konteynerlerinin tek çıkışı (süreç: `python -m apps.sandbox_egress.main`).
 
 Yalnızca HTTPS tüneli (CONNECT ad:443). Her istek oturum belirteci taşır (Proxy-Authorization); izin listesi
 belirtecin içinde, imzalı. Ad vekilde çözülür ve YALNIZCA genel adreslere bağlanılır (özel / iç / metadata
@@ -14,11 +14,8 @@ import logging
 import socket
 import time
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from hisar_core.log import configure_logging
 from modules.sandbox.contract import host_allowed
-from sandbox_service.domain.egress import HTTPS_PORT, connect_target, proxy_token, public_address, verify
+from modules.sandbox.domain.egress import HTTPS_PORT, connect_target, proxy_token, public_address, verify
 
 log = logging.getLogger("hisar.sandbox.egress")
 
@@ -27,12 +24,6 @@ CONNECT_TIMEOUT_S = 10.0
 IDLE_TIMEOUT_S = 120.0
 TUNNEL_MAX_S = 900.0
 
-
-class EgressSettings(BaseSettings):
-    model_config = SettingsConfigDict(extra="ignore")
-    sandbox_egress_secret: str = ""
-    listen_port: int = 3128
-    max_connections: int = 200
 
 
 async def _resolve(host: str) -> list[str]:
@@ -123,17 +114,3 @@ async def _pipe(src: asyncio.StreamReader, dst: asyncio.StreamWriter) -> None:
     finally:
         with contextlib.suppress(Exception):
             dst.close()
-
-
-async def main() -> None:
-    settings = EgressSettings()
-    proxy = EgressProxy(settings.sandbox_egress_secret, max_connections=settings.max_connections)
-    server = await asyncio.start_server(proxy.handle, "0.0.0.0", settings.listen_port, limit=HEAD_MAX)
-    log.info("egress.ready", extra={"port": settings.listen_port})
-    async with server:
-        await server.serve_forever()
-
-
-if __name__ == "__main__":
-    configure_logging("sandbox-egress")
-    asyncio.run(main())

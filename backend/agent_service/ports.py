@@ -140,35 +140,9 @@ class RunLog(Protocol):
     async def record(self, tenant_id: UUID, run: RunRecord) -> None: ...
 
 
-# --- Sandbox (ADR-042) -----------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class ExecOutcome:
-    exit_code: int | None
-    stdout: str
-    stderr: str
-    duration_ms: int
-    timed_out: bool
-    truncated: bool
-
-
-class Sandbox(Protocol):
-    """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, ağsız, yalıtılmış konteyner."""
-
-    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
-        """(oturum kimliği, yalıtım: gvisor | runc-dev). `domains`: ağ izin listesi (ADR-053); boş = ağsız."""
-        ...
-
-    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
-                   timeout_s: int | None = None) -> ExecOutcome: ...
-
-    async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> None: ...
-
-    async def get_file(self, tenant_id: UUID, session_id: str, path: str) -> bytes | None: ...
-
-    async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]: ...
-
-    async def close(self, tenant_id: UUID, session_id: str) -> None: ...
+# --- Sandbox (ADR-042): sözleşme sandbox modülünde (M1 adım 3) ------------------------------------------------
+from modules.sandbox.contract import ExecOutcome  # noqa: E402, F401
+from modules.sandbox.contract import Sandboxes as Sandbox  # noqa: E402, F401
 
 
 @dataclass(frozen=True)

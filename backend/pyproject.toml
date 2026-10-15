@@ -32,6 +32,7 @@ dependencies = [
     # LiteLLM (OpenAI uyumlu), müşterinin anahtarıyla (ADR-009)
     "cryptography>=50.0",          # kuyruktaki müşteri anahtarı şifreli (ADR-048); pyjwt[crypto] zaten getiriyordu
     "langchain-mcp-adapters==0.3.2",
+    "k8s-agent-sandbox[async,grpc]==1.0.6",
 ]
 
 [dependency-groups]

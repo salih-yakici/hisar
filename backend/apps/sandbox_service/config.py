@@ -6,6 +6,11 @@ from hisar_core.config import CoreSettings
 
 
 class SandboxSettings(CoreSettings):
+    # M1: docker (bugünkü yol, adım 6'ya kadar varsayılan) | agent-sandbox (kümede, servis hesabıyla)
+    sandbox_backend: str = "docker"
+    sandboxd_image: str = "hisar-sandboxd:v1.0.6"
+    sandbox_runtime_class: str | None = None   # agent-sandbox: gvisor (sunucu); boş = runc (yalnızca yerel)
+    sandbox_warm_pool: int = 1                 # agent-sandbox: kurum başına hazır bekleyen sandbox
     docker_api_url: str = "http://sandbox-docker-api:2375"
     sandbox_image: str = "hisar-sandbox:2"
     # Yalnızca yerel geliştirme (macOS'ta gVisor yok): runc + aynı kısıtlar; sunucuda boş (make check-env)

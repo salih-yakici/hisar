@@ -1,0 +1,108 @@
+"""Kurumun sandbox alanı Kubernetes'te (M1 adım 3): namespace, kota, şablon ve hazır havuz nesneleri. Saf; IO yok.
+
+Kurallar bugünkü Docker sandbox'ıyla aynı (ADR-042, `spec.py`): kök değil (10001), kök dosya sistemi salt okunur,
+yazılabilir yalnızca /workspace ve /tmp (bellekte, boyutlu), yetkiler düşük, yükseltme yok, servis hesabı jetonu yok.
+Kubernetes'e özgü: Pod Security `restricted` namespace'te zorunlu (ValidatingAdmissionPolicy), zombileri pause toplar
+(`shareProcessNamespace`), ağ politikası şablonda (giriş yalnızca sandbox-service'ten `sandboxd`'ye, çıkış yok),
+`sandboxd` initContainer ile ikili olarak girer. Süreç sınırı düğümde (`podPidsLimit`; Kubernetes pod başına vermez).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+
+from modules.sandbox.domain.spec import USER, WORKSPACE, Limits
+
+EXT = "extensions.agents.x-k8s.io/v1beta1"
+TENANT_LABEL = "hisar.io/tenant"
+SERVICE_ROLE = {"hisar.io/role": "sandbox-service"}        # sandbox-service'in namespace etiketi
+SERVICE_POD = {"app": "sandbox-service"}                    # ve pod etiketi (sandboxd'ye yalnızca o bağlanır)
+SANDBOXD_PORTS = (8080, 9090)                                # REST (dosya) + gRPC (komut)
+BIN = "/hisar-bin"
+_SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
+_UID = int(USER.split(":")[0])
+
+
+@dataclass(frozen=True)
+class Images:
+    sandbox: str
+    sandboxd: str
+    runtime_class: str | None = None          # gvisor (sunucu); None = runc (yalnızca yerel geliştirme)
+    pull_policy: str = "Never"                # imajlar kümenin containerd'sine yüklenir (make sandbox-cluster-images)
+
+
+def namespace_of(tenant_id: str) -> str:
+    """Kurum → namespace: `kurum-<kimlik, tiresiz>` (ValidatingAdmissionPolicy yalnızca `kurum-*`e izin verir)."""
+    return "kurum-" + tenant_id.replace("-", "")
+
+
+def namespace(tenant_id: str) -> dict:
+    return {"apiVersion": "v1", "kind": "Namespace",
+            "metadata": {"name": namespace_of(tenant_id),
+                         "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
+
+
+def template_name(limits: Limits, images: Images) -> str:
+    """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz."""
+    key = json.dumps([limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
+                      images.runtime_class])
+    return "py-" + hashlib.sha256(key.encode()).hexdigest()[:10]
+
+
+def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int) -> dict:
+    """Kurumun aynı anda en çok açık sandbox'ı: eşzamanlılık + hazır havuz (kopyalar arasında kesin sınır)."""
+    pods = concurrency + pool
+    return {"apiVersion": "v1", "kind": "ResourceQuota",
+            "metadata": {"name": "sandbox", "namespace": namespace_of(tenant_id)},
+            "spec": {"hard": {"pods": str(pods), "limits.cpu": f"{pods * limits.cpu_millis}m",
+                              "limits.memory": f"{pods * limits.memory_mb}Mi"}}}
+
+
+def template(tenant_id: str, limits: Limits, images: Images) -> dict:
+    workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))       # spec.py ile aynı bölüşüm
+    tmp = max(1, limits.disk_mb - workspace)
+    pod: dict = {
+        "automountServiceAccountToken": False, "enableServiceLinks": False, "shareProcessNamespace": True,
+        "securityContext": {"runAsUser": _UID, "runAsGroup": _UID, "runAsNonRoot": True, "fsGroup": _UID,
+                            "seccompProfile": {"type": "RuntimeDefault"}},
+        "initContainers": [{
+            "name": "sandboxd", "image": images.sandboxd, "imagePullPolicy": images.pull_policy,
+            "command": ["cp", "/usr/local/bin/sandboxd", f"{BIN}/sandboxd"], "securityContext": _SECURE,
+            # Kota sınır isteyen her konteyneri (initContainer dahil) sınır taşımaya zorlar
+            "resources": {"limits": {"cpu": "100m", "memory": "32Mi"}, "requests": {"cpu": "10m", "memory": "16Mi"}},
+            "volumeMounts": [{"name": "bin", "mountPath": BIN}]}],
+        "containers": [{
+            "name": "sandbox", "image": images.sandbox, "imagePullPolicy": images.pull_policy,
+            "command": [f"{BIN}/sandboxd", "--root-dir", WORKSPACE], "workingDir": WORKSPACE,
+            "env": [{"name": "HOME", "value": "/tmp"}, {"name": "MPLCONFIGDIR", "value": "/tmp/mpl"},
+                    {"name": "PYTHONDONTWRITEBYTECODE", "value": "1"}],
+            "securityContext": _SECURE,
+            "resources": {"limits": {"cpu": f"{limits.cpu_millis}m", "memory": f"{limits.memory_mb}Mi"},
+                          "requests": {"cpu": "50m", "memory": "64Mi"}},
+            "volumeMounts": [{"name": "workspace", "mountPath": WORKSPACE}, {"name": "tmp", "mountPath": "/tmp"},
+                             {"name": "bin", "mountPath": BIN, "readOnly": True}]}],
+        "volumes": [{"name": "workspace", "emptyDir": {"medium": "Memory", "sizeLimit": f"{workspace}Mi"}},
+                    {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": f"{tmp}Mi"}},
+                    {"name": "bin", "emptyDir": {"sizeLimit": "64Mi"}}],
+    }
+    if images.runtime_class:
+        pod["runtimeClassName"] = images.runtime_class
+    return {
+        "apiVersion": EXT, "kind": "SandboxTemplate",
+        "metadata": {"name": template_name(limits, images), "namespace": namespace_of(tenant_id)},
+        "spec": {
+            "networkPolicyManagement": "Managed",
+            "networkPolicy": {
+                "ingress": [{"from": [{"namespaceSelector": {"matchLabels": SERVICE_ROLE},
+                                       "podSelector": {"matchLabels": SERVICE_POD}}],
+                             "ports": [{"port": p, "protocol": "TCP"} for p in SANDBOXD_PORTS]}],
+                "egress": []},
+            "podTemplate": {"spec": pod}}}
+
+
+def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int) -> dict:
+    name = template_name(limits, images)
+    return {"apiVersion": EXT, "kind": "SandboxWarmPool",
+            "metadata": {"name": name, "namespace": namespace_of(tenant_id)},
+            "spec": {"replicas": replicas, "sandboxTemplateRef": {"name": name}}}

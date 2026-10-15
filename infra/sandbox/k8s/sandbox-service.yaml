@@ -1,0 +1,47 @@
+# sandbox-service kümede (M1 adım 3, K8): agent-sandbox SDK'sı sandbox'lara pod IP'sinden bağlanır. agent-service ve
+# runs-worker (Compose) buna sandboxk8s ağından NodePort ile gelir (kube-proxy yalnızca o alt ağda dinler). Belirteç
+# Secret'ta (make sandbox-cluster-service, .env'den; değer basılmaz). Pod Security restricted (namespace etiketi).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sandbox-service, namespace: hisar-sandbox}
+spec:
+  replicas: 2                              # çok kopya: oturum durumu Kubernetes'te (claim)
+  selector: {matchLabels: {app: sandbox-service}}
+  template:
+    metadata: {labels: {app: sandbox-service}}
+    spec:
+      serviceAccountName: sandbox-service
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001,
+                        seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: sandbox-service
+          image: hisar-backend:local
+          imagePullPolicy: Never
+          command: ["uvicorn", "apps.sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
+          env:
+            - {name: SANDBOX_BACKEND, value: agent-sandbox}
+            - {name: SANDBOX_IMAGE, value: "hisar-sandbox:2"}
+            - {name: SANDBOXD_IMAGE, value: "hisar-sandboxd:v1.0.6"}
+            - {name: SANDBOX_RUNTIME_CLASS, value: ""}      # sunucu: gvisor (docs/08 › Sandbox kümesi)
+            - {name: METRICS_PORT, value: "9464"}
+            - {name: EXPOSE_API_DOCS, value: "false"}
+            - {name: SANDBOX_SERVICE_TOKEN, valueFrom: {secretKeyRef: {name: sandbox-service, key: token}}}
+          ports: [{containerPort: 8400, name: http}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
+                            capabilities: {drop: ["ALL"]}}
+          resources:
+            limits: {cpu: "1", memory: 384Mi}
+            requests: {cpu: 100m, memory: 128Mi}
+          readinessProbe: {httpGet: {path: /health, port: 8400}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: 8400}, periodSeconds: 20, initialDelaySeconds: 20}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {medium: Memory, sizeLimit: 64Mi}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: sandbox-service, namespace: hisar-sandbox}
+spec:
+  type: NodePort
+  selector: {app: sandbox-service}
+  ports: [{port: 8400, targetPort: 8400, nodePort: 30840}]

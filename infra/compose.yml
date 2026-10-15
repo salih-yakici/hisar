@@ -583,7 +583,8 @@ services:
       LANGCHAIN_TRACING_V2: "false"
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
-      SANDBOX_SERVICE_URL: http://sandbox-service:8400   # kod çalıştırma (ADR-042)
+      # kod çalıştırma (ADR-042); M1: kümedeki sandbox-service için .env'de http://sandbox-k8s:30840
+      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-service:8400}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       OBJECTSTORE_ENDPOINT: objectstore:9000             # agent-files: ham eki oku, üretilen dosyayı yaz
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
@@ -600,7 +601,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
-    networks: [default, edge, metrics, sandbox]
+    networks: [default, edge, metrics, sandbox, sandboxk8s]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -629,7 +630,7 @@ services:
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
       CATALOG_DIR: /etc/hisar/catalog
-      SANDBOX_SERVICE_URL: http://sandbox-service:8400
+      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-service:8400}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       OBJECTSTORE_ENDPOINT: objectstore:9000
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
@@ -644,7 +645,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, sandbox]
+    networks: [default, sandbox, sandboxk8s]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -794,7 +795,7 @@ services:
     profiles: [app]
     mem_limit: ${SANDBOX_SERVICE_MEM_LIMIT:-256m}
     image: hisar-backend:local
-    command: ["uvicorn", "sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
+    command: ["uvicorn", "apps.sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
     environment:
       DOCKER_API_URL: http://sandbox-docker-api:2375
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:2}
@@ -824,7 +825,7 @@ services:
     profiles: [app]
     mem_limit: ${SANDBOX_EGRESS_MEM_LIMIT:-128m}
     image: hisar-backend:local
-    command: ["python", "-m", "sandbox_service.egress"]
+    command: ["python", "-m", "apps.sandbox_egress.main"]
     environment:
       SANDBOX_EGRESS_SECRET: ${SANDBOX_EGRESS_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -871,6 +872,9 @@ services:
       - --disable=servicelb
       - --write-kubeconfig-mode=600
       - --tls-san=sandbox-k8s
+      - --node-ip=172.30.245.10                                 # düğüm adresi sabit (iki ağ: outbound + sandboxk8s)
+      - --kube-proxy-arg=nodeport-addresses=172.30.245.0/24   # NodePort yalnızca sandboxk8s ağında (outbound'da değil)
+    hostname: sandbox-k8s       # düğüm adı sabit: konteyner yeniden oluşunca yeni düğüm kaydolmasın
     privileged: true            # M1 K4: k3s kendi kapsayıcı çalışma zamanını yönetir (k3d ile aynı)
     tmpfs: ["/run", "/var/run"]
     ulimits: {nproc: 65535, nofile: {soft: 65535, hard: 65535}}
@@ -881,7 +885,9 @@ services:
       - ./sandbox/k8s/agent-sandbox-v1.0.6.yaml:/var/lib/rancher/k3s/server/manifests/agent-sandbox.yaml:ro
       - ./sandbox/k8s/hisar-base.yaml:/var/lib/rancher/k3s/server/manifests/hisar-base.yaml:ro
     ports: ["127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}:6443"]
-    networks: [outbound]
+    networks:
+      outbound: {}
+      sandboxk8s: {ipv4_address: 172.30.245.10}
     healthcheck:
       test: ["CMD", "kubectl", "get", "--raw", "/readyz"]
       interval: 15s
@@ -1164,6 +1170,11 @@ networks:
     internal: true
   sandboxdocker:       # ADR-042: yalnızca sandbox-service ↔ sandbox-docker-api (Docker soketi)
     internal: true
+  # M1: agent-service / runs-worker ↔ kümedeki sandbox-service (k3s NodePort 30840 yalnızca bu alt ağda)
+  sandboxk8s:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.245.0/24, ip_range: 172.30.245.128/25}]
   # ADR-053: ağlı sandbox konteynerleri ↔ sandbox-egress yalnızca. internal: dışarı rota yok; ad sabit (vekil
   # süzgeci yalnızca bu ağa izin verir, compose dışında açılan konteynerler bu adla bağlanır)
   sandboxnet:

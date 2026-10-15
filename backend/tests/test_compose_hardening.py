@@ -208,6 +208,16 @@ AGENT_SANDBOX_SHA256 = "e6fa909d82392b201ef80003dd91390450266ba356caa9be04a1c89c
 SANDBOXD_COMMIT = "cd0761d5001baaf293460cd382ee318744d6b249"                                 # v1.0.6 etiketi
 
 
+def test_cluster_sandbox_service_reachable_only_from_harness():
+    """M1 adım 3: kümedeki sandbox-service'e yalnızca agent-service ve runs-worker (sandboxk8s, iç ağ); kube-proxy
+    NodePort'u yalnızca o alt ağda açar (k3s'in outbound arayüzünde değil)."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    members = {k for k, s in services.items() if "sandboxk8s" in (s.get("networks") or [])}
+    assert members == {"agent-service", "runs-worker", "sandbox-k8s"} and networks["sandboxk8s"]["internal"] is True
+    subnet = networks["sandboxk8s"]["ipam"]["config"][0]["subnet"]
+    assert f"--kube-proxy-arg=nodeport-addresses={subnet}" in services["sandbox-k8s"]["command"]
+
+
 def test_only_the_sandbox_cluster_is_privileged():
     """M1 K4: k3s kendi containerd'sini yönetir; privileged yalnızca o, API yalnızca 127.0.0.1, Docker soketi yok."""
     assert [n for n, s in SERVICES.items() if s.get("privileged")] == ["sandbox-k8s"]

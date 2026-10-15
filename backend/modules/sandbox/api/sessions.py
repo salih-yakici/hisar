@@ -6,11 +6,9 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
+from modules.sandbox.api.deps import Sessions, get_sessions, require_service
 from modules.sandbox.contract import DomainError, clean_domain
-from sandbox_service.api.auth import require_service
-from sandbox_service.dependencies import get_sessions
-from sandbox_service.domain.spec import Limits
-from sandbox_service.services.sessions import SessionService
+from modules.sandbox.domain.spec import Limits
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
 
@@ -73,12 +71,12 @@ class ListOut(BaseModel):
     files: list[dict]
 
 
-def _isolation(svc: SessionService) -> str:
+def _isolation(svc: Sessions) -> str:
     return "gvisor" if svc.runtime == "runsc" else "runc-dev"
 
 
 @router.post("/sessions", response_model=OpenOut, status_code=201)
-async def open_session(body: OpenIn, svc: SessionService = Depends(get_sessions)):
+async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
     try:
         domains = [clean_domain(d) for d in body.domains]
     except DomainError as exc:
@@ -88,13 +86,13 @@ async def open_session(body: OpenIn, svc: SessionService = Depends(get_sessions)
 
 
 @router.post("/sessions/{session_id}/exec", response_model=ExecOut)
-async def run(session_id: str, body: ExecIn, svc: SessionService = Depends(get_sessions)):
+async def run(session_id: str, body: ExecIn, svc: Sessions = Depends(get_sessions)):
     r = await svc.exec(body.tenant_id, session_id, body.argv, body.timeout_s)
     return ExecOut(**r.__dict__)
 
 
 @router.put("/sessions/{session_id}/files")
-async def put_files(session_id: str, body: PutIn, svc: SessionService = Depends(get_sessions)):
+async def put_files(session_id: str, body: PutIn, svc: Sessions = Depends(get_sessions)):
     try:
         files = {f.path: base64.b64decode(f.content_b64, validate=True) for f in body.files}
     except ValueError:
@@ -103,7 +101,7 @@ async def put_files(session_id: str, body: PutIn, svc: SessionService = Depends(
 
 
 @router.get("/sessions/{session_id}/file", response_model=FileOut)
-async def get_file(session_id: str, tenant_id: UUID, path: str, svc: SessionService = Depends(get_sessions)):
+async def get_file(session_id: str, tenant_id: UUID, path: str, svc: Sessions = Depends(get_sessions)):
     data = await svc.get_file(tenant_id, session_id, path)
     if data is None:
         raise AppError("sandbox_file_not_found", 404, "Dosya yok")
@@ -111,11 +109,11 @@ async def get_file(session_id: str, tenant_id: UUID, path: str, svc: SessionServ
 
 
 @router.get("/sessions/{session_id}/list", response_model=ListOut)
-async def list_files(session_id: str, tenant_id: UUID, path: str = ".", svc: SessionService = Depends(get_sessions)):
+async def list_files(session_id: str, tenant_id: UUID, path: str = ".", svc: Sessions = Depends(get_sessions)):
     return ListOut(files=[{"path": p, "size": s} for p, s in await svc.list_files(tenant_id, session_id, path)])
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
-async def close(session_id: str, tenant_id: UUID, svc: SessionService = Depends(get_sessions)):
+async def close(session_id: str, tenant_id: UUID, svc: Sessions = Depends(get_sessions)):
     await svc.close(tenant_id, session_id)
     return Response(status_code=204)

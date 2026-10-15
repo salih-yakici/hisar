@@ -14,7 +14,6 @@ from agent_service.adapters.rag_search import RagSearch
 from agent_service.adapters.redis_gate import RedisGate
 from agent_service.adapters.run_log_db import DbRunLog
 from agent_service.adapters.runs_db import DbRunStore
-from agent_service.adapters.sandbox_http import HttpSandbox
 from agent_service.adapters.webhook_http import HttpWebhookSender
 from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.config import get_agent_settings
@@ -58,6 +57,7 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 
@@ -214,7 +214,7 @@ def build_sandbox(settings, client: httpx.AsyncClient):
     """Kod çalıştırma (ADR-042): adres ve belirteç verilmişse; yoksa kod araçları hiç verilmez."""
     if not settings.sandbox_service_url or not settings.sandbox_service_token:
         return None
-    return HttpSandbox(client, settings.sandbox_service_url, settings.sandbox_service_token)
+    return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token)
 
 
 def build_file_store(settings, sessions):

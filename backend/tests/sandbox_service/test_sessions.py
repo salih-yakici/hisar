@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from hisar_core.errors import AppError
-from sandbox_service.domain.spec import (
+from modules.sandbox.domain.spec import (
     CHUNK_ENV_BYTES,
     CHUNKS_PER_EXEC,
     Limits,
@@ -18,7 +18,7 @@ from sandbox_service.domain.spec import (
     workspace_path,
     write_batches,
 )
-from sandbox_service.services.sessions import SessionService
+from modules.sandbox.services.sessions import SessionService
 
 CAPS = Limits(2000, 2048, 256, 1024, 300, 1800)
 T1, T2 = uuid.uuid4(), uuid.uuid4()
@@ -150,8 +150,8 @@ async def test_session_lifecycle_files_and_tenant_isolation():
 
 async def test_network_only_with_domains_and_egress_config():
     """ADR-053: izin listesi + çıkış yapılandırması → iç ağ, DNS kapalı, vekil adresi ortamda, imzalı belirteç."""
-    from sandbox_service.domain.egress import verify
-    from sandbox_service.services.sessions import EgressConfig
+    from modules.sandbox.domain.egress import verify
+    from modules.sandbox.services.sessions import EgressConfig
     docker = FakeDocker()
     egress = EgressConfig("hisar_sandboxnet", "172.30.244.250:3128", "s" * 32)
     svc = SessionService(docker, "hisar-sandbox:1", "runsc", CAPS, 1000, 1024, egress, clock=lambda: 1000)

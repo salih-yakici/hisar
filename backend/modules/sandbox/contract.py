@@ -49,6 +49,40 @@ class SandboxDomains(Protocol):
         ...
 
 
+# --- Oturum (ADR-042; M1 adım 3): harness'in sandbox'ı kullandığı yüz -----------------------------------------
+
+
+@dataclass(frozen=True)
+class ExecOutcome:
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    duration_ms: int
+    timed_out: bool
+    truncated: bool
+
+
+class Sandboxes(Protocol):
+    """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, yalıtılmış sandbox (bugün Docker konteyneri,
+    M1 sonunda agent-sandbox claim'i); kurumun izni ve sınırlarıyla."""
+
+    async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
+                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
+        """(oturum kimliği, yalıtım: gvisor | runc-dev). `domains`: ağ izin listesi (ADR-053); boş = ağsız."""
+        ...
+
+    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
+                   timeout_s: int | None = None) -> ExecOutcome: ...
+
+    async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> None: ...
+
+    async def get_file(self, tenant_id: UUID, session_id: str, path: str) -> bytes | None: ...
+
+    async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]: ...
+
+    async def close(self, tenant_id: UUID, session_id: str) -> None: ...
+
+
 # --- Alan adı kuralı ------------------------------------------------------------------------------------------
 
 MAX_DOMAIN = 253

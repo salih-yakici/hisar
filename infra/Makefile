@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-down sandbox-check-k8s up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check-k8s up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -71,6 +71,16 @@ sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümen
 		echo ">> $$img → sandbox-k8s"; \
 		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
 	done
+
+sandbox-cluster-service: check-env ## M1: sandbox-service'i kümeye kurar (imaj + belirteç Secret'ı + Deployment)
+	docker save hisar-backend:local | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null
+	@token=$$(sed -n 's/^SANDBOX_SERVICE_TOKEN=\([^ #]*\).*/\1/p' .env); test -n "$$token" || \
+		{ echo "SANDBOX_SERVICE_TOKEN .env'de yok"; exit 1; }; \
+		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
+		--from-literal=token="$$token" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
+	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-service.yaml
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout restart deploy/sandbox-service >/dev/null
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout status deploy/sandbox-service --timeout=180s
 
 sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
 	$(COMPOSE) --profile sandbox-k8s stop sandbox-k8s

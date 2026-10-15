@@ -1,4 +1,5 @@
-"""Sandbox portunun HTTP uygulaması: sandbox-service (iç ağ, servis belirteci). İçerik loglanmaz (ANAYASA §7.7)."""
+"""`Sandboxes` sözleşmesinin HTTP uygulaması (harness → sandbox-service; M1 adım 3): iç ağ, servis belirteci.
+İçerik loglanmaz (ANAYASA §7.7)."""
 from __future__ import annotations
 
 import base64
@@ -7,13 +8,13 @@ from uuid import UUID
 
 import httpx
 
-from agent_service.ports import ExecOutcome
 from hisar_core.errors import AppError
+from modules.sandbox.contract import ExecOutcome
 
 TOKEN_HEADER = "x-hisar-service-token"
 
 
-class HttpSandbox:
+class HttpSandboxes:
     def __init__(self, client: httpx.AsyncClient, base_url: str, token: str) -> None:
         self._c, self._base, self._h = client, base_url.rstrip("/"), {TOKEN_HEADER: token}
 

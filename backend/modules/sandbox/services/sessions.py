@@ -15,8 +15,8 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from sandbox_service.domain.egress import sign
-from sandbox_service.domain.spec import (
+from modules.sandbox.domain.egress import sign
+from modules.sandbox.domain.spec import (
     READ_CHUNK_BYTES,
     READ_SCRIPT,
     SIZE_SCRIPT,
@@ -32,7 +32,7 @@ from sandbox_service.domain.spec import (
     workspace_path,
     write_batches,
 )
-from sandbox_service.ports import Docker
+from modules.sandbox.ports import Docker
 
 log = logging.getLogger("hisar.sandbox")
 

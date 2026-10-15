@@ -4,8 +4,8 @@ import base64
 
 import pytest
 
-from sandbox_service.domain.egress import connect_target, proxy_token, public_address, sign, verify
-from sandbox_service.egress import EgressProxy
+from modules.sandbox.adapters.egress_proxy import EgressProxy
+from modules.sandbox.domain.egress import connect_target, proxy_token, public_address, sign, verify
 
 SECRET = "s" * 32
 

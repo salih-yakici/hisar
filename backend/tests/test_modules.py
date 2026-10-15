@@ -29,7 +29,6 @@ PROCESS_MODULES = {
     "ingest_worker/workflows/conversations": {"conversations"},
     "ingest_worker/workflows/sandbox": {"sandbox"},
     "api_bridge": {"connections"},
-    "sandbox_service": {"sandbox"},
 }
 PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
 # Süreç kökündeki bağlama ve giriş noktaları (ANAYASA §4): modül uygulamalarını kurar, katmanlara enjekte eder
@@ -165,6 +164,8 @@ def test_modules_import_each_other_only_through_contract():
     bad = []
     for root in code_roots():
         own = root.name if root.parent == MODULES_DIR else None
+        if root == APPS_DIR:                 # `apps/` yalnızca bileşim: modüllerin uygulamasını kurar (§4)
+            continue
         for f in root.rglob("*.py"):
             if root.name in PROCESSES and f.parent == root and f.stem in WIRING:
                 continue
