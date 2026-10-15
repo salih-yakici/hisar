@@ -3,10 +3,10 @@
 from sqlalchemy import text
 
 from hisar_core.db import tenant_session
-from hisar_core.tool_rules import Condition, ToolRule
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.connections.adapters.pg_tool_rules import PgToolRuleRepository
+from modules.connections.contract import Condition, ToolRule
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.repositories.tool_rules import PgToolRuleRepository
 
 
 async def test_rules_crud_agent_read_and_cascade(app_sessions, tenants):

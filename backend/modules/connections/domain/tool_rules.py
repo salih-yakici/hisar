@@ -1,0 +1,100 @@
+"""Kurum kurallarının doğrulaması (ADR-049): portalda kayıt öncesi. Biçim ve değerlendirme sözleşmede."""
+from __future__ import annotations
+
+import unicodedata
+
+from hisar_core.errors import AppError
+from modules.connections.contract import (
+    ALL_TOOLS,
+    CHANNELS,
+    CONDITIONS_MAX,
+    EFFECTS,
+    FIELD_MAX,
+    LIST_MAX,
+    MESSAGE_MAX,
+    NAME_MAX,
+    OPS,
+    VALUE_MAX,
+    Condition,
+    ToolRule,
+    pattern_check,
+)
+
+
+def _text(raw: object, limit: int, what: str) -> str:
+    value = " ".join(unicodedata.normalize("NFC", str(raw or "")).split())
+    if len(value) > limit:
+        raise AppError("tool_rule_invalid", 422, f"{what} en fazla {limit} karakter")
+    return value
+
+
+def clean_condition(c: Condition) -> Condition:
+    path = _text(c.field, FIELD_MAX, "Alan")
+    if not path or any(not part for part in path.split(".")):
+        raise AppError("tool_rule_invalid", 422, "Alan adı boş olamaz (iç içe alanlar nokta ile: fields.project.key)")
+    if c.op not in OPS:
+        raise AppError("tool_rule_invalid", 422, f"Koşul: {', '.join(OPS)}")
+    if c.op in ("exists", "missing"):
+        return Condition(path, c.op, None)
+    if c.op in ("in", "not_in"):
+        items = c.value if isinstance(c.value, list) else [x for x in str(c.value or "").split(",")]
+        values = [v for v in (_text(x, VALUE_MAX, "Değer") for x in items) if v]
+        if not values or len(values) > LIST_MAX:
+            raise AppError("tool_rule_invalid", 422, f"Liste 1–{LIST_MAX} değer olmalı")
+        return Condition(path, c.op, values)
+    value = _text(c.value, VALUE_MAX, "Değer")
+    if not value:
+        raise AppError("tool_rule_invalid", 422, "Değer boş olamaz")
+    if c.op in ("lte", "gte"):
+        try:
+            float(value.replace(",", "."))
+        except ValueError:
+            raise AppError("tool_rule_invalid", 422, f"Sayı karşılaştırması için sayı gir: {value[:40]}") from None
+    if c.op == "matches":
+        try:
+            value = pattern_check("re:" + value)[3:]
+        except AppError as e:
+            raise AppError("tool_rule_invalid", 422, e.message) from None
+    return Condition(path, c.op, value)
+
+
+def clean_rule(rule: ToolRule, write_tools: frozenset[str], known_tools: frozenset[str] | None) -> ToolRule:
+    """`write_tools`: bağlantıda onaylı yazma için açık araçlar; `known_tools`: katalogdaki araçlar
+    (None: denetlenmez)."""
+    name = _text(rule.name, NAME_MAX, "Ad")
+    if not name:
+        raise AppError("tool_rule_invalid", 422, "Kurala bir ad ver")
+    tool = _text(rule.tool, 200, "Araç") or ALL_TOOLS
+    if tool != ALL_TOOLS and known_tools is not None and tool not in known_tools:
+        raise AppError("tool_rule_invalid", 422, f"Bağlantıda böyle bir araç yok: {tool[:60]}")
+    if rule.effect not in EFFECTS:
+        raise AppError("tool_rule_invalid", 422, f"Sonuç: {', '.join(EFFECTS)}")
+    if rule.effect == "approve" and tool != ALL_TOOLS and tool not in write_tools:
+        raise AppError("tool_rule_invalid", 422, "Onay iste yalnızca onaylı yazma araçlarında kullanılabilir")
+    if len(rule.conditions) > CONDITIONS_MAX:
+        raise AppError("tool_rule_invalid", 422, f"En fazla {CONDITIONS_MAX} koşul")
+    channels = tuple(dict.fromkeys(c for c in rule.channels if c))
+    if any(c not in CHANNELS for c in channels):
+        raise AppError("tool_rule_invalid", 422, f"Kanal: {', '.join(CHANNELS)}")
+    return ToolRule(rule.id, name, rule.connection, tool, tuple(clean_condition(c) for c in rule.conditions),
+                    rule.effect, _text(rule.message, MESSAGE_MAX, "Mesaj"), tuple(dict.fromkeys(rule.assistants)),
+                    channels, bool(rule.enabled), rule.position)
+
+
+# --- değerlendirme ---------------------------------------------------------------------------------------------
+
+
+def schema_warnings(rule: ToolRule, schema: dict | None) -> tuple[str, ...]:
+    """Koşuldaki alan aracın girdi şemasında yoksa uyarı (engel değil: şema eksik olabilir)."""
+    if not schema or rule.tool == ALL_TOOLS:
+        return ()
+    out = []
+    for c in rule.conditions:
+        node: object = schema
+        for part in c.field.split("."):
+            props = node.get("properties") if isinstance(node, dict) else None
+            if not isinstance(props, dict) or part not in props:
+                out.append(f"“{c.field}” aracın girdi şemasında yok")
+                break
+            node = props[part]
+    return tuple(out)

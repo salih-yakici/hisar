@@ -18,18 +18,6 @@ THREAD_EVENT_SUBSCRIPTIONS = (
 )
 
 
-class ToolCatalog(Protocol):
-    """Araç kataloğu (ADR-048), tek kiracı bağlamında."""
-
-    async def unembedded_tools(self, limit: int) -> list[tuple[UUID, str, str]]:
-        """Gömmesi olmayan araçlar (bağlantı, ad, metin)."""
-        ...
-
-    async def set_tool_embeddings(self, items: list[tuple[UUID, str, list[float]]]) -> None: ...
-
-
-class ToolCatalogScope(Protocol):
-    def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[ToolCatalog]: ...
 
 
 class QuestionStore(Protocol):
@@ -55,9 +43,6 @@ class QuestionStore(Protocol):
 class QuestionScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[QuestionStore]: ...
 
-
-class ToolEmbedder(Protocol):
-    async def embed_tools(self, texts: list[str], tenant_id: UUID) -> list[list[float]]: ...
 
 
 class QuestionEmbedder(Protocol):

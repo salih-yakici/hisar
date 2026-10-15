@@ -9,6 +9,7 @@ from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import load_defaults
+from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -22,7 +23,7 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 @pytest.fixture
 def scope(app_engine):
-    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
 
 
 @pytest.fixture

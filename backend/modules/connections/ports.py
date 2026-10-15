@@ -1,0 +1,172 @@
+"""connections modülünün dış bağımlılıkları (ANAYASA §4): bağlantı tabloları, LiteLLM MCP geçidi, api-bridge, ad
+çözücü. Servisler yalnızca bunları bilir."""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Any, Protocol
+from uuid import UUID
+
+from hisar_core.limits import Limit
+from modules.connections.contract import McpConnection, McpTool
+from modules.connections.domain.api_tools import Operation, Request
+
+
+class McpRepository(Protocol):
+    async def list(self) -> list[McpConnection]: ...
+    async def get(self, connection_id: UUID) -> McpConnection | None: ...
+
+    async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
+                     server_name: str, server_id: str, created_by: UUID | None, context: str | None = None) -> UUID:
+        """Aynı kısa ad → AppError(mcp_connection_exists)."""
+        ...
+
+    async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None: ...
+    async def set_tools(self, connection_id: UUID, tools: tuple[str, ...],
+                        write_tools: tuple[str, ...] = ()) -> None: ...
+    async def set_context(self, connection_id: UUID, context: str | None) -> None: ...
+    async def set_note(self, connection_id: UUID, note: str | None) -> None: ...
+    async def delete(self, connection_id: UUID) -> None: ...
+
+
+class ToolRuleRepository(Protocol):
+    """Kurum araç kuralları (göç 0042, ADR-049)."""
+
+    async def list(self) -> list: ...
+
+    async def get(self, rule_id: UUID): ...
+
+    async def create(self, rule, connection_id: UUID, actor: str) -> UUID: ...
+
+    async def update(self, rule_id: UUID, rule, connection_id: UUID) -> None: ...
+
+    async def delete(self, rule_id: UUID) -> None: ...
+
+    async def reorder(self, ids: list[UUID]) -> None: ...
+
+
+class ApiConnectionRepository(Protocol):
+    """REST API bağlantıları (göç 0044, ADR-051)."""
+
+    async def create(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None,
+                     source: str, title: str | None, version: str | None, operations: list) -> None: ...
+
+    async def get(self, connection_id: UUID): ...
+
+    async def operations(self, connection_id: UUID) -> list: ...
+
+    async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,
+                         secret_enc: str | None) -> None: ...
+
+
+class ConnectionsUnit(Protocol):
+    """Kiracı bağlamlı tek transaction: bağlantı tabloları + denetim / onay (platform sözleşmeleri) + kısıtlar.
+    Bugün portalın kiracı işlemi sağlar. `tenants.litellm_team()` (platform) ve `assistants.list()` (studio; kural
+    doğrulamasında asistan adları) barındıran sürecin verisidir (M4 / M6'da sözleşmeye)."""
+    mcp: McpRepository
+    api_connections: ApiConnectionRepository
+    tool_rules: ToolRuleRepository
+    audit: Any
+    approvals: Any
+    jobs: Any
+    tenants: Any
+    assistants: Any
+
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+ConnectionsScope = Callable[[UUID], AbstractAsyncContextManager[ConnectionsUnit]]
+
+
+class ApiBridge(Protocol):
+    """api-bridge (ADR-051): REST API'yi MCP sunucusu olarak sunan iç servis. LiteLLM'e kaydedilecek adres ve
+    bağlantı belirteci; çıkış vekilinden spec indirme ve okuma işlemini deneme."""
+
+    def connection_url(self, tenant_id: UUID, connection_id: UUID) -> str: ...
+
+    def connection_token(self, tenant_id: UUID, connection_id: UUID) -> str: ...
+
+    async def fetch_spec(self, url: str) -> str: ...
+
+    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict
+                            ) -> tuple[str, bool]: ...
+
+
+class McpGateway(Protocol):
+    """LiteLLM MCP geçidi (ADR-021), master key ile. Sunucu etkisiz kurulur: izni takım nesnesi verir."""
+
+    async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
+                            description: str) -> str:
+        """LiteLLM sunucu kimliği. Kimlik bilgisi yalnızca LiteLLM'de saklanır."""
+        ...
+
+    async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
+                                 description: str) -> None: ...
+    async def delete_server(self, server_id: str) -> None: ...
+
+    async def list_tools(self, server_name: str) -> list[McpTool]:
+        """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
+        ...
+
+    async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
+        """Takımın görebileceği sunucular ve her birinde çağırabileceği araçlar (tam liste, üzerine yazar)."""
+        ...
+
+
+class HostResolver(Protocol):
+    async def resolve(self, host: str) -> list[str]:
+        """Adın IP adresleri; çözülemezse boş liste."""
+        ...
+
+
+# --- api-bridge: müşterinin REST API'si (ADR-051) ----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ApiTarget:
+    """Bağlantının çağrı bilgisi: kurumun temel adresi ve kimlik (sır çözülmüş, yalnızca bellekte)."""
+    base_url: str
+    auth: str                   # none | bearer | api_key_header | api_key_query | basic
+    auth_name: str | None
+    secret: str | None
+
+
+@dataclass(frozen=True)
+class ApiResponse:
+    status: int
+    content_type: str
+    body: bytes
+
+
+class ApiStore(Protocol):
+    async def target(self, tenant_id: UUID, connection_id: UUID) -> ApiTarget | None: ...
+
+    async def operations(self, tenant_id: UUID, connection_id: UUID) -> list[Operation]: ...
+
+
+class ApiCaller(Protocol):
+    async def send(self, request: Request, target: ApiTarget, timeout_s: float, max_bytes: int) -> ApiResponse: ...
+
+    async def fetch(self, url: str, max_bytes: int) -> bytes: ...
+
+
+# --- Araç kataloğu gömmesi (ADR-048; ingest-worker bağlar) ---------------------------------------------------
+
+
+class ToolCatalog(Protocol):
+    """Araç kataloğu (ADR-048), tek kiracı bağlamında."""
+
+    async def unembedded_tools(self, limit: int) -> list[tuple[UUID, str, str]]:
+        """Gömmesi olmayan araçlar (bağlantı, ad, metin)."""
+        ...
+
+    async def set_tool_embeddings(self, items: list[tuple[UUID, str, list[float]]]) -> None: ...
+
+
+class ToolCatalogScope(Protocol):
+    def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[ToolCatalog]: ...
+
+
+class ToolEmbedder(Protocol):
+    async def embed_tools(self, texts: list[str], tenant_id: UUID) -> list[list[float]]: ...

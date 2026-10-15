@@ -2,9 +2,9 @@
 from sqlalchemy import text
 
 from hisar_core.db import tenant_session
+from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.repositories.mcp import PgMcpRepository
 
 
 async def test_queue_follows_status_and_agent_sees_only_approved(app_sessions, owner_engine, tenants):

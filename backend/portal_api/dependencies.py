@@ -12,7 +12,14 @@ from hisar_core.jobs import JobEvents, Schedule
 from hisar_core.limits import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
+from modules.connections.adapters.bridge_client import HttpApiBridge
+from modules.connections.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.connections.ports import ApiBridge, McpGateway
+from modules.connections.services.api_connections_service import ApiConnectionsService
+from modules.connections.services.mcp_service import McpService
+from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.contract import Evaluations
@@ -53,7 +60,6 @@ from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains
 from modules.sandbox.services.domains import SandboxDomainsService
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
-from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dns_resolver import SystemResolver
@@ -63,7 +69,6 @@ from portal_api.adapters.keycloak_admin import KeycloakUserAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
-from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.litellm_usage import LiteLLMUsage
 from portal_api.adapters.redis_stores import (
     RedisEmbedSessionStore,
@@ -79,7 +84,6 @@ from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
     EVENT_SUBSCRIPTIONS,
     PORTAL_APP,
-    ApiBridge,
     ApiKeyGateway,
     AssistantGateway,
     ChatKeyStore,
@@ -89,7 +93,6 @@ from portal_api.ports import (
     IdentityProvider,
     IdentityUsers,
     LoginStateStore,
-    McpGateway,
     ModelGateway,
     Notifier,
     RateLimiter,
@@ -105,7 +108,6 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
 from portal_api.services.agent_settings_service import AgentSettingsService
-from portal_api.services.api_connections_service import ApiConnectionsService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
@@ -123,7 +125,6 @@ from portal_api.services.files_service import FilesService
 from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.integrity_service import DanglingReferences
-from portal_api.services.mcp_service import McpService
 from portal_api.services.me_service import MeService
 from portal_api.services.notification_service import NotificationService
 from portal_api.services.question_insights_service import QuestionInsightsService
@@ -132,7 +133,6 @@ from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
 from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
-from portal_api.services.tool_rules_service import ToolRulesService
 from portal_api.services.usage_service import UsageService
 from portal_api.services.users_service import UsersService
 from portal_api.services.webhooks_service import WebhooksService
@@ -194,7 +194,7 @@ def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
-                         knowledge=PgKnowledgeTables, evals=PgEvalStore)
+                         knowledge=PgKnowledgeTables, connections=PgConnectionsTables, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:

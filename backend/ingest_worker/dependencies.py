@@ -19,10 +19,10 @@ from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
 from ingest_worker.config import IngestSettings
 from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
-from ingest_worker.services.tool_catalog import ToolCatalogJob
-from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
 from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
+from modules.connections.services.tool_catalog_job import ToolCatalogJob
+from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope

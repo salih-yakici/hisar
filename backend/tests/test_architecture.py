@@ -185,7 +185,7 @@ _INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
     ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M6 (platform: koruma)
-    ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),         # M3 (connections)
+    ("tools/run_eval.py", "modules.connections.workflows.tool_catalog"),         # M3 (connections)
 }
 
 

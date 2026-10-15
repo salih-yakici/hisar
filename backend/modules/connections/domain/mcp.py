@@ -1,0 +1,79 @@
+"""MCP bağlantıları (docs/03 › MCP, ADR-021): saf kurallar. Tipler sözleşmede; dış adres güvenliği `hisar_core.urls`.
+
+Kurum karttan ya da kendi adresiyle bağlantı başvurusu yapar; sunucu LiteLLM'de **etkisiz** kurulur (hiçbir takıma
+açık değil), operatör onaylar, kurum yalnızca sunucunun `readOnlyHint: true` dediği araçları açabilir. Yazma araçları
+ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-040); yıkıcı araçlar açılamaz.
+"""
+from __future__ import annotations
+
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.text import slugify
+from modules.connections.contract import CatalogServer, McpConnection, McpTool
+
+MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
+
+
+def connection_slug(name: str) -> str:
+    """Bağlantının kısa adı: addan, en çok 32 karakter; çok kısaysa önekli."""
+    slug = slugify(name)[:32].strip("-")
+    return slug if len(slug) >= 3 else f"baglanti-{slug}".strip("-")
+
+
+CONTEXT_MAX = 1000
+
+
+def clean_context(raw: str | None) -> str | None:
+    """Bağlantı bağlamı: boşluklar toparlanır, ≤ 1000 karakter; boşsa None."""
+    value = "\n".join(" ".join(line.split()) for line in (raw or "").strip().splitlines()).strip()
+    if len(value) > CONTEXT_MAX:
+        raise AppError("validation_error", 422, f"Bağlam en fazla {CONTEXT_MAX} karakter")
+    return value or None
+
+
+def server_name(tenant_id: UUID, slug: str) -> str:
+    """LiteLLM'de benzersiz ad; araçlar `<ad>-<araç>` önekini alır. LiteLLM adda `-` kabul etmez (ayraç)."""
+    return f"h{tenant_id.hex[:10]}_{slug.replace('-', '_')}"
+
+
+def check_tools(selected: list[str], available: list[McpTool],
+                write: list[str] | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Açılacak araçlar sunucuda olmalı. Okuma listesi yalnızca salt okunur araçlar (ANAYASA §7.8); yazma listesi
+    (ADR-040) yalnızca salt okunur olmayan ve yıkıcı olmayan araçlar — onların her çağrısı kullanıcı onayı ister."""
+    by_name = {t.name: t for t in available}
+    chosen = tuple(dict.fromkeys(selected))
+    writes = tuple(dict.fromkeys(write or []))
+    if len(chosen) + len(writes) > MAX_TOOLS_PER_CONNECTION:
+        raise AppError("validation_error", 422, f"Bağlantı başına en fazla {MAX_TOOLS_PER_CONNECTION} araç")
+    unknown = [t for t in (*chosen, *writes) if t not in by_name]
+    if unknown:
+        raise AppError("validation_error", 422, f"Sunucuda olmayan araç: {', '.join(unknown)}")
+    not_read = [t for t in chosen if not by_name[t].read_only]
+    if not_read:
+        raise AppError("mcp_write_tool_blocked", 422,
+                       f"Yazma yapabilen araç okuma listesinde açılamaz; onaylı yazma olarak aç: {', '.join(not_read)}")
+    destructive = [t for t in writes if by_name[t].destructive]
+    if destructive:
+        raise AppError("mcp_destructive_tool_blocked", 422,
+                       f"Silme gibi geri alınamaz işlem yapan araç açılamaz: {', '.join(destructive)}")
+    read_in_write = [t for t in writes if by_name[t].read_only]
+    if read_in_write:
+        raise AppError("validation_error", 422, f"Salt okunur araç okuma listesinde açılır: {', '.join(read_in_write)}")
+    return chosen, writes
+
+
+def team_permissions(connections: list[McpConnection]) -> dict[str, list[str]]:
+    """Kiracı takımının LiteLLM izni: yalnızca onaylı ve en az bir aracı açık bağlantılar. Boş araç listesi
+    LiteLLM'de "hepsi" anlamına gelebilir; bu yüzden aracı açık olmayan sunucu hiç verilmez. Yazma araçları da
+    izinde (ajan çalıştırabilsin); onaysız çalışmamaları agent-service'in kapısında (ADR-040) — LiteLLM'in /mcp
+    ucu dışarı açık değil, düz model geçişi MCP araç türünü reddeder."""
+    return {c.server_id: [*c.enabled_tools, *c.write_tools] for c in connections
+            if c.status == "approved" and c.server_id and (c.enabled_tools or c.write_tools)}
+
+
+def auto_approvable(card: CatalogServer | None) -> bool:
+    """Operatör onayı yalnızca riskli bağlantılara (karar 2026-10-06, ADR-021 eki): katalog dışı tamamen özel
+    adresler ve bulut sunucuları (veri dışarı çıkar). Katalogdaki kurum içi sunucu (kurumun kendi veri merkezi)
+    onaysız açılır; iç adres koruması (çıkış vekili + adres denetimi) her durumda geçerli."""
+    return card is not None and card.hosting == "kurum-ici" and not card.data_leaves

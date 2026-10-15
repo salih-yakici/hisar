@@ -13,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from hisar_core.errors import AppError
-from portal_api.domain.mcp import check_resolved, clean_url
+from hisar_core.urls import check_resolved, clean_url
 from portal_api.domain.users import normalize_groups
 
 ALIAS_PREFIX = "sso-"

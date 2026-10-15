@@ -15,11 +15,11 @@ from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from modules.connections.adapters.mcp_catalog import load_mcp_catalog
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import PendingApproval
 from portal_api.adapters.guardrail_pack import load_pack
-from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.api import (
     api_keys,
     assistant_dependencies,

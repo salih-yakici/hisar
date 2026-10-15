@@ -9,8 +9,8 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from hisar_core import patterns
 from hisar_core.assistants import BUILTIN_TOOLS, Definition
+from modules.evaluation.contract import tool_matches
 
 WARNING, INFO = "warning", "info"
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
@@ -101,7 +101,7 @@ def _known(expected: str, d: Definition, state: TenantState) -> bool:
     name = expected.strip().lower()
     if name in AGENT_TOOLS or name.startswith("asistan:") or name in {x.assistant for x in d.delegates}:
         return True
-    return any(patterns.tool_matches(expected, f"mcp:{slug}/{tool}")
+    return any(tool_matches(expected, f"mcp:{slug}/{tool}")
                for slug in d.mcp for tool in state.connections.get(slug, Connection("", ())).tools)
 
 

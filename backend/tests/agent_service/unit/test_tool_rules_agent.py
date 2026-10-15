@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from agent_service.ports import StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from hisar_core.tool_rules import Condition, ToolRule
+from modules.connections.contract import Condition, ToolRule
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call
 from tests.agent_service.unit.test_mcp_write import ARGS, PORTAL, SAVER, WRITE_DEF, Client, Dir, Pending, ask

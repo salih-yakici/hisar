@@ -13,14 +13,12 @@ import uuid
 import pytest
 
 from hisar_core.db import tenant_session
-from hisar_core.tool_rules import ToolRule
-from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
+from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
-from modules.connections.contract import McpServer, ToolCatalog
+from modules.connections.adapters.pg_tool_rules import PgToolRuleRepository
+from modules.connections.contract import McpServer, McpTool, ToolCatalog, ToolRule
+from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.domain.mcp import McpTool
-from portal_api.repositories.mcp import PgMcpRepository
-from portal_api.repositories.tool_rules import PgToolRuleRepository
 from tests.contracts.connections.fakes import FakeToolCatalog, _Connection
 
 SCHEMA = {"type": "object", "properties": {"id": {"type": "string"}}}

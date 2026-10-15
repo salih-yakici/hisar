@@ -2,9 +2,16 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from hisar_core.api_tools import Operation
 from hisar_core.identity import Principal
-from hisar_core.tool_rules import Condition, ToolRule
+from modules.connections.contract import (
+    ApiConnections,
+    ApiSource,
+    Condition,
+    McpConnection,
+    McpConnections,
+    ToolRule,
+    ToolRules,
+)
 from portal_api.api.schemas import (
     ApiConnectIn,
     ApiCredentialsIn,
@@ -31,10 +38,6 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_api_connections_service, get_mcp_service, get_tool_rules_service
-from portal_api.domain.mcp import McpConnection
-from portal_api.services.api_connections_service import ApiConnectionsService, ApiSource
-from portal_api.services.mcp_service import McpService
-from portal_api.services.tool_rules_service import ToolRulesService
 
 router = APIRouter(prefix="/mcp")
 
@@ -48,7 +51,7 @@ def _out(c: McpConnection) -> McpConnectionOut:
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
-async def catalog(principal: Principal = Depends(current_principal), svc: McpService = Depends(get_mcp_service)):
+async def catalog(principal: Principal = Depends(current_principal), svc: McpConnections = Depends(get_mcp_service)):
     return [McpCatalogOut(slug=c.slug, name=c.name, vendor=c.vendor, category=c.category, hosting=c.hosting,
                           data_leaves=c.data_leaves, connectable=c.connectable, auth=c.auth,
                           description=c.description, url=c.url, context_label=c.context_label,
@@ -57,20 +60,21 @@ async def catalog(principal: Principal = Depends(current_principal), svc: McpSer
 
 
 @router.get("/connections", response_model=list[McpConnectionOut])
-async def connections(principal: Principal = Depends(current_principal), svc: McpService = Depends(get_mcp_service)):
+async def connections(principal: Principal = Depends(current_principal),
+                      svc: McpConnections = Depends(get_mcp_service)):
     return [_out(c) for c in await svc.list(principal)]
 
 
 @router.post("/connections", response_model=McpConnectionOut, status_code=201)
 async def connect(body: McpConnectIn, principal: Principal = Depends(current_principal),
-                  svc: McpService = Depends(get_mcp_service)):
+                  svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.connect(principal, name=body.name, catalog_slug=body.catalog_slug, url=body.url,
                                   auth=body.auth, secret=body.secret, user_id=None, context=body.context))
 
 
 @router.get("/connections/{connection_id}/tools", response_model=McpToolsOut)
 async def tools(connection_id: UUID, principal: Principal = Depends(current_principal),
-                svc: McpService = Depends(get_mcp_service)):
+                svc: McpConnections = Depends(get_mcp_service)):
     connection, available = await svc.tools(principal, connection_id)
     enabled, writes = set(connection.enabled_tools), set(connection.write_tools)
     return McpToolsOut(connection=_out(connection), tools=[
@@ -82,26 +86,26 @@ async def tools(connection_id: UUID, principal: Principal = Depends(current_prin
 
 @router.put("/connections/{connection_id}/tools", response_model=McpConnectionOut)
 async def set_tools(connection_id: UUID, body: McpToolsIn, principal: Principal = Depends(current_principal),
-                    svc: McpService = Depends(get_mcp_service)):
+                    svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.set_tools(principal, connection_id, body.tools, body.write_tools))
 
 
 @router.patch("/connections/{connection_id}", response_model=McpConnectionOut)
 async def set_context(connection_id: UUID, body: McpContextIn, principal: Principal = Depends(current_principal),
-                      svc: McpService = Depends(get_mcp_service)):
+                      svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.set_context(principal, connection_id, body.context))
 
 
 @router.put("/connections/{connection_id}/credentials", response_model=McpConnectionOut)
 async def update_credentials(connection_id: UUID, body: McpCredentialsIn,
                              principal: Principal = Depends(current_principal),
-                             svc: McpService = Depends(get_mcp_service)):
+                             svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.update_credentials(principal, connection_id, body.auth, body.secret))
 
 
 @router.delete("/connections/{connection_id}", status_code=204)
 async def delete(connection_id: UUID, principal: Principal = Depends(current_principal),
-                 svc: McpService = Depends(get_mcp_service)):
+                 svc: McpConnections = Depends(get_mcp_service)):
     await svc.delete(principal, connection_id)
     return Response(status_code=204)
 
@@ -123,27 +127,27 @@ def _rule_in(body: ToolRuleIn, rule_id: UUID | None = None) -> ToolRule:
 
 @router.get("/rules", response_model=list[ToolRuleOut])
 async def list_rules(principal: Principal = Depends(current_principal),
-                     svc: ToolRulesService = Depends(get_tool_rules_service)):
+                     svc: ToolRules = Depends(get_tool_rules_service)):
     return [_rule_out(r) for r in await svc.list(principal)]
 
 
 @router.post("/rules", response_model=ToolRuleOut, status_code=201)
 async def create_rule(body: ToolRuleIn, principal: Principal = Depends(current_principal),
-                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+                      svc: ToolRules = Depends(get_tool_rules_service)):
     saved = await svc.create(principal, _rule_in(body))
     return _rule_out(saved.rule, saved.warnings)
 
 
 @router.put("/rules/order", response_model=list[ToolRuleOut])
 async def reorder_rules(body: ToolRulesOrderIn, principal: Principal = Depends(current_principal),
-                        svc: ToolRulesService = Depends(get_tool_rules_service)):
+                        svc: ToolRules = Depends(get_tool_rules_service)):
     """Sıra: ilk eşleşen kural karar verir."""
     return [_rule_out(r) for r in await svc.reorder(principal, body.ids)]
 
 
 @router.post("/rules/test", response_model=ToolRuleTestOut)
 async def test_rules(body: ToolRuleTestIn, principal: Principal = Depends(current_principal),
-                     svc: ToolRulesService = Depends(get_tool_rules_service)):
+                     svc: ToolRules = Depends(get_tool_rules_service)):
     """Kaydetmeden dene: örnek girdiyle hangi kural ne der."""
     draft = _rule_in(body.draft, body.draft_id) if body.draft else None
     v = await svc.test(principal, body.connection, body.tool, body.arguments, body.assistant, body.channel, draft)
@@ -153,14 +157,14 @@ async def test_rules(body: ToolRuleTestIn, principal: Principal = Depends(curren
 
 @router.put("/rules/{rule_id}", response_model=ToolRuleOut)
 async def update_rule(rule_id: UUID, body: ToolRuleIn, principal: Principal = Depends(current_principal),
-                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+                      svc: ToolRules = Depends(get_tool_rules_service)):
     saved = await svc.update(principal, rule_id, _rule_in(body, rule_id))
     return _rule_out(saved.rule, saved.warnings)
 
 
 @router.delete("/rules/{rule_id}", status_code=204)
 async def delete_rule(rule_id: UUID, principal: Principal = Depends(current_principal),
-                      svc: ToolRulesService = Depends(get_tool_rules_service)):
+                      svc: ToolRules = Depends(get_tool_rules_service)):
     await svc.delete(principal, rule_id)
     return Response(status_code=204)
 
@@ -172,7 +176,7 @@ def _source(body: ApiSourceIn) -> ApiSource:
                             "params": [p.model_dump(by_alias=True) for p in op.params]} for op in body.operations))
 
 
-def _op_out(op: Operation) -> ApiOperationOut:
+def _op_out(op) -> ApiOperationOut:          # connections'ın işlemi (ApiDetail.operations)
     return ApiOperationOut(name=op.name, method=op.method, path=op.path, description=op.description,
                            kind=op.kind, params=[p.name for p in op.params],  # type: ignore[arg-type]
                            has_body=op.body is not None)
@@ -180,7 +184,7 @@ def _op_out(op: Operation) -> ApiOperationOut:
 
 @router.post("/api/preview", response_model=ApiPreviewOut)
 async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_principal),
-                      svc: ApiConnectionsService = Depends(get_api_connections_service)):
+                      svc: ApiConnections = Depends(get_api_connections_service)):
     """Kaydetmeden: spec ya da elle uçlardan çıkan işlemler, sınıfları ve uyarılar."""
     r = await svc.preview(principal, _source(body))
     return ApiPreviewOut(title=r.title, version=r.version, servers=r.servers[:5], warnings=r.warnings[:50],
@@ -189,7 +193,7 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
 
 @router.post("/api/connections", response_model=McpConnectionOut, status_code=201)
 async def api_connect(body: ApiConnectIn, principal: Principal = Depends(current_principal),
-                      svc: ApiConnectionsService = Depends(get_api_connections_service)):
+                      svc: ApiConnections = Depends(get_api_connections_service)):
     return _out(await svc.connect(principal, name=body.name, base_url=body.base_url, auth=body.auth,
                                   auth_name=body.auth_name, secret=body.secret, source=_source(body.source),
                                   selected=body.selected, kinds=dict(body.kinds), context=body.context,
@@ -198,7 +202,7 @@ async def api_connect(body: ApiConnectIn, principal: Principal = Depends(current
 
 @router.get("/api/connections/{connection_id}", response_model=ApiDetailOut)
 async def api_detail(connection_id: UUID, principal: Principal = Depends(current_principal),
-                     svc: ApiConnectionsService = Depends(get_api_connections_service)):
+                     svc: ApiConnections = Depends(get_api_connections_service)):
     d = await svc.detail(principal, connection_id)
     return ApiDetailOut(connection=_out(d.connection), auth=d.auth, auth_name=d.auth_name,  # type: ignore[arg-type]
                         source=d.source, spec_title=d.spec_title, spec_version=d.spec_version,  # type: ignore[arg-type]
@@ -208,13 +212,13 @@ async def api_detail(connection_id: UUID, principal: Principal = Depends(current
 @router.put("/api/connections/{connection_id}/credentials", response_model=McpConnectionOut)
 async def api_credentials(connection_id: UUID, body: ApiCredentialsIn,
                           principal: Principal = Depends(current_principal),
-                          svc: ApiConnectionsService = Depends(get_api_connections_service)):
+                          svc: ApiConnections = Depends(get_api_connections_service)):
     return _out(await svc.update_credentials(principal, connection_id, body.auth, body.auth_name, body.secret))
 
 
 @router.post("/api/connections/{connection_id}/try", response_model=ApiTryOut)
 async def api_try(connection_id: UUID, body: ApiTryIn, principal: Principal = Depends(current_principal),
-                  svc: ApiConnectionsService = Depends(get_api_connections_service)):
+                  svc: ApiConnections = Depends(get_api_connections_service)):
     """Okuma işlemini örnek girdiyle dene (gerçek sistem; yanıt loglanmaz)."""
     text, error = await svc.try_operation(principal, connection_id, body.name, body.arguments)
     return ApiTryOut(text=text[:4000], is_error=error)

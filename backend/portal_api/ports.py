@@ -43,7 +43,6 @@ from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satis
 from portal_api.domain.general_assistant import GeneralAssistantSettings
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
-from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.publish import AssistantVersion, PublishRules
 from portal_api.domain.session import SessionData
 from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
@@ -212,56 +211,7 @@ class GuardrailRepository(Protocol):
         ...
 
 
-class McpRepository(Protocol):
-    async def list(self) -> list[McpConnection]: ...
-    async def get(self, connection_id: UUID) -> McpConnection | None: ...
 
-    async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
-                     server_name: str, server_id: str, created_by: UUID | None, context: str | None = None) -> UUID:
-        """Aynı kısa ad → AppError(mcp_connection_exists)."""
-        ...
-
-    async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None: ...
-    async def set_tools(self, connection_id: UUID, tools: tuple[str, ...],
-                        write_tools: tuple[str, ...] = ()) -> None: ...
-    async def set_context(self, connection_id: UUID, context: str | None) -> None: ...
-    async def set_note(self, connection_id: UUID, note: str | None) -> None: ...
-    async def delete(self, connection_id: UUID) -> None: ...
-
-
-class ApiBridge(Protocol):
-    """api-bridge (ADR-051): REST API'yi MCP sunucusu olarak sunan iç servis. LiteLLM'e kaydedilecek adres ve
-    bağlantı belirteci; çıkış vekilinden spec indirme ve okuma işlemini deneme."""
-
-    def connection_url(self, tenant_id: UUID, connection_id: UUID) -> str: ...
-
-    def connection_token(self, tenant_id: UUID, connection_id: UUID) -> str: ...
-
-    async def fetch_spec(self, url: str) -> str: ...
-
-    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict
-                            ) -> tuple[str, bool]: ...
-
-
-class McpGateway(Protocol):
-    """LiteLLM MCP geçidi (ADR-021), master key ile. Sunucu etkisiz kurulur: izni takım nesnesi verir."""
-
-    async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
-                            description: str) -> str:
-        """LiteLLM sunucu kimliği. Kimlik bilgisi yalnızca LiteLLM'de saklanır."""
-        ...
-
-    async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
-                                 description: str) -> None: ...
-    async def delete_server(self, server_id: str) -> None: ...
-
-    async def list_tools(self, server_name: str) -> list[McpTool]:
-        """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
-        ...
-
-    async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
-        """Takımın görebileceği sunucular ve her birinde çağırabileceği araçlar (tam liste, üzerine yazar)."""
-        ...
 
 
 class HostResolver(Protocol):
@@ -552,34 +502,6 @@ class GeneralAssistantRepository(Protocol):
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
-class ToolRuleRepository(Protocol):
-    """Kurum araç kuralları (göç 0042, ADR-049)."""
-
-    async def list(self) -> list: ...
-
-    async def get(self, rule_id: UUID): ...
-
-    async def create(self, rule, connection_id: UUID, actor: str) -> UUID: ...
-
-    async def update(self, rule_id: UUID, rule, connection_id: UUID) -> None: ...
-
-    async def delete(self, rule_id: UUID) -> None: ...
-
-    async def reorder(self, ids: list[UUID]) -> None: ...
-
-
-class ApiConnectionRepository(Protocol):
-    """REST API bağlantıları (göç 0044, ADR-051)."""
-
-    async def create(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None,
-                     source: str, title: str | None, version: str | None, operations: list) -> None: ...
-
-    async def get(self, connection_id: UUID): ...
-
-    async def operations(self, connection_id: UUID) -> list: ...
-
-    async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,
-                         secret_enc: str | None) -> None: ...
 
 
 class TenantUnitOfWork(Protocol):
@@ -596,7 +518,7 @@ class TenantUnitOfWork(Protocol):
     assistants: AssistantRepository
     guardrails: GuardrailRepository
     embeds: EmbedRepository
-    mcp: McpRepository
+    mcp: Any                 # connections (ConnectionsTablesFor, M3)
     evals: EvalRecords                  # evaluation sözleşmesi (H19); işlemle birlikte
     billing: BillingRepository
     runs: AssistantRunRepository
@@ -612,8 +534,8 @@ class TenantUnitOfWork(Protocol):
     generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
     webhooks: WebhookRepository
-    tool_rules: ToolRuleRepository
-    api_connections: ApiConnectionRepository
+    tool_rules: Any                 # connections (ConnectionsTablesFor, M3)
+    api_connections: Any                 # connections (ConnectionsTablesFor, M3)
     approvals: Approvals         # onay (dört göz): platform sözleşmesi (HS)
     limit_history: LimitHistory
 

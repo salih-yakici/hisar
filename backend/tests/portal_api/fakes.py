@@ -332,7 +332,7 @@ class _FakeMcp:
 
     async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None,
                      kind="mcp"):
-        from portal_api.domain.mcp import McpConnection
+        from modules.connections.contract import McpConnection
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
         c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
@@ -388,7 +388,7 @@ class FakeMcpGateway:
     """LiteLLM MCP geçidi yerine: sunucular, araçları ve takım izinleri."""
 
     def __init__(self) -> None:
-        from portal_api.domain.mcp import McpTool
+        from modules.connections.contract import McpTool
         self.servers: dict[str, dict] = {}                      # server_id → {name, url, auth, secret}
         self.team_permissions: dict[str, dict] = {}
         self.tools = [McpTool("izin_bakiyesi", "İzin bakiyesi", "Kalan izin", True),
@@ -1384,7 +1384,7 @@ class _FakeApiConnections:
                                                   "version": version, "ops": list(operations)}
 
     async def get(self, connection_id):
-        from portal_api.repositories.api_connections import ApiConnectionInfo
+        from modules.connections.adapters.pg_api_connections import ApiConnectionInfo
         row = self._mine(connection_id)
         return ApiConnectionInfo(connection_id, row["auth"], row["auth_name"], row["secret_enc"] is not None,
                                  row["source"], row["title"], row["version"]) if row else None

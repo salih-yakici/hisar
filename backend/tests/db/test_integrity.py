@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.limits import load_defaults
+from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
@@ -22,7 +23,7 @@ from portal_api.services.integrity_service import DanglingReferences
 def integrity(app_engine):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals,
-                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, evals=PgEvalStore)
+                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, evals=PgEvalStore)
     return DanglingReferences(None, scope), sessions
 
 

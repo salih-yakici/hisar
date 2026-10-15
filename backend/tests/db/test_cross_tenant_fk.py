@@ -65,6 +65,7 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
     from hisar_core.db import tenant_session
     from hisar_core.errors import AppError
     from hisar_core.limits import load_defaults
+    from modules.connections.adapters.pg_tables import PgConnectionsTables
     from modules.harness.adapters.pg_tables import PgHarnessTables
     from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
     from modules.platform.adapters.pg_approvals import PgApprovals
@@ -75,7 +76,7 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
 
     acme, globex = tenants["acme"], tenants["globex"]
     scope = PgTenantScope(app_sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog,
-                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
     with pytest.raises(AppError) as e:
         async with scope(acme["tenant"]) as uow:
             await _require_collections(uow, (globex["collection"],))

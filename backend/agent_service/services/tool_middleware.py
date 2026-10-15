@@ -37,9 +37,9 @@ from agent_service.domain.policy import Decision, auto_approved
 from agent_service.domain.run_context import RunContext
 from agent_service.ports import PendingActions, ToolCatalog
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
-from hisar_core import tool_rules
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.connections.contract import evaluate as evaluate_rules
 
 log = logging.getLogger("hisar.agent")
 CODE_STEP_OUTPUT = 4000                 # adımda gösterilen kod / çıktı (yalnızca portal)
@@ -185,7 +185,7 @@ class ToolRules(AgentMiddleware):
         if binding is None:
             return await handler(request)
         args, ctx = _args(request), _ctx(request)
-        verdict = tool_rules.evaluate(await run.rules(ctx), binding.connection_slug, binding.tool, args,
+        verdict = evaluate_rules(await run.rules(ctx), binding.connection_slug, binding.tool, args,
                                       run.assistant.slug, ctx.channel, binding.write)
         if verdict.effect == "approve":
             self.forced.add(str(request.tool_call.get("id") or ""))

@@ -3,7 +3,7 @@
 Karar: `allow` (çalışır) · `approve` (kullanıcı onayına kadar durur) · `dry_run` (dış sisteme gitmez, kuru sonuç) ·
 `deny` (araç modele verilmez). Girdiler: aracın türü, kanal, asistanın onaylı yazma ayarı, kurumun izni (aracın
 kurumda yazma için açık olması — bağlamada zaten süzülür), çağıranın kimliği. Kurum kuralları (ADR-049)
-`hisar_core.tool_rules` ile ayrıca değerlendirilir ve bu kararı yalnızca daraltır.
+connections sözleşmesinin `evaluate`'i ile ayrıca değerlendirilir ve bu kararı yalnızca daraltır.
 """
 from __future__ import annotations
 

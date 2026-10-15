@@ -1,6 +1,6 @@
 """HTTP sözleşmesi: MCP marketplace ve bağlantılar (docs/03 › MCP, ADR-021)."""
 from hisar_core.identity import Role
-from portal_api.services.mcp_service import McpService
+from modules.connections.services.mcp_service import McpService
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -227,7 +227,7 @@ async def test_tool_catalog_saved_on_approval_and_refreshed(client, idp, world, 
     """ADR-048: onay ve araç kaydı kataloğu yazar (şemasıyla); yenileme süresi dolanları okur, ulaşılamayan atlanır."""
     from uuid import UUID
 
-    from portal_api.domain.mcp import McpTool
+    from modules.connections.contract import McpTool
     t = await _setup(client, idp, world)
     c = await _connect(client)
     await _approve(client, world, mcp_gw, resolver, t, c["id"])
@@ -246,7 +246,7 @@ async def test_tool_catalog_saved_on_approval_and_refreshed(client, idp, world, 
 
 
 def test_schema_hash_changes_with_description_or_schema():
-    from portal_api.domain.mcp import McpTool
+    from modules.connections.contract import McpTool
     a = McpTool("t", None, "açıklama", True, input_schema={"type": "object"})
     assert a.schema_hash == McpTool("t", "başlık", "açıklama", True, input_schema={"type": "object"}).schema_hash
     assert a.schema_hash != McpTool("t", None, "başka", True, input_schema={"type": "object"}).schema_hash

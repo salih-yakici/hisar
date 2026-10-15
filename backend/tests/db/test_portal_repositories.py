@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.config import get_settings
 from hisar_core.identity import Role
 from hisar_core.limits import load_defaults
+from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -16,7 +17,7 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 
 async def test_user_lookup_is_tenant_isolated(app_engine, tenants):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
     async with scope(tenants["acme"]["tenant"]) as uow:
         assert (await uow.users.get_by_subject("kc-acme")).role is Role.OWNER
         assert await uow.users.get_by_subject("kc-globex") is None      # başka kiracının kullanıcısı
@@ -24,20 +25,20 @@ async def test_user_lookup_is_tenant_isolated(app_engine, tenants):
 
 async def test_touch_login_never_creates_member(app_engine, tenants):
     """ADR-015: üyelik yalnızca davetle; giriş satır oluşturmaz."""
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
     async with scope(tenants["acme"]["tenant"]) as uow:
         assert await uow.users.touch_login("kc-davetsiz", "x@acme.test") is None
         assert await uow.users.get_by_subject("kc-davetsiz") is None
 
 
 async def test_touch_login_keeps_existing_role(app_engine, tenants):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
     async with scope(tenants["acme"]["tenant"]) as uow:
         assert (await uow.users.touch_login("kc-acme", "admin@acme.test")).role is Role.OWNER
 
 
 async def test_tenant_repository_sees_only_own_row(app_engine, tenants):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
     async with scope(tenants["globex"]["tenant"]) as uow:
         t = await uow.tenants.get()
         limits = await uow.effective_limits()

@@ -3,12 +3,12 @@ sırasıyla); kiracı ayrımı; bağlantı silinince API tabloları gider."""
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from api_bridge.adapters.store_db import DbApiStore
-from hisar_core.api_tools import manual_operation
 from hisar_core.db import tenant_session
 from hisar_core.secretbox import SecretBox
-from portal_api.repositories.api_connections import PgApiConnectionRepository
-from portal_api.repositories.mcp import PgMcpRepository
+from modules.connections.adapters.pg_api_connections import PgApiConnectionRepository
+from modules.connections.adapters.pg_bridge_store import DbApiStore
+from modules.connections.adapters.pg_mcp import PgMcpRepository
+from modules.connections.domain.api_tools import manual_operation
 
 BOX = SecretBox("k" * 40)
 OPS = [manual_operation({"method": "get", "path": "/izin/{no}", "name": "izin_bakiyesi",

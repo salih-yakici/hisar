@@ -259,3 +259,8 @@ def normalize_groups(groups: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     if len(unique) > MAX_GROUPS or any(not re.fullmatch(GROUP_PATTERN, g) for g in unique):
         raise AppError("validation_error", 422, f"Gruplar en fazla {MAX_GROUPS}, biçim {GROUP_PATTERN}")
     return unique
+
+
+def decided_audit(actor: Any, request: Any) -> dict:
+    """Dört gözle uygulanan işlemin denetim kaydında isteyen ve onaylayan birlikte (ADR-052)."""
+    return {"by": actor.subject, "requested_by": request.requested_by, "change_request": str(request.id)}

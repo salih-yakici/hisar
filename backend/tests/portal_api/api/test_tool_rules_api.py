@@ -1,7 +1,7 @@
 """H9 (ADR-049) HTTP sözleşmesi: kurum araç kuralları — doğrulama (katalog, yazma aracı, asistan), şema uyarısı,
 sıra, deneme ucu (kaydetmeden), sınır, yalnızca owner/admin, kiracı ayrımı, bağlantı silinince kurallar gider."""
 from hisar_core.identity import Role
-from portal_api.domain.mcp import McpTool
+from modules.connections.contract import McpTool
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in

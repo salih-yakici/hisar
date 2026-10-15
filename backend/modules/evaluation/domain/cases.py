@@ -10,9 +10,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from hisar_core import patterns
 from hisar_core.errors import AppError
-from modules.evaluation.contract import BEHAVIORS, EvalCase, MockSpec, ToolExpectation
+from modules.evaluation.contract import BEHAVIORS, EvalCase, MockSpec, ToolExpectation, pattern_check
 
 QUESTION_MAX = 2000
 EXPECTED_MAX = 4000
@@ -56,7 +55,7 @@ def _pattern_map(raw: object, row: int, rules: AgentRules, what: str) -> dict[st
         if not name:
             raise AppError("validation_error", 422, f"{row}. satır: {what} alan adı boş")
         try:
-            out[name] = patterns.check(str(value), rules.pattern_max)
+            out[name] = pattern_check(str(value), rules.pattern_max)
         except AppError as exc:
             raise AppError("validation_error", 422, f"{row}. satır: {exc.message}") from None
     return out

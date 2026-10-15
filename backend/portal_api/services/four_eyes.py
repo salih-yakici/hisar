@@ -4,13 +4,7 @@ dönen `PendingApproval`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
 from hisar_core.assistants import Definition
-from hisar_core.identity import Principal
-from modules.platform.contract import SUMMARY_MAX, change
-
-
-def decided_audit(actor: Principal, request) -> dict:
-    """Uygulanan işlemin denetim kaydında isteyen ve onaylayan birlikte."""
-    return {"by": actor.subject, "requested_by": request.requested_by, "change_request": str(request.id)}
+from modules.platform.contract import SUMMARY_MAX, change, decided_audit  # noqa: F401 — platform sözleşmesinde (M3)
 
 
 def definition_changes(before: Definition | None, after: Definition, before_collections: tuple = (),

@@ -16,6 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.sealedbox import SealedBox
+from modules.connections.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+from modules.connections.adapters.pg_tables import PgConnectionsTables
+from modules.connections.services.mcp_service import McpService
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
@@ -32,9 +36,7 @@ from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
-from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.litellm_usage import LiteLLMUsage
-from portal_api.adapters.mcp_catalog import load_mcp_catalog
 from portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
 from portal_api.config import get_ops_settings
 from portal_api.dependencies import usage_model_label
@@ -43,7 +45,6 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.assistant_health_service import AssistantHealthService
-from portal_api.services.mcp_service import McpService
 from portal_api.services.ops_auth_service import OpsAuthService
 from portal_api.services.ops_console_service import OpsConsoleService
 from portal_api.services.ops_health_service import OpsHealthService
@@ -63,7 +64,8 @@ def _jobs_client(database_url: str) -> DBOSClient:
 def _scope(state) -> PgTenantScope:
     return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
                          audit=PgAuditLog, approvals=PgApprovals,
-                         idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables)
+                         idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
+                         connections=PgConnectionsTables)
 
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
@@ -76,7 +78,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     return ProvisioningService(
         PgTenantDirectory(sessions),
         PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency,
-                      harness=PgHarnessTables, knowledge=PgKnowledgeTables),
+                      harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
@@ -102,7 +104,8 @@ def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals,
-                                    idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables),
+                                    idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
+                         connections=PgConnectionsTables),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 

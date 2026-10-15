@@ -1,7 +1,6 @@
 """Kiracının asistanı (docs/03 › Asistanlar, docs/07 › Şablon ve çatallama)."""
 from __future__ import annotations
 
-import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,10 +8,9 @@ from uuid import UUID
 
 from hisar_core.assistants import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Definition, Template, fingerprint
 from hisar_core.errors import AppError
+from hisar_core.text import slugify
 
 MAX_COLLECTIONS = 20
-_TR = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "İ": "i", "ö": "o", "ş": "s", "ü": "u",
-                     "Ç": "c", "Ğ": "g", "Ö": "o", "Ş": "s", "Ü": "u", "â": "a", "î": "i", "û": "u"})
 
 
 @dataclass(frozen=True)
@@ -52,8 +50,7 @@ def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:
 
 
 def slug_base(name: str) -> str:
-    text = unicodedata.normalize("NFKD", name.translate(_TR)).encode("ascii", "ignore").decode().lower()
-    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:44].strip("-")
+    slug = slugify(name)[:44].strip("-")
     slug = slug if len(slug) >= 3 else f"asistan-{slug}".strip("-")
     return f"{slug}-1" if slug in RESERVED_SLUGS else slug
 

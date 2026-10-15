@@ -10,11 +10,11 @@ from agent_service.adapters.runs_db import DbRunStore
 from agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
-from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
+from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.connections.contract import McpTool
+from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.domain.mcp import McpTool
-from portal_api.repositories.mcp import PgMcpRepository
 
 
 def _vec(i: int) -> list[float]:

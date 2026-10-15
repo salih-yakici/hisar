@@ -11,13 +11,12 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.connections.contract import McpConnection, McpConnections
 from portal_api.domain.billing import clean_billing
-from portal_api.domain.mcp import McpConnection
 from portal_api.domain.operator import TenantDetail, TenantSummary
 from portal_api.domain.tenant import TenantStatus
 from portal_api.domain.usage import Metrics, by_model, fill_days, price_days, relabel_models, total
 from portal_api.ports import ApiKeyGateway, OpsDirectory, OpsMcpQueue, TeamAdmin, UsageSource
-from portal_api.services.mcp_service import McpService
 from portal_api.services.provisioning_service import ProvisioningService
 
 USAGE_DAYS = 30
@@ -27,7 +26,7 @@ _USAGE_CONCURRENCY = 8
 
 class OpsConsoleService:
     def __init__(self, provisioning: ProvisioningService, directory: OpsDirectory, mcp_queue: OpsMcpQueue,
-                 mcp: McpService, usage: UsageSource, model_label: Callable[[str], str] = str,
+                 mcp: McpConnections, usage: UsageSource, model_label: Callable[[str], str] = str,
                  teams: TeamAdmin | None = None, keys: ApiKeyGateway | None = None) -> None:
         self._provisioning, self._directory = provisioning, directory
         self._mcp_queue, self._mcp, self._usage, self._label = mcp_queue, mcp, usage, model_label

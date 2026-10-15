@@ -5,15 +5,9 @@ from datetime import UTC, datetime
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.domain.mcp import (
-    McpConnection,
-    McpTool,
-    check_resolved,
-    check_tools,
-    clean_url,
-    server_name,
-    team_permissions,
-)
+from hisar_core.urls import check_resolved, clean_url
+from modules.connections.contract import McpConnection, McpTool
+from modules.connections.domain.mcp import check_tools, server_name, team_permissions
 
 
 @pytest.mark.parametrize("url", ["https://mcp.firma.com.tr/", "https://api.githubcopilot.com/mcp/",

@@ -5,8 +5,7 @@ import math
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from hisar_core.tool_rules import ToolRule
-from modules.connections.contract import CatalogTool, McpServer
+from modules.connections.contract import CatalogTool, McpServer, ToolRule
 
 
 @dataclass

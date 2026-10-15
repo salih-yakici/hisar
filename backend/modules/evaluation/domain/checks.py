@@ -9,8 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from hisar_core import patterns
-from modules.evaluation.contract import EvalCase, Verdict
+from modules.evaluation.contract import EvalCase, Verdict, args_match, step_matches
 from modules.evaluation.domain.cases import norm
 
 # Kapsam dışı sorularda beklenen davranış: "bulunamadı" (agent-service sabit cevabı da bunu içerir)
@@ -88,7 +87,7 @@ def flat_steps(steps: list[dict] | tuple[dict, ...], ancestors: tuple[str, ...] 
 
 
 def _matches(expected: str, step: dict) -> bool:
-    return patterns.step_matches(expected, str(step.get("tool", "")), step.get("ancestors") or ())
+    return step_matches(expected, str(step.get("tool", "")), step.get("ancestors") or ())
 
 
 def _is_write(step: dict) -> bool:
@@ -104,7 +103,7 @@ def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: s
         tools_ok = True
         for e in case.expect_tools:
             hits = [s for s in flat if _matches(e.tool, s)
-                    and patterns.args_match(e.args, s.get("arguments") or {})]
+                    and args_match(e.args, s.get("arguments") or {})]
             if len(hits) < e.min or (e.max is not None and len(hits) > e.max):
                 tools_ok = False
                 called = [s for s in flat if _matches(e.tool, s)]

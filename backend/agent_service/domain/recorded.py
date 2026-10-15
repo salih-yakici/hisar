@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from hisar_core import patterns
+from modules.evaluation.contract import args_match, tool_matches
 
 MISSING = "Kayıtlı yanıt yok"
 RECORD_OUTPUT_MAX = 20_000       # kayıt kipinde araç çıktısının yanıta konan kısmı (karakter)
@@ -39,9 +39,9 @@ class Recorded:
     def answer(self, connection_name: str, tool: str, args: dict) -> tuple[str, bool]:
         """İlk eşleşen kayıt: argüman örüntülü kayıt örüntüsüz olandan önce denenir. (metin, hata mı)."""
         step = f"mcp:{connection_name}/{tool}"
-        candidates = [m for m in self.mocks if patterns.tool_matches(m.tool, step)]
+        candidates = [m for m in self.mocks if tool_matches(m.tool, step)]
         for m in sorted(candidates, key=lambda m: not m.args):
-            if patterns.args_match(m.args, args):
+            if args_match(m.args, args):
                 return m.response, m.is_error
         return f"{MISSING}: bu değerlendirmede {tool} için eşleşen kayıtlı yanıt bulunmadı.", True
 

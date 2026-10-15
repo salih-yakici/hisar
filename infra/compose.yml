@@ -702,7 +702,7 @@ services:
     profiles: [app]
     mem_limit: ${API_BRIDGE_MEM_LIMIT:-384m}
     image: hisar-backend:local
-    command: ["uvicorn", "api_bridge.main:app", "--host", "0.0.0.0", "--port", "8500"]
+    command: ["uvicorn", "apps.api_bridge.main:app", "--host", "0.0.0.0", "--port", "8500"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}

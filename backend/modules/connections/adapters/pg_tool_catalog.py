@@ -8,8 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.tool_rules import Condition, ToolRule
-from modules.connections.contract import CatalogTool, McpServer
+from modules.connections.contract import CatalogTool, Condition, McpServer, ToolRule
 from modules.platform.contract import AuditLogFor
 
 _APPROVED = text("""

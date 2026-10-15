@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 
 INIT = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "litellm",
                                                                                        "version": "1"}}
