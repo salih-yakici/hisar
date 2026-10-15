@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from agent_service.adapters.pending_actions_db import DbPendingActions
+from apps.agent_service.adapters.pending_actions_db import DbPendingActions
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.platform.adapters.pg_audit import PgAuditLog

@@ -1,4 +1,4 @@
-"""agent_service port'larının test sahteleri (ANAYASA §9: sahteler port sözleşmesine uyar)."""
+"""apps.agent_service port'larının test sahteleri (ANAYASA §9: sahteler port sözleşmesine uyar)."""
 from uuid import UUID
 
 from hisar_core.limits import Limit

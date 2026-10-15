@@ -104,7 +104,7 @@ async def test_metrics_use_route_template_and_no_tenant_label(litellm, caplog):
 async def test_container_mode_hides_metrics_and_docs_from_main_app(litellm, monkeypatch, unused_tcp_port):
     """3. tur Z1, ikinci hat: proxy atlatılsa bile ana uygulamada /metrics, /docs, /openapi.json yok;
     metrikler ayrı iç portta."""
-    from agent_service.config import get_agent_settings
+    from apps.agent_service.config import get_agent_settings
 
     monkeypatch.setenv("METRICS_PORT", str(unused_tcp_port))
     monkeypatch.setenv("EXPOSE_API_DOCS", "false")

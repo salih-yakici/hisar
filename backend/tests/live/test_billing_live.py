@@ -9,7 +9,7 @@ import asyncio
 import httpx
 import pytest
 
-from agent_service.main import create_app as create_agent
+from apps.agent_service.main import create_app as create_agent
 from apps.portal_api.config import get_ops_settings
 from hisar_core.config import CoreSettings
 from hisar_core.db import make_engine

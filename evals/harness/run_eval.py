@@ -28,7 +28,7 @@ import experiments  # noqa: E402
 import httpx  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 
-from agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
+from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402

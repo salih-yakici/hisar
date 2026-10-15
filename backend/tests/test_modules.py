@@ -23,7 +23,7 @@ PROCESS_MODULES = {
     "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
                         "marketplace"},             # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace"},
-    "agent_service": {"harness"},
+    "apps/agent_service": {"harness"},
     "apps/ingest_worker": {"knowledge"},
     "api_bridge": {"connections"},
 }
@@ -34,7 +34,7 @@ TABLE_PROCESSES = [p for p in PROCESS_MODULES if (BACKEND / p / "main.py").is_fi
 WIRING = {"dependencies", "ops_dependencies", "main", "ops_main", "runs_worker", "webhook_worker", "cli"}
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
 DYNAMIC_SQL = {
-    "agent_service/workflows/harness/retention.py": {"checkpoint_writes", "checkpoint_blobs", "checkpoints"},
+    "apps/agent_service/workflows/harness/retention.py": {"checkpoint_writes", "checkpoint_blobs", "checkpoints"},
 }
 # Paylaşılan çekirdeğin (B6) bilinçli tablo erişimi: kısıt okuyucusu platform tablolarına
 CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/limits/pg_store.py", "audit_log")}

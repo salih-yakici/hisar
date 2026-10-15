@@ -10,9 +10,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from agent_service.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
-from agent_service.ports import run_job
-from agent_service.services.run_service import Accepted, Done, Events, RunService
+from apps.agent_service.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
+from apps.agent_service.ports import run_job
+from apps.agent_service.services.run_service import Accepted, Done, Events, RunService
 from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 
@@ -100,7 +100,7 @@ class Store:
         return [r for r in reversed(self.rows.values()) if r.thread_id == thread_id]
 
     async def thread_runs(self, tenant_id, thread_id, key_ref, limit, offset, status=None):
-        from agent_service.domain.thread_run import AP_STATUS
+        from apps.agent_service.domain.thread_run import AP_STATUS
         runs = [r for r in self._of(thread_id) if r.key_ref == key_ref and status in (None, AP_STATUS[r.status])]
         return runs[offset:offset + limit]
 
@@ -327,8 +327,8 @@ async def test_recovered_run_continues_from_checkpoint_without_repeating_steps()
 async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):
     """Kaynaklar ve adımlar araç iletisinin `artifact`'ında checkpoint'e girer: ön aramadan sonra düşen koşu
     kurtarılınca dayanak kaybolmaz (kaynak koruması cevabı "bulunamadı" ile değiştirmez) ve özet adımı içerir."""
-    from agent_service.domain import assistant as assistants
-    from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+    from apps.agent_service.domain import assistant as assistants
+    from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
     from tests.agent_service.fakes import checkpoints_of
 
     from .test_agent_runner import CALLER, Library, Search, body
@@ -431,8 +431,8 @@ async def test_embed_write_needs_tenant_switch_and_visitor_identity():
 
 
 # --- çok kopyalı yürütücü ve webhook (ADR-048) ----------------------------------------------------------------
-from agent_service.domain import webhook  # noqa: E402
-from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier  # noqa: E402
+from apps.agent_service.domain import webhook  # noqa: E402
+from apps.agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier  # noqa: E402
 
 
 class Hooks:

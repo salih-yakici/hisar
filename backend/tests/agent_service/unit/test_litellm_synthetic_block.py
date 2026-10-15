@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from agent_service.adapters.litellm import _chunks, _relay_checked
+from apps.agent_service.adapters.litellm import _chunks, _relay_checked
 from hisar_core.errors import AppError
 
 

@@ -577,7 +577,7 @@ services:
     profiles: [app]
     mem_limit: ${AGENT_SERVICE_MEM_LIMIT:-1g}
     image: hisar-backend:local
-    command: ["uvicorn", "agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
+    command: ["uvicorn", "apps.agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -625,7 +625,7 @@ services:
     profiles: [app]
     mem_limit: ${RUNS_WORKER_MEM_LIMIT:-1g}
     image: hisar-backend:local
-    command: ["python", "-m", "agent_service.runs_worker"]
+    command: ["python", "-m", "apps.agent_service.runs_worker"]
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -669,7 +669,7 @@ services:
     profiles: [app]
     mem_limit: ${WEBHOOK_WORKER_MEM_LIMIT:-512m}
     image: hisar-backend:local
-    command: ["python", "-m", "agent_service.webhook_worker"]
+    command: ["python", "-m", "apps.agent_service.webhook_worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}

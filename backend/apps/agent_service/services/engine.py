@@ -1,0 +1,345 @@
+"""Ajan motoru (docs/07, H20 adım 3): bir asistan çalıştırması — araçlar, katmanlı talimat, bağlam bütçesi, harness
+(LangChain `create_agent`, ADR-041) ve sonuç. Portal, API, gömme, değerlendirme, önizleme ve alt asistan aynı yoldan
+geçer (Ç4); farklar `RunContext` ve ara katman yapılandırmasında.
+
+Model çağrısı ModelGateway portundan (GatewayChatModel), müşterinin anahtarıyla (ADR-009).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from collections.abc import Awaitable, Callable
+from datetime import date
+from typing import Any
+
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langgraph.types import Command
+
+from apps.agent_service.domain.agent import AgentResult
+from apps.agent_service.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition, agent_id
+from apps.agent_service.domain.attachments import Attachment, attachment_message
+from apps.agent_service.domain.context import (
+    CHARS_PER_TOKEN,
+    CONTEXT_TOO_LONG,
+    estimate_tokens,
+    fit_history,
+    input_budget,
+    message_tokens,
+    total_tokens,
+)
+from apps.agent_service.domain.policy import Decision
+from apps.agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose
+from apps.agent_service.domain.run_context import RunContext
+from apps.agent_service.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
+from apps.agent_service.ports import (
+    AssistantCatalog,
+    Calculator,
+    DocumentSearch,
+    Gate,
+    Library,
+    McpTools,
+    ModelGateway,
+    PendingActions,
+    TenantLimits,
+    ToolCatalog,
+)
+from apps.agent_service.services.assistant_resolver import AssistantResolver
+from apps.agent_service.services.gateway_model import GatewayChatModel, to_langchain
+from apps.agent_service.services.harness import HisarMiddleware, build_agent, context_budget, delegate_tool, hisar_tool
+from apps.agent_service.services.harness_tools import DelegateTool, SearchTool
+from apps.agent_service.services.run_result import finish_answer
+from apps.agent_service.services.tool_middleware import ApprovalScope, ToolRun, restore_trail, tool_layers
+from apps.agent_service.services.tool_setup import (
+    CODE_ENVIRONMENT,
+    DELEGATE_TOOL,
+    SEARCH_TOOLS,
+    SEARCH_TOOLS_SCHEMA,
+    ToolSetup,
+    delegate_schema,
+    fit_tool_schemas,
+)
+from apps.agent_service.services.toolbox import Toolbox
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+
+log = logging.getLogger("hisar.agent")
+AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
+ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
+MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
+TRACE_MAX = 190
+
+
+class AgentEngine:
+    def __init__(self, *, models: ModelGateway, limits: TenantLimits, search: DocumentSearch, library: Library,
+                 store: AssistantCatalog, gate: Gate, resolver: AssistantResolver, setup: ToolSetup,
+                 mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
+                 checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
+                 today: Callable[[], date], model_name: Callable[[str], str], model_context: Callable[[str], int],
+                 model_fallback: Callable[[str], str | None], calculator: Calculator | None,
+                 release: Callable[[uuid.UUID], Any]) -> None:
+        self._models, self._limits, self._search, self._library = models, limits, search, library
+        self._store, self._gate, self._resolver, self._setup = store, gate, resolver, setup
+        self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
+        self._checkpoints, self._harness, self._today = checkpoints, harness, today
+        self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
+        self._calculator, self._release = calculator, release
+
+    async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
+                  collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
+                  attachments: list[Attachment] | None = None, write: Decision = "deny",
+                  action: tuple[uuid.UUID, bool] | None = None, depth: int = 0, chain: tuple[str, ...] = (),
+                  deadline: float | None = None, scope: ApprovalScope | None = None,
+                  result: AgentResult | None = None, resuming: bool = False) -> AgentResult:
+        """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
+        asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı (bekleyen işlem
+        kaydının anahtarı), `result` biriken sonuç (alt asistan durursa üstü onu okur), `resuming` kök kararla
+        sürüyor. Alt asistan üstün aracının içinde iç içe grafik olarak koşar: checkpoint'i ve interrupt'ı kökün
+        thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları."""
+        caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
+        max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
+        timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
+        result = result if result is not None else AgentResult(answer="")
+        nested = depth > 0
+
+        # Bağlam bütçesi (ADR-032): sistem + araç şemaları sabit; kalan bütçeye geçmiş (pencere) ve araç çıktıları
+        output_cap = max_tokens or await self._limits.get(tenant, Limit.REQUEST_OUTPUT_TOKENS)
+        budget = input_budget(self._model_context(assistant.model), output_cap,
+                              await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
+        # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
+        # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
+        # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `arac_ara` ile açılır
+        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny", messages[-1]["content"])
+        mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
+        spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
+        if result.mcp_tools_dropped:
+            log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
+        code = await self._setup.code_tools(ctx, assistant, attachments or [], depth)
+        toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
+                          self._mcp_tools, assistant.skills, code, calculator=self._calculator)
+        delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
+        # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
+        env = Environment(
+            today=self._today(), channel=channel,
+            connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
+            write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),
+            # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
+            write_blocked=assistant.mcp_write and bool(mcp) and write == "deny",
+            extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
+                    "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
+                   if write == "dry_run" and any(b.write for b in mcp.values()) else ()) + (
+                (CODE_ENVIRONMENT,) if code is not None else ()),
+            # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
+            unreachable=bool(assistant.mcp) and not mcp)
+        system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
+                                assistant.system_prompt, env,
+                                tuple((k.slug, k.name, k.description) for k in assistant.skills),
+                                sealed=assistant.sealed)
+        result.harness_version = self._harness.version if self._harness else None
+        tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
+            [SEARCH_TOOLS_SCHEMA] if spare else [])
+        fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
+        room = budget - fixed
+        history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
+        messages, result.history_dropped = fit_history(messages, max(0, min(history_cap, room)))
+        if total_tokens(messages) > room:
+            raise AppError(*CONTEXT_TOO_LONG)
+        if result.history_dropped:
+            log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
+        attached = bool(attachments)
+        if attachments:
+            # Ekler son sorudan önce ayrı ileti: kalan bütçeye (araç çıktılarına pay bırakarak) sığacak kadar
+            reserve = ATTACHMENT_TOOL_RESERVE if set(assistant.tools) & {"search_documents", "get_document"} else 500
+            available = max(0, room - total_tokens(messages) - reserve) * CHARS_PER_TOKEN
+            text, result.attachments_truncated = attachment_message(attachments, available)
+            messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]
+            log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})
+
+        def measured(used: int) -> None:
+            """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
+            result.context_tokens = max(result.context_tokens, used + fixed)
+
+        def on_response(message: AIMessage) -> None:
+            usage = message.usage_metadata or {}
+            for key, value in (("prompt_tokens", usage.get("input_tokens")),
+                               ("completion_tokens", usage.get("output_tokens")),
+                               ("total_tokens", usage.get("total_tokens"))):
+                if isinstance(value, int):
+                    result.usage[key] += value
+
+        def grounded() -> bool:
+            # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
+            return not assistant.require_sources or attached or bool(toolbox.sources) or (
+                result.decision is not None) or any(
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "asistan:")))
+                for step in result.steps)
+
+        def on_event(kind: str, data: dict) -> None:
+            if kind == "retry":
+                result.retries += 1
+            elif kind == "fallback":
+                result.fallback_used = True
+            elif kind == "model" and data.get("problem") == "empty_final":
+                result.turn_limited = True
+            if len(result.trace) < TRACE_MAX:
+                result.trace.append({"k": kind, **data})
+
+        # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
+        # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
+        # Arka plan koşusu (DBOS, H20 adım 7b) her zaman checkpointer'lı: işçi düşerse grafik kaldığı yerden sürer
+        pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
+            bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed")) or ctx.durable \
+            or ctx.thread is not None
+        # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
+        saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
+            else None
+        if ctx.thread is not None and not nested and saver is None:
+            raise AppError("internal_error", 500, "Thread koşusu checkpointer olmadan yürütülemez")
+        # Thread koşusu kendi thread'inde (8a); arka plan koşusunun thread'i koşu kimliği (7b); yoksa geçici
+        thread: str | None = scope.thread if nested and scope is not None else (
+            (ctx.thread or (str(ctx.run_id) if ctx.durable else str(uuid.uuid4()))) if saver is not None else None)
+        # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
+        approvals = scope or ApprovalScope(thread or "", "", assistant.slug, [])
+
+        resume: Command | None = None
+        if action is not None:
+            thread = await self._resume_thread(ctx, assistant, action, saver)
+            resume = Command(resume="approve" if action[1] else "reject")
+            approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
+        # Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer; değilse (koşu grafiğe hiç
+        # dokunmadan düştü ya da thread'deki önceki koşunun durumu) koşu baştan başlar
+        recovered = False
+        if ctx.recovering and not nested and saver is not None and thread is not None:
+            last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
+            recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
+        if action is None and assistant.prefetch_search and "search_documents" in assistant.tools \
+                and not resuming and not recovered:
+            messages = await self._setup.prefetch(toolbox, result, messages, timeout_s,
+                                                  str(ctx.run_id) if ctx.run_id else None)
+            result.steps[-1] = seal_step(result.steps[-1], assistant.sealed, assistant.hide_tools)
+            if sink is not None:
+                last = result.steps[-1]
+                await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
+
+        # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
+        tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
+                           pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
+                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS}))
+
+        # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
+        history = to_langchain(messages)
+        session = str(ctx.run_id or uuid.uuid4())     # Langfuse: izler koşuya göre (ADR-050)
+        model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
+                                 temperature=assistant.temperature, max_tokens=max_tokens,
+                                 tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
+                                 session_id=session,
+                                 # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
+                                 end_user=f"t:{tenant}:{ctx.end_user}" if ctx.end_user else None)
+        fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
+            tenant, Limit.AGENT_FALLBACK_ENABLED) else None
+        fallback = model.model_copy(update={"model_name": fallback_name}) if fallback_name else None
+        # Yedekteki araçlar çerçeveye kayıtlı (arac_ara açınca çağrılabilsin) ama izin listesinde değil: model görmez
+        hidden = [{"type": "function", "function": {
+            "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
+            for n, b in spare.items()]
+        middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in tool_schemas], max_turns=max_turns,
+                                     on_response=on_response,
+                                     retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
+                                     fallback=fallback, on_event=on_event)
+
+        def execute(name: str, confirmed: bool = False):
+            async def call(args: dict) -> str:
+                return await toolbox.run(name, args, confirmed=confirmed)
+            return call
+        tools = {x["function"]["name"]: hisar_tool(x, execute(x["function"]["name"]))
+                 for x in tool_schemas + hidden}
+        if delegates:
+            tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], DelegateTool(
+                ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run,
+                saver is not None or (nested and thread is not None), depth, chain, deadline, self._release,
+                resuming or action is not None or recovered))
+        if spare:
+            tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
+                                                                              middleware.allow))
+        layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
+        agent = build_agent(model, list(tools.values()), system_prompt,
+                            [middleware, context_budget(room, measured), *layers], checkpointer=saver,
+                            context_schema=RunContext)
+        config: dict = {"recursion_limit": 10 * (max_turns + 2)}
+        if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
+            config["configurable"] = {"thread_id": thread}
+            if ctx.run_id is not None:         # checkpoint'in hangi koşuya ait olduğu (kurtarma)
+                config["metadata"] = {RUN_KEY: str(ctx.run_id)}
+            if ctx.thread is not None:         # thread'in durumu kalıcı: saklama işi süpürmez (H20 adım 8a)
+                config.setdefault("metadata", {})[THREAD_KEY] = True
+            # Mühürlü ajan koştuysa thread'in durumu dışarı içeriksiz (MP D3); işaret thread'de kalır: sonraki
+            # mühürsüz koşunun checkpoint'i de öncekilerin araç iletilerini taşır
+            if assistant.sealed or (ctx.thread is not None and await _sealed_thread(saver, thread)):
+                config.setdefault("metadata", {})[SEALED_KEY] = True
+        graph_input: Any = resume if resume is not None else {"messages": history}
+        if recovered:
+            # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
+            snapshot = await agent.aget_state(config)
+            graph_input = resume if resume is not None and snapshot.interrupts else None
+            if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
+                restore_trail(snapshot.values.get("messages") or [], result, toolbox, str(ctx.run_id))
+        try:
+            if sink is None:
+                final = await agent.ainvoke(graph_input, config=config, context=ctx)
+            else:
+                final = {}
+                async for mode, payload in agent.astream(graph_input, config=config, context=ctx,
+                                                         stream_mode=["messages", "values", "custom"]):
+                    if mode == "values":
+                        final = payload
+                        continue
+                    if mode == "custom":                 # araç adımı (tool_middleware, get_stream_writer)
+                        await sink(payload)
+                        continue
+                    chunk = payload[0]
+                    # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
+                    # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
+                    if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
+                            and not assistant.canary and grounded():
+                        await sink({"type": "delta", "text": chunk.content})
+        finally:
+            if code is not None:            # oturum her durumda kapanır; çıktılar teslim edilir
+                result.files = await code.finish(self._setup.saver(ctx, assistant),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+                result.sandbox = code.isolation
+        last = (final.get("messages") or [None])[-1]
+        answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+        if saver is not None and thread is not None:
+            if result.pending_action is not None:
+                # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)
+                answer = answer.strip() or AWAITING_APPROVAL
+            elif ctx.thread is None:
+                await saver.adelete_thread(thread)           # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
+        result = await finish_answer(result, answer, assistant, toolbox.sources, collections, attached, caller,
+                                     self._library)
+        if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
+            # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
+            await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})
+        return result
+
+    async def _resume_thread(self, ctx: RunContext, assistant: AssistantDefinition,
+                             action: tuple[uuid.UUID, bool], saver: Any) -> str:
+        """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
+        Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
+        action_id, approve = action
+        caller = ctx.caller
+        assert self._pending is not None and caller.user is not None
+        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug, approve,
+                                             again=ctx.recovering)
+        state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
+            if saver is not None and pending.thread_id else None
+        if state is None:
+            await self._pending.failed(caller.tenant_id, action_id)
+            raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
+        return str(pending.thread_id)
+
+
+async def _sealed_thread(saver: Any, thread: str) -> bool:
+    last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
+    return bool(last is not None and (last.metadata or {}).get(SEALED_KEY))

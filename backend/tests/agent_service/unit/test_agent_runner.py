@@ -6,12 +6,12 @@ from dataclasses import replace
 
 import pytest
 
-from agent_service.adapters.expression import SimpleEvalCalculator
-from agent_service.domain import assistant as assistants
-from agent_service.domain.caller import CallerKey
-from agent_service.domain.chat import Completion, Stream
-from agent_service.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
-from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from apps.agent_service.adapters.expression import SimpleEvalCalculator
+from apps.agent_service.domain import assistant as assistants
+from apps.agent_service.domain.caller import CallerKey
+from apps.agent_service.domain.chat import Completion, Stream
+from apps.agent_service.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
+from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.studio.contract import Definition
@@ -310,7 +310,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
 
 
 def test_calculator_dates_and_safety():
-    from agent_service.domain.calculator import CalculationError
+    from apps.agent_service.domain.calculator import CalculationError
     calculate = SimpleEvalCalculator().calculate
 
     assert calculate("gun_ekle(ay_ekle(tarih('2024-03-14'), 36), -90)") == "2026-12-14"
@@ -446,7 +446,7 @@ async def test_skills_are_appended_to_system_prompt():
 
 
 # --- MCP araçları (ADR-021) -----------------------------------------------------------------------------
-from agent_service.ports import CatalogTool, McpServer  # noqa: E402
+from apps.agent_service.ports import CatalogTool, McpServer  # noqa: E402
 
 MCP_DEF = Definition("medium", "Sen İK asistanısın.", (), 0.1, mcp=("ik-sistemi",))
 MCP_STORED = StoredAssistant("ik", "İK", MCP_DEF, ())
@@ -938,7 +938,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
 
 
 # --- sandbox: kod çalıştırma (ADR-042) ----------------------------------------------------------------------------
-from agent_service.ports import ExecOutcome, GeneratedFile  # noqa: E402
+from apps.agent_service.ports import ExecOutcome, GeneratedFile  # noqa: E402
 
 
 class FakeSandbox:
@@ -1107,7 +1107,7 @@ async def test_api_key_never_sees_code_step_output():
 
 
 def test_single_line_shell_command_runs_in_bash():
-    from agent_service.services.code_tools import _looks_like_shell
+    from apps.agent_service.services.code_tools import _looks_like_shell
     assert _looks_like_shell("python skills/excel-raporu/scripts/rapor.py girdi/a.xlsx cikti/b.xlsx --grup bolge")
     assert _looks_like_shell("ls girdi")
     assert not _looks_like_shell("import pandas as pd\nprint(pd.__version__)")
@@ -1115,6 +1115,6 @@ def test_single_line_shell_command_runs_in_bash():
 
 
 def test_output_content_types_are_known_without_system_mime_db():
-    from agent_service.services.code_tools import content_type
+    from apps.agent_service.services.code_tools import content_type
     assert content_type("Rapor.XLSX").endswith("spreadsheetml.sheet") and content_type("a.pdf") == "application/pdf"
     assert content_type("x.bilinmez") == "application/octet-stream"

@@ -61,7 +61,7 @@ async def test_ops_health_carries_only_satisfaction_counts(app_engine, ops_engin
     """Operatör (göç 0027): kurumlar arası 👍 / 👎 sayısı; neden, not, içerik dönmez."""
     from datetime import UTC, datetime, timedelta
 
-    from agent_service.adapters.run_log_db import DbRunLog
+    from apps.agent_service.adapters.run_log_db import DbRunLog
 
     from .test_assistant_runs import _run
 

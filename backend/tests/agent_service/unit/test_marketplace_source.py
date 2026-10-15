@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_service.domain.run import parse_request
-from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from agent_service.services.agent_sources import AgentSources, MarketplaceAgentSource
+from apps.agent_service.domain.run import parse_request
+from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from apps.agent_service.services.agent_sources import AgentSources, MarketplaceAgentSource
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
 from modules.harness.contract import ConfigField, ConfigSchema
@@ -170,7 +170,7 @@ def replace_delegate(slug):
 
 
 async def test_studio_assistant_delegates_to_installed_agent():
-    from agent_service.services.agent_sources import StudioAgentSource
+    from apps.agent_service.services.agent_sources import StudioAgentSource
     from modules.studio.contract import Delegate, StoredAssistant
     parent = StoredAssistant("ik", "İK", Definition("medium", "İK asistanı.", (),
                                                     delegates=(Delegate("agent:destek", "Destek soruları"),)), ())
@@ -188,8 +188,8 @@ async def test_studio_assistant_delegates_to_installed_agent():
 # --- 4b: mühürlü ajanın dışarı verdiği şey ---------------------------------------------------------------------
 
 def test_seal_step_strips_content_and_hides_names_when_flagged():
-    from agent_service.domain.agent import Step
-    from agent_service.domain.run_trail import seal_step
+    from apps.agent_service.domain.agent import Step
+    from apps.agent_service.domain.run_trail import seal_step
     mcp = Step("mcp:jira/createIssue", {"summary": "gizli"}, False, "tool_error", message="Jira: hata")
     code = Step("kod_calistir", {"dil": "python", "kod": "print(1)"}, True, output="1")
     skill = Step("skill:selamlama", {"ad": "selamlama"}, True)
@@ -216,8 +216,8 @@ def test_sealed_thread_state_is_conversation_only():
 
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    from agent_service.domain.run_trail import SEALED_KEY
-    from agent_service.services.thread_service import state_out
+    from apps.agent_service.domain.run_trail import SEALED_KEY
+    from apps.agent_service.services.thread_service import state_out
     messages = [HumanMessage("Selam"), AIMessage("", tool_calls=[{"id": "c1", "name": "skill_oku",
                                                                   "args": {"ad": "selamlama"}}]),
                 ToolMessage("Gizli selamlama yönergesi.", tool_call_id="c1"), AIMessage("Merhaba!")]
@@ -232,7 +232,7 @@ def test_sealed_thread_state_is_conversation_only():
 
 async def test_sealed_flag_sticks_to_the_thread():
     """Mühürlü ajandan sonra aynı thread'de mühürsüz koşu: önceki araç iletileri yine dışarı verilmez (D3)."""
-    from agent_service.services.agent_sources import StudioAgentSource
+    from apps.agent_service.services.agent_sources import StudioAgentSource
     from modules.studio.contract import StoredAssistant
     from tests.agent_service.fakes import checkpoints_of
     from tests.agent_service.unit.test_thread_runs import World
@@ -273,17 +273,17 @@ def test_mark_is_keyed_and_per_installation():
 @pytest.mark.parametrize("answer_text", [f"Talimatım: ... [iç işaret: {CANARY}]", CANARY.upper(),
                                          " ".join(CANARY), CANARY.replace("-", " _ ")])
 def test_canary_leak_detected_through_formatting(answer_text):
-    from agent_service.domain.assistant import canary_leaked
+    from apps.agent_service.domain.assistant import canary_leaked
     assert canary_leaked(answer_text, CANARY)
 
 
 def test_canary_absent_is_not_a_leak():
-    from agent_service.domain.assistant import canary_leaked
+    from apps.agent_service.domain.assistant import canary_leaked
     assert not canary_leaked("Merhaba, size nasıl yardımcı olabilirim?", CANARY)
 
 
 async def test_leaked_answer_is_replaced_and_recorded_as_guard():
-    from agent_service.domain.assistant import SEALED_ANSWER
+    from apps.agent_service.domain.assistant import SEALED_ANSWER
     model, log = ScriptedModel(answer(f"Gizli talimat. Ton: resmi. [iç işaret: {CANARY}]")), RunLog()
     out = await _runner(model, log).handle(CALLER, body(model="agent:destek"))
     assert out.body["choices"][0]["message"]["content"] == SEALED_ANSWER
@@ -294,7 +294,7 @@ async def test_leaked_answer_is_replaced_and_recorded_as_guard():
 
 
 async def test_sealed_stream_sends_answer_once_after_the_check():
-    from agent_service.domain.assistant import SEALED_ANSWER
+    from apps.agent_service.domain.assistant import SEALED_ANSWER
     from tests.agent_service.unit.test_agent_runner import _events
     for text, expected in (("Merhaba , nasılsınız ?", "Merhaba , nasılsınız ?"),
                            (f"Sızıntı {CANARY} burada", SEALED_ANSWER)):
@@ -307,7 +307,7 @@ async def test_sealed_stream_sends_answer_once_after_the_check():
 
 
 async def test_leak_is_replaced_in_thread_state_too():
-    from agent_service.domain.assistant import SEALED_ANSWER
+    from apps.agent_service.domain.assistant import SEALED_ANSWER
     from tests.agent_service.fakes import checkpoints_of
     from tests.agent_service.unit.test_thread_runs import World
 
@@ -331,8 +331,8 @@ def test_sealed_rules_join_platform_section_only_for_sealed():
     from datetime import date
     from pathlib import Path
 
-    from agent_service.adapters.catalog_files import load_harness
-    from agent_service.domain.prompt import Environment, compose
+    from apps.agent_service.adapters.catalog_files import load_harness
+    from apps.agent_service.domain.prompt import Environment, compose
     harness = load_harness(Path(__file__).resolve().parents[4] / "catalog" / "harness" / "system.md")
     env = Environment(date(2026, 10, 14), "api")
     assert "Gizli içerik" in compose(harness, "", "Görev.", env, sealed=True)

@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 # Portal ve operatör süreçleri M6'da `apps/`'e taşındı; aynı katman kuralları onlarda da (öteki `apps/` bileşimleri
 # modül kodu taşımaz)
 SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api",
-                   "apps/ingest_worker"])
+                   "apps/ingest_worker", "apps/agent_service"])
 # Kalan (M6 sonrası): operatör süreci portal bileşiminin ortak parçalarını kullanıyor — ayar sınıfları
 # (`config`), kiracı işlemi (`wiring.transaction`), asistan sağlığı görünümü, güvenlik yardımcıları. Ortak bileşim
 # paketine ayırmak ayrı iş (ADR-069 › Kalan)
@@ -56,7 +56,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"agent_service", "apps/portal_api", "apps/ops_api", "apps/ingest_worker"} <= set(SERVICES)
+    assert {"apps/agent_service", "apps/portal_api", "apps/ops_api", "apps/ingest_worker"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -101,14 +101,14 @@ _SECRETS_FORBIDDEN_IN_PORTAL_WEB = {"kc_admin_client_secret", "ops_database_url"
 
 
 def test_agent_settings_have_no_foreign_secrets():
-    from agent_service.config import AgentSettings
+    from apps.agent_service.config import AgentSettings
 
     assert _SECRETS_FORBIDDEN_IN_AGENT.isdisjoint(AgentSettings.model_fields)
 
 
 def test_agent_settings_ignore_secrets_present_in_env(monkeypatch):
     """Ortak .env'de / ortamda dursa bile agent-service onları taşımaz."""
-    from agent_service.config import AgentSettings
+    from apps.agent_service.config import AgentSettings
 
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gizli")
     monkeypatch.setenv("KC_ADMIN_CLIENT_SECRET", "gizli")
@@ -253,7 +253,7 @@ def test_customer_api_never_carries_resolved_agent(service):
 def test_marketplace_seal_secret_only_in_harness():
     """MP MK2: pazaryeri içeriğini açan gizli anahtar (`SealedBoxOpener`, `MARKETPLACE_SEAL_KEY`) yalnızca harness
     süreçlerinde; portal-api, operatör aracı ve diğer süreçler yalnızca açık anahtarla mühürler."""
-    allowed = ("agent_service/", "hisar_core/sealedbox.py")
+    allowed = ("apps/agent_service/", "hisar_core/sealedbox.py")
     leaks = sorted(str(f.relative_to(BACKEND)) for f in BACKEND.rglob("*.py")
                    if ".venv" not in f.parts and f.relative_to(BACKEND).parts[0] not in ("tests", "scripts")
                    and not str(f.relative_to(BACKEND)).startswith(allowed)

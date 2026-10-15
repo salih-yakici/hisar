@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from agent_service.adapters.runs_db import DbRunStore
-from agent_service.adapters.webhooks_db import DbWebhooks
+from apps.agent_service.adapters.runs_db import DbRunStore
+from apps.agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
 from modules.connections.adapters.pg_mcp import PgMcpRepository

@@ -8,9 +8,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from agent_service.adapters.run_log_db import DbRunLog
-from agent_service.domain.run_record import RunRecord, ToolCall
-from agent_service.workflows.harness.retention import PgHarnessRetentionScope
+from apps.agent_service.adapters.run_log_db import DbRunLog
+from apps.agent_service.domain.run_record import RunRecord, ToolCall
+from apps.agent_service.workflows.harness.retention import PgHarnessRetentionScope
 from hisar_core.db import tenant_session
 from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
@@ -172,7 +172,7 @@ async def test_api_run_lifecycle_in_single_table(app_engine, app_sessions, tenan
     API satırına, onaydan sonraki devam alt satır; portal koşu izi API koşusuna bağlanır; biten koşu değişmez."""
     from dataclasses import replace
 
-    from agent_service.adapters.runs_db import DbRunStore
+    from apps.agent_service.adapters.runs_db import DbRunStore
     acme = tenants["acme"]["tenant"]
     store, log = DbRunStore(app_sessions), DbRunLog(app_sessions)
     run = await store.create(acme, "e" * 24, "anahtar", "assistant:yasam@v2", "running", {"messages": []})

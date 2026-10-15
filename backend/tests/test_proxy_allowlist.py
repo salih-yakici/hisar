@@ -116,7 +116,7 @@ def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
 def test_agent_protocol_face_exposes_only_threads():
     """H20 adım 8e (K9): api.* üzerinde /agent yalnızca thread ve thread koşusu uçları; agent-service'in bütün
     /threads uçlarına ulaşır, iç uçlara (/runs, /assistants, /metrics) ulaşmaz."""
-    from agent_service.main import create_app as agent_app
+    from apps.agent_service.main import create_app as agent_app
     text = DYNAMIC.read_text()
     block = text[text.index("    agent-protocol-public:\n"): text.index("    rag-public:\n")]
     exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))

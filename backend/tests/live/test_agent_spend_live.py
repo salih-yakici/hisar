@@ -11,7 +11,7 @@ import uuid
 import httpx
 import pytest
 
-from agent_service.main import create_app
+from apps.agent_service.main import create_app
 from hisar_core.config import CoreSettings, get_settings
 from modules.inference.adapters.toml_catalog import load
 

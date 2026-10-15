@@ -3,8 +3,8 @@ de onay ister; kapsam (asistan, kanal); kuru çalıştırmada (değerlendirme) d
 import uuid
 from dataclasses import replace
 
-from agent_service.ports import StoredAssistant
-from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from apps.agent_service.ports import StoredAssistant
+from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.connections.contract import Condition, ToolRule
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call

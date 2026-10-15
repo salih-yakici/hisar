@@ -1,0 +1,144 @@
+"""Koşunun sonucu (H20 adım 3): cevabın son hâli, tamamlama gövdesi (OpenAI biçimi + Hisar `metadata`), akışsız
+istekte tek parça SSE, alt asistan çıktısı, koşunun nasıl bittiği."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator
+
+from apps.agent_service.domain.agent import AgentResult, Step
+from apps.agent_service.domain.assistant import (
+    GROUNDED_WITHOUT_SOURCES,
+    NO_COLLECTIONS_ANSWER,
+    NOT_FOUND_ANSWER,
+    SEALED_ANSWER,
+    AssistantDefinition,
+    canary_leaked,
+)
+from apps.agent_service.domain.caller import CallerKey
+from apps.agent_service.domain.citations import repair_citations
+from apps.agent_service.ports import Library
+from hisar_core import metrics
+from hisar_core.errors import AppError
+
+log = logging.getLogger("hisar.agent")
+DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
+
+
+class EmptyAnswer(AppError):
+    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
+
+    def __init__(self, result: AgentResult) -> None:
+        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.")
+        self.result = result
+
+
+def step_out(s: Step) -> dict:
+    """Alt asistanın adımı (ADR-047): yalnızca özet alanlar; zincirde (ADR-054) kendi alt adımlarıyla."""
+    return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
+            **({"pending": True} if s.pending else {}), **({"dry_run": True} if s.dry_run else {}),
+            **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
+            **({"message": s.message} if s.message else {}),
+            **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
+
+
+def completion(model: str, result: AgentResult) -> dict:
+    return {
+        "id": f"chatcmpl-hisar-{uuid.uuid4().hex}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": model,
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": result.answer},
+                     "finish_reason": "stop"}],
+        "usage": result.usage,
+        "metadata": {
+            "sources": [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
+                         "heading_path": list(s.heading_path), "page_from": s.page_from} for s in result.sources],
+            "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
+                       **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
+                       **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
+                       **({"dry_run": True} if s.dry_run else {}), **({"output": s.output} if s.output else {}),
+                       **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
+                      for s in result.steps],
+            **({"recorded": result.recorded} if result.recorded else {}),
+            **({"files": [{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
+                          for f in result.files]} if result.files else {}),
+            **({"sandbox": {"isolation": result.sandbox}} if result.sandbox else {}),
+            **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
+               if result.not_found else {}),
+            "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,
+                        **({"harness": result.harness_version} if result.harness_version else {}),
+                        **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {})},
+            **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
+            **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,
+                                   "arguments": a.arguments, "expires_at": a.expires_at,
+                                   **({"via": list(a.via)} if a.via else {})}}
+               if (a := result.pending_action) else {}),
+            **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
+        },
+    }
+
+
+async def as_sse(completion: dict) -> AsyncIterator[bytes]:
+    base = {k: completion[k] for k in ("id", "created", "model")} | {"object": "chat.completion.chunk"}
+    content = completion["choices"][0]["message"]["content"]
+    for delta, finish in (({"role": "assistant", "content": content}, None), ({}, "stop")):
+        chunk = base | {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+        if finish:
+            chunk |= {"usage": completion["usage"], "metadata": completion["metadata"]}
+        yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()
+    yield b"data: [DONE]\n\n"
+
+
+def delegate_output(sub: AgentResult) -> str:
+    """Alt asistanın cevabı üst asistana: atıf numaraları yerine kaynak adları (numaralar üstte anlamsız)."""
+    text = re.sub(r"\[(\d{1,3})\]", "", sub.answer).strip()[:DELEGATE_ANSWER_MAX] or "Sonuç boş."
+    names = list(dict.fromkeys(" › ".join((s.filename, *s.heading_path)) for s in sub.sources))[:8]
+    return text + ("\n\nAlt asistanın kaynakları: " + "; ".join(names) if names else "")
+
+
+def finish(exc: BaseException | None, result: AgentResult | None) -> str:
+    """Koşunun nasıl bittiği (ADR-050): boş cevap ve tur sınırı hatadan ve olağan cevaptan ayrı görünür."""
+    if exc is not None:
+        return "empty" if isinstance(exc, AppError) and exc.code == "empty_answer" else "error"
+    if result is None:
+        return "error"
+    if result.pending_action is not None:
+        return "approval"
+    if result.not_found:
+        return "not_found"
+    return "turn_limit" if result.turn_limited else "answered"
+
+
+async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list,
+                        collections: tuple[uuid.UUID, ...], attached: bool, caller: CallerKey,
+                        library: Library) -> AgentResult:
+    """Cevabın son hâli: atıf onarımı, kaynak koruması (dayanak yoksa sabit "bulunamadı"), boş cevapta dürüst hata
+    (ADR-050)."""
+    result.sources = sources
+    result.answer = repair_citations(answer, result.sources)
+    if assistant.canary and canary_leaked(result.answer, assistant.canary):
+        # Mühürlü talimat cevaba sızdı (MP adım 5): metin kullanıcıya gitmez, koşu koruma kategorisinde; içerik yok
+        result.answer, result.guarded = SEALED_ANSWER, "sealed"
+        log.warning("agent.sealed_leak_blocked")
+    if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
+            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
+            for step in result.steps):
+        # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
+        result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
+        result.not_found = "no_match" if collections else "no_collections"
+        if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)
+            try:
+                result.searched_collections = await library.collection_names(caller.tenant_id, collections)
+            except Exception:  # noqa: BLE001 — ad yoksa cevap yine gider
+                log.warning("agent.collection_names_failed", exc_info=True)
+        log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
+    if not result.answer.strip() and result.pending_action is None and not result.files:
+        # Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050): sessiz boş "tamamlandı" yerine dürüst hata
+        metrics.observe_empty_answer()
+        log.warning("agent.empty_answer", extra={"retries": result.retries, "fallback": result.fallback_used})
+        raise EmptyAnswer(result)
+    return result

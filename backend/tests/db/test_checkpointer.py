@@ -11,10 +11,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from agent_service.adapters.checkpointer import TenantCheckpointers, conninfo
-from agent_service.domain.caller import CallerKey
-from agent_service.services.gateway_model import GatewayChatModel
-from agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
+from apps.agent_service.adapters.checkpointer import TenantCheckpointers, conninfo
+from apps.agent_service.domain.caller import CallerKey
+from apps.agent_service.services.gateway_model import GatewayChatModel
+from apps.agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
 from hisar_core.db import tenant_session
 
 SCHEMA = {"type": "function", "function": {"name": "yaz", "description": "yaz",
@@ -127,7 +127,7 @@ async def test_sweeper_purges_stale_threads_only(savers, app_engine, tenants):
     H20 adım 8a: thread'in durumu kalıcı, silme olayla)."""
     from datetime import timedelta
 
-    from agent_service.workflows.harness.retention import PgHarnessRetentionScope
+    from apps.agent_service.workflows.harness.retention import PgHarnessRetentionScope
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old, fresh, kept = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())

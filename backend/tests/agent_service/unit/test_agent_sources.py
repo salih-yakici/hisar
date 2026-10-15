@@ -3,8 +3,8 @@ import uuid
 
 import pytest
 
-from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from agent_service.services.agent_sources import AgentSources, StudioAgentSource
+from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from apps.agent_service.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.contract import ResolvedAgent
 from modules.studio.contract import Definition, Skill
 from tests.agent_service.unit.test_agent_runner import (

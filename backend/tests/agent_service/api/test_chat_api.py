@@ -6,8 +6,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agent_service.dependencies import get_assistant_store, get_tenant_guard, get_tenant_limits
-from agent_service.main import create_app
+from apps.agent_service.dependencies import get_assistant_store, get_tenant_guard, get_tenant_limits
+from apps.agent_service.main import create_app
 
 from ..fakes import FakeTenantGuard, FakeTenantLimits
 
@@ -293,14 +293,14 @@ async def test_unknown_assistant_is_404_and_never_reaches_model(client, litellm)
 
 
 async def test_caller_key_not_in_repr():
-    from agent_service.domain.caller import CallerKey
+    from apps.agent_service.domain.caller import CallerKey
 
     assert "sk-acme" not in repr(CallerKey(key="sk-acme", tenant_id=uuid.UUID(ACME), alias="a"))
 
 
 def test_agent_service_has_no_service_key():
     """Yapısal koruma: agent-service master key'i veya kendi anahtarını hiç okumaz."""
-    src = Path(__file__).resolve().parents[3] / "agent_service"
+    src = Path(__file__).resolve().parents[3] / "apps" / "agent_service"
     for f in src.rglob("*.py"):
         text = f.read_text().lower()
         assert "master_key" not in text, f

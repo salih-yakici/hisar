@@ -6,8 +6,8 @@ import uuid
 import httpx
 import pytest
 
-from agent_service.adapters.litellm_mcp import OUTPUT_LIMIT, LiteLLMMcpClient
-from agent_service.domain.caller import CallerKey
+from apps.agent_service.adapters.litellm_mcp import OUTPUT_LIMIT, LiteLLMMcpClient
+from apps.agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
 
 CALLER = CallerKey(key="sk-musteri", tenant_id=uuid.uuid4(), alias="a", team_id="t")

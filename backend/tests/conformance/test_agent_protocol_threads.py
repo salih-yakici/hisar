@@ -9,11 +9,11 @@ import pytest
 from fastapi import Request
 from langgraph_sdk.client import LangGraphClient
 
-from agent_service.api.auth import get_caller
-from agent_service.dependencies import get_tenant_limits, get_thread_run_service, get_thread_service, get_threads
-from agent_service.domain.caller import CallerKey
-from agent_service.domain.run import key_ref
-from agent_service.main import create_app
+from apps.agent_service.api.auth import get_caller
+from apps.agent_service.dependencies import get_tenant_limits, get_thread_run_service, get_thread_service, get_threads
+from apps.agent_service.domain.caller import CallerKey
+from apps.agent_service.domain.run import key_ref
+from apps.agent_service.main import create_app
 from hisar_core.limits import Limit
 from tests.agent_service.fakes import FakeTenantLimits
 from tests.agent_service.unit.test_agent_runner import ScriptedModel, answer, tool_call

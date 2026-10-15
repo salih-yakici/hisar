@@ -4,9 +4,9 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from agent_service.domain.caller import CallerKey
-from agent_service.domain.chat import Completion, Stream
-from agent_service.services.chat_service import ChatService
+from apps.agent_service.domain.caller import CallerKey
+from apps.agent_service.domain.chat import Completion, Stream
+from apps.agent_service.services.chat_service import ChatService
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_service.adapters.catalog_files import load_harness, load_mcp_hints
-from agent_service.domain import tool_result
-from agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose, parse_harness
+from apps.agent_service.adapters.catalog_files import load_harness, load_mcp_hints
+from apps.agent_service.domain import tool_result
+from apps.agent_service.domain.prompt import Connection, Environment, HarnessPrompt, compose, parse_harness
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 

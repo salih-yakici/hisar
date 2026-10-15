@@ -2,8 +2,8 @@
 import json
 import uuid
 
-from agent_service.domain import run_trail
-from agent_service.domain.agent import Source, Step
+from apps.agent_service.domain import run_trail
+from apps.agent_service.domain.agent import Source, Step
 
 
 def test_round_trip_is_plain_json_and_keeps_nested_steps():
