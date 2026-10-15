@@ -10,10 +10,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
-from hisar_core.skills import Skill, from_snapshot
 from modules.evaluation.contract import LastEval
+from modules.studio.contract import Definition, Skill, from_snapshot
 
 NOTE_MAX = 500
 

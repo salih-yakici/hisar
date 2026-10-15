@@ -1,14 +1,4 @@
-"""Skill deposu (ADR-045, docs/19 §3.2): Agent Skills biçimi — klasör + `SKILL.md` (+ ek metin dosyaları).
-
-İki tür:
-- `bicim`: kısa üslup yönergesi; seçilince asistanın talimatına her zaman eklenir.
-- `gorev`: görev bilgisi (ör. JQL yazımı); talimatta yalnızca ad + açıklama, gövde ve ek dosyalar gerekince
-  `skill_oku` aracıyla yüklenir (aşamalı açıklama).
-
-Kaynak: platform (`catalog/skills/<slug>/`, sürümlü, repo) ya da kurum (portalda yazılır, tabloda, sürümlü).
-Ayrıştırma ve doğrulama tek yerde; portal-api (yazma) ve agent-service (çalıştırma) bunu kullanır. IO yalnızca
-`load_skills`'te (açılışta katalog).
-"""
+"""Skill (ADR-045; Agent Skills biçimi): platform ve kurum skill'leri, yayın anlık görüntüsü, seçim."""
 from __future__ import annotations
 
 import hashlib
@@ -17,16 +7,16 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
-
-import yaml
+from pathlib import PurePosixPath
 
 from hisar_core.errors import AppError
+from hisar_core.frontmatter import split_front_matter
 
+# --- Skill (ADR-045; Agent Skills biçimi) ----------------------------------------------------------------------
 KINDS = ("bicim", "gorev")
 # Agent Skills kuralları (agentskills.io): ad ≤ 64, küçük harf + rakam + tire; açıklama ≤ 1024
 NAME_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
-DESCRIPTION_MAX = 1024
+SKILL_DESCRIPTION_MAX = 1024
 TITLE_MAX = 80
 CATEGORY_MAX = 40
 FORMAT_BODY_MAX = 1500             # biçim skill'i her turda talimata girer: kısa kalır
@@ -35,7 +25,6 @@ FILE_EXTENSIONS = (".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".xml", ".ht
                    ".py", ".sh", ".js", ".ts")
 SCRIPT_EXTENSIONS = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
 FILE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,2}$")
-_FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -86,7 +75,6 @@ def from_snapshot(slug: str, entry: object) -> Skill | None:
                  source=str(entry.get("source") or "platform"))
 
 
-# --- doğrulama -------------------------------------------------------------------------------------------
 def _clean(text: object) -> str:
     return unicodedata.normalize("NFC", str(text or "")).replace("\r\n", "\n").strip()
 
@@ -102,8 +90,8 @@ def check_fields(slug: str, title: str, kind: str, category: str, description: s
         raise AppError("validation_error", 422, f"Ad 1–{TITLE_MAX} karakter olmalı")
     if len(category) > CATEGORY_MAX:
         raise AppError("validation_error", 422, f"Kategori en çok {CATEGORY_MAX} karakter")
-    if not 1 <= len(description) <= DESCRIPTION_MAX:
-        raise AppError("validation_error", 422, f"Açıklama 1–{DESCRIPTION_MAX} karakter olmalı")
+    if not 1 <= len(description) <= SKILL_DESCRIPTION_MAX:
+        raise AppError("validation_error", 422, f"Açıklama 1–{SKILL_DESCRIPTION_MAX} karakter olmalı")
     limit = min(body_max, FORMAT_BODY_MAX) if kind == "bicim" else body_max
     if not 1 <= len(body) <= limit:
         raise AppError("validation_error", 422, f"Yönerge 1–{limit} karakter olmalı")
@@ -131,24 +119,9 @@ def check_files(files: Mapping[str, str], max_files: int, max_bytes: int, kind: 
     return tuple(sorted(out))
 
 
-# --- SKILL.md -----------------------------------------------------------------------------------------------
-def parse_skill_md(text: str) -> tuple[dict, str]:
-    """`---` ön bilgisi (YAML) + gövde. Ön bilgi yoksa ya da bozuksa ValueError."""
-    match = _FRONT.match(text.replace("\r\n", "\n"))
-    if not match:
-        raise ValueError("SKILL.md: '---' ön bilgisi gerekli")
-    try:
-        front = yaml.safe_load(match.group(1)) or {}
-    except yaml.YAMLError as exc:
-        raise ValueError(f"SKILL.md: ön bilgi okunamadı ({exc.__class__.__name__})") from None
-    if not isinstance(front, dict):
-        raise ValueError("SKILL.md: ön bilgi bir eşleme olmalı")
-    return front, text[match.end():].strip()
-
-
 def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, source: str = "platform",
                   body_max: int = PLATFORM_BODY_MAX, max_files: int = 20, max_bytes: int = 256 * 1024) -> Skill:
-    front, body = parse_skill_md(text)
+    front, body = split_front_matter(text, "SKILL.md")
     name = str(front.get("name", ""))
     if name != slug:
         raise ValueError(f"SKILL.md: name ({name!r}) klasör adıyla aynı olmalı")
@@ -168,22 +141,6 @@ def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, 
         raise ValueError(f"SKILL.md ({slug}): {getattr(exc, 'message', exc)}") from None
     return Skill(slug, title, category, description, body, kind=kind, version=version, files=checked,
                  allowed_tools=tools, source=source)
-
-
-def load_skills(directory: Path) -> dict[str, Skill]:
-    """catalog/skills/<slug>/SKILL.md (+ ek dosyalar) → platform skill'leri. Hatalı skill servisi başlatmaz."""
-    skills: dict[str, Skill] = {}
-    for folder in sorted(p for p in directory.iterdir() if p.is_dir()) if directory.is_dir() else []:
-        md = folder / "SKILL.md"
-        if not md.is_file():
-            raise RuntimeError(f"skills/{folder.name}: SKILL.md yok")
-        files = {f.relative_to(folder).as_posix(): f.read_text(encoding="utf-8")
-                 for f in sorted(folder.rglob("*")) if f.is_file() and f != md}
-        try:
-            skills[folder.name] = skill_from_md(folder.name, md.read_text(encoding="utf-8"), files)
-        except ValueError as exc:
-            raise RuntimeError(f"skills/{folder.name}: {exc}") from None
-    return skills
 
 
 @dataclass(frozen=True)
@@ -212,3 +169,5 @@ def select(selected: tuple[str, ...], available: Mapping[str, Skill],
             found.append(skill)
     return SkillIndex(tuple(s for s in found if s.kind == "bicim"), tuple(s for s in found if s.kind == "gorev"),
                       tuple(missing))
+
+

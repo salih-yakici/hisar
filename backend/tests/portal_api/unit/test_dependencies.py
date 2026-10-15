@@ -1,6 +1,6 @@
 """ADR-049 bağımlılık hesabı (saf): her sorun türü, taslak ↔ yayın önemi, değerlendirme araç / şema denetimi."""
-from hisar_core.assistants import Definition, Delegate
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation
+from modules.studio.contract import Definition, Delegate
 from portal_api.domain.dependencies import (
     Connection,
     Peer,

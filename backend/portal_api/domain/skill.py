@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from hisar_core.skills import Skill, check_fields, check_files
+from modules.studio.contract import Skill, check_fields, check_files
 
 
 @dataclass(frozen=True)

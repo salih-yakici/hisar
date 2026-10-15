@@ -14,13 +14,11 @@ from uuid import UUID
 
 from langchain_core.utils.mustache import render
 
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBoxError
-from hisar_core.skills import Skill, skill_from_md
 from modules.harness.contract import AgentInfo, AgentSource, ConfigSchema, ResolvedAgent
 from modules.marketplace.contract import InstalledAgent, InstalledAgents
-from modules.studio.contract import AssistantCatalog, AssistantSummary
+from modules.studio.contract import AssistantCatalog, AssistantSummary, Definition, Skill, skill_from_md
 
 log = logging.getLogger(__name__)
 _SCALAR = ("text", "number", "boolean", "select")

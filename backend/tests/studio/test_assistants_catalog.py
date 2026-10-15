@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from hisar_core.assistants import load_catalog
+from modules.studio.adapters.catalog_files import load_catalog
 
 CATALOG = Path(__file__).resolve().parents[3] / "catalog"
 
@@ -42,7 +42,8 @@ def test_slug_must_match_filename(tmp_path):
 
 
 def test_skills_load_and_compose():
-    from hisar_core.assistants import Definition, compose_system_prompt, load_skills
+    from modules.studio.adapters.catalog_files import load_skills
+    from modules.studio.contract import Definition, compose_system_prompt
 
     skills = load_skills(CATALOG / "skills")
     assert {"resmi-yazisma", "madde-madde", "kisa-cevap"} <= set(skills)
@@ -53,8 +54,8 @@ def test_skills_load_and_compose():
 
 
 def test_unknown_skill_rejected_on_validation():
-    from hisar_core.assistants import Definition
     from hisar_core.errors import AppError
+    from modules.studio.contract import Definition
 
     with pytest.raises(AppError):
         Definition("strong", "x", (), skills=("yok",)).validated(6, frozenset({"kisa-cevap"}))
@@ -62,7 +63,7 @@ def test_unknown_skill_rejected_on_validation():
 
 def test_code_network_needs_code_exec_and_keeps_old_fingerprints():
     """ADR-053: ağ yalnızca kod çalıştırma açıkken; kapalıyken sözlükte yok (eski tanımların parmak izi aynı)."""
-    from hisar_core.assistants import Definition, fingerprint
+    from modules.studio.contract import Definition, fingerprint
     base = Definition("strong", "Kısa cevap ver.", ())
     assert "code_network" not in base.to_dict()
     assert Definition("strong", "Kısa cevap ver.", (), code_network=True).validated(6).code_network is False

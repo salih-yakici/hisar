@@ -7,7 +7,6 @@ from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.identity import Role
 from hisar_core.jobs import Events, Job, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
@@ -30,7 +29,7 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
     notify_job,
 )
 from modules.sandbox.contract import SandboxFiles  # noqa: F401 — M1 adım 6: sandbox sözleşmesi
-from modules.studio.contract import AssistantDeleted
+from modules.studio.contract import AssistantDeleted, Definition
 from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
 from portal_api.domain.assistant import Assistant

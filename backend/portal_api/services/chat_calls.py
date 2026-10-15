@@ -13,12 +13,12 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
-from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
 from modules.platform.contract import CallKeys
+from modules.studio.contract import DRAFT_SLUG, Definition
 from portal_api.domain.assistant import clean_collection_ids
 from portal_api.domain.chat import (
     PORTAL_ASSISTANT,

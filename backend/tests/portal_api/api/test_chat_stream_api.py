@@ -1,7 +1,7 @@
 """HTTP sözleşmesi: sohbet akışı (SSE) — delta / step / done / error, sınırlar akıştan önce, gövde sınırı."""
 import json
 
-from hisar_core.assistants import Definition
+from modules.studio.contract import Definition
 from portal_api import dependencies as deps
 
 from .conftest import CSRF

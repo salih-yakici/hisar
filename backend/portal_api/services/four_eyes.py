@@ -3,8 +3,8 @@ servisler bayrak açıksa işlemi uygulamak yerine `uow.approvals.propose(...)` 
 dönen `PendingApproval`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
-from hisar_core.assistants import Definition
 from modules.platform.contract import SUMMARY_MAX, change, decided_audit  # noqa: F401 — platform sözleşmesinde (M3)
+from modules.studio.contract import Definition
 
 
 def definition_changes(before: Definition | None, after: Definition, before_collections: tuple = (),

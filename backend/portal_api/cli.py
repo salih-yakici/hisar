@@ -28,7 +28,6 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from hisar_core import durable
-from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
@@ -40,6 +39,7 @@ from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.package_files import load_package
+from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.redis_stores import RedisRateLimiter
 from portal_api.config import get_ops_settings, get_portal_settings

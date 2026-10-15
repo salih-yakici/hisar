@@ -19,11 +19,10 @@ from agent_service.domain.policy import Decision, write_mode
 from agent_service.domain.run_context import RunContext, split_version
 from agent_service.ports import AssistantCatalog, Library, TenantLimits
 from agent_service.services.agent_sources import AgentSources
-from hisar_core.assistants import DRAFT_SLUG, Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from hisar_core.skills import Skill
 from modules.harness.contract import ResolvedAgent
+from modules.studio.contract import DRAFT_SLUG, Definition, Skill
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 

@@ -44,14 +44,11 @@ BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
     "portal_api/api/schemas.py", "portal_api/dependencies.py",
     "portal_api/ports.py", "portal_api/services/assistants_service.py",
 }
-BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
-    "assistants.py",
-    "skills.py",
-}
+BASELINE_CORE_BUSINESS: set[str] = set()   # §15 madde 5 kapandı (M4): hisar_core'da iş kavramı yok
 CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py",
               "objectstore.py",
-              "limits", "log.py", "metrics.py", "ratelimit.py", "secretbox.py", "text.py", "urls.py",
+              "limits", "log.py", "frontmatter.py", "metrics.py", "ratelimit.py", "secretbox.py", "text.py", "urls.py",
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)
               "__pycache__"}
 MAX_LINES = 400
@@ -231,13 +228,13 @@ def test_contracts_import_only_stdlib_core_contracts_and_agent_protocol():
 
     allowed = set(sys.stdlib_module_names) | {"__future__"}
     bad = []
-    for path in sorted(MODULES_DIR.glob("*/contract.py")):
+    for path in sorted([*MODULES_DIR.glob("*/contract.py"), *MODULES_DIR.glob("*/contract/*.py")]):  # paket (M4)
         for node in ast.walk(ast.parse(path.read_text())):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module] if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 else []
             for name in names:
                 ok = (name.split(".")[0] in allowed or name == "hisar_core" or name.startswith("hisar_core.")
-                      or re.fullmatch(r"modules\.\w+\.contract", name) or name == "langgraph_sdk.schema")
+                      or re.fullmatch(r"modules\.\w+\.contract(\.\w+)?", name) or name == "langgraph_sdk.schema")
                 if not ok:
                     bad.append(f"{path.relative_to(BACKEND)} → {name}")
     assert bad == []

@@ -13,7 +13,7 @@ from agent_service.api.auth import get_caller
 from agent_service.dependencies import get_assistant_store, get_tenant_limits
 from agent_service.domain.caller import CallerKey
 from agent_service.main import create_app
-from hisar_core.assistants import Definition
+from modules.studio.contract import Definition
 from tests.agent_service.fakes import FakeTenantLimits
 from tests.contracts.studio.fakes import FakeAssistantCatalog
 

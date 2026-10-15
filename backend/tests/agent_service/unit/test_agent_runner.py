@@ -12,9 +12,9 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.chat import Completion, Stream
 from agent_service.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.studio.contract import Definition
 
 TENANT = uuid.uuid4()
 CALLER = CallerKey(key="sk-acme", tenant_id=TENANT, alias="acme", team_id="t", user_groups=("ik",))
@@ -432,7 +432,7 @@ async def test_model_calls_carry_tenant_scoped_assistant_tag():
 
 
 async def test_skills_are_appended_to_system_prompt():
-    from hisar_core.assistants import Skill
+    from modules.studio.contract import Skill
 
     skills = {"kisa-cevap": Skill("kisa-cevap", "Kısa", "Üslup", "d", "En fazla üç cümle kullan.")}
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("search_documents",),
@@ -859,13 +859,13 @@ async def test_published_version_uses_its_skill_snapshot_not_live_catalog():
 
 
 def assistants_skill(instruction):
-    from hisar_core.assistants import Skill
+    from modules.studio.contract import Skill
     return Skill("kisa", "Kısa", "Biçim", "kısa", instruction)
 
 
 # --- skill deposu (ADR-045): görev skill'i talimatta dizin, gövde skill_oku ile ---------------------------------
 def task_skill(slug="jql-yazimi", body="JQL KURALLARI", files=()):
-    from hisar_core.skills import Skill
+    from modules.studio.contract import Skill
     return Skill(slug, "JQL yazımı", "Jira", "Jira araması için JQL kuralları.", body, kind="gorev", files=files)
 
 
@@ -903,7 +903,7 @@ async def test_unknown_skill_or_file_returns_error_with_hint():
 
 
 async def test_no_skill_tool_without_task_skills():
-    from hisar_core.skills import Skill
+    from modules.studio.contract import Skill
     fmt = Skill("kisa", "Kısa", "Biçim", "kısa", "Kısa yaz.")
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("kisa",)), ())
     model = ScriptedModel(answer("x"))
@@ -914,7 +914,7 @@ async def test_no_skill_tool_without_task_skills():
 
 
 async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot():
-    from hisar_core.skills import Skill
+    from modules.studio.contract import Skill
     live = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "CANLI v3", kind="gorev", version=3,
                  source="kurum")
     definition = Definition("medium", "Temel.", (), skills=("kurum-jql",))
@@ -1001,7 +1001,7 @@ class FakeDomains:
 
 
 def code_runner(model, sandbox, files, skills=None, network=False, domains=None):
-    from hisar_core.skills import Skill
+    from modules.studio.contract import Skill
     skill = Skill("excel-raporu", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="gorev",
                   files=(("scripts/rapor.py", "print(1)"),))
     stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",),

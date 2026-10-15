@@ -5,10 +5,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID
 
-from hisar_core.assistants import Definition
-from hisar_core.skills import Skill
 from modules.harness.contract import fold_name
-from modules.studio.contract import ASSISTANT_SORTS, AssistantSummary, StoredAssistant
+from modules.studio.contract import ASSISTANT_SORTS, AssistantSummary, Definition, Skill, StoredAssistant
 
 
 @dataclass

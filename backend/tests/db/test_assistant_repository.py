@@ -3,7 +3,6 @@ import uuid
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core.assistants import Definition
 from hisar_core.config import get_settings
 from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
@@ -12,6 +11,7 @@ from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.studio.contract import Definition
 from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)

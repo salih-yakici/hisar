@@ -10,13 +10,13 @@ import time
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, RunStatus, Verdict
 from modules.evaluation.domain.checks import agent_checks, checks, passed
 from modules.evaluation.domain.judge import JUDGE_SYSTEM, judge_prompt, parse_judgement
 from modules.evaluation.ports import EvalScope
+from modules.studio.contract import Definition
 
 log = logging.getLogger("hisar.eval")
 

@@ -12,8 +12,8 @@ from agent_service.domain.caller import CallerKey
 from agent_service.ports import CatalogTool, McpServer, PendingAction, StoredAssistant
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.chat_service import ChatService
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
+from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import (
     TENANT,

@@ -150,7 +150,7 @@ async def test_member_cannot_see_requests(client, idp, world):
 
 
 def test_widens_write_detects_only_widening():
-    from hisar_core.assistants import Definition
+    from modules.studio.contract import Definition
     from portal_api.services.four_eyes import widens_write
     base = Definition(model="strong", system_prompt="x", tools=())
     assert not widens_write(base, base) and not widens_write(None, base)

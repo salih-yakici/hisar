@@ -16,11 +16,10 @@ from dataclasses import asdict, dataclass
 
 from langchain_core.utils.mustache import ChevronError, tokenize
 
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
-from hisar_core.skills import skill_from_md
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES
+from modules.studio.contract import Definition, skill_from_md
 
 SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
 MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kurulumda ayrıca)

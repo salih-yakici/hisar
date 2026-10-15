@@ -2,11 +2,11 @@
 + anahtar; tekrar çalıştırılırsa var olanı kullanır, anahtar bir kez gösterilir; `remove` hepsini siler."""
 from dataclasses import replace
 
-from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.contract import DocumentStatus
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
+from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import assistant_roles, get_model_catalog
 from portal_api.services import eval_setup_service

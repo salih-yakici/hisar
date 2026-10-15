@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from hisar_core.assistants import Skill
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
+from modules.studio.contract import Skill
 from portal_api.domain.assistant import Assistant
 from portal_api.domain.dependencies import (
     WARNING,

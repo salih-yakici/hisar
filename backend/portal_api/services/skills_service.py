@@ -12,8 +12,8 @@ from typing import Any
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from hisar_core.skills import NAME_PATTERN, Skill
 from modules.platform.contract import ChangeRequest, Proposal, change
+from modules.studio.contract import NAME_PATTERN, Skill
 from portal_api.domain.publish import clean_note
 from portal_api.domain.skill import (
     ScanWarning,

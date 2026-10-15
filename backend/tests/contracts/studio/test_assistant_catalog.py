@@ -14,10 +14,9 @@ import uuid
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core.assistants import Definition
 from hisar_core.db import tenant_session
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
-from modules.studio.contract import AssistantCatalog
+from modules.studio.contract import AssistantCatalog, Definition
 from portal_api.domain.skill import SkillContent
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
 from portal_api.repositories.assistants import PgAssistantRepository

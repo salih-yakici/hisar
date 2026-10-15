@@ -20,7 +20,7 @@ from uuid import UUID
 
 from langgraph_sdk.schema import Command, StreamPart
 
-from hisar_core.assistants import Definition
+from modules.studio.contract import Definition
 
 # --- Yapılandırma şeması (kurumun ajanı kendi bilgileriyle ayarlaması) ------------------------------------------
 # Alan türleri: düz değerler ve kiracının kayıtlarıyla doğrulananlar (koleksiyon kimliği, onaylı bağlantı adı).

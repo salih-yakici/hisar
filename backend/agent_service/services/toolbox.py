@@ -14,7 +14,7 @@ from agent_service.domain.caller import CallerKey
 from agent_service.domain.prompt import SKILL_TOOL
 from agent_service.ports import Calculator, DocumentSearch, Library, McpTools
 from agent_service.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
-from hisar_core.skills import Skill
+from modules.studio.contract import Skill
 
 DOCUMENT_CHAR_BUDGET = 8000
 SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz

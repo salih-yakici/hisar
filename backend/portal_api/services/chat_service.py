@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.identity import Principal
 from modules.platform.contract import CallKeys
+from modules.studio.contract import Definition
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage, ModelSettings
 from portal_api.ports import AssistantGateway, ModelGateway, TenantScope
 from portal_api.services.chat_calls import CallSender, ChatCalls, with_extras

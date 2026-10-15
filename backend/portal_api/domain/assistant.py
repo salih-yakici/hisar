@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from hisar_core.assistants import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Definition, Template, fingerprint
 from hisar_core.errors import AppError
 from hisar_core.text import slugify
+from modules.studio.contract import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Definition, Template, fingerprint
 
 MAX_COLLECTIONS = 20
 

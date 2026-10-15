@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from hisar_core.assistants import Definition, fingerprint
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.jobs import Job
@@ -40,6 +39,7 @@ from modules.evaluation.domain.suggest import (
 )
 from modules.evaluation.ports import CaseImporter, EvalScope
 from modules.knowledge.contract import Library
+from modules.studio.contract import Definition, fingerprint
 
 RUN_HISTORY = 20
 

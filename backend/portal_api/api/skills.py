@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from hisar_core.identity import Principal
-from hisar_core.skills import Skill
+from modules.studio.contract import Skill
 from portal_api.api.schemas import (
     PlatformSkillOut,
     PublishIn,

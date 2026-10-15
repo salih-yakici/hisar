@@ -14,10 +14,10 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.evaluation.contract import EvalAssistant, ProbeReply
+from modules.studio.contract import Definition
 from portal_api.domain.chat import ChatAnswer, ChatStep
 from portal_api.ports import TenantScope
 

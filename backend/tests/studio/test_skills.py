@@ -3,15 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from hisar_core.assistants import Definition, compose_system_prompt
 from hisar_core.errors import AppError
-from hisar_core.skills import (
+from hisar_core.frontmatter import split_front_matter
+from modules.studio.adapters.catalog_files import load_skills
+from modules.studio.contract import (
     FORMAT_BODY_MAX,
+    Definition,
     Skill,
     check_files,
+    compose_system_prompt,
     from_snapshot,
-    load_skills,
-    parse_skill_md,
     select,
     skill_from_md,
 )
@@ -86,7 +87,7 @@ def test_files_must_be_text_with_safe_paths_and_limits():
 
 def test_parse_requires_mapping():
     with pytest.raises(ValueError):
-        parse_skill_md("---\n- liste\n---\ngövde")
+        split_front_matter("---\n- liste\n---\ngövde", "SKILL.md")
 
 
 def test_snapshot_old_and_new_format_and_selection():

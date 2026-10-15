@@ -5,10 +5,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.datastructures import UploadFile
 
-from hisar_core.assistants import Definition, Delegate, Template
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from hisar_core.skills import from_snapshot
+from modules.studio.contract import Definition, Delegate, Template, from_snapshot
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
     AssistantChatIn,

@@ -35,7 +35,6 @@ from agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, RUNS_QUEUE  # no
 from agent_service.workflows.harness import events, runs  # noqa: E402, F401 — events: tüketiciler kaydolur
 from agent_service.workflows.harness.retention import HarnessRetention  # noqa: E402
 from hisar_core import durable, metrics  # noqa: E402
-from hisar_core.assistants import load_skills  # noqa: E402
 from hisar_core.config import get_settings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.jobs import Queue, Schedule  # noqa: E402
@@ -43,6 +42,7 @@ from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
 from modules.platform.adapters.pg_directory import PgTenantIds  # noqa: E402
 from modules.platform.adapters.pg_limits import PgTenantLimits  # noqa: E402
+from modules.studio.adapters.catalog_files import load_skills  # noqa: E402
 
 WORKER_RUNS = 4           # bu kopyada aynı anda koşu (kiracı sınırı ayrıca ortak kapıda, ADR-050)
 

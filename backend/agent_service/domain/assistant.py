@@ -5,8 +5,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from hisar_core.assistants import Definition, Delegate, Skill, compose_system_prompt
-from hisar_core.skills import select
+from modules.studio.contract import Definition, Delegate, Skill, compose_system_prompt, select
 
 ASSISTANT_PREFIX = "assistant:"
 AGENT_PREFIX = "agent:"                       # pazaryerinden kurulu ajan (MP MK5); içeride tam kimlikle (adım 4 D2)

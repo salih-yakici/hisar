@@ -1,0 +1,30 @@
+"""Katalog şablonu (docs/07): doğrulanmış tanım + kart bilgisi. Yükleyici studio adaptöründe (`catalog_files`)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from modules.studio.contract.definition import Definition
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    """Son değerlendirme özeti (evals/reports/<tarih>-<slug>.md). Rozet buna dayanır (docs/07)."""
+
+    passed: int
+    total: int
+    date: str
+    report: str
+
+
+@dataclass(frozen=True)
+class Template:
+    slug: str
+    version: int
+    name: str
+    description: str
+    definition: Definition
+    document_types: tuple[str, ...] = ()
+    example_questions: tuple[str, ...] = ()
+    verified: bool = False
+    evaluation: Evaluation | None = None
+    category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)

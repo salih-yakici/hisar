@@ -8,7 +8,6 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core import durable, errors, metrics
-from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
@@ -21,6 +20,7 @@ from modules.connections.workflows import team as team_workflow
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import PendingApproval
+from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.api import (
     api_keys,

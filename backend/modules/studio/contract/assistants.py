@@ -1,8 +1,5 @@
-"""studio sözleşmesi (ANAYASA §2, B2; HS): asistan tanımı, sürüm, yayın, skill.
-
-Olaylar FK yerine (HS adım 3, K2); okuma sözleşmesi `AssistantCatalog`: harness'in asistanı, skill'leri ve kurum
-ayarlarını okuduğu tek yol (HS 4a).
-"""
+"""Asistan olayları ve okuma sözleşmesi `AssistantCatalog` (HS adım 4a): harness'in asistanı, skill'leri ve kurum
+ayarlarını okuduğu tek yol."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,8 +7,8 @@ from datetime import datetime
 from typing import ClassVar, Protocol
 from uuid import UUID
 
-from hisar_core.assistants import Definition
-from hisar_core.skills import Skill
+from modules.studio.contract.definition import Definition
+from modules.studio.contract.skills import Skill
 
 
 @dataclass(frozen=True)

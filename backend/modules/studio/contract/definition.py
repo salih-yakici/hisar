@@ -1,7 +1,4 @@
-"""Asistan tanımı ve katalog şablonu (docs/03 › Asistan tanımı şeması, docs/07).
-
-portal-api doğrular ve saklar; agent-service çalıştırır — şema tek yerde.
-"""
+"""Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07): portal doğrular ve saklar, harness çalıştırır."""
 from __future__ import annotations
 
 import hashlib
@@ -10,14 +7,12 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from uuid import UUID
 
-import yaml
-
 from hisar_core.errors import AppError
-from hisar_core.skills import Skill, load_skills, select  # noqa: F401 — yeniden ihraç (çağıranlar değişmez)
+from modules.studio.contract.skills import Skill, select
 
+# --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate")
 MODELS = ("strong", "medium")                    # takma ad (ANAYASA §7.5)
 OUTPUT_FORMATS = ("markdown", "text")
@@ -27,12 +22,9 @@ NAME_MAX = 80
 DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 8
 MAX_SKILLS = 6
-# Kiracı asistanına verilemez: yerleşik asistan ve kaydedilmemiş taslak (docs/03)
 INSTALLED_AGENT = re.compile(r"agent:[a-z0-9][a-z0-9-]{1,62}")   # pazaryerinden kurulu ajan (MP adım 4)
-RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})
+RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})   # yerleşik asistan + taslak (docs/03)
 DRAFT_SLUG = "taslak"
-
-
 MAX_MCP = 100                                     # üst sınır; kurumun sınırı `mcp_per_assistant` (ADR-048)
 API_WRITE_MODES = ("off", "approve", "auto")     # API'de yazma (ADR-046): kapalı / uygulama onaylar / listede otomatik
 MAX_AUTO_TOOLS = 20
@@ -68,8 +60,7 @@ class Definition:
     api_write: str = "off"
     api_auto_tools: tuple[str, ...] = ()
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
-    # Sandbox ağ çıkışı (ADR-053): kod çalıştırma açıkken kurumun izin listesindeki alanlara HTTPS. Kapalıyken
-    # sözlükte yer almaz (eski tanımların parmak izi değişmesin)
+    # Sandbox ağ çıkışı (ADR-053); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     code_network: bool = False
 
     def to_dict(self) -> dict:
@@ -170,60 +161,3 @@ def compose_system_prompt(definition: Definition, skills: Mapping[str, Skill],
     return definition.system_prompt + "\n\nEk yönergeler:\n" + "\n".join(f"- {e.strip()}" for e in extra)
 
 
-@dataclass(frozen=True)
-class Evaluation:
-    """Son değerlendirme özeti (evals/reports/<tarih>-<slug>.md). Rozet buna dayanır (docs/07)."""
-
-    passed: int
-    total: int
-    date: str
-    report: str
-
-
-@dataclass(frozen=True)
-class Template:
-    slug: str
-    version: int
-    name: str
-    description: str
-    definition: Definition
-    document_types: tuple[str, ...] = ()
-    example_questions: tuple[str, ...] = ()
-    verified: bool = False
-    evaluation: Evaluation | None = None
-    category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
-
-
-def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
-    """catalog/*.yaml → şablonlar. Hatalı şablon servisi başlatmaz (kısıt dosyasıyla aynı ilke)."""
-    known_skills = frozenset(load_skills(directory / "skills"))
-    templates: dict[str, Template] = {}
-    for path in sorted(directory.glob("*.yaml")):
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        slug = str(raw.get("slug", ""))
-        if not SLUG_PATTERN.match(slug) or path.stem != slug:
-            raise RuntimeError(f"{path.name}: slug dosya adıyla aynı ve biçime uygun olmalı")
-        if slug in templates:
-            raise RuntimeError(f"{path.name}: yinelenen slug")
-        try:
-            definition = Definition.from_dict(raw).validated(max_tools, known_skills)
-        except AppError as exc:
-            raise RuntimeError(f"{path.name}: {exc.message}") from None
-        name, description = str(raw.get("name", "")).strip(), str(raw.get("description", "")).strip()
-        if not name or not description:
-            raise RuntimeError(f"{path.name}: name ve description zorunlu")
-        evaluation = None
-        if raw.get("evaluation"):
-            e = raw["evaluation"]
-            evaluation = Evaluation(int(e["passed"]), int(e["total"]), str(e["date"]), str(e["report"]))
-        if raw.get("verified") and (evaluation is None or evaluation.total < 40):
-            # docs/07: değerlendirme seti (en az 40 senaryo) olmadan şablon doğrulanmış sayılmaz
-            raise RuntimeError(f"{path.name}: verified için en az 40 senaryoluk evaluation gerekli")
-        templates[slug] = Template(
-            slug=slug, version=int(raw.get("version", 1)), name=name, description=description,
-            definition=definition, document_types=tuple(map(str, raw.get("document_types") or ())),
-            example_questions=tuple(map(str, raw.get("example_questions") or ())),
-            verified=bool(raw.get("verified", False)), evaluation=evaluation,
-            category=str(raw.get("category") or "Genel").strip()[:40] or "Genel",
-        )
-    return templates

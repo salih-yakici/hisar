@@ -117,7 +117,7 @@ async def test_generated_files_closed_to_ro(urls):
 
 async def test_test_environment_pointer_and_embed_environment(app_sessions, tenants):
     """ADR-047: test etiketi ayrı sürümü gösterir; üretime alma yeni sürüm açmaz; gömme ortamı saklanır."""
-    from hisar_core.assistants import Definition
+    from modules.studio.contract import Definition
     from portal_api.domain.embed import EmbedSettings
     from portal_api.repositories.assistants import PgAssistantRepository
     from portal_api.repositories.embeds import PgEmbedRepository

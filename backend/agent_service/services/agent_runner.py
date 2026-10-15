@@ -50,10 +50,10 @@ from agent_service.services.engine import AgentEngine
 from agent_service.services.run_result import as_sse, completion, finish
 from agent_service.services.tool_setup import ToolSetup
 from hisar_core import metrics
-from hisar_core.assistants import DRAFT_SLUG
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.log import request_id_var
+from modules.studio.contract import DRAFT_SLUG
 
 log = logging.getLogger("hisar.agent")
 ISTANBUL = ZoneInfo("Europe/Istanbul")

@@ -17,7 +17,7 @@ import json
 from alembic import op
 from sqlalchemy import text
 
-from hisar_core.assistants import Definition, fingerprint
+from modules.studio.contract import Definition, fingerprint
 
 revision = "0036"
 down_revision = "0035"

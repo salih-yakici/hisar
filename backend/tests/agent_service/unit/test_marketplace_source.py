@@ -11,12 +11,11 @@ import pytest
 from agent_service.domain.run import parse_request
 from agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from agent_service.services.agent_sources import AgentSources, MarketplaceAgentSource
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
-from hisar_core.skills import Skill
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import InstalledAgent
+from modules.studio.contract import Definition, Skill
 from tests.agent_service.unit.test_agent_runner import (
     CALLER,
     PORTAL_USER,
@@ -165,15 +164,14 @@ def test_installed_agent_can_be_a_delegate():
 
 
 def replace_delegate(slug):
-    from hisar_core.assistants import Delegate
+    from modules.studio.contract import Delegate
     return Delegate(slug, "Destek gerektiğinde")
 
 
 
 async def test_studio_assistant_delegates_to_installed_agent():
     from agent_service.services.agent_sources import StudioAgentSource
-    from hisar_core.assistants import Delegate
-    from modules.studio.contract import StoredAssistant
+    from modules.studio.contract import Delegate, StoredAssistant
     parent = StoredAssistant("ik", "İK", Definition("medium", "İK asistanı.", (),
                                                     delegates=(Delegate("agent:destek", "Destek soruları"),)), ())
     model = ScriptedModel(tool_call("asistana_sor", {"asistan": "agent:destek", "soru": "Selam?"}),

@@ -9,8 +9,8 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from hisar_core.assistants import BUILTIN_TOOLS, Definition
 from modules.evaluation.contract import tool_matches
+from modules.studio.contract import BUILTIN_TOOLS, Definition
 
 WARNING, INFO = "warning", "info"
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz

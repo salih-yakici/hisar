@@ -9,11 +9,11 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
-from hisar_core.skills import load_skills
 from modules.marketplace.adapters.package_files import load_package
 from modules.marketplace.domain.package import build_package
 from modules.marketplace.ports import PackageState
 from modules.marketplace.services.publishing import PackagePublisher
+from modules.studio.adapters.catalog_files import load_skills
 
 CATALOG = Path(__file__).resolve().parents[3] / "catalog"
 PLATFORM_SKILLS = frozenset(load_skills(CATALOG / "skills"))

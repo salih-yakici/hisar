@@ -7,10 +7,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.assistants import Definition
 from hisar_core.db import tenant_session
-from hisar_core.skills import Skill
-from modules.studio.contract import AssistantSummary, StoredAssistant
+from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition,

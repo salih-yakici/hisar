@@ -18,9 +18,9 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.assistants import Definition
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.studio.contract import Definition
 
 TARGETS = ("draft", "test", "production")
 BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
