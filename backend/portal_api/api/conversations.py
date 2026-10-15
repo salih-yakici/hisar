@@ -9,7 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import GENERAL, Conversation, Conversations, Feedback, FeedbackLoop, Target
 from modules.studio.contract import GENERAL_NAME
-from portal_api.api.schemas import (
+from portal_api.api.conversations_schemas import (
     AttachmentOut,
     ChatActionOut,
     ChatFileOut,

@@ -5,6 +5,14 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from hisar_core.identity import Role
+from portal_api.api.conversations_schemas import (
+    ChatActionOut,
+    ChatIn,
+    ChatPendingActionOut,
+    ChatSourceOut,
+    ChatStepOut,
+    PortalChatIn,
+)
 from portal_api.api.studio_schemas import AssistantDraftIn
 from portal_api.domain.tenant import SLUG_PATTERN, TenantStatus
 
@@ -57,21 +65,6 @@ class QuestionInsightsOut(BaseModel):
 
 class QuestionInsightsIn(BaseModel):
     enabled: bool
-
-
-class GeneralChatIn(BaseModel):
-    """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
-    message: str = Field(min_length=1, max_length=4000)
-    conversation_id: UUID | None = None
-    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
-
-
-class AttachmentOut(BaseModel):
-    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
-    id: UUID
-    filename: str
-    chars: int
-    truncated: bool                   # metin konuşma sınırında kırpıldı
 
 
 class EvalScoreOut(BaseModel):
@@ -182,112 +175,6 @@ class SearchOut(BaseModel):
     chunks: list[SearchChunkOut]
 
 
-class ChatMessageIn(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=4000)
-
-
-class ChatIn(BaseModel):
-    messages: list[ChatMessageIn] = Field(min_length=1, max_length=20)
-    action: "ChatActionIn | None" = None      # gömülü pencere: onay kartındaki karar (ADR-046)
-
-
-class PortalChatIn(BaseModel):
-    """Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
-    yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz."""
-    messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
-    message: str | None = Field(default=None, min_length=1, max_length=4000)
-    conversation_id: UUID | None = None
-    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
-    action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
-
-    @model_validator(mode="after")
-    def _one_mode(self):
-        if (self.messages is None) == (self.message is None):
-            raise ValueError("messages ya da message (ikisinden biri) gerekli")
-        if self.conversation_id is not None and self.message is None:
-            raise ValueError("conversation_id yalnızca message ile")
-        if self.attachment_ids and self.message is None:
-            raise ValueError("attachment_ids yalnızca message ile")
-        if self.action is not None and self.conversation_id is None:
-            raise ValueError("action yalnızca conversation_id ile")
-        return self
-
-
-class ChatActionIn(BaseModel):
-    id: UUID
-    decision: Literal["approve", "reject"]
-
-
-class ChatSourceOut(BaseModel):
-    n: int
-    document_id: UUID
-    filename: str
-    heading_path: list[str]
-    page_from: int | None
-
-
-class ChatStepOut(BaseModel):
-    tool: str
-    arguments: dict
-    ok: bool
-    error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
-    pending: bool = False             # yazma önerildi, kullanıcı onayı bekliyor (ADR-040)
-    message: str | None = None        # bağlı sistemin hata metni (kısa)
-    count: int | None = None          # araç sonucunda tanınan kayıt sayısı
-    empty: bool = False               # araç boş sonuç döndü
-    dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
-    output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; ADR-042)
-    steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
-
-
-class ChatFileOut(BaseModel):
-    """Sandbox'ın teslim ettiği dosya (ADR-042): indirme GET /files/{id}."""
-    id: UUID
-    name: str
-    size: int
-    content_type: str
-
-
-class ChatPendingActionOut(BaseModel):
-    """Onay kartı (ADR-040)."""
-    id: UUID
-    connection: str
-    tool: str
-    arguments: dict
-    expires_at: datetime
-    via: list[str] = Field(default_factory=list)    # öneriyi yapan alt asistan zinciri (ADR-054)
-
-
-class ChatActionOut(BaseModel):
-    id: UUID
-    status: Literal["approved", "rejected", "failed"]
-
-
-class ChatNotFoundOut(BaseModel):
-    reason: str                       # no_match | no_collections
-    collections: list[str]            # aranan koleksiyonlar (kullanıcının zaten erişebildikleri)
-
-
-class ChatUsageOut(BaseModel):
-    prompt_tokens: int
-    completion_tokens: int
-
-
-class ChatOut(BaseModel):
-    answer: str
-    sources: list[ChatSourceOut]
-    steps: list[ChatStepOut]
-    usage: ChatUsageOut | None = None
-    duration_ms: int = 0
-    not_found: ChatNotFoundOut | None = None
-    conversation_id: UUID | None = None   # portal konuşma geçmişine yazıldıysa (ADR-032)
-    message_seq: int | None = None        # kayıtlı cevabın sırası; geri bildirim ucu bununla (ADR-036)
-    pending_action: ChatPendingActionOut | None = None   # onay bekleyen yazma (ADR-040)
-    action: ChatActionOut | None = None                  # bu cevapta uygulanan karar
-    files: list[ChatFileOut] = Field(default_factory=list)   # kod çalıştırmasının teslim ettiği dosyalar
-
-
 class DocumentOut(BaseModel):
     id: UUID
     collection_id: UUID
@@ -363,39 +250,6 @@ class AssistantChatIn(PortalChatIn):
         return self
 
 
-class ConversationOut(BaseModel):
-    id: UUID
-    target_kind: str                  # assistant | collection | general
-    target_id: UUID | None            # general'de yok
-    target_name: str | None = None    # yalnızca listede: asistan / koleksiyon adı, "Genel asistan"
-    title: str
-    message_count: int
-    created_at: datetime
-    updated_at: datetime
-
-
-class ConversationMessageOut(BaseModel):
-    seq: int
-    role: str
-    content: str
-    sources: list[ChatSourceOut]
-    created_at: datetime | None
-    feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
-    attachments: list["AttachmentOut"] = Field(default_factory=list)   # kullanıcı iletisinin ekleri (ADR-038)
-    pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
-    action: ChatActionOut | None = None                  # cevabın uyguladığı karar
-    files: list[ChatFileOut] = Field(default_factory=list)   # cevapla teslim edilen dosyalar (ADR-042)
-
-
-class ConversationDetailOut(BaseModel):
-    conversation: ConversationOut
-    messages: list[ConversationMessageOut]
-
-
-class ConversationsDeletedOut(BaseModel):
-    deleted: int
-
-
 class MetricsOut(BaseModel):
     requests: int
     failed: int
@@ -448,12 +302,6 @@ class AvailableModelOut(BaseModel):
     role: str
     name: str
     context: int
-
-
-class PlaygroundChatIn(ChatIn):
-    model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
-    system_prompt: str | None = Field(default=None, max_length=8000)
-    temperature: float = Field(default=0.2, ge=0, le=1)
 
 
 GuardrailAction = Literal["MASK", "BLOCK"]
@@ -1259,21 +1107,6 @@ class AssistantInsightsOut(BaseModel):
 
 # --- Kendini iyileştiren döngü (ADR-036) ----------------------------------------------------------------
 
-FeedbackReason = Literal["wrong", "incomplete", "bad_source", "irrelevant", "other"]
-
-
-class FeedbackIn(BaseModel):
-    rating: Literal[1, -1]
-    reason: FeedbackReason | None = None
-    note: str | None = Field(default=None, max_length=500)
-    share: bool = False               # soru + cevap maskeli olarak yöneticiyle paylaşılsın (değerlendirme adayı)
-
-
-class FeedbackOut(BaseModel):
-    rating: int
-    reason: str | None
-    note: str | None
-    shared: bool
 
 
 class SatisfactionOut(BaseModel):
@@ -1374,7 +1207,6 @@ class OpsSsoNoteIn(BaseModel):
 
 
 AssistantInsightsOut.model_rebuild()
-ConversationMessageOut.model_rebuild()
 
 
 class SandboxDomainIn(BaseModel):

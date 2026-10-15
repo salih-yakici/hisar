@@ -3,9 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
-from starlette.datastructures import UploadFile
 
-from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.studio.contract import (
@@ -21,7 +19,8 @@ from modules.studio.contract import (
     is_verified,
 )
 from portal_api.api.chat_io import chat_out, sse_response
-from portal_api.api.schemas import AssistantChatIn, AssistantInsightsOut, AssistantPreviewChatIn, ChatOut
+from portal_api.api.conversations_schemas import ChatOut
+from portal_api.api.schemas import AssistantChatIn, AssistantInsightsOut, AssistantPreviewChatIn
 from portal_api.api.security import current_principal
 from portal_api.api.studio_schemas import (
     AssistantCreateIn,
@@ -42,6 +41,7 @@ from portal_api.api.studio_schemas import (
     TemplateOut,
     VersionSkillOut,
 )
+from portal_api.api.uploads import UPLOAD_BODY, single_file
 from portal_api.api.usage import insights_out
 from portal_api.dependencies import (
     get_appearance_service,
@@ -158,7 +158,6 @@ async def delete(assistant_id: UUID, principal: Principal = Depends(current_prin
 
 
 # --- avatar (ADR-039) -----------------------------------------------------------------------------------
-AVATAR_MULTIPART_OVERHEAD = 64 * 1024
 
 
 @router.put("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
@@ -172,28 +171,15 @@ async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Princi
 @router.post(
     "/assistants/{assistant_id}/avatar/upload",
     response_model=AssistantOut,
-    openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-        "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
-    }}}}},
+    openapi_extra=UPLOAD_BODY,
 )
 async def upload_avatar(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                         svc: AssistantAppearance = Depends(get_appearance_service),
                   catalog: dict[str, Template] = Depends(get_assistant_templates)):
     """Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
     kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir."""
-    length = request.headers.get("content-length")
-    if length is None or not length.isdigit():
-        raise AppError("validation_error", 422, "Content-Length gerekli")
-    if int(length) > MAX_UPLOAD_BYTES + AVATAR_MULTIPART_OVERHEAD:
-        raise AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
-    form = await request.form(max_files=1, max_fields=1)
-    try:
-        file = form.get("file")
-        if not isinstance(file, UploadFile):
-            raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
+    async with single_file(request, MAX_UPLOAD_BYTES, ("avatar_too_large", "Görsel en fazla 1 MB olabilir")) as file:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
-    finally:
-        await form.close()
     return _assistant_out(await svc.upload_avatar(principal, assistant_id, data), catalog)
 
 

@@ -5,7 +5,8 @@ from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, ModelSettings
 from modules.inference.contract import ModelCatalog
 from portal_api.api.chat_io import chat_out, sse_response
-from portal_api.api.schemas import ChatOut, ModelOut, PlaygroundChatIn
+from portal_api.api.conversations_schemas import ChatOut, PlaygroundChatIn
+from portal_api.api.schemas import ModelOut
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_chat_service, get_model_catalog
 

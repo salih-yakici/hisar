@@ -346,6 +346,10 @@ class Collections(Protocol):
 class Documents(Protocol):
     async def list(self, actor: Principal, collection_id: UUID) -> list[ListedDocument]: ...
 
+    async def upload_ceiling(self, actor: Principal) -> int:
+        """Kurumun `document_max_bytes`'ı: gövde okunmadan önceki üst sınır (router, M5)."""
+        ...
+
     async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
                      size: int, idempotency_key: str | None) -> UploadResult: ...
 

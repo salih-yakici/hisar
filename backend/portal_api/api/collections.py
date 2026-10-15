@@ -7,12 +7,11 @@ from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.knowledge.contract import Collection, Collections, CollectionSearch
 from portal_api.api.chat_io import chat_out, sse_response
+from portal_api.api.conversations_schemas import ChatOut, PortalChatIn
 from portal_api.api.schemas import (
-    ChatOut,
     CollectionCreateIn,
     CollectionOut,
     CollectionUpdateIn,
-    PortalChatIn,
     SearchChunkOut,
     SearchIn,
     SearchOut,

@@ -16,9 +16,8 @@ from hisar_core.identity import Principal
 from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress
 from modules.studio.contract import AssistantAppearance, EmbedSettings
 from portal_api.api.chat_io import pending_out
+from portal_api.api.conversations_schemas import ChatActionOut, ChatIn
 from portal_api.api.schemas import (
-    ChatActionOut,
-    ChatIn,
     EmbedChatOut,
     EmbedFileOut,
     EmbedPreviewOut,

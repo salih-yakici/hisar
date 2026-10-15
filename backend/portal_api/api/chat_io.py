@@ -14,7 +14,7 @@ from fastapi.responses import StreamingResponse
 
 from hisar_core.errors import AppError
 from modules.conversations.contract import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatStep
-from portal_api.api.schemas import (
+from portal_api.api.conversations_schemas import (
     ChatActionOut,
     ChatFileOut,
     ChatNotFoundOut,

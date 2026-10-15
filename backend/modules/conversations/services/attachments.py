@@ -25,11 +25,34 @@ class AttachmentService:
                  files: SandboxFiles | None = None) -> None:
         self._scope, self._limiter, self._reader, self._files = scope, limiter, reader, files
 
-    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int,
-                     keep_raw: bool = False) -> Attachment:
-        """`keep_raw`: hedef asistanda kod çalıştırma açık (ADR-042) — ham dosya da kısa süre
+    async def ceiling(self, actor: Principal) -> int:
+        """Kurumun `chat_attachment_max_bytes`'ı: gövde okunmadan önceki üst sınır (router)."""
+        async with self._scope(actor.tenant_id) as uow:
+            return (await uow.effective_limits())[Limit.CHAT_ATTACHMENT_MAX_BYTES]
+
+    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int) -> Attachment:
+        """Yalnızca metin saklanır; dosyanın kendisi saklanmaz."""
+        attachment, _ = await self._extract(actor, raw_filename, file, size)
+        return attachment
+
+    async def upload_for_sandbox(self, actor: Principal, raw_filename: str | None, file: BinaryIO,
+                                 size: int) -> Attachment:
+        """Hedef asistanda kod çalıştırma açık (ADR-042): metne ek olarak ham dosya da kısa süre
         (chat_attachment_raw_ttl_h) saklanır ve yalnızca bu kullanıcının o sohbetindeki sandbox'a girer; süre dolunca
-        süpürücü siler."""
+        süpürücü siler. Sandbox dosya deposu bağlı değilse `upload` gibi (yalnızca metin)."""
+        attachment, data = await self._extract(actor, raw_filename, file, size)
+        if self._files is None:
+            return attachment
+        key = f"attachments/{actor.tenant_id}/{attachment.id}"
+        await self._files.put_raw(key, data, _content_type(attachment.filename))
+        async with self._scope(actor.tenant_id) as uow:
+            ttl = (await uow.effective_limits())[Limit.CHAT_ATTACHMENT_RAW_TTL_H]
+            await uow.attachments.set_raw(attachment.id, key, ttl)
+        return replace(attachment, raw_key=key)
+
+    async def _extract(self, actor: Principal, raw_filename: str | None, file: BinaryIO,
+                       size: int) -> tuple[Attachment, bytes]:
+        """Tanı, sınırla, metni çıkar, kaydet: (ek, ham bayt)."""
         filename = clean_filename(raw_filename)
         doc_type = self._reader.detect(filename, file)
         if doc_type is None:
@@ -61,15 +84,7 @@ class AttachmentService:
         if not content.strip():
             raise AppError("empty_document", 422, PARSE_ERRORS["empty_document"])
         async with self._scope(actor.tenant_id) as uow:
-            attachment = await uow.attachments.create(user_id, filename, doc_type, content, truncated)
-        if keep_raw and self._files is not None:
-            key = f"attachments/{actor.tenant_id}/{attachment.id}"
-            await self._files.put_raw(key, data, _content_type(filename))
-            async with self._scope(actor.tenant_id) as uow:
-                ttl = (await uow.effective_limits())[Limit.CHAT_ATTACHMENT_RAW_TTL_H]
-                await uow.attachments.set_raw(attachment.id, key, ttl)
-            attachment = replace(attachment, raw_key=key)
-        return attachment
+            return await uow.attachments.create(user_id, filename, doc_type, content, truncated), data
 
     async def delete(self, actor: Principal, attachment_id: UUID) -> None:
         """Gönderilmemiş eki kaldır (gönderilmiş ek konuşmayla birlikte silinir)."""

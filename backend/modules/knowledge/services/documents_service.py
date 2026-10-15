@@ -61,6 +61,10 @@ class DocumentsService:
             positions = {}        # sıra bilgisi yoksa liste yine döner
         return [ListedDocument(d, positions.get((d.id, d.version))) for d in documents]
 
+    async def upload_ceiling(self, actor: Principal) -> int:
+        async with self._scope(actor.tenant_id) as uow:
+            return (await uow.effective_limits())[Limit.DOCUMENT_MAX_BYTES]
+
     async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
                      size: int, idempotency_key: str | None) -> UploadResult:
         actor.require_role(Role.OWNER, Role.ADMIN)

@@ -95,8 +95,18 @@ class Conversations(Protocol):
 class Attachments(Protocol):
     """Sohbet ekleri (ADR-038): metni çıkarılır; ham dosya yalnızca kod çalıştırması için kısa süre (ADR-042)."""
 
-    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int,
-                     keep_raw: bool = False) -> Attachment: ...
+    async def ceiling(self, actor: Principal) -> int:
+        """Gövde okunmadan önceki üst sınır (kurumun `chat_attachment_max_bytes`'ı)."""
+        ...
+
+    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int) -> Attachment:
+        """Yalnızca metin saklanır."""
+        ...
+
+    async def upload_for_sandbox(self, actor: Principal, raw_filename: str | None, file: BinaryIO,
+                                 size: int) -> Attachment:
+        """Kod çalıştırması açık asistan için: ham dosya da kısa süre (ADR-042)."""
+        ...
 
     async def delete(self, actor: Principal, attachment_id: UUID) -> None: ...
 

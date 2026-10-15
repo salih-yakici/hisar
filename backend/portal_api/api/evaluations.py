@@ -4,16 +4,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from starlette.datastructures import UploadFile
 
-from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import ChatStep, FeedbackLoop
 from modules.evaluation.contract import CaseResult, EvalCase, EvalRun, Evaluations, MockSpec, ToolExpectation
 from portal_api.api.assistants import _definition_in
 from portal_api.api.chat_io import step_out
+from portal_api.api.conversations_schemas import ChatSourceOut
 from portal_api.api.schemas import (
-    ChatSourceOut,
     EvalCandidateOut,
     EvalCaseIO,
     EvalCasesIn,
@@ -30,6 +28,7 @@ from portal_api.api.schemas import (
     EvalToolIO,
 )
 from portal_api.api.security import current_principal
+from portal_api.api.uploads import UPLOAD_BODY, single_file
 from portal_api.dependencies import get_evaluation_service, get_feedback_service
 
 router = APIRouter(prefix="/assistants/{assistant_id}/eval")
@@ -93,27 +92,14 @@ async def replace_cases(assistant_id: UUID, body: EvalCasesIn, principal: Princi
 @router.post(
     "/cases/import",
     response_model=list[EvalCaseIO],
-    openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-        "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
-    }}}}},
+    openapi_extra=UPLOAD_BODY,
 )
 async def import_cases(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                        svc: Evaluations = Depends(get_evaluation_service)):
     """Excel/CSV'yi okur ve doğrular; KAYDETMEZ (arayüz tabloya ekler, kullanıcı kaydeder)."""
-    length = request.headers.get("content-length")
-    if length is None or not length.isdigit():
-        raise AppError("validation_error", 422, "Content-Length gerekli")
-    if int(length) > IMPORT_MAX_BYTES:
-        raise AppError("payload_too_large", 413, f"Dosya en fazla {IMPORT_MAX_BYTES // (1024 * 1024)} MB")
-    form = await request.form(max_files=1, max_fields=1)
-    try:
-        file = form.get("file")
-        if not isinstance(file, UploadFile):
-            raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
-        data = await file.read()
-        cases = await svc.import_cases(principal, assistant_id, file.filename or "", data)
-    finally:
-        await form.close()
+    too_large = ("payload_too_large", f"Dosya en fazla {IMPORT_MAX_BYTES // (1024 * 1024)} MB")
+    async with single_file(request, IMPORT_MAX_BYTES, too_large, overhead=0) as file:
+        cases = await svc.import_cases(principal, assistant_id, file.filename or "", await file.read())
     return [case_out(c) for c in cases]
 
 
