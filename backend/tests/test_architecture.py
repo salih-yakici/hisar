@@ -18,7 +18,8 @@ BACKEND = Path(__file__).resolve().parents[1]
 # Servis = kendi main.py'si olan paket (agent_service, portal_api, ...)
 # Portal ve operatör süreçleri M6'da `apps/`'e taşındı; aynı katman kuralları onlarda da (öteki `apps/` bileşimleri
 # modül kodu taşımaz)
-SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api"])
+SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api",
+                   "apps/ingest_worker"])
 # Kalan (M6 sonrası): operatör süreci portal bileşiminin ortak parçalarını kullanıyor — ayar sınıfları
 # (`config`), kiracı işlemi (`wiring.transaction`), asistan sağlığı görünümü, güvenlik yardımcıları. Ortak bileşim
 # paketine ayırmak ayrı iş (ADR-069 › Kalan)
@@ -55,7 +56,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"agent_service", "apps/portal_api", "apps/ops_api", "ingest_worker"} <= set(SERVICES)
+    assert {"agent_service", "apps/portal_api", "apps/ops_api", "apps/ingest_worker"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -145,7 +146,7 @@ def test_customer_portal_does_not_import_operator_modules():
 
 def test_ingest_settings_have_no_foreign_secrets():
     """Z4: ingest-worker yalnızca sistem indeksleme anahtarını taşır; master key ve Keycloak sırları yok."""
-    from ingest_worker.config import IngestSettings
+    from apps.ingest_worker.config import IngestSettings
 
     forbidden = _SECRETS_FORBIDDEN_IN_AGENT - {"redis_url"}          # kuyruk için gerekli (kendi ACL kullanıcısı)
     assert forbidden.isdisjoint(IngestSettings.model_fields)

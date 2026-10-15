@@ -835,7 +835,7 @@ services:
     profiles: [app]
     mem_limit: ${INGEST_WORKER_MEM_LIMIT:-2g}
     image: hisar-backend:local
-    command: ["python", "-m", "ingest_worker.main"]
+    command: ["python", "-m", "apps.ingest_worker.main"]
     environment:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000

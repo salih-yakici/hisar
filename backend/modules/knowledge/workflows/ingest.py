@@ -32,14 +32,14 @@ _audit: AuditLogFor | None = None
 
 
 def bind(service: IngestService, audit: AuditLogFor) -> None:
-    """Süreç açılışında bağlanır (ingest_worker.main); iş akışı adımları bu servisi ve denetim kaydını kullanır."""
+    """Süreç açılışında bağlanır (apps.ingest_worker.main); iş akışı adımları bu servisi ve denetim kaydını kullanır."""
     global _service, _audit
     _service, _audit = service, audit
 
 
 def _jobs(tenant_id: str) -> PgDocumentJobs:
     if _audit is None:
-        raise RuntimeError("ingest iş akışı bağlanmadı (ingest_worker.main)")
+        raise RuntimeError("ingest iş akışı bağlanmadı (apps.ingest_worker.main)")
     return PgDocumentJobs(datasource.session(), UUID(tenant_id), _audit)
 
 
@@ -57,7 +57,7 @@ async def _fail(tenant_id: str, document_id: str, version: int, code: str) -> No
            backoff_rate=2, should_retry=lambda exc: isinstance(exc, EmbeddingUnavailable))
 async def _index(tenant_id: str, document_id: str, version: int) -> str:
     if _service is None:
-        raise RuntimeError("ingest iş akışı bağlanmadı (ingest_worker.main)")
+        raise RuntimeError("ingest iş akışı bağlanmadı (apps.ingest_worker.main)")
     try:
         return (await _service.index(UUID(tenant_id), UUID(document_id), version)).value
     except EmbeddingUnavailable:

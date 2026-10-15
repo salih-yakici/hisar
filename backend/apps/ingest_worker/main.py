@@ -1,4 +1,4 @@
-"""ingest-worker: DBOS işçisi (docs/01, ANAYASA §8; H17). Çalıştır: python -m ingest_worker.main
+"""ingest-worker: DBOS işçisi (docs/01, ANAYASA §8; H17). Çalıştır: python -m apps.ingest_worker.main
 
 Kuyruk `ingest` (kiracı başına bölümlü) ve zamanlanmış işler: knowledge (alma, nesne süpürmesi), connections (araç
 kataloğu gömmesi), conversations (soru konuları, saklama), sandbox (nesne süpürmesi). Kuyruktaki iş ve kurtarma
@@ -9,11 +9,11 @@ from __future__ import annotations
 import asyncio
 import signal
 
+from apps.ingest_worker.config import get_ingest_settings
+from apps.ingest_worker.dependencies import max_jobs, wire
 from hisar_core import durable, metrics
 from hisar_core.jobs import Queue
 from hisar_core.log import configure_logging
-from ingest_worker.config import get_ingest_settings
-from ingest_worker.dependencies import max_jobs, wire
 from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE
 from modules.knowledge.workflows import ingest
 

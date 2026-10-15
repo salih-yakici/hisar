@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE.parent))
 import httpx  # noqa: E402
 
 import harness  # noqa: E402
-from ingest_worker.config import IngestSettings  # noqa: E402
+from apps.ingest_worker.config import IngestSettings  # noqa: E402
 from modules.connections.contract import tool_text  # noqa: E402
 
 KS = (1, 3, 8)

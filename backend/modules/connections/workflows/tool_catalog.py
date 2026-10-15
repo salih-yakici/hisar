@@ -1,6 +1,6 @@
 """Araç kataloğu gömmesi (ADR-048), connections modülünün tabloları: `mcp_tools`, `mcp_connections`.
 
-Zamanlanmış iş (ingest_worker.main): portal-api'nin yazdığı araçların açıklamaları sistem anahtarıyla gömülür.
+Zamanlanmış iş (apps.ingest_worker.main): portal-api'nin yazdığı araçların açıklamaları sistem anahtarıyla gömülür.
 """
 from __future__ import annotations
 

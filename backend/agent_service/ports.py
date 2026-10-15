@@ -241,7 +241,7 @@ def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: U
 
 
 # Thread silme olayı (H20 adım 8c): harness tüketicisi runs-worker'da. Yayımcılar agent-service (thread silme ucu) ve
-# ingest-worker (konuşma saklaması); ingest_worker.ports'taki liste bununla aynı (servisler birbirini import etmez)
+# ingest-worker (konuşma saklaması); apps.ingest_worker.ports'taki liste bununla aynı (servisler birbirini import etmez)
 HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED = "harness-events", "harness.on_thread_deleted"
 ON_INSTALLATION_REMOVED = "harness.on_installation_removed"     # MP adım 4b; yayımcı portal-api (EVENT_SUBSCRIPTIONS)
 THREAD_EVENT_SUBSCRIPTIONS = (

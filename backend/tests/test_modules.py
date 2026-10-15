@@ -24,7 +24,7 @@ PROCESS_MODULES = {
                         "marketplace"},             # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace"},
     "agent_service": {"harness"},
-    "ingest_worker": {"knowledge"},
+    "apps/ingest_worker": {"knowledge"},
     "api_bridge": {"connections"},
 }
 PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]

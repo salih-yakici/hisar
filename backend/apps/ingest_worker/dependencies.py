@@ -8,16 +8,16 @@ import httpx
 from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from apps.ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
+from apps.ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
+from apps.ingest_worker.config import IngestSettings
+from apps.ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Schedule
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
-from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
-from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
-from ingest_worker.config import IngestSettings
-from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
 from modules.connections.services.tool_catalog_job import ToolCatalogJob
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.conversations.adapters.pg_question_jobs import PgQuestionScope

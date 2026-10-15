@@ -281,7 +281,7 @@ async def test_run_touches_thread_and_delete_publishes_event():
 def test_thread_event_subscriptions_match_across_publishers():
     """Yayımcı iki süreç (agent-service, ingest-worker) aynı aboneyi bilir (servisler birbirini import etmez)."""
     from agent_service.ports import THREAD_EVENT_SUBSCRIPTIONS as AGENT
-    from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS as INGEST
+    from apps.ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS as INGEST
     assert AGENT == INGEST
 
 
