@@ -85,7 +85,7 @@ class IngestService:
             raise ParseError("empty_document")
 
         async with self._scope(tenant_id) as jobs:
-            existing = await jobs.active_chunk_count(exclude_document=doc.id)
+            existing = await jobs.index.count_active(exclude_document=doc.id)
         if existing + len(chunks) > limits[Limit.CHUNKS_PER_TENANT]:
             raise ParseError("chunk_limit_reached")
 
@@ -96,9 +96,14 @@ class IngestService:
             embeddings += await self._embedder.embed(texts[start:start + self._throttle.batch_size], tenant_id, doc.id)
             await asyncio.sleep(self._throttle.pause_ms / 1000)
 
+        # Parçalar, eski sürümünkilerin silinmesi ve durum ready — TEK işlemde
         async with self._scope(tenant_id) as jobs:
-            done = await jobs.complete(doc, chunks, embeddings, parsed.page_count, self._embedder.model)
-        if not done:
+            acl = await jobs.lock_processing(doc)
+            if acl is not None:
+                await jobs.index.replace(doc.id, doc.collection_id, doc.version, acl, chunks, embeddings,
+                                         self._embedder.model)
+                await jobs.mark_ready(doc, parsed.page_count, len(chunks))
+        if acl is None:
             log.info("ingest.superseded", extra={"document_id": str(doc.id), "version": doc.version})
             return Outcome.SKIPPED
         await self._drop_old_versions(tenant_id, doc)

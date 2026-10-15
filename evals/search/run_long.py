@@ -94,7 +94,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
 
     from hisar_core.db import make_engine
     from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
-    from modules.knowledge.adapters.pg_index import PgChunkIndex
+    from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
     from modules.knowledge.adapters.rerankers import NoReranker
     from apps.rag_service.config import RagSettings
     from modules.knowledge.domain.search import RankList, SearchQuery
@@ -120,7 +120,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                                                              settings.system_ingest_key,
                                                              settings.embedding_dimensions, files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
-            service = SearchService(PgChunkIndex(async_sessionmaker(engine, expire_on_commit=False)),
+            service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
                                     LiteLLMQueryEmbedder(harness.embeddings(http, settings.system_ingest_key,
                                                                             settings.embedding_dimensions)),
                                     NoReranker(), NoLimit(), settings.candidates_per_list, settings.fts_weight)

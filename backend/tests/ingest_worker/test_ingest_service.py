@@ -35,15 +35,21 @@ class FakeJobs:
         d["status"], d["attempts"] = "processing", d["attempts"] + 1
         return ClaimedDocument(document_id, uuid.uuid4(), d["filename"], d["key"], version, ("ik",), d["attempts"])
 
-    async def active_chunk_count(self, exclude_document):
+    @property
+    def index(self):
+        return self
+
+    async def count_active(self, exclude_document):
         return self.other_chunks
 
-    async def complete(self, doc, chunks, embeddings, page_count, model):
-        if self.supersede:
-            return False
-        self.completed.append((doc.id, chunks, embeddings, model))
+    async def lock_processing(self, doc):
+        return None if self.supersede else doc.acl_groups
+
+    async def replace(self, document_id, collection_id, version, acl_groups, chunks, embeddings, model):
+        self.completed.append((document_id, chunks, embeddings, model))
+
+    async def mark_ready(self, doc, page_count, chunk_count):
         self.docs[doc.id]["status"] = "ready"
-        return True
 
     async def claimed(self, document_id, version):
         d = self.docs.get(document_id)

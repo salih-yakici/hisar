@@ -22,7 +22,7 @@ from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
 from modules.knowledge.domain.documents.types import MIME, detect  # noqa: E402
 from modules.knowledge.domain.chunking import chunk, embedding_input  # noqa: E402
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
-from modules.knowledge.adapters.pg_index import _vector  # noqa: E402
+from modules.knowledge.adapters.pg_vector_index import _vector  # noqa: E402
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
 

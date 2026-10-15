@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 import harness  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder  # noqa: E402
-from modules.knowledge.adapters.pg_index import PgChunkIndex  # noqa: E402
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope  # noqa: E402
 from modules.knowledge.adapters.rerankers import NoReranker  # noqa: E402
 from apps.rag_service.config import RagSettings  # noqa: E402
 from modules.knowledge.domain.search import RankList, SearchQuery  # noqa: E402
@@ -56,7 +56,7 @@ async def main() -> int:
             docs = len(list((HERE / "corpus").glob("*.md")))
             print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
-            service = SearchService(PgChunkIndex(async_sessionmaker(engine, expire_on_commit=False)),
+            service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
                                     LiteLLMQueryEmbedder(harness.embeddings(http, settings.system_ingest_key,
                                                                             settings.embedding_dimensions)),
                                     NoReranker(), NoLimit(), settings.candidates_per_list,

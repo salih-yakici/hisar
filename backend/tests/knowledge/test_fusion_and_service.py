@@ -1,5 +1,6 @@
 """RRF ve arama akışı (sahte portlarla)."""
 import uuid
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -59,6 +60,14 @@ class FakeIndex:
         return {cid: _hit(cid) for cid in chunk_ids if cid != IDS[4]}   # IDS[4]: ACL'den düştü
 
 
+
+def _scope(index):
+    @asynccontextmanager
+    async def scope(tenant_id):
+        yield index
+    return scope
+
+
 class FakeEmbedder:
     def __init__(self, down=False):
         self.down = down
@@ -87,7 +96,7 @@ RANKED = {RankList.VECTOR: [IDS[0], IDS[1]], RankList.TURKISH: [IDS[1], IDS[2]],
 
 
 async def test_search_fuses_and_drops_unloadable():
-    svc = SearchService(FakeIndex(RANKED), FakeEmbedder(), NoReranker(), FakeLimits(), 50, 0.5)
+    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), NoReranker(), FakeLimits(), 50, 0.5)
     hits = await svc.search(_query())
     assert [h.chunk_id for h in hits][:1] == [IDS[1]]
     assert IDS[4] not in [h.chunk_id for h in hits]
@@ -95,24 +104,24 @@ async def test_search_fuses_and_drops_unloadable():
 
 
 async def test_top_k_capped_by_context_chunks_limit():
-    svc = SearchService(FakeIndex(RANKED), FakeEmbedder(), NoReranker(), FakeLimits(2), 50, 0.5)
+    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), NoReranker(), FakeLimits(2), 50, 0.5)
     assert len(await svc.search(_query(top_k=8))) == 2
 
 
 async def test_fts_only_lists_skip_embedding():
     index = FakeIndex(RANKED)
-    svc = SearchService(index, FakeEmbedder(down=True), NoReranker(), FakeLimits(), 50, 0.5)
+    svc = SearchService(_scope(index), FakeEmbedder(down=True), NoReranker(), FakeLimits(), 50, 0.5)
     hits = await svc.search(_query(lists=(RankList.SIMPLE,)))
     assert index.vector_seen is None and [h.chunk_id for h in hits] == [IDS[1]]
 
 
 async def test_embedding_down_is_502():
-    svc = SearchService(FakeIndex(RANKED), FakeEmbedder(down=True), NoReranker(), FakeLimits(), 50, 0.5)
+    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(down=True), NoReranker(), FakeLimits(), 50, 0.5)
     with pytest.raises(AppError) as e:
         await svc.search(_query())
     assert e.value.code == "embedding_unavailable" and e.value.status == 502
 
 
 async def test_no_collections_returns_nothing():
-    svc = SearchService(FakeIndex(RANKED), FakeEmbedder(), NoReranker(), FakeLimits(), 50, 0.5)
+    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), NoReranker(), FakeLimits(), 50, 0.5)
     assert await svc.search(_query(collection_ids=())) == []

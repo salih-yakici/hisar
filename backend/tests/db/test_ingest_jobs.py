@@ -35,6 +35,16 @@ async def _doc(app_engine, tenant_id, groups=("ik",)):
     return cid, did
 
 
+async def _complete(j, doc, chunks, embeddings, pages, model) -> bool:
+    """Alma servisinin tamamlama adımı (M2 adım 3): kilit + parça indeksi (port) + ready, tek işlemde."""
+    acl = await j.lock_processing(doc)
+    if acl is None:
+        return False
+    await j.index.replace(doc.id, doc.collection_id, doc.version, acl, chunks, embeddings, model)
+    await j.mark_ready(doc, pages, len(chunks))
+    return True
+
+
 async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, tenants):
     acme = tenants["acme"]["tenant"]
     cid, did = await _doc(app_engine, acme)
@@ -42,7 +52,7 @@ async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, ten
         doc = await j.claim(did, 1)
         assert doc.attempts == 1 and doc.acl_groups == ("ik",)
         assert await j.claim(did, 1) is None                          # ikinci işçi alamaz
-        ok = await j.complete(doc, [Chunk("Madde 1 içerik", ("MADDE 1",), 1, 1), Chunk("Madde 2", (), None, None)],
+        ok = await _complete(j, doc, [Chunk("Madde 1 içerik", ("MADDE 1",), 1, 1), Chunk("Madde 2", (), None, None)],
                               [VEC, VEC], 3, "bge-m3")
         assert ok
     async with jobs(acme) as j:
@@ -68,7 +78,7 @@ async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, ten
         doc2 = await j.claim(did, 2)
         count = lambda: j._s.execute(text("SELECT count(*), max(document_version) FROM chunks WHERE tenant_id = :t AND document_id = :d"), {"t": acme, "d": did})  # noqa: E731
         assert tuple((await count()).one()) == (2, 1)                # eski sürüm hâlâ aranabilir
-        assert await j.complete(doc2, [Chunk("yeni", (), None, None)], [VEC], None, "bge-m3")
+        assert await _complete(j, doc2, [Chunk("yeni", (), None, None)], [VEC], None, "bge-m3")
         assert tuple((await count()).one()) == (1, 2)
 
 
@@ -81,7 +91,7 @@ async def test_complete_after_delete_or_new_version_is_noop(jobs, app_engine, te
     async with scope(acme) as uow:
         await uow.documents.delete(did)
     async with jobs(acme) as j:
-        assert await j.complete(doc, [Chunk("x", (), None, None)], [VEC], None, "bge-m3") is False
+        assert await _complete(j, doc, [Chunk("x", (), None, None)], [VEC], None, "bge-m3") is False
 
 
 async def test_claimed_fail_and_existing(jobs, app_engine, tenants):

@@ -2,7 +2,7 @@
 Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Protocol
@@ -22,14 +22,29 @@ class QueryEmbedder(Protocol):
         ...
 
 
-class ChunkIndex(Protocol):
-    """Her çağrı kiracı, koleksiyon, is_active ve iki ACL (koleksiyon + parça) ile süzülür.
-    Bu süzgeç uygulamanın tercihi değil, portun sözleşmesidir (docs/06 › Filtreler)."""
+class VectorIndex(Protocol):
+    """Parça indeksi (§15.6): arama ve yazma tek portta; çağıranın transaction'ında. Her çağrı kiracı, koleksiyon,
+    is_active ve iki ACL (koleksiyon + parça) ile süzülür — uygulamanın tercihi değil, portun sözleşmesi
+    (docs/06 › Filtreler)."""
 
     async def ranked(self, query: SearchQuery, vector: list[float] | None, per_list: int) -> dict[RankList, list[UUID]]:
         ...
 
     async def load(self, query: SearchQuery, chunk_ids: list[UUID]) -> dict[UUID, Hit]: ...
+
+    async def replace(self, document_id: UUID, collection_id: UUID, version: int, acl_groups: Sequence[str],
+                      chunks: list[Chunk], embeddings: list[list[float]], model: str) -> None:
+        """Dokümanın parçaları yeni sürümünkilerle değişir (aynı işlemde)."""
+        ...
+
+    async def count_active(self, exclude_document: UUID) -> int:
+        """Kiracının etkin parça sayısı (kısıt: `chunks_per_tenant`), verilen doküman hariç."""
+        ...
+
+    async def set_acl(self, collection_id: UUID, groups: Sequence[str]) -> None: ...
+
+
+IndexScope = Callable[[UUID], AbstractAsyncContextManager[VectorIndex]]
 
 
 class Reranker(Protocol):
@@ -61,13 +76,17 @@ class DocumentJobs(Protocol):
         """Bu sürüm processing'deyse onu döner (iş akışı sahiplendi); değilse None."""
         ...
 
-    async def active_chunk_count(self, exclude_document: UUID) -> int: ...
-
-    async def complete(self, doc: ClaimedDocument, chunks: list[Chunk], embeddings: list[list[float]],
-                       page_count: int | None, embedding_model: str) -> bool:
-        """Yeni sürümün parçaları eklenir, eski sürümlerinkiler silinir, durum ready — TEK işlemde.
-        Bu arada doküman silindiyse veya sürüm değiştiyse False (iş sessizce biter)."""
+    @property
+    def index(self) -> VectorIndex:
+        """Aynı transaction'daki parça indeksi."""
         ...
+
+    async def lock_processing(self, doc: ClaimedDocument) -> tuple[str, ...] | None:
+        """Sürüm hâlâ processing'deyse satırı kilitler ve koleksiyonun erişim gruplarını döner; bu arada doküman
+        silindiyse veya sürüm değiştiyse None (iş sessizce biter)."""
+        ...
+
+    async def mark_ready(self, doc: ClaimedDocument, page_count: int | None, chunk_count: int) -> None: ...
 
     async def fail(self, document_id: UUID, version: int, code: str) -> None: ...
 

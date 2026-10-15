@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 from modules.knowledge.contract import Collection
 
 _SELECT = """
@@ -73,10 +74,7 @@ class PgCollectionRepository:
         except IntegrityError as exc:
             raise _name_taken(exc) from None
         # Parçalardaki erişim grubu kopyası aynı işlemde (docs/03): arama filtresi tutarlı kalır
-        await self._s.execute(
-            text("UPDATE chunks SET acl_groups = :g WHERE tenant_id = :t AND collection_id = :id"),
-            {"t": self._t, "id": collection_id, "g": list(groups)},
-        )
+        await PgVectorIndex(self._s, self._t).set_acl(collection_id, groups)
 
     async def delete(self, collection_id: UUID) -> None:
         """Dokümanlar ve parçalar bileşik FK ON DELETE CASCADE ile aynı işlemde gider."""

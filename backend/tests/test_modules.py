@@ -241,3 +241,11 @@ def test_contracts_import_only_stdlib_core_contracts_and_agent_protocol():
                 if not ok:
                     bad.append(f"{path.relative_to(BACKEND)} → {name}")
     assert bad == []
+
+
+def test_chunk_writes_only_behind_the_vector_index_port():
+    """§15.6 (M2 adım 3): `chunks`'a yazan SQL yalnızca `VectorIndex`'in pgvector adaptöründe (değerlendirme betikleri
+    hariç: kendi geçici kiracılarına yazarlar)."""
+    write = re.compile(r"(INSERT INTO|DELETE FROM|UPDATE) chunks\b")
+    found = {_rel(f) for root in code_roots() for f in root.rglob("*.py") if write.search(f.read_text(encoding="utf-8"))}
+    assert found == {"modules/knowledge/adapters/pg_vector_index.py"}, sorted(found)

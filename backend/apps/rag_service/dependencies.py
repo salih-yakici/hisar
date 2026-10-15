@@ -4,7 +4,7 @@ from fastapi import Request
 from apps.rag_service.config import get_rag_settings
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
-from modules.knowledge.adapters.pg_index import PgChunkIndex
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import NoReranker
 from modules.knowledge.ports import Reranker
@@ -31,5 +31,5 @@ def build_search_service(request: Request) -> SearchService:
     model = catalog(s.models_file, s.model_backend).name("embedding")
     embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
-    return SearchService(PgChunkIndex(request.app.state.sessions), embedder, request.app.state.reranker, limits,
+    return SearchService(PgVectorIndexScope(request.app.state.sessions), embedder, request.app.state.reranker, limits,
                          s.candidates_per_list, s.fts_weight)

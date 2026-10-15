@@ -9,8 +9,8 @@ from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.limits import load_defaults
 from modules.harness.adapters.pg_tables import PgHarnessTables
-from modules.knowledge.adapters.pg_index import PgChunkIndex
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
@@ -50,9 +50,24 @@ async def _chunk(app_engine, tenant_id, cid, did, content, vec_i, acl=(), active
         return row.scalar_one()
 
 
+class _Search:
+    """Arama yüzü: her çağrı kiracının kendi transaction'ında (`PgVectorIndexScope`)."""
+
+    def __init__(self, scope):
+        self._scope = scope
+
+    async def ranked(self, query, vector, per_list):
+        async with self._scope(query.tenant_id) as ix:
+            return await ix.ranked(query, vector, per_list)
+
+    async def load(self, query, ids):
+        async with self._scope(query.tenant_id) as ix:
+            return await ix.load(query, ids)
+
+
 @pytest.fixture
 def index(app_engine):
-    return PgChunkIndex(async_sessionmaker(app_engine, expire_on_commit=False))
+    return _Search(PgVectorIndexScope(async_sessionmaker(app_engine, expire_on_commit=False)))
 
 
 def _q(tenant, cids, text_, groups=(), lists=ALL_LISTS):
