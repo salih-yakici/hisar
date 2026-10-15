@@ -1,7 +1,7 @@
 """evaluation modülünün portal-api'deki portları (H19, ADR-058).
 
-- `eval_scope`: portalın kiracı işlemi (tek transaction) → `EvalUnit`. Asistanın varlığı ve sürümleri studio deposundan
-  aynı işlemde okunur (ANAYASA §2).
+- `eval_scope`: portalın kiracı işlemi (tek transaction) → `EvalUnit`. Asistanın varlığı ve sürümleri studio'nun
+  `AssistantFacts` uygulamasıyla (bağlamada verilir, M4 adım 3) aynı işlemde okunur.
 - `RunsAssistantProbe` (H20 adım 9, §15.23 kapandı): asistanı değerlendirme kanalında harness `Runs` üzerinden ve
   platformun `CallKeys` sözleşmesiyle çalıştırır — kurumun kısa ömürlü anahtarı, harcama kurum takımına, dakikalık
   sınır ortak, sağlık ölçüsüne girmez (ADR-031). Portal sohbetinden (`ChatService`) bağımsızdır; çağrı planı ortak
@@ -16,7 +16,7 @@ from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from modules.evaluation.contract import EvalAssistant, ProbeReply
+from modules.evaluation.contract import AssistantFacts, ProbeReply
 from modules.studio.contract import Definition
 from portal_api.domain.chat import ChatAnswer, ChatStep
 from portal_api.ports import TenantScope
@@ -31,36 +31,23 @@ def step_json(s: ChatStep) -> dict:
             **({"steps": [step_json(c) for c in s.children]} if s.children else {})}
 
 
-class _StudioAssistants:
-    def __init__(self, repo) -> None:
-        self._repo = repo
-
-    async def get(self, assistant_id: UUID) -> EvalAssistant | None:
-        a = await self._repo.get(assistant_id)
-        if a is None:
-            return None
-        return EvalAssistant(a.id, tuple(a.collection_ids), a.draft_fingerprint, a.test_version, a.published_version)
-
-    async def version_fingerprint(self, assistant_id: UUID, version: int) -> str | None:
-        found = await self._repo.version(assistant_id, version)
-        return found.fingerprint if found else None
-
-
 class _Unit:
-    def __init__(self, uow) -> None:
+    def __init__(self, uow, facts: Callable[[Any], AssistantFacts]) -> None:
         self.evals, self.audit, self.jobs = uow.evals, uow.audit, uow.jobs
-        self.assistants = _StudioAssistants(uow.assistants)
+        self.assistants = facts(uow.assistants)
         self._uow = uow
 
     async def limits(self) -> Mapping[Limit, int]:
         return await self._uow.effective_limits()
 
 
-def eval_scope(scope: TenantScope) -> Callable[[UUID], AbstractAsyncContextManager[_Unit]]:
+def eval_scope(scope: TenantScope, facts: Callable[[Any], AssistantFacts]
+               ) -> Callable[[UUID], AbstractAsyncContextManager[_Unit]]:
+    """`facts`: studio deposu → `AssistantFacts` (studio'nun uygulaması, bağlamadan)."""
     @asynccontextmanager
     async def unit(tenant_id: UUID) -> AsyncIterator[_Unit]:
         async with scope(tenant_id) as uow:
-            yield _Unit(uow)
+            yield _Unit(uow, facts)
     return unit
 
 

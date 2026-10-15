@@ -11,6 +11,7 @@ from uuid import UUID
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.api_tools import Operation, Request
+from modules.studio.contract import AssistantSlugs
 
 
 class McpRepository(Protocol):
@@ -62,8 +63,9 @@ class ApiConnectionRepository(Protocol):
 
 class ConnectionsUnit(Protocol):
     """Kiracı bağlamlı tek transaction: bağlantı tabloları + denetim / onay (platform sözleşmeleri) + kısıtlar.
-    Bugün portalın kiracı işlemi sağlar. `tenants.litellm_team()` (platform) ve `assistants.list()` (studio; kural
-    doğrulamasında asistan adları) barındıran sürecin verisidir (M4 / M6'da sözleşmeye)."""
+    Bugün portalın kiracı işlemi sağlar. `assistants` studio sözleşmesinden (`AssistantSlugs`, M4: kural
+    doğrulamasında asistan adları); `tenants.litellm_team()` (platform) barındıran sürecin verisidir (M6'da
+    sözleşmeye)."""
     mcp: McpRepository
     api_connections: ApiConnectionRepository
     tool_rules: ToolRuleRepository
@@ -71,7 +73,7 @@ class ConnectionsUnit(Protocol):
     approvals: Any
     jobs: Any
     tenants: Any
-    assistants: Any
+    assistants: AssistantSlugs
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

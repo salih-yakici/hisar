@@ -34,7 +34,7 @@ class ToolRulesService:
             raise AppError("tool_rule_invalid", 422, "Bağlantı bulunamadı")
         catalog = {t.name: t for t in await uow.mcp.catalog(connection.id)}
         clean = clean_rule(rule, frozenset(connection.write_tools), frozenset(catalog) or None)
-        assistants = {a.slug for a in await uow.assistants.list()}
+        assistants = await uow.assistants.slugs()                  # studio sözleşmesi (`AssistantSlugs`, M4)
         unknown = [a for a in clean.assistants if a not in assistants]
         if unknown:
             raise AppError("tool_rule_invalid", 422, f"Bilinmeyen asistan: {', '.join(unknown)}")

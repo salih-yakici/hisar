@@ -42,7 +42,9 @@ async def test_create_rebind_update_delete(app_engine, tenants):
         await uow.assistants.set_collections(aid, ())
     async with scope(globex) as uow:
         assert await uow.assistants.get(aid) is None                       # çapraz kiracı
+        assert a.slug not in await uow.assistants.slugs()                  # `AssistantSlugs` (M4) kiracı süzgeçli
     async with scope(acme) as uow:
+        assert a.slug in await uow.assistants.slugs()
         await uow.assistants.delete(aid)
         assert await uow.assistants.get(aid) is None
 

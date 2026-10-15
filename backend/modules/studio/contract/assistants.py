@@ -26,6 +26,13 @@ class AssistantDeleted:
         return (str(self.tenant_id), str(self.assistant_id))
 
 
+class AssistantSlugs(Protocol):
+    """Kiracı işlemi içinde asistan kısa adları (M4 adım 3): connections kurum kuralının asistan süzgecini doğrular.
+    Portalın kiracı işleminde `uow.assistants` (studio tabloları, `StudioTablesFor`) sağlar."""
+
+    async def slugs(self) -> set[str]: ...
+
+
 # --- Okuma sözleşmesi: harness'in asistan kataloğu (HS adım 4a) ---------------------------------------------------
 
 

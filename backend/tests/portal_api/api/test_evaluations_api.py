@@ -8,6 +8,7 @@ from modules.evaluation.contract import RunStatus
 from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage
 from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.studio.adapters.assistant_facts import StudioAssistantFacts
 from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
 from portal_api.dependencies import get_model_catalog
 from portal_api.services.chat_calls import CallSender, ChatCalls
@@ -42,7 +43,7 @@ def _runner(world, gateway, assistants, chat_keys, limiter):
     # Değerlendirme portal sohbetinden bağımsız (H20 adım 9): çağrı planı + harness Runs + platform CallKeys
     sender = CallSender(PlatformCallKeys(gateway, chat_keys, limiter), assistants, FakeModelGateway(assistants),
                         streaming=False)
-    return EvalRunner(eval_scope(world), RunsAssistantProbe(ChatCalls(world, frozenset()), sender), sleep=sleep), sleeps
+    return EvalRunner(eval_scope(world, StudioAssistantFacts), RunsAssistantProbe(ChatCalls(world, frozenset()), sender), sleep=sleep), sleeps
 
 
 async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):

@@ -62,6 +62,11 @@ class PgAssistantRepository:
         return (await self._s.execute(text("SELECT count(*) FROM assistants WHERE tenant_id = :t"),
                                       {"t": self._t})).scalar_one()
 
+    async def slugs(self) -> set[str]:
+        """`AssistantSlugs` (studio sözleşmesi): kiracının bütün asistan kısa adları."""
+        rows = await self._s.execute(text("SELECT slug FROM assistants WHERE tenant_id = :t"), {"t": self._t})
+        return {r.slug for r in rows}
+
     async def slugs_like(self, base: str) -> set[str]:
         rows = await self._s.execute(
             text("SELECT slug FROM assistants WHERE tenant_id = :t AND (slug = :b OR slug LIKE :p)"),

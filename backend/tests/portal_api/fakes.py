@@ -469,6 +469,9 @@ class _FakeAssistants:
     async def count(self):
         return len(self._mine())
 
+    async def slugs(self):
+        return {a.slug for a in self._mine().values()}
+
     async def slugs_like(self, base):
         return {a.slug for a in self._mine().values() if a.slug == base or a.slug.startswith(base + "-")}
 

@@ -59,6 +59,7 @@ from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains
 from modules.sandbox.services.domains import SandboxDomainsService
+from modules.studio.adapters.assistant_facts import StudioAssistantFacts
 from modules.studio.adapters.avatar_image import normalize_avatar
 from modules.studio.adapters.avatar_svg import preset_svg
 from modules.studio.adapters.pg_tables import PgStudioTables
@@ -416,7 +417,7 @@ def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_sc
     importer = SpreadsheetCaseImporter(bounds_from(request.app.state.limit_defaults))
     probe = RunsAssistantProbe(chat_calls(request.app.state.skills, scope),
                                CallSender(call_keys, assistants, models, streaming=False))
-    return EvaluationService(eval_scope(scope), importer, probe, library, PORTAL_APP,
+    return EvaluationService(eval_scope(scope, StudioAssistantFacts), importer, probe, library, PORTAL_APP,
                              get_portal_settings().eval_suggest_batch)
 
 
@@ -429,7 +430,8 @@ def build_eval_runner(state) -> EvalRunner:
     sender = CallSender(PlatformCallKeys(issuer, RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis)),
                         AgentServiceClient(HttpRuns(state.agent_http)),
                         ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False)
-    return EvalRunner(eval_scope(scope), RunsAssistantProbe(chat_calls(state.skills, scope), sender))
+    return EvalRunner(eval_scope(scope, StudioAssistantFacts),
+                      RunsAssistantProbe(chat_calls(state.skills, scope), sender))
 
 
 def build_schedules(state) -> list[Schedule]:
