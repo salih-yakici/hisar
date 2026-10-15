@@ -67,6 +67,16 @@ class ToolCatalog(Protocol):
         ...
 
 
+# --- Araç kataloğu (ADR-048): gömülen araç metni — katalog gömmesi ve ölçüm (evals/tools) aynı biçimi kullanır ---
+
+
+def tool_text(connection: str, title: str, description: str, context: str | None = None) -> str:
+    """Aracın gömülen metni: bağlantı adı (+ kurumun bağlantı bilgisi: site, proje anahtarları) + başlık + açıklama.
+    Bağlantı bilgisi soruyla sistemi eşler (ör. "SCRUM'daki hatalar" → Jira); ölçüm evals/tools."""
+    where = f"{connection} ({' '.join(context.split())[:300]})" if context else connection
+    return f"{where} · {title}: {description}"[:2000]
+
+
 # --- Kurum kuralları (ADR-049): biçim ve değerlendirme ------------------------------------------------------------
 # Kural = araç (ya da bağlantının bütün araçları) + koşullar (hepsi sağlanmalı) + sonuç. Sıraya göre ilk eşleşen karar
 # verir: `allow` istisnadır, `approve` onay ister (yalnızca yazma aracında), `deny` engeller. Kurallar izin katmanının

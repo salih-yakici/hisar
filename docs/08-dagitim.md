@@ -221,7 +221,9 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 
 ### REST API köprüsü: api-bridge (ADR-051)
 
-- **api-bridge** (8500, backend imajı): müşterinin REST API'sini bağlantı başına MCP sunucusu olarak sunar. Ağlar
+- **api-bridge** (8500, backend imajı, `apps.api_bridge.main`): müşterinin REST API'sini bağlantı başına MCP sunucusu
+  olarak sunar — resmî `mcp` SDK'sının sunucusu (M3, ADR-066; durumsuz JSON, Host yalnızca `API_BRIDGE_HOSTS`, varsayılan
+  `api-bridge:8500`). Ağlar
   `default` (Postgres, portal-api), `egress` (LiteLLM buradan gelir; `NO_PROXY: api-bridge`) ve `metrics`. Dış
   istekler yalnızca **mcp-egress** vekilinden (`EGRESS_PROXY`). DB: `hisar_app` (RLS). Sırlar `API_BRIDGE_SECRET`
   (LiteLLM bağlantı belirteci + portal servis belirteci) ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).

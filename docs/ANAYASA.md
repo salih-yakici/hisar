@@ -109,7 +109,7 @@ tabidir.
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
-(knowledge; rag-service genel RAG API'sini de sunar, M2), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
+(knowledge; rag-service genel RAG API'sini de sunar, M2), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
 ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
 sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
@@ -431,6 +431,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.2; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
 | | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
 | | ↳ MCP istemcisi | `langchain-mcp-adapters` (MIT, 0.3.2; resmî `mcp` SDK'sı): oturum ve taşıma (`create_session`, Streamable HTTP); araç tanımı katalogdan (ADR-048) | yürürlükte (H20 adım 6) | M3'teki sunucu tarafıyla aynı `mcp` yığını |
+| | ↳ MCP sunucusu (api-bridge) | resmî `mcp` SDK'sı (1.30): `Server` + `StreamableHTTPSessionManager`, durumsuz JSON, DNS rebinding koruması | yürürlükte (M3, ADR-066) | istemciyle aynı `mcp` yığını |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
@@ -705,8 +706,9 @@ yine kırılır.
    `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
    motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
-5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`) → sahip
-   modüllerin sözleşmesine. `documents/` kapandı (M2: `modules/knowledge/domain/documents/`; zip bombası denetimi
+5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`) → sahip modüllerin sözleşmesine (M4).
+   `api_tools`, `tool_rules`, `patterns` kapandı (M3: connections domain / sözleşme; argüman örüntüleri evaluation
+   sözleşmesinde, ADR-047; dış adres güvenliği `hisar_core/urls.py`, kısa ad `hisar_core/text.py` altyapı). `documents/` kapandı (M2: `modules/knowledge/domain/documents/`; zip bombası denetimi
    altyapı olarak `hisar_core/archive.py`, sohbet ekleri `DocumentReader` sözleşmesiyle). `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
    sözleşmesinde). `mcp_rpc` kapandı (H20 adım 6:
    `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
@@ -748,8 +750,8 @@ yine kırılır.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
 18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py`). **H19:** iki katman — ürün katmanı
     (`evals/assistants/`) yalnızca genel HTTP API (iç import yok); bileşen katmanı yalnızca sözleşme, adaptör,
-    `dependencies`, `config` ve çekirdek. Kalan taban (2 import), her biri o aşamanın iş listesinde (docs/20):
-    araç kataloğu metni → M3, koruma domain'i → M6. Arama hattı ve parçalayıcı kapandı (M2: knowledge adaptörü
+    `dependencies`, `config` ve çekirdek. Kalan taban (1 import): koruma domain'i → M6. Araç kataloğu metni
+    kapandı (M3: sözleşmedeki `tool_text`). Arama hattı ve parçalayıcı kapandı (M2: knowledge adaptörü
     `ParsingDocumentReader` ve `apps/rag_service/dependencies.eval_search`). (Harness servisleri H20 adım
     9'da kalktı: `evals/harness` ajanı `agent_service.dependencies.build_harness_agent` ile kurar.)
     Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).

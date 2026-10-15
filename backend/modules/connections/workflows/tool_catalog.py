@@ -12,13 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-
-
-def tool_text(connection: str, title: str, description: str, context: str | None = None) -> str:
-    """Aracın gömülen metni: bağlantı adı (+ kurumun bağlantı bilgisi: site, proje anahtarları) + başlık + açıklama.
-    Bağlantı bilgisi soruyla sistemi eşler (ör. "SCRUM'daki hatalar" → Jira); ölçüm evals/tools."""
-    where = f"{connection} ({' '.join(context.split())[:300]})" if context else connection
-    return f"{where} · {title}: {description}"[:2000]
+from modules.connections.contract import tool_text
 
 
 def _vector(values: list[float]) -> str:

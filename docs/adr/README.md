@@ -2686,3 +2686,39 @@ paylaşması (bir sır iki serviste); süreç içi hız sayacı (çok kopyada ya
 
 **Önceki ADR'lere ek.** ADR-009 (sistem anahtarı istisnası yalnızca alma hattı, soru konuları, araç kataloğu; "Arama
 dene" çıktı), ADR-028 (rag-docs kullanıcısı), ADR-019 / ADR-020 (anahtar doğrulama platformda).
+
+## ADR-066 — connections modülü; api-bridge'de resmî MCP sunucusu; takım izni DBOS'ta (M3, 2026-10-15)
+
+**Sorun.** Bağlantı kodu dağınıktı (`hisar_core/api_tools`, `tool_rules`, `patterns` — §15.5; portal; ingest-worker;
+api-bridge süreci); api-bridge MCP protokolünü elle JSON-RPC'yle konuşuyordu; LiteLLM takım izni istek içinde,
+veritabanı işleminin ortasında yazılıyordu (biri yazılıp diğeri kaybolabilirdi).
+
+**Karar (TL, 2026-10-15; `docs/planlar/M3.md`).**
+- **Modül:** `modules/connections/` — domain (REST işlemleri → araç, MCP kuralları, kural doğrulaması), servisler (MCP,
+  REST bağlantısı, kurum kuralları, köprü, araç kataloğu gömmesi), adaptörler (Postgres, LiteLLM MCP, katalog,
+  köprü istemcisi, OpenAPI okuyucu), iş akışları, api (köprü uçları). Süreçler bağlar: `apps/api_bridge`, portal-api,
+  ops-api, ingest-worker. Tipler ve servis sözleşmeleri (`McpConnections`, `ApiConnections`, `ToolRules`), kurum
+  kuralının biçimi ve değerlendirmesi, `tool_text` sözleşmede; portal UoW'si `ConnectionsTablesFor`.
+- **Argüman örüntüleri** (`patterns`) evaluation sözleşmesinde (ADR-047'nin sahibi); connections kuralları oradan
+  kullanır. Dış adres güvenliği (`hisar_core/urls.py`, MCP ve SSO ortak) ve kısa ad (`hisar_core/text.py`) altyapı.
+- **K1 a — MCP sunucusu:** resmî `mcp` SDK'sı (zaten bağımlılık): düşük düzey `Server` +
+  `StreamableHTTPSessionManager`, durumsuz, JSON yanıt; DNS rebinding koruması (Host yalnızca köprünün iç adı); SDK
+  girdi doğrulaması kapalı (araç tanımı önbelleği sunucu genelidir, bağlantılar arası karışırdı; istek işlemin kendi
+  şemasından kurulur). Bizim kuralımızın hatası (yıkıcı işlem vb.) araç hatası olarak Türkçe mesajla döner. OpenAPI →
+  araç dönüşümümüz (sınıflandırma, `$ref` / boyut sınırı, spec'teki sunucu adresini yok sayma) kaldı.
+- **Takım izni:** araç açma / kapama ve bağlantı silme, işi aynı transaction'da `connections` kuyruğuna koyar
+  (portal-api DBOS işçisi, kurum başına sıralı); iş kurumun güncel onaylı bağlantılarından izni yazar (idempotent,
+  yanıt yoksa yeniden dener).
+
+**Kanıt.** Tam takım 1812; `make eval-tools` önce / sonra aynı (Recall@1 0.72, @3 0.88, @8 0.97, MRR 0.81); köprü
+testleri resmî MCP istemcisiyle; E2E `api-connection` (portal → LiteLLM → api-bridge → mcp-demo REST → asistan
+kullanır), `mcp`, `tool-rules` geçti; DBOS'ta `connections.sync_team` iş akışları başarılı.
+
+**Kalan.** `ConnectionsUnit`'in `tenants.litellm_team()` (platform) ve `assistants.list()` (studio) kullanımı portalın
+UoW'sinden — M4 / M6'da sözleşmeye. Bağlantı silinince LiteLLM sunucusu hemen, takım izni birkaç saniye içinde kalkar.
+
+**Reddedilenler.** `fastmcp` (K1 b: yeni bağımlılık; `from_openapi` güvenlik kurallarımızı ve mcp-egress çıkışını
+yeniden kanıtlamayı gerektirirdi; ANAYASA §8 "aynı `mcp` yığını"); takım iznini istek içinde tutmak.
+
+**Önceki ADR'lere ek.** ADR-021 (takım izni iş akışıyla), ADR-051 (köprü resmî SDK sunucusu), ADR-047 (örüntüler
+evaluation sözleşmesinde), ADR-049 (kural değerlendirmesi connections sözleşmesinde).

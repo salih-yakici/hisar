@@ -637,7 +637,7 @@ PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnı
 PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini yenile (auth yalnızca özel bağlantıda;
        kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
-DELETE /mcp/connections/{id}              → 204 (önce takım izni, sonra LiteLLM sunucusu)
+DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
 ```
 
 - Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
