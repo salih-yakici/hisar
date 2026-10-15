@@ -6,15 +6,8 @@ from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from apps.portal_api.domain.embed import (
-    EmbedSession,
-    clean_groups,
-    clean_ttl,
-    clean_visitor,
-    new_token,
-    token_digest,
-)
-from apps.portal_api.ports import EmbedSessionStore, SandboxFiles, TenantScope
+from apps.portal_api.views.embed import EmbedSession, clean_groups, clean_ttl, clean_visitor, new_token, token_digest
+from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
@@ -28,6 +21,7 @@ from modules.conversations.contract import (
 )
 from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S, INTERNAL_PURPOSES, TenantStatus
 from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
+from modules.sandbox.contract import SandboxFiles
 from modules.studio.contract import clean_environment, clean_origin, default_preset
 
 log = logging.getLogger("hisar.embed")
@@ -45,7 +39,7 @@ class EmbedService:
     gömme anahtarı (harcama kiracıya, ADR-009); anahtar tarayıcıya hiç inmez.
     """
 
-    def __init__(self, scope: TenantScope, keys: ApiKeyGateway, assistants: AssistantGateway,
+    def __init__(self, scope: ViewScope, keys: ApiKeyGateway, assistants: AssistantGateway,
                  key_store: ChatKeyStore, sessions: EmbedSessionStore, limiter: RateLimiter, *,
                  max_ttl_s: int, messages_per_minute: int, sessions_per_minute: int, public_url: str,
                  streaming: bool = True, render_avatar: Callable[[str], str] | None = None,

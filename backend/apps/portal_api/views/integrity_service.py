@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from apps.portal_api.ports import TenantScope
+from apps.portal_api.views.ports import ViewScope
 from hisar_core import metrics
 from modules.platform.ports import TenantDirectory
 
@@ -20,7 +20,7 @@ REFERENCES = ("assistant_collections.collection", "conversations.assistant", "co
 
 
 class DanglingReferences:
-    def __init__(self, directory: TenantDirectory, scope: TenantScope) -> None:
+    def __init__(self, directory: TenantDirectory, scope: ViewScope) -> None:
         self._dir, self._scope = directory, scope
 
     async def run(self) -> int:

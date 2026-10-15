@@ -16,7 +16,6 @@ from apps.ops_api.dependencies import (
     get_ops_sso,
     get_pricing,
 )
-from apps.ops_api.views.console import OpsConsoleService
 from apps.ops_api.views.health import PERIODS, OpsHealthService
 from apps.portal_api.api.schemas import (
     AssistantHealthReportOut,
@@ -58,6 +57,7 @@ from modules.platform.domain.operator import TenantSummary, operator_actor, ops_
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import status_label
 from modules.platform.services.login import LoginService
+from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 

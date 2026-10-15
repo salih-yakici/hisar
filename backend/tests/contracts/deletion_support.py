@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from dbos import DBOS
 from sqlalchemy import text
 
-from apps.portal_api.ports import EVENT_SUBSCRIPTIONS, EVENTS_QUEUE, PORTAL_APP
+from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS, EVENTS_QUEUE, PORTAL_APP
 from hisar_core import durable
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs

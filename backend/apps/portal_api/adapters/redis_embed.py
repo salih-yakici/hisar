@@ -8,7 +8,7 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 
-from apps.portal_api.domain.embed import EmbedSession
+from apps.portal_api.views.embed import EmbedSession
 
 
 class RedisEmbedSessionStore:

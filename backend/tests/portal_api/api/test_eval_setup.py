@@ -4,8 +4,8 @@ from dataclasses import replace
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog
-from apps.portal_api.services import eval_setup_service
-from apps.portal_api.services.eval_setup_service import EvalSetupService
+from apps.portal_api.views import eval_setup_service
+from apps.portal_api.views.eval_setup_service import EvalSetupService
 from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.contract import DocumentStatus
 from modules.knowledge.services.collections_service import CollectionsService

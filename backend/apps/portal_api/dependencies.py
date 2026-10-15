@@ -9,21 +9,15 @@ from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
 from apps.portal_api.adapters.search_key import PortalSearchKeys
 from apps.portal_api.adapters.status_probe import HttpServiceProbe
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.ports import (
-    EVENT_SUBSCRIPTIONS,
-    PORTAL_APP,
-    EmbedSessionStore,
-    SandboxFiles,
-    ServiceProbe,
-    TenantScope,
-)
-from apps.portal_api.repositories.uow import PgTenantScope
-from apps.portal_api.services.assistant_health_service import AssistantHealthService
-from apps.portal_api.services.assistant_insights_service import AssistantInsightsService
-from apps.portal_api.services.embed_service import EmbedService
-from apps.portal_api.services.integrity_service import DanglingReferences
-from apps.portal_api.services.run_trace_service import RunTraceService
-from apps.portal_api.services.usage_service import UsageService
+from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
+from apps.portal_api.views.embed_service import EmbedService
+from apps.portal_api.views.integrity_service import DanglingReferences
+from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
+from apps.portal_api.views.run_trace_service import RunTraceService
+from apps.portal_api.views.usage_service import UsageService
+from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS, PORTAL_APP
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import metrics
 from hisar_core.archive import bounds_from
 from hisar_core.durable import DbosJobs, DbosRetention
@@ -129,7 +123,7 @@ from modules.platform.services.users import UsersService
 from modules.platform.workflows.retention import IdempotencyRetention
 from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
-from modules.sandbox.contract import SandboxDomains
+from modules.sandbox.contract import SandboxDomains, SandboxFiles
 from modules.sandbox.services.domains import SandboxDomainsService
 from modules.studio.adapters.assistant_facts import StudioAssistantFacts
 from modules.studio.adapters.avatar_image import normalize_avatar
@@ -203,7 +197,7 @@ def tenant_scope(state) -> PgTenantScope:
                          conversations=PgConversationsTables, evals=PgEvalStore)
 
 
-def get_scope(request: Request) -> TenantScope:
+def get_scope(request: Request) -> PgTenantScope:
     return tenant_scope(request.app.state)
 
 
@@ -213,7 +207,7 @@ def get_auth_service(
     sessions: SessionStore = Depends(get_session_store),
     login_states: LoginStateStore = Depends(get_login_state_store),
     directory: TenantDirectory = Depends(get_directory),
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> LoginService:
     """Portal girişi (M6: tek giriş servisi, kurum üyeliği politikası)."""
@@ -222,16 +216,16 @@ def get_auth_service(
 
 
 def get_me_service(
-    directory: TenantDirectory = Depends(get_directory), scope: TenantScope = Depends(get_scope)
+    directory: TenantDirectory = Depends(get_directory), scope: PgTenantScope = Depends(get_scope)
 ) -> MeService:
     return MeService(directory, scope)
 
 
-def get_access_service(scope: TenantScope = Depends(get_scope)) -> AccessService:
+def get_access_service(scope: PgTenantScope = Depends(get_scope)) -> AccessService:
     return AccessService(scope)
 
 
-def get_tenant_service(scope: TenantScope = Depends(get_scope)) -> TenantService:
+def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantService:
     return TenantService(scope)
 
 
@@ -261,7 +255,7 @@ def build_notifications(state) -> NotificationService:
 def get_signup_service(
     request: Request,
     directory: TenantDirectory = Depends(get_directory),
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> SignupService:
     return SignupService(directory, scope, limiter, request.app.state.limit_defaults,
@@ -279,7 +273,7 @@ def get_identity_users(request: Request) -> IdentityUsers:
 
 
 def get_users_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     identities: IdentityUsers = Depends(get_identity_users),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> UsersService:
@@ -293,7 +287,7 @@ def get_api_key_gateway(request: Request) -> ApiKeyGateway:
 
 
 def get_api_keys_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     gateway: ApiKeyGateway = Depends(get_api_key_gateway),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ApiKeysService:
@@ -316,13 +310,13 @@ def get_ingest_queue(request: Request) -> IngestQueue:
 
 
 def get_collections_service(
-    scope: TenantScope = Depends(get_scope), store: RawDocuments = Depends(get_object_store)
+    scope: PgTenantScope = Depends(get_scope), store: RawDocuments = Depends(get_object_store)
 ) -> CollectionsService:
     return CollectionsService(scope, store)
 
 
 def get_documents_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     store: RawDocuments = Depends(get_object_store),
     queue: IngestQueue = Depends(get_ingest_queue),
     limiter: RateLimiter = Depends(get_rate_limiter),
@@ -356,7 +350,7 @@ def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
 
 
 def get_search_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     gateway: SearchGateway = Depends(get_search_gateway),
     limiter: RateLimiter = Depends(get_rate_limiter),
     call_keys: CallKeys = Depends(get_call_keys),
@@ -364,13 +358,13 @@ def get_search_service(
     return CollectionSearchService(scope, gateway, limiter, PortalSearchKeys(scope, call_keys))
 
 
-def chat_calls(skills, scope: TenantScope) -> ChatCalls:
+def chat_calls(skills, scope: PgTenantScope) -> ChatCalls:
     return ChatCalls(scope, frozenset(skills), get_model_catalog().name, assistant_roles(get_model_catalog()))
 
 
 def get_chat_service(
     request: Request,
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     call_keys: CallKeys = Depends(get_call_keys),
     assistants: AssistantGateway = Depends(get_assistant_gateway),
     models: ModelGateway = Depends(get_model_gateway),
@@ -381,11 +375,11 @@ def get_chat_service(
                        assistant_models=assistant_roles(get_model_catalog()))
 
 
-def get_dependencies_service(request: Request, scope: TenantScope = Depends(get_scope)) -> DependenciesService:
+def get_dependencies_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> DependenciesService:
     return DependenciesService(scope, request.app.state.skills)
 
 
-def get_tool_rules_service(scope: TenantScope = Depends(get_scope)) -> ToolRulesService:
+def get_tool_rules_service(scope: PgTenantScope = Depends(get_scope)) -> ToolRulesService:
     return ToolRulesService(scope)
 
 
@@ -402,7 +396,7 @@ def get_marketplace(request: Request) -> Marketplace:
                                                                                                    PgAuditLog)))
 
 
-def get_webhooks_service(scope: TenantScope = Depends(get_scope)) -> WebhooksService:
+def get_webhooks_service(scope: PgTenantScope = Depends(get_scope)) -> WebhooksService:
     return WebhooksService(scope, get_portal_settings().mcp_dev_host_set)
 
 
@@ -410,7 +404,7 @@ def get_library(request: Request) -> Library:
     return PgLibrary(request.app.state.sessions)
 
 
-def get_evaluation_service(request: Request, scope: TenantScope = Depends(get_scope),
+def get_evaluation_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                            call_keys: CallKeys = Depends(get_call_keys),
                            assistants: AssistantGateway = Depends(get_assistant_gateway),
                            models: ModelGateway = Depends(get_model_gateway),
@@ -486,7 +480,7 @@ def get_features() -> dict[str, bool]:
     return {"chat_streaming": get_portal_settings().chat_streaming}
 
 
-def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)) -> SkillsService:
+def get_skills_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> SkillsService:
     return SkillsService(scope, request.app.state.skills)
 
 
@@ -494,17 +488,17 @@ def get_assistant_templates(request: Request) -> dict[str, Template]:
     return request.app.state.catalog
 
 
-def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
+def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
     """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
                                        assistant_models=assistant_roles(get_model_catalog()))
 
 
-def get_publishing_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantPublishingService:
+def get_publishing_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantPublishingService:
     return AssistantPublishingService(scope, request.app.state.skills)
 
 
-def get_appearance_service(scope: TenantScope = Depends(get_scope)) -> AssistantAppearanceService:
+def get_appearance_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantAppearanceService:
     return AssistantAppearanceService(scope, normalize_avatar)
 
 
@@ -525,7 +519,7 @@ def get_sandbox_files(request: Request) -> SandboxFiles | None:
 
 
 def get_embed_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
     assistants: AssistantGateway = Depends(get_assistant_gateway),
     key_store: ChatKeyStore = Depends(get_chat_key_store),
@@ -563,7 +557,7 @@ def get_api_secret_box() -> SecretBox:
     return SecretBox(key)
 
 
-def get_api_connections_service(request: Request, scope: TenantScope = Depends(get_scope),
+def get_api_connections_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                                 gateway: McpGateway = Depends(get_mcp_gateway),
                                 bridge: ApiBridge = Depends(get_api_bridge),
                                 resolver: HostResolver = Depends(get_host_resolver),
@@ -573,7 +567,7 @@ def get_api_connections_service(request: Request, scope: TenantScope = Depends(g
     return ApiConnectionsService(scope, gateway, bridge, resolver, box, service.probe, s.mcp_dev_host_set)
 
 
-def get_mcp_service(request: Request, scope: TenantScope = Depends(get_scope),
+def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                     gateway: McpGateway = Depends(get_mcp_gateway),
                     resolver: HostResolver = Depends(get_host_resolver)) -> McpService:
     return McpService(scope, gateway, resolver, request.app.state.mcp_catalog,
@@ -585,7 +579,7 @@ def get_guardrail_gateway(request: Request) -> GuardrailGateway:
     return LiteLLMGuardrails(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
 
 
-def get_guardrails_service(request: Request, scope: TenantScope = Depends(get_scope),
+def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                            gateway: GuardrailGateway = Depends(get_guardrail_gateway)) -> GuardrailsService:
     return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
 
@@ -596,14 +590,14 @@ def get_usage_source(request: Request) -> UsageSource:
 
 
 def get_usage_service(
-    scope: TenantScope = Depends(get_scope),
+    scope: PgTenantScope = Depends(get_scope),
     usage: UsageSource = Depends(get_usage_source),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
     return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
 
 
-def get_conversation_service(request: Request, scope: TenantScope = Depends(get_scope),
+def get_conversation_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                              chat: ChatService = Depends(get_chat_service)) -> ConversationService:
     return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack))
 
@@ -613,30 +607,30 @@ def storage_masker(pack) -> GuardrailStorageMasker | None:
     return GuardrailStorageMasker(pack) if pack is not None else None
 
 
-def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scope)) -> FeedbackService:
+def get_feedback_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> FeedbackService:
     return FeedbackService(scope, storage_masker(request.app.state.guardrail_pack))
 
 
-def get_attachment_service(scope: TenantScope = Depends(get_scope),
+def get_attachment_service(scope: PgTenantScope = Depends(get_scope),
                            limiter: RateLimiter = Depends(get_rate_limiter),
                            files: SandboxFiles | None = Depends(get_sandbox_files)) -> AttachmentService:
     return AttachmentService(scope, limiter, ParsingDocumentReader(), files)
 
 
-def get_files_service(scope: TenantScope = Depends(get_scope),
+def get_files_service(scope: PgTenantScope = Depends(get_scope),
                       files: SandboxFiles | None = Depends(get_sandbox_files)) -> FilesService:
     return FilesService(scope, files)
 
 
-def get_agent_settings_service(scope: TenantScope = Depends(get_scope)) -> AgentSettingsService:
+def get_agent_settings_service(scope: PgTenantScope = Depends(get_scope)) -> AgentSettingsService:
     return AgentSettingsService(scope)
 
 
-def get_general_assistant_service(scope: TenantScope = Depends(get_scope)) -> GeneralAssistantService:
+def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope)) -> GeneralAssistantService:
     return GeneralAssistantService(scope)
 
 
-def get_question_insights_service(scope: TenantScope = Depends(get_scope)) -> QuestionInsightsService:
+def get_question_insights_service(scope: PgTenantScope = Depends(get_scope)) -> QuestionInsightsService:
     s = get_portal_settings()
     return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)
 
@@ -645,24 +639,24 @@ def get_txt_resolver() -> TxtResolver:
     return SystemTxtResolver()
 
 
-def get_sso_service(scope: TenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),
+def get_sso_service(scope: PgTenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),
                     hosts: HostResolver = Depends(get_host_resolver)) -> SsoService:
     s = get_portal_settings()
     return SsoService(scope, txt, hosts, keycloak_public_url=s.keycloak_public_url,
                       realm=s.keycloak_realm, dev_hosts=s.sso_dev_host_set, dev_verified_domains=s.sso_dev_domain_set)
 
 
-def get_assistant_insights_service(scope: TenantScope = Depends(get_scope),
+def get_assistant_insights_service(scope: PgTenantScope = Depends(get_scope),
                                    usage: UsageSource = Depends(get_usage_source)) -> AssistantInsightsService:
     return AssistantInsightsService(scope, usage,
                                     AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days))
 
 
-def get_assistant_health_service(scope: TenantScope = Depends(get_scope)) -> AssistantHealthService:
+def get_assistant_health_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantHealthService:
     return AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days)
 
 
-def get_run_trace_service(scope: TenantScope = Depends(get_scope)) -> RunTraceService:
+def get_run_trace_service(scope: PgTenantScope = Depends(get_scope)) -> RunTraceService:
     return RunTraceService(scope, get_portal_settings().assistant_run_retention_days)
 
 
@@ -683,7 +677,7 @@ def get_service_probe(request: Request) -> ServiceProbe:
     }, request.app.state.jobs_client)
 
 
-def get_change_requests_service(scope: TenantScope = Depends(get_scope),
+def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
                                 assistants: AssistantPublishingService = Depends(get_publishing_service),
                                 skills: SkillsService = Depends(get_skills_service),
                                 mcp: McpService = Depends(get_mcp_service),

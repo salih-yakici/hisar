@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from apps.portal_api.ports import EVENT_SUBSCRIPTIONS
+from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents

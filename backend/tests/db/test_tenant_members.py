@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.repositories.uow import PgTenantScope
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.identity import Role

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
 
-from apps.portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
+from apps.portal_api.views.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
 from modules.conversations.contract import Satisfaction
 from modules.platform.contract import DayUsage, Metrics
 

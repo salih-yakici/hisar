@@ -8,8 +8,8 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
-from apps.portal_api.domain.assistant_health import name_of
-from apps.portal_api.ports import TenantScope
+from apps.portal_api.views.assistant_health import name_of
+from apps.portal_api.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from modules.platform.contract import clean_range
@@ -21,7 +21,7 @@ FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error")
 
 
 class RunTraceService:
-    def __init__(self, scope: TenantScope, retention_days: int) -> None:
+    def __init__(self, scope: ViewScope, retention_days: int) -> None:
         self._scope, self._retention = scope, retention_days
 
     async def list(self, actor: Principal, start: date | None, end: date | None, today: date,

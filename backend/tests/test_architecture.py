@@ -267,3 +267,19 @@ def test_marketplace_seal_secret_only_in_harness_containers():
     given = sorted(name for name, svc in services.items()
                    if "MARKETPLACE_SEAL_KEY" in (svc.get("environment") or {}))
     assert given == ["agent-service", "runs-worker"]
+
+
+# --- Bileşimin görünümleri (M6 K2): birden çok modülün sözleşmesini okuyan tablosuz servisler -----------------------
+
+def test_views_use_only_contracts_and_ports():
+    """`apps/*/views/` yalnızca stdlib, `hisar_core`, modül sözleşmeleri ve port tipleri, görünümlerin kendisini import
+    eder; SQL yazmaz (ANAYASA §4, M6 K2)."""
+    def allowed(name: str) -> bool:
+        parts = name.split(".")
+        return (parts[0] in _STDLIB or parts[0] == "hisar_core"
+                or (parts[0] == "modules" and len(parts) >= 3 and parts[2] in ("contract", "ports"))
+                or (parts[0] == "apps" and len(parts) >= 3 and parts[2] == "views"))
+    files = sorted((BACKEND / "apps").glob("*/views/*.py"))
+    bad = _violations(files, lambda n: not allowed(n))
+    bad += [f"{f.relative_to(BACKEND)}: SQL" for f in files if "text(" in f.read_text() or "SELECT " in f.read_text()]
+    assert files and bad == []

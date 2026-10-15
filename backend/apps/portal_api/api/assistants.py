@@ -38,7 +38,7 @@ from apps.portal_api.dependencies import (
     get_conversation_service,
     get_publishing_service,
 )
-from apps.portal_api.services.assistant_insights_service import AssistantInsightsService
+from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.studio.contract import (

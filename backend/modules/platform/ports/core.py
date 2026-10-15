@@ -235,51 +235,6 @@ class LimitHistory(Protocol):
         ...
 
 
-class OrganizationAdmin(Protocol):
-    """Keycloak Organizations — hepsi idempotent (saga adımları, ANAYASA §5)."""
-
-    async def ensure_org(self, alias: str, name: str) -> str:
-        """Kısa adla bulur, yoksa oluşturur; organizasyon id'sini döner."""
-        ...
-
-    async def ensure_member(self, org_id: str, user_id: str) -> None: ...
-
-
-class SsoIdentityAdmin(Protocol):
-    """Kurum kimlik sağlayıcısı Keycloak'ta (ADR-034) — yalnızca ops-api; hepsi idempotent."""
-
-    async def import_idp_config(self, protocol: str, metadata_url: str) -> dict[str, str]:
-        """Keycloak meta veri adresini okur, sağlayıcı ayarını döner; okunamazsa AppError."""
-        ...
-
-    async def ensure_idp(self, org_alias: str, representation: dict, mappers: list[dict], domain: str) -> None:
-        """Sağlayıcıyı kurar ya da günceller, eşleyicileri yeniler, organizasyona bağlar, alanı doğrulanmış ekler."""
-        ...
-
-    async def remove_idp(self, org_alias: str, idp_alias: str, domain: str) -> None: ...
-
-
-class TeamAdmin(Protocol):
-    """LiteLLM takımları (operatör). Takım adı benzersiz değil: metadata.tenant_id ile aranır."""
-
-    async def ensure_team(self, tenant_id: UUID, slug: str) -> str: ...
-
-    async def suspend_team(self, team_id: str) -> int:
-        """Takımın her anahtarını engeller (anında, ölçüldü) + takımı engeller. Engellenen sayısı."""
-        ...
-
-    async def reactivate_team(self, team_id: str) -> int: ...
-
-
-    async def set_team_budget(self, team_id: str, max_budget: float | None) -> None:
-        """Aylık takım bütçesi LİSTE biriminde (kurum bütçesi / çarpan); None = sınırsız (ADR-030)."""
-        ...
-
-    async def set_team_rate(self, team_id: str, tpm: int, rpm: int) -> None:
-        """Takım hız sınırı (kısıtlar team_tpm / team_rpm); 0 = sınırsız."""
-        ...
-
-
 class ApiKeyGateway(Protocol):
     """LiteLLM sanal anahtarları (portal-api web, master key). Tek doğruluk kaynağı LiteLLM (ADR-003)."""
 
@@ -333,47 +288,6 @@ class Notifier(Protocol):
         ...
 
 
-class ProvisioningLock(Protocol):
-    """Onayları sıralar (ADR-014 madde 7). Kilit alınamazsa AppError(provisioning_in_progress)."""
-
-    def __call__(self) -> AbstractAsyncContextManager[None]: ...
-
-
-class OpsDirectory(Protocol):
-    """Operatör aracı: kiracılar arası listeleme, hisar_ops ile (uygulama rolüne verilmez)."""
-
-    async def list(self, status: TenantStatus | None = None) -> list[dict]: ...
-
-    async def stats(self) -> list[dict]:
-        """Kurum başına SAYILAR + LiteLLM takımı + fiyat (göç 0017/0018); içerik yok."""
-        ...
-
-    async def set_billing(self, tenant_id: UUID, billing: Billing, actor: str) -> None:
-        """set_tenant_billing() (göç 0018): yalnızca hisar_ops; denetim kaydı aynı işlemde."""
-        ...
-
-    async def assistant_health(self, since: datetime) -> list[dict]:
-        """assistant_ops_health() (göç 0023, 0027): kurum + asistan başına yalnızca sayılar (ADR-032, ADR-036)."""
-        ...
-
-    async def sso_queue(self) -> list[dict]:
-        """tenant_sso_queue() (göç 0025): bekleyen ve canlı SSO bağlantıları; sır yok."""
-        ...
-
-
-class IdentityUsers(Protocol):
-    """Keycloak kullanıcıları — yalnızca manage-users (hisar-users istemcisi, ADR-015)."""
-
-    async def ensure_user(self, email: str) -> tuple[str, bool]:
-        """E-postayla bulur, yoksa oluşturur. (keycloak_id, kurulum_e-postası_gereksin_mi).
-        Doğrulanmamış var olan hesap sıfırlanır ve gerçek sahibine devredilir (security Y1)."""
-        ...
-
-    async def send_setup_email(self, user_id: str) -> None:
-        """Parola belirleme + e-posta doğrulama bağlantısı (Keycloak e-postası)."""
-        ...
-
-
 class PlatformUnit(Protocol):
     """Kiracı bağlamlı tek transaction: platform tabloları + denetim / onay / idempotency / iş kuyruğu + kısıtlar.
     Bileşimin kiracı işlemi sağlar (M6 K3). Kurum özetinin okuduğu diğer modül verisi dar sözleşmelerle."""
@@ -397,3 +311,5 @@ class PlatformUnit(Protocol):
 
 
 PlatformScope = Callable[[UUID], AbstractAsyncContextManager[PlatformUnit]]
+
+

@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.repositories.uow import PgTenantScope
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.db import make_engine, tenant_session
 from hisar_core.identity import Actor, Principal, Role

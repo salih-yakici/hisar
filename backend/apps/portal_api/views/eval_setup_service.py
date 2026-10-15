@@ -10,11 +10,11 @@ import asyncio
 import io
 import time
 from dataclasses import dataclass
+from typing import Any, Protocol
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Collections, Documents
-from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.contract import AssistantDefinitions, AssistantPublishing
 
 READY_TIMEOUT_S = 900.0
@@ -29,13 +29,24 @@ class EvalSetup:
     key: str | None           # yeni anahtar: yalnızca bir kez gösterilir
 
 
+class _Keys(Protocol):
+    """Platformun API anahtarı servisi (bağlamadan): liste, oluştur, sil."""
+
+    async def list(self, actor: Principal) -> list[Any]: ...
+
+    async def create(self, actor: Principal, name: str, max_budget: float | None, rpm_limit: int | None,
+                     idempotency_key: str | None) -> Any: ...
+
+    async def delete(self, actor: Principal, key_id: Any) -> None: ...
+
+
 def eval_name(template: str) -> str:
     return f"eval-{template}"
 
 
 class EvalSetupService:
     def __init__(self, collections: Collections, documents: Documents, assistants: AssistantDefinitions,
-                 publishing: AssistantPublishing, keys: ApiKeysService) -> None:
+                 publishing: AssistantPublishing, keys: _Keys) -> None:
         self._collections, self._documents, self._keys = collections, documents, keys
         self._assistants, self._publishing = assistants, publishing
 

@@ -7,7 +7,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.ports import TenantScope
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.evaluation.contract import AssistantFacts
 
@@ -22,7 +22,7 @@ class _Unit:
         return await self._uow.effective_limits()
 
 
-def eval_scope(scope: TenantScope, facts: Callable[[Any], AssistantFacts]
+def eval_scope(scope: PgTenantScope, facts: Callable[[Any], AssistantFacts]
                ) -> Callable[[UUID], AbstractAsyncContextManager[_Unit]]:
     """`facts`: studio deposu → `AssistantFacts` (studio'nun uygulaması, bağlamadan)."""
     @asynccontextmanager

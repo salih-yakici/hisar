@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from apps.ops_api.views.console import OpsConsoleService
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
@@ -15,6 +14,7 @@ from modules.platform.contract import TenantStatus
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import OperatorOnly
+from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.provisioning import ProvisioningService
 
 from ..fakes import (
@@ -133,8 +133,8 @@ async def client(parts, monkeypatch):
     pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
     app.state.test_pricing = pricing
     from apps.ops_api.views.health import OpsHealthService
-    from apps.portal_api.domain.assistant_health import HealthThresholds
-    from apps.portal_api.services.assistant_health_service import AssistantHealthService
+    from apps.portal_api.views.assistant_health import HealthThresholds
+    from apps.portal_api.views.assistant_health_service import AssistantHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
     from hisar_core.limits import load_defaults
     from modules.platform.services.ops_limits import OpsLimitsService

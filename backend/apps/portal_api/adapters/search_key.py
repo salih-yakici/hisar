@@ -3,14 +3,14 @@ anahtarıyla (platform `CallKeys`; portal sohbetiyle aynı anahtar, kullanıcı 
 takımına yazılır; sistem anahtarı kullanılmaz (K7a)."""
 from __future__ import annotations
 
-from apps.portal_api.ports import TenantScope
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.platform.contract import CallKeys
 
 
 class PortalSearchKeys:
-    def __init__(self, scope: TenantScope, keys: CallKeys) -> None:
+    def __init__(self, scope: PgTenantScope, keys: CallKeys) -> None:
         self._scope, self._keys = scope, keys
 
     async def key(self, actor: Principal, groups: tuple[str, ...]) -> str:

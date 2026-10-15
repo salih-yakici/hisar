@@ -13,13 +13,12 @@ from dbos import DBOSClient
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from apps.ops_api.views.console import OpsConsoleService
 from apps.ops_api.views.health import OpsHealthService
 from apps.portal_api.config import get_ops_settings
 from apps.portal_api.dependencies import usage_model_label
-from apps.portal_api.domain.assistant_health import HealthThresholds
-from apps.portal_api.repositories.uow import PgTenantScope
-from apps.portal_api.services.assistant_health_service import AssistantHealthService
+from apps.portal_api.views.assistant_health import HealthThresholds
+from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.ratelimit import RedisRateLimiter
@@ -52,6 +51,7 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import OperatorOnly
+from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService

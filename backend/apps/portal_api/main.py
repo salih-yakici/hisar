@@ -39,7 +39,7 @@ from apps.portal_api.api import (
 from apps.portal_api.api.security import require_csrf
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
-from apps.portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP
+from apps.portal_api.wiring.events import EVENTS_QUEUE, PORTAL_APP
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
@@ -57,7 +57,7 @@ from modules.evaluation.workflows import events as _evaluation_events  # noqa: F
 from modules.harness.contract import WEBHOOK_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.adapters.guardrail_pack import load_pack
-from modules.platform.contract import PendingApproval
+from modules.platform.contract import NOTIFY_QUEUE, PendingApproval
 from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.workflows import events as _studio_events  # noqa: F401 — tüketici kaydı

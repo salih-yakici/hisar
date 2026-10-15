@@ -5,7 +5,7 @@ from uuid import UUID
 from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from apps.portal_api.ports import EVENT_SUBSCRIPTIONS
+from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import Job, JobEvents
@@ -93,7 +93,8 @@ class PgTenantUnitOfWork:
 
 
 class PgTenantScope:
-    """TenantScope: tenant_session (RLS bağlamı + tek işlem) içinde repository'ler."""
+    """Bileşimin kiracı işlemi (M6 K3): tek tenant_session (RLS + tek transaction) içinde modüllerin tabloları;
+    her modül yalnızca kendi `*Unit` protokolünü görür."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,

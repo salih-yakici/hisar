@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from apps.portal_api.domain.assistant_health import BUILTIN_NAMES
-from apps.portal_api.ports import TenantScope
+from apps.portal_api.views.assistant_health import BUILTIN_NAMES
+from apps.portal_api.views.ports import ViewScope
 from hisar_core.identity import Principal, Role
 from modules.platform.contract import (
     EMBED_PURPOSE,
@@ -32,7 +32,7 @@ def assistant_tag(tenant_id, slug: str) -> str:
 class UsageService:
     """Kurum kullanım raporu (ADR-018, docs/03 › Kullanım). Harcama iş bilgisidir: owner/admin."""
 
-    def __init__(self, scope: TenantScope, usage: UsageSource, keys: ApiKeyGateway,
+    def __init__(self, scope: ViewScope, usage: UsageSource, keys: ApiKeyGateway,
                  model_label: Callable[[str], str] = str) -> None:
         """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları ve eski önekli adlar
         güncel ada). Harcama kurum fiyatıyla döner (liste × çarpan, ADR-030)."""

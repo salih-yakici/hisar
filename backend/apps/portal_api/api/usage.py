@@ -32,10 +32,10 @@ from apps.portal_api.dependencies import (
     get_run_trace_service,
     get_usage_service,
 )
-from apps.portal_api.services.assistant_health_service import AssistantHealthService
-from apps.portal_api.services.assistant_insights_service import AssistantInsightsService
-from apps.portal_api.services.run_trace_service import RunTraceService
-from apps.portal_api.services.usage_service import UsageService
+from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
+from apps.portal_api.views.run_trace_service import RunTraceService
+from apps.portal_api.views.usage_service import UsageService
 from hisar_core.identity import Principal
 from modules.platform.contract import Metrics
 

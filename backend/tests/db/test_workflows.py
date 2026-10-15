@@ -12,8 +12,8 @@ from agent_service.adapters.webhooks_db import DbWebhooks
 from agent_service.ports import WEBHOOK_APP, WEBHOOK_QUEUE
 from agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from agent_service.workflows.harness import webhook as webhook_workflow
-from apps.portal_api.ports import NOTIFY_QUEUE, PORTAL_APP, Notice, notify_job
-from apps.portal_api.repositories.uow import PgTenantScope
+from apps.portal_api.wiring.events import PORTAL_APP
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
@@ -31,6 +31,7 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.contract import NOTIFY_QUEUE, Notice, notify_job
 from modules.platform.services.notification import NotificationService
 from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.pg_tables import PgStudioTables
@@ -218,7 +219,7 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
     (runs-worker) kurulu ajanın karar bekleyen onaylarını siler, karar verilmişler ve başka ajanınkiler kalır."""
     from agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
     from agent_service.workflows.harness import events as harness_events  # noqa: F401 — tüketici kaydolur
-    from apps.portal_api.ports import EVENT_SUBSCRIPTIONS
+    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore

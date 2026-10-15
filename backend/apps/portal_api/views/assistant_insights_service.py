@@ -6,11 +6,11 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
-from apps.portal_api.domain.assistant_health import BUILTIN_NAMES
-from apps.portal_api.domain.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
-from apps.portal_api.ports import TenantScope
-from apps.portal_api.services.assistant_health_service import AssistantHealthService
-from apps.portal_api.services.usage_service import assistant_tag
+from apps.portal_api.views.assistant_health import BUILTIN_NAMES
+from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.views.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
+from apps.portal_api.views.ports import ViewScope
+from apps.portal_api.views.usage_service import assistant_tag
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from modules.evaluation.contract import RunStatus
@@ -21,7 +21,7 @@ _NOT_FOUND = ("not_found", 404, "Asistan bulunamadı")
 
 
 class AssistantInsightsService:
-    def __init__(self, scope: TenantScope, usage: UsageSource, health: AssistantHealthService) -> None:
+    def __init__(self, scope: ViewScope, usage: UsageSource, health: AssistantHealthService) -> None:
         self._scope, self._usage, self._health = scope, usage, health
 
     async def insights(self, actor: Principal, assistant_id: UUID, start: date | None, end: date | None,

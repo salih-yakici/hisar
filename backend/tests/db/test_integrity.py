@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.repositories.uow import PgTenantScope
-from apps.portal_api.services.integrity_service import DanglingReferences
+from apps.portal_api.views.integrity_service import DanglingReferences
+from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.limits import load_defaults

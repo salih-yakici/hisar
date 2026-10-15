@@ -26,8 +26,8 @@ from apps.portal_api.api.security import current_principal
 from apps.portal_api.api.studio_schemas import EmbedSettingsIn, EmbedSettingsOut
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_appearance_service, get_embed_service
-from apps.portal_api.domain.embed import frame_ancestors
-from apps.portal_api.services.embed_service import EmbedService
+from apps.portal_api.views.embed import frame_ancestors
+from apps.portal_api.views.embed_service import EmbedService
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress
