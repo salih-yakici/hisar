@@ -2863,8 +2863,9 @@ iki yerde tanım, yalnızca yeniden aktaran dosyalar, §8 tablosunda eksik iki k
   prometheus-client ve python-multipart; kendi tiplerimizdeki `Any` tiplendi (çerçeve imzası, JSON ve model çıktısı dış
   sınır olarak kaldı).
 
-**Kanıt.** Tam takım; `make eval-harness` önce / sonra; konteynerde agent-service, runs-worker, webhook-worker,
-ingest-worker sağlıklı; aşama sonunda tam E2E.
+**Kanıt.** Tam takım 1819 geçti; `make eval-harness` önce / sonra aynı (boş cevap 0/120, geçersiz argüman ve tur
+sınırı 0, beklenen araç 119 / 118 — süre 11.4 → 10.0 sn); konteynerde agent-service, runs-worker, webhook-worker,
+ingest-worker sağlıklı; tam E2E 61/61.
 
 **Kalan.** `ops-api` → portal bileşimi bağı (ertelendi, `docs/planlar/BS.md`).
 
