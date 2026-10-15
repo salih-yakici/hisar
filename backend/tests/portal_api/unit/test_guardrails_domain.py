@@ -7,7 +7,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from modules.platform.adapters.guardrail_pack import load_pack
-from modules.platform.domain.guardrails import (
+from modules.platform.contract import (
     CustomRule,
     EntityRule,
     GuardrailSettings,

@@ -200,9 +200,7 @@ def test_config_imports_only_settings(service):
 EVALS = BACKEND.parent / "evals"
 _INTERNAL = (*(s for s in SERVICES if "/" not in s), "apps", "hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
-BASELINE_EVALS_IMPORTS = {
-    ("guardrails/run_eval.py", "modules.platform.domain.guardrails"),                       # M6 (platform: koruma)
-}
+BASELINE_EVALS_IMPORTS: set[tuple[str, str]] = set()   # §15.18 kapandı (M6): evals bileşen katmanı yalnızca sözleşme
 
 
 def _component_allowed(name: str) -> bool:

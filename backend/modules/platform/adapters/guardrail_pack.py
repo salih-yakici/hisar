@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from modules.platform.domain.guardrails import ACTIONS, CHECKS, Entity, Pack
+from modules.platform.contract import ACTIONS, CHECKS, Entity, Pack
 
 
 def load_pack(path: Path) -> Pack:

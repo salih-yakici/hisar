@@ -13,7 +13,7 @@ from apps.portal_api.api.platform.schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.platform import get_guardrails_service
 from hisar_core.identity import Principal
-from modules.platform.domain.guardrails import CustomRule, EntityRule, GuardrailSettings, Pack
+from modules.platform.contract import CustomRule, EntityRule, GuardrailSettings, Pack
 from modules.platform.services.guardrails import GuardrailsService, GuardrailState
 
 router = APIRouter(prefix="/guardrails")

@@ -7,7 +7,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.domain.guardrails import GuardrailSettings, Pack, Preview, litellm_guardrails, preview
+from modules.platform.contract import GuardrailSettings, Pack, Preview, litellm_guardrails, preview
 from modules.platform.ports import GuardrailGateway, PlatformScope
 
 

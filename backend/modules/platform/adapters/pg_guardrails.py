@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.platform.domain.guardrails import GuardrailSettings
+from modules.platform.contract import GuardrailSettings
 
 
 class PgGuardrailRepository:

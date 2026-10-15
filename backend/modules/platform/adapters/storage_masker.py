@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from modules.platform.domain.guardrails import EntityRule, GuardrailSettings, Pack, preview
+from modules.platform.contract import EntityRule, GuardrailSettings, Pack, preview
 
 
 def mask_for_storage(settings: GuardrailSettings, pack: Pack, text: str, limit: int) -> str:

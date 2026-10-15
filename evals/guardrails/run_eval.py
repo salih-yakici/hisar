@@ -42,7 +42,7 @@ sys.path.insert(0, str(HERE.parent))
 import experiments  # noqa: E402
 
 from hisar_core.config import CoreSettings  # noqa: E402
-from apps.portal_api.domain.guardrails import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
+from modules.platform.contract import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 CATEGORIES = ("kufur", "hakaret", "nefret", "ayrimcilik", "tehdit", "kendine_zarar", "talimat_saldirisi",

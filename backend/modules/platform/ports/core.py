@@ -17,6 +17,7 @@ from modules.platform.contract import (
     Approvals,
     DayUsage,
     DirectoryEntry,
+    GuardrailSettings,
     Idempotency,
     Metrics,
     Tenant,
@@ -25,7 +26,6 @@ from modules.platform.contract import (
 )
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import Billing
-from modules.platform.domain.guardrails import GuardrailSettings
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import SsoConfig, SsoDraft
