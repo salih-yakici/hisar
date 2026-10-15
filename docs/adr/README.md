@@ -2844,3 +2844,28 @@ sağlama düzeni modüle taşınırdı); modül başına ayrı transaction (K3 b
 
 **Önceki ADR'lere ek.** ADR-013 / ADR-029 (giriş tek serviste, politika ayrımı), ADR-034 (DNS kanıtı dnspython'la),
 ADR-052 (değişiklik istekleri platform modülünde), ADR-061–068 (modül taşımalarının bileşimi).
+
+---
+
+## ADR-070 — Anayasa uyumu: harness modülde, bütün süreçler bileşimde (M7, 2026-10-15)
+
+**Sorun.** 2026-10-15 mimari değerlendirmesi: harness'in iş kodu (domain, servisler, adaptörler, iş akışları;
+~6 700 satır) `agent_service` süreç paketindeydi — ANAYASA §4'e aykırı; M6'da §15.9 yanlışlıkla "kapandı" yazılmıştı.
+`ingest_worker` kökteydi; §5'teki "tek UoW yasak" cümlesi M6 K3 a uygulamasıyla çelişiyordu; birkaç kalıntı (ölü kod,
+iki yerde tanım, yalnızca yeniden aktaran dosyalar, §8 tablosunda eksik iki kütüphane, kendi tipimizde `Any`).
+
+**Karar (TL, 2026-10-15; `docs/planlar/M7.md`; K1 a).**
+- `modules/harness/{domain,services,adapters,workflows,ports}`; süreç `apps/agent_service` yalnızca main, runs-worker,
+  webhook-worker, config, bağlama ve router'lar. `apps/ingest_worker`. Kökte süreç paketi kalmadı.
+- K1 a: §5 tablosu uygulamayı yazar — bileşim tek transaction oturumunu tutar, her modül yalnızca kendi `*Unit`'ini
+  görür (test), başka modülün verisi dar okuma sözleşmesiyle.
+- Temizlik: ölü kod silindi; webhook iş tanımı yalnızca harness sözleşmesinde; aktarım dosyaları kalktı; §8'e
+  prometheus-client ve python-multipart; kendi tiplerimizdeki `Any` tiplendi (çerçeve imzası, JSON ve model çıktısı dış
+  sınır olarak kaldı).
+
+**Kanıt.** Tam takım; `make eval-harness` önce / sonra; konteynerde agent-service, runs-worker, webhook-worker,
+ingest-worker sağlıklı; aşama sonunda tam E2E.
+
+**Kalan.** `ops-api` → portal bileşimi bağı (ertelendi, `docs/planlar/BS.md`).
+
+**Önceki ADR'lere ek.** ADR-059 (harness yapısı modülde), ADR-069 (§15.9 kapanışının düzeltmesi).

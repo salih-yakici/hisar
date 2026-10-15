@@ -108,7 +108,7 @@ tabidir.
 
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (`apps/portal_api`, M6: platform, studio,
 conversations, evaluation; connections, knowledge ve inference yönetim uçları), `ops-api` (`apps/ops_api`, M6: operatör
-konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
+konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` + `ingest-worker` (`apps/ingest_worker`, M7)
 (knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
 saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. **Bileşim (M6):** portalın router'ları ve şemaları
@@ -741,10 +741,9 @@ yine kırılır.
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
    (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
    thread koşuları. Eski `api_runs` / `assistant_runs` tabloları sonraki aşamanın göçünde silinir (madde 25).
-9. **Kapandı (M1–M6, ADR-069):** iş kodu `backend/modules/`'te; süreç paketleri bileşimde (`apps/`). Kalan süreç
-   kökleri: `agent_service` (harness'in çalışma zamanı süreci) ve `ingest_worker` (yalnızca bağlama). Kalan taban:
-   `ops-api` portal bileşiminin ortak parçalarını (ayarlar, kiracı işlemi, sağlık görünümü) kullanıyor
-   (`tests/test_architecture.py`).
+9. **Kapandı (M1–M7, ADR-069, ADR-070):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde (`apps/`), kökte süreç
+   paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de `modules/harness`'a).
+   Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor (ertelendi, `docs/planlar/BS.md`).
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur

@@ -83,6 +83,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı. **Kapandı (2026-10-14):** `docs/planlar/H20.md` §8 | HS, H17, H19 | L + XL | ADR-059 |
 | 8a | **MP** ajan pazaryeri: `marketplace` modülü, mühürlü paketler, kurulum, kapalı şablon paket (`docs/planlar/MP.md`; genişleme noktaları HS adım 4'te). **Kapandı (2026-10-14):** kapalı altyapı; açılış öncesi kontrol listesi aşağıda (MP) | H20 | L | ADR-062 |
 | 9–14 | **M1–M6** modül taşımaları | HS (M2 ayrıca H17; M3 ayrıca H20 — MCP yığını; M4 ayrıca H19; M6 ayrıca M1–M5) | M / L | M2: ADR-061; §8'e dokunan her aşama ADR ister |
+| 15 | **M7** anayasa uyumu: harness `modules/harness`'ta, bütün süreçler `apps/`'te, kalıntılar (ADR-070, `docs/planlar/M7.md`). **Kapandı (2026-10-15)** | M6 | L | ADR-070 |
 | ∥ | **F1** ön yüz yeniden yapısı. **Kapandı (2026-10-15):** `docs/planlar/F1.md` §7 | P0 | L | — |
 
 - H18 ve H19, HS'nin sözleşmelerine dayanır: platform (denetim kaydı ve onay), harness (koşu), knowledge, studio.

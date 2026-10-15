@@ -837,7 +837,7 @@ dener). **Thread silinince (8c):** `conversations.thread_deleted` olayı silmeyl
 Protocol `DELETE /threads/{id}` ve konuşma saklaması; saklama yalnızca API thread'leri için yayımlar) → harness
 tüketicisi `harness.on_thread_deleted` (runs-worker, `harness-events` kuyruğu): süren / kuyruktaki koşu `interrupted`
 (`cancelled`), öteki koşular, karar verilmemiş onaylar ve checkpoint'ler silinir; karar verilmiş onaylar denetim için
-kalır. Abone listesi `agent_service/ports.py` ve `ingest_worker/ports.py`'de aynı (eşitlik testte). Thread'de koşu
+kalır. Abone listesi `modules/harness/ports.py` ve `apps/ingest_worker/ports.py`'de aynı (eşitlik testte). Thread'de koşu
 başlarken `conversations.updated_at` güncellenir (`Threads.touch`): kullanılan thread saklamada silinmez. Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
 checkpoint'i meta veride `hisar_thread` işaretli; saklama işi onu süpürmez.
 

@@ -35,7 +35,7 @@ make eval-search                                    # arama ölçümü: Recall@8
 cd backend && uv sync && alembic upgrade head
 uv run uvicorn apps.portal_api.main:app --reload --port 8100
 uv run uvicorn rag_service.main:app --reload --port 8200
-uv run uvicorn agent_service.main:app --reload --port 8300
+uv run uvicorn apps.agent_service.main:app --reload --port 8300
 uv run arq ingest_worker.WorkerSettings
 cd ../frontend && npm install && npm run dev
 ```

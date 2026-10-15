@@ -66,7 +66,7 @@ nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
 
 İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
 
-**Yerleşik asistanlar** (kodda, `agent_service/domain/assistant.py`; slug'ları kuruma ayrılmış):
+**Yerleşik asistanlar** (kodda, `modules/harness/domain/assistant.py`; slug'ları kuruma ayrılmış):
 
 | Slug | Nerede | Araç | Kaynak koruması |
 |---|---|---|---|

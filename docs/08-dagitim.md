@@ -254,7 +254,7 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Agent Protocol dışarıda** (H20 adım 8e): Traefik `agent-protocol-public` — `API_HOST`'ta `/agent/threads…`
   agent-service'e (`/agent` öneki kırpılır, akış tamponlanmaz); durumsuz `/runs` ve `/assistants` dışarı kapalı.
   `tests/test_proxy_allowlist.py` yalnızca thread yollarının açık olduğunu denetler.
-- **runs-worker**: `python -m agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
+- **runs-worker**: `python -m apps.agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
   kuyruğu, bölüm = koşunun thread'i; H20 adım 7b), agent-service imajı ve ağları (sandbox dahil, edge yok). Kopya
   eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3
   kurtarma). Müşteri anahtarı koşu satırında `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki koşular
@@ -263,7 +263,7 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   (compose mimari testi); kurulu ajanın içeriği yalnızca bu süreçlerin belleğinde açılır. Anahtar yoksa `agent:`
   kaynağı kurulmaz. Operatörün yayım aracı yalnızca açık anahtarı (`MARKETPLACE_SEAL_PUBLIC_KEY`) okur; yayım
   `make package-publish p=<paket>` (`catalog/marketplace/`). Pazaryeri kurum başına `marketplace_enabled` ile açılır.
-- **webhook-worker**: `python -m agent_service.webhook_worker`; yalnızca `hookegress` ağında ve **webhook-egress**
+- **webhook-worker**: `python -m apps.agent_service.webhook_worker`; yalnızca `hookegress` ağında ve **webhook-egress**
   vekilinden dışarı (mcp-egress ile aynı squid kuralları: iç / özel adres, DNS hilesi, düz http reddi). Redis yok.
 - **Redis**: `agent` ACL kullanıcısı yalnızca `gate:*` ve kapının komutları (Lua, sıralı küme); agent-service ve
   runs-worker `AGENT_REDIS_URL` ile bağlanır (portal'ın `REDIS_URL`'i değil, Z4). Kiracı eşzamanlılık kapısı

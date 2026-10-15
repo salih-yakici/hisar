@@ -25,7 +25,7 @@ Tablo yapısını koruyan bir ayrıştırıcı seç. Sözleşme ve İK dokümanl
 
 ### Uzun ve karmaşık dokümanlar: yapı çıkarma
 
-PDF ve düz metin aynı yapı çıkarıcıdan geçer (`ingest_worker/parsers/structure.py`). Ayrıştırıcı
+PDF ve düz metin aynı yapı çıkarıcıdan geçer (`modules/knowledge/domain/documents/parsers/structure.py`). Ayrıştırıcı
 satırları düzen ipuçlarıyla verir, yapı orada kurulur:
 
 | Sorun | Kural |
