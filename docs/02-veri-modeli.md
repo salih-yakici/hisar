@@ -966,3 +966,10 @@ kuralı, kurum talimatı, genel asistan, gömme ayarı); portalın kiracı işle
 (`PgStudioTables`) ile aynı transaction'da kurar. connections kurum kuralının asistan süzgecini `AssistantSlugs`
 (yalnızca kısa adlar) ile, evaluation asistan bilgisini `AssistantFacts`'in studio uygulamasıyla okur.
 
+
+## conversations modülü (M5, ADR-068; göç yok)
+
+Tablolar değişmedi. Konuşma, ileti, ek, geri bildirim ve soru konusu SQL'i `modules/conversations/adapters/pg_*.py`'de;
+portalın kiracı işlemi bunları `ConversationsTablesFor` (`PgConversationsTables`) ile kurar. Saklama süpürücüsü ve
+soru konusu gömmesi de modülde (ingest-worker bağlar). Konuşma listesindeki hedef adı ve geri bildirim sayımındaki
+asistan kısa adı studio / knowledge tablolarına JOIN'le değil, çağıranın işleminde sözleşmelerden okunur (B1).

@@ -220,6 +220,9 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 
 ### Konuşma geçmişi (ADR-032, yalnızca portal)
 
+Konuşma, sohbet, ek, geri bildirim, soru konuları ve playground uçlarının uygulaması conversations modülündedir (M5,
+ADR-068; şemalar `portal_api/api/conversations_schemas.py`). Uçlar ve biçimler değişmedi.
+
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id

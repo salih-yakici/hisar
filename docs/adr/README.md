@@ -2764,3 +2764,40 @@ altına indirmiyordu); `assistants_service`'i portalda bölmek (tablo sahibi stu
 
 **Önceki ADR'lere ek.** ADR-043 (yayın servisi `AssistantPublishing`), ADR-045 (skill biçimi studio sözleşmesinde),
 ADR-058 (`AssistantFacts` studio'da), ADR-060 (`AssistantSlugs` okuma sözleşmesi).
+
+---
+
+## ADR-068 — conversations modülü; saklanan metnin maskelenmesi port arkasında (M5, 2026-10-15)
+
+**Sorun.** Konuşma geçmişi, sohbet ekleri, geri bildirim, soru konuları ve sohbet çağrısı portalda; iş akışları iki
+süreç paketine dağılmıştı (`portal_api/workflows/conversations`, `ingest_worker/workflows/conversations`, ingest-worker
+servisi); konuşma ve geri bildirim SQL'i asistan / koleksiyon tablolarına JOIN yapıyordu; yükleme kodu dört router'da
+tekrarlanıyor, iki router kiracı işlemini doğrudan açıyordu; `keep_raw` bayrağı tek işlevde iki davranış taşıyordu.
+
+**Karar (TL, 2026-10-15; `docs/planlar/M5.md`).**
+- **Modül:** `modules/conversations/` — sözleşme paketi (`threads`, `chat` + `AssistantGateway` / `ModelGateway`,
+  `records`, `services`), domain, servisler (konuşma, ek, geri bildirim, soru konuları, sohbet + çağrı planı, soru
+  konusu işi, saklama), adaptörler (Postgres, agent-service istemcisi), iş akışları (olay tüketicileri; DBOS adları
+  aynı). Portal UoW'si `ConversationsTablesFor`; ingest-worker yalnızca bağlar (`ingest_worker/{workflows,services}`
+  kalktı).
+- **K1 a — maskeleme:** soru konuları ve paylaşılan geri bildirim saklanmadan önce `StorageMasker` sözleşmesiyle
+  maskelenir; uygulama koruma kurallarının bugünkü yerinde (`portal_api/adapters/storage_masker.py`), M6'da platform
+  sözleşmesine geçer. Desen paketi yoksa soru saklanmaz, paylaşım kapanır (bugünkü davranış).
+- **B1:** konuşma listesindeki hedef adı servis tarafından (aynı işlemde studio / knowledge'dan), geri bildirim
+  sayımındaki asistan kısa adları çağıran tarafından verilir; SQL yalnızca conversations tablolarına dokunur.
+- **Temizlik:** `keep_raw` → `upload` ve `upload_for_sandbox`; tek yükleme işlevi `portal_api/api/uploads.py`
+  (doküman, ek, avatar, değerlendirme seti); router'daki UoW yerine servis tavanları (`Attachments.ceiling`, knowledge
+  `Documents.upload_ceiling`); conversations şemaları `conversations_schemas.py`. API yüzeyi aynı.
+
+**Kanıt.** Tam takım 1813 (yükleme işlevinin birim testiyle +1); E2E `sohbet`, `analitik`, `playground`, `embed`,
+`evaluations` ve yükleme yolları için `sandbox`, `collections` (masaüstü + mobil) geçti.
+
+**Kalan.** `ConversationsUnit` diğer modüllerin verisini portalın işleminden okur (`users`, `assistants`,
+`collections`, `tenants`, `evals`, `guardrails`) — M6'da sözleşmelere. Gömme oturumu (`EmbedService`) portalda,
+sohbeti sözleşmeden çağırır (kanal bileşimi, M6). rag-service'in genel API'sindeki yükleme ayrı süreçte kaldı.
+
+**Reddedilenler.** K1 b (koruma kurallarının saf kısmını şimdi platform sözleşmesine almak: M6'nın parçası, aşamayı
+büyütürdü); JOIN'leri sözleşme görünümüyle (SQL view) korumak (tablo sahipliğini gizlerdi).
+
+**Önceki ADR'lere ek.** ADR-032 / 036 / 038 / 042 (uygulamanın yeri), ADR-033 (maskeleme portu), ADR-063 (thread
+sözleşmesi pakette).

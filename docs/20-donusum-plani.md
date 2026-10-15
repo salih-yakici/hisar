@@ -211,7 +211,8 @@ yalnızca yedekten dönülür.
 - **İş akışlarının geçiş dönemindeki yeri:** sahip modülün kodu bugün hangi süreç paketindeyse orada, **modül başına
   ayrı** bir dizinde durur (ör. `ingest_worker/workflows/knowledge/`, `ingest_worker/workflows/connections/`,
   `ingest_worker/workflows/conversations/`) ve §4'teki `workflows/` kurallarına uyar. Bu bir geçiş kaydıdır; §15'e
-  "modül taşınınca `modules/<m>/workflows/` altına geçer" koşuluyla yazılır.
+  "modül taşınınca `modules/<m>/workflows/` altına geçer" koşuluyla yazılır. **Durum (M5):** üçü de modüllerde
+  (M2, M3, M5); `ingest_worker/workflows/` kalktı, süreç yalnızca bağlar.
 - **§15.2'nin kapanışı:** §2'nin süreç listesine "ingest-worker: knowledge, connections ve conversations iş akışları"
   yazılır; `tests/test_modules.py`'deki `PROCESS_MODULES` **dizin düzeyinde** güncellenir: her `workflows/<modül>/`
   dizini yalnızca o modülün tablolarına erişebilir. Kod modül başına ayrıldığı için bu kuralı daraltmak değil,
@@ -472,7 +473,7 @@ Her taşımada ortak kurallar:
 | **M2 knowledge** (L; **yapıldı 2026-10-15, ADR-061**, `docs/planlar/M2.md`) | `documents`, rag-service, ingest-worker, portal uçları | `modules/knowledge` (domain, servisler, adaptörler, iş akışları), süreç `apps/rag_service`.<br>**`VectorIndex`** (§15.6 kapandı).<br>**Genel RAG API'si** rag-service'te (K1 a: koleksiyonda API erişimi, K2 a).<br>**"Arama dene"** kurumun anahtarıyla (§15.16 kapandı).<br>**`evals/`** knowledge'ı adaptör ve bağlama noktasıyla kullanır (§15.18'in M2 payı kapandı). |
 | **M3 connections** (L; **yapıldı 2026-10-15, ADR-066**, `docs/planlar/M3.md`) | api-bridge, MCP/API uçları, `api_tools`, `tool_rules`, `patterns`, `mcp_rpc` | `modules/connections` (domain, servisler, adaptörler, iş akışları, api); süreç `apps/api_bridge`.<br>**MCP sunucusu:** resmî `mcp` SDK'sı (K1 a; fastmcp ve `from_openapi` gerekmedi — dönüşümümüz güvenlik kurallarıyla kaldı).<br>**LiteLLM takım izni** DBOS iş akışıyla.<br>**`evals/tools`** sözleşmedeki `tool_text`'i kullanır. |
 | **M4 studio** (L; **yapıldı 2026-10-15, ADR-067**, `docs/planlar/M4.md`) | `assistants_service` bölünür; `assistants`, `skills` taşınır | `modules/studio` (domain, servisler, adaptörler, portlar); **sözleşme paketi** `modules/studio/contract/`.<br>**Servis üçe bölündü:** tanım, yayın, görünüm (avatar + gömme ayarı).<br>Studio portları modülde, router şemaları `studio_schemas.py`.<br>**`AssistantFacts`** studio'da (§15.24 kapandı); connections asistan adlarını `AssistantSlugs` ile alır.<br>§15.5 kapandı (`hisar_core`'da iş kavramı yok). |
-| **M5 conversations** (M) | sohbet, ekler, geri bildirim, içgörüler | Router'daki UoW kullanımı kalkar; tek bir yükleme fonksiyonu; `keep_raw` bayrak parametresi iki ayrı fonksiyona bölünür. |
+| **M5 conversations** (M; **yapıldı 2026-10-15, ADR-068**, `docs/planlar/M5.md`) | sohbet, ekler, geri bildirim, içgörüler | `modules/conversations` (sözleşme paketi, domain, servisler, adaptörler, iş akışları); sohbet çağrısı da modülde.<br>**K1 a:** saklanan metnin maskelenmesi `StorageMasker` portuyla (uygulama portalda, M6'da platforma).<br>Router'daki UoW kalktı; tek yükleme işlevi (`uploads.single_file`); `keep_raw` → `upload` / `upload_for_sandbox`.<br>conversations SQL'i studio / knowledge tablolarına JOIN yapmıyor (B1). |
 | **M6 platform + bileşim** (L) | `apps/portal_api`, `apps/ops_api` | `schemas.py`, `ports.py`, `dependencies.py` ve tek UoW kalkar (§15.4, §15.7).<br>Giriş akışı birleşir.<br>dnspython kanıtıyla değerlendirilir.<br>**`evals/` (§15.18):** `evals/guardrails` koruma kurallarını platform sözleşmesinden alır; 1 import silinir. |
 
 ### F1 — Ön yüz yeniden yapısı (L, paralel)

@@ -109,7 +109,8 @@ tabidir.
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
-(knowledge; rag-service genel RAG API'sini de sunar, M2), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
+(knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
+saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
 ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
 sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
@@ -720,7 +721,9 @@ yine kırılır.
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
    yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
-7. **`portal-api` tek UoW'si bütün tabloları taşıyor** → modül başına UoW.
+7. **`portal-api` tek UoW'si bütün tabloları taşıyor** → modül başına UoW. **İlerleme:** knowledge (M2),
+   connections (M3), studio (M4), conversations (M5) ve harness tablolarının depoları modüllerde; UoW onları
+   `*TablesFor` sözleşmeleriyle kurar. Kalan platform tabloları ve tek UoW'nin kendisi M6'da.
 8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
    (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
@@ -771,7 +774,7 @@ yine kırılır.
 23. **Kapandı (H20 adım 9):** evaluation'ın asistan çağrısı `AssistantProbe` → `RunsAssistantProbe`: harness `Runs`
     + platformun `CallKeys` sözleşmesi (kurumun kısa ömürlü çağrı anahtarı, dakikalık sınır;
     `modules/platform/adapters/call_keys.py`). Portal sohbetinden (`ChatService`) bağımsız; çağrı planı ortak
-    (`portal_api/services/chat_calls.py`). Değerlendirmeyi ayrı sürece almak §16'daki koşula bağlı.
+    (`modules/conversations/services/chat_calls.py`, M5). Değerlendirmeyi ayrı sürece almak §16'daki koşula bağlı.
 24. **Kapandı (M4 adım 3, ADR-067):** evaluation'ın `AssistantFacts`'i studio'da
     (`modules/studio/adapters/assistant_facts.py`); portal `eval_scope` uygulamayı bağlamadan alır.
 25. **Eski koşu tabloları** (`assistant_runs`, `api_runs`): H20 adım 7'den (göç 0055, `runs`) beri okunmaz,
