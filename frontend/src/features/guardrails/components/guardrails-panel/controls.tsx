@@ -1,0 +1,58 @@
+/** Koruma kuralı kontrolleri (ADR-019): eylem seçimi ve kapsam anahtarı. */
+import { useId } from "react"
+import { useTranslation } from "react-i18next"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Switch } from "@/components/ui/switch"
+import { ACTION_LABELS } from "../../form"
+import type { GuardrailAction } from "../../types"
+
+export function ActionSelect({
+  value,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: GuardrailAction
+  onChange: (a: GuardrailAction) => void
+  label: string
+  disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <NativeSelect
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value as GuardrailAction)}
+      className="h-8 w-32 text-[13px]"
+    >
+      {(Object.keys(ACTION_LABELS) as GuardrailAction[]).map((a) => (
+        <NativeSelectOption key={a} value={a}>
+          {t(ACTION_LABELS[a])}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  )
+}
+export function ScopeToggle({
+  checked,
+  onChange,
+  title,
+  body,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  title: string
+  body: string
+}) {
+  const id = useId()
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <label htmlFor={id} className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{body}</span>
+      </label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} aria-label={title} />
+    </div>
+  )
+}

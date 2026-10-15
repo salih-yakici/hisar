@@ -1,0 +1,174 @@
+/** Çalıştırma adımları: araç adımları, başarısız ve boş dönen bağlı sistemler (ADR-031). */
+import { Fragment } from "react"
+import { useTranslation } from "react-i18next"
+import type { ChatStepRef } from "@/lib/chat/types"
+import { translate } from "@/lib/i18n"
+
+export function Steps({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  return (
+    <details className="text-[13px] text-muted-foreground">
+      <summary className="w-fit cursor-pointer select-none hover:text-foreground">
+        {t("{{count}} adım attı", { count: steps.length })}
+      </summary>
+      <StepItems steps={steps} />
+    </details>
+  )
+}
+/** Adım listesi (sohbet ve değerlendirme sonucu): araç, girdi, sonuç; alt asistanın adımları iç içe (ADR-047). */
+export function StepItems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  return (
+    <ol className="mt-1 flex flex-col gap-0.5 pl-4">
+      {steps.map((s, i) => (
+        <li key={i} className="list-decimal break-words">
+          {s.dry_run && (
+            <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
+              {t("KURU")}
+            </span>
+          )}
+          {stepLabel(s)}
+          {!s.ok && ` — ${failureLabel(s.error)}`}
+          {!s.ok && s.message && `: “${s.message}”`}
+          {s.ok && s.empty && s.tool !== "arac_ara" && ` — ${t("sonuç boş")}`}
+          {s.ok &&
+            !s.empty &&
+            s.count != null &&
+            s.tool !== "arac_ara" &&
+            ` — ${t("{{count}} kayıt", { count: s.count })}`}
+          {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
+            <div className="mt-1 mb-1 flex flex-col gap-1">
+              <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
+                {s.arguments.kod}
+              </pre>
+              {s.output && (
+                <pre
+                  aria-label={t("Çıktı")}
+                  className="max-h-48 overflow-auto rounded-md border bg-card p-2 font-mono text-xs whitespace-pre-wrap"
+                >
+                  {s.output}
+                </pre>
+              )}
+            </div>
+          )}
+          {s.steps && s.steps.length > 0 && <StepItems steps={s.steps} />}
+          {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
+            <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
+              {Object.entries(s.arguments).map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-muted-foreground">{k}:</dt>
+                  <dd className="break-all text-foreground">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+/** Başarısız adımın nedeni (ADR-031): içerik ya da bağlı sistemin ham hatası gösterilmez. */
+function failureLabel(error: string | null | undefined): string {
+  switch (error) {
+    case "unreachable":
+      return translate("ulaşılamadı")
+    case "tool_error":
+      return translate("sistem hata döndü")
+    case "timeout":
+      return translate("zaman aşımı")
+    case "rejected":
+      return translate("kullanıcı vazgeçti")
+    case "policy_denied":
+      return translate("kurum kuralı engelledi")
+    default:
+      return translate("başarısız")
+  }
+}
+/** Bağlı sisteme (MCP) ulaşılamadıysa adımlar kapalıyken de görünsün: cevap o sistem olmadan verildi. */
+export function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  const failed = new Map<string, { error: string | null | undefined; message: string | null | undefined }>()
+  for (const s of steps) {
+    if (s.tool.startsWith("mcp:") && !s.ok && s.error !== "rejected")
+      failed.set(s.tool.slice(4).split("/")[0], { error: s.error, message: s.message })
+  }
+  if (failed.size === 0) return null
+  return (
+    <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
+      {[...failed].map(([name, { error, message }]) => (
+        <li key={name} className="break-words">
+          {error === "policy_denied"
+            ? t("{{name}}: kurum kuralı bu işlemi engelledi.", { name })
+            : t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
+                name,
+                reason: failureLabel(error),
+              })}
+          {message && error === "policy_denied" ? (
+            <span className="mt-0.5 block text-xs text-muted-foreground">{t("Kural: {{message}}", { message })}</span>
+          ) : (
+            message && (
+              <span className="mt-0.5 block font-mono text-xs text-muted-foreground" translate="no">
+                {t("Sistemin hatası: {{message}}", { message })}
+              </span>
+            )
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+/** Bağlı sistem boş sonuç döndüyse adımlar kapalıyken de görünsün: kullanıcı sorgunun boş döndüğünü bilir. */
+export function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
+  const { t } = useTranslation()
+  const names = [
+    ...new Set(steps.filter((s) => s.tool.startsWith("mcp:") && s.ok && s.empty).map((s) => s.tool.slice(4))),
+  ]
+  if (names.length === 0) return null
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      {t("Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.", { names: names.join(", ") })}
+    </p>
+  )
+}
+export function stepLabel(s: ChatStepRef): string {
+  const a = s.arguments
+  switch (s.tool) {
+    case "kod_calistir":
+      return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.dil ?? "python") })
+    case "dosya_yaz":
+      return translate("Dosya yazdı: {{path}}", { path: String(a.yol ?? "") })
+    case "dosya_oku":
+      return translate("Dosya okudu: {{path}}", { path: String(a.yol ?? "") })
+    case "dosyalari_listele":
+      return translate("Çalışma alanındaki dosyalara baktı")
+    case "search_documents":
+      return translate("Dokümanlarda aradı: “{{query}}”", { query: String(a.query ?? "") })
+    case "list_documents":
+      return translate("Doküman listesine baktı")
+    case "get_document":
+      return translate("Bir dokümanın tamamını okudu")
+    case "calculate":
+      return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
+    case "arac_ara":
+      return translate("Araç aradı: “{{query}}” — {{count}} araç bulundu", {
+        query: String(a.sorgu ?? ""),
+        count: s.count ?? 0,
+      })
+    default:
+      if (s.tool.startsWith("asistan:"))
+        return a.soru
+          ? translate("Asistana sordu: {{name}} — “{{question}}”", { name: s.tool.slice(8), question: String(a.soru) })
+          : translate("Asistana sordu: {{name}}", { name: s.tool.slice(8) })
+      if (s.tool.startsWith("skill:"))
+        return a.dosya
+          ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.dosya) })
+          : translate("Skill yüklendi: {{name}}", { name: s.tool.slice(6) })
+      return s.tool.startsWith("mcp:")
+        ? s.dry_run
+          ? translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name: s.tool.slice(4) })
+          : s.pending
+            ? translate("Onayını istedi: {{name}}", { name: s.tool.slice(4) })
+            : translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
+        : s.tool
+  }
+}

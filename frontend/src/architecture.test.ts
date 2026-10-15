@@ -122,14 +122,7 @@ describe("tasarım DNA'sı (docs/design-dna.md › Yapılmayacaklar, Tipografi)"
 // ANAYASA §4.1: 400 satır sınır. Hariç: üretilmiş tipler (*.gen.ts) ve shadcn üretimi components/ui.
 // Taban listesi yalnızca küçülür (cırcır, §15 → F1); yeni dosya sınırı aşamaz, listedeki dosya büyüyemez.
 const MAX_LINES = 400
-const SIZE_BASELINE: Record<string, number> = {
-  "features/skills/components/skill-editor.tsx": 866,
-  "components/shared/chat/chat-conversation.tsx": 726,
-  "routes/_app/analitik.tsx": 592,
-  "features/tenant/components/sso-wizard.tsx": 566,
-  "features/guardrails/components/guardrails-panel.tsx": 530,
-  "features/landing/components/landing-page.tsx": 419,
-}
+const SIZE_BASELINE: Record<string, number> = {}   // §15.17 kapandı (F1)
 
 describe("dosya boyutu", () => {
   const sized = files(SRC)

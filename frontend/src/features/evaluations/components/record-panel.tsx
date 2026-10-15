@@ -2,7 +2,7 @@ import { useState } from "react"
 import { RadioIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { StepItems } from "@/components/shared/chat/chat-conversation"
+import { StepItems } from "@/components/shared/chat/steps"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
