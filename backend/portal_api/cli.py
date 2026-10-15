@@ -40,6 +40,8 @@ from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.package_files import load_package
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.services.definitions import AssistantDefinitionsService
+from modules.studio.services.publishing import AssistantPublishingService
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.redis_stores import RedisRateLimiter
 from portal_api.config import get_ops_settings, get_portal_settings
@@ -49,7 +51,6 @@ from portal_api.ops_dependencies import build_mcp, build_package_publisher, buil
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 from portal_api.services.api_keys_service import ApiKeysService
-from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.eval_setup_service import EvalSetupService
 
 
@@ -110,13 +111,14 @@ async def _eval_setup(args: argparse.Namespace) -> int:
     try:
         async with httpx.AsyncClient(timeout=60.0) as http:
             scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
+            skills = load_skills(s.catalog_dir / "skills")
             admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                                  models=get_model_catalog())
             svc = EvalSetupService(
                 CollectionsService(scope, store), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
-                AssistantsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
-                                  load_skills(s.catalog_dir / "skills"),
-                                  assistant_models=assistant_roles(get_model_catalog())),
+                AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
+                                            skills, assistant_models=assistant_roles(get_model_catalog())),
+                AssistantPublishingService(scope, skills),
                 ApiKeysService(scope, admin, limiter))
             actor = Principal(entry.tenant_id, Actor.USER, operator_identity(), Role.OWNER, ())
             if args.remove:

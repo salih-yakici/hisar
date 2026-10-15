@@ -1,7 +1,7 @@
 """PgEmbedRepository: varsayılan kapalı, üzerine yazar, kiracıya süzülü."""
 from hisar_core.db import tenant_session
-from portal_api.domain.embed import EmbedSettings
-from portal_api.repositories.embeds import PgEmbedRepository
+from modules.studio.adapters.pg_embeds import PgEmbedRepository
+from modules.studio.contract import EmbedSettings
 
 
 async def test_get_default_save_and_isolation(app_sessions, tenants):

@@ -10,25 +10,11 @@ import json
 from dataclasses import dataclass, field
 
 from modules.evaluation.contract import tool_matches
-from modules.studio.contract import BUILTIN_TOOLS, Definition
+from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue
 
-WARNING, INFO = "warning", "info"
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
 AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "skill_oku", "asistana_sor", "arac_ara", "kod_calistir", "dosya_yaz",
                          "dosya_oku", "dosyalari_listele"})
-
-
-@dataclass(frozen=True)
-class Issue:
-    kind: str          # connection_missing | connection_unapproved | write_tools_gone | auto_tool_stale |
-                       # skill_missing | delegate_missing | delegate_unpublished | delegate_cycle |
-                       # eval_tool_missing | eval_schema_changed
-    severity: str      # warning | info
-    target: str        # "draft" | "production" | "test" | "eval"
-    subject: str       # bağlantı / skill / asistan kısa adı, araç adı
-    message: str
-    version: int | None = None
-    case: int | None = None     # değerlendirme sorusunun sırası (1'den)
 
 
 @dataclass(frozen=True)
@@ -52,7 +38,7 @@ class TenantState:
 
 
 def mock_hash(description: str | None, schema: dict | None) -> str:
-    """portal_api.domain.mcp.McpTool.schema_hash ile aynı özet (kayıtlı şema ↔ katalog)."""
+    """connections `McpTool.schema_hash` ile aynı özet (kayıtlı şema ↔ katalog)."""
     payload = json.dumps({"d": description or "", "s": schema or {}}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
 

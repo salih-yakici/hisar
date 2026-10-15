@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from hisar_core.identity import Principal
+from modules.studio.contract import AgentInstructions, AssistantPublishing, GeneralAssistant
 from portal_api.api.schemas import (
     AgentSettingsIn,
     AgentSettingsOut,
@@ -15,14 +16,11 @@ from portal_api.api.schemas import (
 from portal_api.api.security import current_principal
 from portal_api.dependencies import (
     get_agent_settings_service,
-    get_assistants_service,
     get_general_assistant_service,
+    get_publishing_service,
     get_question_insights_service,
     get_tenant_service,
 )
-from portal_api.services.agent_settings_service import AgentSettingsService
-from portal_api.services.assistants_service import AssistantsService
-from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.tenant_service import TenantService
 
@@ -52,42 +50,42 @@ async def set_question_insights(body: QuestionInsightsIn, principal: Principal =
 
 @router.get("/me/general-assistant", response_model=GeneralAssistantOut)
 async def general_assistant(principal: Principal = Depends(current_principal),
-                            svc: GeneralAssistantService = Depends(get_general_assistant_service)):
+                            svc: GeneralAssistant = Depends(get_general_assistant_service)):
     """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı."""
     return GeneralAssistantOut(**(await svc.get(principal)).__dict__)
 
 
 @router.put("/me/general-assistant", response_model=GeneralAssistantOut)
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
-                                 svc: GeneralAssistantService = Depends(get_general_assistant_service)):
+                                 svc: GeneralAssistant = Depends(get_general_assistant_service)):
     """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
     return GeneralAssistantOut(**(await svc.save(principal, body.enabled, body.instructions)).__dict__)
 
 
 @router.get("/me/agent-settings", response_model=AgentSettingsOut)
 async def agent_settings(principal: Principal = Depends(current_principal),
-                         svc: AgentSettingsService = Depends(get_agent_settings_service)):
+                         svc: AgentInstructions = Depends(get_agent_settings_service)):
     """Kurum talimatı: kurumun bütün asistanlarına uygulanır (docs/19 §3.1)."""
     return AgentSettingsOut(**(await svc.get(principal)).__dict__)
 
 
 @router.put("/me/agent-settings", response_model=AgentSettingsOut)
 async def save_agent_settings(body: AgentSettingsIn, principal: Principal = Depends(current_principal),
-                              svc: AgentSettingsService = Depends(get_agent_settings_service)):
+                              svc: AgentInstructions = Depends(get_agent_settings_service)):
     """owner/admin: kurum talimatını değiştir (dil, hitap, üslup; platform kurallarıyla çelişirse onlar geçerli)."""
     return AgentSettingsOut(**(await svc.save(principal, body.instructions)).__dict__)
 
 
 @router.get("/me/publish-rules", response_model=PublishRulesOut)
 async def publish_rules(principal: Principal = Depends(current_principal),
-                        svc: AssistantsService = Depends(get_assistants_service)):
+                        svc: AssistantPublishing = Depends(get_publishing_service)):
     """Kurumun yayın kuralları (ADR-043): isteğe bağlı; varsayılan kural yok."""
     return _rules_out(*await svc.publish_rules(principal))
 
 
 @router.put("/me/publish-rules", response_model=PublishRulesOut)
 async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depends(current_principal),
-                             svc: AssistantsService = Depends(get_assistants_service)):
+                             svc: AssistantPublishing = Depends(get_publishing_service)):
     """owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu."""
     flags = {k.removeprefix("four_eyes_"): v for k, v in body.model_dump().items() if k.startswith("four_eyes_")}
     return _rules_out(*await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval, flags))

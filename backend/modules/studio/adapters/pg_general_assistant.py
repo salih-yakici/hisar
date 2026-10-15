@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.general_assistant import GeneralAssistantSettings
+from modules.studio.contract import GeneralAssistantSettings
 
 
 class PgGeneralAssistantRepository:

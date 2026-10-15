@@ -41,8 +41,7 @@ CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/l
 # --- Taban listeleri (geçiş, §15). YALNIZCA SİLİNEBİLİR. -------------------------------------------------------
 BASELINE_FOREIGN_TABLES: set[tuple[str, str]] = set()   # §15 madde 3 kapandı: harness (H20 adım 10), sandbox (M1 adım 2)
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
-    "portal_api/api/schemas.py", "portal_api/dependencies.py",
-    "portal_api/ports.py", "portal_api/services/assistants_service.py",
+    "portal_api/api/schemas.py", "portal_api/dependencies.py", "portal_api/ports.py",
 }
 BASELINE_CORE_BUSINESS: set[str] = set()   # §15 madde 5 kapandı (M4): hisar_core'da iş kavramı yok
 CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",

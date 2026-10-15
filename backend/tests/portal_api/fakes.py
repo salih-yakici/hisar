@@ -12,8 +12,8 @@ from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, Document, DocumentStatus
+from modules.studio.contract import Assistant
 from portal_api.domain.api_key import ApiKey
-from portal_api.domain.assistant import Assistant
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -306,7 +306,7 @@ class _FakeEmbeds:
         self._w, self._t = world, tenant_id
 
     async def get(self, assistant_id):
-        from portal_api.domain.embed import EmbedSettings
+        from modules.studio.contract import EmbedSettings
         return self._w.embeds.get((self._t, assistant_id), EmbedSettings())
 
     async def save(self, assistant_id, settings):
@@ -473,7 +473,7 @@ class _FakeAssistants:
         return {a.slug for a in self._mine().values() if a.slug == base or a.slug.startswith(base + "-")}
 
     async def create(self, slug, name, description, template_slug, template_version, definition, created_by):
-        from portal_api.domain.assistant import Assistant
+        from modules.studio.contract import Assistant
 
         aid = uuid4()
         self._w.assistants[aid] = (self._t, Assistant(aid, slug, name, description, template_slug, template_version,
@@ -516,7 +516,7 @@ class _FakeAssistants:
 
     async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor,
                           target="all"):
-        from portal_api.domain.publish import AssistantVersion
+        from modules.studio.contract import AssistantVersion
         versions = self._versions(assistant_id)
         v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, _now(),
                              dict(skills_snapshot))
@@ -1750,11 +1750,11 @@ class _FakeGeneralAssistant:
             world.general_assistant = {}
 
     async def get(self):
-        from portal_api.domain.general_assistant import GeneralAssistantSettings
+        from modules.studio.contract import GeneralAssistantSettings
         return self._w.general_assistant.get(self._t, GeneralAssistantSettings())
 
     async def save(self, enabled, instructions, actor):
-        from portal_api.domain.general_assistant import GeneralAssistantSettings
+        from modules.studio.contract import GeneralAssistantSettings
         self._w.general_assistant[self._t] = GeneralAssistantSettings(enabled, instructions, actor, _now())
 
 
@@ -1765,11 +1765,11 @@ class _FakePublishRules:
         self._w, self._t = world, tenant_id
 
     async def get(self):
-        from portal_api.domain.publish import PublishRules
+        from modules.studio.contract import PublishRules
         return self._w.__dict__.setdefault("publish_rules", {}).get(self._t, PublishRules())
 
     async def save(self, min_eval_score, require_eval, actor):
-        from portal_api.domain.publish import PublishRules
+        from modules.studio.contract import PublishRules
         self._w.__dict__.setdefault("publish_rules", {})[self._t] = PublishRules(min_eval_score, require_eval, actor,
                                                                                 _now())
 
@@ -1783,7 +1783,7 @@ class _FakeSkills:
         self._vers = world.__dict__.setdefault("tenant_skill_versions", {})  # (tenant, slug) → [SkillVersion]
 
     def _skill(self, slug):
-        from portal_api.domain.skill import TenantSkill
+        from modules.studio.contract import TenantSkill
         row = self._rows.get((self._t, slug))
         if row is None:
             return None
@@ -1816,7 +1816,7 @@ class _FakeSkills:
         self._vers.pop((self._t, slug), None)
 
     async def add_version(self, slug, content, note, warnings, actor):
-        from portal_api.domain.skill import SkillVersion
+        from modules.studio.contract import SkillVersion
         versions = self._vers.setdefault((self._t, slug), [])
         v = SkillVersion(len(versions) + 1, content, content.content_hash(), note, warnings, actor, _now())
         versions.append(v)
@@ -1838,7 +1838,7 @@ class _FakeSkills:
         return out
 
     async def usage(self, slug):
-        from portal_api.domain.skill import SkillUsage
+        from modules.studio.contract import SkillUsage
         out = []
         for aid, (t, a) in self._w.assistants.items():
             if t != self._t:
@@ -1860,11 +1860,11 @@ class _FakeAgentSettings:
             world.agent_settings = {}
 
     async def get(self):
-        from portal_api.domain.agent_settings import AgentSettings
+        from modules.studio.contract import AgentSettings
         return self._w.agent_settings.get(self._t, AgentSettings())
 
     async def save(self, instructions, actor):
-        from portal_api.domain.agent_settings import AgentSettings
+        from modules.studio.contract import AgentSettings
         self._w.agent_settings[self._t] = AgentSettings(instructions, actor, _now())
 
 

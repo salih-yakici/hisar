@@ -68,8 +68,8 @@ async def test_skill_versions_are_immutable_and_closed_to_ro(app_sessions, tenan
 
 async def test_skill_repository_round_trip_on_real_postgres(app_sessions, tenants):
     """Kurum skill deposu gerçek Postgres'te: oluştur, yayınla, yayınlananlar, kullanım (jsonb sorguları)."""
-    from portal_api.domain.skill import SkillContent
-    from portal_api.repositories.skills import PgSkillRepository
+    from modules.studio.adapters.pg_skills import PgSkillRepository
+    from modules.studio.contract import SkillContent
 
     t = tenants["globex"]["tenant"]
     content = SkillContent("Deneme", "d", "gorev", "Jira", "GÖVDE", (("references/a.md", "A"),))
@@ -117,10 +117,9 @@ async def test_generated_files_closed_to_ro(urls):
 
 async def test_test_environment_pointer_and_embed_environment(app_sessions, tenants):
     """ADR-047: test etiketi ayrı sürümü gösterir; üretime alma yeni sürüm açmaz; gömme ortamı saklanır."""
-    from modules.studio.contract import Definition
-    from portal_api.domain.embed import EmbedSettings
-    from portal_api.repositories.assistants import PgAssistantRepository
-    from portal_api.repositories.embeds import PgEmbedRepository
+    from modules.studio.adapters.pg_assistants import PgAssistantRepository
+    from modules.studio.adapters.pg_embeds import PgEmbedRepository
+    from modules.studio.contract import Definition, EmbedSettings
     acme = tenants["acme"]
     async with tenant_session(app_sessions, acme["tenant"]) as s:
         repo = PgAssistantRepository(s, acme["tenant"])

@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.studio.contract import AssistantAppearance, EmbedSettings
 from portal_api.api.chat_io import pending_out
 from portal_api.api.schemas import (
     ChatActionOut,
@@ -29,9 +30,9 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.config import get_portal_settings
-from portal_api.dependencies import get_embed_service
+from portal_api.dependencies import get_appearance_service, get_embed_service
 from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress
-from portal_api.domain.embed import EmbedSettings, frame_ancestors
+from portal_api.domain.embed import frame_ancestors
 from portal_api.services.embed_service import EmbedService
 
 router = APIRouter()
@@ -64,15 +65,18 @@ def _bearer(authorization: str | None) -> str:
 
 @router.get("/assistants/{assistant_id}/embed", response_model=EmbedSettingsOut)
 async def get_settings(assistant_id: UUID, principal: Principal = Depends(current_principal),
-                       svc: EmbedService = Depends(get_embed_service)):
-    return _settings_out(await svc.get_settings(principal, assistant_id), svc)
+                       svc: EmbedService = Depends(get_embed_service),
+                       appearance: AssistantAppearance = Depends(get_appearance_service)):
+    return _settings_out(await appearance.embed_settings(principal, assistant_id), svc)
 
 
 @router.put("/assistants/{assistant_id}/embed", response_model=EmbedSettingsOut)
 async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
-                        svc: EmbedService = Depends(get_embed_service)):
-    return _settings_out(await svc.save_settings(principal, assistant_id, body.enabled, body.allowed_origins,
-                                                 body.write_enabled, body.environment), svc)
+                        svc: EmbedService = Depends(get_embed_service),
+                        appearance: AssistantAppearance = Depends(get_appearance_service)):
+    return _settings_out(await appearance.save_embed_settings(principal, assistant_id, body.enabled,
+                                                              body.allowed_origins, body.write_enabled,
+                                                              body.environment), svc)
 
 
 @router.post("/assistants/{assistant_id}/embed/preview", response_model=EmbedPreviewOut, status_code=201)

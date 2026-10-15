@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Response
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.studio.contract import GENERAL_NAME
 from portal_api.api.schemas import (
     AttachmentOut,
     ChatActionOut,
@@ -24,7 +25,6 @@ from portal_api.api.security import current_principal
 from portal_api.dependencies import get_conversation_service, get_feedback_service
 from portal_api.domain.conversation import GENERAL, Conversation, Target
 from portal_api.domain.feedback import Feedback
-from portal_api.domain.general_assistant import GENERAL_NAME
 from portal_api.services.conversation_service import ConversationService
 from portal_api.services.feedback_service import FeedbackService
 

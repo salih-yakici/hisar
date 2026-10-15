@@ -1,4 +1,4 @@
-"""Asistan yayını (ADR-043): sürümler, kurumun yayın kuralları ve kural motoru (saf).
+"""Asistan yayını (ADR-043): kurumun yayın kuralları ve kural motoru (saf). Kayıt tipleri sözleşmede.
 
 Platform yayına kapı koymaz; kurum isterse kural tanımlar. Kural = tür + parametre; yeni tür eklemek `check`'e bir
 dal ekler, çağıranları değiştirmez. Sonraki türler (dört göz, onaylı yazmada ek onay) "yayın isteği" akışıyla gelir.
@@ -6,37 +6,13 @@ dal ekler, çağıranları değiştirmez. Sonraki türler (dört göz, onaylı y
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import datetime
-from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.evaluation.contract import LastEval
-from modules.studio.contract import Definition, Skill, from_snapshot
+from modules.platform.contract import ChangeRequest
+from modules.studio.contract import PublishRules, RuleResult, Skill, SkillUpdate, from_snapshot
 
 NOTE_MAX = 500
-
-
-@dataclass(frozen=True)
-class AssistantVersion:
-    version: int
-    definition: Definition
-    collection_ids: tuple[UUID, ...]
-    fingerprint: str
-    note: str
-    published_by: str | None
-    published_at: datetime
-    skills_snapshot: dict | None = None     # yayın anındaki skill içerikleri (ADR-043/045); None = göçle gelen v1
-
-
-@dataclass(frozen=True)
-class SkillUpdate:
-    """Taslakta seçili skill'in yayındaki asistan sürümüne göre değişmesi (ör. kurum skill'i v2 → v3)."""
-
-    slug: str
-    name: str
-    published_version: int | None       # yayındaki asistan sürümündeki skill sürümü; None = yeni eklendi
-    current_version: int
 
 
 def skill_updates(selected: tuple[str, ...], available: Mapping[str, Skill],
@@ -61,20 +37,7 @@ def skill_updates(selected: tuple[str, ...], available: Mapping[str, Skill],
     return out
 
 
-@dataclass(frozen=True)
-class PublishRules:
-    min_eval_score: int | None = None     # 0–100: son değerlendirme (bu taslakla) en az bu skor
-    require_eval: bool = False            # son değişiklikten sonra en az bir değerlendirme
-    changed_by: str | None = None
-    changed_at: datetime | None = None
     # Dört göz bayrakları platformun onay sözleşmesinde (`ApprovalRules`, HS)
-
-
-@dataclass(frozen=True)
-class RuleResult:
-    rule: str                             # min_eval_score | require_eval
-    ok: bool
-    detail: str
 
 
 def check(rules: PublishRules, draft_fingerprint: str, last: LastEval | None) -> list[RuleResult]:
@@ -103,3 +66,16 @@ def clean_rules(min_eval_score: int | None, require_eval: bool) -> tuple[int | N
     if min_eval_score is not None and not 0 <= min_eval_score <= 100:
         raise AppError("validation_error", 422, "Asgari skor 0–100 arası olmalı")
     return min_eval_score, bool(require_eval)
+
+
+def require_rules(results: list[RuleResult]) -> None:
+    failed = [r for r in results if not r.ok]
+    if failed:
+        raise AppError("publish_rule_failed", 409, " ".join(r.detail for r in failed),
+                       [{"field": r.rule, "issue": "failed"} for r in failed])
+
+
+def require_fresh(request: ChangeRequest, fingerprint: str) -> None:
+    """Onaylanan istek, istek anındaki hedefe uygulanır; hedef değiştiyse geçersiz (yeniden istenmeli)."""
+    if request.fingerprint != fingerprint:
+        raise AppError("change_request_stale", 409, "Hedef istekten sonra değişti; isteği yeniden gönder")

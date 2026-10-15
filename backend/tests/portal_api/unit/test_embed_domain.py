@@ -2,10 +2,9 @@
 import pytest
 
 from hisar_core.errors import AppError
+from modules.studio.contract import clean_origin, clean_settings
 from portal_api.domain.embed import (
     clean_groups,
-    clean_origin,
-    clean_settings,
     clean_ttl,
     frame_ancestors,
     new_token,

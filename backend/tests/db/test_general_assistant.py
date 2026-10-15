@@ -6,11 +6,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from portal_api.domain.conversation import GENERAL, StoredMessage, Target
 from portal_api.domain.feedback import FeedbackInput
 from portal_api.repositories.conversations import PgConversationRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
-from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):

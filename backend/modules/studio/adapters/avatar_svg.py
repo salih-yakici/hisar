@@ -2,8 +2,8 @@
 `components/shared/assistant-avatar.tsx` ile aynı ikon, ton ve biçim. Çıktı `<img>` ile gösterilir (betik çalışmaz)."""
 from __future__ import annotations
 
-from portal_api.adapters.avatar_icons import ICON_SVG
-from portal_api.domain.avatar import TONES
+from modules.studio.adapters.avatar_icons import ICON_SVG
+from modules.studio.contract.avatar import TONES
 
 _COLORS = {"lacivert": ("#1e3a8a", "#3b82f6"), "turkuaz": ("#115e59", "#14b8a6"),
            "mor": ("#4c1d95", "#a855f7"), "grafit": ("#1f2937", "#64748b")}

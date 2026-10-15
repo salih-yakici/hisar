@@ -59,9 +59,17 @@ from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains
 from modules.sandbox.services.domains import SandboxDomainsService
+from modules.studio.adapters.avatar_image import normalize_avatar
+from modules.studio.adapters.avatar_svg import preset_svg
+from modules.studio.adapters.pg_tables import PgStudioTables
+from modules.studio.contract import Template
+from modules.studio.services.appearance import AssistantAppearanceService
+from modules.studio.services.definitions import AssistantDefinitionsService
+from modules.studio.services.dependencies import DependenciesService
+from modules.studio.services.publishing import AssistantPublishingService
+from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
+from modules.studio.services.skills import SkillsService
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
-from portal_api.adapters.avatar_image import normalize_avatar
-from portal_api.adapters.avatar_svg import preset_svg
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
@@ -107,22 +115,18 @@ from portal_api.ports import (
 from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.access_service import AccessService
-from portal_api.services.agent_settings_service import AgentSettingsService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
-from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.attachment_service import AttachmentService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.change_requests_service import ChangeRequestsService
 from portal_api.services.chat_calls import CallSender, ChatCalls
 from portal_api.services.chat_service import ChatService
 from portal_api.services.conversation_service import ConversationService
-from portal_api.services.dependencies_service import DependenciesService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
-from portal_api.services.general_assistant_service import GeneralAssistantService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.integrity_service import DanglingReferences
 from portal_api.services.me_service import MeService
@@ -130,7 +134,6 @@ from portal_api.services.notification_service import NotificationService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
 from portal_api.services.signup_service import SignupService
-from portal_api.services.skills_service import SkillsService
 from portal_api.services.sso_service import SsoService
 from portal_api.services.tenant_service import TenantService
 from portal_api.services.usage_service import UsageService
@@ -194,7 +197,8 @@ def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
-                         knowledge=PgKnowledgeTables, connections=PgConnectionsTables, evals=PgEvalStore)
+                         knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
+                         evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:
@@ -481,9 +485,22 @@ def get_skills_service(request: Request, scope: TenantScope = Depends(get_scope)
     return SkillsService(scope, request.app.state.skills)
 
 
-def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantsService:
-    return AssistantsService(scope, request.app.state.catalog, request.app.state.skills, normalize_avatar,
-                             assistant_models=assistant_roles(get_model_catalog()))
+def get_assistant_templates(request: Request) -> dict[str, Template]:
+    return request.app.state.catalog
+
+
+def get_assistants_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
+    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
+    return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
+                                       assistant_models=assistant_roles(get_model_catalog()))
+
+
+def get_publishing_service(request: Request, scope: TenantScope = Depends(get_scope)) -> AssistantPublishingService:
+    return AssistantPublishingService(scope, request.app.state.skills)
+
+
+def get_appearance_service(scope: TenantScope = Depends(get_scope)) -> AssistantAppearanceService:
+    return AssistantAppearanceService(scope, normalize_avatar)
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:
@@ -657,7 +674,7 @@ def get_service_probe(request: Request) -> ServiceProbe:
 
 
 def get_change_requests_service(scope: TenantScope = Depends(get_scope),
-                                assistants: AssistantsService = Depends(get_assistants_service),
+                                assistants: AssistantPublishingService = Depends(get_publishing_service),
                                 skills: SkillsService = Depends(get_skills_service),
                                 mcp: McpService = Depends(get_mcp_service),
                                 rules: ToolRulesService = Depends(get_tool_rules_service)) -> ChangeRequestsService:

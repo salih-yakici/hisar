@@ -10,16 +10,12 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
+from modules.studio.contract import clean_environment, clean_origin, default_preset
 from portal_api.domain.api_key import INTERNAL_PURPOSES
-from portal_api.domain.avatar import default_preset
 from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
 from portal_api.domain.embed import (
     EmbedSession,
-    EmbedSettings,
-    clean_environment,
     clean_groups,
-    clean_origin,
-    clean_settings,
     clean_ttl,
     clean_visitor,
     new_token,
@@ -46,7 +42,7 @@ _INVALID_SESSION = ("embed_session_invalid", 401, "Oturumun süresi doldu; sayfa
 class EmbedService:
     """Asistanı müşteri uygulamasına gömme (docs/03 › Gömme, ADR-020).
 
-    Ayar: owner/admin, asistan başına (etkin + izinli adresler). Oturum: müşteri arka ucu API anahtarıyla
+    Ayar studio'da (`AssistantAppearance`, M4). Oturum: müşteri arka ucu API anahtarıyla
     açar; tarayıcı yalnızca opak belirteci görür. Sohbet: belirteç → oturum → kiracı takımında kısa ömürlü
     gömme anahtarı (harcama kiracıya, ADR-009); anahtar tarayıcıya hiç inmez.
     """
@@ -64,33 +60,6 @@ class EmbedService:
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._store, self._sessions, self._limiter = key_store, sessions, limiter
         self._max_ttl, self._per_minute, self._sessions_per_minute = max_ttl_s, messages_per_minute, sessions_per_minute
-
-    async def get_settings(self, actor: Principal, assistant_id: UUID) -> EmbedSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
-        async with self._scope(actor.tenant_id) as uow:
-            await _assistant(uow, assistant_id)
-            return await uow.embeds.get(assistant_id)
-
-    async def save_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
-                            origins: list[str], write_enabled: bool = False,
-                            environment: str = "production") -> EmbedSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
-        settings = clean_settings(enabled, origins, write_enabled, environment)
-        async with self._scope(actor.tenant_id) as uow:
-            assistant = await _assistant(uow, assistant_id)
-            if settings.enabled and assistant.published_version is None:
-                raise AppError("assistant_not_published", 409, "Gömmek için önce asistanı yayınla")
-            if settings.enabled and settings.environment == "test" and assistant.test_version is None:
-                raise AppError("environment_empty", 409, "Test ortamında sürüm yok; önce teste yayınla")
-            if settings.write_enabled and not assistant.definition.mcp_write:
-                # Pencerede yazma yalnızca asistanda onaylı yazma açıksa (ADR-046); kurumun bilinçli kararı
-                raise AppError("validation_error", 422, "Pencerede yazma için asistanda onaylı yazma açık olmalı")
-            await uow.embeds.save(assistant_id, settings)
-            await uow.audit.append("assistant.embed_updated", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "enabled": settings.enabled,
-                                           "origins": list(settings.origins), "write": settings.write_enabled,
-                                           "environment": settings.environment})
-        return settings
 
     async def create_session(self, secret: str, assistant_slug: str, groups: list[str] | None,
                              ttl_s: int | None, user_id: str | None = None,

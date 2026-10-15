@@ -15,20 +15,15 @@ from modules.evaluation.contract import EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
 from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
+from modules.studio.contract import StudioTablesFor
 from portal_api.ports import EVENT_SUBSCRIPTIONS
-from portal_api.repositories.agent_settings import PgAgentSettingsRepository
-from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.billing import PgBillingRepository
 from portal_api.repositories.conversations import PgConversationRepository
-from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
-from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.limits import PgLimitHistory
-from portal_api.repositories.publish_rules import PgPublishRulesRepository
 from portal_api.repositories.questions import PgQuestionInsightRepository
-from portal_api.repositories.skills import PgSkillRepository
 from portal_api.repositories.sso import PgSsoRepository
 from portal_api.repositories.tenants import PgTenantRepository
 from portal_api.repositories.users import PgUserRepository
@@ -52,7 +47,7 @@ class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
-                 knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor,
+                 knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  evals: EvalRecordsFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
@@ -67,9 +62,10 @@ class PgTenantUnitOfWork:
         # knowledge tabloları knowledge sözleşmesinden (M2 adım 4): koleksiyon, doküman
         knowledge_tables = knowledge(session, tenant_id)
         self.collections, self.documents = knowledge_tables.collections, knowledge_tables.documents
-        self.assistants = PgAssistantRepository(session, tenant_id)
+        # studio tabloları studio sözleşmesinden (M4): asistan, sürüm, skill, yayın kuralı, kurum ayarları, gömme
+        studio_tables = studio(session, tenant_id)
+        self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
         self.guardrails = PgGuardrailRepository(session, tenant_id)
-        self.embeds = PgEmbedRepository(session, tenant_id)
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları
         connections_tables = connections(session, tenant_id)
         self.mcp = connections_tables.mcp
@@ -83,10 +79,8 @@ class PgTenantUnitOfWork:
         self.questions = PgQuestionInsightRepository(session, tenant_id)
         self.sso = PgSsoRepository(session, tenant_id)
         self.feedback = PgFeedbackRepository(session, tenant_id)
-        self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
-        self.agent_settings = PgAgentSettingsRepository(session, tenant_id)
-        self.publish_rules = PgPublishRulesRepository(session, tenant_id)
-        self.skills = PgSkillRepository(session, tenant_id)
+        self.general_assistant, self.agent_settings = studio_tables.general_assistant, studio_tables.agent_settings
+        self.publish_rules, self.skills = studio_tables.publish_rules, studio_tables.skills
         self.generated_files = tables.generated_files
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self.webhooks = tables.webhooks
@@ -106,11 +100,12 @@ class PgTenantScope:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
-                 connections: ConnectionsTablesFor, evals: EvalRecordsFor | None = None) -> None:
+                 connections: ConnectionsTablesFor, studio: StudioTablesFor,
+                 evals: EvalRecordsFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
         self._audit, self._approvals, self._evals = audit, approvals, evals
         self._idempotency, self._harness, self._knowledge = idempotency, harness, knowledge
-        self._connections = connections
+        self._connections, self._studio = connections, studio
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
@@ -118,4 +113,4 @@ class PgTenantScope:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
                                      approvals=self._approvals, idempotency=self._idempotency,
                                      harness=self._harness, knowledge=self._knowledge,
-                                     connections=self._connections, evals=self._evals)
+                                     connections=self._connections, studio=self._studio, evals=self._evals)

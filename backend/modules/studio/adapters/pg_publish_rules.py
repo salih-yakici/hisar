@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.publish import PublishRules
+from modules.studio.contract import PublishRules
 
 
 class PgPublishRulesRepository:

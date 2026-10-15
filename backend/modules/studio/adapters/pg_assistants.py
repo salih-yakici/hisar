@@ -8,9 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from modules.studio.contract import Definition
-from portal_api.domain.assistant import Assistant
-from portal_api.domain.publish import AssistantVersion
+from modules.studio.contract import Assistant, AssistantVersion, Definition
 
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,

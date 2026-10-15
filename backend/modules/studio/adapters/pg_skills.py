@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
+from modules.studio.contract import SkillContent, SkillUsage, SkillVersion, TenantSkill
 
 _SELECT = """
     SELECT s.slug, s.title, s.description, s.kind, s.category, s.body, s.files, s.published_version,

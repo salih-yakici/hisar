@@ -29,22 +29,17 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
     notify_job,
 )
 from modules.sandbox.contract import SandboxFiles  # noqa: F401 — M1 adım 6: sandbox sözleşmesi
-from modules.studio.contract import AssistantDeleted, Definition
-from portal_api.domain.agent_settings import AgentSettings
+from modules.studio.contract import AssistantDeleted
 from portal_api.domain.api_key import ApiKey, VerifiedKey
-from portal_api.domain.assistant import Assistant
 from portal_api.domain.attachment import Attachment
 from portal_api.domain.billing import Billing
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
 from portal_api.domain.conversation import Conversation, StoredMessage, Target
-from portal_api.domain.embed import EmbedSession, EmbedSettings
+from portal_api.domain.embed import EmbedSession
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
-from portal_api.domain.general_assistant import GeneralAssistantSettings
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
-from portal_api.domain.publish import AssistantVersion, PublishRules
 from portal_api.domain.session import SessionData
-from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
 from portal_api.domain.sso import SsoConfig, SsoDraft
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 from portal_api.domain.usage import DayUsage, Metrics
@@ -163,45 +158,6 @@ class AuditLog(Protocol):
     async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]: ...
 
 
-class AssistantRepository(Protocol):
-    async def reference_ids(self) -> tuple[set[UUID], set[UUID]]:
-        """(asistan kimlikleri, bağlı koleksiyon kimlikleri) — tutarlılık göstergesi (HS)."""
-        ...
-
-    async def list(self) -> list[Assistant]: ...
-
-    async def get(self, assistant_id: UUID) -> Assistant | None: ...
-
-    async def count(self) -> int: ...
-
-    async def slugs_like(self, base: str) -> set[str]: ...
-
-    async def create(self, slug: str, name: str, description: str | None, template_slug: str | None,
-                     template_version: int | None, definition: Definition, created_by: UUID | None) -> UUID: ...
-
-    async def update(self, assistant_id: UUID, name: str, description: str | None, definition: Definition) -> None:
-        ...
-
-    async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
-
-    async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict, fingerprint: str, note: str, actor: str) -> int:
-        """Yeni yayın sürümü (değişmez) ve etkin yayın (ADR-043); döner: sürüm numarası."""
-        ...
-
-    async def versions(self, assistant_id: UUID) -> list[AssistantVersion]: ...
-
-    async def version(self, assistant_id: UUID, version: int) -> AssistantVersion | None: ...
-
-    async def delete(self, assistant_id: UUID) -> None: ...
-
-    async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None: ...
-
-    async def save_avatar_image(self, assistant_id: UUID, image: bytes, sha256: str) -> None: ...
-
-    async def avatar_image(self, assistant_id: UUID) -> tuple[bytes, str] | None: ...
-
-
 class GuardrailRepository(Protocol):
     async def get(self) -> tuple[GuardrailSettings, datetime | None] | None: ...
 
@@ -210,21 +166,10 @@ class GuardrailRepository(Protocol):
         ...
 
 
-
-
-
 class HostResolver(Protocol):
     async def resolve(self, host: str) -> list[str]:
         """Adın IP adresleri; çözülemezse boş liste."""
         ...
-
-
-class EmbedRepository(Protocol):
-    async def get(self, assistant_id: UUID) -> EmbedSettings:
-        """Kayıt yoksa varsayılan (kapalı, adres yok)."""
-        ...
-
-    async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None: ...
 
 
 # İş tanımları (H17): servis `uow.jobs.enqueue(...)` ile verisiyle aynı transaction'da kuyruğa koyar.
@@ -461,48 +406,6 @@ class AttachmentRepository(Protocol):
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
 
 
-class PublishRulesRepository(Protocol):
-    """Kurumun yayın kuralları (göç 0036, ADR-043)."""
-
-    async def get(self) -> PublishRules: ...
-
-    async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None: ...
-
-
-class SkillRepository(Protocol):
-    """Kurum skill'leri (ADR-045): taslak + değişmez sürümler."""
-
-    async def list(self) -> list[TenantSkill]: ...
-    async def get(self, slug: str) -> TenantSkill | None: ...
-    async def count(self) -> int: ...
-    async def create(self, slug: str, content: SkillContent, actor: str) -> None: ...
-    async def update(self, slug: str, content: SkillContent, actor: str) -> None: ...
-    async def delete(self, slug: str) -> None: ...
-    async def add_version(self, slug: str, content: SkillContent, note: str, warnings: int, actor: str) -> int: ...
-    async def versions(self, slug: str) -> list[SkillVersion]: ...
-    async def version(self, slug: str, version: int) -> SkillVersion | None: ...
-    async def published(self) -> dict[str, tuple[int, SkillContent]]: ...
-    async def usage(self, slug: str) -> list[SkillUsage]: ...
-
-
-class AgentSettingsRepository(Protocol):
-    """Kurum talimatı (göç 0034)."""
-
-    async def get(self) -> AgentSettings: ...
-
-    async def save(self, instructions: str, actor: str) -> None: ...
-
-
-class GeneralAssistantRepository(Protocol):
-    """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
-
-    async def get(self) -> GeneralAssistantSettings: ...
-
-    async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
-
-
-
-
 class TenantUnitOfWork(Protocol):
     """Tek kiracı bağlamında tek işlem: repository'ler aynı tenant_session'ı paylaşır."""
 
@@ -514,9 +417,9 @@ class TenantUnitOfWork(Protocol):
     idempotency: Idempotency                     # platform sözleşmesi
     collections: CollectionRepository
     documents: DocumentRepository
-    assistants: AssistantRepository
+    assistants: Any                 # studio (StudioTablesFor, M4)
     guardrails: GuardrailRepository
-    embeds: EmbedRepository
+    embeds: Any                 # studio (StudioTablesFor, M4)
     mcp: Any                 # connections (ConnectionsTablesFor, M3)
     evals: EvalRecords                  # evaluation sözleşmesi (H19); işlemle birlikte
     billing: BillingRepository
@@ -526,10 +429,10 @@ class TenantUnitOfWork(Protocol):
     questions: QuestionInsightRepository
     sso: SsoRepository
     feedback: FeedbackRepository
-    general_assistant: GeneralAssistantRepository
-    agent_settings: AgentSettingsRepository
-    publish_rules: PublishRulesRepository
-    skills: SkillRepository
+    general_assistant: Any                 # studio (StudioTablesFor, M4)
+    agent_settings: Any                 # studio (StudioTablesFor, M4)
+    publish_rules: Any                 # studio (StudioTablesFor, M4)
+    skills: Any                 # studio (StudioTablesFor, M4)
     generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
     webhooks: WebhookRepository

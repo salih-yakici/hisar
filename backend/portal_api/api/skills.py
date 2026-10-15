@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from hisar_core.identity import Principal
-from modules.studio.contract import Skill
+from modules.studio.contract import Skill, SkillDraft, SkillVersion, TenantSkill, TenantSkills
 from portal_api.api.schemas import (
     PlatformSkillOut,
     PublishIn,
@@ -18,8 +18,6 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_skills_service
-from portal_api.domain.skill import SkillVersion, TenantSkill
-from portal_api.services.skills_service import SkillDraft, SkillsService
 
 router = APIRouter(tags=["skills"])
 
@@ -41,7 +39,7 @@ def _skill_out(k: Skill, suggested: dict[str, list[str]]) -> SkillOut:
 
 @router.get("/catalog/skills", response_model=list[SkillOut])
 async def available(request: Request, principal: Principal = Depends(current_principal),
-                    svc: SkillsService = Depends(get_skills_service)):
+                    svc: TenantSkills = Depends(get_skills_service)):
     """Asistana seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri."""
     suggested = _suggestions(request)
     return [_skill_out(k, suggested) for k in await svc.available(principal)]
@@ -49,7 +47,7 @@ async def available(request: Request, principal: Principal = Depends(current_pri
 
 @router.get("/catalog/skills/platform", response_model=list[PlatformSkillOut])
 async def platform(request: Request, principal: Principal = Depends(current_principal),
-                   svc: SkillsService = Depends(get_skills_service)):
+                   svc: TenantSkills = Depends(get_skills_service)):
     """Platform deposu (salt okunur): gövdesiyle — Skill'ler ekranında okunur."""
     suggested = _suggestions(request)
     return [PlatformSkillOut(**_skill_out(k, suggested).model_dump(), body=k.instruction, scripts=list(k.scripts))
@@ -76,39 +74,39 @@ def _version_out(v: SkillVersion, active: int | None) -> SkillVersionOut:
 
 @router.get("/skills", response_model=list[TenantSkillOut])
 async def list_skills(principal: Principal = Depends(current_principal),
-                      svc: SkillsService = Depends(get_skills_service)):
+                      svc: TenantSkills = Depends(get_skills_service)):
     return [_tenant_out(s) for s in await svc.list(principal)]
 
 
 @router.post("/skills", response_model=TenantSkillOut, status_code=201)
 async def create(body: SkillCreateIn, principal: Principal = Depends(current_principal),
-                 svc: SkillsService = Depends(get_skills_service)):
+                 svc: TenantSkills = Depends(get_skills_service)):
     return _tenant_out(await svc.create(principal, body.slug, _draft(body)))
 
 
 @router.get("/skills/{slug}", response_model=TenantSkillOut)
 async def get(slug: str, principal: Principal = Depends(current_principal),
-              svc: SkillsService = Depends(get_skills_service)):
+              svc: TenantSkills = Depends(get_skills_service)):
     return _tenant_out(await svc.get(principal, slug))
 
 
 @router.put("/skills/{slug}", response_model=TenantSkillOut)
 async def update(slug: str, body: SkillIn, principal: Principal = Depends(current_principal),
-                 svc: SkillsService = Depends(get_skills_service)):
+                 svc: TenantSkills = Depends(get_skills_service)):
     """Taslağı kaydeder; asistanlar yayınlanana kadar eski sürümü kullanır."""
     return _tenant_out(await svc.update(principal, slug, _draft(body)))
 
 
 @router.delete("/skills/{slug}", status_code=204)
 async def delete(slug: str, principal: Principal = Depends(current_principal),
-                 svc: SkillsService = Depends(get_skills_service)):
+                 svc: TenantSkills = Depends(get_skills_service)):
     await svc.delete(principal, slug)
     return Response(status_code=204)
 
 
 @router.get("/skills/{slug}/scan", response_model=list[ScanWarningOut])
 async def scan(slug: str, principal: Principal = Depends(current_principal),
-               svc: SkillsService = Depends(get_skills_service)):
+               svc: TenantSkills = Depends(get_skills_service)):
     """İstem enjeksiyonu işaretleri (uyarı, engel değil)."""
     return [ScanWarningOut(rule=w.rule, where=w.where, excerpt=w.excerpt)  # type: ignore[arg-type]
             for w in await svc.scan(principal, slug)]
@@ -116,14 +114,14 @@ async def scan(slug: str, principal: Principal = Depends(current_principal),
 
 @router.get("/skills/{slug}/usage", response_model=list[SkillUsageOut])
 async def usage(slug: str, principal: Principal = Depends(current_principal),
-                svc: SkillsService = Depends(get_skills_service)):
+                svc: TenantSkills = Depends(get_skills_service)):
     return [SkillUsageOut(assistant_id=u.assistant_id, name=u.name, in_draft=u.in_draft,
                           published_skill_version=u.published_skill_version) for u in await svc.usage(principal, slug)]
 
 
 @router.post("/skills/{slug}/publish", response_model=TenantSkillOut)
 async def publish(slug: str, body: PublishIn, principal: Principal = Depends(current_principal),
-                  svc: SkillsService = Depends(get_skills_service)):
+                  svc: TenantSkills = Depends(get_skills_service)):
     """Taslağı yeni sürüm olarak yayınla; asistanlar bu sürümü seçer. Yayındaki asistanlar yeniden yayınlanana
     kadar kendi kopyalarıyla çalışır."""
     return _tenant_out(await svc.publish(principal, slug, body.note))
@@ -131,14 +129,14 @@ async def publish(slug: str, body: PublishIn, principal: Principal = Depends(cur
 
 @router.get("/skills/{slug}/versions", response_model=list[SkillVersionOut])
 async def versions(slug: str, principal: Principal = Depends(current_principal),
-                   svc: SkillsService = Depends(get_skills_service)):
+                   svc: TenantSkills = Depends(get_skills_service)):
     skill, found = await svc.versions(principal, slug)
     return [_version_out(v, skill.published_version) for v in found]
 
 
 @router.get("/skills/{slug}/versions/{version}", response_model=SkillVersionDetailOut)
 async def version(slug: str, version: int, principal: Principal = Depends(current_principal),
-                  svc: SkillsService = Depends(get_skills_service)):
+                  svc: TenantSkills = Depends(get_skills_service)):
     v = await svc.version(principal, slug, version)
     c = v.content
     return SkillVersionDetailOut(**_version_out(v, None).model_dump(), title=c.title, description=c.description,
@@ -148,5 +146,5 @@ async def version(slug: str, version: int, principal: Principal = Depends(curren
 
 @router.post("/skills/{slug}/versions/{version}/restore", response_model=TenantSkillOut)
 async def restore(slug: str, version: int, body: RestoreIn, principal: Principal = Depends(current_principal),
-                  svc: SkillsService = Depends(get_skills_service)):
+                  svc: TenantSkills = Depends(get_skills_service)):
     return _tenant_out(await svc.restore(principal, slug, version, body.note))

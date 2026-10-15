@@ -16,6 +16,7 @@ from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.studio.adapters.pg_tables import PgStudioTables
 from portal_api.repositories.uow import PgTenantScope
 
 DEFAULTS = load_defaults(get_settings().limits_file)
@@ -32,7 +33,7 @@ def _lit(v: list[float]) -> str:
 
 
 async def _collection(app_engine, tenant_id, groups=()):
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables)
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables)
     async with scope(tenant_id) as uow:
         cid = await uow.collections.create(f"arama-{uuid.uuid4().hex[:6]}", None, groups)
         did = uuid.uuid4()

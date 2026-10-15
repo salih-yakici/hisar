@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 from hisar_core.identity import Role
-from portal_api.domain.avatar import ICONS, PRESETS, TONES
+from modules.studio.contract.avatar import ICONS, PRESETS, TONES
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -87,7 +87,7 @@ async def test_upload_standards(client, idp, world):
 
 def test_default_preset_matches_frontend_hash():
     """Avatar seçilmemiş asistan: ön yüz (`defaultAvatar`) ve sunucu (gömülü pencere) aynı hazır avatarı seçer."""
-    from portal_api.domain.avatar import default_preset
+    from modules.studio.contract.avatar import default_preset
 
     assert [default_preset(s) for s in ("ik-politika-asistani", "sözleşme-ğüş", "hukuk", "genel-asistan")] == [
         "kivilcim-mor", "atom-turkuaz", "atom-grafit", "kivilcim-lacivert"]

@@ -15,6 +15,7 @@ from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.studio.adapters.pg_tables import PgStudioTables
 from portal_api.repositories.uow import PgTenantScope
 from portal_api.services.integrity_service import DanglingReferences
 
@@ -23,7 +24,7 @@ from portal_api.services.integrity_service import DanglingReferences
 def integrity(app_engine):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals,
-                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, evals=PgEvalStore)
+                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, evals=PgEvalStore)
     return DanglingReferences(None, scope), sessions
 
 

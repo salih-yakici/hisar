@@ -6,27 +6,25 @@ Denetim kaydına içerik yazılmaz (yalnızca kısa ad, sürüm, uyarı sayısı
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.contract import ChangeRequest, Proposal, change
-from modules.studio.contract import NAME_PATTERN, Skill
-from portal_api.domain.publish import clean_note
-from portal_api.domain.skill import (
+from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit
+from modules.studio.contract import (
+    NAME_PATTERN,
     ScanWarning,
+    Skill,
     SkillContent,
-    SkillLimits,
+    SkillDraft,
     SkillUsage,
     SkillVersion,
     TenantSkill,
-    clean_content,
-    scan,
 )
-from portal_api.ports import TenantScope
-from portal_api.services.four_eyes import decided_audit
+from modules.studio.domain.publish import clean_note
+from modules.studio.domain.skill import SkillLimits, clean_content, scan
+from modules.studio.ports import StudioScope
 
 
 async def available_skills(uow: Any, platform: dict[str, Skill]) -> dict[str, Skill]:
@@ -36,18 +34,8 @@ async def available_skills(uow: Any, platform: dict[str, Skill]) -> dict[str, Sk
     return {**platform, **tenant}
 
 
-@dataclass(frozen=True)
-class SkillDraft:
-    title: str
-    description: str
-    kind: str
-    category: str
-    body: str
-    files: dict[str, str]
-
-
 class SkillsService:
-    def __init__(self, scope: TenantScope, platform: dict[str, Skill]) -> None:
+    def __init__(self, scope: StudioScope, platform: dict[str, Skill]) -> None:
         self._scope, self._platform = scope, platform
 
     def platform(self) -> list[Skill]:

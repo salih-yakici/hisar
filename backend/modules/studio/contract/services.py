@@ -1,0 +1,152 @@
+"""studio servis sözleşmeleri (M4 adım 2): portal router'ları, dört göz uygulayıcısı ve değerlendirme kurulumu bunları
+çağırır; uygulama `modules/studio/services` (bağlama `dependencies.py`). `StudioTablesFor`: portalın kiracı işlemi
+studio tablolarını aynı transaction'da kurar (M2 / M3 deseni)."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, Protocol
+from uuid import UUID
+
+from hisar_core.identity import Principal
+from modules.platform.contract import ApprovalRules, ChangeRequest
+from modules.studio.contract.definition import Definition
+from modules.studio.contract.embeds import EmbedSettings
+from modules.studio.contract.records import (
+    AgentSettings,
+    Assistant,
+    AssistantIssues,
+    AssistantVersion,
+    GeneralAssistantSettings,
+    Issue,
+    PublishCheck,
+    PublishRules,
+)
+from modules.studio.contract.skills import Skill
+from modules.studio.contract.templates import Template
+from modules.studio.contract.tenant_skills import ScanWarning, SkillDraft, SkillUsage, SkillVersion, TenantSkill
+
+# (oturum, kiracı) → assistants, skills, publish_rules, general_assistant, agent_settings, embeds
+StudioTablesFor = Callable[[Any, UUID], Any]
+
+
+class AssistantDefinitions(Protocol):
+    """Katalog ve kiracının asistanları: herkes listeler (üye yalnızca yayındakini); yazma owner/admin."""
+
+    def catalog(self) -> list[Template]: ...
+
+    @property
+    def templates(self) -> dict[str, Template]: ...
+
+    async def list(self, actor: Principal) -> list[Assistant]: ...
+
+    async def get(self, actor: Principal, assistant_id: UUID) -> Assistant: ...
+
+    async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],
+                     description: str | None, user_id: UUID | None, definition: Definition | None = None
+                     ) -> Assistant: ...
+
+    async def update(self, actor: Principal, assistant_id: UUID, name: str, description: str | None,
+                     definition: Definition, collection_ids: list[UUID]) -> Assistant: ...
+
+    async def delete(self, actor: Principal, assistant_id: UUID) -> None: ...
+
+
+class AssistantPublishing(Protocol):
+    """Yaşam döngüsü (ADR-043/047) ve yayın kuralları; dört göz açıksa `PendingApproval` fırlatır (ADR-052)."""
+
+    async def publish_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck: ...
+
+    async def publish(self, actor: Principal, assistant_id: UUID, note: str | None, target: str = "all",
+                      approved: ChangeRequest | None = None) -> Assistant: ...
+
+    async def promote_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck: ...
+
+    async def promote(self, actor: Principal, assistant_id: UUID,
+                      approved: ChangeRequest | None = None) -> Assistant: ...
+
+    async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]: ...
+
+    async def version(self, actor: Principal, assistant_id: UUID, version: int) -> AssistantVersion: ...
+
+    async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant: ...
+
+    async def publish_rules(self, actor: Principal) -> tuple[PublishRules, ApprovalRules]: ...
+
+    async def save_publish_rules(self, actor: Principal, min_eval_score: int | None, require_eval: bool,
+                                 flags: dict[str, bool] | None = None, approved: ChangeRequest | None = None
+                                 ) -> tuple[PublishRules, ApprovalRules]: ...
+
+
+class AssistantAppearance(Protocol):
+    """Avatar (ADR-039) ve gömme ayarı (ADR-020)."""
+
+    async def set_avatar_preset(self, actor: Principal, assistant_id: UUID, preset: str) -> Assistant: ...
+
+    async def upload_avatar(self, actor: Principal, assistant_id: UUID, data: bytes) -> Assistant: ...
+
+    async def reset_avatar(self, actor: Principal, assistant_id: UUID) -> Assistant: ...
+
+    async def avatar_image(self, actor: Principal, assistant_id: UUID) -> tuple[bytes, str]: ...
+
+    async def embed_settings(self, actor: Principal, assistant_id: UUID) -> EmbedSettings: ...
+
+    async def save_embed_settings(self, actor: Principal, assistant_id: UUID, enabled: bool, origins: list[str],
+                                  write_enabled: bool = False, environment: str = "production") -> EmbedSettings: ...
+
+
+class TenantSkills(Protocol):
+    """Skill deposu (ADR-045): platform skill'leri + kurumun skill'leri (taslak, yayın, sürüm)."""
+
+    def platform(self) -> list[Skill]: ...
+
+    async def available(self, actor: Principal) -> list[Skill]: ...
+
+    async def list(self, actor: Principal) -> list[TenantSkill]: ...
+
+    async def get(self, actor: Principal, slug: str) -> TenantSkill: ...
+
+    async def create(self, actor: Principal, slug: str, draft: SkillDraft) -> TenantSkill: ...
+
+    async def update(self, actor: Principal, slug: str, draft: SkillDraft) -> TenantSkill: ...
+
+    async def delete(self, actor: Principal, slug: str) -> None: ...
+
+    async def scan(self, actor: Principal, slug: str) -> list[ScanWarning]: ...
+
+    async def publish(self, actor: Principal, slug: str, note: str | None,
+                      approved: ChangeRequest | None = None) -> TenantSkill: ...
+
+    async def versions(self, actor: Principal, slug: str) -> tuple[TenantSkill, list[SkillVersion]]: ...
+
+    async def version(self, actor: Principal, slug: str, version: int) -> SkillVersion: ...
+
+    async def restore(self, actor: Principal, slug: str, version: int, note: str | None) -> TenantSkill: ...
+
+    async def usage(self, actor: Principal, slug: str) -> list[SkillUsage]: ...
+
+
+class AssistantDependencies(Protocol):
+    """Bağımlılık uyarıları (ADR-049, owner/admin)."""
+
+    async def for_assistant(self, actor: Principal, assistant_id: UUID) -> list[Issue]: ...
+
+    async def summary(self, actor: Principal) -> list[AssistantIssues]: ...
+
+    async def impact(self, actor: Principal, connection: str | None = None,
+                     skill: str | None = None) -> list[Assistant]: ...
+
+
+class GeneralAssistant(Protocol):
+    """Genel asistan ayarı (ADR-037)."""
+
+    async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
+
+    async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings: ...
+
+
+class AgentInstructions(Protocol):
+    """Kurum talimatı (docs/19 §3.1)."""
+
+    async def get(self, actor: Principal) -> AgentSettings: ...
+
+    async def save(self, actor: Principal, instructions: str | None) -> AgentSettings: ...

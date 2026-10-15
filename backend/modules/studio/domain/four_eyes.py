@@ -3,7 +3,7 @@ servisler bayrak açıksa işlemi uygulamak yerine `uow.approvals.propose(...)` 
 dönen `PendingApproval`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
-from modules.platform.contract import SUMMARY_MAX, change, decided_audit  # noqa: F401 — platform sözleşmesinde (M3)
+from modules.platform.contract import SUMMARY_MAX, change
 from modules.studio.contract import Definition
 
 

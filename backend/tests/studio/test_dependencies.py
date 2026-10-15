@@ -1,7 +1,7 @@
 """ADR-049 bağımlılık hesabı (saf): her sorun türü, taslak ↔ yayın önemi, değerlendirme araç / şema denetimi."""
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation
 from modules.studio.contract import Definition, Delegate
-from portal_api.domain.dependencies import (
+from modules.studio.domain.dependencies import (
     Connection,
     Peer,
     TenantState,

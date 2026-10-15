@@ -1,0 +1,140 @@
+"""studio modülünün dış bağımlılıkları (ANAYASA §4): studio tabloları ve kiracı işlemi. Servisler yalnızca bunları
+bilir."""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
+from typing import Any, Protocol
+from uuid import UUID
+
+from hisar_core.limits import Limit
+from modules.studio.contract import (
+    AgentSettings,
+    Assistant,
+    AssistantVersion,
+    Definition,
+    EmbedSettings,
+    GeneralAssistantSettings,
+    PublishRules,
+    SkillContent,
+    SkillUsage,
+    SkillVersion,
+    TenantSkill,
+)
+
+
+class AssistantRepository(Protocol):
+    async def reference_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """(asistan kimlikleri, bağlı koleksiyon kimlikleri) — tutarlılık göstergesi (HS)."""
+        ...
+
+    async def list(self) -> list[Assistant]: ...
+
+    async def get(self, assistant_id: UUID) -> Assistant | None: ...
+
+    async def count(self) -> int: ...
+
+    async def slugs_like(self, base: str) -> set[str]: ...
+
+    async def create(self, slug: str, name: str, description: str | None, template_slug: str | None,
+                     template_version: int | None, definition: Definition, created_by: UUID | None) -> UUID: ...
+
+    async def update(self, assistant_id: UUID, name: str, description: str | None, definition: Definition) -> None:
+        ...
+
+    async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
+
+    async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
+                          skills_snapshot: dict, fingerprint: str, note: str, actor: str,
+                          target: str = "all") -> int:
+        """Yeni yayın sürümü (değişmez) ve etkin yayın (ADR-043); döner: sürüm numarası."""
+        ...
+
+    async def point(self, assistant_id: UUID, version: int, *, test: bool, production: bool) -> None: ...
+
+    async def versions(self, assistant_id: UUID) -> list[AssistantVersion]: ...
+
+    async def version(self, assistant_id: UUID, version: int) -> AssistantVersion | None: ...
+
+    async def delete(self, assistant_id: UUID) -> None: ...
+
+    async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None: ...
+
+    async def save_avatar_image(self, assistant_id: UUID, image: bytes, sha256: str) -> None: ...
+
+    async def avatar_image(self, assistant_id: UUID) -> tuple[bytes, str] | None: ...
+
+
+class EmbedRepository(Protocol):
+    async def get(self, assistant_id: UUID) -> EmbedSettings:
+        """Kayıt yoksa varsayılan (kapalı, adres yok)."""
+        ...
+
+    async def save(self, assistant_id: UUID, settings: EmbedSettings) -> None: ...
+
+
+class PublishRulesRepository(Protocol):
+    """Kurumun yayın kuralları (göç 0036, ADR-043)."""
+
+    async def get(self) -> PublishRules: ...
+
+    async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None: ...
+
+
+class SkillRepository(Protocol):
+    """Kurum skill'leri (ADR-045): taslak + değişmez sürümler."""
+
+    async def list(self) -> list[TenantSkill]: ...
+    async def get(self, slug: str) -> TenantSkill | None: ...
+    async def count(self) -> int: ...
+    async def create(self, slug: str, content: SkillContent, actor: str) -> None: ...
+    async def update(self, slug: str, content: SkillContent, actor: str) -> None: ...
+    async def delete(self, slug: str) -> None: ...
+    async def add_version(self, slug: str, content: SkillContent, note: str, warnings: int, actor: str) -> int: ...
+    async def versions(self, slug: str) -> list[SkillVersion]: ...
+    async def version(self, slug: str, version: int) -> SkillVersion | None: ...
+    async def published(self) -> dict[str, tuple[int, SkillContent]]: ...
+    async def usage(self, slug: str) -> list[SkillUsage]: ...
+
+
+class AgentSettingsRepository(Protocol):
+    """Kurum talimatı (göç 0034)."""
+
+    async def get(self) -> AgentSettings: ...
+
+    async def save(self, instructions: str, actor: str) -> None: ...
+
+
+class GeneralAssistantRepository(Protocol):
+    """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
+
+    async def get(self) -> GeneralAssistantSettings: ...
+
+    async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
+
+
+class StudioUnit(Protocol):
+    """Kiracı bağlamlı tek transaction: studio tabloları + denetim / onay / iş kuyruğu / olaylar (platform) + kısıtlar.
+    Bugün portalın kiracı işlemi sağlar. Diğer modüllerin verisi aynı işlemde okunur: `collections` (knowledge;
+    bağlanacak koleksiyon var mı), `mcp` (connections; onaylı bağlantılar, yazma araçları, katalog), `evals`
+    (evaluation; son değerlendirme, sorular), `users` (platform; yönetici listesi, işlemi yapan) — M6'da
+    sözleşmelere."""
+    assistants: AssistantRepository
+    skills: SkillRepository
+    publish_rules: PublishRulesRepository
+    general_assistant: GeneralAssistantRepository
+    agent_settings: AgentSettingsRepository
+    embeds: EmbedRepository
+    audit: Any
+    approvals: Any
+    jobs: Any
+    events: Any
+    collections: Any
+    mcp: Any
+    evals: Any
+    users: Any
+
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+StudioScope = Callable[[UUID], AbstractAsyncContextManager[StudioUnit]]

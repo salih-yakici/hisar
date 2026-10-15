@@ -9,10 +9,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.studio.contract import GENERAL_SLUG
 from portal_api.domain.chat import PORTAL_ASSISTANT
 from portal_api.domain.conversation import Target
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
-from portal_api.domain.general_assistant import GENERAL_SLUG
 
 
 def _sources(raw) -> list[dict]:

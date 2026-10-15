@@ -18,8 +18,7 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
 from modules.platform.contract import CallKeys
-from modules.studio.contract import DRAFT_SLUG, Definition
-from portal_api.domain.assistant import clean_collection_ids
+from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, clean_collection_ids
 from portal_api.domain.chat import (
     PORTAL_ASSISTANT,
     ChatAnswer,
@@ -29,7 +28,6 @@ from portal_api.domain.chat import (
     ModelSettings,
     clean_messages,
 )
-from portal_api.domain.general_assistant import GENERAL_MODEL
 from portal_api.ports import AssistantGateway, ModelGateway, TenantScope
 
 

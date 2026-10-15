@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.embed import EmbedSettings
+from modules.studio.contract import EmbedSettings
 
 
 class PgEmbedRepository:

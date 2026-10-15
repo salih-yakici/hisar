@@ -1,4 +1,4 @@
-"""Asistanı müşteri uygulamasına gömme (docs/03 › Gömme, ADR-020): saf kurallar.
+"""Asistanı müşteri uygulamasına gömme (docs/03 › Gömme, ADR-020): oturum ve belirteç kuralları (saf). Ayar studio'da.
 
 Müşteri arka ucu API anahtarıyla kısa ömürlü bir oturum belirteci alır; tarayıcı yalnızca bu opak
 belirteci görür (anahtar asla). Belirteç tek asistana, tek kiracıya bağlı; iframe yalnızca asistanın
@@ -11,25 +11,12 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from hisar_core.errors import AppError
 
-MAX_ORIGINS = 10
 TOKEN_PREFIX = "hes_"
 _GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
-_HOST = re.compile(r"(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
-# Geliştirme adresleri düz http olabilir; gerisi https (izinli kaynak düz http ise belirteç ağda açık gider)
-_DEV_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|(?:.+\.)?localhost|(?:.+\.)?test)")
-
-
-@dataclass(frozen=True)
-class EmbedSettings:
-    enabled: bool = False
-    origins: tuple[str, ...] = ()
-    write_enabled: bool = False   # ADR-046: pencerede onaylı yazma (ziyaretçi kimliği verilen oturumda)
-    environment: str = "production"   # ADR-047: pencerenin varsayılan ortamı (test | production)
 
 
 @dataclass(frozen=True)
@@ -52,23 +39,6 @@ class EmbedSession:
         return f"assistant:{self.assistant_slug}" + ("@test" if self.environment == "test" else "")
 
 
-def clean_origin(raw: str) -> str:
-    """`https://ik.firma.com[:port]` ya da `https://*.firma.com`; yol, sorgu, kullanıcı bilgisi yok."""
-    value = raw.strip().rstrip("/").lower()
-    parts = urlsplit(value)
-    host = parts.hostname or ""
-    if (parts.scheme not in ("https", "http") or parts.path or parts.query or parts.fragment
-            or parts.username or parts.password or not _HOST.fullmatch(host)):
-        raise AppError("validation_error", 422, f"Geçersiz adres: {raw.strip()[:80]} (ör. https://ik.firma.com)")
-    if parts.scheme == "http" and not _DEV_HOST.fullmatch(host.removeprefix("*.")):
-        raise AppError("validation_error", 422, f"Adres https olmalı: {raw.strip()[:80]}")
-    try:
-        port = parts.port
-    except ValueError:
-        raise AppError("validation_error", 422, f"Geçersiz port: {raw.strip()[:80]}") from None
-    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
-
-
 _VISITOR = re.compile(r"[A-Za-z0-9@._:+-]{1,120}")
 
 
@@ -81,27 +51,6 @@ def clean_visitor(user_id: str | None, name: str | None) -> tuple[str | None, st
         raise AppError("validation_error", 422, "user.id: harf, rakam ve @ . _ : + - (en çok 120)")
     clean_name = " ".join((name or "").split())[:80] or None
     return uid, clean_name
-
-
-ENVIRONMENTS = ("test", "production")
-
-
-def clean_environment(raw: str | None) -> str | None:
-    if raw is None:
-        return None
-    if raw not in ENVIRONMENTS:
-        raise AppError("validation_error", 422, "Ortam: test ya da production")
-    return raw
-
-
-def clean_settings(enabled: bool, origins: list[str], write_enabled: bool = False,
-                   environment: str = "production") -> EmbedSettings:
-    cleaned = tuple(dict.fromkeys(clean_origin(o) for o in origins if o.strip()))
-    if len(cleaned) > MAX_ORIGINS:
-        raise AppError("validation_error", 422, f"En fazla {MAX_ORIGINS} izinli adres")
-    if enabled and not cleaned:
-        raise AppError("validation_error", 422, "Gömmeyi açmak için en az bir izinli adres gir")
-    return EmbedSettings(enabled, cleaned, bool(write_enabled), clean_environment(environment) or "production")
 
 
 def clean_groups(groups: list[str] | None) -> tuple[tuple[str, ...], bool]:

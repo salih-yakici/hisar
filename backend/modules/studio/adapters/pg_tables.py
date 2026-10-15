@@ -1,0 +1,23 @@
+"""`StudioTablesFor`'un uygulaması: çağıranın açık transaction'ında studio tabloları (portalın kiracı işlemi)."""
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from modules.studio.adapters.pg_agent_settings import PgAgentSettingsRepository
+from modules.studio.adapters.pg_assistants import PgAssistantRepository
+from modules.studio.adapters.pg_embeds import PgEmbedRepository
+from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.adapters.pg_publish_rules import PgPublishRulesRepository
+from modules.studio.adapters.pg_skills import PgSkillRepository
+
+
+class PgStudioTables:
+    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
+        self.assistants = PgAssistantRepository(session, tenant_id)
+        self.skills = PgSkillRepository(session, tenant_id)
+        self.publish_rules = PgPublishRulesRepository(session, tenant_id)
+        self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
+        self.agent_settings = PgAgentSettingsRepository(session, tenant_id)
+        self.embeds = PgEmbedRepository(session, tenant_id)

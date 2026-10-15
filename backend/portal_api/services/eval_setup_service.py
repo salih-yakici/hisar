@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Collections, Documents
+from modules.studio.contract import AssistantDefinitions, AssistantPublishing
 from portal_api.services.api_keys_service import ApiKeysService
-from portal_api.services.assistants_service import AssistantsService
 
 READY_TIMEOUT_S = 900.0
 POLL_S = 3.0
@@ -34,9 +34,10 @@ def eval_name(template: str) -> str:
 
 
 class EvalSetupService:
-    def __init__(self, collections: Collections, documents: Documents, assistants: AssistantsService,
-                 keys: ApiKeysService) -> None:
-        self._collections, self._documents, self._assistants, self._keys = collections, documents, assistants, keys
+    def __init__(self, collections: Collections, documents: Documents, assistants: AssistantDefinitions,
+                 publishing: AssistantPublishing, keys: ApiKeysService) -> None:
+        self._collections, self._documents, self._keys = collections, documents, keys
+        self._assistants, self._publishing = assistants, publishing
 
     async def setup(self, actor: Principal, template: str, files: list[tuple[str, bytes]],
                     new_key: bool = False) -> EvalSetup:
@@ -53,7 +54,7 @@ class EvalSetupService:
         if assistant is None:
             assistant = await self._assistants.create(actor, template, name, [collection.id], None, None)
         if assistant.published_version is None or assistant.has_unpublished_changes:
-            assistant = await self._assistants.publish(actor, assistant.id, "Değerlendirme kurulumu")
+            assistant = await self._publishing.publish(actor, assistant.id, "Değerlendirme kurulumu")
         existing = [k for k in await self._keys.list(actor) if k.name == name]
         key = None
         if new_key or not existing:

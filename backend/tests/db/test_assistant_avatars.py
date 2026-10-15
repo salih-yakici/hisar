@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from portal_api.repositories.assistants import PgAssistantRepository
+from modules.studio.adapters.pg_assistants import PgAssistantRepository
 
 
 async def test_avatar_storage(app_engine, tenants):

@@ -1,0 +1,163 @@
+"""studio kayıtları (M4 adım 2): asistan taslağı, yayın sürümü, yayın kuralları ve denetimi, bağımlılık uyarısı, genel
+asistan ve kurum talimatı. Portal router'ları ve kiracı işlemi bunları sözleşmeden kullanır (docs/03 › Asistanlar)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from modules.studio.contract.definition import Definition, fingerprint
+from modules.studio.contract.templates import Template
+
+if TYPE_CHECKING:                       # evaluation sözleşmesi studio'yu import eder (döngü olmasın)
+    from modules.evaluation.contract import LastEval
+
+MAX_COLLECTIONS = 20
+
+
+@dataclass(frozen=True)
+class Assistant:
+    id: UUID
+    slug: str
+    name: str
+    description: str | None
+    template_slug: str | None
+    template_version: int | None
+    definition: Definition
+    collection_ids: tuple[UUID, ...]
+    created_at: datetime
+    updated_at: datetime
+    avatar: str | None = None       # preset:<ikon>-<ton> | upload:<sha kısaltması> | None (ADR-039)
+    # Yaşam döngüsü (ADR-043): bu kayıt TASLAK; kanallar etkin yayın sürümünü çalıştırır
+    published_version: int | None = None
+    published_fingerprint: str | None = None
+    published_at: datetime | None = None
+    draft_changed_at: datetime | None = None
+    test_version: int | None = None     # test ortamının sürümü (ADR-047); published_version = üretim
+
+    @property
+    def draft_fingerprint(self) -> str:
+        return fingerprint(self.definition, self.collection_ids)
+
+    @property
+    def has_unpublished_changes(self) -> bool:
+        return self.published_fingerprint != self.draft_fingerprint
+
+
+def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:
+    """"Doğrulanmış şablon" rozeti: şablon doğrulanmış VE tanım şablondakiyle aynı. Talimat ya da araç
+    değiştiyse garanti şablona aittir, asistana değil → "özel asistan" (docs/07)."""
+    template = catalog.get(assistant.template_slug or "")
+    return bool(template and template.verified and template.definition == assistant.definition)
+
+
+def clean_collection_ids(ids: list[UUID]) -> tuple[UUID, ...]:
+    unique = tuple(dict.fromkeys(ids))
+    if len(unique) > MAX_COLLECTIONS:
+        raise AppError("validation_error", 422, f"En fazla {MAX_COLLECTIONS} koleksiyon bağlanabilir")
+    return unique
+
+
+# --- yayın (ADR-043) ---------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class AssistantVersion:
+    version: int
+    definition: Definition
+    collection_ids: tuple[UUID, ...]
+    fingerprint: str
+    note: str
+    published_by: str | None
+    published_at: datetime
+    skills_snapshot: dict | None = None     # yayın anındaki skill içerikleri (ADR-043/045); None = göçle gelen v1
+
+
+@dataclass(frozen=True)
+class SkillUpdate:
+    """Taslakta seçili skill'in yayındaki asistan sürümüne göre değişmesi (ör. kurum skill'i v2 → v3)."""
+
+    slug: str
+    name: str
+    published_version: int | None       # yayındaki asistan sürümündeki skill sürümü; None = yeni eklendi
+    current_version: int
+
+
+@dataclass(frozen=True)
+class PublishRules:
+    min_eval_score: int | None = None     # 0–100: son değerlendirme (bu taslakla) en az bu skor
+    require_eval: bool = False            # son değişiklikten sonra en az bir değerlendirme
+    changed_by: str | None = None
+    changed_at: datetime | None = None
+    # Dört göz bayrakları platformun onay sözleşmesinde (`ApprovalRules`, HS)
+
+
+@dataclass(frozen=True)
+class RuleResult:
+    rule: str                             # min_eval_score | require_eval
+    ok: bool
+    detail: str
+
+
+@dataclass(frozen=True)
+class PublishCheck:
+    has_changes: bool
+    last_eval: LastEval | None
+    eval_matches_draft: bool
+    rules: list[RuleResult]
+    skill_updates: list[SkillUpdate] = field(default_factory=list)   # tanım aynı, seçili skill'in içeriği yeni
+    needs_approval: bool = False          # dört göz (ADR-052): yayın başka bir yöneticinin onayına gider
+
+    @property
+    def can_publish(self) -> bool:
+        return self.has_changes and all(r.ok for r in self.rules)
+
+
+# --- bağımlılık uyarıları (ADR-049) ------------------------------------------------------------------------
+WARNING, INFO = "warning", "info"
+
+
+@dataclass(frozen=True)
+class Issue:
+    kind: str          # connection_missing | connection_unapproved | write_tools_gone | auto_tool_stale |
+                       # skill_missing | delegate_missing | delegate_unpublished | delegate_cycle |
+                       # eval_tool_missing | eval_schema_changed
+    severity: str      # warning | info
+    target: str        # "draft" | "production" | "test" | "eval"
+    subject: str       # bağlantı / skill / asistan kısa adı, araç adı
+    message: str
+    version: int | None = None
+    case: int | None = None     # değerlendirme sorusunun sırası (1'den)
+
+
+@dataclass(frozen=True)
+class AssistantIssues:
+    assistant: Assistant
+    issues: list[Issue]
+
+    @property
+    def warnings(self) -> int:
+        return sum(1 for i in self.issues if i.severity == WARNING)
+
+
+# --- genel asistan (ADR-037) ve kurum talimatı (docs/19 §3.1) ---------------------------------------------
+GENERAL_SLUG = "genel-asistan"
+GENERAL_NAME = "Genel asistan"
+GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"
+
+
+@dataclass(frozen=True)
+class GeneralAssistantSettings:
+    """Sohbet ekranının dokümansız yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir."""
+    enabled: bool = True              # satır yoksa varsayılan: açık, talimatsız
+    instructions: str = ""
+    changed_by: str | None = None
+    changed_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class AgentSettings:
+    """Kurum talimatı: kurumun bütün asistanlarına; platform kurallarından sonra, asistanın görevinden önce."""
+    instructions: str = ""
+    changed_by: str | None = None
+    changed_at: datetime | None = None

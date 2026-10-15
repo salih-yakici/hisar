@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.agent_settings import AgentSettings
+from modules.studio.contract import AgentSettings
 
 
 class PgAgentSettingsRepository:

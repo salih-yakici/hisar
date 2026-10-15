@@ -32,6 +32,7 @@ from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.studio.adapters.pg_tables import PgStudioTables
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.keycloak_admin import KeycloakAdmin
 from portal_api.adapters.keycloak_oidc import KeycloakOIDC
@@ -65,7 +66,7 @@ def _scope(state) -> PgTenantScope:
     return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
                          audit=PgAuditLog, approvals=PgApprovals,
                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
-                         connections=PgConnectionsTables)
+                         connections=PgConnectionsTables, studio=PgStudioTables)
 
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
@@ -78,7 +79,8 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     return ProvisioningService(
         PgTenantDirectory(sessions),
         PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency,
-                      harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables),
+                      harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
+                      studio=PgStudioTables),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
@@ -105,7 +107,7 @@ def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals,
                                     idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
-                         connections=PgConnectionsTables),
+                         connections=PgConnectionsTables, studio=PgStudioTables),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 

@@ -15,13 +15,12 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.studio.adapters.pg_agent_settings import PgAgentSettingsRepository
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
-from modules.studio.contract import AssistantCatalog, Definition
-from portal_api.domain.skill import SkillContent
-from portal_api.repositories.agent_settings import PgAgentSettingsRepository
-from portal_api.repositories.assistants import PgAssistantRepository
-from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
-from portal_api.repositories.skills import PgSkillRepository
+from modules.studio.adapters.pg_assistants import PgAssistantRepository
+from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.adapters.pg_skills import PgSkillRepository
+from modules.studio.contract import AssistantCatalog, Definition, SkillContent
 from tests.contracts.studio.fakes import FakeAssistantCatalog
 
 DRAFT = Definition("strong", "Taslak talimat", ())

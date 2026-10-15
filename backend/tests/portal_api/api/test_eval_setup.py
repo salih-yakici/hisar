@@ -7,11 +7,12 @@ from modules.knowledge.contract import DocumentStatus
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.services.definitions import AssistantDefinitionsService
+from modules.studio.services.publishing import AssistantPublishingService
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import assistant_roles, get_model_catalog
 from portal_api.services import eval_setup_service
 from portal_api.services.api_keys_service import ApiKeysService
-from portal_api.services.assistants_service import AssistantsService
 from portal_api.services.eval_setup_service import EvalSetupService
 
 from .test_assistants_api import _setup
@@ -35,10 +36,11 @@ class _Indexed(DocumentsService):
 
 def _service(world, store, queue, limiter, gateway) -> EvalSetupService:
     s = get_portal_settings()
+    skills = load_skills(s.catalog_dir / "skills")
     return EvalSetupService(CollectionsService(world, store), _Indexed(world, store, queue, limiter),
-                            AssistantsService(world, load_catalog(s.catalog_dir, 25), load_skills(s.catalog_dir / "skills"),
-                                              assistant_models=assistant_roles(get_model_catalog())),
-                            ApiKeysService(world, gateway, limiter))
+                            AssistantDefinitionsService(world, load_catalog(s.catalog_dir, 25), skills,
+                                                        assistant_models=assistant_roles(get_model_catalog())),
+                            AssistantPublishingService(world, skills), ApiKeysService(world, gateway, limiter))
 
 
 async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world, store, queue, limiter, gateway,

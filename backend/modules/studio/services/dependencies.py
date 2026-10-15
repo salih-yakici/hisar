@@ -2,39 +2,18 @@
 kapatma öncesi etkilenecek asistanlar. Hesap saf (`domain/dependencies`); burada yalnızca güncel durum toplanır."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
-from modules.studio.contract import Skill
-from portal_api.domain.assistant import Assistant
-from portal_api.domain.dependencies import (
-    WARNING,
-    Connection,
-    Issue,
-    Peer,
-    TenantState,
-    definition_issues,
-    eval_issues,
-    uses,
-)
-from portal_api.ports import TenantScope
-from portal_api.services.skills_service import available_skills
-
-
-@dataclass(frozen=True)
-class AssistantIssues:
-    assistant: Assistant
-    issues: list[Issue]
-
-    @property
-    def warnings(self) -> int:
-        return sum(1 for i in self.issues if i.severity == WARNING)
+from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill
+from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
+from modules.studio.ports import StudioScope
+from modules.studio.services.skills import available_skills
 
 
 class DependenciesService:
-    def __init__(self, scope: TenantScope, skills: dict[str, Skill]) -> None:
+    def __init__(self, scope: StudioScope, skills: dict[str, Skill]) -> None:
         self._scope, self._skills = scope, skills
 
     async def _state(self, uow, assistants: list[Assistant]) -> TenantState:

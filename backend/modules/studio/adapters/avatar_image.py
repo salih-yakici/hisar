@@ -10,7 +10,7 @@ import warnings
 from PIL import Image, UnidentifiedImageError
 
 from hisar_core.errors import AppError
-from portal_api.domain.avatar import FORMATS, MAX_ASPECT, MIN_SIDE, OUTPUT_SIDE, STORED_MAX_BYTES
+from modules.studio.contract.avatar import FORMATS, MAX_ASPECT, MIN_SIDE, OUTPUT_SIDE, STORED_MAX_BYTES
 
 _MAX_PIXELS = 25_000_000            # açılmadan önce: sıkıştırma bombasına karşı (≈ 5000×5000)
 
