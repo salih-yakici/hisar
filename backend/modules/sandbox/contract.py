@@ -1,6 +1,18 @@
-"""sandbox sözleşmesi (ANAYASA §2, B2; HS): kod çalıştırma ve ağ politikası."""
+"""sandbox sözleşmesi (ANAYASA §2, B2; HS, M1): kod çalıştırma ve ağ politikası.
+
+İzin listesinin alan adı kuralı (ADR-053) burada, saf işlev olarak (emsal: `conversations.clean_metadata`,
+`harness.fold_name`): kayıt, sandbox-service ve çıkış vekili aynı kuralı kullanır.
+- Alan adı: küçük harf, IDNA (ASCII), en az iki etiket, IP / port / yol / kullanıcı yok.
+- Joker yalnızca en solda ve alt alan için: `*.firma.com.tr` → `api.firma.com.tr`, `a.b.firma.com.tr`; kendisi
+  (`firma.com.tr`) DEĞİL — ayrıca eklenir.
+- İç adlar reddedilir: tek etiket, `localhost`, `.local`, `.internal`, `.localhost`, `.lan`, `.home.arpa`, `.arpa`.
+"""
 from __future__ import annotations
 
+import ipaddress
+import re
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -9,3 +21,92 @@ class SandboxPolicy(Protocol):
     """Kurumun sandbox ağ izin listesi (göç 0046, RLS): tekil, kararlı sırayla; kayıt yoksa boş (ağ kapalı)."""
 
     async def list(self, tenant_id: UUID) -> tuple[str, ...]: ...
+
+
+@dataclass(frozen=True)
+class SandboxDomain:
+    """İzin listesinin bir satırı (ADR-053): kod çalıştırmada HTTPS ile çıkılabilecek alan adı ya da alt alan jokeri."""
+    id: UUID
+    domain: str
+    note: str | None
+    created_by: str | None
+    created_at: datetime
+
+
+class SandboxDomains(Protocol):
+    """İzin listesinin yönetimi (M1 adım 2; yetki — owner / admin — çağıranda). Biçim tek yerde: alan adı
+    normalleştirilir (küçük harf, IDNA, şema / yol atılır); IP, port, yol, iç adlar `sandbox_domain_invalid`.
+    Değişiklik denetime yazılır, bir sonraki çalıştırmadan geçerlidir."""
+
+    async def list(self, tenant_id: UUID) -> list[SandboxDomain]: ...
+
+    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain:
+        """Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`)."""
+        ...
+
+    async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> None:
+        """Yoksa `not_found` (404)."""
+        ...
+
+
+# --- Alan adı kuralı ------------------------------------------------------------------------------------------
+
+MAX_DOMAIN = 253
+_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
+_INTERNAL_SUFFIXES = ("localhost", "local", "internal", "lan", "home.arpa", "arpa", "intranet", "corp")
+
+
+class DomainError(ValueError):
+    pass
+
+
+def clean_domain(raw: str) -> str:
+    """Kullanıcı girdisi → saklanacak biçim. Geçersizse DomainError (Türkçe neden)."""
+    value = (raw or "").strip().lower().rstrip(".")
+    for prefix in ("https://", "http://"):
+        if value.startswith(prefix):
+            value = value[len(prefix):].rstrip("/")
+    if not value:
+        raise DomainError("Alan adı boş olamaz")
+    if any(c in value for c in "/:@?#[] \t"):
+        raise DomainError("Yalnızca alan adı yaz (yol, port ya da kullanıcı olmadan)")
+    wildcard = value.startswith("*.")
+    host = value[2:] if wildcard else value
+    if "*" in host:
+        raise DomainError("Joker yalnızca en solda olabilir: *.firma.com.tr")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise DomainError("IP adresi eklenemez; alan adı yaz")
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise DomainError("Alan adı geçersiz") from None
+    labels = host.split(".")
+    if len(labels) < 2 or not all(_LABEL.match(x) for x in labels) or labels[-1].isdigit():
+        raise DomainError("Alan adı geçersiz (ör. api.firma.com.tr)")
+    if len(host) > MAX_DOMAIN:
+        raise DomainError("Alan adı çok uzun")
+    if any(host == s or host.endswith("." + s) for s in _INTERNAL_SUFFIXES):
+        raise DomainError("İç ağ adları eklenemez")
+    return ("*." if wildcard else "") + host
+
+
+def host_allowed(host: str, patterns: list[str] | tuple[str, ...]) -> bool:
+    """CONNECT hedefindeki ad izin listesinde mi (büyük / küçük harf ve sondaki nokta önemsiz)."""
+    name = (host or "").strip().lower().rstrip(".")
+    if not name:
+        return False
+    try:
+        name = name.encode("idna").decode("ascii")
+    except UnicodeError:
+        return False
+    for pattern in patterns:
+        if pattern.startswith("*."):
+            if name.endswith(pattern[1:]) and len(name) > len(pattern) - 1:
+                return True
+        elif name == pattern:
+            return True
+    return False

@@ -164,9 +164,26 @@ def marketplace(market):
 
 
 @pytest.fixture
+def sandbox_store():
+    """M1 adım 2: izin listesi sandbox modülünde; servis gerçek, depo bellek içi (denetim kaydı `audit`'te)."""
+    from tests.contracts.sandbox.fakes import FakeDomainStore
+    return FakeDomainStore()
+
+
+@pytest.fixture
+def sandbox_domains(sandbox_store, world):
+    from modules.sandbox.services.domains import SandboxDomainsService
+
+    class Limits:                                         # kurumun sınırı testte world.sandbox_domains_max
+        async def get(self, tenant_id, limit):
+            return getattr(world, "sandbox_domains_max", 50)
+    return SandboxDomainsService(sandbox_store, Limits())
+
+
+@pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
                  guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
-                 webhook_queue, api_bridge, marketplace):
+                 webhook_queue, api_bridge, marketplace, sandbox_domains):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -197,6 +214,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_api_bridge: lambda: api_bridge,
         deps.get_api_secret_box: lambda: SecretBox("t" * 40),
         deps.get_marketplace: lambda: marketplace,
+        deps.get_sandbox_domains: lambda: sandbox_domains,
     })
     async with (
         app.router.lifespan_context(app),

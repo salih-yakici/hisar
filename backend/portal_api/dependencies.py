@@ -39,6 +39,9 @@ from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
+from modules.sandbox.adapters.pg_domains import PgDomainStore
+from modules.sandbox.contract import SandboxDomains
+from modules.sandbox.services.domains import SandboxDomainsService
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
@@ -123,7 +126,6 @@ from portal_api.services.me_service import MeService
 from portal_api.services.notification_service import NotificationService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
-from portal_api.services.sandbox_domains_service import SandboxDomainsService
 from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
@@ -666,5 +668,8 @@ def get_change_requests_service(scope: TenantScope = Depends(get_scope),
     return ChangeRequestsService(scope, appliers)
 
 
-def get_sandbox_domains_service(scope: TenantScope = Depends(get_scope)) -> SandboxDomainsService:
-    return SandboxDomainsService(scope)
+def get_sandbox_domains(request: Request) -> SandboxDomains:
+    """Sandbox ağ izin listesi (M1 adım 2): sandbox modülünün servisi; denetim kaydı aynı transaction'da."""
+    state = request.app.state
+    return SandboxDomainsService(PgDomainStore(state.sessions, PgAuditLog),
+                                 PgTenantLimits(state.sessions, state.limit_defaults))

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
-from hisar_core.sandbox_net import DomainError, clean_domain
+from modules.sandbox.contract import DomainError, clean_domain
 from sandbox_service.api.auth import require_service
 from sandbox_service.dependencies import get_sessions
 from sandbox_service.domain.spec import Limits

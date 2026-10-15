@@ -9,10 +9,10 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core.db import tenant_session
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.sandbox.contract import SandboxPolicy
-from portal_api.repositories.sandbox_domains import PgSandboxDomainRepository
 from tests.contracts.sandbox.fakes import FakeSandboxPolicy
 
 ADDED = ("pypi.org", "*.files.acme.example.com")
@@ -31,13 +31,11 @@ async def seeded(request, app_engine, tenants):
         yield policy, a, b, expected_a, expected_b
         return
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    async with tenant_session(sessions, a) as s:
-        repo = PgSandboxDomainRepository(s, a)
-        ids = [(await repo.add(d, None, "test")).id for d in ADDED]
+    store = PgDomainStore(sessions, PgAuditLog)
+    ids = [(await store.add(a, d, None, "test")).id for d in ADDED]
     yield PgSandboxPolicy(sessions), a, b, expected_a, expected_b
-    async with tenant_session(sessions, a) as s:
-        for i in ids:
-            await PgSandboxDomainRepository(s, a).delete(i)
+    for i in ids:
+        await store.delete(a, i, "test")
 
 
 async def test_tenant_list_unique_and_stable(seeded):

@@ -17,7 +17,7 @@ import time
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from hisar_core.log import configure_logging
-from hisar_core.sandbox_net import host_allowed
+from modules.sandbox.contract import host_allowed
 from sandbox_service.domain.egress import HTTPS_PORT, connect_target, proxy_token, public_address, verify
 
 log = logging.getLogger("hisar.sandbox.egress")

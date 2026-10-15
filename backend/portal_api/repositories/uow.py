@@ -30,7 +30,6 @@ from portal_api.repositories.limits import PgLimitHistory
 from portal_api.repositories.mcp import PgMcpRepository
 from portal_api.repositories.publish_rules import PgPublishRulesRepository
 from portal_api.repositories.questions import PgQuestionInsightRepository
-from portal_api.repositories.sandbox_domains import PgSandboxDomainRepository
 from portal_api.repositories.skills import PgSkillRepository
 from portal_api.repositories.sso import PgSsoRepository
 from portal_api.repositories.tenants import PgTenantRepository
@@ -90,7 +89,6 @@ class PgTenantUnitOfWork:
         self.generated_files = tables.generated_files
         self.attachments = PgAttachmentRepository(session, tenant_id)
         self.webhooks = tables.webhooks
-        self.sandbox_domains = PgSandboxDomainRepository(session, tenant_id)
         self.tool_rules = PgToolRuleRepository(session, tenant_id)
         self.api_connections = PgApiConnectionRepository(session, tenant_id)
         self._limits = LimitsService(defaults, PgLimitStore(session))

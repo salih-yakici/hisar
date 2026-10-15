@@ -9,7 +9,7 @@ from .test_assistants_api import _setup
 URL = "/tenants/me/sandbox-domains"
 
 
-async def test_add_validates_normalizes_and_audits(client, idp, world):
+async def test_add_validates_normalizes_and_audits(client, idp, world, sandbox_store):
     t = await _setup(client, idp, world)
     for bad in ("10.0.0.5", "localhost", "db.internal", "https://a.com/x", "a.*.com", "api.firma.com:8443"):
         r = await client.post(URL, json={"domain": bad}, headers=CSRF)
@@ -23,7 +23,7 @@ async def test_add_validates_normalizes_and_audits(client, idp, world):
     assert [d["domain"] for d in listed] == ["*.firma.com.tr", "pypi.org"]
     assert (await client.delete(f"{URL}/{listed[1]['id']}", headers=CSRF)).status_code == 204
     assert [d["domain"] for d in (await client.get(URL)).json()] == ["*.firma.com.tr"]
-    actions = [(act, d.get("domain")) for tid, act, _, d in world.audit if tid == t.id and "sandbox_domain" in act]
+    actions = [(act, domain) for tid, act, domain in sandbox_store.audit if tid == t.id]
     assert actions == [("sandbox_domain.added", "pypi.org"), ("sandbox_domain.added", "*.firma.com.tr"),
                        ("sandbox_domain.removed", "pypi.org")]
 

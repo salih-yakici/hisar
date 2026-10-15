@@ -1,7 +1,7 @@
 """Sandbox ağ izin listesi (ADR-053): alan adı biçimi ve eşleşme."""
 import pytest
 
-from hisar_core.sandbox_net import DomainError, clean_domain, host_allowed
+from modules.sandbox.contract import DomainError, clean_domain, host_allowed
 
 
 @pytest.mark.parametrize("raw, clean", [

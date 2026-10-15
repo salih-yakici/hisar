@@ -111,8 +111,8 @@ connections, knowledge ve inference yönetim uçları), `ops-api` (operatör kon
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
 (knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
-ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) bugün portal paketinde kendi SQL'iyle duruyor; bu geçiş
-ihlalidir (§15), hedefte o modülün paketindeki router olarak portala bağlanır.
+ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
+sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
 
 ---
 
@@ -696,7 +696,8 @@ yine kırılır.
 1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
    (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
 2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
-3. **portal-api sandbox tablosunda** (`tenant_sandbox_domains`) → M1. **Harness tabloları kapandı (H20 adım 10):**
+3. **Kapandı.** Sandbox izin listesi (M1 adım 2): `tenant_sandbox_domains` sandbox modülünün deposunda
+   (`modules/sandbox/adapters/pg_domains.py`), portal router'ı `SandboxDomains` sözleşmesini çağırır. **Harness tabloları (H20 adım 10):**
    `runs`, `generated_files`, `tenant_webhooks`, `webhook_deliveries` harness sözleşmesinden (`RunStats`,
    `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`), SQL `modules/harness/adapters/`'ta; portal router'ı
    sözleşmeyi çağırır (H19 emsali; router'lar M6'da `apps/` bileşimine).
@@ -705,7 +706,8 @@ yine kırılır.
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
    motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
 5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
-   `documents/`, `sandbox_net`) → sahip modüllerin sözleşmesine. `mcp_rpc` kapandı (H20 adım 6:
+   `documents/`) → sahip modüllerin sözleşmesine. `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
+   sözleşmesinde). `mcp_rpc` kapandı (H20 adım 6:
    `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 

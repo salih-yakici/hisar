@@ -626,16 +626,6 @@ class GeneralAssistantRepository(Protocol):
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
-class SandboxDomainRepository(Protocol):
-    """Kurumun sandbox ağ izin listesi (göç 0046, ADR-053)."""
-
-    async def list(self) -> list: ...
-
-    async def add(self, domain: str, note: str | None, actor: str): ...
-
-    async def delete(self, domain_id: UUID) -> str | None: ...
-
-
 class ToolRuleRepository(Protocol):
     """Kurum araç kuralları (göç 0042, ADR-049)."""
 
@@ -696,7 +686,6 @@ class TenantUnitOfWork(Protocol):
     generated_files: GeneratedFileRepository
     attachments: AttachmentRepository
     webhooks: WebhookRepository
-    sandbox_domains: SandboxDomainRepository
     tool_rules: ToolRuleRepository
     api_connections: ApiConnectionRepository
     approvals: Approvals         # onay (dört göz): platform sözleşmesi (HS)

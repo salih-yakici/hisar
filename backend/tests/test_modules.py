@@ -42,17 +42,14 @@ DYNAMIC_SQL = {
 CORE_TABLE_ACCESS = {("hisar_core/limits/pg_store.py", "limits"), ("hisar_core/limits/pg_store.py", "audit_log")}
 
 # --- Taban listeleri (geçiş, §15). YALNIZCA SİLİNEBİLİR. -------------------------------------------------------
-BASELINE_FOREIGN_TABLES = {
-    # §15 madde 3: portal → sandbox yönetim ucu (M1); harness tabloları H20 adım 10'da harness sözleşmesine geçti
-    ("portal_api", "tenant_sandbox_domains"),
-}
+BASELINE_FOREIGN_TABLES: set[tuple[str, str]] = set()   # §15 madde 3 kapandı: harness (H20 adım 10), sandbox (M1 adım 2)
 BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
     "portal_api/api/schemas.py", "portal_api/dependencies.py",
     "portal_api/ports.py", "portal_api/services/assistants_service.py",
 }
 BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
     "api_tools.py", "assistants.py", "documents", "patterns.py",
-    "sandbox_net.py", "skills.py", "tool_rules.py",
+    "skills.py", "tool_rules.py",
 }
 CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py",
