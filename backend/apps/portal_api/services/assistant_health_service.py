@@ -13,9 +13,9 @@ from apps.portal_api.domain.assistant_health import (
     RecentError,
     name_of,
 )
-from apps.portal_api.domain.usage import clean_range
 from apps.portal_api.ports import TenantScope
 from hisar_core.identity import Principal, Role
+from modules.platform.domain.usage import clean_range
 
 
 class AssistantHealthService:

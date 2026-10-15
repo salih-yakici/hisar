@@ -20,6 +20,7 @@ from uuid import UUID
 
 from langgraph_sdk.schema import Command, StreamPart
 
+from hisar_core.jobs import Job
 from modules.studio.contract import Definition
 
 # --- Yapılandırma şeması (kurumun ajanı kendi bilgileriyle ayarlaması) ------------------------------------------
@@ -287,3 +288,12 @@ class HarnessTables(Protocol):
 
 # (açık transaction, kiracı) → HarnessTables
 HarnessTablesFor = Callable[[Any, UUID], HarnessTables]
+
+
+# --- Webhook teslimi (ADR-048): iş agent-service'in webhook-worker'ında; portalın "deneme" teslimi bu işi kuyruğa koyar
+WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
+
+
+def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
+    return Job(WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, f"wh:{delivery_id}", (tenant_id, delivery_id))
+

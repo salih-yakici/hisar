@@ -12,9 +12,9 @@ from apps.portal_api.api.schemas import (
 )
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_webhooks_service
-from apps.portal_api.domain.webhook import Delivery, Webhook
-from apps.portal_api.services.webhooks_service import WebhooksService
 from hisar_core.identity import Principal
+from modules.harness.domain.webhook import Delivery, Webhook
+from modules.harness.services.webhooks import WebhooksService
 
 router = APIRouter(prefix="/tenants/me/webhooks")
 

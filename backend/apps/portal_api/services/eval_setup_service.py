@@ -11,10 +11,10 @@ import io
 import time
 from dataclasses import dataclass
 
-from apps.portal_api.services.api_keys_service import ApiKeysService
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Collections, Documents
+from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.contract import AssistantDefinitions, AssistantPublishing
 
 READY_TIMEOUT_S = 900.0

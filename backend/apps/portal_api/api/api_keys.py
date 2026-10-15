@@ -3,9 +3,9 @@ from fastapi import APIRouter, Depends, Header, Response
 from apps.portal_api.api.schemas import ApiKeyCreatedOut, ApiKeyCreateIn, ApiKeyOut
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_api_keys_service
-from apps.portal_api.domain.api_key import ApiKey
-from apps.portal_api.services.api_keys_service import ApiKeysService
 from hisar_core.identity import Principal
+from modules.platform.domain.api_key import ApiKey
+from modules.platform.services.api_keys import ApiKeysService
 
 router = APIRouter(prefix="/api-keys")
 

@@ -5,16 +5,16 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from apps.portal_api.domain.login import IdentityClaims
-from apps.portal_api.domain.tenant import TenantStatus
-from apps.portal_api.services.ops_auth_service import OpsAuthService
-from apps.portal_api.services.ops_console_service import OpsConsoleService
-from apps.portal_api.services.provisioning_service import ProvisioningService
+from apps.ops_api.views.console import OpsConsoleService
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.services.pricing_service import PricingService
+from modules.platform.domain.login import IdentityClaims
+from modules.platform.domain.tenant import TenantStatus
+from modules.platform.services.ops_auth import OpsAuthService
+from modules.platform.services.provisioning import ProvisioningService
 
 from ..fakes import (
     FakeApiKeyGateway,
@@ -46,7 +46,7 @@ class FakeOpsDirectory:
                 for t in self._w.tenants.values() if status is None or t.status is status]
 
     async def stats(self):
-        from apps.portal_api.domain.billing import Billing
+        from modules.platform.domain.billing import Billing
 
         billing = getattr(self._w, "billing", {})
         return [{"tenant_id": tid, "litellm_team_id": self._teams.teams.get(tid), "n_users": len(users),
@@ -131,15 +131,15 @@ async def client(parts, monkeypatch):
                                 FakeUsageSource(), teams=teams, keys=keys)
     pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
     app.state.test_pricing = pricing
+    from apps.ops_api.views.health import OpsHealthService
     from apps.portal_api.domain.assistant_health import HealthThresholds
     from apps.portal_api.services.assistant_health_service import AssistantHealthService
-    from apps.portal_api.services.ops_health_service import OpsHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
-    from apps.portal_api.services.ops_limits_service import OpsLimitsService
     from hisar_core.limits import load_defaults
+    from modules.platform.services.ops_limits import OpsLimitsService
     limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
                               provisioning, model_context=16384)
-    from apps.portal_api.services.ops_sso_service import OpsSsoService
+    from modules.platform.services.ops_sso import OpsSsoService
     app.state.test_kc = FakeSsoIdentity()
     sso = OpsSsoService(FakeOpsDirectory(world, teams), world, app.state.test_kc, FakeResolver())
     app.dependency_overrides[deps.get_ops_sso] = lambda: sso
@@ -377,7 +377,7 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
 
 async def test_sso_queue_approve_and_remove(client, parts):
     """ADR-034: bekleyen istek kuyrukta; onay Keycloak'a uygular ve sırrı siler; kaldırma gerekçe ister."""
-    from apps.portal_api.domain.sso import clean_draft
+    from modules.platform.domain.sso import clean_draft
 
     world, _, idp, _ = parts
     t = world.add_tenant("acme")

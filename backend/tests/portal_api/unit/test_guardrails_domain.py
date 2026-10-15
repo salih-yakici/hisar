@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from apps.portal_api.adapters.guardrail_pack import load_pack
-from apps.portal_api.domain.guardrails import (
+from hisar_core.errors import AppError
+from modules.platform.adapters.guardrail_pack import load_pack
+from modules.platform.domain.guardrails import (
     CustomRule,
     EntityRule,
     GuardrailSettings,
@@ -19,7 +20,6 @@ from apps.portal_api.domain.guardrails import (
     tckn_valid,
     template_regex,
 )
-from hisar_core.errors import AppError
 
 PACK = load_pack(Path(__file__).resolve().parents[4] / "catalog" / "guardrails" / "kvkk.yaml")
 

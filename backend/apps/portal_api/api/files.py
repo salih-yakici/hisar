@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_files_service
-from apps.portal_api.services.files_service import FilesService
 from hisar_core.identity import Principal
+from modules.harness.services.files import FilesService
 
 router = APIRouter(prefix="/files", tags=["files"])
 

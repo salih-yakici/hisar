@@ -1,10 +1,10 @@
 import pytest
 
-from apps.portal_api.domain.tenant import TenantStatus
-from apps.portal_api.services.auth_service import AuthService
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.platform.domain.tenant import TenantStatus
+from modules.platform.services.auth import AuthService
 
 from ..fakes import (
     PLATFORM_LIMITS,

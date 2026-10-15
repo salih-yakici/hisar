@@ -14,8 +14,6 @@ from agent_service.services.webhook_service import WebhookDeliverer, WebhookNoti
 from agent_service.workflows.harness import webhook as webhook_workflow
 from apps.portal_api.ports import NOTIFY_QUEUE, PORTAL_APP, Notice, notify_job
 from apps.portal_api.repositories.uow import PgTenantScope
-from apps.portal_api.services.notification_service import NotificationService
-from apps.portal_api.workflows.platform import notify as notify_workflow
 from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
@@ -33,6 +31,8 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.services.notification import NotificationService
+from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.pg_tables import PgStudioTables
 from tests.portal_api.fakes import FakeNotifier
 

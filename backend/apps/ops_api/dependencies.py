@@ -13,30 +13,20 @@ from dbos import DBOSClient
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from apps.portal_api.adapters.dns_resolver import SystemResolver
-from apps.portal_api.adapters.keycloak_admin import KeycloakAdmin
-from apps.portal_api.adapters.keycloak_oidc import KeycloakOIDC
-from apps.portal_api.adapters.litellm_admin import LiteLLMAdmin
-from apps.portal_api.adapters.litellm_usage import LiteLLMUsage
-from apps.portal_api.adapters.redis_stores import RedisLoginStateStore, RedisRateLimiter, RedisSessionStore
+from apps.ops_api.views.console import OpsConsoleService
+from apps.ops_api.views.health import OpsHealthService
 from apps.portal_api.config import get_ops_settings
 from apps.portal_api.dependencies import usage_model_label
 from apps.portal_api.domain.assistant_health import HealthThresholds
-from apps.portal_api.repositories.directory import PgTenantDirectory
-from apps.portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue, PgProvisioningLock
 from apps.portal_api.repositories.uow import PgTenantScope
 from apps.portal_api.services.assistant_health_service import AssistantHealthService
-from apps.portal_api.services.ops_auth_service import OpsAuthService
-from apps.portal_api.services.ops_console_service import OpsConsoleService
-from apps.portal_api.services.ops_health_service import OpsHealthService
-from apps.portal_api.services.ops_limits_service import OpsLimitsService
-from apps.portal_api.services.ops_sso_service import OpsSsoService
-from apps.portal_api.services.provisioning_service import ProvisioningService
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
+from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.sealedbox import SealedBox
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.services.mcp_service import McpService
 from modules.conversations.adapters.pg_tables import PgConversationsTables
@@ -49,9 +39,21 @@ from modules.inference.services.pricing_service import PricingService
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
+from modules.platform.adapters.dns_resolver import SystemResolver
+from modules.platform.adapters.keycloak_admin import KeycloakAdmin
+from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
+from modules.platform.adapters.litellm_admin import LiteLLMAdmin
+from modules.platform.adapters.litellm_usage import LiteLLMUsage
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
+from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
+from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
+from modules.platform.services.ops_auth import OpsAuthService
+from modules.platform.services.ops_limits import OpsLimitsService
+from modules.platform.services.ops_sso import OpsSsoService
+from modules.platform.services.provisioning import ProvisioningService
 from modules.studio.adapters.pg_tables import PgStudioTables
 
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir

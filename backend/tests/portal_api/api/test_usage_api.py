@@ -43,7 +43,7 @@ async def test_tenant_without_team_gets_empty_report(client, idp, world, usage):
 
 async def test_usage_is_shown_at_customer_price_with_monthly_budget(client, idp, world, usage, gateway):
     """ADR-030: harcama kurum fiyatıyla (liste × çarpan); aylık bütçe ve bu ayki harcama da."""
-    from apps.portal_api.domain.billing import Billing
+    from modules.platform.domain.billing import Billing
 
     t = await _setup(client, idp, world)
     world.billing = {t.id: Billing(price_factor=0.5, monthly_budget=100)}

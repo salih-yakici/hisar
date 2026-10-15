@@ -8,10 +8,10 @@ from apps.portal_api.api.schemas import FeaturesOut, LogoutOut, MeOut, SignupOut
 from apps.portal_api.api.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_auth_service, get_features, get_me_service, get_model_catalog
-from apps.portal_api.domain.session import SessionData
-from apps.portal_api.services.auth_service import AuthService, LoginStart
-from apps.portal_api.services.me_service import MeService
 from hisar_core.errors import AppError
+from modules.platform.domain.session import SessionData
+from modules.platform.services.auth import AuthService, LoginStart
+from modules.platform.services.me import MeService
 
 router = APIRouter(prefix="/auth")
 _BACKCHANNEL_MAX_BODY = 16_384

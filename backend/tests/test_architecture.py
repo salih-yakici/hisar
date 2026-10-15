@@ -199,7 +199,7 @@ EVALS = BACKEND.parent / "evals"
 _INTERNAL = (*(s for s in SERVICES if "/" not in s), "apps", "hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
-    ("guardrails/run_eval.py", "apps.portal_api.domain.guardrails"),                       # M6 (platform: koruma)
+    ("guardrails/run_eval.py", "modules.platform.domain.guardrails"),                       # M6 (platform: koruma)
 }
 
 

@@ -12,9 +12,9 @@ from apps.portal_api.api.schemas import (
 )
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_sso_service
-from apps.portal_api.domain.sso import CLAIM_DEFAULTS, SsoConfig, status_label
-from apps.portal_api.services.sso_service import SsoService, SsoView
 from hisar_core.identity import Principal
+from modules.platform.domain.sso import CLAIM_DEFAULTS, SsoConfig, status_label
+from modules.platform.services.sso import SsoService, SsoView
 
 router = APIRouter(prefix="/tenants/me/sso")
 

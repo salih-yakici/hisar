@@ -4,69 +4,26 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from apps.portal_api.adapters.dns_resolver import SystemResolver
-from apps.portal_api.adapters.dns_txt import SystemTxtResolver
 from apps.portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
-from apps.portal_api.adapters.keycloak_admin import KeycloakUserAdmin
-from apps.portal_api.adapters.keycloak_oidc import KeycloakOIDC
-from apps.portal_api.adapters.litellm_admin import LiteLLMAdmin
-from apps.portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
-from apps.portal_api.adapters.litellm_usage import LiteLLMUsage
-from apps.portal_api.adapters.redis_stores import (
-    RedisEmbedSessionStore,
-    RedisLoginStateStore,
-    RedisRateLimiter,
-    RedisSessionStore,
-)
+from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
 from apps.portal_api.adapters.search_key import PortalSearchKeys
-from apps.portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from apps.portal_api.adapters.status_probe import HttpServiceProbe
-from apps.portal_api.adapters.storage_masker import GuardrailStorageMasker
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.domain.usage import model_labeler
 from apps.portal_api.ports import (
     EVENT_SUBSCRIPTIONS,
     PORTAL_APP,
-    ApiKeyGateway,
-    ChatKeyStore,
     EmbedSessionStore,
-    GuardrailGateway,
-    HostResolver,
-    IdentityProvider,
-    IdentityUsers,
-    LoginStateStore,
-    Notifier,
-    RateLimiter,
     SandboxFiles,
     ServiceProbe,
-    SessionStore,
-    TenantDirectory,
     TenantScope,
-    TxtResolver,
-    UsageSource,
 )
-from apps.portal_api.repositories.directory import PgTenantDirectory
 from apps.portal_api.repositories.uow import PgTenantScope
-from apps.portal_api.services.access_service import AccessService
-from apps.portal_api.services.api_keys_service import ApiKeysService
 from apps.portal_api.services.assistant_health_service import AssistantHealthService
 from apps.portal_api.services.assistant_insights_service import AssistantInsightsService
-from apps.portal_api.services.auth_service import AuthService
-from apps.portal_api.services.change_requests_service import ChangeRequestsService
 from apps.portal_api.services.embed_service import EmbedService
-from apps.portal_api.services.files_service import FilesService
-from apps.portal_api.services.guardrails_service import GuardrailsService
 from apps.portal_api.services.integrity_service import DanglingReferences
-from apps.portal_api.services.me_service import MeService
-from apps.portal_api.services.notification_service import NotificationService
 from apps.portal_api.services.run_trace_service import RunTraceService
-from apps.portal_api.services.signup_service import SignupService
-from apps.portal_api.services.sso_service import SsoService
-from apps.portal_api.services.tenant_service import TenantService
 from apps.portal_api.services.usage_service import UsageService
-from apps.portal_api.services.users_service import UsersService
-from apps.portal_api.services.webhooks_service import WebhooksService
-from apps.portal_api.workflows.platform.retention import IdempotencyRetention
 from hisar_core import metrics
 from hisar_core.archive import bounds_from
 from hisar_core.durable import DbosJobs, DbosRetention
@@ -74,6 +31,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents, Schedule
 from hisar_core.limits import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.bridge_client import HttpApiBridge
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
@@ -100,6 +58,8 @@ from modules.evaluation.services.runner import EvalRunner
 from modules.harness.adapters.context_config import PydanticContextValidator
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.services.files import FilesService
+from modules.harness.services.webhooks import WebhooksService
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
@@ -121,12 +81,51 @@ from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.dns_resolver import SystemResolver
+from modules.platform.adapters.dns_txt import SystemTxtResolver
+from modules.platform.adapters.keycloak_admin import KeycloakUserAdmin
+from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
+from modules.platform.adapters.litellm_admin import LiteLLMAdmin
+from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
+from modules.platform.adapters.litellm_usage import LiteLLMUsage
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
+from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
+from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
+from modules.platform.adapters.storage_masker import GuardrailStorageMasker
 from modules.platform.contract import CallKeys
+from modules.platform.domain.usage import model_labeler
+from modules.platform.ports import (
+    ApiKeyGateway,
+    ChatKeyStore,
+    GuardrailGateway,
+    HostResolver,
+    IdentityProvider,
+    IdentityUsers,
+    LoginStateStore,
+    Notifier,
+    RateLimiter,
+    SessionStore,
+    TenantDirectory,
+    TxtResolver,
+    UsageSource,
+)
+from modules.platform.services.access import AccessService
+from modules.platform.services.api_keys import ApiKeysService
+from modules.platform.services.auth import AuthService
+from modules.platform.services.change_requests import ChangeRequestsService
+from modules.platform.services.guardrails import GuardrailsService
+from modules.platform.services.me import MeService
+from modules.platform.services.notification import NotificationService
+from modules.platform.services.signup import SignupService
+from modules.platform.services.sso import SsoService
+from modules.platform.services.tenant import TenantService
+from modules.platform.services.users import UsersService
+from modules.platform.workflows.retention import IdempotencyRetention
 from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains

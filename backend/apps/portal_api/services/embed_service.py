@@ -6,7 +6,6 @@ from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from apps.portal_api.domain.api_key import INTERNAL_PURPOSES
 from apps.portal_api.domain.embed import (
     EmbedSession,
     clean_groups,
@@ -15,8 +14,7 @@ from apps.portal_api.domain.embed import (
     new_token,
     token_digest,
 )
-from apps.portal_api.domain.tenant import TenantStatus
-from apps.portal_api.ports import ApiKeyGateway, ChatKeyStore, EmbedSessionStore, RateLimiter, SandboxFiles, TenantScope
+from apps.portal_api.ports import EmbedSessionStore, SandboxFiles, TenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
@@ -29,6 +27,9 @@ from modules.conversations.contract import (
     clean_messages,
 )
 from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
+from modules.platform.domain.api_key import INTERNAL_PURPOSES
+from modules.platform.domain.tenant import TenantStatus
+from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
 from modules.studio.contract import clean_environment, clean_origin, default_preset
 
 log = logging.getLogger("hisar.embed")

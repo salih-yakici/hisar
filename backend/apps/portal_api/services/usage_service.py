@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from apps.portal_api.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
 from apps.portal_api.domain.assistant_health import BUILTIN_NAMES
-from apps.portal_api.domain.usage import (
+from apps.portal_api.ports import TenantScope
+from hisar_core.identity import Principal, Role
+from modules.platform.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
+from modules.platform.domain.usage import (
     NamedUsage,
     UsageReport,
     by_key,
@@ -18,8 +20,7 @@ from apps.portal_api.domain.usage import (
     relabel_models,
     total,
 )
-from apps.portal_api.ports import ApiKeyGateway, TenantScope, UsageSource
-from hisar_core.identity import Principal, Role
+from modules.platform.ports import ApiKeyGateway, UsageSource
 
 
 def assistant_tag(tenant_id, slug: str) -> str:

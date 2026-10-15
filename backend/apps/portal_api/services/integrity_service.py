@@ -10,8 +10,9 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from apps.portal_api.ports import TenantDirectory, TenantScope
+from apps.portal_api.ports import TenantScope
 from hisar_core import metrics
+from modules.platform.ports import TenantDirectory
 
 log = logging.getLogger("hisar.integrity")
 REFERENCES = ("assistant_collections.collection", "conversations.assistant", "conversations.collection",

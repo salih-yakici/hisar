@@ -17,9 +17,9 @@ from apps.portal_api.dependencies import (
     get_question_insights_service,
     get_tenant_service,
 )
-from apps.portal_api.services.tenant_service import TenantService
 from hisar_core.identity import Principal
 from modules.conversations.contract import QuestionInsights
+from modules.platform.services.tenant import TenantService
 from modules.studio.contract import AgentInstructions, AssistantPublishing, GeneralAssistant
 
 router = APIRouter(prefix="/tenants")

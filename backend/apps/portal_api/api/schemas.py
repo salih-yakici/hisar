@@ -13,8 +13,8 @@ from apps.portal_api.api.conversations_schemas import (
     PortalChatIn,
 )
 from apps.portal_api.api.studio_schemas import AssistantDraftIn
-from apps.portal_api.domain.tenant import SLUG_PATTERN, TenantStatus
 from hisar_core.identity import Role
+from modules.platform.domain.tenant import SLUG_PATTERN, TenantStatus
 
 
 class SignupIn(BaseModel):

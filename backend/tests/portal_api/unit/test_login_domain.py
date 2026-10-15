@@ -1,6 +1,6 @@
 import pytest
 
-from apps.portal_api.domain.login import LoginState, safe_next
+from modules.platform.domain.login import LoginState, safe_next
 
 
 def test_pkce_s256_matches_rfc7636_vector():
@@ -34,7 +34,7 @@ def test_safe_next_blocks_open_redirect(raw, expected):
 
 
 def test_session_absolute_expiry():
-    from apps.portal_api.domain.session import SessionData
+    from modules.platform.domain.session import SessionData
 
     s = SessionData("u", "u@test", True, None, created_at=1000.0)
     assert not s.expired(now=1000.0 + 35999, max_age_s=36000)
@@ -42,7 +42,7 @@ def test_session_absolute_expiry():
 
 
 def test_legacy_session_without_created_at_is_expired():
-    from apps.portal_api.domain.session import SessionData
+    from modules.platform.domain.session import SessionData
 
     old = SessionData.from_dict({"subject": "u", "email": "e", "email_verified": True, "tenant_id": None})
     assert old.expired(now=1_800_000_000, max_age_s=36000)

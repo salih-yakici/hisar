@@ -8,13 +8,14 @@ from uuid import UUID
 
 from apps.portal_api.domain.assistant_health import BUILTIN_NAMES
 from apps.portal_api.domain.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
-from apps.portal_api.domain.usage import clean_range, fill_days, price_days, total
-from apps.portal_api.ports import TenantScope, UsageSource
+from apps.portal_api.ports import TenantScope
 from apps.portal_api.services.assistant_health_service import AssistantHealthService
 from apps.portal_api.services.usage_service import assistant_tag
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from modules.evaluation.contract import RunStatus
+from modules.platform.domain.usage import clean_range, fill_days, price_days, total
+from modules.platform.ports import UsageSource
 
 _NOT_FOUND = ("not_found", 404, "Asistan bulunamadı")
 

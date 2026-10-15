@@ -9,10 +9,10 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from apps.portal_api.domain.assistant_health import name_of
-from apps.portal_api.domain.usage import clean_range
 from apps.portal_api.ports import TenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
+from modules.platform.domain.usage import clean_range
 
 PAGE = 50
 END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)

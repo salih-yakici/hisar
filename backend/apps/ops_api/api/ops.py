@@ -16,6 +16,8 @@ from apps.ops_api.dependencies import (
     get_ops_sso,
     get_pricing,
 )
+from apps.ops_api.views.console import OpsConsoleService
+from apps.ops_api.views.health import PERIODS, OpsHealthService
 from apps.portal_api.api.schemas import (
     AssistantHealthReportOut,
     LogoutOut,
@@ -49,17 +51,15 @@ from apps.portal_api.api.security import client_ip
 from apps.portal_api.api.sso import config_out
 from apps.portal_api.api.usage import health_report_out, metrics_out
 from apps.portal_api.config import get_ops_settings
-from apps.portal_api.domain.operator import TenantSummary, operator_actor, ops_tools
-from apps.portal_api.domain.session import SessionData
-from apps.portal_api.domain.sso import status_label
-from apps.portal_api.domain.tenant import TenantStatus
-from apps.portal_api.services.ops_auth_service import OpsAuthService
-from apps.portal_api.services.ops_console_service import OpsConsoleService
-from apps.portal_api.services.ops_health_service import PERIODS, OpsHealthService
-from apps.portal_api.services.ops_limits_service import OpsLimitsService
-from apps.portal_api.services.ops_sso_service import OpsSsoService
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelPrice, PriceChange, Pricing
+from modules.platform.domain.operator import TenantSummary, operator_actor, ops_tools
+from modules.platform.domain.session import SessionData
+from modules.platform.domain.sso import status_label
+from modules.platform.domain.tenant import TenantStatus
+from modules.platform.services.ops_auth import OpsAuthService
+from modules.platform.services.ops_limits import OpsLimitsService
+from modules.platform.services.ops_sso import OpsSsoService
 
 OPS_SESSION_COOKIE = "hisar_ops_session"
 OPS_LOGIN_COOKIE = "hisar_ops_login"

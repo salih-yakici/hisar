@@ -6,12 +6,6 @@ from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.portal_api.ports import EVENT_SUBSCRIPTIONS
-from apps.portal_api.repositories.billing import PgBillingRepository
-from apps.portal_api.repositories.guardrails import PgGuardrailRepository
-from apps.portal_api.repositories.limits import PgLimitHistory
-from apps.portal_api.repositories.sso import PgSsoRepository
-from apps.portal_api.repositories.tenants import PgTenantRepository
-from apps.portal_api.repositories.users import PgUserRepository
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import Job, JobEvents
@@ -22,6 +16,12 @@ from modules.conversations.contract import ConversationsTablesFor
 from modules.evaluation.contract import EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
+from modules.platform.adapters.pg_billing import PgBillingRepository
+from modules.platform.adapters.pg_guardrails import PgGuardrailRepository
+from modules.platform.adapters.pg_limit_history import PgLimitHistory
+from modules.platform.adapters.pg_sso import PgSsoRepository
+from modules.platform.adapters.pg_tenants import PgTenantRepository
+from modules.platform.adapters.pg_users import PgUserRepository
 from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
 from modules.studio.contract import StudioTablesFor
 

@@ -8,9 +8,9 @@ from fastapi.responses import JSONResponse
 from apps.portal_api.api.schemas import ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_change_requests_service
-from apps.portal_api.services.change_requests_service import ChangeRequestsService
 from hisar_core.identity import Principal
 from modules.platform.contract import ChangeRequest, PendingApproval
+from modules.platform.services.change_requests import ChangeRequestsService
 
 log = logging.getLogger("hisar.change_requests")
 router = APIRouter(prefix="/change-requests")

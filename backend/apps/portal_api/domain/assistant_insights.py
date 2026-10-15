@@ -11,8 +11,8 @@ from datetime import date, datetime
 from uuid import UUID
 
 from apps.portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
-from apps.portal_api.domain.usage import DayUsage, Metrics
 from modules.conversations.contract import Satisfaction
+from modules.platform.domain.usage import DayUsage, Metrics
 
 EVAL_HISTORY = 5
 

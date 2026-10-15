@@ -2,11 +2,11 @@
 from fastapi import Depends, Request
 
 from apps.portal_api.dependencies import get_access_service, get_session_store
-from apps.portal_api.domain.session import SessionData
-from apps.portal_api.ports import SessionStore
-from apps.portal_api.services.access_service import AccessService
 from hisar_core.errors import AppError, bind_tenant
 from hisar_core.identity import Principal
+from modules.platform.domain.session import SessionData
+from modules.platform.ports import SessionStore
+from modules.platform.services.access import AccessService
 
 SESSION_COOKIE = "hisar_session"
 LOGIN_COOKIE = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)

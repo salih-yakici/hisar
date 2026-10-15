@@ -5,8 +5,8 @@ import uuid
 import httpx
 import pytest
 
-from apps.portal_api.adapters.litellm_guardrails import LiteLLMGuardrails, resource_name
 from hisar_core.errors import AppError
+from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails, resource_name
 
 T = uuid.uuid4()
 NAME = resource_name(T)

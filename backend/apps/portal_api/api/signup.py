@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends, Request
 from apps.portal_api.api.schemas import SignupIn, SignupOut
 from apps.portal_api.api.security import client_ip, current_session
 from apps.portal_api.dependencies import get_signup_service
-from apps.portal_api.domain.session import SessionData
-from apps.portal_api.services.signup_service import SignupService
+from modules.platform.domain.session import SessionData
+from modules.platform.services.signup import SignupService
 
 router = APIRouter(prefix="/signup")
 

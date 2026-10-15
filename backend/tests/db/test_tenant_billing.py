@@ -5,10 +5,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.domain.billing import Billing
-from apps.portal_api.repositories.billing import PgBillingRepository
-from apps.portal_api.repositories.ops import PgOpsDirectory
 from hisar_core.db import tenant_session
+from modules.platform.adapters.pg_billing import PgBillingRepository
+from modules.platform.adapters.pg_ops import PgOpsDirectory
+from modules.platform.domain.billing import Billing
 
 
 async def test_only_ops_role_writes_billing_and_app_reads_own(app_engine, ops_engine, tenants):

@@ -12,9 +12,9 @@ from apps.portal_api.api.schemas import (
 )
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_guardrails_service
-from apps.portal_api.domain.guardrails import CustomRule, EntityRule, GuardrailSettings, Pack
-from apps.portal_api.services.guardrails_service import GuardrailsService, GuardrailState
 from hisar_core.identity import Principal
+from modules.platform.domain.guardrails import CustomRule, EntityRule, GuardrailSettings, Pack
+from modules.platform.services.guardrails import GuardrailsService, GuardrailState
 
 router = APIRouter(prefix="/guardrails")
 

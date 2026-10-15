@@ -28,14 +28,8 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.dependencies import build_mcp, build_package_publisher, build_provisioning
-from apps.portal_api.adapters.litellm_admin import LiteLLMAdmin
-from apps.portal_api.adapters.redis_stores import RedisRateLimiter
 from apps.portal_api.config import get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, build_model_reconciler, get_model_catalog, tenant_scope
-from apps.portal_api.domain.tenant import TenantStatus
-from apps.portal_api.repositories.directory import PgTenantDirectory
-from apps.portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
-from apps.portal_api.services.api_keys_service import ApiKeysService
 from apps.portal_api.services.eval_setup_service import EvalSetupService
 from hisar_core import durable
 from hisar_core.db import make_engine
@@ -43,12 +37,19 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.ratelimit import RedisRateLimiter
+from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.package_files import load_package
+from modules.platform.adapters.litellm_admin import LiteLLMAdmin
+from modules.platform.adapters.pg_ops import PgOpsDirectory
+from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.domain.tenant import TenantStatus
+from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
