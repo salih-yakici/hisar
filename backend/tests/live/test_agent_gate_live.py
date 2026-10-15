@@ -7,8 +7,8 @@ import pytest
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError
 
-from apps.agent_service.adapters import redis_gate
 from apps.agent_service.config import get_agent_settings
+from modules.harness.adapters import redis_gate
 
 pytestmark = pytest.mark.live
 

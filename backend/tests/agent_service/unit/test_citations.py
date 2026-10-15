@@ -1,7 +1,7 @@
 import uuid
 
-from apps.agent_service.domain.agent import Source
-from apps.agent_service.domain.citations import repair_citations
+from modules.harness.domain.agent import Source
+from modules.harness.domain.citations import repair_citations
 
 IZIN, SOZ = uuid.uuid4(), uuid.uuid4()
 SOURCES = [

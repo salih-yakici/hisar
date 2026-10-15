@@ -8,9 +8,6 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.agent_service.adapters.webhooks_db import DbWebhooks
-from apps.agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
-from apps.agent_service.workflows.harness import webhook as webhook_workflow
 from apps.portal_api.wiring.events import PORTAL_APP
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
@@ -21,7 +18,10 @@ from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.adapters.webhooks_db import DbWebhooks
 from modules.harness.contract import WEBHOOK_APP, WEBHOOK_QUEUE
+from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
+from modules.harness.workflows import webhook as webhook_workflow
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE, ingest_job, ingest_job_id
@@ -177,11 +177,11 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
 async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(app_engine, client, tenants):
     """H20 adım 8c: thread silinince olay silmeyle aynı transaction'da; harness tüketicisi (runs-worker) süren koşuyu
     iptal eder, öteki koşuları, karar verilmemiş onayları ve checkpoint'leri siler; karar verilmişler kalır."""
-    from apps.agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, THREAD_EVENT_SUBSCRIPTIONS
-    from apps.agent_service.workflows.harness import events as harness_events  # noqa: F401 — tüketici kaydolur
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.conversations.adapters.pg_threads import PgThreads
+    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, THREAD_EVENT_SUBSCRIPTIONS
+    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
 
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
@@ -217,11 +217,11 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
 async def test_installation_removed_event_drops_pending_approvals(app_engine, ops_engine, client, tenants):
     """MP adım 4b: kurulum kaldırılınca olay silmeyle aynı transaction'da (portal-api); harness tüketicisi
     (runs-worker) kurulu ajanın karar bekleyen onaylarını siler, karar verilmişler ve başka ajanınkiler kalır."""
-    from apps.agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
-    from apps.agent_service.workflows.harness import events as harness_events  # noqa: F401 — tüketici kaydolur
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
+    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
     from tests.db.test_marketplace_schema import _package
 

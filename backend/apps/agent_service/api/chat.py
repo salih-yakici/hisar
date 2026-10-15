@@ -3,10 +3,10 @@ from fastapi.responses import StreamingResponse
 
 from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_chat_service, get_run_service
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.domain.chat import Completion, Stream
-from apps.agent_service.services.chat_service import ChatService
-from apps.agent_service.services.run_service import RunService
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.chat import Completion, Stream
+from modules.harness.services.chat_service import ChatService
+from modules.harness.services.run_service import RunService
 
 router = APIRouter()
 

@@ -1,9 +1,9 @@
 from fastapi import Depends, Request
 
 from apps.agent_service.dependencies import get_caller_service
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.services.caller_service import CallerService
 from hisar_core.errors import AppError, bind_tenant
+from modules.harness.domain.caller import CallerKey
+from modules.harness.services.caller_service import CallerService
 
 
 async def get_caller(request: Request, callers: CallerService = Depends(get_caller_service)) -> CallerKey:

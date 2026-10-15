@@ -8,11 +8,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.ports import CatalogTool, McpServer, PendingAction, StoredAssistant
-from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from apps.agent_service.services.chat_service import ChatService
 from hisar_core.errors import AppError
+from modules.harness.domain.caller import CallerKey
+from modules.harness.ports import CatalogTool, McpServer, PendingAction, StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.chat_service import ChatService
 from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import (

@@ -1,0 +1,72 @@
+"""Webhook bildirimi (ADR-048): çalıştırma durumu değişince kurumun adreslerine imzalı, içeriksiz POST.
+
+Notifier istek / işçi içinde teslim kaydını açar; teslim işi kayıtla aynı transaction'da kuyruğa girer (DBOS, H17;
+gönderim beklenmez). Deliverer webhook-worker'daki iş akışının adımıdır: bir deneme yapar, sonucu yazar ve tekrar
+gerekiyorsa bekleme süresini döner (`webhook_retries`, üstel geri çekilme; beklemeyi iş akışı dayanıklı uykuyla
+yapar). Son denemede de düşerse adresin art arda hata sayacı artar, eşikte adres askıya alınır. Bildirim hatası
+çalıştırmayı hiçbir zaman bozmaz.
+"""
+from __future__ import annotations
+
+import logging
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+from modules.harness.domain import webhook_delivery as webhook
+from modules.harness.ports import TenantLimits, Webhooks, WebhookSender
+
+log = logging.getLogger("hisar.webhook")
+
+
+class WebhookNotifier:
+    def __init__(self, hooks: Webhooks) -> None:
+        self._hooks = hooks
+
+    async def run_changed(self, tenant_id: UUID, run: dict, run_webhook: UUID | None = None) -> None:
+        """`run_webhook`: koşu başına webhook (H20 adım 8d) — aboneliği olmasa da bu koşunun olaylarını alır."""
+        event = webhook.event_for(run.get("status", ""))
+        if event is None:
+            return
+        try:
+            targets = await self._hooks.subscribers(tenant_id, event)
+            if run_webhook is not None and run_webhook not in targets:
+                targets = [*targets, run_webhook]
+            for webhook_id in targets:
+                await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
+        except (AppError, OSError) as exc:      # bildirim çalıştırmayı bozmaz
+            log.warning("webhook.enqueue_failed", extra={"error": type(exc).__name__})
+
+
+class WebhookDeliverer:
+    def __init__(self, hooks: Webhooks, sender: WebhookSender, limits: TenantLimits) -> None:
+        self._hooks, self._sender, self._limits = hooks, sender, limits
+
+    async def deliver(self, tenant_id: UUID, delivery_id: UUID) -> tuple[str, int]:
+        """Tek deneme → (sonuç, tekrar için bekleme sn; tekrar yoksa 0)."""
+        d = await self._hooks.delivery(tenant_id, delivery_id)
+        if d is None or d["status"] != "pending":
+            return "skipped", 0
+        if d["webhook_status"] != "active":
+            await self._hooks.record(tenant_id, delivery_id, False, d["attempts"], "webhook_suspended", True,
+                                     webhook.SUSPEND_AFTER)
+            return "suspended", 0
+        raw = webhook.body(d["payload"])
+        attempt = d["attempts"] + 1
+        ok, error = await self._sender.post(d["url"], raw, {
+            "Content-Type": "application/json", "User-Agent": "Hisar-Webhook/1",
+            "X-Hisar-Event": d["event"], "X-Hisar-Signature": webhook.sign(d["secret"], raw),
+            "Idempotency-Key": str(d["payload"].get("id", delivery_id))})
+        retries = await self._limits.get(tenant_id, Limit.WEBHOOK_RETRIES)
+        final = ok or attempt >= retries
+        suspended = await self._hooks.record(tenant_id, delivery_id, ok, attempt, error, final, webhook.SUSPEND_AFTER)
+        log.info("webhook.delivery", extra={"ok": ok, "attempt": attempt, "event": d["event"],
+                                            **({"error": error} if error else {})})
+        if suspended:
+            log.warning("webhook.suspended", extra={"webhook_id": str(d["webhook_id"])})
+        if not final:
+            return "retry", webhook.backoff_s(attempt)
+        return ("delivered" if ok else "failed"), 0
+
+    async def aclose(self) -> None:
+        await self._sender.aclose()

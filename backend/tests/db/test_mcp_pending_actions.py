@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.agent_service.adapters.pending_actions_db import DbPendingActions
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from modules.harness.adapters.pending_actions_db import DbPendingActions
 from modules.platform.adapters.pg_audit import PgAuditLog
 
 ARGS = {"projectKey": "SCRUM", "summary": "Gizli müşteri adı"}

@@ -1,5 +1,5 @@
 """Bağlam bütçesi (ADR-032): geçmiş penceresi, eski araç çıktılarının kısaltılması, sığmayan istek reddi."""
-from apps.agent_service.domain.context import (
+from modules.harness.domain.context import (
     COMPACTED,
     compact_tool_results,
     estimate_tokens,
@@ -44,8 +44,8 @@ def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
     import pytest
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    from apps.agent_service.services.harness import BudgetEdit
     from hisar_core.errors import AppError
+    from modules.harness.services.harness import BudgetEdit
 
     def tool(i):
         return [AIMessage("", tool_calls=[{"id": f"c{i}", "name": "ara", "args": {}}]),

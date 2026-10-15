@@ -20,8 +20,6 @@ from types import SimpleNamespace  # noqa: E402
 import httpx  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
-from apps.agent_service.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
-from apps.agent_service.adapters.checkpointer import TenantCheckpointers, conninfo  # noqa: E402
 from apps.agent_service.config import get_agent_settings  # noqa: E402
 from apps.agent_service.dependencies import (  # noqa: E402
     build_file_store,
@@ -31,15 +29,17 @@ from apps.agent_service.dependencies import (  # noqa: E402
     build_sandbox,
     build_scaling,
 )
-from apps.agent_service.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, RUNS_QUEUE  # noqa: E402
-from apps.agent_service.workflows.harness import events, runs  # noqa: E402, F401 — events: tüketiciler kaydolur
-from apps.agent_service.workflows.harness.retention import HarnessRetention  # noqa: E402
 from hisar_core import durable, metrics  # noqa: E402
 from hisar_core.config import get_settings  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from hisar_core.jobs import Queue, Schedule  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
+from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints  # noqa: E402
+from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo  # noqa: E402
+from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, RUNS_QUEUE  # noqa: E402
+from modules.harness.workflows import events, runs  # noqa: E402, F401 — events: tüketiciler kaydolur
+from modules.harness.workflows.retention import HarnessRetention  # noqa: E402
 from modules.platform.adapters.pg_directory import PgTenantIds  # noqa: E402
 from modules.platform.adapters.pg_limits import PgTenantLimits  # noqa: E402
 from modules.studio.adapters.catalog_files import load_skills  # noqa: E402

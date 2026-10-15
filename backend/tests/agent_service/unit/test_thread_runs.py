@@ -8,10 +8,10 @@ from dataclasses import replace
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from apps.agent_service.services.run_service import RunService
-from apps.agent_service.services.thread_runs import ThreadRunService
-from apps.agent_service.services.thread_service import ThreadService
 from hisar_core.errors import AppError
+from modules.harness.services.run_service import RunService
+from modules.harness.services.thread_runs import ThreadRunService
+from modules.harness.services.thread_service import ThreadService
 from tests.agent_service.fakes import FakeTenantLimits, checkpoints_of
 from tests.contracts.conversations.fakes import FakeThreads
 
@@ -42,7 +42,7 @@ class World:
         return ThreadRunService(threads, self.store, runs, self.handle, Limits()), threads
 
     async def thread(self):
-        from apps.agent_service.domain.run import key_ref
+        from modules.harness.domain.run import key_ref
         return str((await self.threads.create(API.tenant_id, key_ref(API.key), {})).id)
 
 
@@ -207,8 +207,8 @@ async def test_thread_status_filter_uses_runs():
 async def test_prefetch_messages_accumulate_with_valid_tool_pairs(monkeypatch):
     """Ön aramanın yapay çağrısı her koşuda tekil kimlikle: thread'de birikir, öncekini ezmez; her araç sonucu
     kendinden önceki çağrıya bağlı (katı modeller eşleşmeyen araç sonucunu reddeder)."""
-    from apps.agent_service.domain import assistant as assistants
-    from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+    from modules.harness.domain import assistant as assistants
+    from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 
     from .test_agent_runner import Library, Search
     from .test_agent_runner import Limits as RunnerLimits
@@ -267,7 +267,7 @@ async def _collect(chunks) -> bytes:
 
 async def test_run_touches_thread_and_delete_publishes_event():
     """Koşu thread'in son etkinliğini günceller (konuşma saklaması kullanılan thread'i silmesin); silme olayı (8c)."""
-    from apps.agent_service.domain.run import key_ref
+    from modules.harness.domain.run import key_ref
     world = World(ScriptedModel(answer("Tamam.")))
     runs, threads = world.service()
     tid = await world.thread()
@@ -280,8 +280,8 @@ async def test_run_touches_thread_and_delete_publishes_event():
 
 def test_thread_event_subscriptions_match_across_publishers():
     """Yayımcı iki süreç (agent-service, ingest-worker) aynı aboneyi bilir (servisler birbirini import etmez)."""
-    from apps.agent_service.ports import THREAD_EVENT_SUBSCRIPTIONS as AGENT
     from apps.ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS as INGEST
+    from modules.harness.ports import THREAD_EVENT_SUBSCRIPTIONS as AGENT
     assert AGENT == INGEST
 
 

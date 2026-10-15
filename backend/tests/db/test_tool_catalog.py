@@ -6,14 +6,14 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from apps.agent_service.adapters.runs_db import DbRunStore
-from apps.agent_service.adapters.webhooks_db import DbWebhooks
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
 from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import McpTool
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
+from modules.harness.adapters.runs_db import DbRunStore
+from modules.harness.adapters.webhooks_db import DbWebhooks
 from modules.platform.adapters.pg_audit import PgAuditLog
 
 

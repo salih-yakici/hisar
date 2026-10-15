@@ -293,7 +293,7 @@ async def test_unknown_assistant_is_404_and_never_reaches_model(client, litellm)
 
 
 async def test_caller_key_not_in_repr():
-    from apps.agent_service.domain.caller import CallerKey
+    from modules.harness.domain.caller import CallerKey
 
     assert "sk-acme" not in repr(CallerKey(key="sk-acme", tenant_id=uuid.UUID(ACME), alias="a"))
 

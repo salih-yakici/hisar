@@ -9,8 +9,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from apps.agent_service.api.auth import get_caller
 from apps.agent_service.api.schemas import RunAction, RunCreate, RunOut
 from apps.agent_service.dependencies import get_run_service
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.services.run_service import Accepted, Done, Events, RunService
+from modules.harness.domain.caller import CallerKey
+from modules.harness.services.run_service import Accepted, Done, Events, RunService
 
 router = APIRouter(prefix="/v1/runs")
 

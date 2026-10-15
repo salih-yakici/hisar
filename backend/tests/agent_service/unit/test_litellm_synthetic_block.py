@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from apps.agent_service.adapters.litellm import _chunks, _relay_checked
 from hisar_core.errors import AppError
+from modules.harness.adapters.litellm import _chunks, _relay_checked
 
 
 def _sse(*contents: str, finish: str = "stop") -> list[bytes]:

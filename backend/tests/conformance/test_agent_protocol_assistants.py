@@ -11,8 +11,8 @@ from langgraph_sdk.client import LangGraphClient
 
 from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_assistant_store, get_tenant_limits
-from apps.agent_service.domain.caller import CallerKey
 from apps.agent_service.main import create_app
+from modules.harness.domain.caller import CallerKey
 from modules.studio.contract import Definition
 from tests.agent_service.fakes import FakeTenantLimits
 from tests.contracts.studio.fakes import FakeAssistantCatalog

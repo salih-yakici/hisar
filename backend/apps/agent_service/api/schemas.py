@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from apps.agent_service.domain.run import CONTENT_MAX, MESSAGES_MAX
+from modules.harness.domain.run import CONTENT_MAX, MESSAGES_MAX
 
 
 class Message(BaseModel):

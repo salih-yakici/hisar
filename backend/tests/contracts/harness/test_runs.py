@@ -16,14 +16,14 @@ from fastapi import Request
 
 from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_chat_service
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.domain.chat import Completion, Stream
-from apps.agent_service.domain.run_stream import AgentProtocolParts
 from apps.agent_service.main import create_app
-from apps.agent_service.services.chat_service import ChatService
 from hisar_core.errors import AppError
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.contract import Runs
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.chat import Completion, Stream
+from modules.harness.domain.run_stream import AgentProtocolParts
+from modules.harness.services.chat_service import ChatService
 from tests.agent_service.fakes import FakeTenantLimits
 from tests.contracts.harness.fakes import FakeRuns, scene
 

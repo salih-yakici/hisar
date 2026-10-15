@@ -5,8 +5,8 @@ import json
 
 from langgraph.checkpoint.memory import InMemorySaver
 
-from apps.agent_service.ports import StoredAssistant
-from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.ports import StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.studio.contract import Definition, Delegate
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_eval import VersionedStore, ask

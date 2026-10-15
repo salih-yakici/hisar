@@ -65,7 +65,7 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
     genel-asistan; kurum raporu ve operatör fonksiyonu aynı eşlemeyi kullanır."""
     from datetime import UTC, datetime, timedelta
 
-    from apps.agent_service.adapters.run_log_db import DbRunLog
+    from modules.harness.adapters.run_log_db import DbRunLog
 
     from .test_assistant_runs import _run
 
@@ -109,8 +109,8 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
     """Analitik ısı haritası ve 👍/👎 grafiği: koşular gün × slug; geri bildirim slug eşlemesiyle günlük."""
     from datetime import UTC, datetime, timedelta
 
-    from apps.agent_service.adapters.run_log_db import DbRunLog
     from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
+    from modules.harness.adapters.run_log_db import DbRunLog
 
     from .test_assistant_runs import _run
 

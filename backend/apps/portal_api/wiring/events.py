@@ -18,6 +18,6 @@ EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, CONVERSATIONS_ON_COLLECTION_DELETED),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, CONVERSATIONS_ON_ASSISTANT_DELETED),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, EVALUATION_ON_ASSISTANT_DELETED),
-    # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (apps.agent_service.ports ile aynı adlar)
+    # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (modules.harness.ports ile aynı adlar)
     Subscription(InstallationRemoved.NAME, "hisar-runs", "harness-events", "harness.on_installation_removed"),
 )

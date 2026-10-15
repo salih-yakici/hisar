@@ -4,11 +4,11 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.domain.chat import Completion, Stream
-from apps.agent_service.services.chat_service import ChatService
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.chat import Completion, Stream
+from modules.harness.services.chat_service import ChatService
 
 from ..fakes import FakeTenantLimits
 

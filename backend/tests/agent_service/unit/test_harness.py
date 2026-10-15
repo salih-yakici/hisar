@@ -8,9 +8,9 @@ import uuid
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
-from apps.agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
+from modules.harness.domain.caller import CallerKey
+from modules.harness.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
+from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
 SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "Hesap",
@@ -156,8 +156,8 @@ async def test_exhausted_empty_answer_is_left_empty_for_the_caller():
 
 async def test_context_budget_runs_inside_framework_context_editing():
     """H20 adım 4: eski araç çıktısı ContextEditingMiddleware içinde (BudgetEdit) yer tutucuya; son çıktı korunur."""
-    from apps.agent_service.domain.context import COMPACTED
-    from apps.agent_service.services.harness import context_budget
+    from modules.harness.domain.context import COMPACTED
+    from modules.harness.services.harness import context_budget
 
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": None, "tool_calls": [
         {"id": "c2", "type": "function", "function": {"name": "calculate", "arguments": '{"expression": "2"}'}}]},

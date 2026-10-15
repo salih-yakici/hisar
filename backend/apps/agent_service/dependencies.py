@@ -4,41 +4,7 @@ import uuid
 import httpx
 from fastapi import Depends, Request
 
-from apps.agent_service.adapters.expression import SimpleEvalCalculator
-from apps.agent_service.adapters.file_store import S3FileStore
-from apps.agent_service.adapters.idempotency_db import DbRunIdempotency
-from apps.agent_service.adapters.litellm import LiteLLMGateway
-from apps.agent_service.adapters.litellm_mcp import LiteLLMMcpClient
-from apps.agent_service.adapters.pending_actions_db import DbPendingActions
-from apps.agent_service.adapters.rag_search import RagSearch
-from apps.agent_service.adapters.redis_gate import RedisGate
-from apps.agent_service.adapters.run_log_db import DbRunLog
-from apps.agent_service.adapters.runs_db import DbRunStore
-from apps.agent_service.adapters.webhook_http import HttpWebhookSender
-from apps.agent_service.adapters.webhooks_db import DbWebhooks
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.ports import (
-    THREAD_EVENT_SUBSCRIPTIONS,
-    AssistantCatalog,
-    DocumentSearch,
-    Library,
-    ModelGateway,
-    TenantGuard,
-    TenantLimits,
-)
-from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
-from apps.agent_service.services.agent_sources import AgentSources, MarketplaceAgentSource, StudioAgentSource
-from apps.agent_service.services.assistant_directory import AssistantDirectory
-from apps.agent_service.services.caller_service import CallerService
-from apps.agent_service.services.chat_service import ChatService
-from apps.agent_service.services.gateway_model import GatewayChatModel
-from apps.agent_service.services.harness import HisarMiddleware, build_agent, hisar_tool
-from apps.agent_service.services.run_service import RunService
-from apps.agent_service.services.thread_runs import ThreadRunService
-from apps.agent_service.services.thread_service import ThreadService
-from apps.agent_service.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
@@ -48,6 +14,40 @@ from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
 from modules.harness.adapters.context_config import json_schema as context_json_schema
+from modules.harness.adapters.expression import SimpleEvalCalculator
+from modules.harness.adapters.file_store import S3FileStore
+from modules.harness.adapters.idempotency_db import DbRunIdempotency
+from modules.harness.adapters.litellm import LiteLLMGateway
+from modules.harness.adapters.litellm_mcp import LiteLLMMcpClient
+from modules.harness.adapters.pending_actions_db import DbPendingActions
+from modules.harness.adapters.rag_search import RagSearch
+from modules.harness.adapters.redis_gate import RedisGate
+from modules.harness.adapters.run_log_db import DbRunLog
+from modules.harness.adapters.runs_db import DbRunStore
+from modules.harness.adapters.webhook_http import HttpWebhookSender
+from modules.harness.adapters.webhooks_db import DbWebhooks
+from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
+from modules.harness.domain.caller import CallerKey
+from modules.harness.ports import (
+    THREAD_EVENT_SUBSCRIPTIONS,
+    AssistantCatalog,
+    DocumentSearch,
+    Library,
+    ModelGateway,
+    TenantGuard,
+    TenantLimits,
+)
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.agent_sources import AgentSources, MarketplaceAgentSource, StudioAgentSource
+from modules.harness.services.assistant_directory import AssistantDirectory
+from modules.harness.services.caller_service import CallerService
+from modules.harness.services.chat_service import ChatService
+from modules.harness.services.gateway_model import GatewayChatModel
+from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
+from modules.harness.services.run_service import RunService
+from modules.harness.services.thread_runs import ThreadRunService
+from modules.harness.services.thread_service import ThreadService
+from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore

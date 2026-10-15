@@ -6,9 +6,9 @@ import uuid
 import httpx
 import pytest
 
-from apps.agent_service.adapters.litellm_mcp import OUTPUT_LIMIT, LiteLLMMcpClient
-from apps.agent_service.domain.caller import CallerKey
 from hisar_core.errors import AppError
+from modules.harness.adapters.litellm_mcp import OUTPUT_LIMIT, LiteLLMMcpClient
+from modules.harness.domain.caller import CallerKey
 
 CALLER = CallerKey(key="sk-musteri", tenant_id=uuid.uuid4(), alias="a", team_id="t")
 INIT = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "litellm",

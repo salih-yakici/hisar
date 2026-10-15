@@ -2,9 +2,9 @@
 kurtarılamazsa sessiz "tamamlandı" yerine `empty_answer`; koşu izi içeriksiz (araç adı, süre, sonuç)."""
 import pytest
 
-from apps.agent_service.domain import assistant as assistants
-from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
 from hisar_core.errors import AppError
+from modules.harness.domain import assistant as assistants
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from tests.agent_service.unit.test_agent_runner import (
     CALLER,
     Library,
@@ -84,8 +84,8 @@ async def test_stream_never_started_releases_gate_after_grace(monkeypatch):
     """ADR-050: akış hiç başlatılmazsa (istek kesildi) kapı slotu süreyle bırakılır; başlarsa bir kez bırakılır."""
     import asyncio
 
-    from apps.agent_service.services import agent_runner as mod
-    from apps.agent_service.services.agent_runner import ConcurrencyGate, GateLease
+    from modules.harness.services import agent_runner as mod
+    from modules.harness.services.agent_runner import ConcurrencyGate, GateLease
     from tests.agent_service.unit.test_agent_runner import TENANT
 
     gate = ConcurrencyGate()
@@ -107,7 +107,7 @@ async def test_release_survives_cancellation_of_the_request():
     """ADR-050: istek iptal edilip `finally` içindeki await'ler de iptal edilse bırakma tamamlanır."""
     import asyncio
 
-    from apps.agent_service.services.agent_runner import GateLease
+    from modules.harness.services.agent_runner import GateLease
     from tests.agent_service.unit.test_agent_runner import TENANT
 
     class SlowGate:

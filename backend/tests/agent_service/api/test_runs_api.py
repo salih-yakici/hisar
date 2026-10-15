@@ -6,9 +6,9 @@ import httpx
 import pytest
 
 from apps.agent_service.dependencies import get_run_service
-from apps.agent_service.domain.chat import Completion
-from apps.agent_service.services.run_service import RunService
 from hisar_core.errors import AppError
+from modules.harness.domain.chat import Completion
+from modules.harness.services.run_service import RunService
 
 from ..unit.test_runs import BOX, Files, Limits, Store
 from .test_chat_api import ACME, FakeLiteLLM, _app

@@ -1,8 +1,8 @@
 """H7 (ADR-047): değerlendirmede bağlı sisteme gidilmez (kayıtlı yanıt), kayıt kipi canlı okur ve yanıtı döndürür,
 alt asistan (asistan araç olarak) aynı anahtarla ve yazmasız çalışır, `@test` test sürümünü çalıştırır."""
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.ports import StoredAssistant
-from apps.agent_service.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.domain.caller import CallerKey
+from modules.harness.ports import StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.studio.contract import Definition, Delegate
 from tests.agent_service.fakes import checkpoints_of
 from tests.agent_service.unit.test_agent_runner import (

@@ -21,14 +21,14 @@ from apps.agent_service.dependencies import (
     get_thread_run_service,
     get_thread_service,
 )
-from apps.agent_service.domain.caller import CallerKey
-from apps.agent_service.domain.chat import Completion, Stream
-from apps.agent_service.domain.run_stream import chat_body, values
-from apps.agent_service.services.assistant_directory import AssistantDirectory
-from apps.agent_service.services.chat_service import ChatService
-from apps.agent_service.services.thread_runs import ThreadRunService
-from apps.agent_service.services.thread_service import ThreadService
 from hisar_core.errors import AppError
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.chat import Completion, Stream
+from modules.harness.domain.run_stream import chat_body, values
+from modules.harness.services.assistant_directory import AssistantDirectory
+from modules.harness.services.chat_service import ChatService
+from modules.harness.services.thread_runs import ThreadRunService
+from modules.harness.services.thread_service import ThreadService
 
 router = APIRouter()
 
