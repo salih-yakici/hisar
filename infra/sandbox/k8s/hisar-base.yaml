@@ -61,7 +61,7 @@ rules:
     verbs: [get, list, watch, create, update, patch, delete]
   - apiGroups: [agents.x-k8s.io]
     resources: [sandboxes]
-    verbs: [get, list, watch]
+    verbs: [get, list, watch, patch]            # kalıcı alan: askıya alma / sürdürme (operatingMode, M1 adım 5)
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -77,10 +77,10 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-      - apiGroups: ["", extensions.agents.x-k8s.io]
+      - apiGroups: ["", extensions.agents.x-k8s.io, agents.x-k8s.io]
         apiVersions: ["*"]
         operations: [CREATE, UPDATE, DELETE]
-        resources: [resourcequotas, limitranges, sandboxtemplates, sandboxwarmpools, sandboxclaims]
+        resources: [resourcequotas, limitranges, sandboxtemplates, sandboxwarmpools, sandboxclaims, sandboxes]
   matchConditions:
     - name: sandbox-service
       expression: request.userInfo.username == "system:serviceaccount:hisar-sandbox:sandbox-service"
@@ -91,9 +91,9 @@ spec:
       message: sandbox-service yalnızca kurum namespace'lerinde (kurum-*, hisar.io/tenant) yazabilir
     # Şablon sandbox'ı yüksek önceliğe çıkaramaz (bellek baskısında yönetici parçalar korunur)
     - expression: >-
-        request.resource.resource != "sandboxtemplates" || request.operation == "DELETE"
+        !(request.resource.resource in ["sandboxtemplates", "sandboxes"]) || request.operation == "DELETE"
         || object.spec.podTemplate.spec.?priorityClassName.orValue("") == "hisar-sandbox-workload"
-      message: sandbox şablonu yalnızca hisar-sandbox-workload önceliğini kullanabilir
+      message: sandbox şablonu ve sandbox yalnızca hisar-sandbox-workload önceliğini kullanabilir
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

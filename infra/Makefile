@@ -98,6 +98,14 @@ sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek içi
 sandbox-check-k8s: ## Sandbox kaçış denemeleri, Kubernetes sürümü (M1); küme + make sandbox-cluster-service sonrası
 	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}
 	$(COMPOSE) exec -T agent-service python - < sandbox/k8s_network_check.py
+	@T=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
+	$(COMPOSE) exec -T agent-service python - $$T < sandbox/k8s_workspace_check.py && \
+	NS=kurum-$$(echo $$T | tr -d -); \
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n $$NS delete sandboxclaims --all --wait=true >/dev/null && \
+	for i in $$(seq 1 30); do \
+	  test -z "$$($(COMPOSE) exec -T sandbox-k8s kubectl -n $$NS get pvc --no-headers 2>/dev/null)" && \
+	  { echo "tamam  claim silinince disk (PVC) silindi"; exit 0; }; sleep 2; done; \
+	echo "SAPMA  claim silindi ama disk (PVC) duruyor"; exit 1
 
 sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
 	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde SANDBOX_DEV_RUNC=1)"; exit 1; }

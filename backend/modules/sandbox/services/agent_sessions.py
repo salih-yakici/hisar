@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.sandbox.contract import WorkspaceSpec
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.egress import sign
 from modules.sandbox.domain.spec import WORKSPACE, Limits, Network, PathError, clip, workspace_path
@@ -33,10 +34,16 @@ log = logging.getLogger("hisar.sandbox")
 LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path", "*/.hisar/*", "-printf", "%s\t%P\n"]
 
 
+WORKSPACE_PREFIX = "w-"                                   # konuşmanın kalıcı alanı: w-<konuşma kimliği>
+WORKSPACE_MB_LABEL = "hisar.io/workspace-mb"             # claim etiketi: kapanışta ölçülecek sınır
+WORKSPACE_TTL_LABEL = "hisar.io/workspace-ttl"            # claim etiketi: askıda kalma süresi (saniye)
+
+
 @dataclass(frozen=True)
 class Opened:
     id: str
     network: bool = False
+    persistent: bool = False
 
 
 @dataclass(frozen=True)
@@ -64,40 +71,72 @@ class AgentSandboxSessions:
         return self._egress is not None
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
-                   domains: list[str] | None = None) -> Opened:
+                   domains: list[str] | None = None, workspace: WorkspaceSpec | None = None) -> Opened:
         clamped, tenant = limits.clamped(self._caps), str(tenant_id)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
-        await self._space(tenant, clamped, concurrency)
+        await self._space(tenant, clamped, concurrency, workspace)
         if await self._cluster.active(namespace) >= concurrency:
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
         network = bool(domains) and self._egress is not None
-        env = None
-        if network:
-            # Belirteç oturumla biter (+ süpürme payı); izin listesi içinde, imzalı (Docker yoluyla aynı)
-            token = sign(self._egress.secret, list(domains), int(self._clock()) + clamped.ttl_s + 60, tenant_id.hex[:8])
-            env = dict(e.split("=", 1) for e in Network("", self._egress.proxy_addr, token).env())
-        name = "s-" + secrets.token_hex(12)
-        await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network), name, clamped.ttl_s,
-                                  {k8s.TENANT_LABEL: tenant}, env)
+        # Belirteç her çalıştırmada yenilenir (kalıcı alanda sürdürmede de): izin listesi sonraki çalıştırmada geçerli
+        env = self._proxy_env(tenant_id, domains, clamped.ttl_s) if network else None
+        opened = await self._workspace(namespace, tenant, clamped, network, env, workspace) if workspace else None
+        if opened is None:
+            name = "s-" + secrets.token_hex(12)
+            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network), name,
+                                      clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
+            opened = Opened(name, network)
         log.info("sandbox.opened", extra={"runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": network,
-                                          "domains": len(domains or []), "backend": "agent-sandbox"})
-        return Opened(name, network)
+                                          "domains": len(domains or []), "backend": "agent-sandbox",
+                                          "persistent": opened.persistent})
+        return opened
 
-    async def _space(self, tenant: str, limits: Limits, concurrency: int) -> None:
-        """Kurumun alanı ilk kullanımda ve sınır değişince (bu kopya için bir kez): ağsız şablon + havuz, vekil
-        yapılandırılmışsa ağlı şablon + boş havuz; kota ikisini birlikte sayar."""
-        plain = k8s.template_name(limits, self._images)
-        if (tenant, plain, concurrency) in self._ready:
+    def _proxy_env(self, tenant_id: UUID, domains: list[str], ttl_s: int) -> dict[str, str]:
+        # Belirteç bu çalıştırmayla biter + süpürme payı; izin listesi içinde, imzalı
+        token = sign(self._egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
+        return dict(e.split("=", 1) for e in Network("", self._egress.proxy_addr, token).env())
+
+    async def _workspace(self, namespace: str, tenant: str, limits: Limits, network: bool,
+                         env: dict[str, str] | None, ws: WorkspaceSpec) -> Opened | None:
+        """Konuşmanın alanı: yoksa kalıcı alanlı şablondan açılır, askıdaysa sürdürülür (aynı disk). Kurumun alan
+        sayısı doluysa None: oturum geçici açılır (cevap düşmez; çağıran alanı saklamaz)."""
+        # Açıkken süre = çalıştırmanın süresi (çöken çalıştırmanın alanı kota tutmaz); askıda alanın süresi (close)
+        name = WORKSPACE_PREFIX + ws.id.hex
+        state = await self._cluster.state(namespace, name)
+        if state is None:
+            try:
+                await self._cluster.claim(
+                    namespace, k8s.template_name(limits, self._images, network, ws.max_mb), name, limits.ttl_s,
+                    {k8s.TENANT_LABEL: tenant, WORKSPACE_MB_LABEL: str(ws.max_mb),
+                     WORKSPACE_TTL_LABEL: str(ws.ttl_s)}, env)
+            except AppError as exc:
+                if exc.code != "sandbox_busy":
+                    raise
+                log.warning("sandbox.workspace_unavailable", extra={"reason": "quota_or_capacity"})
+                await self._cluster.release(namespace, name)
+                return None
+        elif state[0] == "Suspended":
+            await self._cluster.resume(namespace, name, limits.ttl_s, env)
+        else:
+            raise AppError("sandbox_busy", 429, "Bu konuşmanın çalışma alanı başka bir çalıştırmada açık")
+        return Opened(name, network, persistent=True)
+
+    async def _space(self, tenant: str, limits: Limits, concurrency: int, ws: WorkspaceSpec | None) -> None:
+        """Kurumun alanı ilk kullanımda ve sınır değişince (bu kopya için bir kez): ağsız şablon + havuz; vekil
+        yapılandırılmışsa ağlı şablon; kalıcı alan isteniyorsa ikisinin kalıcı eşi (havuzsuz); kota hepsini sayar."""
+        mb, count = (ws.max_mb, ws.max_count) if ws else (None, 0)
+        key = (tenant, k8s.template_name(limits, self._images, False, mb), concurrency, count)
+        if key in self._ready:
             return
-        objects = [k8s.namespace(tenant), k8s.quota(tenant, limits, concurrency, self._pool),
-                   k8s.template(tenant, limits, self._images), k8s.warm_pool(tenant, limits, self._images, self._pool)]
-        keep = {plain}
-        if self._egress is not None:
-            objects += [k8s.template(tenant, limits, self._images, network=True),
-                        k8s.warm_pool(tenant, limits, self._images, 0, network=True)]
-            keep.add(k8s.template_name(limits, self._images, network=True))
+        objects = [k8s.namespace(tenant), k8s.quota(tenant, limits, concurrency, self._pool, count)]
+        keep = set()
+        for network, workspace_mb in k8s.variants(self._egress is not None, mb):
+            objects.append(k8s.template(tenant, limits, self._images, network, workspace_mb))
+            replicas = self._pool if not network and not workspace_mb else 0
+            objects.append(k8s.warm_pool(tenant, limits, self._images, replicas, network, workspace_mb))
+            keep.add(k8s.template_name(limits, self._images, network, workspace_mb))
         await self._cluster.ensure(k8s.namespace_of(tenant), objects, keep=keep)
-        self._ready.add((tenant, plain, concurrency))
+        self._ready.add(key)
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str], timeout_s: int | None) -> ExecResult:
         timeout = max(1, min(timeout_s or self._caps.exec_timeout_s, self._caps.exec_timeout_s))
@@ -145,7 +184,24 @@ class AgentSandboxSessions:
         return files
 
     async def close(self, tenant_id: UUID, session_id: str) -> None:
-        await self._cluster.release(self._ns(tenant_id, session_id), session_id)
+        """Geçici oturum silinir. Kalıcı alan ölçülür (TL: çalıştırma sonunda): sınırın altındaysa askıya alınır
+        (disk kalır, süre yenilenir), aşıyorsa saklanmaz (bugünkü "fazla büyük alan saklanmaz" gibi)."""
+        namespace = self._ns(tenant_id, session_id)
+        if not session_id.startswith(WORKSPACE_PREFIX):
+            await self._cluster.release(namespace, session_id)
+            return
+        state = await self._cluster.state(namespace, session_id)
+        if state is None:
+            return
+        max_mb = int(state[1].get(WORKSPACE_MB_LABEL, "0") or 0)
+        code, out, _, _ = await self._cluster.run(namespace, session_id, shlex.join(["du", "-sk", WORKSPACE]), 30)
+        used_kb = int(out.split()[0]) if code == 0 and out.split() and out.split()[0].isdigit() else -1
+        if used_kb < 0 or used_kb > max_mb * 1024:
+            log.warning("sandbox.workspace_dropped", extra={"kb": used_kb, "max_mb": max_mb})
+            await self._cluster.release(namespace, session_id)
+            return
+        ttl = int(state[1].get(WORKSPACE_TTL_LABEL, "0") or 0) or 86400
+        await self._cluster.suspend(namespace, session_id, ttl)
 
     async def sweep(self) -> int:
         return 0                     # süre sınırı claim'in kendisinde (`shutdownTime`), denetleyici siler
@@ -156,7 +212,9 @@ class AgentSandboxSessions:
 
     @staticmethod
     def _ns(tenant_id: UUID, session_id: str) -> str:
-        if not session_id.startswith("s-") or len(session_id) != 26 or not session_id[2:].isalnum():
+        transient = session_id.startswith("s-") and len(session_id) == 26
+        persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == 34
+        if not (transient or persistent) or not session_id[2:].isalnum():
             raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
         return k8s.namespace_of(str(tenant_id))                 # başka kurumun oturumu kendi alanında aranır: yok
 

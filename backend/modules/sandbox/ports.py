@@ -64,3 +64,17 @@ class SandboxCluster(Protocol):
     async def read(self, namespace: str, name: str, path: str) -> bytes | None: ...
 
     async def release(self, namespace: str, name: str) -> None: ...
+
+    # --- kalıcı alan (M1 adım 5): agent-sandbox askıya alma / sürdürme (operatingMode) -----------------------
+    async def state(self, namespace: str, name: str) -> tuple[str, dict[str, str]] | None:
+        """(Running | Suspended | Pending, claim etiketleri); claim yoksa None."""
+        ...
+
+    async def suspend(self, namespace: str, name: str, ttl_s: int) -> None:
+        """Pod kapanır, disk kalır; claim'in silinme zamanı `ttl_s` sonraya ertelenir."""
+        ...
+
+    async def resume(self, namespace: str, name: str, ttl_s: int, env: dict[str, str] | None) -> None:
+        """Aynı diskle yeni pod; `env` verilirse (ağlı oturumun yeni belirteci) pod ortamı yenilenir. Hazır olana
+        kadar bekler."""
+        ...

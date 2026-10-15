@@ -101,7 +101,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
 | `sandbox_domains_per_tenant` | tenant | 50 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053) | **H13 — uygulanıyor** |
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı, sıkıştırılmış; üstü saklanmaz | **H13 — uygulanıyor** |
-| `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; süpürücü siler | **H13 — uygulanıyor** |
+| `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; süpürücü siler (kümede: claim'in `shutdownTime`'ı, her kullanımda yenilenir) | **H13 — uygulanıyor** |
+| `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
 | `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |

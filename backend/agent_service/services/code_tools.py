@@ -22,6 +22,7 @@ from uuid import UUID
 
 from agent_service.ports import ExecOutcome, GeneratedFile, Sandbox
 from hisar_core.errors import AppError
+from modules.sandbox.contract import WorkspaceSpec
 
 log = logging.getLogger("hisar.agent")
 
@@ -75,14 +76,20 @@ SAVE_ARGV = ["tar", "czf", ARCHIVE, "--exclude=./.hisar", "--exclude=./skills", 
 NETWORK_HINT = (" Ağ: yalnızca kurumun izin verdiği alanlara HTTPS (urllib.request ile; vekil ortamda hazır): {}. "
                 "Başka adres ve düz HTTP kapalı.")
 WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları onceki/ altında.")
+# Kalıcı alan sandbox'ta (agent-sandbox, M1 adım 5): geri yüklemedeki düzen korunur — açılışta önceki çıktılar onceki/
+# altına, kapanışta arşive girmeyenler (.hisar, skills, girdi) silinir; boyutu sandbox-service ölçer
+ROTATE_SCRIPT = "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi"
+TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
 
 
 @dataclass(frozen=True)
 class Workspace:
-    """Konuşmanın kalıcı çalışma alanı (ADR-053)."""
+    """Konuşmanın kalıcı çalışma alanı (ADR-053). `spec`: sandbox alanı kendisi tutuyorsa (agent-sandbox) oturum
+    o alanda açılır; tutmuyorsa (Docker yolu) arşiv `load` / `save` ile nesne deposunda."""
     load: Callable[[], Awaitable[bytes | None]]
     save: Callable[[bytes], Awaitable[None]]
     max_bytes: int
+    spec: WorkspaceSpec | None = None
 
 
 class CodeTools:
@@ -93,6 +100,7 @@ class CodeTools:
         self._inputs, self._timeout = inputs, exec_timeout_s
         self._domains, self._workspace = domains, workspace
         self._session: str | None = None
+        self._persistent = False
         self.isolation: str | None = None
         self.network = bool(domains)
         self._runs = 0
@@ -109,12 +117,13 @@ class CodeTools:
 
     async def _ensure(self) -> str:
         if self._session is None:
-            self._session, self.isolation = await self._sandbox.open(self._t, self._limits, self._concurrency,
-                                                                     self._domains)
+            opened = await self._sandbox.open(self._t, self._limits, self._concurrency, self._domains,
+                                              self._workspace.spec if self._workspace else None)
+            self._session, self.isolation, self._persistent = opened.id, opened.isolation, opened.persistent
             files = await self._inputs()
             if files:
                 await self._sandbox.put_files(self._t, self._session, files)
-            restored = await self._restore(self._session)
+            restored = await self._rotate(self._session) if self._persistent else await self._restore(self._session)
             log.info("agent.sandbox_opened", extra={"isolation": self.isolation, "inputs": len(files),
                                                     "network": self.network, "restored": restored})
         return self._session
@@ -173,6 +182,14 @@ class CodeTools:
             raise CodeToolError(text)
         return text if (r.stdout.strip() or r.stderr.strip()) else text + "\n(çıktı yok)", r
 
+    async def _rotate(self, session: str) -> bool:
+        """Kalıcı alan: önceki turun çıktıları onceki/ altına (geri yüklemedeki düzen). Hata cevabı bozmaz."""
+        try:
+            return (await self._sandbox.exec(self._t, session, ["bash", "-c", ROTATE_SCRIPT], 60)).exit_code == 0
+        except Exception:  # noqa: BLE001
+            log.warning("agent.workspace_restore_failed", exc_info=True)
+            return False
+
     async def _restore(self, session: str) -> bool:
         """Konuşmanın önceki çalışma alanı (varsa). Hata cevabı bozmaz: boş alanla sürer."""
         if self._workspace is None:
@@ -190,6 +207,12 @@ class CodeTools:
 
     async def _persist(self, session: str) -> None:
         if self._workspace is None:
+            return
+        if self._persistent:          # alan sandbox'ta kalır; arşive girmeyenler silinir, boyutu sandbox-service ölçer
+            try:
+                await self._sandbox.exec(self._t, session, TIDY_ARGV, 60)
+            except Exception:  # noqa: BLE001
+                log.warning("agent.workspace_save_failed", exc_info=True)
             return
         try:
             r = await self._sandbox.exec(self._t, session, SAVE_ARGV, 60)

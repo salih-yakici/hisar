@@ -32,6 +32,7 @@ from agent_service.services.tool_middleware import public_args
 from agent_service.services.toolbox import McpBinding, Toolbox, ToolError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.sandbox.contract import WorkspaceSpec
 
 log = logging.getLogger("hisar.agent")
 CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
@@ -99,9 +100,12 @@ class ToolSetup:
         workspace_id = ctx.workspace_id if depth == 0 else None
         if workspace_id is not None and files is not None:
             ttl_s = 60 * await get(tenant, Limit.SANDBOX_WORKSPACE_TTL_MIN)
+            max_mb = await get(tenant, Limit.SANDBOX_WORKSPACE_MB)
             workspace = Workspace(load=lambda: files.load_workspace(tenant, workspace_id, ttl_s),
                                   save=lambda data: files.save_workspace(tenant, workspace_id, data),
-                                  max_bytes=await get(tenant, Limit.SANDBOX_WORKSPACE_MB) * 1024 * 1024)
+                                  max_bytes=max_mb * 1024 * 1024,
+                                  spec=WorkspaceSpec(workspace_id, max_mb, ttl_s,
+                                                     await get(tenant, Limit.SANDBOX_WORKSPACES_PER_TENANT)))
         return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
                          limits["exec_timeout_s"], domains, workspace)
 

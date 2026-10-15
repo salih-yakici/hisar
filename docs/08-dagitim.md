@@ -213,6 +213,11 @@ M1 boyunca isteğe bağlı profil (`sandbox-k8s`); adım 6'da varsayılan olur, 
   (`apps.sandbox_egress`, 2 kopya, sabit küme IP'si `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum
   ağlı şablondan, havuzsuz açılır (belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile
   açar. Vekil anahtarı `SANDBOX_EGRESS_SECRET` (Docker yoluyla aynı), `make sandbox-cluster-service` Secret'a yazar.
+- **Kalıcı çalışma alanı kümede** (adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski. Çalıştırma
+  bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
+  (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı kotası
+  `sandbox_workspaces_per_tenant`. `local-path` boyutu uygulamaz: sınır çalıştırma sonunda ölçülür (M1 §6).
+  Denetim: `make sandbox-check-k8s` (kalıcı alan satırları + claim silinince disk silinir).
   `make sandbox-check-k8s` ağ denetimini de koşar (`infra/sandbox/k8s_network_check.py`, agent-service'in içinden).
 - **Öncelik**: `hisar-sandbox-system` (agent-sandbox denetleyicisi, sandbox-service, vekil) > `hisar-sandbox-workload`
   (sandbox pod'ları, başkasını yerinden etmez). Denetleyicinin yayın manifesti istek taşımadığından (BestEffort, bellek

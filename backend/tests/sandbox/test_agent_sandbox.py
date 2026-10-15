@@ -40,7 +40,8 @@ def test_names_quota_and_limits_change_make_a_new_template():
     assert k8s.namespace(T)["metadata"]["labels"] == {k8s.TENANT_LABEL: T,
                                                       "pod-security.kubernetes.io/enforce": "restricted"}
     q = k8s.quota(T, LIM, concurrency=2, pool=1)["spec"]["hard"]
-    assert q == {"pods": "3", "limits.cpu": "3000m", "limits.memory": "768Mi"}
+    assert q == {"pods": "3", "limits.cpu": "3000m", "limits.memory": "768Mi", "persistentvolumeclaims": "0"}
+    assert k8s.quota(T, LIM, 2, 1, workspaces=20)["spec"]["hard"]["persistentvolumeclaims"] == "20"
     other = Limits(1000, 512, 64, 64, 8, 300)
     assert k8s.template_name(LIM, IMAGES) != k8s.template_name(other, IMAGES)
     assert k8s.template_name(LIM, IMAGES) == k8s.warm_pool(T, LIM, IMAGES, 1)["metadata"]["name"]
@@ -51,6 +52,7 @@ class Cluster:
         self.ensured, self.claims, self.files, self.active_n = [], {}, {}, active
         self.commands: list[str] = []
         self.result = (0, "tamam\n", "", False)
+        self.states: dict = {}
 
     async def ensure(self, namespace, objects, keep):
         self.ensured.append((namespace, [o["kind"] for o in objects], keep))
@@ -59,8 +61,12 @@ class Cluster:
         return self.active_n + sum(1 for ns, _ in self.claims.values() if ns == namespace)
 
     async def claim(self, namespace, pool, name, ttl_s, labels, env=None):
+        if getattr(self, "full", False):
+            raise AppError("sandbox_busy", 429, "kota")
         self.claims[name] = (namespace, pool)
         self.env = env
+        self.states[name] = ("Running", labels)
+        self.ttl = ttl_s
 
     def _check(self, namespace, name):
         if self.claims.get(name, (None,))[0] != namespace:
@@ -86,6 +92,18 @@ class Cluster:
 
     async def release(self, namespace, name):
         self.claims.pop(name, None)
+        self.states.pop(name, None)
+
+    async def state(self, namespace, name):
+        return self.states.get(name)
+
+    async def suspend(self, namespace, name, ttl_s):
+        self.states[name] = ("Suspended", self.states[name][1])
+        self.suspended = ttl_s
+
+    async def resume(self, namespace, name, ttl_s, env):
+        self.states[name] = ("Running", self.states[name][1])
+        self.resumed = (ttl_s, env)
 
 
 def _svc(cluster, max_output=100, max_file=1000):
@@ -220,3 +238,90 @@ def test_network_template_allows_only_the_proxy_and_claim_env():
     assert t["spec"]["envVarsInjectionPolicy"] == "Allowed"
     assert "envVarsInjectionPolicy" not in k8s.template(T, LIM, IMAGES)["spec"]      # ağsızda ortam enjeksiyonu yok
     assert k8s.warm_pool(T, LIM, IMAGES, 0, network=True)["spec"]["replicas"] == 0
+
+
+async def test_workspace_session_is_suspended_after_run_and_resumed_next_time():
+    from modules.sandbox.contract import WorkspaceSpec
+    cluster = Cluster()
+    svc, tenant, conv = _svc(cluster), uuid.UUID(T), uuid.uuid4()
+    ws = WorkspaceSpec(conv, max_mb=100, ttl_s=86400, max_count=20)
+    opened = await svc.open(tenant, LIM, 2, workspace=ws)
+    assert opened.id == "w-" + conv.hex and opened.persistent
+    kinds = cluster.ensured[0][1]
+    assert kinds.count("SandboxTemplate") == 2                                   # geçici + kalıcı alanlı
+    assert cluster.claims[opened.id][1] == k8s.template_name(LIM, IMAGES, workspace_mb=100)
+    assert cluster.ttl == LIM.ttl_s                                              # açıkken: çalıştırma süresi
+    with pytest.raises(AppError) as e:                                           # aynı konuşmada ikinci açılış
+        await svc.open(tenant, LIM, 3, workspace=ws)
+    assert e.value.code == "sandbox_busy"
+    cluster.result = (0, "2048\t/workspace\n", "", False)
+    await svc.close(tenant, opened.id)
+    assert cluster.commands[-1] == "du -sk /workspace" and cluster.suspended == 86400
+    assert cluster.states[opened.id][0] == "Suspended" and opened.id in cluster.claims    # disk kalır
+    again = await svc.open(tenant, LIM, 2, workspace=ws)
+    assert again.id == opened.id and cluster.resumed == (LIM.ttl_s, None)
+    cluster.result = (0, f"{101 * 1024}\t/workspace\n", "", False)                # sınırı aştı: saklanmaz
+    await svc.close(tenant, again.id)
+    assert again.id not in cluster.claims and again.id not in cluster.states
+
+
+async def test_workspace_quota_full_falls_back_to_a_transient_session():
+    from modules.sandbox.contract import WorkspaceSpec
+    cluster = Cluster()
+    cluster.full = True
+    svc = _svc(cluster)
+    with pytest.raises(AppError):                       # geçici de dolu: hata yukarı
+        await svc.open(uuid.UUID(T), LIM, 2, workspace=WorkspaceSpec(uuid.uuid4(), 100, 3600, 1))
+    cluster.full = False
+    original = cluster.claim
+
+    async def ws_full(namespace, pool, name, ttl_s, labels, env=None):
+        if name.startswith("w-"):
+            raise AppError("sandbox_busy", 429, "kota")
+        await original(namespace, pool, name, ttl_s, labels, env)
+    cluster.claim = ws_full
+    opened = await svc.open(uuid.UUID(T), LIM, 2, workspace=WorkspaceSpec(uuid.uuid4(), 100, 3600, 1))
+    assert opened.id.startswith("s-") and not opened.persistent
+
+
+def test_workspace_template_uses_a_persistent_claim_instead_of_memory():
+    t = k8s.template(T, LIM, IMAGES, workspace_mb=100)
+    assert t["metadata"]["name"].endswith("-ws")
+    assert [v["name"] for v in t["spec"]["podTemplate"]["spec"]["volumes"]] == ["tmp", "bin"]
+    (pvc,) = t["spec"]["volumeClaimTemplates"]
+    assert pvc["metadata"]["name"] == "workspace" and pvc["spec"]["resources"]["requests"]["storage"] == "100Mi"
+    assert k8s.variants(True, 100) == [(False, None), (False, 100), (True, None), (True, 100)]
+    assert k8s.warm_pool(T, LIM, IMAGES, 0, workspace_mb=100)["spec"]["replicas"] == 0
+
+
+async def test_adapter_suspend_and_resume_patch_the_sandbox_and_renew_the_claim():
+    api = Api()
+    box = {"metadata": {"name": "w-x"}, "spec": {"operatingMode": "Running", "podTemplate": {"spec": {
+        "containers": [{"name": "sandbox", "env": [{"name": "HTTPS_PROXY", "value": "eski"}]}]}}},
+        "status": {"conditions": [{"type": "Ready", "status": "True"}]}}
+    claim = {"metadata": {"name": "w-x", "labels": {"a": "b"}}, "status": {"sandbox": {"name": "w-x"}}}
+    bodies = []
+
+    async def get(group, version, namespace, plural, name):
+        return claim if plural == "sandboxclaims" else box
+
+    async def patch(group, version, namespace, plural, name, body, _content_type=None):
+        bodies.append((plural, body, _content_type))
+    api.get_namespaced_custom_object, api.patch_namespaced_custom_object = get, patch
+
+    class Sdk:
+        async def get_sandbox(self, name, namespace, resolve_timeout=None):
+            class S:
+                async def close_connection(self):
+                    pass
+            return S()
+    cluster = K8sSandboxCluster(None, Sdk(), core=api, custom=api)
+    assert await cluster.state("ns", "w-x") == ("Running", {"a": "b"})
+    await cluster.suspend("ns", "w-x", 3600)
+    assert bodies[0] == ("sandboxes", {"spec": {"operatingMode": "Suspended"}}, "application/merge-patch+json")
+    assert bodies[1][0] == "sandboxclaims" and bodies[1][1]["spec"]["lifecycle"]["shutdownPolicy"] == "Delete"
+    bodies.clear()
+    await cluster.resume("ns", "w-x", 300, {"HTTPS_PROXY": "yeni"})
+    assert bodies[0][0] == "sandboxclaims"
+    env = bodies[1][1]["spec"]["podTemplate"]["spec"]["containers"][0]["env"]
+    assert bodies[1][1]["spec"]["operatingMode"] == "Running" and env == [{"name": "HTTPS_PROXY", "value": "yeni"}]

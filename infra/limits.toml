@@ -72,6 +72,7 @@ api_call_timeout_s = 20              # tek REST çağrısı
 sandbox_domains_per_tenant = 50      # sandbox'ın çıkabileceği alan adı (ADR-053; varsayılan liste boş = ağ kapalı)
 sandbox_workspace_mb = 100           # konuşmanın kalıcı çalışma alanı, sıkıştırılmış (yalnızca portal sohbeti)
 sandbox_workspace_ttl_min = 1440     # çalışma alanı son kullanımdan bu kadar sonra silinir
+sandbox_workspaces_per_tenant = 20   # M1: kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede disk sayısı kotası)
 mcp_action_ttl_s = 900               # onay bekleyen yazma işlemi bu süre sonra çalıştırılamaz (ADR-040)
 upload_per_hour = 20
 # Kurumun model geçidi hızı (LiteLLM takımı, Y12): tek GPU'yu bir kurum doldurmasın. 0 = sınırsız.

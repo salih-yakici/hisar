@@ -62,13 +62,31 @@ class ExecOutcome:
     truncated: bool
 
 
+@dataclass(frozen=True)
+class WorkspaceSpec:
+    """Konuşmanın kalıcı çalışma alanı (ADR-053; M1 adım 5): kimlik konuşma, sınırlar kurumun kısıtlarından."""
+    id: UUID
+    max_mb: int                  # sandbox_workspace_mb: çalıştırma sonunda ölçülür, aşan alan saklanmaz
+    ttl_s: int                   # sandbox_workspace_ttl_min: son kullanımdan sonra silinir
+    max_count: int               # sandbox_workspaces_per_tenant: kurumun aynı anda tuttuğu alan
+
+
+@dataclass(frozen=True)
+class SandboxSession:
+    id: str
+    isolation: str               # gvisor | runc-dev
+    persistent: bool = False     # alan sandbox'ta kalıcı (agent-sandbox); değilse çağıran kendisi saklar (Docker yolu)
+
+
 class Sandboxes(Protocol):
     """sandbox-service (iç ağ, servis belirteci). Oturum = kısa ömürlü, yalıtılmış sandbox (bugün Docker konteyneri,
     M1 sonunda agent-sandbox claim'i); kurumun izni ve sınırlarıyla."""
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
-        """(oturum kimliği, yalıtım: gvisor | runc-dev). `domains`: ağ izin listesi (ADR-053); boş = ağsız."""
+                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> SandboxSession:
+        """`domains`: ağ izin listesi (ADR-053); boş = ağsız. `workspace`: konuşmanın kalıcı alanı; destekleniyorsa
+        oturum o alanda açılır (`persistent`), kapanınca askıya alınır. Konuşmanın alanı başka çalıştırmada açıksa
+        `sandbox_busy`."""
         ...
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],

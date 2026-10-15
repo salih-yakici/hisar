@@ -47,24 +47,29 @@ def namespace(tenant_id: str) -> dict:
                          "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
 
 
-def template_name(limits: Limits, images: Images, network: bool = False) -> str:
+def template_name(limits: Limits, images: Images, network: bool = False, workspace_mb: int | None = None) -> str:
     """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz.
-    Ağlı şablon ayrı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5)."""
+    Ağlı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5). Kalıcı alanlı (`-ws`):
+    /workspace konuşmanın kalıcı diski (M1 adım 5)."""
     key = json.dumps([limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
-                      images.runtime_class])
-    return "py-" + hashlib.sha256(key.encode()).hexdigest()[:10] + ("-net" if network else "")
+                      images.runtime_class, workspace_mb])
+    return ("py-" + hashlib.sha256(key.encode()).hexdigest()[:10] + ("-net" if network else "")
+            + ("-ws" if workspace_mb else ""))
 
 
-def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int) -> dict:
-    """Kurumun aynı anda en çok açık sandbox'ı: eşzamanlılık + hazır havuz (kopyalar arasında kesin sınır)."""
+def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspaces: int = 0) -> dict:
+    """Kurumun aynı anda en çok açık sandbox'ı: eşzamanlılık + hazır havuz (kopyalar arasında kesin sınır); askıdaki
+    kalıcı alanlar pod saymaz, disk sayısı ayrı (`sandbox_workspaces_per_tenant`)."""
     pods = concurrency + pool
     return {"apiVersion": "v1", "kind": "ResourceQuota",
             "metadata": {"name": "sandbox", "namespace": namespace_of(tenant_id)},
             "spec": {"hard": {"pods": str(pods), "limits.cpu": f"{pods * limits.cpu_millis}m",
-                              "limits.memory": f"{pods * limits.memory_mb}Mi"}}}
+                              "limits.memory": f"{pods * limits.memory_mb}Mi",
+                              "persistentvolumeclaims": str(workspaces)}}}
 
 
-def template(tenant_id: str, limits: Limits, images: Images, network: bool = False) -> dict:
+def template(tenant_id: str, limits: Limits, images: Images, network: bool = False,
+             workspace_mb: int | None = None) -> dict:
     workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))       # spec.py ile aynı bölüşüm
     tmp = max(1, limits.disk_mb - workspace)
     pod: dict = {
@@ -88,10 +93,12 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
                           "requests": {"cpu": "50m", "memory": "64Mi"}},
             "volumeMounts": [{"name": "workspace", "mountPath": WORKSPACE}, {"name": "tmp", "mountPath": "/tmp"},
                              {"name": "bin", "mountPath": BIN, "readOnly": True}]}],
-        "volumes": [{"name": "workspace", "emptyDir": {"medium": "Memory", "sizeLimit": f"{workspace}Mi"}},
-                    {"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": f"{tmp}Mi"}},
+        "volumes": [{"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": f"{tmp}Mi"}},
                     {"name": "bin", "emptyDir": {"sizeLimit": "64Mi"}}],
     }
+    if not workspace_mb:                     # kalıcı alanlıda /workspace, şablonun disk talebinden (aşağıda)
+        pod["volumes"].insert(0, {"name": "workspace",
+                                  "emptyDir": {"medium": "Memory", "sizeLimit": f"{workspace}Mi"}})
     if images.runtime_class:
         pod["runtimeClassName"] = images.runtime_class
     # Ağsız: çıkış yok. Ağlı: yalnızca vekile (DNS bile yok; ad vekilde çözülür, ADR-053)
@@ -107,14 +114,28 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
         "podTemplate": {"spec": pod}}
     if network:
         spec["envVarsInjectionPolicy"] = "Allowed"     # yalnızca ağlı şablonda: vekil belirteci claim'den
+    if workspace_mb:
+        # Konuşmanın kalıcı diski (agent-sandbox volumeClaimTemplates): askıya alınınca kalır, sürdürülünce aynı disk.
+        # Boyut k3s local-path'te uygulanmaz; çalıştırma sonunda ölçülür (M1 adım 5, TL)
+        spec["volumeClaimTemplates"] = [{"metadata": {"name": "workspace"},
+                                         "spec": {"accessModes": ["ReadWriteOnce"],
+                                                  "resources": {"requests": {"storage": f"{workspace_mb}Mi"}}}}]
     return {"apiVersion": EXT, "kind": "SandboxTemplate",
-            "metadata": {"name": template_name(limits, images, network), "namespace": namespace_of(tenant_id)},
+            "metadata": {"name": template_name(limits, images, network, workspace_mb),
+                         "namespace": namespace_of(tenant_id)},
             "spec": spec}
 
 
-def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, network: bool = False) -> dict:
-    """Ağlı şablonun havuzu boş (0): claim ortam değişkeni taşıdığı için hep yeni pod açılır (K5)."""
-    name = template_name(limits, images, network)
+def variants(network_enabled: bool, workspace_mb: int | None) -> list[tuple[bool, int | None]]:
+    """Kurumun alanındaki şablonlar: ağsız; vekil varsa ağlı; kalıcı alan isteniyorsa ikisinin kalıcı eşi."""
+    nets = (False, True) if network_enabled else (False,)
+    return [(n, w) for n in nets for w in ((None, workspace_mb) if workspace_mb else (None,))]
+
+
+def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, network: bool = False,
+              workspace_mb: int | None = None) -> dict:
+    """Yalnızca ağsız geçici şablonun havuzu dolu; ağlı (claim ortamı, K5) ve kalıcı alanlı (konuşmaya bağlı) boş."""
+    name = template_name(limits, images, network, workspace_mb)
     return {"apiVersion": EXT, "kind": "SandboxWarmPool",
             "metadata": {"name": name, "namespace": namespace_of(tenant_id)},
             "spec": {"replicas": replicas, "sandboxTemplateRef": {"name": name}}}

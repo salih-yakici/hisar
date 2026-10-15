@@ -83,8 +83,9 @@ class SessionService:
         return self._egress is not None
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
-                   domains: list[str] | None = None) -> Session:
-        """`domains`: kurumun izin listesi (asistanda ağ açıksa). Boşsa ya da çıkış yapılandırılmamışsa ağsız."""
+                   domains: list[str] | None = None, workspace=None) -> Session:
+        """`domains`: kurumun izin listesi (asistanda ağ açıksa). Boşsa ya da çıkış yapılandırılmamışsa ağsız.
+        `workspace` (kalıcı alan) Docker yolunda yok: çağıran alanı kendisi saklar (`persistent=False`)."""
         self._expire()
         if self._per_tenant[tenant_id] >= max(1, concurrency):
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")

@@ -945,10 +945,11 @@ class FakeSandbox:
     def __init__(self, exit_code=0):
         self.opened, self.closed, self.files, self.execs, self.exit_code = [], [], {}, [], exit_code
 
-    async def open(self, tenant_id, limits, concurrency, domains=()):
+    async def open(self, tenant_id, limits, concurrency, domains=(), workspace=None):
+        from modules.sandbox.contract import SandboxSession
         self.opened.append((tenant_id, limits, concurrency))
-        self.domains = domains
-        return "s1", "runc-dev"
+        self.domains, self.workspace = domains, workspace
+        return SandboxSession("s1", "runc-dev", persistent=getattr(self, "persistent", False))
 
     async def exec(self, tenant_id, session_id, argv, timeout_s=None):
         self.execs.append((argv, timeout_s))
@@ -1000,7 +1001,8 @@ def code_limits():
     return Limits(sandbox_cpu_millis=1000, sandbox_memory_mb=512, sandbox_pids=64, sandbox_disk_mb=128,
                   sandbox_exec_timeout_s=30, sandbox_session_ttl_s=300, sandbox_concurrency=2,
                   sandbox_output_files_max=5, sandbox_output_max_bytes=1000, sandbox_output_retention_days=7,
-                  sandbox_domains_per_tenant=50, sandbox_workspace_mb=1, sandbox_workspace_ttl_min=60)
+                  sandbox_domains_per_tenant=50, sandbox_workspace_mb=1, sandbox_workspace_ttl_min=60,
+                  sandbox_workspaces_per_tenant=20)
 
 
 class FakeDomains:
@@ -1085,6 +1087,24 @@ async def test_workspace_persists_across_turns_only_in_portal_chat():
     model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, api_files).handle(CALLER, body(model="assistant:veri", metadata=meta))
     assert not hasattr(api_files, "loaded") and not hasattr(api_files, "workspaces")
+
+
+async def test_persistent_workspace_lives_in_the_sandbox_not_the_object_store():
+    """M1 adım 5: sandbox alanı tutuyorsa (agent-sandbox) oturum konuşmanın alanında açılır; arşiv kaydedilmez /
+    geri yüklenmez, önceki çıktılar onceki/ altına alınır, arşive girmeyenler kapanışta silinir."""
+    conv = uuid.uuid4()
+    files, sandbox = FakeFiles(), FakeSandbox()
+    sandbox.persistent = True
+    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri",
+                                                                     metadata={"hisar_workspace": str(conv)}))
+    spec = sandbox.workspace
+    assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
+    assert not hasattr(files, "workspaces") and not hasattr(sandbox, "restored")      # nesne deposu kullanılmaz
+    scripts = [a[0] for a in sandbox.execs]
+    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] for a in scripts)
+    assert ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"] in scripts
+    assert not any(a[:2] == ["tar", "czf"] for a in scripts)
 
 
 async def test_failing_code_reports_error_and_session_still_closes():

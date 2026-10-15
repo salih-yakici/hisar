@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
 from modules.sandbox.api.deps import Sessions, get_sessions, require_service
-from modules.sandbox.contract import DomainError, clean_domain
+from modules.sandbox.contract import DomainError, WorkspaceSpec, clean_domain
 from modules.sandbox.domain.spec import Limits
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
@@ -22,18 +22,28 @@ class LimitsIn(BaseModel):
     ttl_s: int = Field(ge=10)
 
 
+class WorkspaceIn(BaseModel):
+    id: UUID                                  # konuşma
+    max_mb: int = Field(ge=1, le=10_240)
+    ttl_s: int = Field(ge=60, le=30 * 86400)
+    max_count: int = Field(ge=1, le=1000)
+
+
 class OpenIn(BaseModel):
     tenant_id: UUID
     limits: LimitsIn
     concurrency: int = Field(ge=1, le=50)
     # Ağ çıkışı (ADR-053): kurumun izin listesi; boş = ağsız
     domains: list[str] = Field(default_factory=list, max_length=200)
+    # Konuşmanın kalıcı alanı (M1 adım 5); destekleyen yolda oturum o alanda açılır
+    workspace: WorkspaceIn | None = None
 
 
 class OpenOut(BaseModel):
     id: str
     isolation: str             # gvisor | runc-dev
     network: bool = False      # oturum vekil üzerinden ağa çıkabiliyor mu
+    persistent: bool = False   # çalışma alanı sandbox'ta kalıcı (agent-sandbox); değilse çağıran saklar
 
 
 class ExecIn(BaseModel):
@@ -81,8 +91,12 @@ async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
         domains = [clean_domain(d) for d in body.domains]
     except DomainError as exc:
         raise AppError("validation_error", 422, str(exc)) from None
-    session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains)
-    return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network)
+    ws = body.workspace
+    workspace = WorkspaceSpec(ws.id, ws.max_mb, ws.ttl_s, ws.max_count) if ws else None
+    session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains,
+                             workspace)
+    return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network,
+                   persistent=getattr(session, "persistent", False))
 
 
 @router.post("/sessions/{session_id}/exec", response_model=ExecOut)

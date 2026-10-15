@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
-from modules.sandbox.contract import ExecOutcome
+from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
 TOKEN_HEADER = "x-hisar-service-token"
 
@@ -32,11 +32,14 @@ class HttpSandboxes:
         return r
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = ()) -> tuple[str, str]:
-        r = await self._call("POST", "/v1/sessions", json={"tenant_id": str(tenant_id), "limits": limits,
-                                                            "concurrency": concurrency, "domains": list(domains)})
-        body = r.json()
-        return body["id"], body["isolation"]
+                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> SandboxSession:
+        payload: dict = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
+                         "domains": list(domains)}
+        if workspace is not None:
+            payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,
+                                    "max_count": workspace.max_count}
+        body = (await self._call("POST", "/v1/sessions", wait_s=180.0, json=payload)).json()
+        return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")))
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
                    timeout_s: int | None = None) -> ExecOutcome:
