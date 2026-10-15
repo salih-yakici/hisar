@@ -15,7 +15,6 @@ import {
   dependencyIssuesQueryOptions,
   embedQueryOptions,
   mcpConnectionsQueryOptions,
-  playgroundChat,
   promoteAssistant,
   promoteCheckQueryOptions,
   publishAssistant,
@@ -55,7 +54,6 @@ export const useResetAssistantAvatar = () => useInvalidatingMutation(resetAssist
 
 /** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })
-export const usePlaygroundChat = () => useMutation({ mutationFn: playgroundChat })
 
 export const useEmbed = (assistantId: string, enabled = true) =>
   useQuery({ ...embedQueryOptions(assistantId), enabled })

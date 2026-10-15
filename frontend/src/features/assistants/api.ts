@@ -93,21 +93,6 @@ export const chatWithAssistant = ({
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
 }
 
-/** Rol (strong, medium…): izinli olanlar GET /models (H18). */
-export type PlaygroundModel = string
-
-/** Playground'da düz model: doküman ve araç yok (docs/03 › Playground). */
-export const playgroundChat = ({
-  onProgress,
-  ...body
-}: {
-  model: PlaygroundModel
-  system_prompt?: string
-  temperature: number
-  messages: ChatMessageIn[]
-} & Progress) =>
-  onProgress ? streamChat("/playground/chat/stream", body, onProgress) : api.post<ChatReply>("/playground/chat", body)
-
 export type EmbedSettings = components["schemas"]["EmbedSettingsOut"]
 
 export const embedQueryOptions = (assistantId: string) =>

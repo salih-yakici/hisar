@@ -22,3 +22,6 @@ export const availableModelsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<AvailableModel[]>("/models", { signal }),
   staleTime: Infinity,
 })
+
+/** Playground'da seçilen rol (strong, medium…): izinli olanlar GET /models (H18). */
+export type PlaygroundModel = string

@@ -1,0 +1,89 @@
+/** Kod çalıştırma kartı ve sandbox ağı anahtarı (ADR-042, ADR-053). */
+import { Controller, useWatch } from "react-hook-form"
+import { TerminalIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { Switch } from "@/components/ui/switch"
+import { useSkills } from "../../hooks/use-assistants"
+import type { Form } from "./parts"
+
+/** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. */
+export function CodeExecCard({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  const skills = useSkills()
+  const chosen = useWatch({ control: form.control, name: "skills" })
+  const enabled = useWatch({ control: form.control, name: "code_exec" })
+  const scripted = (skills.data ?? []).filter(
+    (s) => chosen.includes(s.slug) && s.files.some((f) => /\.(py|sh|js|ts)$/.test(f))
+  )
+  return (
+    <Controller
+      control={form.control}
+      name="code_exec"
+      render={({ field }) => (
+        <div className="flex flex-col gap-2 rounded-lg border p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <TerminalIcon aria-hidden className="size-4" />
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor="wz-kod" className="text-sm font-medium">
+                  {t("Kod çalıştırma (sandbox)")}
+                </label>
+                <p id="wz-kod-aciklama" className="text-[13px] break-words text-muted-foreground">
+                  {t(
+                    "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
+                  )}
+                </p>
+              </div>
+            </div>
+            <Switch
+              id="wz-kod"
+              aria-describedby="wz-kod-aciklama"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+            />
+          </div>
+          {enabled && <NetworkSwitch form={form} />}
+          {!enabled && scripted.length > 0 && (
+            <p role="alert" className="text-[13px] text-warning">
+              {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
+                names: scripted.map((s) => s.name).join(", "),
+              })}
+            </p>
+          )}
+        </div>
+      )}
+    />
+  )
+}
+/** Sandbox ağ çıkışı (ADR-053): kurumun izin listesindeki alanlara HTTPS; liste Koruma sayfasında. */
+function NetworkSwitch({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  return (
+    <Controller
+      control={form.control}
+      name="code_network"
+      render={({ field }) => (
+        <div className="mt-1 flex items-start justify-between gap-4 border-t pt-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor="wz-kod-ag" className="text-sm font-medium">
+              {t("İnternete çıkabilir")}
+            </label>
+            <p id="wz-kod-ag-aciklama" className="text-[13px] break-words text-muted-foreground">
+              {t(
+                "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Koruma › Kod çalıştırmada internet erişimi). Liste boşsa bu ayar etkisizdir."
+              )}
+            </p>
+          </div>
+          <Switch
+            id="wz-kod-ag"
+            aria-describedby="wz-kod-ag-aciklama"
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        </div>
+      )}
+    />
+  )
+}

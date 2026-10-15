@@ -1,0 +1,80 @@
+/** Taslak ↔ yayın farkı: alan alan ve liste değişiklikleri. */
+import { useModelLabel } from "@/lib/models/hooks"
+import { useTranslation } from "react-i18next"
+import { LineDiffView } from "@/components/shared/line-diff-view"
+import { StatusBadge } from "@/components/shared/status-badge"
+import { useCollectionChoices, useMcpConnections, useSkills } from "../../hooks/use-assistants"
+import type { DefinitionDiff, ListChange } from "../../lifecycle"
+import { TOOLS } from "../../tools"
+
+/** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
+export function DiffView({ diff }: { diff: DefinitionDiff }) {
+  const modelLabel = useModelLabel()
+  const { t } = useTranslation()
+  const skills = useSkills()
+  const mcp = useMcpConnections()
+  const collections = useCollectionChoices()
+  if (diff.empty) return <p className="text-sm text-muted-foreground">{t("Fark yok.")}</p>
+  const toolName = (n: string) => {
+    const tool = TOOLS.find((x) => x.name === n)
+    return tool ? t(tool.label) : n
+  }
+  const skillName = (s: string) => skills.data?.find((x) => x.slug === s)?.name ?? s
+  const mcpName = (s: string) => mcp.data?.find((x) => x.slug === s)?.name ?? s
+  const collectionName = (id: string) => collections.data?.find((x) => x.id === id)?.name ?? t("Silinmiş koleksiyon")
+  const settingLabel: Record<string, string> = {
+    model: t("Model"),
+    temperature: t("Yaratıcılık"),
+    output_format: t("Çıktı biçimi"),
+    stream: t("Akış"),
+    mcp_write: t("Onaylı yazma"),
+    code_exec: t("Kod çalıştırma"),
+    code_network: t("İnternete çıkabilir"),
+    api_write: t("API'de yazma"),
+    max_tool_calls: t("Araç turu sınırı"),
+  }
+  const settingValue = (field: string, v: string) => {
+    if (field === "model") return modelLabel(v)
+    if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
+    if (v === "true") return t("Açık")
+    if (v === "false") return t("Kapalı")
+    return v
+  }
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
+      <ListDiff label={t("Skill'ler")} change={diff.skills} name={skillName} />
+      <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
+      <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
+      <ListDiff label={t("Alt asistanlar")} change={diff.delegates} name={(x) => x} />
+      <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
+      {diff.settings.map((s) => (
+        <p key={s.field}>
+          <span className="text-muted-foreground">{settingLabel[s.field]}: </span>
+          <span className="line-through decoration-destructive/60">{settingValue(s.field, s.from)}</span> →{" "}
+          <span className="font-medium">{settingValue(s.field, s.to)}</span>
+        </p>
+      ))}
+      {diff.prompt && <LineDiffView label={t("Talimat")} lines={diff.prompt} />}
+    </div>
+  )
+}
+function ListDiff({ label, change, name }: { label: string; change: ListChange; name: (x: string) => string }) {
+  const { t } = useTranslation()
+  if (!change.added.length && !change.removed.length) return null
+  return (
+    <p className="flex flex-wrap items-center gap-1.5">
+      <span className="text-muted-foreground">{label}:</span>
+      {change.added.map((x) => (
+        <StatusBadge key={`+${x}`} tone="success">
+          {t("+ {{name}}", { name: name(x) })}
+        </StatusBadge>
+      ))}
+      {change.removed.map((x) => (
+        <StatusBadge key={`-${x}`} tone="danger">
+          {t("− {{name}}", { name: name(x) })}
+        </StatusBadge>
+      ))}
+    </p>
+  )
+}

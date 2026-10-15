@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { playgroundSnippets } from "./playground-snippets"
+import { playgroundSnippets } from "@/lib/playground-snippets"
 
 const BASE = "https://api.example.test/v1"
 

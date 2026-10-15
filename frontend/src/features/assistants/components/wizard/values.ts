@@ -1,0 +1,75 @@
+/** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
+import { wizardSchema } from "../../schemas"
+import type { WizardValues } from "../../schemas"
+import type { Assistant, Definition, Template } from "../../types"
+
+export const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
+/** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
+export const BLANK: Partial<WizardValues> = {
+  template_slug: "",
+  tools: [],
+  skills: [],
+  stream: true,
+  model: "strong",
+  temperature: 0.2,
+  output_format: "markdown",
+  system_prompt:
+    "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
+}
+export function fromTemplate(t: Template): Partial<WizardValues> {
+  const d = t.definition
+  return {
+    template_slug: t.slug,
+    tools: d.tools,
+    skills: d.skills ?? [],
+    mcp: [],
+    mcp_write: false,
+    stream: d.stream ?? true,
+    model: d.model,
+    temperature: d.temperature ?? 0.2,
+    output_format: d.output_format ?? "markdown",
+    system_prompt: d.system_prompt,
+  }
+}
+export function fromAssistant(a: Assistant): WizardValues {
+  const d = a.definition
+  return {
+    template_slug: a.template_slug ?? "",
+    name: a.name,
+    description: a.description ?? "",
+    collection_ids: a.collection_ids,
+    tools: d.tools,
+    skills: d.skills ?? [],
+    mcp: d.mcp ?? [],
+    mcp_write: d.mcp_write ?? false,
+    code_exec: d.code_exec ?? false,
+    code_network: d.code_network ?? false,
+    api_write: d.api_write ?? "off",
+    api_auto_tools: d.api_auto_tools ?? [],
+    delegates: d.delegates ?? [],
+    stream: d.stream ?? true,
+    model: d.model,
+    temperature: d.temperature ?? 0.2,
+    output_format: d.output_format ?? "markdown",
+    system_prompt: d.system_prompt,
+  }
+}
+export function definitionOf(v: WizardValues, base?: Definition): Definition {
+  return {
+    max_tool_calls: base?.max_tool_calls ?? 8,
+    model: v.model,
+    system_prompt: v.system_prompt.trim(),
+    tools: v.tools,
+    skills: v.skills,
+    mcp: v.mcp,
+    mcp_write: v.mcp.length > 0 && v.mcp_write,
+    code_exec: v.code_exec,
+    code_network: v.code_exec && v.code_network,
+    api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
+    api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
+    delegates: v.delegates,
+    stream: v.stream,
+    temperature: v.temperature,
+    output_format: v.output_format,
+  }
+}

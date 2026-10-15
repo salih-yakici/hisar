@@ -1,0 +1,138 @@
+/** Sihirbaz adımları: davranış (model, talimat, biçim) ve koruma bilgisi. */
+import type { ReactNode } from "react"
+import { Controller, useWatch } from "react-hook-form"
+import { useTranslation } from "react-i18next"
+import { FormField } from "@/components/shared/form-field"
+import { Button } from "@/components/ui/button"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import { useAvailableModels } from "@/lib/models/hooks"
+import { formatNumber } from "@/lib/format"
+import type { Template } from "../../types"
+import { StepHead, ToggleCard } from "./parts"
+import type { Form } from "./parts"
+
+export function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
+  const { errors } = form.formState
+  const model = useWatch({ control: form.control, name: "model" })
+  const temperature = useWatch({ control: form.control, name: "temperature" })
+  const slug = useWatch({ control: form.control, name: "template_slug" })
+  const template = templates.find((x) => x.slug === slug)
+  const { t } = useTranslation()
+  const availableModels = useAvailableModels()
+  return (
+    <>
+      <StepHead
+        title={t("Davranış")}
+        body={t("Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.")}
+      />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <FormField
+          id="wz-model"
+          label={t("Model")}
+          error={errors.model?.message}
+          help={(() => {
+            const m = availableModels.find((x) => x.role === model)
+            return m && t("Bağlam: {{value}} token", { value: formatNumber(m.context) })
+          })()}
+        >
+          {(aria) => (
+            <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
+              {(availableModels.length ? availableModels : [{ role: model, name: model }]).map((m) => (
+                <NativeSelectOption key={m.role} value={m.role}>
+                  {m.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
+        </FormField>
+        <FormField
+          id="wz-format"
+          label={t("Çıktı biçimi")}
+          error={errors.output_format?.message}
+          help={t("Markdown: başlık, madde, tablo.")}
+        >
+          {(aria) => (
+            <NativeSelect id="wz-format" {...aria} {...form.register("output_format")}>
+              <NativeSelectOption value="markdown">{t("Biçimli (markdown)")}</NativeSelectOption>
+              <NativeSelectOption value="text">{t("Düz metin")}</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </FormField>
+      </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
+          {t("Yaratıcılık")}
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
+        </label>
+        <input
+          id="wz-temp"
+          type="range"
+          min={0}
+          max={1}
+          step={0.1}
+          className="w-full accent-[var(--primary)]"
+          {...form.register("temperature", { valueAsNumber: true })}
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
+          <span>{t("Yaratıcı")}</span>
+        </div>
+        <Controller
+          control={form.control}
+          name="stream"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("Cevabı yazıldıkça göster (akış)")}
+              body={t(
+                "Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
+              )}
+            />
+          )}
+        />
+      </div>
+      <FormField
+        id="wz-prompt"
+        label={t("Talimat (sistem promptu)")}
+        error={errors.system_prompt?.message}
+        help={t("Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir.")}
+      >
+        {(aria) => (
+          <Textarea
+            id="wz-prompt"
+            rows={12}
+            className="font-mono text-[13px]"
+            {...aria}
+            {...form.register("system_prompt")}
+          />
+        )}
+      </FormField>
+      {template && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto w-fit px-0"
+          onClick={() => form.setValue("system_prompt", template.definition.system_prompt, { shouldDirty: true })}
+        >
+          {t("Şablondaki talimata dön")}
+        </Button>
+      )}
+    </>
+  )
+}
+export function StepGuard({ guard }: { guard?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <StepHead title={t("Koruma")} body={t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")} />
+      {guard ?? (
+        <p className="text-sm text-muted-foreground">
+          {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
+        </p>
+      )}
+    </>
+  )
+}

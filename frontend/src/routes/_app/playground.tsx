@@ -5,7 +5,9 @@ import { z } from "zod"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
-import { Playground } from "@/features/assistants/components/playground"
+import { ModeSwitch, type PlaygroundMode } from "@/components/shared/playground/mode-switch"
+import { AssistantMode } from "@/features/assistants/components/playground"
+import { ModelPlayground } from "@/features/models/components/model-playground"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
@@ -59,5 +61,36 @@ function PlaygroundPage() {
         chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
       />
     </>
+  )
+}
+
+/**
+ * Playground (docs/10, 1.10.5): solda ayarlar, sağda sohbet, "Kodu al". Asistan modunda yönetici model,
+ * yaratıcılık ve bilgi tabanını kaydetmeden değiştirebilir (taslak); model modunda düz model, dokümansız.
+ */
+function Playground({
+  mode,
+  assistantId,
+  canManage,
+  onChange,
+  chatNotice,
+}: {
+  mode: PlaygroundMode
+  assistantId?: string
+  canManage: boolean
+  onChange: (next: { mod: PlaygroundMode; asistan?: string }) => void
+  /** Asistan sohbeti saklanıyor ve kurum soru konularını açtıysa çalışana not (ADR-033) */
+  chatNotice?: string
+}) {
+  const switcher = <ModeSwitch mode={mode} onChange={(mod) => onChange({ mod, asistan: assistantId })} />
+  if (mode === "model") return <ModelPlayground switcher={switcher} />
+  return (
+    <AssistantMode
+      assistantId={assistantId}
+      canManage={canManage}
+      switcher={switcher}
+      onChange={onChange}
+      chatNotice={chatNotice}
+    />
   )
 }
