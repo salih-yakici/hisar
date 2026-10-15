@@ -83,7 +83,7 @@ Böylece açma günü gelince yeni kod sözleşmenin arkasına yazılır, çağ�
 | 8 | **H20** harness: 1) deepagents çıkar, 2) çekirdek yeniden yapı. **Kapandı (2026-10-14):** `docs/planlar/H20.md` §8 | HS, H17, H19 | L + XL | ADR-059 |
 | 8a | **MP** ajan pazaryeri: `marketplace` modülü, mühürlü paketler, kurulum, kapalı şablon paket (`docs/planlar/MP.md`; genişleme noktaları HS adım 4'te). **Kapandı (2026-10-14):** kapalı altyapı; açılış öncesi kontrol listesi aşağıda (MP) | H20 | L | ADR-062 |
 | 9–14 | **M1–M6** modül taşımaları | HS (M2 ayrıca H17; M3 ayrıca H20 — MCP yığını; M4 ayrıca H19; M6 ayrıca M1–M5) | M / L | M2: ADR-061; §8'e dokunan her aşama ADR ister |
-| ∥ | **F1** ön yüz yeniden yapısı | P0 | L | — |
+| ∥ | **F1** ön yüz yeniden yapısı. **Kapandı (2026-10-15):** `docs/planlar/F1.md` §7 | P0 | L | — |
 
 - H18 ve H19, HS'nin sözleşmelerine dayanır: platform (denetim kaydı ve onay), harness (koşu), knowledge, studio.
 - H19 ile H20 arasında döngü yoktur: H19, HS'de yazılan harness sözleşmesini kullanır; H20 o sözleşmenin arkasını
@@ -476,7 +476,7 @@ Her taşımada ortak kurallar:
 | **M5 conversations** (M; **yapıldı 2026-10-15, ADR-068**, `docs/planlar/M5.md`) | sohbet, ekler, geri bildirim, içgörüler | `modules/conversations` (sözleşme paketi, domain, servisler, adaptörler, iş akışları); sohbet çağrısı da modülde.<br>**K1 a:** saklanan metnin maskelenmesi `StorageMasker` portuyla (uygulama portalda, M6'da platforma).<br>Router'daki UoW kalktı; tek yükleme işlevi (`uploads.single_file`); `keep_raw` → `upload` / `upload_for_sandbox`.<br>conversations SQL'i studio / knowledge tablolarına JOIN yapmıyor (B1). |
 | **M6 platform + bileşim** (L; **yapıldı 2026-10-15, ADR-069**, `docs/planlar/M6.md`) | `apps/portal_api`, `apps/ops_api` | Süreçler `apps/` altında (router ve şemaları `api/<modül>/`, bağlama `wiring/`, görünümler `views/`, K2 a).<br>**Platform modülü**; webhook ve dosya indirme harness'te; iş akışları modüllerde.<br>**Tek UoW kalktı** (K3 a: ortak işlem, modül birimleri, dar okuma sözleşmeleri).<br>**Giriş birleşti** (tek servis + iki politika).<br>**dnspython** (K4 a).<br>§15.4, 7, 9, 18, 21 kapandı. |
 
-### F1 — Ön yüz yeniden yapısı (L, paralel)
+### F1 — Ön yüz yeniden yapısı (L; **yapıldı 2026-10-15**, `docs/planlar/F1.md`)
 
 - 400 satırı aşan 12 dosya bölünür.
 - `features/analytics`, `features/conversations` ve `features/models` dizinleri açılır.

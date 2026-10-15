@@ -207,24 +207,28 @@ Kurallar:
 ```
 frontend/src/
   app/                     sağlayıcılar, router kurulumu, kabuk
-  routes/                  TanStack dosya rotaları — İNCE, yalnızca özellik bileşenlerini birleştirir
+  routes/                  TanStack dosya rotaları — İNCE, yalnızca özellik bileşenlerini birleştirir; birden çok
+                           özelliği birleştiren bölüm rotanın yanında `-<ad>/` klasöründe (rota sayılmaz, F1)
   features/<özellik>/      api.ts (query key + fetch), hooks.ts, components/, schemas.ts (zod, backend ile hizalı)
   components/ui/           shadcn üretimi; elle düzenlenmez
-  components/shared/       özellikler arası: EmptyState, ErrorState, LoadingSkeleton, PageHeader …
-  lib/                     api-client.ts, errors.ts (kod → mesaj), format.ts, i18n.ts, üretilen API tipleri
+  components/shared/       özellikler arası: EmptyState, ErrorState, LoadingSkeleton, PageHeader …; sohbet
+                           (`chat/`) ve playground (`playground/`) bileşenleri
+  lib/                     api-client.ts, errors.ts (kod → mesaj), format.ts, i18n.ts, üretilen API tipleri;
+                           özellikler arası veri: `lib/chat/`, `lib/models/` (api.ts + hooks.ts, F1)
   locales/en/              İngilizce karşılıklar (anahtar = Türkçe metin, ADR-023)
 ```
 
 1. Özellikler birbirini import etmez; ortak olan `components/shared` ya da `lib`'e.
-2. Bileşen veri çekmez, hook çağırır; react-query yalnızca `api.ts` / `hooks.ts`'te.
+2. Bileşen veri çekmez, hook çağırır; react-query sorgu / hook tanımı ve `api-client` yalnızca `api.ts`, `hooks.ts`
+   ya da `hooks/` altında (rota ve `lib` dahil; uygulama kurulumundaki `QueryClient` serbest).
 3. Dört durum (yükleniyor, boş, hata, dolu) paylaşılan bileşenlerle.
 4. API çağrısı yalnızca `lib/api-client.ts`; tipler `npm run gen:api` ile üretilir (elle yazılmaz; şema eskiyse
    `backend/tests/test_openapi_contract.py` kırılır).
 5. Görünen her metin çeviriden geçer (`t("…")`, sabit listede `k("…")`).
 6. Tek tuş kısayolu yok (WCAG 2.1.4); kısayollar değiştirici tuşla.
 7. Tasarım `docs/design-dna.md`; `transition-all` ve DNA'nın "yapılmayacaklar"ı yasak.
-8. **400 satır sınırdır** (arka uçtaki gibi). Hariç: üretilmiş tipler (`*.gen.ts`) ve `components/ui/`. Bugün aşan
-   dosyalar taban listesindedir ve yalnızca küçülür (§15).
+8. **400 satır sınırdır** (arka uçtaki gibi). Hariç: üretilmiş tipler (`*.gen.ts`) ve `components/ui/`. Aşan dosya
+   yok (F1, §15.17 kapandı).
 
 `frontend/src/architecture.test.ts` ve `frontend/src/i18n-keys.test.ts` bunları denetler.
 
@@ -760,7 +764,9 @@ yine kırılır.
     `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
 16. **Kapandı (M2 adım 5, ADR-061):** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla; rag-service başlıksız
     isteği reddeder, sistem anahtarına düşüş yok.
-17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
+17. **Kapandı (F1):** ön yüzde 400 satırı aşan dosya yok (12 dosya bölündü; taban listesi boş); özellik sınırları
+    `features/conversations`, `features/analytics`, `features/models`; özellikler arası sohbet ve model verisi
+    `lib/chat`, `lib/models`.
 18. **Kapandı (M6):** `evals/` bileşen katmanı yalnızca sözleşme, adaptör, bağlama ve çekirdek import eder; son import
     (koruma kuralları) platform sözleşmesinde. Ürün katmanı (`evals/assistants/`) yalnızca genel HTTP API. Betikler CI'da
     import edilerek denetlenir (`tests/test_evals_import.py`).
