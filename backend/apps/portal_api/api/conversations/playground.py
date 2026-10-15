@@ -4,7 +4,8 @@ from fastapi.responses import StreamingResponse
 from apps.portal_api.api.conversations.chat_io import chat_out, sse_response
 from apps.portal_api.api.conversations.schemas import ChatOut, ModelOut, PlaygroundChatIn
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_chat_service, get_model_catalog
+from apps.portal_api.dependencies import get_model_catalog
+from apps.portal_api.wiring.conversations import get_chat_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, ModelSettings
 from modules.inference.contract import ModelCatalog

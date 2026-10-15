@@ -3,9 +3,7 @@ from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.conversations.schemas import QuestionInsightsIn, QuestionInsightsOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import (
-    get_question_insights_service,
-)
+from apps.portal_api.wiring.conversations import get_question_insights_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import QuestionInsights
 

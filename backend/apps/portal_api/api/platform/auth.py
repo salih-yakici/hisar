@@ -8,7 +8,8 @@ from apps.portal_api.api.platform.schemas import FeaturesOut, MeOut, SignupOut, 
 from apps.portal_api.api.platform.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
 from apps.portal_api.api.schemas import LogoutOut
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_auth_service, get_features, get_me_service, get_model_catalog
+from apps.portal_api.dependencies import get_features, get_model_catalog
+from apps.portal_api.wiring.platform import get_auth_service, get_me_service
 from hisar_core.errors import AppError
 from modules.platform.domain.session import SessionData
 from modules.platform.services.login import LoginService, LoginStart

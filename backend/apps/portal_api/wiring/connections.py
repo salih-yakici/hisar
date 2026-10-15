@@ -1,0 +1,78 @@
+"""portal-api bağlaması — connections (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
+`apps/portal_api/dependencies.py`'de."""
+import logging
+
+from fastapi import Depends, Request
+
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import (
+    get_api_bridge,
+    get_api_secret_box,
+    get_host_resolver,
+    get_mcp_gateway,
+    get_scope,
+    tenant_scope,
+)
+from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.secretbox import SecretBox
+from modules.connections.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.ports import ApiBridge, McpGateway
+from modules.connections.services.api_connections_service import ApiConnectionsService
+from modules.connections.services.mcp_service import McpService
+from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.platform.adapters.dns_resolver import SystemResolver
+from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.ports import (
+    HostResolver,
+)
+
+log = logging.getLogger("hisar.portal")
+
+
+def build_team_sync(state) -> McpService:
+    """LiteLLM takım izni iş akışının servisi (M3 adım 5): yalnızca `sync_team` kullanılır."""
+    s = get_portal_settings()
+    return McpService(tenant_scope(state), LiteLLMMcp(state.http, base_url=s.litellm_base_url,
+                                                      master_key=s.litellm_master_key or ""),
+                      SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
+
+
+def get_tool_rules_service(scope: PgTenantScope = Depends(get_scope)) -> ToolRulesService:
+    return ToolRulesService(scope)
+
+
+def _catalog_refresher(state):
+    """Araç kataloğu yenileyici (ADR-048): saatte bir, bütün kiracılarda süresi dolan bağlantılar bağlı sistemden
+    yeniden listelenir; master key yalnızca burada."""
+    s = get_portal_settings()
+    service = McpService(tenant_scope(state),
+                         LiteLLMMcp(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or ""),
+                         SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
+    directory = PgTenantDirectory(state.sessions)
+
+    async def refresh() -> int:
+        ok = failed = 0
+        for tenant_id in await directory.tenant_ids():
+            a, b = await service.refresh_catalog(tenant_id)
+            ok, failed = ok + a, failed + b
+        if ok or failed:
+            log.info("mcp.catalog_refreshed", extra={"connections": ok, "failed": failed})
+        return ok
+    return refresh
+
+
+def get_api_connections_service(request: Request, scope: PgTenantScope = Depends(get_scope),
+                                gateway: McpGateway = Depends(get_mcp_gateway),
+                                bridge: ApiBridge = Depends(get_api_bridge),
+                                resolver: HostResolver = Depends(get_host_resolver),
+                                box: SecretBox = Depends(get_api_secret_box)) -> ApiConnectionsService:
+    s = get_portal_settings()
+    service = McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set)
+    return ApiConnectionsService(scope, gateway, bridge, resolver, box, service.probe, s.mcp_dev_host_set)
+
+
+def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
+                    gateway: McpGateway = Depends(get_mcp_gateway),
+                    resolver: HostResolver = Depends(get_host_resolver)) -> McpService:
+    return McpService(scope, gateway, resolver, request.app.state.mcp_catalog,
+                      get_portal_settings().mcp_dev_host_set)

@@ -15,7 +15,7 @@ from apps.portal_api.api.studio.schemas import (
     SkillVersionOut,
     TenantSkillOut,
 )
-from apps.portal_api.dependencies import get_skills_service
+from apps.portal_api.wiring.studio import get_skills_service
 from hisar_core.identity import Principal
 from modules.studio.contract import Skill, SkillDraft, SkillVersion, TenantSkill, TenantSkills
 

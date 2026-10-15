@@ -29,8 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.dependencies import build_mcp, build_package_publisher, build_provisioning
 from apps.portal_api.config import get_ops_settings, get_portal_settings
-from apps.portal_api.dependencies import assistant_roles, build_model_reconciler, get_model_catalog, tenant_scope
+from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
 from apps.portal_api.views.eval_setup_service import EvalSetupService
+from apps.portal_api.wiring.jobs import build_model_reconciler
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.errors import AppError

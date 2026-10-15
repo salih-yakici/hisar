@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from apps.portal_api.api.platform.schemas import ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_change_requests_service
+from apps.portal_api.wiring.platform import get_change_requests_service
 from hisar_core.identity import Principal
 from modules.platform.contract import ChangeRequest, PendingApproval
 from modules.platform.services.change_requests import ChangeRequestsService

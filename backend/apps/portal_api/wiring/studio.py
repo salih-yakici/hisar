@@ -1,0 +1,48 @@
+"""portal-api bağlaması — studio (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
+`apps/portal_api/dependencies.py`'de."""
+from fastapi import Depends, Request
+
+from apps.portal_api.dependencies import assistant_roles, get_model_catalog, get_scope
+from apps.portal_api.wiring.transaction import PgTenantScope
+from modules.studio.adapters.avatar_image import normalize_avatar
+from modules.studio.contract import Template
+from modules.studio.services.appearance import AssistantAppearanceService
+from modules.studio.services.definitions import AssistantDefinitionsService
+from modules.studio.services.dependencies import DependenciesService
+from modules.studio.services.publishing import AssistantPublishingService
+from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
+from modules.studio.services.skills import SkillsService
+
+
+def get_dependencies_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> DependenciesService:
+    return DependenciesService(scope, request.app.state.skills)
+
+
+def get_skills_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> SkillsService:
+    return SkillsService(scope, request.app.state.skills)
+
+
+def get_assistant_templates(request: Request) -> dict[str, Template]:
+    return request.app.state.catalog
+
+
+def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
+    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
+    return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
+                                       assistant_models=assistant_roles(get_model_catalog()))
+
+
+def get_publishing_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantPublishingService:
+    return AssistantPublishingService(scope, request.app.state.skills)
+
+
+def get_appearance_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantAppearanceService:
+    return AssistantAppearanceService(scope, normalize_avatar)
+
+
+def get_agent_settings_service(scope: PgTenantScope = Depends(get_scope)) -> AgentSettingsService:
+    return AgentSettingsService(scope)
+
+
+def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope)) -> GeneralAssistantService:
+    return GeneralAssistantService(scope)

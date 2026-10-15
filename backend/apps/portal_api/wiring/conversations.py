@@ -1,0 +1,67 @@
+"""portal-api bağlaması — conversations (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
+`apps/portal_api/dependencies.py`'de."""
+from fastapi import Depends, Request
+
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import (
+    assistant_roles,
+    get_assistant_gateway,
+    get_call_keys,
+    get_model_catalog,
+    get_model_gateway,
+    get_rate_limiter,
+    get_sandbox_files,
+    get_scope,
+)
+from apps.portal_api.wiring.platform import storage_masker
+from apps.portal_api.wiring.transaction import PgTenantScope
+from modules.conversations.contract import AssistantGateway, ModelGateway
+from modules.conversations.services.attachments import AttachmentService
+from modules.conversations.services.chat import ChatService
+from modules.conversations.services.chat_calls import ChatCalls
+from modules.conversations.services.conversations import ConversationService
+from modules.conversations.services.feedback import FeedbackService
+from modules.conversations.services.question_insights import QuestionInsightsService
+from modules.knowledge.adapters.document_reader import ParsingDocumentReader
+from modules.platform.contract import CallKeys
+from modules.platform.ports import (
+    RateLimiter,
+)
+from modules.sandbox.contract import SandboxFiles
+
+
+def chat_calls(skills, scope: PgTenantScope) -> ChatCalls:
+    return ChatCalls(scope, frozenset(skills), get_model_catalog().name, assistant_roles(get_model_catalog()))
+
+
+def get_chat_service(
+    request: Request,
+    scope: PgTenantScope = Depends(get_scope),
+    call_keys: CallKeys = Depends(get_call_keys),
+    assistants: AssistantGateway = Depends(get_assistant_gateway),
+    models: ModelGateway = Depends(get_model_gateway),
+) -> ChatService:
+    s = get_portal_settings()
+    return ChatService(scope, call_keys, assistants, models, frozenset(request.app.state.skills),
+                       streaming=s.chat_streaming, model_name=get_model_catalog().name,
+                       assistant_models=assistant_roles(get_model_catalog()))
+
+
+def get_conversation_service(request: Request, scope: PgTenantScope = Depends(get_scope),
+                             chat: ChatService = Depends(get_chat_service)) -> ConversationService:
+    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack))
+
+
+def get_feedback_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> FeedbackService:
+    return FeedbackService(scope, storage_masker(request.app.state.guardrail_pack))
+
+
+def get_attachment_service(scope: PgTenantScope = Depends(get_scope),
+                           limiter: RateLimiter = Depends(get_rate_limiter),
+                           files: SandboxFiles | None = Depends(get_sandbox_files)) -> AttachmentService:
+    return AttachmentService(scope, limiter, ParsingDocumentReader(), files)
+
+
+def get_question_insights_service(scope: PgTenantScope = Depends(get_scope)) -> QuestionInsightsService:
+    s = get_portal_settings()
+    return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)

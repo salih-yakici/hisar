@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.schemas import UserInviteIn, UserOut, UserUpdateIn
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_users_service
+from apps.portal_api.wiring.platform import get_users_service
 from hisar_core.identity import Principal
 from modules.platform.contract import User
 from modules.platform.services.users import UsersService

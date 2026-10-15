@@ -14,12 +14,8 @@ from apps.portal_api.api.knowledge.schemas import (
     SearchOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import (
-    get_chat_service,
-    get_collections_service,
-    get_conversation_service,
-    get_search_service,
-)
+from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
+from apps.portal_api.wiring.knowledge import get_collections_service, get_search_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.knowledge.contract import Collection, Collections, CollectionSearch

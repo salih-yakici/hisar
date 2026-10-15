@@ -25,9 +25,10 @@ from apps.portal_api.api.views.schemas import (
     EmbedSourceOut,
 )
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_appearance_service, get_embed_service
 from apps.portal_api.views.embed import frame_ancestors
 from apps.portal_api.views.embed_service import EmbedService
+from apps.portal_api.wiring.studio import get_appearance_service
+from apps.portal_api.wiring.views import get_embed_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress

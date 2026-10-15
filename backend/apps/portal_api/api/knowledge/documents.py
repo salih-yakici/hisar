@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from apps.portal_api.api.knowledge.schemas import DocumentContentOut, DocumentOut, DocumentSectionOut, DocumentUploadOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
-from apps.portal_api.dependencies import get_documents_service
+from apps.portal_api.wiring.knowledge import get_documents_service
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Documents, ListedDocument
 

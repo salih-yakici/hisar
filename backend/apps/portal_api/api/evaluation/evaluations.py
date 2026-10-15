@@ -26,7 +26,8 @@ from apps.portal_api.api.evaluation.schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.assistants import _definition_in
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
-from apps.portal_api.dependencies import get_evaluation_service, get_feedback_service
+from apps.portal_api.wiring.conversations import get_feedback_service
+from apps.portal_api.wiring.evaluation import get_evaluation_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import ChatStep, FeedbackLoop
 from modules.evaluation.contract import CaseResult, EvalCase, EvalRun, Evaluations, MockSpec, ToolExpectation

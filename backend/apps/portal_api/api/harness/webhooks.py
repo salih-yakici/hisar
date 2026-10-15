@@ -11,7 +11,7 @@ from apps.portal_api.api.harness.schemas import (
     WebhookSecretOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_webhooks_service
+from apps.portal_api.wiring.harness import get_webhooks_service
 from hisar_core.identity import Principal
 from modules.harness.domain.webhook import Delivery, Webhook
 from modules.harness.services.webhooks import WebhooksService

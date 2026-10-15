@@ -10,7 +10,7 @@ from apps.portal_api.api.conversations.chat_io import chat_out, sse_response
 from apps.portal_api.api.conversations.schemas import AttachmentOut, ChatOut, GeneralChatIn
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
-from apps.portal_api.dependencies import get_attachment_service, get_conversation_service
+from apps.portal_api.wiring.conversations import get_attachment_service, get_conversation_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import GENERAL, Attachments, Conversations
 

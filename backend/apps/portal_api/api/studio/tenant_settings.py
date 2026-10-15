@@ -11,7 +11,7 @@ from apps.portal_api.api.studio.schemas import (
     PublishRulesIn,
     PublishRulesOut,
 )
-from apps.portal_api.dependencies import (
+from apps.portal_api.wiring.studio import (
     get_agent_settings_service,
     get_general_assistant_service,
     get_publishing_service,

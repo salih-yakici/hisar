@@ -1,0 +1,154 @@
+"""portal-api bağlaması — platform (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
+`apps/portal_api/dependencies.py`'de."""
+from uuid import UUID
+
+from fastapi import Depends, Request
+
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import (
+    get_api_key_gateway,
+    get_directory,
+    get_guardrail_gateway,
+    get_host_resolver,
+    get_identity_provider,
+    get_identity_users,
+    get_login_state_store,
+    get_notifier,
+    get_rate_limiter,
+    get_scope,
+    get_session_store,
+    get_txt_resolver,
+    tenant_scope,
+)
+from apps.portal_api.wiring.connections import get_mcp_service, get_tool_rules_service
+from apps.portal_api.wiring.studio import get_publishing_service, get_skills_service
+from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.limits import Limit
+from modules.connections.services.mcp_service import McpService
+from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.platform.adapters.storage_masker import GuardrailStorageMasker
+from modules.platform.ports import (
+    ApiKeyGateway,
+    GuardrailGateway,
+    HostResolver,
+    IdentityProvider,
+    IdentityUsers,
+    LoginStateStore,
+    RateLimiter,
+    SessionStore,
+    TenantDirectory,
+    TxtResolver,
+)
+from modules.platform.services.access import AccessService
+from modules.platform.services.api_keys import ApiKeysService
+from modules.platform.services.change_requests import ChangeRequestsService
+from modules.platform.services.guardrails import GuardrailsService
+from modules.platform.services.login import LoginService
+from modules.platform.services.login_policies import TenantMembership
+from modules.platform.services.me import MeService
+from modules.platform.services.notification import NotificationService
+from modules.platform.services.signup import SignupService
+from modules.platform.services.sso import SsoService
+from modules.platform.services.tenant import TenantService
+from modules.platform.services.users import UsersService
+from modules.studio.services.publishing import AssistantPublishingService
+from modules.studio.services.skills import SkillsService
+
+
+def get_auth_service(
+    request: Request,
+    idp: IdentityProvider = Depends(get_identity_provider),
+    sessions: SessionStore = Depends(get_session_store),
+    login_states: LoginStateStore = Depends(get_login_state_store),
+    directory: TenantDirectory = Depends(get_directory),
+    scope: PgTenantScope = Depends(get_scope),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> LoginService:
+    """Portal girişi (M6: tek giriş servisi, kurum üyeliği politikası)."""
+    per_minute = request.app.state.limit_defaults[Limit.LOGIN_PER_MINUTE_PER_IP]
+    return LoginService(idp, sessions, login_states, limiter, per_minute, TenantMembership(directory, scope))
+
+
+def get_me_service(
+    directory: TenantDirectory = Depends(get_directory), scope: PgTenantScope = Depends(get_scope)
+) -> MeService:
+    return MeService(directory, scope)
+
+
+def get_access_service(scope: PgTenantScope = Depends(get_scope)) -> AccessService:
+    return AccessService(scope)
+
+
+def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantService:
+    return TenantService(scope)
+
+
+def build_notifications(state) -> NotificationService:
+    return NotificationService(tenant_scope(state), get_notifier(),
+                               get_portal_settings().ops_notify_email)
+
+
+def get_signup_service(
+    request: Request,
+    directory: TenantDirectory = Depends(get_directory),
+    scope: PgTenantScope = Depends(get_scope),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> SignupService:
+    return SignupService(directory, scope, limiter, request.app.state.limit_defaults,
+                         get_portal_settings().ops_notify_email)
+
+
+def get_users_service(
+    scope: PgTenantScope = Depends(get_scope),
+    identities: IdentityUsers = Depends(get_identity_users),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> UsersService:
+    return UsersService(scope, identities, limiter)
+
+
+def get_api_keys_service(
+    scope: PgTenantScope = Depends(get_scope),
+    gateway: ApiKeyGateway = Depends(get_api_key_gateway),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+) -> ApiKeysService:
+    return ApiKeysService(scope, gateway, limiter)
+
+
+def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_scope),
+                           gateway: GuardrailGateway = Depends(get_guardrail_gateway)) -> GuardrailsService:
+    return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
+
+
+def storage_masker(pack) -> GuardrailStorageMasker | None:
+    """conversations'ın `StorageMasker`'ı (M5 K1 a): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
+    return GuardrailStorageMasker(pack) if pack is not None else None
+
+
+def get_sso_service(scope: PgTenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),
+                    hosts: HostResolver = Depends(get_host_resolver)) -> SsoService:
+    s = get_portal_settings()
+    return SsoService(scope, txt, hosts, keycloak_public_url=s.keycloak_public_url,
+                      realm=s.keycloak_realm, dev_hosts=s.sso_dev_host_set, dev_verified_domains=s.sso_dev_domain_set)
+
+
+def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
+                                assistants: AssistantPublishingService = Depends(get_publishing_service),
+                                skills: SkillsService = Depends(get_skills_service),
+                                mcp: McpService = Depends(get_mcp_service),
+                                rules: ToolRulesService = Depends(get_tool_rules_service)) -> ChangeRequestsService:
+    """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
+    def payload_id(cr, key):
+        return UUID(cr.payload[key])
+    appliers = {
+        "assistant_publish": lambda a, cr: assistants.publish(a, payload_id(cr, "assistant_id"), cr.payload.get("note"),
+                                                              cr.payload.get("target", "all"), approved=cr),
+        "assistant_promote": lambda a, cr: assistants.promote(a, payload_id(cr, "assistant_id"), approved=cr),
+        "skill_publish": lambda a, cr: skills.publish(a, cr.payload["slug"], cr.payload.get("note"), approved=cr),
+        "mcp_write_tools": lambda a, cr: mcp.set_tools(a, payload_id(cr, "connection_id"), cr.payload["tools"],
+                                                       cr.payload["write_tools"], approved=cr),
+        "tool_rules": rules.apply_change,
+        "publish_rules": lambda a, cr: assistants.save_publish_rules(
+            a, cr.payload["min_eval_score"], cr.payload["require_eval"],
+            {k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),
+    }
+    return ChangeRequestsService(scope, appliers)

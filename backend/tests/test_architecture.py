@@ -19,7 +19,9 @@ BACKEND = Path(__file__).resolve().parents[1]
 # Portal ve operatör süreçleri M6'da `apps/`'e taşındı; aynı katman kuralları onlarda da (öteki `apps/` bileşimleri
 # modül kodu taşımaz)
 SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api"])
-# Geçiş (M6 adım 2'de kalkar): operatör süreci platform kodunu bugün portal paketinden alıyor
+# Kalan (M6 sonrası): operatör süreci portal bileşiminin ortak parçalarını kullanıyor — ayar sınıfları
+# (`config`), kiracı işlemi (`wiring.transaction`), asistan sağlığı görünümü, güvenlik yardımcıları. Ortak bileşim
+# paketine ayırmak ayrı iş (ADR-069 › Kalan)
 BASELINE_CROSS_SERVICE = {("apps/ops_api", "apps/portal_api")}
 
 

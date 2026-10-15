@@ -21,8 +21,11 @@ from apps.portal_api.api.sandbox import sandbox_domains
 from apps.portal_api.api.studio import assistant_dependencies, assistants, skills, tenant_settings
 from apps.portal_api.api.views import embed, overview, usage
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
+from apps.portal_api.wiring.connections import build_team_sync
+from apps.portal_api.wiring.evaluation import build_eval_runner
 from apps.portal_api.wiring.events import EVENTS_QUEUE, PORTAL_APP
+from apps.portal_api.wiring.jobs import build_schedules
+from apps.portal_api.wiring.platform import build_notifications
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls

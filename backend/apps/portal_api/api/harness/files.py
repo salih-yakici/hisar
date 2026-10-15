@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_files_service
+from apps.portal_api.wiring.harness import get_files_service
 from hisar_core.identity import Principal
 from modules.harness.services.files import FilesService
 

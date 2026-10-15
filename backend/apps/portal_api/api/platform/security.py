@@ -1,7 +1,8 @@
 """İstek düzeyi kimlik: çerez → oturum → Principal; CSRF başlığı (docs/03 › Oturum ve CSRF)."""
 from fastapi import Depends, Request
 
-from apps.portal_api.dependencies import get_access_service, get_session_store
+from apps.portal_api.dependencies import get_session_store
+from apps.portal_api.wiring.platform import get_access_service
 from hisar_core.errors import AppError, bind_tenant
 from hisar_core.identity import Principal
 from modules.platform.domain.session import SessionData

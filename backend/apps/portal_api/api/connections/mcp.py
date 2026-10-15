@@ -27,7 +27,7 @@ from apps.portal_api.api.connections.schemas import (
     ToolRuleTestOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_api_connections_service, get_mcp_service, get_tool_rules_service
+from apps.portal_api.wiring.connections import get_api_connections_service, get_mcp_service, get_tool_rules_service
 from hisar_core.identity import Principal
 from modules.connections.contract import (
     ApiConnections,

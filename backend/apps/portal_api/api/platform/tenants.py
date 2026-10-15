@@ -3,9 +3,7 @@ from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.platform.schemas import TenantMeOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import (
-    get_tenant_service,
-)
+from apps.portal_api.wiring.platform import get_tenant_service
 from hisar_core.identity import Principal
 from modules.platform.services.tenant import TenantService
 

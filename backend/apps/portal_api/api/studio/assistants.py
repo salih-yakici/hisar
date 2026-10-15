@@ -31,16 +31,15 @@ from apps.portal_api.api.studio.schemas import (
 )
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.api.views.usage import insights_out
-from apps.portal_api.dependencies import (
+from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
+from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
+from apps.portal_api.wiring.studio import (
     get_appearance_service,
-    get_assistant_insights_service,
     get_assistant_templates,
     get_assistants_service,
-    get_chat_service,
-    get_conversation_service,
     get_publishing_service,
 )
-from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
+from apps.portal_api.wiring.views import get_assistant_insights_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.studio.contract import (

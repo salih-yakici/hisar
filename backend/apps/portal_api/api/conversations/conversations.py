@@ -19,7 +19,7 @@ from apps.portal_api.api.conversations.schemas import (
     FeedbackOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_conversation_service, get_feedback_service
+from apps.portal_api.wiring.conversations import get_conversation_service, get_feedback_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import GENERAL, Conversation, Conversations, Feedback, FeedbackLoop, Target

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.schemas import AffectedAssistantOut, AssistantIssuesOut, DependencyIssueOut
-from apps.portal_api.dependencies import get_dependencies_service
+from apps.portal_api.wiring.studio import get_dependencies_service
 from hisar_core.identity import Principal
 from modules.studio.contract import AssistantDependencies, Issue
 
