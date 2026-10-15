@@ -71,6 +71,7 @@ from portal_api.adapters.redis_stores import (
     RedisRateLimiter,
     RedisSessionStore,
 )
+from portal_api.adapters.search_key import PortalSearchKeys
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
@@ -318,14 +319,6 @@ def get_search_gateway(request: Request) -> SearchGateway:
     return RagServiceClient(request.app.state.http, s.rag_service_url, s.rag_service_token or "")
 
 
-def get_search_service(
-    scope: TenantScope = Depends(get_scope),
-    gateway: SearchGateway = Depends(get_search_gateway),
-    limiter: RateLimiter = Depends(get_rate_limiter),
-) -> CollectionSearchService:
-    return CollectionSearchService(scope, gateway, limiter)
-
-
 def get_assistant_gateway(request: Request) -> AssistantGateway:
     return AgentServiceClient(HttpRuns(request.app.state.agent_http))
 
@@ -344,6 +337,15 @@ def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
                   limiter: RateLimiter = Depends(get_rate_limiter)) -> CallKeys:
     """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık sınır (platform sözleşmesi, H20 adım 9)."""
     return PlatformCallKeys(keys, key_store, limiter)
+
+
+def get_search_service(
+    scope: TenantScope = Depends(get_scope),
+    gateway: SearchGateway = Depends(get_search_gateway),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    call_keys: CallKeys = Depends(get_call_keys),
+) -> CollectionSearchService:
+    return CollectionSearchService(scope, gateway, limiter, PortalSearchKeys(scope, call_keys))
 
 
 def chat_calls(skills, scope: TenantScope) -> ChatCalls:

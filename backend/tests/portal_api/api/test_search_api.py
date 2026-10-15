@@ -8,6 +8,7 @@ from .test_documents_api import _admin, _collection
 
 async def test_admin_searches_with_collection_groups(client, idp, world, search):
     t = await _admin(client, idp, world, groups=("yonetim",))
+    world.team_ids[t.id] = "team-acme"
     col = await _collection(client, "İK", ["ik"])
     r = await client.post(f"/collections/{col['id']}/search", json={"query": "yıllık izin"}, headers=CSRF)
     assert r.status_code == 200, r.text
@@ -16,10 +17,12 @@ async def test_admin_searches_with_collection_groups(client, idp, world, search)
     call = search.calls[0]
     assert call["tenant_id"] == t.id and [str(c) for c in call["collection_ids"]] == [col["id"]]
     assert call["groups"] == ("yonetim", "ik") and call["top_k"] == 8     # yönetici koleksiyonun tümünü görür
+    assert call["caller_key"].startswith("sk-")       # M2 adım 5 (K7a): kurumun çağrı anahtarı, sistem anahtarı değil
 
 
 async def test_member_searches_with_own_groups_and_hidden_is_404(client, idp, world, search):
     t = await _admin(client, idp, world)
+    world.team_ids[t.id] = "team-acme"
     gizli = await _collection(client, "Hukuk", ["hukuk"])
     genel = await _collection(client, "Genel")
     world.add_user(t, "u-uye", role=Role.MEMBER, groups=("ik",))
@@ -40,7 +43,8 @@ async def test_cross_tenant_collection_is_404(client, idp, world, search):
 
 
 async def test_rate_limit_validation_and_unavailable(client, idp, world, search, limiter):
-    await _admin(client, idp, world)
+    t = await _admin(client, idp, world)
+    world.team_ids[t.id] = "team-acme"
     col = await _collection(client)
     url = f"/collections/{col['id']}/search"
     for body in ({"query": ""}, {"query": "x" * 501}, {"query": "x", "top_k": 21}):

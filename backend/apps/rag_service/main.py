@@ -27,8 +27,6 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not settings.rag_service_token:
             raise RuntimeError("RAG_SERVICE_TOKEN tanımlı değil (infra/.env)")
-        if not settings.system_ingest_key:
-            raise RuntimeError("SYSTEM_INGEST_KEY tanımlı değil (make ingest-key, docs/05)")
         app.state.limit_defaults = load_defaults(settings.limits_file)
         app.state.reranker = build_reranker(settings.reranker)
         if settings.reranker == "none":

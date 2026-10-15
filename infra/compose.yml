@@ -744,7 +744,6 @@ services:
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
-      SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # sorgu gömmesi: yalnızca embedding modeli
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       RERANKER: ${RERANKER:-none}                        # yerelde yeniden sıralayıcı yok (docs/04)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}

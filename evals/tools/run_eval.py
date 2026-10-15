@@ -18,8 +18,8 @@ sys.path.insert(0, str(HERE.parent))
 import httpx  # noqa: E402
 
 import harness  # noqa: E402
+from ingest_worker.config import IngestSettings  # noqa: E402
 from ingest_worker.workflows.connections.tool_catalog import tool_text  # noqa: E402
-from apps.rag_service.config import RagSettings  # noqa: E402
 
 KS = (1, 3, 8)
 THRESHOLD = 0.30           # tool_select_min_score varsayılanı (yüzde 30)
@@ -31,7 +31,7 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 
 async def main() -> int:
-    settings = RagSettings()
+    settings = IngestSettings()        # sistem indeksleme anahtarı: araç kataloğu gömmesi platform maliyeti (K7b)
     if not settings.system_ingest_key:
         print("SYSTEM_INGEST_KEY tanımlı değil: cd infra && make ingest-key", file=sys.stderr)
         return 2

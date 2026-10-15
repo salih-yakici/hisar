@@ -2,6 +2,7 @@
 from fastapi import Request
 
 from apps.rag_service.config import get_rag_settings
+from hisar_core.errors import AppError
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
@@ -24,10 +25,12 @@ CALLER_KEY_HEADER = "x-hisar-caller-key"
 
 
 def build_search_service(request: Request) -> SearchService:
-    """Her istek için: çağıranın müşteri anahtarı geldiyse sorgu gömmesi onunla (agent-service, ADR-009); yoksa sistem
-    anahtarı (portal "Arama dene", docs/05). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
+    """Her istek için: sorgu gömmesi çağıranın müşteri anahtarıyla (ADR-009; agent-service ve portal "Arama dene",
+    M2 adım 5 — sistem anahtarına düşüş yok). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
     s = get_rag_settings()
-    key = request.headers.get(CALLER_KEY_HEADER, "").strip() or s.system_ingest_key or ""
+    key = request.headers.get(CALLER_KEY_HEADER, "").strip()
+    if not key:
+        raise AppError("validation_error", 422, "Sorgu gömmesi için çağıranın anahtarı (X-Hisar-Caller-Key) gerekli")
     model = catalog(s.models_file, s.model_backend).name("embedding")
     embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)

@@ -6,14 +6,14 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.knowledge.contract import SearchHit, can_view, search_groups
-from modules.knowledge.ports import KnowledgeScope, RateLimiter, SearchGateway
+from modules.knowledge.ports import KnowledgeScope, RateLimiter, SearchGateway, SearchKeys
 
 
 class CollectionSearchService:
     """`CollectionSearch` sözleşmesinin uygulaması (docs/03): asistanın bu koleksiyondan neyi bulacağını gösterir."""
 
-    def __init__(self, scope: KnowledgeScope, gateway: SearchGateway, limiter: RateLimiter) -> None:
-        self._scope, self._gateway, self._limiter = scope, gateway, limiter
+    def __init__(self, scope: KnowledgeScope, gateway: SearchGateway, limiter: RateLimiter, keys: SearchKeys) -> None:
+        self._scope, self._gateway, self._limiter, self._keys = scope, gateway, limiter, keys
 
     async def search(self, actor: Principal, collection_id: UUID, query: str, top_k: int) -> list[SearchHit]:
         async with self._scope(actor.tenant_id) as uow:
@@ -23,5 +23,6 @@ class CollectionSearchService:
             per_minute = (await uow.effective_limits())[Limit.SEARCH_PER_MINUTE]
         if not await self._limiter.hit(f"search:{actor.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık arama sınırı doldu")
-        return await self._gateway.search(actor.tenant_id, [collection.id], query,
-                                          search_groups(actor, collection), top_k)
+        groups = search_groups(actor, collection)
+        return await self._gateway.search(actor.tenant_id, [collection.id], query, groups, top_k,
+                                          await self._keys.key(actor, groups))

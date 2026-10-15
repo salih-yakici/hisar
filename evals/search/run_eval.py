@@ -20,11 +20,12 @@ import httpx  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 import harness  # noqa: E402
-from hisar_core.db import make_engine  # noqa: E402
-from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder  # noqa: E402
-from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope  # noqa: E402
-from modules.knowledge.adapters.rerankers import NoReranker  # noqa: E402
 from apps.rag_service.config import RagSettings  # noqa: E402
+from hisar_core.db import make_engine  # noqa: E402
+from ingest_worker.config import IngestSettings  # noqa: E402
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope  # noqa: E402
+from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder  # noqa: E402
+from modules.knowledge.adapters.rerankers import NoReranker  # noqa: E402
 from modules.knowledge.domain.search import RankList, SearchQuery  # noqa: E402
 from modules.knowledge.services.search_service import SearchService  # noqa: E402
 
@@ -42,8 +43,8 @@ class NoLimit:
 
 
 async def main() -> int:
-    settings = RagSettings()
-    if not settings.system_ingest_key:
+    settings, key = RagSettings(), IngestSettings().system_ingest_key   # derlemi sistem anahtarı gömer
+    if not key:
         print("SYSTEM_INGEST_KEY tanımlı değil: cd infra && make ingest-key", file=sys.stderr)
         return 2
     questions = json.loads((HERE / "questions.json").read_text())["questions"]
@@ -52,12 +53,12 @@ async def main() -> int:
         harness.migrate(pg, passwords)
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=120) as http:
             tenant, collection, total = await harness.ingest(harness.url(pg, "owner", passwords), http,
-                                                      settings.system_ingest_key, settings.embedding_dimensions)
+                                                      key, settings.embedding_dimensions)
             docs = len(list((HERE / "corpus").glob("*.md")))
             print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
             service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(harness.embeddings(http, settings.system_ingest_key,
+                                    LiteLLMQueryEmbedder(harness.embeddings(http, key,
                                                                             settings.embedding_dimensions)),
                                     NoReranker(), NoLimit(), settings.candidates_per_list,
                                     settings.fts_weight)

@@ -23,9 +23,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import harness  # noqa: E402
+from modules.knowledge.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
 from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
 from modules.knowledge.domain.documents.types import detect  # noqa: E402
-from modules.knowledge.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
 
 LONG = HERE / "long"
 TOP_K = 8
@@ -92,11 +92,12 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
     import httpx
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    from hisar_core.db import make_engine
-    from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
-    from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
-    from modules.knowledge.adapters.rerankers import NoReranker
     from apps.rag_service.config import RagSettings
+    from hisar_core.db import make_engine
+    from ingest_worker.config import IngestSettings
+    from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
+    from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
+    from modules.knowledge.adapters.rerankers import NoReranker
     from modules.knowledge.domain.search import RankList, SearchQuery
     from modules.knowledge.services.search_service import SearchService
 
@@ -104,8 +105,8 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
         async def get(self, tenant_id, limit):
             return TOP_K
 
-    settings = RagSettings()
-    if not settings.system_ingest_key:
+    settings, key = RagSettings(), IngestSettings().system_ingest_key   # derlemi sistem anahtarı gömer
+    if not key:
         print("SYSTEM_INGEST_KEY tanımlı değil: cd infra && make ingest-key", file=sys.stderr)
         return 2
     configs = {
@@ -117,11 +118,11 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
         harness.migrate(pg, passwords)
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=300) as http:
             tenant, collection, total = await harness.ingest(harness.url(pg, "owner", passwords), http,
-                                                             settings.system_ingest_key,
+                                                             key,
                                                              settings.embedding_dimensions, files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
             service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(harness.embeddings(http, settings.system_ingest_key,
+                                    LiteLLMQueryEmbedder(harness.embeddings(http, key,
                                                                             settings.embedding_dimensions)),
                                     NoReranker(), NoLimit(), settings.candidates_per_list, settings.fts_weight)
             print(f"\n{path.name}: {total} parça, {len(questions)} soru\n")

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, BinaryIO, Protocol
 from uuid import UUID
 
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from modules.knowledge.contract import CollectionRepository, DocumentRepository, SearchHit
@@ -162,9 +163,16 @@ class SearchGateway(Protocol):
     """rag-service (docs/03). Kiracı, koleksiyon ve grup süzgeci karşı tarafta da uygulanır."""
 
     async def search(self, tenant_id: UUID, collection_ids: list[UUID], query: str, groups: tuple[str, ...],
-                     top_k: int) -> list[SearchHit]:
-        """Ulaşılamazsa AppError(search_unavailable)."""
+                     top_k: int, caller_key: str) -> list[SearchHit]:
+        """Sorgu gömmesi `caller_key` ile (harcama kuruma). Ulaşılamazsa AppError(search_unavailable)."""
         ...
+
+
+class SearchKeys(Protocol):
+    """Arama denemesinin anahtarı (M2 adım 5, K7a): kurumun kısa ömürlü çağrı anahtarı, kullanıcının grup kümesiyle
+    (portal sohbetiyle aynı; platform `CallKeys`). Sistem anahtarı kullanılmaz."""
+
+    async def key(self, actor: Principal, groups: tuple[str, ...]) -> str: ...
 
 
 class RateLimiter(Protocol):

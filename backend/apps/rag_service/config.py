@@ -7,8 +7,6 @@ from hisar_core.config import CoreSettings
 class RagSettings(CoreSettings):
     # Servisler arası belirteç: rag-service yalnızca iç ağda, bu başlıkla çağrılır (docs/03)
     rag_service_token: str | None = None
-    # Sorgu gömmesi: indeksleme ile aynı embedding'e kısıtlı sistem anahtarı (docs/05)
-    system_ingest_key: str | None = None
     embedding_dimensions: int = 1024
     # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04). Sunucuda 1.9'da litellm eklenir.
     reranker: str = "none"

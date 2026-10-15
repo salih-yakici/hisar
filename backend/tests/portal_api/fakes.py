@@ -1608,14 +1608,14 @@ class FakeSearchGateway:
         self.calls: list[dict] = []
         self.down = False
 
-    async def search(self, tenant_id, collection_ids, query, groups, top_k):
+    async def search(self, tenant_id, collection_ids, query, groups, top_k, caller_key):
         from hisar_core.errors import AppError
         from modules.knowledge.contract import SearchHit
 
         if self.down:
             raise AppError("search_unavailable", 502, "kapalı")
         self.calls.append({"tenant_id": tenant_id, "collection_ids": collection_ids, "query": query,
-                           "groups": groups, "top_k": top_k})
+                           "groups": groups, "top_k": top_k, "caller_key": caller_key})
         return [SearchHit("Yıllık izin on dört gündür.", uuid4(), "izin.md", ("İzin", "Madde 3"), 2, 2, 0.0328)]
 
 

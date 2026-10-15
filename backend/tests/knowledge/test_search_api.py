@@ -6,6 +6,7 @@ import pytest
 
 from apps.rag_service.config import get_rag_settings
 from apps.rag_service.main import create_app
+from hisar_core.errors import AppError
 from modules.knowledge.api.deps import get_search_service
 from modules.knowledge.domain.search import Hit, RankList
 
@@ -79,7 +80,7 @@ async def test_validation(svc, override):
 
 
 async def test_caller_key_header_selects_embedding_key(monkeypatch):
-    """ADR-009: agent-service'ten gelen aramada gömme müşterinin anahtarıyla."""
+    """ADR-009, K7a: aramada gömme çağıranın anahtarıyla; başlık yoksa reddedilir."""
     from starlette.requests import Request
 
     from apps.rag_service.dependencies import build_search_service
@@ -99,5 +100,7 @@ async def test_caller_key_header_selects_embedding_key(monkeypatch):
     def key(r):
         return build_search_service(r)._embedder._embeddings._key
     assert key(req({"x-hisar-caller-key": "sk-musteri"})) == "sk-musteri"
-    assert key(req({})) == "sk-sistem"
+    with pytest.raises(AppError) as e:                      # M2 adım 5: sistem anahtarına düşüş yok
+        key(req({}))
+    assert e.value.code == "validation_error"
     get_rag_settings.cache_clear()
