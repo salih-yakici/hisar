@@ -10,6 +10,7 @@ from apps.portal_api.domain.embed import EmbedSession
 from hisar_core.jobs import Events, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
 from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
+from modules.evaluation.contract import ON_ASSISTANT_DELETED as EVALUATION_ON_ASSISTANT_DELETED
 from modules.evaluation.contract import EvalRecords
 from modules.harness.contract import GeneratedFiles as GeneratedFileRepository  # noqa: F401 — H20 adım 10
 from modules.harness.contract import RunStats as AssistantRunRepository  # noqa: F401
@@ -39,6 +40,7 @@ from modules.platform.ports import (  # noqa: F401 — platform modülünün por
     UserRepository,
 )
 from modules.sandbox.contract import SandboxFiles  # noqa: F401 — M1 adım 6: sandbox sözleşmesi
+from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
 from modules.studio.contract import AssistantDeleted
 
 # İş tanımları (H17): servis `uow.jobs.enqueue(...)` ile verisiyle aynı transaction'da kuyruğa koyar.
@@ -49,10 +51,10 @@ PORTAL_APP = "hisar-portal"                    # portal-api süreç içi işçis
 
 # Modüller arası olaylar (HS adım 3, K2): abone listesi açık ve tek yerde; tüketiciler portal-api süreç içi işçisinde
 EVENTS_QUEUE = "events"
-ON_COLLECTION_DELETED_STUDIO = "studio.on_collection_deleted"
+ON_COLLECTION_DELETED_STUDIO = STUDIO_ON_COLLECTION_DELETED              # studio sözleşmesi (M6)
 ON_COLLECTION_DELETED_CONVERSATIONS = ON_COLLECTION_DELETED   # conversations sözleşmesi (M5)
 ON_ASSISTANT_DELETED_CONVERSATIONS = ON_ASSISTANT_DELETED
-ON_ASSISTANT_DELETED_EVALUATION = "evaluation.on_assistant_deleted"
+ON_ASSISTANT_DELETED_EVALUATION = EVALUATION_ON_ASSISTANT_DELETED        # evaluation sözleşmesi (M6)
 EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_STUDIO),
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_CONVERSATIONS),

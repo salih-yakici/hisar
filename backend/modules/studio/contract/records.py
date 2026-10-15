@@ -161,3 +161,7 @@ class AgentSettings:
     instructions: str = ""
     changed_by: str | None = None
     changed_at: datetime | None = None
+
+
+# --- olay tüketicisi (HS): DBOS iş akışı adı; abone listesi süreçte (portal-api) -------------------------------
+ON_COLLECTION_DELETED = "studio.on_collection_deleted"

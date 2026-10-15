@@ -3,10 +3,11 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from apps.portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
+from apps.portal_api.adapters.evaluation import eval_scope
 from apps.portal_api.dependencies import get_model_catalog
 from hisar_core.identity import Role
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
+from modules.evaluation.adapters.probe import RunsAssistantProbe
 from modules.evaluation.contract import RunStatus
 from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage

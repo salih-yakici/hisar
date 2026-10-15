@@ -10,8 +10,8 @@ from uuid import UUID
 from dbos import DBOS
 from sqlalchemy import text
 
-from apps.portal_api.ports import ON_COLLECTION_DELETED_STUDIO
 from hisar_core.durable import datasource
+from modules.studio.contract import ON_COLLECTION_DELETED
 
 
 @datasource.transaction
@@ -22,6 +22,6 @@ async def _unlink(tenant_id: str, collection_id: str) -> int:
     return result.rowcount or 0
 
 
-@DBOS.workflow(name=ON_COLLECTION_DELETED_STUDIO)
+@DBOS.workflow(name=ON_COLLECTION_DELETED)
 async def on_collection_deleted(tenant_id: str, collection_id: str) -> int:
     return await _unlink(tenant_id, collection_id)

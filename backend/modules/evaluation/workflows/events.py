@@ -11,8 +11,8 @@ from uuid import UUID
 from dbos import DBOS
 from sqlalchemy import text
 
-from apps.portal_api.ports import ON_ASSISTANT_DELETED_EVALUATION
 from hisar_core.durable import datasource
+from modules.evaluation.contract import ON_ASSISTANT_DELETED
 
 
 @datasource.transaction
@@ -24,6 +24,6 @@ async def _purge_assistant(tenant_id: str, assistant_id: str) -> int:
     return result.rowcount or 0
 
 
-@DBOS.workflow(name=ON_ASSISTANT_DELETED_EVALUATION)
+@DBOS.workflow(name=ON_ASSISTANT_DELETED)
 async def on_assistant_deleted(tenant_id: str, assistant_id: str) -> int:
     return await _purge_assistant(tenant_id, assistant_id)

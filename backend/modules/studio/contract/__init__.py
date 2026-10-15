@@ -51,6 +51,7 @@ from modules.studio.contract.records import (  # noqa: F401
     GENERAL_SLUG,
     INFO,
     MAX_COLLECTIONS,
+    ON_COLLECTION_DELETED,
     WARNING,
     AgentSettings,
     Assistant,

@@ -358,3 +358,7 @@ def step_matches(expected: str, step_tool: str, ancestors: tuple[str, ...] | lis
         return tool_matches(expected, step_tool)
     tail = [a.strip().lower() for a in ancestors][-len(chain):]
     return tail == chain and tool_matches(rest, step_tool)
+
+
+# Olay tüketicisi (HS): DBOS iş akışı adı; abone listesi süreçte (portal-api)
+ON_ASSISTANT_DELETED = "evaluation.on_assistant_deleted"

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from apps.portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
+from apps.portal_api.adapters.evaluation import eval_scope
 from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
 from apps.portal_api.adapters.search_key import PortalSearchKeys
 from apps.portal_api.adapters.status_probe import HttpServiceProbe
@@ -52,6 +52,7 @@ from modules.conversations.services.feedback import FeedbackService
 from modules.conversations.services.question_insights import QuestionInsightsService
 from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
 from modules.evaluation.adapters.pg_evals import PgEvalStore
+from modules.evaluation.adapters.probe import RunsAssistantProbe
 from modules.evaluation.contract import Evaluations
 from modules.evaluation.services.evaluation_service import EvaluationService
 from modules.evaluation.services.runner import EvalRunner

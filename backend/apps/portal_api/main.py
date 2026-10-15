@@ -40,9 +40,6 @@ from apps.portal_api.api.security import require_csrf
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
 from apps.portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP
-from apps.portal_api.workflows.evaluation import eval as eval_workflow
-from apps.portal_api.workflows.evaluation import events as _evaluation_events  # noqa: F401 — tüketici kaydı
-from apps.portal_api.workflows.studio import events as _studio_events  # noqa: F401 — tüketici kaydı
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
@@ -55,12 +52,15 @@ from modules.connections.contract import TEAM_SYNC_QUEUE
 from modules.connections.workflows import team as team_workflow
 from modules.conversations.workflows import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from modules.evaluation.contract import EVAL_QUEUE
+from modules.evaluation.workflows import eval as eval_workflow
+from modules.evaluation.workflows import events as _evaluation_events  # noqa: F401 — tüketici kaydı
 from modules.harness.contract import WEBHOOK_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import PendingApproval
 from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.workflows import events as _studio_events  # noqa: F401 — tüketici kaydı
 
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
 EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
