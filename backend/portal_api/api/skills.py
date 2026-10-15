@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from hisar_core.identity import Principal
 from modules.studio.contract import Skill, SkillDraft, SkillVersion, TenantSkill, TenantSkills
-from portal_api.api.schemas import (
+from portal_api.api.security import current_principal
+from portal_api.api.studio_schemas import (
     PlatformSkillOut,
     PublishIn,
     RestoreIn,
@@ -16,7 +17,6 @@ from portal_api.api.schemas import (
     SkillVersionOut,
     TenantSkillOut,
 )
-from portal_api.api.security import current_principal
 from portal_api.dependencies import get_skills_service
 
 router = APIRouter(tags=["skills"])

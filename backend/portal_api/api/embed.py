@@ -24,11 +24,10 @@ from portal_api.api.schemas import (
     EmbedSessionIn,
     EmbedSessionInfoOut,
     EmbedSessionOut,
-    EmbedSettingsIn,
-    EmbedSettingsOut,
     EmbedSourceOut,
 )
 from portal_api.api.security import current_principal
+from portal_api.api.studio_schemas import EmbedSettingsIn, EmbedSettingsOut
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import get_appearance_service, get_embed_service
 from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress

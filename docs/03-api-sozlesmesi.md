@@ -350,6 +350,10 @@ POST /playground/chat {model: rol (GET /models), system_prompt?, temperature 0�
 
 ### Katalog ve asistanlar (1.6, 1.10.4)
 
+Asistan, skill, yayın, sürüm, avatar, gömme ayarı, kurum talimatı ve genel asistan uçlarının uygulaması studio
+modülündedir (M4, ADR-067; portal router'ları studio sözleşmesini çağırır, şemalar `portal_api/api/studio_schemas.py`).
+Uçlar ve biçimler değişmedi.
+
 ```
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
                                             example_questions, verified, evaluation, definition}]

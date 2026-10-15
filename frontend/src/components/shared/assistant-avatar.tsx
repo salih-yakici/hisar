@@ -20,7 +20,7 @@ import { API_BASE } from "@/lib/auth-urls"
 
 /**
  * Asistan avatarı (ADR-039): 40 hazır YZ avatarı (ikon × ton; biçim tona bağlı) ya da kurumun yüklediği görsel.
- * Erişilebilir ad her zaman "<ad> (yapay zekâ asistanı)"; hazır avatarların hepsi YZ ikonu taşır. Liste backend'deki `portal_api/domain/avatar.py` ile aynı (test denetler).
+ * Erişilebilir ad her zaman "<ad> (yapay zekâ asistanı)"; hazır avatarların hepsi YZ ikonu taşır. Liste backend'deki `modules/studio/contract/avatar.py` ile aynı (test denetler).
  */
 const ICONS: Record<string, LucideIcon> = {
   bot: BotIcon,

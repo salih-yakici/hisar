@@ -158,8 +158,9 @@ tartışmasında fark yaratır.
 ## Skill'ler (1.10.4, H4 / ADR-045)
 
 Skill Agent Skills biçiminde bir klasördür: `SKILL.md` (ön bilgi `name`, `description`, `metadata.{title, kind,
-category, version}`, isteğe bağlı `allowed-tools`) + ek metin dosyaları. Ayrıştırma ve doğrulama tek yerde:
-`hisar_core/skills.py`. İki tür:
+category, version}`, isteğe bağlı `allowed-tools`) + ek metin dosyaları. Ayrıştırma ve doğrulama tek yerde: studio
+sözleşmesi (`modules/studio/contract/skills.py`; platform skill'lerini diskten okuyan yükleyici
+`modules/studio/adapters/catalog_files.py`, M4). İki tür:
 - **Biçim** (`bicim`): kısa üslup yönergesi (≤ 1500 karakter); tanımdaki sırayla talimatın sonuna "Ek yönergeler"
   olarak eklenir (`compose_system_prompt`). Model çağrısı eklemez.
 - **Görev** (`gorev`): bir işin nasıl yapılacağı (JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti).

@@ -958,3 +958,11 @@ ALTER TABLE collections ADD COLUMN api_access boolean NOT NULL DEFAULT false;
 
 Müşterinin API anahtarı (genel RAG API'si) yalnızca `api_access` açık **ve** `allowed_groups` boş koleksiyonu görür.
 Parça tablosuna yazan tek yer `VectorIndex`'in pgvector adaptörüdür (`modules/knowledge/adapters/pg_vector_index.py`).
+
+## studio modülü (M4, ADR-067; göç yok)
+
+Tablolar değişmedi. Studio tablolarının SQL'i `modules/studio/adapters/pg_*.py`'de (asistan, sürüm, skill, yayın
+kuralı, kurum talimatı, genel asistan, gömme ayarı); portalın kiracı işlemi bunları `StudioTablesFor`
+(`PgStudioTables`) ile aynı transaction'da kurar. connections kurum kuralının asistan süzgecini `AssistantSlugs`
+(yalnızca kısa adlar) ile, evaluation asistan bilgisini `AssistantFacts`'in studio uygulamasıyla okur.
+

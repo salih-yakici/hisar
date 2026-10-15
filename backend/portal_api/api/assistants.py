@@ -20,17 +20,15 @@ from modules.studio.contract import (
     is_verified,
 )
 from portal_api.api.chat_io import chat_out, sse_response
-from portal_api.api.schemas import (
-    AssistantChatIn,
+from portal_api.api.schemas import AssistantChatIn, AssistantInsightsOut, AssistantPreviewChatIn, ChatOut
+from portal_api.api.security import current_principal
+from portal_api.api.studio_schemas import (
     AssistantCreateIn,
-    AssistantInsightsOut,
     AssistantOut,
-    AssistantPreviewChatIn,
     AssistantUpdateIn,
     AssistantVersionDetailOut,
     AssistantVersionOut,
     AvatarPresetIn,
-    ChatOut,
     DefinitionIO,
     DelegateIO,
     EvaluationOut,
@@ -43,7 +41,6 @@ from portal_api.api.schemas import (
     TemplateOut,
     VersionSkillOut,
 )
-from portal_api.api.security import current_principal
 from portal_api.api.usage import insights_out
 from portal_api.dependencies import (
     get_appearance_service,

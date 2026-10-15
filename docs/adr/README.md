@@ -2722,3 +2722,45 @@ yeniden kanıtlamayı gerektirirdi; ANAYASA §8 "aynı `mcp` yığını"); takı
 
 **Önceki ADR'lere ek.** ADR-021 (takım izni iş akışıyla), ADR-051 (köprü resmî SDK sunucusu), ADR-047 (örüntüler
 evaluation sözleşmesinde), ADR-049 (kural değerlendirmesi connections sözleşmesinde).
+
+---
+
+## ADR-067 — studio modülü; sözleşme paketi; asistan servisi üçe bölündü (M4, 2026-10-15)
+
+**Sorun.** Asistan tanımı ve skill biçimi `hisar_core`'daydı (§15.5: çekirdekte iş kavramı); asistan yaşam döngüsü
+portalda tek 493 satırlık serviste (`assistants_service`, §15.4); studio tablolarının depoları portal UoW'sinde;
+evaluation asistan bilgisini portal adaptörüyle studio deposundan okuyordu (§15.24); connections kurum kuralında
+asistan adlarını portal UoW'sinin tam asistan listesinden alıyordu.
+
+**Karar (TL, 2026-10-15; `docs/planlar/M4.md`).**
+- **Modül:** `modules/studio/` — domain (ad / açıklama / kısa ad, yayın kural motoru, skill temizleme ve tarama,
+  bağımlılık hesabı, dört göz farkı), servisler, adaptörler (Postgres depoları, şablon ve platform skill yükleyicisi,
+  avatar görsel / SVG, `AssistantFacts`), portlar (depo protokolleri + `StudioUnit`).
+- **Sözleşme paketi** (TL: "Sözleşme paketi"): `modules/studio/contract/` — `definition`, `skills`, `templates`,
+  `assistants` (olay + `AssistantCatalog` + `AssistantSlugs`), `records`, `tenant_skills`, `embeds`, `avatar`,
+  `services`. Alt dosyalar sözleşme kuralına tabi (yalnızca stdlib, `hisar_core`, öteki sözleşmeler); dışarıdan
+  yalnızca `modules.studio.contract`. Mimari test paketi de tarar (`*/contract/*.py`).
+- **Servis bölünmesi:** `AssistantDefinitions` (katalog, liste, oluşturma, güncelleme, silme), `AssistantPublishing`
+  (yayın / üretime alma, sürüm, geri dönüş, yayın kuralları + dört göz), `AssistantAppearance` (avatar ve gömme ayarı;
+  `EmbedService`'te yalnızca oturum ve pencere kaldı). Ayrıca `TenantSkills`, `AssistantDependencies`,
+  `GeneralAssistant`, `AgentInstructions`.
+- **Portal bağlaması:** UoW studio tablolarını `StudioTablesFor` (`PgStudioTables`) ile aynı transaction'da kurar
+  (M2 / M3 deseni); router'lar ve dört göz uygulayıcısı sözleşmeyi çağırır; studio router şemaları
+  `portal_api/api/studio_schemas.py`. API yüzeyi değişmedi (OpenAPI sözleşme testi).
+- **Sözleşmeler arası:** evaluation'ın `AssistantFacts`'i studio adaptöründe (`StudioAssistantFacts`), portal
+  `eval_scope` bağlamadan alır; connections `ConnectionsUnit.assistants`'ı `AssistantSlugs` tipinde alır (yalnızca
+  kısa adlar). `hisar_core/frontmatter.py` (ön bilgi ayrıştırma) altyapı.
+
+**Kanıt.** Tam takım 1812 (önce / sonra aynı); E2E `assistants`, `skills`, `four-eyes`, `embed`, `embed-write`
+(masaüstü + mobil) geçti. `make eval-assistant` gerekmedi (davranış değişmedi).
+
+**Kalan.** `StudioUnit` diğer modüllerin verisini portalın kiracı işleminden okur (`collections`, `mcp`, `evals`,
+`users`) — M6'da sözleşmelere. Şablon değerlendirmesi kurulumu (`eval_setup_service`) portalda kaldı: knowledge,
+studio ve platform anahtarlarını birleştiren bileşim işi (M6'da `apps/`). Portal `schemas.py` / `ports.py` hâlâ 400
+satırın üstünde (M6).
+
+**Reddedilenler.** Tek sözleşme dosyası (400 satırı aşıyordu; doğrulama yardımcılarını domain'e almak da sınırın
+altına indirmiyordu); `assistants_service`'i portalda bölmek (tablo sahibi studio).
+
+**Önceki ADR'lere ek.** ADR-043 (yayın servisi `AssistantPublishing`), ADR-045 (skill biçimi studio sözleşmesinde),
+ADR-058 (`AssistantFacts` studio'da), ADR-060 (`AssistantSlugs` okuma sözleşmesi).

@@ -2,18 +2,16 @@ from fastapi import APIRouter, Depends
 
 from hisar_core.identity import Principal
 from modules.studio.contract import AgentInstructions, AssistantPublishing, GeneralAssistant
-from portal_api.api.schemas import (
+from portal_api.api.schemas import QuestionInsightsIn, QuestionInsightsOut, TenantMeOut
+from portal_api.api.security import current_principal
+from portal_api.api.studio_schemas import (
     AgentSettingsIn,
     AgentSettingsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
     PublishRulesIn,
     PublishRulesOut,
-    QuestionInsightsIn,
-    QuestionInsightsOut,
-    TenantMeOut,
 )
-from portal_api.api.security import current_principal
 from portal_api.dependencies import (
     get_agent_settings_service,
     get_general_assistant_service,

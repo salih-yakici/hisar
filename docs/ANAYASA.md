@@ -152,7 +152,8 @@ Hedef dosya düzeni (yeni kod buna göre yazılır; mevcut kod §15'e göre taş
 backend/
   hisar_core/                   paylaşılan çekirdek (B6)
   modules/<modül>/
-    contract.py                 dışa açık TEK yüzey: Protocol'ler, veri tipleri, olaylar (B2)
+    contract.py                 dışa açık TEK yüzey: Protocol'ler, veri tipleri, olaylar (B2); büyürse
+                                `contract/` paketi (alt dosyalar aynı kurala tabi, dışarıdan yalnızca paket; M4)
     domain/                     saf modeller ve kurallar (IO yok)
     services/                   kullanım senaryoları (port'lara bağımlı)
     ports.py                    altyapı ve diğer modüllerin Protocol'leri
@@ -703,11 +704,13 @@ yine kırılır.
    `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`), SQL `modules/harness/adapters/`'ta; portal router'ı
    sözleşmeyi çağırır (H19 emsali; router'lar M6'da `apps/` bileşimine).
 4. **400 satırı aşan dosyalar** (`portal_api/api/schemas.py`, `portal_api/ports.py`,
-   `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
+   `portal_api/dependencies.py`). `assistants_service.py` kapandı (M4: studio'da tanım, yayın, görünüm servisleri;
+   studio router şemaları `portal_api/api/studio_schemas.py`, depo portları `modules/studio/ports.py`). `portal_api/domain/evaluation.py`
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
    motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
-5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`) → sahip modüllerin sözleşmesine (M4).
-   `api_tools`, `tool_rules`, `patterns` kapandı (M3: connections domain / sözleşme; argüman örüntüleri evaluation
+5. **Kapandı (M4, ADR-067): `hisar_core`'da iş kavramı yok.** `assistants`, `skills` studio sözleşmesinde
+   (tanım, skill biçimi ve seçimi); şablon ve platform skill yükleyicisi adaptörde, ön bilgi ayrıştırma altyapı
+   (`hisar_core/frontmatter.py`). `api_tools`, `tool_rules`, `patterns` kapandı (M3: connections domain / sözleşme; argüman örüntüleri evaluation
    sözleşmesinde, ADR-047; dış adres güvenliği `hisar_core/urls.py`, kısa ad `hisar_core/text.py` altyapı). `documents/` kapandı (M2: `modules/knowledge/domain/documents/`; zip bombası denetimi
    altyapı olarak `hisar_core/archive.py`, sohbet ekleri `DocumentReader` sözleşmesiyle). `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
    sözleşmesinde). `mcp_rpc` kapandı (H20 adım 6:
@@ -769,8 +772,8 @@ yine kırılır.
     + platformun `CallKeys` sözleşmesi (kurumun kısa ömürlü çağrı anahtarı, dakikalık sınır;
     `modules/platform/adapters/call_keys.py`). Portal sohbetinden (`ChatService`) bağımsız; çağrı planı ortak
     (`portal_api/services/chat_calls.py`). Değerlendirmeyi ayrı sürece almak §16'daki koşula bağlı.
-24. **evaluation'ın asistan bilgisi studio deposundan** (H19): `AssistantFacts`'i portal-api adaptörü studio'nun
-    portal deposuyla uygular (`portal_api/adapters/evaluation.py`) → M4'te studio sözleşmesinin uygulaması olur.
+24. **Kapandı (M4 adım 3, ADR-067):** evaluation'ın `AssistantFacts`'i studio'da
+    (`modules/studio/adapters/assistant_facts.py`); portal `eval_scope` uygulamayı bağlamadan alır.
 25. **Eski koşu tabloları** (`assistant_runs`, `api_runs`): H20 adım 7'den (göç 0055, `runs`) beri okunmaz,
     yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
 26. **Pazaryeri kapalı altyapı** (MP, ADR-062): `marketplace_enabled` hiçbir kurumda açık değil; uçlar portal-api'de,

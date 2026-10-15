@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends
 
 from hisar_core.identity import Principal
 from modules.studio.contract import AssistantDependencies, Issue
-from portal_api.api.schemas import AffectedAssistantOut, AssistantIssuesOut, DependencyIssueOut
 from portal_api.api.security import current_principal
+from portal_api.api.studio_schemas import AffectedAssistantOut, AssistantIssuesOut, DependencyIssueOut
 from portal_api.dependencies import get_dependencies_service
 
 router = APIRouter()
