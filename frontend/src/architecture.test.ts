@@ -123,10 +123,7 @@ describe("tasarım DNA'sı (docs/design-dna.md › Yapılmayacaklar, Tipografi)"
 // Taban listesi yalnızca küçülür (cırcır, §15 → F1); yeni dosya sınırı aşamaz, listedeki dosya büyüyemez.
 const MAX_LINES = 400
 const SIZE_BASELINE: Record<string, number> = {
-  "features/mcp/components/mcp-panel.tsx": 1059,
   "features/skills/components/skill-editor.tsx": 866,
-  "features/mcp/components/tool-rules.tsx": 789,
-  "features/mcp/components/api-connection.tsx": 734,
   "components/shared/chat/chat-conversation.tsx": 726,
   "routes/_app/analitik.tsx": 592,
   "features/tenant/components/sso-wizard.tsx": 566,
