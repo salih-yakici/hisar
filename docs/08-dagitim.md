@@ -129,7 +129,10 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
 | (sandbox pod'ları) | `hisar-sandbox:2` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
-**Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
+**Süreç paketleri (M6, ADR-069).** portal-api `apps/portal_api`, ops-api ve operatör CLI'ı `apps/ops_api`
+(`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri).
+
+**Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn apps.ops_api.main:app`) yalnızca `OPS_HOST`
 üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
 Sunucuda `OPS_HOST=ops.<alan adı>` ve `OPS_ALLOWED_IPS` yalnızca VPN / yönetim ağı (varsayılan özel ağlar
 yalnızca yerel içindir). Yeni başvuru `OPS_NOTIFY_EMAIL`'e bildirilir. Sırlar: `KC_OPS_CLIENT_SECRET`,

@@ -2801,3 +2801,46 @@ büyütürdü); JOIN'leri sözleşme görünümüyle (SQL view) korumak (tablo s
 
 **Önceki ADR'lere ek.** ADR-032 / 036 / 038 / 042 (uygulamanın yeri), ADR-033 (maskeleme portu), ADR-063 (thread
 sözleşmesi pakette).
+
+---
+
+## ADR-069 — Bileşim: apps/portal_api ve apps/ops_api; platform modülü; tek UoW kalktı; dnspython (M6, 2026-10-15)
+
+**Sorun.** Portal süreci (~11 000 satır) platformun bütün kodunu, birden çok modülü okuyan ekranları, 30 alanlı tek
+kiracı işlemi tipini (`TenantUnitOfWork`), 1 223 satırlık şema, 711 satırlık bağlama ve 473 satırlık port dosyalarını
+taşıyordu; iki giriş akışı aynı korumaları ayrı ayrı yazıyordu; SSO alan adı kanıtı elle yazılmış bir DNS istemcisiyle
+sorgulanıyordu; `evals/guardrails` koruma domain'ini import ediyordu.
+
+**Karar (TL, 2026-10-15; `docs/planlar/M6.md`; K1–K4 a; router'lar ANAYASA gereği `apps/`'te).**
+- **Bileşim:** `apps/portal_api` (router ve şemaları `api/<modül>/`, bağlama `wiring/<modül>.py`, kiracı işlemi
+  `wiring/transaction.py`, olay abonelikleri `wiring/events.py`, görünümler `views/`) ve `apps/ops_api` (konsol,
+  bağlama, CLI, operatör router'ı). Giriş noktaları Dockerfile, compose, `infra/Makefile`, e2e betikleri.
+- **Platform modülü:** domain, servisler (giriş, kullanıcı, anahtar, SSO, kayıt, kiracı onayı, bildirim, değişiklik
+  istekleri, koruma, kısıt, operatör konsolu), adaptörler (Postgres, Keycloak, LiteLLM, SMTP, Redis, DNS), iş akışları;
+  sözleşme paketi (`core`, `records` — kiracı / üye / dizin kaydı / anahtar amaçları, `usage`, `guardrails`), portlar
+  paketi (`core`, `operator`). Webhook ayarı ve dosya indirme harness'e; evaluation ve studio iş akışları modüllerine.
+- **K2 — görünümler** `apps/portal_api/views/`: asistan sağlığı / ayrıntısı, koşu izi, kullanım, tutarlılık, gömme
+  oturumu, değerlendirme kurulumu; yalnızca sözleşme ve port tipleri, SQL yok (test). Operatörün kurumlar arası sağlık
+  ekranı `apps/ops_api/views/`.
+- **K3 — kiracı işlemi:** bileşim tek transaction oturumunu tutar; her modül yalnızca kendi `*Unit`'ini görür, başka
+  modülün verisi dar okuma sözleşmeleriyle (`CollectionLookup`, `McpLookup`, `AssistantLookup`,
+  `GeneralAssistantLookup`, `QuestionSettings`, `Members`, `TenantAccount`; test: birimlerde `Any` yok).
+- **Giriş birleşti:** tek `LoginService` (hız sınırı kovaları, tarayıcı bağlama, state, PKCE, oturum, çıkış, arka kanal)
+  + politika (`TenantMembership`: üyelik ve kurum SSO'su; `OperatorOnly`: rol + ikinci etken).
+- **K4 — dnspython** (ISC, 2.8.0; kilit bir önceki kararlı sürümde): `SystemTxtResolver` `dns.asyncresolver` ile.
+- **B1:** operatörün MCP onay kuyruğu sorgusu tenant_directory'ye JOIN yapmıyor (kısa ad konsolda).
+
+**Kanıt.** Tam takım 1820 (+ yeni mimari testler: görünüm kuralı, birimlerde `Any` yok, süreçler `apps/`'te); §15.4
+(400 satır), §15.7 (tek UoW), §15.9 (modül yapısı), §15.18 (evals), §15.21 (onay kalıntıları) kapandı; OpenAPI
+anlık görüntüleri aynı; aşama sonunda tam E2E (konteyner kipi).
+
+**Kalan.** `ops-api` portal bileşiminin ortak parçalarını kullanıyor (ayar sınıfları, kiracı işlemi, sağlık görünümü,
+güvenlik yardımcıları) — ortak bileşim paketine ayırmak ayrı iş (taban testte). `agent_service` harness'in çalışma
+zamanı süreci olarak kökte. Görünümlerin işlem birimi (`ViewUnit`) modül portlarının depo tiplerini kullanır.
+
+**Reddedilenler.** Router'ları modüllerin `api/`'sine almak (ANAYASA §2 / §15.3 bileşimi söylüyor; FastAPI bağımlılık
+sağlama düzeni modüle taşınırdı); modül başına ayrı transaction (K3 b: yarış durumları için yeni denetimler);
+`analytics` modülü (K2 b); elle yazılmış DNS istemcisini tutmak (K4 b).
+
+**Önceki ADR'lere ek.** ADR-013 / ADR-029 (giriş tek serviste, politika ayrımı), ADR-034 (DNS kanıtı dnspython'la),
+ADR-052 (değişiklik istekleri platform modülünde), ADR-061–068 (modül taşımalarının bileşimi).

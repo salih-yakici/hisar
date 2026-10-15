@@ -106,14 +106,14 @@ akış — **içerik ve müşteri anahtarı yoktur, yalnızca kimlikler** (§7.2
 LangGraph checkpoint tabloları bu istisnaya girmez: harness'ın kiracı tablolarıdır, içerik taşır, RLS + FORCE'a
 tabidir.
 
-**Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
-connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
-kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
+**Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (`apps/portal_api`, M6: platform, studio,
+conversations, evaluation; connections, knowledge ve inference yönetim uçları), `ops-api` (`apps/ops_api`, M6: operatör
+konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
 (knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
 saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
-barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
-ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
-sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
+barındırabilir; bir modülün kodu birden çok süreçte koşabilir. **Bileşim (M6):** portalın router'ları ve şemaları
+`apps/portal_api/api/<modül>/`'de modül başına, bağlaması `apps/portal_api/wiring/<modül>.py`'de; SQL ve kural sahip
+modülde, router modülün servisini çağırır.
 
 ---
 
@@ -155,6 +155,7 @@ backend/
   modules/<modül>/
     contract.py                 dışa açık TEK yüzey: Protocol'ler, veri tipleri, olaylar (B2); büyürse
                                 `contract/` paketi (alt dosyalar aynı kurala tabi, dışarıdan yalnızca paket; M4)
+    ports.py                    büyürse `ports/` paketi (M6)
     domain/                     saf modeller ve kurallar (IO yok)
     services/                   kullanım senaryoları (port'lara bağımlı)
     ports.py                    altyapı ve diğer modüllerin Protocol'leri
@@ -163,7 +164,8 @@ backend/
     api/                        HTTP uçları (ince) + şemalar
     events.py                   yayımladığı ve tükettiği olaylar
     workflows/                  dayanıklı iş akışları ve DB transaction'ları (DBOS, §8); yalnızca gerekince
-  apps/<süreç>/                 yalnızca bileşim: hangi modüllerin router'ı / işçisi bu süreçte
+  apps/<süreç>/                 yalnızca bileşim: hangi modüllerin router'ı / işçisi bu süreçte; `api/<modül>/`
+                                (router + şema), `wiring/` (bağlama, kiracı işlemi, olay abonelikleri), `views/`
 ```
 
 Katman yönü (modül içi):
@@ -179,6 +181,11 @@ Katman yönü (modül içi):
 
 Kurallar:
 - Router girdiyi alır, servise devreder, döner; iş kararı vermez.
+- **Görünümler (M6 K2):** `apps/<süreç>/views/` birden çok modülün verisini okuyan, tablosuz servisler barındırabilir
+  (asistan sağlığı, koşu izi, kullanım, gömme oturumu…); SQL ve kural yazamaz, yalnızca modül sözleşmeleri ve port
+  tiplerini import eder (`tests/test_architecture.py`).
+- **Kiracı işlemi (M6 K3):** bileşim tek transaction oturumunu tutar; her modül yalnızca kendi `*Unit` protokolünü
+  görür, başka modülün verisi sahibinin dar okuma sözleşmesiyle (`Any` alan yok, `tests/test_modules.py`).
 - Adaptör tek dış sistemi konuşur ve hatalarını `AppError`'a tek fonksiyonda çevirir.
 - **Dosya boyutu:** 300 satır bölünme sinyalidir, **400 satır sınırdır** (test). Fonksiyon tek iş yapar.
 - Çöplük modül (`utils.py`, `helpers.py`, `common.py`) yasak.
@@ -258,7 +265,7 @@ istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kaps
    `chunk`, `snippet`, `instructions`).
 7. **Uzun işler** başlangıç ve bitişte birer `info` satırı yazar (kimlik, süre, `outcome`).
 8. **Denetim kaydı (`audit_log`) iş kanıtıdır, sistem logu işletim içindir;** biri ötekinin yerine kullanılmaz.
-9. **`print` yalnızca CLI'da** (`modules/inference/adapters/gpu_compose.py`, `portal_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
+9. **`print` yalnızca CLI'da** (`modules/inference/adapters/gpu_compose.py`, `apps/ops_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
 
 Gözlem: "Hisar — Loglar" panosu (olaya göre hata/uyarı paneli dahil) ve `ErrorLogBurst` alarmı.
 
@@ -427,6 +434,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
+| | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.8) | yürürlükte (M6, ADR-069) | `TxtResolver` |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
 | **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
@@ -704,11 +712,10 @@ yine kırılır.
    `runs`, `generated_files`, `tenant_webhooks`, `webhook_deliveries` harness sözleşmesinden (`RunStats`,
    `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`), SQL `modules/harness/adapters/`'ta; portal router'ı
    sözleşmeyi çağırır (H19 emsali; router'lar M6'da `apps/` bileşimine).
-4. **400 satırı aşan dosyalar** (`portal_api/api/schemas.py`, `portal_api/ports.py`,
-   `portal_api/dependencies.py`). `assistants_service.py` kapandı (M4: studio'da tanım, yayın, görünüm servisleri;
-   studio router şemaları `portal_api/api/studio_schemas.py`, depo portları `modules/studio/ports.py`). `portal_api/domain/evaluation.py`
-   kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
-   motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
+4. **Kapandı (M6, ADR-069): 400 satırı aşan dosya yok.** `assistants_service.py` (M4: tanım / yayın / görünüm),
+   `schemas.py` (modül başına `apps/portal_api/api/<modül>/schemas.py`), `ports.py` (dağıldı: modül portları,
+   görünüm portları, bağlama), `dependencies.py` (modül başına `wiring/`; kalan altyapı sağlayıcıları 366 satır);
+   `portal_api/domain/evaluation.py` (H19) ve `agent_runner.py` (H20) önceden kapanmıştı.
 5. **Kapandı (M4, ADR-067): `hisar_core`'da iş kavramı yok.** `assistants`, `skills` studio sözleşmesinde
    (tanım, skill biçimi ve seçimi); şablon ve platform skill yükleyicisi adaptörde, ön bilgi ayrıştırma altyapı
    (`hisar_core/frontmatter.py`). `api_tools`, `tool_rules`, `patterns` kapandı (M3: connections domain / sözleşme; argüman örüntüleri evaluation
@@ -721,17 +728,17 @@ yine kırılır.
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
    yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
-7. **`portal-api` tek UoW'si bütün tabloları taşıyor** → modül başına UoW. **İlerleme:** knowledge (M2),
-   connections (M3), studio (M4), conversations (M5) ve harness tablolarının depoları modüllerde; UoW onları
-   `*TablesFor` sözleşmeleriyle kurar. Kalan platform tabloları ve tek UoW'nin kendisi M6'da.
+7. **Kapandı (M6, ADR-069; K3 a):** tek dev `TenantUnitOfWork` tipi kalktı. Bileşim tek transaction oturumunu tutar
+   (`apps/portal_api/wiring/transaction.py`); her modül yalnızca kendi `*Unit`'ini görür, başka modülün verisi dar
+   okuma sözleşmeleriyle (`CollectionLookup`, `McpLookup`, `AssistantLookup`, `Members`, `TenantAccount`…).
 8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
    (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
    thread koşuları. Eski `api_runs` / `assistant_runs` tabloları sonraki aşamanın göçünde silinir (madde 25).
-9. **Kodun `backend/modules/` yapısında olmaması** (§4) → modüller aşama aşama taşınır. `modules/*` ve `apps/*` için
-   tablo sahipliği, modül import'u (B2, göreli import yasağı), katman yönü ve dosya boyutu testleri hazır; ilk taşınan
-   modülle birlikte devreye girer. İlk `apps/` bileşimi M1 adım 3'te (`apps/sandbox_service`, `apps/sandbox_egress`;
-   `sandbox_service` paketi kalktı, kodu `modules/sandbox`'ta).
+9. **Kapandı (M1–M6, ADR-069):** iş kodu `backend/modules/`'te; süreç paketleri bileşimde (`apps/`). Kalan süreç
+   kökleri: `agent_service` (harness'in çalışma zamanı süreci) ve `ingest_worker` (yalnızca bağlama). Kalan taban:
+   `ops-api` portal bileşiminin ortak parçalarını (ayarlar, kiracı işlemi, sağlık görünümü) kullanıyor
+   (`tests/test_architecture.py`).
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
@@ -754,21 +761,16 @@ yine kırılır.
 16. **Kapandı (M2 adım 5, ADR-061):** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla; rag-service başlıksız
     isteği reddeder, sistem anahtarına düşüş yok.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
-18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py`). **H19:** iki katman — ürün katmanı
-    (`evals/assistants/`) yalnızca genel HTTP API (iç import yok); bileşen katmanı yalnızca sözleşme, adaptör,
-    `dependencies`, `config` ve çekirdek. Kalan taban (1 import): koruma domain'i → M6. Araç kataloğu metni
-    kapandı (M3: sözleşmedeki `tool_text`). Arama hattı ve parçalayıcı kapandı (M2: knowledge adaptörü
-    `ParsingDocumentReader` ve `apps/rag_service/dependencies.eval_search`). (Harness servisleri H20 adım
-    9'da kalktı: `evals/harness` ajanı `agent_service.dependencies.build_harness_agent` ile kurar.)
-    Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).
+18. **Kapandı (M6):** `evals/` bileşen katmanı yalnızca sözleşme, adaptör, bağlama ve çekirdek import eder; son import
+    (koruma kuralları) platform sözleşmesinde. Ürün katmanı (`evals/assistants/`) yalnızca genel HTTP API. Betikler CI'da
+    import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
     `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te kümeye taşındı (K2: kendi vekilimiz, ADR-065).
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
     takım koşar.
-21. **Onay sözleşmesinin geçiş kalıntıları** (HS): `four_eyes_*` sütunları kapandı (AP, göç 0049). Kalan: onay iş
-    akışı servisi (`ChangeRequestsService`) ve router'ı platformun kodu olarak portal-api'de → platform modülü
-    taşınırken (M aşaması) `modules/platform/`'a.
+21. **Kapandı (M6):** onay sözleşmesinin kalıntıları — `four_eyes_*` sütunları (AP, göç 0049) ve onay iş akışı servisi
+    (`modules/platform/services/change_requests.py`); router'ı bileşimde (`apps/portal_api/api/platform/`).
 22. **Kapandı (H19, göç 0054):** eski checkpoint tabloları (`agent_checkpoints`, `agent_checkpoint_writes`,
     `agent_checkpoint_blobs`) silindi.
 23. **Kapandı (H20 adım 9):** evaluation'ın asistan çağrısı `AssistantProbe` → `RunsAssistantProbe`: harness `Runs`

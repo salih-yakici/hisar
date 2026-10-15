@@ -973,3 +973,9 @@ Tablolar değişmedi. Konuşma, ileti, ek, geri bildirim ve soru konusu SQL'i `m
 portalın kiracı işlemi bunları `ConversationsTablesFor` (`PgConversationsTables`) ile kurar. Saklama süpürücüsü ve
 soru konusu gömmesi de modülde (ingest-worker bağlar). Konuşma listesindeki hedef adı ve geri bildirim sayımındaki
 asistan kısa adı studio / knowledge tablolarına JOIN'le değil, çağıranın işleminde sözleşmelerden okunur (B1).
+
+## Bileşim ve platform modülü (M6, ADR-069; göç yok)
+
+Tablolar değişmedi. Platform tablolarının SQL'i `modules/platform/adapters/pg_*.py`'de. Portalın kiracı işlemi
+`apps/portal_api/wiring/transaction.py`: tek oturumda bütün modüllerin tabloları; her modül yalnızca kendi `*Unit`
+protokolünü görür. Operatörün MCP onay kuyruğu sorgusu (connections) `tenant_directory`'ye JOIN yapmaz.

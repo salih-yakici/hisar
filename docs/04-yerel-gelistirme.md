@@ -33,7 +33,7 @@ make migrate && make ingest-key                     # bir kez: sistem indeksleme
 make up-app                                         # portal, portal-api, agent-service, rag-service, ingest-worker (http://portal.localhost:8088)
 make eval-search                                    # arama ölçümü: Recall@8 / MRR (geçici Postgres, gerçek gömme)
 cd backend && uv sync && alembic upgrade head
-uv run uvicorn portal_api.main:app --reload --port 8100
+uv run uvicorn apps.portal_api.main:app --reload --port 8100
 uv run uvicorn rag_service.main:app --reload --port 8200
 uv run uvicorn agent_service.main:app --reload --port 8300
 uv run arq ingest_worker.WorkerSettings
@@ -96,7 +96,7 @@ curl -X POST http://localhost:8200/search \
 ## portal-api ile giriş denemesi
 
 ```bash
-cd backend && uv run uvicorn portal_api.main:app --reload --port 8100
+cd backend && uv run uvicorn apps.portal_api.main:app --reload --port 8100
 open "http://localhost:8100/auth/login"     # Keycloak'a yönlenir; kayıt: /auth/register
 ```
 
@@ -138,7 +138,7 @@ sistemde Google Chrome (`channel: "chrome"`; Playwright tarayıcı indirmesi ger
 portal-api ve Vite açık değilse kendisi başlatır. Her koşu:
 
 1. Yeni bir hesapla Keycloak'ta kayıt olur, doğrulama bağlantısını Mailpit'ten alır,
-   kurum başvurusu yapar, `portal_api.cli approve` ile onaylar (setup).
+   kurum başvurusu yapar, `apps.ops_api.cli approve` ile onaylar (setup).
 2. Aynı oturumla 1440×900 ve 390×844'te genel bakış, anahtar ve kullanıcı akışlarını,
    hata/yükleniyor durumlarını ve klavyeyi dener; sonra çıkış.
 3. Kiracıyı askıya alır (cleanup) — yoksa her koşu `active_tenants` (3) yerini kapar.

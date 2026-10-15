@@ -15,6 +15,9 @@ gösterir. **Portal anahtar tablosu tutmaz** — tek doğruluk kaynağı LiteLLM
 
 ## portal-api (8100)
 
+Süreç `apps/portal_api` (M6, ADR-069): router'lar ve şemaları `api/<modül>/`; uçlar ve biçimler değişmedi.
+Operatör konsolu `apps/ops_api`.
+
 ### Oturum ve CSRF
 
 - Oturum Redis'te; tarayıcıda yalnızca opak kimlik: `hisar_session` çerezi
