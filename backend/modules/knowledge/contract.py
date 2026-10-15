@@ -362,3 +362,9 @@ class CollectionSearch(Protocol):
     """Koleksiyonda arama denemesi: asistanın bu koleksiyondan neyi bulacağını gösterir."""
 
     async def search(self, actor: Principal, collection_id: UUID, query: str, top_k: int) -> list[SearchHit]: ...
+
+
+class CollectionLookup(Protocol):
+    """Aynı işlemde koleksiyon (M6 K3): başka modülün hedefi / bağı var mı (studio, conversations)."""
+
+    async def get(self, collection_id: UUID) -> Collection | None: ...

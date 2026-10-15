@@ -15,7 +15,7 @@ from apps.portal_api.domain.assistant_health import (
 )
 from apps.portal_api.ports import TenantScope
 from hisar_core.identity import Principal, Role
-from modules.platform.domain.usage import clean_range
+from modules.platform.contract import clean_range
 
 
 class AssistantHealthService:

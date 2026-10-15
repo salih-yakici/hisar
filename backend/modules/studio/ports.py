@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
-from typing import Any, Protocol
+from typing import Protocol
 from uuid import UUID
 
+from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
+from modules.connections.contract import McpLookup
+from modules.evaluation.contract import EvalRecords
+from modules.knowledge.contract import CollectionLookup
+from modules.platform.contract import Approvals, AuditLog, Members
 from modules.studio.contract import (
     AgentSettings,
     Assistant,
@@ -117,24 +122,23 @@ class GeneralAssistantRepository(Protocol):
 
 class StudioUnit(Protocol):
     """Kiracı bağlamlı tek transaction: studio tabloları + denetim / onay / iş kuyruğu / olaylar (platform) + kısıtlar.
-    Bugün portalın kiracı işlemi sağlar. Diğer modüllerin verisi aynı işlemde okunur: `collections` (knowledge;
-    bağlanacak koleksiyon var mı), `mcp` (connections; onaylı bağlantılar, yazma araçları, katalog), `evals`
-    (evaluation; son değerlendirme, sorular), `users` (platform; yönetici listesi, işlemi yapan) — M6'da
-    sözleşmelere."""
+    Bileşimin kiracı işlemi sağlar (M6 K3: aynı transaction, modül yalnızca bunu görür). Diğer modüllerin verisi
+    sahiplerinin dar okuma sözleşmeleriyle: `collections` (knowledge), `mcp` (connections), `evals` (evaluation),
+    `users` (platform)."""
     assistants: AssistantRepository
     skills: SkillRepository
     publish_rules: PublishRulesRepository
     general_assistant: GeneralAssistantRepository
     agent_settings: AgentSettingsRepository
     embeds: EmbedRepository
-    audit: Any
-    approvals: Any
-    jobs: Any
-    events: Any
-    collections: Any
-    mcp: Any
-    evals: Any
-    users: Any
+    audit: AuditLog
+    approvals: Approvals
+    jobs: Jobs
+    events: Events
+    collections: CollectionLookup
+    mcp: McpLookup
+    evals: EvalRecords
+    users: Members
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

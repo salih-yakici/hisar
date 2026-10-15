@@ -7,8 +7,10 @@ from modules.studio.contract.assistants import (  # noqa: F401
     ASSISTANT_SORTS,
     AssistantCatalog,
     AssistantDeleted,
+    AssistantLookup,
     AssistantSlugs,
     AssistantSummary,
+    GeneralAssistantLookup,
     StoredAssistant,
 )
 from modules.studio.contract.avatar import MAX_UPLOAD_BYTES, PRESETS, default_preset  # noqa: F401

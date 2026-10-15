@@ -48,7 +48,7 @@ from modules.marketplace.adapters.package_files import load_package
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.pg_ops import PgOpsDirectory
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
-from modules.platform.domain.tenant import TenantStatus
+from modules.platform.contract import TenantStatus
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.services.definitions import AssistantDefinitionsService

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.platform.domain.tenant import User
+from modules.platform.contract import User
 
 _COLUMNS = "id, tenant_id, idp_subject, email, role, groups"
 

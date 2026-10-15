@@ -21,11 +21,6 @@ class ApiKey:
     purpose: str | None = None
 
 
-PORTAL_CHAT_PURPOSE = "portal-chat"
-EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
-INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, EMBED_PURPOSE, "system-ingest"})
-
-
 @dataclass(frozen=True)
 class VerifiedKey:
     """Müşteri arka ucunun gönderdiği ham anahtarın LiteLLM'deki kaydı (gömme oturumu açarken)."""

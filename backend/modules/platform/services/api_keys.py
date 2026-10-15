@@ -6,7 +6,8 @@ from datetime import datetime
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.domain.api_key import INTERNAL_PURPOSES, ApiKey, request_fingerprint
+from modules.platform.contract import INTERNAL_PURPOSES
+from modules.platform.domain.api_key import ApiKey, request_fingerprint
 from modules.platform.domain.billing import Billing
 from modules.platform.ports import ApiKeyGateway, PlatformScope, RateLimiter
 

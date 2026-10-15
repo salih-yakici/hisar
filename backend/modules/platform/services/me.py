@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
 from hisar_core.identity import Role
+from modules.platform.contract import DirectoryEntry, Tenant
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.tenant import DirectoryEntry, Tenant
 from modules.platform.ports import PlatformScope, TenantDirectory
 
 

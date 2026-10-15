@@ -13,10 +13,9 @@ from uuid import UUID
 from apps.portal_api.ports import OpsMcpQueue
 from hisar_core.errors import AppError
 from modules.connections.contract import McpConnection, McpConnections
+from modules.platform.contract import Metrics, TenantStatus, by_model, fill_days, price_days, relabel_models, total
 from modules.platform.domain.billing import clean_billing
 from modules.platform.domain.operator import TenantDetail, TenantSummary
-from modules.platform.domain.tenant import TenantStatus
-from modules.platform.domain.usage import Metrics, by_model, fill_days, price_days, relabel_models, total
 from modules.platform.ports import ApiKeyGateway, OpsDirectory, TeamAdmin, UsageSource
 from modules.platform.services.provisioning import ProvisioningService
 

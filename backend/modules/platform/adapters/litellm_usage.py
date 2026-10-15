@@ -8,7 +8,7 @@ from datetime import date
 import httpx
 
 from hisar_core.errors import AppError
-from modules.platform.domain.usage import DayUsage, Metrics
+from modules.platform.contract import DayUsage, Metrics
 
 _PAGE = 100
 

@@ -53,10 +53,10 @@ from apps.portal_api.api.usage import health_report_out, metrics_out
 from apps.portal_api.config import get_ops_settings
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelPrice, PriceChange, Pricing
+from modules.platform.contract import TenantStatus
 from modules.platform.domain.operator import TenantSummary, operator_actor, ops_tools
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import status_label
-from modules.platform.domain.tenant import TenantStatus
 from modules.platform.services.login import LoginService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService

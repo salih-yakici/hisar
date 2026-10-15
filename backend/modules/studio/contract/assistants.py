@@ -8,6 +8,7 @@ from typing import ClassVar, Protocol
 from uuid import UUID
 
 from modules.studio.contract.definition import Definition
+from modules.studio.contract.records import Assistant, GeneralAssistantSettings
 from modules.studio.contract.skills import Skill
 
 
@@ -24,6 +25,20 @@ class AssistantDeleted:
 
     def args(self) -> tuple[str, ...]:
         return (str(self.tenant_id), str(self.assistant_id))
+
+
+class AssistantLookup(Protocol):
+    """Aynı işlemde asistan kaydı (M6 K3): conversations (hedef var mı, kısa ad), platform (kurum özeti)."""
+
+    async def get(self, assistant_id: UUID) -> Assistant | None: ...
+
+    async def list(self) -> list[Assistant]: ...
+
+
+class GeneralAssistantLookup(Protocol):
+    """Aynı işlemde genel asistan ayarı (ADR-037): sohbet çağrısı, kurum özeti."""
+
+    async def get(self) -> GeneralAssistantSettings: ...
 
 
 class AssistantSlugs(Protocol):

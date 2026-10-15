@@ -6,7 +6,7 @@ import pytest
 from apps.portal_api.api.security import SESSION_COOKIE
 from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
-from modules.platform.domain.tenant import TenantStatus
+from modules.platform.contract import TenantStatus
 
 from ..fakes import claims
 from .conftest import CSRF

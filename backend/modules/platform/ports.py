@@ -10,15 +10,26 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Role
+from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit, LimitsService
+from modules.conversations.contract import QuestionSettings
+from modules.platform.contract import (
+    Approvals,
+    DayUsage,
+    DirectoryEntry,
+    Idempotency,
+    Metrics,
+    Tenant,
+    TenantStatus,
+    User,
+)
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import Billing
 from modules.platform.domain.guardrails import GuardrailSettings
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import SsoConfig, SsoDraft
-from modules.platform.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
-from modules.platform.domain.usage import DayUsage, Metrics
+from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
 class IdentityProvider(Protocol):
@@ -364,8 +375,8 @@ class IdentityUsers(Protocol):
 
 
 class PlatformUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: platform tabloları + denetim / onay / idempotency / iş kuyruğu + kısıtlar. Bugün
-    portalın kiracı işlemi sağlar (M6 adım 5'te modül birimi)."""
+    """Kiracı bağlamlı tek transaction: platform tabloları + denetim / onay / idempotency / iş kuyruğu + kısıtlar.
+    Bileşimin kiracı işlemi sağlar (M6 K3). Kurum özetinin okuduğu diğer modül verisi dar sözleşmelerle."""
     users: UserRepository
     tenants: TenantRepository
     audit: AuditLog
@@ -374,14 +385,13 @@ class PlatformUnit(Protocol):
     sso: SsoRepository
     limits: LimitsService
     limit_history: LimitHistory
-    approvals: Any
-    idempotency: Any
-    jobs: Any
-    events: Any
-    # Diğer modüllerin aynı işlemde okunan verisi (kurum özeti, onay uygulayıcısı) — adım 5'te dar sözleşmelere
-    assistants: Any
-    general_assistant: Any
-    questions: Any
+    approvals: Approvals
+    idempotency: Idempotency
+    jobs: Jobs
+    events: Events
+    assistants: AssistantLookup
+    general_assistant: GeneralAssistantLookup
+    questions: QuestionSettings
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

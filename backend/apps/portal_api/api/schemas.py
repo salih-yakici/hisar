@@ -14,7 +14,8 @@ from apps.portal_api.api.conversations_schemas import (
 )
 from apps.portal_api.api.studio_schemas import AssistantDraftIn
 from hisar_core.identity import Role
-from modules.platform.domain.tenant import SLUG_PATTERN, TenantStatus
+from modules.platform.contract import TenantStatus
+from modules.platform.domain.tenant import SLUG_PATTERN
 
 
 class SignupIn(BaseModel):

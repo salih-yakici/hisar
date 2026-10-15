@@ -5,16 +5,22 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, BinaryIO, Protocol
+from typing import BinaryIO, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Principal
+from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
 from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from modules.knowledge.contract import CollectionRepository, DocumentRepository, SearchHit
 from modules.knowledge.domain.chunking import Chunk
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
-from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F401 — platform sözleşmesi (HS)
+from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi (HS)
+    AuditLog,
+    Idempotency,
+    TenantDirectory,
+    TenantLimits,
+)
 
 
 class QueryEmbedder(Protocol):
@@ -130,10 +136,10 @@ class KnowledgeUnit(Protocol):
     (platform sözleşmeleri). Bugün portalın kiracı işlemi bunu sağlar (aynı transaction)."""
     collections: CollectionRepository
     documents: DocumentRepository
-    jobs: Any                  # hisar_core.jobs.Jobs
-    events: Any                # hisar_core.jobs.Events
-    audit: Any                 # platform AuditLog
-    idempotency: Any           # platform Idempotency
+    jobs: Jobs
+    events: Events
+    audit: AuditLog
+    idempotency: Idempotency
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

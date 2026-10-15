@@ -5,10 +5,10 @@ from uuid import uuid4
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import Notice, notify_job
+from modules.platform.contract import DirectoryEntry, Notice, TenantStatus, notify_job
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.tenant import DirectoryEntry, TenantStatus, is_reserved_slug, normalize_company_name
+from modules.platform.domain.tenant import is_reserved_slug, normalize_company_name
 from modules.platform.ports import PlatformScope, RateLimiter, TenantDirectory
 
 log = logging.getLogger(__name__)

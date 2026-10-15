@@ -12,7 +12,7 @@ from uuid import UUID
 
 from apps.portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
 from modules.conversations.contract import Satisfaction
-from modules.platform.domain.usage import DayUsage, Metrics
+from modules.platform.contract import DayUsage, Metrics
 
 EVAL_HISTORY = 5
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 from uuid import UUID
 
+from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.api_tools import Operation, Request
+from modules.platform.contract import Approvals, AuditLog, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
 
@@ -63,16 +65,15 @@ class ApiConnectionRepository(Protocol):
 
 class ConnectionsUnit(Protocol):
     """Kiracı bağlamlı tek transaction: bağlantı tabloları + denetim / onay (platform sözleşmeleri) + kısıtlar.
-    Bugün portalın kiracı işlemi sağlar. `assistants` studio sözleşmesinden (`AssistantSlugs`, M4: kural
-    doğrulamasında asistan adları); `tenants.litellm_team()` (platform) barındıran sürecin verisidir (M6'da
-    sözleşmeye)."""
+    Bileşimin kiracı işlemi sağlar (M6 K3). `assistants` studio sözleşmesinden (`AssistantSlugs`: kural
+    doğrulamasında asistan adları), `tenants` platformdan (`TenantAccount`: LiteLLM takımı)."""
     mcp: McpRepository
     api_connections: ApiConnectionRepository
     tool_rules: ToolRuleRepository
-    audit: Any
-    approvals: Any
-    jobs: Any
-    tenants: Any
+    audit: AuditLog
+    approvals: Approvals
+    jobs: Jobs
+    tenants: TenantAccount
     assistants: AssistantSlugs
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

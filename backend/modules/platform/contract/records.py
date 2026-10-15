@@ -1,0 +1,69 @@
+"""platform kayıtları (M6): kiracı, üye, dizin kaydı, anahtar amaçları ve diğer modüllerin aynı işlemde okuduğu dar
+arayüzler (üye, kiracı hesabı). Kiracı işlemi bunları `users` / `tenants` alanlarında sağlar."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+from uuid import UUID
+
+from hisar_core.identity import Role
+
+PORTAL_CHAT_PURPOSE = "portal-chat"
+
+
+EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
+
+
+INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, EMBED_PURPOSE, "system-ingest"})
+
+
+class TenantStatus(StrEnum):
+    PENDING_APPROVAL = "pending_approval"
+    PROVISIONING = "provisioning"
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True)
+class DirectoryEntry:
+    """Kiracılar arası dizinden dönen tek kayıt (ADR-014): yalnızca id, kısa ad, durum."""
+
+    tenant_id: UUID
+    slug: str | None
+    status: TenantStatus
+
+
+@dataclass(frozen=True)
+class Tenant:
+    id: UUID
+    name: str
+    slug: str
+    status: TenantStatus
+
+
+@dataclass(frozen=True)
+class User:
+    id: UUID
+    tenant_id: UUID
+    subject: str
+    email: str
+    role: Role
+    groups: tuple[str, ...]
+
+
+class Members(Protocol):
+    """Kiracının üyeleri (aynı işlemde): işlemi yapan kullanıcı, yönetici listesi."""
+
+    async def get_by_subject(self, subject: str) -> User | None: ...
+
+    async def list(self) -> list[User]: ...
+
+
+class TenantAccount(Protocol):
+    """Kiracı kaydı ve LiteLLM takımı (aynı işlemde): kısa ad, durum, harcamanın takımı."""
+
+    async def get(self) -> Tenant | None: ...
+
+    async def litellm_team(self) -> str | None: ...

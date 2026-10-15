@@ -98,8 +98,7 @@ from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
 from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from modules.platform.adapters.storage_masker import GuardrailStorageMasker
-from modules.platform.contract import CallKeys
-from modules.platform.domain.usage import model_labeler
+from modules.platform.contract import CallKeys, model_labeler
 from modules.platform.ports import (
     ApiKeyGateway,
     ChatKeyStore,

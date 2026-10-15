@@ -19,7 +19,7 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
-from modules.platform.domain.tenant import TenantStatus
+from modules.platform.contract import TenantStatus
 from modules.studio.adapters.pg_tables import PgStudioTables
 
 DEFAULTS = load_defaults(get_settings().limits_file)

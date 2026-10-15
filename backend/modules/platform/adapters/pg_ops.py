@@ -8,8 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hisar_core.errors import AppError
+from modules.platform.contract import TenantStatus
 from modules.platform.domain.billing import Billing
-from modules.platform.domain.tenant import TenantStatus
 
 # Tüm onaylar için tek kilit (ADR-014 madde 7); sabit, rastgele seçilmiş anahtar
 _PROVISIONING_LOCK = 7_212_100_001

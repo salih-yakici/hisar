@@ -5,8 +5,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import Notice, notify_job
-from modules.platform.domain.tenant import Tenant, TenantStatus
+from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
 from modules.platform.ports import OrganizationAdmin, PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory
 
 log = logging.getLogger(__name__)

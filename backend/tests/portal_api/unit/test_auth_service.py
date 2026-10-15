@@ -4,7 +4,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.limits import Limit as _Limit
-from modules.platform.domain.tenant import TenantStatus
+from modules.platform.contract import TenantStatus
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 

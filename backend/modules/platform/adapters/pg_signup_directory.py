@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from modules.platform.domain.tenant import DirectoryEntry, TenantStatus
+from modules.platform.contract import DirectoryEntry, TenantStatus
 
 
 class PgTenantDirectory:

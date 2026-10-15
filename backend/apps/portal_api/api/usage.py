@@ -37,7 +37,7 @@ from apps.portal_api.services.assistant_insights_service import AssistantInsight
 from apps.portal_api.services.run_trace_service import RunTraceService
 from apps.portal_api.services.usage_service import UsageService
 from hisar_core.identity import Principal
-from modules.platform.domain.usage import Metrics
+from modules.platform.contract import Metrics
 
 router = APIRouter()
 

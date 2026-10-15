@@ -231,7 +231,7 @@ async def test_suspended_tenant_cannot_open_session_or_chat(client, idp, world, 
     LiteLLM'de engellenene ya da önbellekteki gömme anahtarı düşene kadar beklenmez)."""
     from dataclasses import replace
 
-    from modules.platform.domain.tenant import TenantStatus
+    from modules.platform.contract import TenantStatus
 
     t, a, key = await _ready(client, idp, world, gateway)
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}

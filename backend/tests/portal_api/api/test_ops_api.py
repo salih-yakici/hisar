@@ -11,8 +11,8 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.services.pricing_service import PricingService
+from modules.platform.contract import TenantStatus
 from modules.platform.domain.login import IdentityClaims
-from modules.platform.domain.tenant import TenantStatus
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.provisioning import ProvisioningService

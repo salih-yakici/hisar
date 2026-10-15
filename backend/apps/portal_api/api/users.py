@@ -6,7 +6,7 @@ from apps.portal_api.api.schemas import UserInviteIn, UserOut, UserUpdateIn
 from apps.portal_api.api.security import current_principal
 from apps.portal_api.dependencies import get_users_service
 from hisar_core.identity import Principal
-from modules.platform.domain.tenant import User
+from modules.platform.contract import User
 from modules.platform.services.users import UsersService
 
 router = APIRouter(prefix="/users")

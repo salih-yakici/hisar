@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from modules.platform.domain.tenant import Tenant
+from modules.platform.contract import Tenant
 from modules.platform.ports import PlatformScope
 
 

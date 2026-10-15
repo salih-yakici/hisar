@@ -26,9 +26,7 @@ from modules.conversations.contract import (
     ChatMessage,
     clean_messages,
 )
-from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
-from modules.platform.domain.api_key import INTERNAL_PURPOSES
-from modules.platform.domain.tenant import TenantStatus
+from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S, INTERNAL_PURPOSES, TenantStatus
 from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
 from modules.studio.contract import clean_environment, clean_origin, default_preset
 

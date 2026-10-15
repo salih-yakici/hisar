@@ -3,16 +3,7 @@ from datetime import date
 import pytest
 
 from hisar_core.errors import AppError
-from modules.platform.domain.usage import (
-    DayUsage,
-    Metrics,
-    by_key,
-    by_model,
-    clean_range,
-    fill_days,
-    previous_range,
-    total,
-)
+from modules.platform.contract import DayUsage, Metrics, by_key, by_model, clean_range, fill_days, previous_range, total
 
 D1, D3 = date(2026, 10, 1), date(2026, 10, 3)
 
@@ -43,7 +34,7 @@ def test_by_model_and_key_grouping():
 
 def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
     """ADR-026 öncesi LiteLLM kayıtları rol adı taşır (strong, judge…); portal yalnızca güncel hisar- adlarını gösterir."""
-    from modules.platform.domain.usage import OTHER_MODEL, model_labeler, relabel_models
+    from modules.platform.contract import OTHER_MODEL, model_labeler, relabel_models
 
     label = model_labeler({"hisar-qwen2.5-14b", "hisar-qwen2.5-7b", "hisar-judge", "hisar-bge-m3"},
                           {"strong": "hisar-qwen2.5-14b", "medium": "hisar-qwen2.5-7b", "judge": "hisar-judge",
@@ -58,7 +49,7 @@ def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
 
 def test_old_prefix_history_merges_into_current_name():
     """H18: önek bp → hisar; LiteLLM geçmişindeki eski adlar güncel ada birleşir."""
-    from modules.platform.domain.usage import model_labeler
+    from modules.platform.contract import model_labeler
     label = model_labeler({"hisar-qwen", "hisar-judge"}, {"strong": "hisar-qwen"}, {"bp-qwen": "hisar-qwen"})
     assert [label(n) for n in ("hisar-qwen", "bp-qwen", "strong", "bp-yok", "")] == [
         "hisar-qwen", "hisar-qwen", "hisar-qwen", "", ""]

@@ -5,7 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from modules.platform.domain.tenant import Tenant, TenantStatus, rejected_slug
+from modules.platform.contract import Tenant, TenantStatus
+from modules.platform.domain.tenant import rejected_slug
 
 _COLUMNS = "id, name, slug, status"
 

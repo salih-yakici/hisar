@@ -6,8 +6,9 @@ from datetime import date
 from apps.portal_api.domain.assistant_health import BUILTIN_NAMES
 from apps.portal_api.ports import TenantScope
 from hisar_core.identity import Principal, Role
-from modules.platform.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
-from modules.platform.domain.usage import (
+from modules.platform.contract import (
+    EMBED_PURPOSE,
+    PORTAL_CHAT_PURPOSE,
     NamedUsage,
     UsageReport,
     by_key,

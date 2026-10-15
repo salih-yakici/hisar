@@ -10,7 +10,8 @@ import httpx
 
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelCatalog
-from modules.platform.domain.api_key import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, ApiKey, VerifiedKey
+from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
+from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")

@@ -13,10 +13,10 @@ from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, Document, DocumentStatus
+from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.platform.domain.api_key import ApiKey
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
 from modules.studio.contract import Assistant
 from tests.contracts.evaluation.fakes import FakeEvalStore
 from tests.contracts.platform.fakes import FakeApprovals
@@ -1708,20 +1708,20 @@ class FakeUsageSource:
         self.tag_calls: list[list[str]] = []
 
     async def team_days(self, team_id, start, end):
-        from modules.platform.domain.usage import DayUsage, Metrics
+        from modules.platform.contract import DayUsage, Metrics
 
         self.team_calls.append(team_id)
         return [DayUsage(end, Metrics(requests=4, prompt_tokens=40, completion_tokens=10, spend=0.2),
                          {"strong": Metrics(requests=4)}, {})]
 
     async def tag_totals(self, tags, start, end):
-        from modules.platform.domain.usage import Metrics
+        from modules.platform.contract import Metrics
 
         self.tag_calls.append(list(tags))
         return {t: Metrics(requests=1) for t in tags}
 
     async def tag_days(self, tag, start, end):
-        from modules.platform.domain.usage import DayUsage, Metrics
+        from modules.platform.contract import DayUsage, Metrics
 
         self.tag_calls.append([tag])
         return [DayUsage(end, Metrics(requests=3, prompt_tokens=300, completion_tokens=30, spend=0.5))]

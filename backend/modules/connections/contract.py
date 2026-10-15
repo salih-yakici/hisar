@@ -368,3 +368,12 @@ class ToolRules(Protocol):
 
     async def test(self, actor: Any, connection: str, tool: str, arguments: dict, assistant: str = "",
                    channel: str = "portal", draft: ToolRule | None = None) -> Verdict: ...
+
+
+class McpLookup(Protocol):
+    """Aynı işlemde kurumun MCP bağlantıları ve katalogları (M6 K3): studio (onaylı bağlantı, yazma araçları, bağımlılık
+    uyarısı), conversations (çağrı planı)."""
+
+    async def list(self) -> list[McpConnection]: ...
+
+    async def catalog(self, connection_id: UUID) -> list[McpTool]: ...

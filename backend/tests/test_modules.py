@@ -246,3 +246,17 @@ def test_chunk_writes_only_behind_the_vector_index_port():
     write = re.compile(r"(INSERT INTO|DELETE FROM|UPDATE) chunks\b")
     found = {_rel(f) for root in code_roots() for f in root.rglob("*.py") if write.search(f.read_text(encoding="utf-8"))}
     assert found == {"modules/knowledge/adapters/pg_vector_index.py"}, sorted(found)
+
+
+def test_module_units_type_foreign_data_with_contracts():
+    """M6 K3: modülün kiracı işlemi birimi (`*Unit`) yalnızca kendi tablolarını ve başka modüllerin dar okuma
+    sözleşmelerini görür; `Any` alan yok (tek dev UoW tipi kalktı)."""
+    import ast
+    bad = []
+    for ports in sorted(MODULES_DIR.glob("*/ports.py")):
+        for node in ast.parse(ports.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.ClassDef) and node.name.endswith("Unit"):
+                bad += [f"{_rel(ports)}:{node.name}.{a.target.id}" for a in node.body
+                        if isinstance(a, ast.AnnAssign) and isinstance(a.annotation, ast.Name)
+                        and a.annotation.id == "Any"]
+    assert not bad, f"Birimde Any alan (K3): {bad}"

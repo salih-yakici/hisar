@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime, timedelta
-from typing import Any, Protocol
+from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
+from modules.connections.contract import McpLookup
 from modules.conversations.contract import (
     Attachment,
     Candidate,
@@ -19,6 +20,10 @@ from modules.conversations.contract import (
     StoredMessage,
     Target,
 )
+from modules.evaluation.contract import EvalRecords
+from modules.knowledge.contract import CollectionLookup
+from modules.platform.contract import AuditLog, Members, TenantAccount
+from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
 class QuestionInsightRepository(Protocol):
@@ -118,21 +123,22 @@ class RateLimiter(Protocol):
 
 
 class ConversationsUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bugün portalın kiracı
-    işlemi sağlar. Diğer modüllerin verisi aynı işlemde okunur: `users` (platform; işlemi yapan), `assistants`
-    (studio; hedef var mı, kısa adı), `collections` (knowledge; hedef var mı, erişim), `tenants` (platform; takım),
-    `evals` (evaluation; aday sete eklenir), `guardrails` (platform; maskeleme portu okur) — M6'da sözleşmelere."""
+    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bileşimin kiracı
+    işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`, `tenants`
+    (platform), `assistants`, `general_assistant` (studio), `collections` (knowledge), `mcp` (connections), `evals`
+    (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
     conversations: ConversationRepository
     attachments: AttachmentRepository
     feedback: FeedbackRepository
     questions: QuestionInsightRepository
-    audit: Any
-    users: Any
-    assistants: Any
-    collections: Any
-    tenants: Any
-    evals: Any
-    guardrails: Any
+    audit: AuditLog
+    users: Members
+    tenants: TenantAccount
+    assistants: AssistantLookup
+    general_assistant: GeneralAssistantLookup
+    collections: CollectionLookup
+    mcp: McpLookup
+    evals: EvalRecords
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

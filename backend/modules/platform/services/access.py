@@ -1,7 +1,7 @@
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
+from modules.platform.contract import TenantStatus
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.tenant import TenantStatus
 from modules.platform.ports import PlatformScope
 
 

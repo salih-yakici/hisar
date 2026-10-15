@@ -6,8 +6,8 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.platform.contract import DayUsage, Metrics, NamedUsage
 from modules.platform.domain.login import IdentityClaims
-from modules.platform.domain.usage import DayUsage, Metrics, NamedUsage
 
 OPERATOR_ROLE = "platform-operator"
 # Keycloak amr değerleri: parola "pwd"; ikinci etken OTP "otp", donanım/yazılım anahtarı "hwk"/"swk"

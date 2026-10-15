@@ -37,6 +37,7 @@ from modules.conversations.contract.records import (  # noqa: F401
     Feedback,
     FeedbackInput,
     QuestionInsightsView,
+    QuestionSettings,
     Satisfaction,
     StoredMessage,
     Target,

@@ -5,8 +5,8 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.platform.contract import TenantStatus
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.tenant import TenantStatus
 from modules.platform.services.notification import NoticeUndelivered
 from modules.platform.services.signup import SignupService
 
