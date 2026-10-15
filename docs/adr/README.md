@@ -2646,3 +2646,43 @@ ağır); Docker yolunu yan yana tutmak (iki yol, iki kaçış denetimi); kurum b
 
 **Önceki ADR'lere ek.** ADR-042 (orkestrasyon ve yalıtımın uygulanma yeri), ADR-053 (ağ yolu, vekilin yeri, kalıcı
 alan), ADR-016 (kümenin kazıması).
+
+## ADR-061 — knowledge modülü; `VectorIndex` portu; genel RAG API'si rag-service'te (M2, 2026-10-15)
+
+**Sorun.** knowledge kodu dört yere dağılmıştı (`hisar_core/documents`, rag-service, ingest-worker, portal); parça
+yazımı port dışındaydı (§15.6); portalın "Arama dene"si sistem anahtarına düşüyordu (§15.16); ANAYASA §2'nin "kendi
+API'si ve anahtarıyla RAG as a Service" vaadinin dış yüzü yoktu.
+
+**Karar (TL, 2026-10-15; `docs/planlar/M2.md`).**
+- **Modül:** `modules/knowledge/` — domain (belge ayrıştırma, parçalama, arama, koleksiyon kuralları), servisler
+  (arama, alma hattı, koleksiyon / doküman / arama denemesi, genel API), adaptörler, iş akışları (indeksleme, nesne
+  süpürmesi). Süreçler bağlar: `apps/rag_service`, ingest-worker, portal-api. Tipler, erişim kuralları ve servis
+  sözleşmeleri (`Collections`, `Documents`, `CollectionSearch`, `DocumentReader`, indeksleme işi) sözleşmede; portalın
+  UoW'si tabloları `KnowledgeTablesFor` ile alır, genel API knowledge'ın kendi kiracı işlemini (`PgKnowledgeScope`)
+  kullanır.
+- **`VectorIndex`:** parça arama ve yazımı (değiştir, etkin sayı, erişim grubu kopyası) tek port, çağıranın
+  transaction'ında; pgvector adaptörü; alma hattında doküman durumu ve parçalar yine tek işlemde.
+- **Anahtar:** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla (portal sohbetiyle aynı, platform `CallKeys`);
+  rag-service'te müşteri anahtarı başlığı zorunlu. Müşteri anahtarının doğrulanması platform sözleşmesinde
+  (`ApiKeys`, LiteLLM `/key/info` + takım eşleşmesi Z9 + kiracı etkin) — agent-service ve rag-service ortak.
+- **Genel RAG API'si (K1 a, K2 a):** `GET/POST /v1/collections`, `GET/POST /v1/documents`,
+  `GET/DELETE /v1/documents/{id}`, `POST /v1/search`; `Authorization: Bearer <müşteri anahtarı>`; rag-service'te,
+  Traefik `api.*` altında yalnızca bu yollar. Koleksiyonda `api_access` (göç 0059, varsayılan kapalı); anahtar
+  yalnızca API'ye açık ve grupsuz koleksiyonu görür, görmediği → 404; arama grupsuz, sorgu gömmesi anahtarın
+  kendisiyle. Yükleme `Idempotency-Key` alır; kurallar (sınırlar, zip bombası, sürüm, denetim) portalla aynı servis.
+- **Yetkiler (TL):** rag-service'in nesne deposu kullanıcısı ayrı (`rag-docs`: doküman kovasına yaz / sil, okuma yok),
+  Redis kullanıcısı ayrı (`rag`: yalnızca `rag:rl:*` sayaç). Yeni sırlar var olan `.env`'e `make env-sync` ile.
+
+**Kanıt.** Tam takım 1819; `make eval-search` taşıma öncesi / sonrası 1.00 / 0.89–0.94 (koşudan koşuya oynaklık);
+genel API canlı 13/13 (`deneme-1884ab`, geçici anahtar silindi); E2E koleksiyon akışı (masaüstü + mobil: API erişimi
+anahtarı, yükleme, "Arama dene" kurumun anahtarıyla).
+
+**Kalan.** Anahtara koleksiyon kapsamı (K1 b) ve API'den koleksiyon silme / güncelleme yok (silme olayının
+tüketicileri portal sürecinde); API'nin arama hızı sınırı kurum başına `search_per_minute` (portaldan ayrı sayaç).
+
+**Reddedilenler.** Anahtarın kurumun bütün koleksiyonlarını görmesi (K1 c: grup ACL'si delinirdi); genel API'yi
+agent-service'te sunmak (K2 b: knowledge harness sürecine bağlanırdı, B7); rag-service'in portal-docs kullanıcısını
+paylaşması (bir sır iki serviste); süreç içi hız sayacı (çok kopyada yanlış sayar).
+
+**Önceki ADR'lere ek.** ADR-009 (sistem anahtarı istisnası yalnızca alma hattı, soru konuları, araç kataloğu; "Arama
+dene" çıktı), ADR-028 (rag-docs kullanıcısı), ADR-019 / ADR-020 (anahtar doğrulama platformda).

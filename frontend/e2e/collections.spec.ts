@@ -1,4 +1,5 @@
-/** 1.3 kabul ölçütü: durum `ready` oluyor — gerçek yığında (nesne deposu, Arq işçisi, LiteLLM gömme). */
+/** 1.3 kabul ölçütü: durum `ready` oluyor — gerçek yığında (nesne deposu, DBOS işçisi, LiteLLM gömme). M2: API erişimi
+ * anahtarı ve "Arama dene" kurumun anahtarıyla. */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
@@ -19,6 +20,14 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
     .click()
   await page.getByLabel("Ad").fill(name)
   await page.getByLabel("Erişim grupları").fill("IK") // tr-TR'de "ık" olmamalı
+  // Genel RAG API'si (M2): anahtar varsayılan kapalı; gruplu koleksiyonda API'de görünmeyeceği söylenir
+  const apiSwitch = page.getByRole("switch", { name: "API erişimi" })
+  await expect(apiSwitch).not.toBeChecked()
+  await apiSwitch.click()
+  await expect(apiSwitch).toBeChecked()
+  await expect(page.getByText("Erişim grubu olan koleksiyon API'de görünmez", { exact: false })).toBeVisible()
+  await snap(page, info, "39-koleksiyon-api-erisimi")
+  await apiSwitch.click() // bu senaryo API'siz sürer
   await page.getByRole("dialog").getByRole("button", { name: "Koleksiyon oluştur" }).click()
   await expect(page.getByRole("heading", { name })).toBeVisible() // doğrudan detaya geçti
   await expect(page.getByText("ik", { exact: true }).first()).toBeVisible()

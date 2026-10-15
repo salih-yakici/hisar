@@ -949,3 +949,12 @@ CREATE TABLE tool_rules (                             -- RLS + FORCE, hisar_ro k
 
 Bağımlılık uyarıları için tablo yok: istekte bağlantılar, katalog (`mcp_tools.schema_hash`), skill'ler, asistanlar ve
 değerlendirme senaryolarından hesaplanır.
+
+## Koleksiyonun genel API erişimi (göç 0059, M2 adım 6, ADR-061)
+
+```sql
+ALTER TABLE collections ADD COLUMN api_access boolean NOT NULL DEFAULT false;
+```
+
+Müşterinin API anahtarı (genel RAG API'si) yalnızca `api_access` açık **ve** `allowed_groups` boş koleksiyonu görür.
+Parça tablosuna yazan tek yer `VectorIndex`'in pgvector adaptörüdür (`modules/knowledge/adapters/pg_vector_index.py`).

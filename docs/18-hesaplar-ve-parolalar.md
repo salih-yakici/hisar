@@ -37,7 +37,7 @@ cd infra && make init
 3. Bağlantı dizelerindeki (`DATABASE_URL`, `REDIS_URL` …) parola, ilgili parola değişkeninden yerleştirilir.
 4. Dosya izni `600` (yalnızca sahibi okur).
 
-**Dikkat:** `.env` zaten varsa `make init` ona dokunmaz — yeniden üretmez, eksik değişken eklemez.
+**Dikkat:** `.env` zaten varsa `make init` ona dokunmaz — yeniden üretmez, eksik değişken eklemez. Yeni bir servis sırrı `.env.example`'a eklendiğinde `make check-env` eksik anahtarı bildirir; `make env-sync` yalnızca eksik sırları rastgele değerle ekler (var olanlara dokunmaz, değer basmaz; M2).
 `cp .env.example .env` ile elle kopyalamayın: yer tutucular kalır ve `make up` durur.
 
 ### Her açılışta denetim
@@ -152,6 +152,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 | `portal` | `REDIS_PORTAL_PASSWORD` | portal-api | oturum, giriş, hız sınırı, kuyruk anahtarları |
 | `ingest` | `REDIS_INGEST_PASSWORD` | ingest-worker | yalnızca iş kuyruğu (`arq:*`) |
 | `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker | yalnızca eşzamanlılık kapısı (`gate:*`, ADR-048) |
+| `rag` | `REDIS_RAG_PASSWORD` | rag-service | yalnızca genel RAG API'sinin hız sayacı (`rag:rl:*`; INCR/EXPIRE, M2) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
@@ -169,6 +170,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | `ingest` | `OBJECTSTORE_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
 | `portal-files` | `OBJECTSTORE_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
+| `rag-docs` | `OBJECTSTORE_RAG_DOCS_SECRET` | rag-service | `documents` kovasına yaz / sil, okuma yok (portal-docs ile aynı politika; genel RAG API'si, M2) |
 | `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz — ADR-042 (çalışma alanı M1'den beri kümede) |
 | `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 

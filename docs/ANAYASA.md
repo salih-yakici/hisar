@@ -109,7 +109,7 @@ tabidir.
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
-(knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
+(knowledge; rag-service genel RAG API'sini de sunar, M2), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
 ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
 sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
@@ -412,7 +412,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Port arkasında** (adaptörle değişir) | İş kuyruklama (üretici tarafı) | `Jobs` portu (`hisar_core/jobs.py`); adaptörü DBOS (`hisar_core/durable.py`, `DBOSClient.enqueue_in_transaction`, veriyle aynı transaction) | yürürlükte (H17) | başka kuyruk adaptörü (ör. RabbitMQ, §16 tetikleyicisi) — yalnızca üretici tarafı değişir |
 | | Önbellek, oturum, hız sınırı, canlı eşzamanlılık kapısı | Redis 7 (ACL) | yürürlükte | `RateLimiter`, `Lease` |
 | | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir; `hisar_core/objectstore.py`); yönetim `rc` (rustfs/cli, 1.0 öncesi, özetle sabit) | yürürlükte | `ObjectStore` → başka S3 |
-| | Vektör indeksi | pgvector | yürürlükte | `VectorIndex` → Qdrant / Milvus |
+| | Vektör indeksi | pgvector | yürürlükte (port `VectorIndex`, M2) | `VectorIndex` → Qdrant / Milvus |
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
 | | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
 | | Model sunumu | vLLM (sunucu), Ollama (yerel) | yürürlükte | `infra/models.toml` → LiteLLM |
@@ -705,14 +705,16 @@ yine kırılır.
    `portal_api/dependencies.py`, `portal_api/services/assistants_service.py`). `portal_api/domain/evaluation.py`
    kapandı (H19: `modules/evaluation/domain/` dört dosya); `agent_runner.py` kapandı (H20 adım 3: giriş noktası,
    motor, asistan çözme, araç kurulumu, harness araçları, araç katmanları, sonuç).
-5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`,
-   `documents/`) → sahip modüllerin sözleşmesine. `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
+5. **`hisar_core`'daki iş kavramları** (`assistants`, `skills`, `tool_rules`, `api_tools`, `patterns`) → sahip
+   modüllerin sözleşmesine. `documents/` kapandı (M2: `modules/knowledge/domain/documents/`; zip bombası denetimi
+   altyapı olarak `hisar_core/archive.py`, sohbet ekleri `DocumentReader` sözleşmesiyle). `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
    sözleşmesinde). `mcp_rpc` kapandı (H20 adım 6:
    `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
-6. **knowledge yazma yolu port dışında** (`ingest-worker` → `chunks`'a doğrudan pgvector yazımı) → `VectorIndex`.
+6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
+   yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
 7. **`portal-api` tek UoW'si bütün tabloları taşıyor** → modül başına UoW.
 8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
@@ -741,12 +743,14 @@ yine kırılır.
     "durdu mu" yoklaması ve ara interrupt kalktı; `ApprovalScope` yalnızca bekleyen işlem kaydının anahtarı.
 15. **Kapandı (H17):** DBOS'ta yalnızca kimlik — `tests/test_dbos_ids_only.py` (iş akışı / adım imzaları),
     `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
-16. **"Arama dene" ve rag-service'in başlık gelmeyince sistem anahtarına düşmesi** (§7.6) → M2'de müşteri anahtarına.
+16. **Kapandı (M2 adım 5, ADR-061):** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla; rag-service başlıksız
+    isteği reddeder, sistem anahtarına düşüş yok.
 17. **Ön yüzde 400 satırı aşan 12 dosya** (§4.1, `src/architecture.test.ts` taban listesi) → F1.
 18. **`evals/`'in iç kod import'ları** (`tests/test_architecture.py`). **H19:** iki katman — ürün katmanı
     (`evals/assistants/`) yalnızca genel HTTP API (iç import yok); bileşen katmanı yalnızca sözleşme, adaptör,
-    `dependencies`, `config` ve çekirdek. Kalan taban (8 import), her biri o aşamanın iş listesinde (docs/20):
-    arama hattı ve parçalayıcı → M2, araç kataloğu metni → M3, koruma domain'i → M6. (Harness servisleri H20 adım
+    `dependencies`, `config` ve çekirdek. Kalan taban (2 import), her biri o aşamanın iş listesinde (docs/20):
+    araç kataloğu metni → M3, koruma domain'i → M6. Arama hattı ve parçalayıcı kapandı (M2: knowledge adaptörü
+    `ParsingDocumentReader` ve `apps/rag_service/dependencies.eval_search`). (Harness servisleri H20 adım
     9'da kalktı: `evals/harness` ajanı `agent_service.dependencies.build_harness_agent` ile kurar.)
     Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil

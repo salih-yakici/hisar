@@ -122,7 +122,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 |---|---|---|
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4). Checkpointer (ADR-064): kiracı başına en çok 2 Postgres bağlantısı (`hisar_app`), boşta 60 sn sonra kapanır — runs-worker'da da aynı |
-| `rag-service` | `hisar-backend` | `uvicorn rag_service.main:app` (8200); yalnızca iç ağ, ters proxy'de yolu yok; servis belirteci |
+| `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
@@ -338,7 +338,7 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
-| `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker, rag-service (sorgu gömmesi) |
+| `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker (alma hattı gömmesi; rag-service M2'den beri kullanmaz) |
 | `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | ✅ (ajan araçları) | — | rag-service |
 | `OBJECTSTORE_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
 | `OBJECTSTORE_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |

@@ -141,9 +141,10 @@ DELETE /api-keys/{id}                        (admin)
 
 ```
 GET    /collections                      → [{id, name, description, allowed_groups, document_count,
-                                              ready_count, failed_count, total_bytes, created_at, updated_at}]
-POST   /collections   {name, description?, allowed_groups?}      (admin) → 201
-PATCH  /collections/{id} {name?, description?, allowed_groups?}  (admin) → 200
+                                              ready_count, failed_count, total_bytes, api_access, created_at,
+                                              updated_at}]
+POST   /collections   {name, description?, allowed_groups?, api_access?}      (admin) → 201
+PATCH  /collections/{id} {name?, description?, allowed_groups?, api_access?}  (admin) → 200
 DELETE /collections/{id}                                          (admin) → 204
 
 GET    /collections/{id}/documents       → [{id, filename, mime_type, size_bytes, version, status,
@@ -1036,9 +1037,44 @@ POST /search
 `user_groups` zorunlu (boş liste = grupsuz kullanıcı). Servis hem koleksiyon ACL'ini hem parça
 ACL'ini uygular. `top_k` 1–50, kiracının `context_chunks` kısıtıyla tavanlanır. İsteğe bağlı
 `lists` (`vector`, `turkish`, `simple`; varsayılan üçü) yalnızca ölçüm içindir (`make eval-search`).
-İsteğe bağlı `X-Hisar-Caller-Key`: sorgu gömmesi bu müşteri anahtarıyla yapılır (agent-service,
-ADR-009); yoksa sistem anahtarı (portal "Arama dene").
+Zorunlu `X-Hisar-Caller-Key`: sorgu gömmesi bu müşteri anahtarıyla yapılır (ADR-009; agent-service çağıranın
+anahtarı, portal "Arama dene" kurumun kısa ömürlü çağrı anahtarı — M2, ADR-061). Yoksa `validation_error` (422);
+sistem anahtarına düşüş yok.
 Hata kodları: `not_authenticated` (401), `validation_error` (422), `embedding_unavailable` (502).
+
+### Genel RAG API'si (M2, ADR-061)
+
+`api.*` üzerinden, müşterinin API anahtarıyla (`Authorization: Bearer sk-…`; agent-service ile aynı doğrulama:
+LiteLLM'de geçerli, takımı kurumun takımı, kurum etkin). Anahtar yalnızca **API erişimi açık ve erişim grubu olmayan**
+koleksiyonları görür (portalda koleksiyon formunda "API erişimi", varsayılan kapalı); görmediği koleksiyon ve onun
+dokümanı → `not_found` (404). Anahtarın grubu yoktur: arama yalnızca grupsuz parçaları döner.
+
+```
+GET    /v1/collections                         → [{id, name, description, document_count, ready_count,
+                                                   failed_count, created_at, updated_at}]
+POST   /v1/collections {name, description?}    → 201  (API'ye açık, grupsuz açılır)
+GET    /v1/documents?collection_id=…           → [{id, collection_id, filename, mime_type, size_bytes, version,
+                                                   status, error, page_count, chunk_count, queue_position,
+                                                   created_at, updated_at}]
+POST   /v1/documents   multipart: collection_id, file   [Idempotency-Key]
+                                               → 202 {document, replaced, unchanged}  (aynı içerik → 200 unchanged)
+GET    /v1/documents/{id}                      → doküman (durumu izlemek için: pending → processing → ready | failed)
+DELETE /v1/documents/{id}                      → 204
+POST   /v1/search {collection_ids (1–20), query (≤ 500), top_k? (1–20, varsayılan 8)}
+                                               → {chunks: [{content, document_id, filename, heading_path,
+                                                            page_from, page_to, score}]}
+```
+
+- Kurallar portaldakiyle aynı: tür ve imza denetimi, `document_max_bytes`, zip bombası, koleksiyon başına doküman
+  sınırı, `upload_per_hour`, aynı ad yeni içerik → yeni sürüm, `Idempotency-Key` (8–200 karakter; aynı gövde ilk
+  sonucu döner, farklı gövde `idempotency_key_reused`). Arama `search_per_minute` (kurum başına) ve `context_chunks`
+  ile sınırlı; sorgu gömmesi anahtarın kendisiyle (harcama kuruma).
+- Denetim kaydı: `actor_type=system`, `detail.by = api:<anahtar adı>`.
+- Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active` (403),
+  `not_found` (404), `document_too_large`, `archive_too_large` (413), `unsupported_document_type` (415),
+  `validation_error`, `idempotency_key_reused` (422), `collection_limit_reached`, `document_limit_reached`,
+  `document_conflict`, `idempotency_in_progress` (409), `rate_limited` (429), `embedding_unavailable`,
+  `gateway_unavailable` (502).
 İndeksleme rag-service'te değil: yükleme portal-api'de, işleme ingest-worker'da (1.3).
 
 ## agent-service (8300)

@@ -76,7 +76,9 @@ hangi bölümde olduğu bilinmeden yorumlanamaz.
 
 ## Arama
 
-Tek başına vektör araması yetmez. Altı adım (rag-service, 1.4):
+Tek başına vektör araması yetmez. Altı adım (rag-service, 1.4). Parça okuma ve yazma `VectorIndex` portunun
+pgvector adaptöründe (M2, ADR-061); sorgu gömmesi her zaman çağıranın anahtarıyla (portal "Arama dene" kurumun
+çağrı anahtarı, genel RAG API'si müşterinin anahtarı):
 
 ```
 1. Vektör araması         → pgvector cosine, top 50 (süzgeçli HNSW: iterative_scan)
