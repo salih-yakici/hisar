@@ -58,7 +58,7 @@ SECURE = {"SESSION_COOKIE_SECURE": "TRUE", "GRAFANA_COOKIE_SECURE": "true", "SMT
           "API_ORIGIN": "https://hisarapi.bulutpark.com", "OPS_ORIGIN": "https://hisarops.bulutpark.com",
           "KC_HOSTNAME": "https://hisargiris.bulutpark.com", "TRAEFIK_STATIC": "traefik.prod.yml",
           "TRAEFIK_ENTRYPOINT": "websecure", "KC_COMMAND": "start", "ACME_EMAIL": "bt@bulutpark.com",
-          "COMPOSE_PROFILES": "", "BACKUP_PASSPHRASE": "x" * 32}
+          "COMPOSE_PROFILES": "", "BACKUP_PASSPHRASE": "x" * 32, "SANDBOX_RUNTIME_CLASS": "gvisor"}
 
 
 def test_production_requires_secure_cookies():
@@ -77,10 +77,11 @@ def test_production_requires_tls_and_no_dev_escape_hatches():
     problems = env_secrets.production_problems({
         "HISAR_ENV": "prod", **SECURE, "PORTAL_ORIGIN": "http://hisarportal.bulutpark.com", "KC_COMMAND": "start-dev",
         "TRAEFIK_ENTRYPOINT": "web", "COMPOSE_PROFILES": "dev,monitoring", "SSO_DEV_DOMAINS": "x.test",
-        "BACKUP_PASSPHRASE": "", "ACME_EMAIL": ""})
+        "BACKUP_PASSPHRASE": "", "ACME_EMAIL": "", "SANDBOX_RUNTIME_CLASS": ""})
     assert "PORTAL_ORIGIN=https://…" in problems and "KC_COMMAND=start" in problems
     assert any(p.startswith("TRAEFIK_STATIC") for p in problems)
     assert {"COMPOSE_PROFILES içinde dev olmamalı", "SSO_DEV_DOMAINS boş olmalı", "BACKUP_PASSPHRASE",
-            "ACME_EMAIL"} <= set(problems)
+            "ACME_EMAIL", "SANDBOX_RUNTIME_CLASS=gvisor"} <= set(problems)       # M1: sunucuda runc yok
+    assert "SANDBOX_RUNTIME_CLASS" in _env(EXAMPLE)
     assert set(env_secrets.ORIGINS) <= set(_env(EXAMPLE)) | {"KC_HOSTNAME"}
     assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı

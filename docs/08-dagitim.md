@@ -216,7 +216,8 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Yerel**: macOS'ta gVisor yok → `RuntimeClass` boş, runc + aynı kısıtlar; sağlık ucunda `isolation: runc-dev`,
   logda `sandbox.weak_isolation`. Tam yığın + küme için Docker Desktop'a en az 12 GB (M1 §7).
 - **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
-  tanımlanır (M1 adım 7); doğrulanmadan üretim yok.
+  tanımlanır (ANAYASA §15 madde 27); `.env`'de `SANDBOX_RUNTIME_CLASS=gvisor` (`make check-env` sunucuda zorunlu tutar;
+  `make sandbox-cluster-service` ConfigMap'e yazar). Doğrulanmadan üretim yok.
 
 ### REST API köprüsü: api-bridge (ADR-051)
 

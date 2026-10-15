@@ -1554,6 +1554,11 @@ denetlenir. Ayrı makine gelince yalnızca adres değişir.
 birlikte açıksa oturum yalnızca iç `sandboxnet` ağına bağlanır ve tek çıkışı `sandbox-egress` vekilidir (HTTPS,
 izinli alanlar). Portal sohbetinde çalışma alanı konuşma boyunca korunur.
 
+**Ek (M1, ADR-065).** Orkestrasyon değişti: sandbox'lar tek düğümlü k3s içinde agent-sandbox ile; süzgeçli Docker
+vekili, Compose'daki sandbox-service ve `SANDBOX_DEV_RUNC` kalktı. Kurallar aynı (kök değil, salt okunur kök, yetki
+yok, ağ yok, sınırlar, anahtar yok) — artık şablonda + Pod Security `restricted` + ValidatingAdmissionPolicy;
+gVisor `RuntimeClass` ile, sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` zorunlu (`make check-env`).
+
 ## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
 
 **Sorun.** Asistan kaydedildiği an her kanalda değişiyor; denenmemiş değişiklik üretime çıkıyor, geri dönülemiyor.
@@ -2012,6 +2017,11 @@ bağlama izni gerektirir).
 **Reddedilenler.** squid + `external_acl` yardımcısı (kiracı → izin listesi eşlemesi için IP takibi ve sandbox-service'e
 geri çağrı; belirteç daha basit ve durumsuz); konteynerde DNS (veri sızdırma kanalı); düz HTTP; açık oturuma canlı
 izin değişikliği (belirteç oturumla biter, en çok `sandbox_session_ttl_s`); kurumun kendi vekili.
+
+**Ek (M1, ADR-065).** Madde 2: ağlı sandbox iç Docker ağı yerine ağlı şablondan açılır; NetworkPolicy çıkışı yalnızca
+kümedeki vekile açar (sandbox'lar birbirine bağlanamaz — "Bilinen sınır" kapandı). Madde 3: vekil aynı kod
+(`apps.sandbox_egress`), kümede, sabit küme IP'si. Madde 4: çalışma alanı nesne deposunda değil, agent-sandbox'ın
+kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kaydet / geri yükle ve süpürmesi kalktı.
 
 **Sonuç.** Göç 0046; `/tenants/me/sandbox-domains` (GET, POST, DELETE), hata kodları `sandbox_domain_invalid`,
 `sandbox_domain_exists`, `sandbox_domain_limit_reached`; tanımda `code_network`; kısıtlar `sandbox_domains_per_tenant`,
@@ -2577,3 +2587,62 @@ görmeden onaylayamaz).
 **Kalan.** Açılış öncesi kontrol listesi (docs/20 › MP; tetikleyici ANAYASA §16): portal ekranları ve yapılandırma
 paneli, gömme / portal sohbeti / değerlendirme, şablonların `open` paketlere taşınması, benzerlik denetimi ve
 sızdırma ölçüm seti, operatör paket ekranı, partner sözleşmesi, kurulu ajanın canlı model denemesi.
+
+## ADR-065 — Sandbox Kubernetes'te: k3s + agent-sandbox tam kullanım, kümede kendi çıkış vekilimiz (M1, 2026-10-15)
+
+**Sorun.** Sandbox oturum servisi (ADR-042) kendi kodumuzdu: Docker vekili süzgeci, oturum durumu süreç belleğinde
+(tek kopya), parçalı dosya aktarımı, kendi süpürücümüz ve çalışma alanını nesne deposuna kaydedip geri yükleme. Hazır
+havuz, kalıcı disk, çok kopya ve kurum kotası olmayan, sürekli bizim bakımımızı isteyen bir yüzey (§6: önce hazır çözüm).
+
+**Karar (TL, 2026-10-15; `docs/planlar/M1.md` K1–K9).**
+- **Platform:** tek düğümlü **k3s**, Compose servisi (`sandbox-k8s`, `privileged` — k3d'nin yöntemi; K4 a). API
+  yalnızca 127.0.0.1; kümeye yalnızca `sandboxk8s` iç ağından (NodePort). Platformun geri kalanı Compose'da.
+- **agent-sandbox tam (K7; "kendimiz yazmayalım, sürekli gelişen açık kaynak"):** denetleyici (şablon, claim, hazır
+  havuz, yönetilen ağ politikası, süre sınırı, kalıcı disk, askıya alma / sürdürme), resmî Python SDK'sı
+  (`k8s-agent-sandbox[async,grpc]`, sabit sürüm) ve sandbox içindeki `sandboxd` (komut + dosya). v1.0.6, manifest
+  özetiyle depoda. Kendi kodumuzda yalnızca iş kuralları: kurum alanı (`kurum-<kimlik>` namespace, `ResourceQuota`,
+  sınırlardan şablon), izin listesi, kalıcı alanın ölçümü, kiracı denetimi.
+- **sandbox-service kümede (K8),** 2 kopya; durum Kubernetes'te (claim), sayaç kota + claim sayısı (K3 düştü).
+  Yetki dar: ClusterRole yalnızca sandbox nesneleri, namespace ve kota; ValidatingAdmissionPolicy yalnızca `kurum-*` +
+  `hisar.io/tenant` + Pod Security `restricted` namespace'lerde yazdırır ve şablonun önceliğini sabitler.
+- **Ağ çıkışı (K2):** kendi vekilimiz (`apps.sandbox_egress`, ADR-053'ün kodu) kümede, sabit küme IP'si; ağlı şablonun
+  NetworkPolicy'si çıkışı yalnızca ona açar, DNS yok; imzalı izin listesi belirteci claim'in ortamında (K5 a: ağlı
+  oturum havuzsuz).
+- **Kalıcı çalışma alanı:** konuşma başına claim (`w-<konuşma>`), `volumeClaimTemplates`; çalıştırma bitince ölçülür
+  (TL: "çalıştırma sonunda ölç") — sınır altıysa askıya alınır (pod yok, disk kalır), aşıyorsa silinir. Açıkken süre
+  çalıştırmanın süresi, askıda alanın süresi; disk sayısı `sandbox_workspaces_per_tenant` (PVC kotası), doluysa
+  oturum geçici.
+- **Öncelik:** `hisar-sandbox-system` (denetleyici, servis, vekil) > `hisar-sandbox-workload` (sandbox'lar,
+  `preemptionPolicy: Never`); denetleyiciye istek patch'le (yayın manifesti BestEffort'tu; 7,8 GB'ta bellek baskısında
+  ilk o öldü).
+- **İzleme:** Prometheus API sunucusu üzerinden (kubernetes_sd), salt okunur hesap: `nodes/metrics` (`nodes/proxy`
+  değil) ve yalnızca yönetici namespace'lerinde `pods/proxy`.
+- **gVisor:** `RuntimeClass gvisor`; sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` zorunlu (`make check-env`), yerelde boş =
+  runc ("yalıtım zayıf").
+
+**Kanıt (yerel, runc).** `make sandbox-check`: kaçış 30/30 (kimlik, küme API'si / dış ağ / DNS kapalı, jeton yok, kök
+değil, yetki yok, fork bombası, bellek, süre, başka kurumdan `sandboxd`, sandbox-service'in kurum dışı yazması,
+yetkili pod, yüksek öncelik, Prometheus yetkisi), ağ 13/13, kalıcı alan 8/8 + disk silinmesi. Açılış: hazır havuzdan
+claim 49–103 ms, havuzsuz ~1 sn, kurumun ilk oturumu 2–2,7 sn (Docker yolu 146–248 ms; asıl kazanç sunucuda gVisor +
+büyük imajla beklenir, §15 madde 27).
+
+**Kalan riskler.**
+- **K6:** `/workspace` ve `/tmp`'de `noexec` yok (`emptyDir` / `local-path` desteklemez); gVisor altında kabul.
+- **`sandboxd` kimliksiz** (gRPC / REST, düz metin): koruma ağ politikası (giriş yalnızca sandbox-service pod'larından)
+  + Pod Security + gVisor; proje kimlik doğrulama eklerse açılır.
+- **`sandboxd`'nin sürümlü imajı yok (K9):** v1.0.6 commit'inden projenin Dockerfile'ıyla derlenir; resmî imaj çıkınca geçilir.
+- **`privileged` k3s konteyneri (K4 a):** sunucuda host kurulumu (K4 b) açık seçenek.
+- **Fork bombası `sandboxd`'yi öldürebilir:** Kubernetes yeniden başlatır (~1 sn), yarıdaki komut ölür, yalnızca o
+  oturum. `sandbox_pids` pod başına uygulanamaz (düğüm sınırı 256 = platform tavanı).
+- **Kalıcı alan çalıştırma içinde sınırsız:** `local-path` boyutu uygulamaz; en çok `sandbox_session_ttl_s` boyunca
+  düğüm diskini doldurabilir (§16: boyut uygulayan disk sağlayıcı).
+- **Zaman aşımında kısmi çıktı yok** (`sandboxd` çıkış 124).
+
+**Reddedilenler.** OpenSandbox (gVisor ile çıkış uyumsuz, tek kopya sunucu, çok kiracılık yalnızca Kubernetes'te);
+Daytona (kapalı kaynağa geçti, depo arşivde); agent-sandbox denetleyicisi + kendi `kubectl exec` kodumuz (SDK ve
+`sandboxd`'nin yeni özellikleri gelmezdi, K7); squid + belirteç yardımcısı (hazır yardımcılar imzalı belirteci
+desteklemiyor, Perl / özel imaj gerekirdi; K2) ve Cilium FQDN politikası (ikinci CNI, kurum başına izin listesi için
+ağır); Docker yolunu yan yana tutmak (iki yol, iki kaçış denetimi); kurum başına küme ya da düğüm.
+
+**Önceki ADR'lere ek.** ADR-042 (orkestrasyon ve yalıtımın uygulanma yeri), ADR-053 (ağ yolu, vekilin yeri, kalıcı
+alan), ADR-016 (kümenin kazıması).

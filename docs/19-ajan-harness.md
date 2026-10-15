@@ -124,7 +124,7 @@ Skill betikleri, veri dönüştürme, dosya üretme (Excel, PDF), kod yorumlama 
   sandbox-service kümede, Kubernetes API'ye dar yetkiyle (yalnızca `kurum-*` namespace'leri, ValidatingAdmissionPolicy);
   şablon Pod Security `restricted`, ağ politikası (çıkış yok, giriş yalnızca sandbox-service'ten), kaynak sınırları.
   agent-service yalnızca sandbox-service'e erişir (`sandboxk8s` iç ağı). Ayrıntı: `docs/08` › Sandbox.
-- **gVisor**: sunucuda `runsc` k3s'in containerd'sine kaydedilir, şablon `RuntimeClass gvisor` kullanır (M1 adım 7).
+- **gVisor**: sunucuda `runsc` k3s'in containerd'sine kaydedilir, şablon `RuntimeClass gvisor` kullanır (ANAYASA §15 madde 27).
   **Yerel geliştirme (macOS)**: gVisor yok; runc + aynı kısıtlar, sağlık ucunda ve logda "yalıtım zayıf".
 
 ## 6. Asistan yaşam döngüsü: sürüm, test, yayın

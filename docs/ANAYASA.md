@@ -109,7 +109,7 @@ tabidir.
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (platform, studio, conversations, evaluation;
 connections, knowledge ve inference yönetim uçları), `ops-api` (operatör konsolu: platform ve inference — fiyat,
 kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (harness), `rag-service` + `ingest-worker`
-(knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox). Bir süreç birden çok modülü
+(knowledge), `api-bridge` (connections), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. Portaldaki harness ve sandbox yönetim uçları (webhook
 ayarı, koşu izi, üretilen dosya indirme, sandbox izin listesi) portal paketinde router olarak duruyor; SQL ve kural
 sahip modülde, router sözleşmeyi çağırır (H20 adım 10, M1 adım 2). Router'lar M6'da `apps/` bileşimine geçer.
@@ -435,11 +435,11 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
 | | Docker API süzgeci | nginx-unprivileged (`docker-api`, salt okuma; güvenliğe duyarlı) | yürürlükte; `sandbox-docker-api` M1 adım 6'da kalktı (sandbox kümede) | — |
-| | Sandbox orkestrasyonu | k3s (tek düğüm, Compose servisi) + agent-sandbox (kubernetes-sigs; denetleyici, `k8s-agent-sandbox` SDK, `sandboxd`; sürüm sabit) | **M1'de kuruluyor** (TL 2026-10-15; ADR-065 kapanışta) | `Sandboxes` sözleşmesi; çok düğüm / Kata §16 |
+| | Sandbox orkestrasyonu | k3s (tek düğüm, Compose servisi) + agent-sandbox (kubernetes-sigs; denetleyici, `k8s-agent-sandbox` SDK, `sandboxd`; sürüm sabit) | yürürlükte (M1, ADR-065) | `Sandboxes` sözleşmesi, `SandboxCluster` portu; çok düğüm / Kata §16 |
 | | Yerel e-posta (yalnız `dev`) | Mailpit | yürürlükte | — |
 | | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
-| | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz | yürürlükte; `sandbox-egress` M1'de hazır çözümle yeniden değerlendirilir | — |
-| | Sandbox yalıtımı | Docker + gVisor (`runsc`) | yürürlükte | — |
+| | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz (kümede; M1 K2: squid'in hazır yardımcıları imzalı, durumsuz belirteci desteklemiyor) | yürürlükte (ADR-065) | — |
+| | Sandbox yalıtımı | agent-sandbox şablonu (Pod Security `restricted`, ağ politikası) + gVisor (`RuntimeClass gvisor`; sunucuda zorunlu, `make check-env`) | yürürlükte; sunucuda gVisor doğrulaması §15 madde 27 | — |
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
@@ -750,7 +750,7 @@ yine kırılır.
     9'da kalktı: `evals/harness` ajanı `agent_service.dependencies.build_harness_agent` ile kurar.)
     Betikler CI'da import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
-    `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te squid'e geçer.
+    `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te kümeye taşındı (K2: kendi vekilimiz, ADR-065).
 20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
     modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
     takım koşar.
@@ -770,6 +770,9 @@ yine kırılır.
 26. **Pazaryeri kapalı altyapı** (MP, ADR-062): `marketplace_enabled` hiçbir kurumda açık değil; uçlar portal-api'de,
     ekran yok. Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede çağrılamaz. Açılış öncesi kontrol listesi
     docs/20 › MP açılışı; tetikleyici §16.
+27. **Sunucuda gVisor doğrulaması** (M1, ADR-065): `runsc`'nin k3s'in containerd'sine kaydı ve `RuntimeClass gvisor`,
+    gVisor ile `make sandbox-check` ve açılış süresi ölçümü — GPU / uygulama sunucusu hazır olunca. Doğrulanmadan
+    üretim yok; `make check-env` sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` ister.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
@@ -812,6 +815,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | FineTune Lab | finetune (yeni) | Veri knowledge sözleşmesinden, iş GPU zamanlayıcı portundan, model inference kataloğuna | yok | 2028 |
 | Çok dilli / ayrı dağıtım birimli olay yayını | platform | `Jobs` portuna RabbitMQ adaptörü + outbox aktarıcısı (§8) | yok | farklı dilde tüketici ya da ölçülen sınır (iş/s, bekleme p95, DB yükü; değerler H17 ADR'sinde) |
 | Faturalama | platform | `usage.recorded` olayı + fiyat (inference) | LiteLLM bütçesi | 2027 1Y |
+| Sandbox ölçeği | sandbox | `SandboxCluster` portu (agent-sandbox): çok düğüm, Kata, pod anlık görüntüsü, boyut uygulayan disk sağlayıcı (kalıcı alanın çalıştırma içi sınırı), `sandboxd` kimlik doğrulaması (proje eklerse) | tek düğüm k3s, `local-path`, gVisor | ölçülen eşzamanlılık / düğüm belleği ya da kurum talebi + TL kararı |
 | Çok bölge, kurum içi kurulum | dağıtım (modül değil) | Bölge başına tam yığın, kiracı bir bölgeye sabit (`tenant_directory`), §7.15 | tek bölge | 2029 |
 
 Gelecekteki modüller (voice, catalog, finetune) açıldıklarında §2 tablosuna tablolarıyla eklenir; o güne kadar

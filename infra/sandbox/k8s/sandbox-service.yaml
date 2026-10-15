@@ -25,7 +25,8 @@ spec:
           env:
             - {name: SANDBOX_IMAGE, value: "hisar-sandbox:2"}
             - {name: SANDBOXD_IMAGE, value: "hisar-sandboxd:v1.0.6"}
-            - {name: SANDBOX_RUNTIME_CLASS, value: ""}      # sunucu: gvisor (docs/08 › Sandbox kümesi)
+            # .env'den (make sandbox-cluster-service): yerelde boş = runc; sunucuda gvisor (make check-env zorunlu tutar)
+            - {name: SANDBOX_RUNTIME_CLASS, valueFrom: {configMapKeyRef: {name: sandbox-service, key: runtime_class}}}
             - {name: METRICS_PORT, value: "9464"}
             - {name: EXPOSE_API_DOCS, value: "false"}
             - {name: SANDBOX_SERVICE_TOKEN, valueFrom: {secretKeyRef: {name: sandbox-service, key: token}}}

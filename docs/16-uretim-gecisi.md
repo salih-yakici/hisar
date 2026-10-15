@@ -18,6 +18,8 @@ Her adım betik ya da tek komut; `.env`'i elle düzenlemek gerekmez.
 - [ ] Kurum SMTP sunucusu: adres, port (587/465), kullanıcı, parola, gönderen adresi
 - [ ] Alarm e-postalarının gideceği adres
 - [ ] Yedek alındı: `cd ~/hisar/infra && make backup`
+- [ ] Kod çalıştırma gVisor ile: `runsc` k3s'e kayıtlı, `.env`'de `SANDBOX_RUNTIME_CLASS=gvisor`, `make sandbox-check`
+      temiz (docs/08 › Sandbox; ANAYASA §15 madde 27) — değilse kod çalıştırma açılmaz
 
 ## Adım 1 — Geçiş betiği (uygulama sunucusu)
 

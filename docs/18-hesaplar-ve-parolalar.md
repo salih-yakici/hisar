@@ -203,6 +203,7 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
 | `SANDBOX_SERVICE_TOKEN` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`) | servisler arası başlık (ADR-042) |
 | `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress (kümede Secret'lar) | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
+| `SANDBOX_RUNTIME_CLASS` | sandbox-service (kümede ConfigMap) | sır değil; sunucuda `gvisor` zorunlu (`make check-env`), yerelde boş = runc (M1) |
 | (Prometheus küme belirteci) | Prometheus | `.env`'de değil: kümenin salt okunur servis hesabı `hisar-monitoring/prometheus` (Secret `prometheus-token`); `make sandbox-cluster-up` `sandboxk8sscrape` volume'una yazar, değer basılmaz (M1 adım 6) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
 | `MARKETPLACE_SEAL_KEY` | agent-service, runs-worker (MP adım 4'ten) | pazaryeri paketlerinin mühürünü açan gizli anahtar (X25519; MP MK2); `make marketplace-keys` üretir, ekrana yazmaz. portal-api ve operatör aracı bu değişkeni okumaz (mimari test) |

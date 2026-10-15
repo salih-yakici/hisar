@@ -88,6 +88,10 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
 		--from-literal=token="$$token" --from-literal=egress="$$egress" --dry-run=client -o yaml | \
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
+		runtime=$$(sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ #]*\).*/\1/p' .env); \
+		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create configmap sandbox-service \
+		--from-literal=runtime_class="$$runtime" --dry-run=client -o yaml | \
+		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress create secret generic sandbox-egress \
 		--from-literal=secret="$$egress" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
 	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-egress.yaml
