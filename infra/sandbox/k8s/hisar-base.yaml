@@ -8,6 +8,24 @@
 # daraltamaz; daraltma ValidatingAdmissionPolicy ile: sandbox-service YALNIZCA `kurum-` önekli, `hisar.io/tenant`
 # etiketli ve Pod Security `restricted` zorunlu namespace'lerde yazar; bu etiketleri kaldıramaz. Böylece şablona
 # yetkili bir pod koysa bile Pod Security Admission reddeder.
+# Öncelik (M1 adım 4): bellek baskısında önce kullanıcı kodu (sandbox) çıkarılır, onları yöneten parçalar
+# (agent-sandbox denetleyicisi, sandbox-service, çıkış vekili) korunur. Denetleyicinin yayın manifesti istek
+# taşımadığından (BestEffort, ilk kurban) öncelik ve istek make sandbox-cluster-up'ta patch'le verilir.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: hisar-sandbox-system}
+value: 100000
+globalDefault: false
+description: agent-sandbox denetleyicisi, sandbox-service, çıkış vekili
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: hisar-sandbox-workload}
+value: 1000
+globalDefault: false
+preemptionPolicy: Never
+description: kurumların sandbox pod'ları (kullanıcı kodu); başka pod'u yerinden etmez
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -71,6 +89,11 @@ spec:
         namespaceObject != null && namespaceObject.metadata.name.startsWith("kurum-")
         && "hisar.io/tenant" in namespaceObject.metadata.labels
       message: sandbox-service yalnızca kurum namespace'lerinde (kurum-*, hisar.io/tenant) yazabilir
+    # Şablon sandbox'ı yüksek önceliğe çıkaramaz (bellek baskısında yönetici parçalar korunur)
+    - expression: >-
+        request.resource.resource != "sandboxtemplates" || request.operation == "DELETE"
+        || object.spec.podTemplate.spec.?priorityClassName.orValue("") == "hisar-sandbox-workload"
+      message: sandbox şablonu yalnızca hisar-sandbox-workload önceliğini kullanabilir
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

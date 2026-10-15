@@ -58,8 +58,9 @@ class Cluster:
     async def active(self, namespace):
         return self.active_n + sum(1 for ns, _ in self.claims.values() if ns == namespace)
 
-    async def claim(self, namespace, pool, name, ttl_s, labels):
+    async def claim(self, namespace, pool, name, ttl_s, labels, env=None):
         self.claims[name] = (namespace, pool)
+        self.env = env
 
     def _check(self, namespace, name):
         if self.claims.get(name, (None,))[0] != namespace:
@@ -176,8 +177,46 @@ async def test_adapter_is_idempotent_prunes_old_templates_and_counts_live_claims
     cluster = K8sSandboxCluster(None, None, core=api, custom=api)
     objects = [k8s.namespace(T), k8s.quota(T, LIM, 1, 1), k8s.template(T, LIM, IMAGES),
                k8s.warm_pool(T, LIM, IMAGES, 1)]
-    await cluster.ensure(k8s.namespace_of(T), objects, keep=keep)
+    await cluster.ensure(k8s.namespace_of(T), objects, keep={keep})
     assert ("ResourceQuota", "application/merge-patch+json") in api.patched
     assert ("sandboxwarmpools", "application/merge-patch+json") in api.patched
     assert api.deleted == [("sandboxwarmpools", "py-eski"), ("sandboxtemplates", "py-eski")]   # önce havuz
     assert await cluster.active(k8s.namespace_of(T)) == 1                 # silinmekte olan sayılmaz
+
+
+async def test_network_session_carries_signed_allowlist_and_uses_proxy_only_template():
+    from modules.sandbox.domain.egress import verify
+    from modules.sandbox.services.agent_sessions import Egress
+    cluster = Cluster()
+    svc = AgentSandboxSessions(cluster, IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40),
+                               clock=lambda: 1_000_000)
+    tenant = uuid.UUID(T)
+    opened = await svc.open(tenant, LIM, 2, ["pypi.org", "*.firma.com.tr"])
+    assert opened.network is True and svc.egress_available
+    kinds = cluster.ensured[0][1]
+    assert kinds.count("SandboxTemplate") == 2 and kinds.count("SandboxWarmPool") == 2
+    assert cluster.claims[opened.id][1] == k8s.template_name(LIM, IMAGES, network=True)
+    proxy = cluster.env["HTTPS_PROXY"]
+    assert proxy.startswith("http://hisar:") and proxy.endswith("@10.43.200.53:3128") and cluster.env["NO_PROXY"] == ""
+    grant = verify("s" * 40, proxy.split(":")[2].split("@")[0], now=1_000_000)
+    assert grant.domains == ("pypi.org", "*.firma.com.tr") and grant.expires == 1_000_000 + LIM.ttl_s + 60
+    plain = await svc.open(tenant, LIM, 2)                           # izin listesi yoksa ağsız, havuzdan
+    assert not plain.network and cluster.env is None
+    assert cluster.claims[plain.id][1] == k8s.template_name(LIM, IMAGES)
+
+
+async def test_without_proxy_sessions_stay_offline():
+    cluster = Cluster()
+    opened = await _svc(cluster).open(uuid.UUID(T), LIM, 1, ["pypi.org"])
+    assert not opened.network and cluster.env is None
+    assert cluster.ensured[0][1].count("SandboxTemplate") == 1          # ağlı şablon kurulmaz
+
+
+def test_network_template_allows_only_the_proxy_and_claim_env():
+    t = k8s.template(T, LIM, IMAGES, network=True)
+    (rule,) = t["spec"]["networkPolicy"]["egress"]
+    assert rule["to"][0]["podSelector"]["matchLabels"] == k8s.EGRESS_POD and rule["ports"] == [
+        {"port": k8s.EGRESS_PORT, "protocol": "TCP"}]
+    assert t["spec"]["envVarsInjectionPolicy"] == "Allowed"
+    assert "envVarsInjectionPolicy" not in k8s.template(T, LIM, IMAGES)["spec"]      # ağsızda ortam enjeksiyonu yok
+    assert k8s.warm_pool(T, LIM, IMAGES, 0, network=True)["spec"]["replicas"] == 0

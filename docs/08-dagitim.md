@@ -209,6 +209,17 @@ M1 boyunca isteğe bağlı profil (`sandbox-k8s`); adım 6'da varsayılan olur, 
   (172.30.245.0/24; k3s `--node-ip` ve kube-proxy `nodeport-addresses` bu alt ağda); düğüm adı sabit
   (`hostname: sandbox-k8s`). Kurumun alanı (`kurum-<kimlik>` namespace, kota, şablon, hazır havuz
   `SANDBOX_WARM_POOL`) ilk oturumda kurulur; sınır değişince yeni şablon + havuz, eskisi silinir.
+- **Ağ çıkışı kümede** (adım 4; ADR-053, TL: kendi vekilimiz): `infra/sandbox/k8s/sandbox-egress.yaml`
+  (`apps.sandbox_egress`, 2 kopya, sabit küme IP'si `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum
+  ağlı şablondan, havuzsuz açılır (belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile
+  açar. Vekil anahtarı `SANDBOX_EGRESS_SECRET` (Docker yoluyla aynı), `make sandbox-cluster-service` Secret'a yazar.
+  `make sandbox-check-k8s` ağ denetimini de koşar (`infra/sandbox/k8s_network_check.py`, agent-service'in içinden).
+- **Öncelik**: `hisar-sandbox-system` (agent-sandbox denetleyicisi, sandbox-service, vekil) > `hisar-sandbox-workload`
+  (sandbox pod'ları, başkasını yerinden etmez). Denetleyicinin yayın manifesti istek taşımadığından (BestEffort, bellek
+  baskısında ilk kurban) öncelik + bellek isteği `make sandbox-cluster-up`'ta patch'le verilir; şablonun başka öncelik
+  kullanması ValidatingAdmissionPolicy'yle reddedilir.
+- **Yerel bellek**: tam yığın + küme için Docker Desktop'a en az 12 GB (7,8 GB'da bellek baskısı denetleyiciyi ve
+  vekili düşürdü, M1 §7).
 - **İzleme**: Prometheus kazıması adım 6'da (küme varsayılan olunca; önce eklenirse kapalı kümede `ServiceDown`).
 - **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
   tanımlanır; şablonlar onu kullanır (adım 3). Sunucu hazır olunca `make sandbox-check-k8s` gVisor'la koşulur;

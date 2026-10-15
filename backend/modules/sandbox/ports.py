@@ -41,16 +41,18 @@ class SandboxCluster(Protocol):
     """Kubernetes'teki sandbox'lar (M1 adım 3): kurum alanının nesneleri ve agent-sandbox claim'leri. `namespace`
     kurumun alanıdır (`domain/k8s.namespace_of`); claim adı oturum kimliğidir."""
 
-    async def ensure(self, namespace: str, objects: list[dict], keep: str) -> None:
-        """Nesneler idempotent kurulur; adı `keep` olmayan eski şablon / havuz silinir (sınır değişti)."""
+    async def ensure(self, namespace: str, objects: list[dict], keep: set[str]) -> None:
+        """Nesneler idempotent kurulur; adı `keep`'te olmayan eski şablon / havuz silinir (sınır değişti)."""
         ...
 
     async def active(self, namespace: str) -> int:
         """Kurumun açık claim sayısı (bütün kopyalar için ortak)."""
         ...
 
-    async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str]) -> None:
-        """Havuzdan sandbox; hazır olana kadar bekler. Açılamazsa `sandbox_busy` ya da `sandbox_unavailable`."""
+    async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
+                    env: dict[str, str] | None = None) -> None:
+        """Havuzdan sandbox; hazır olana kadar bekler. `env` (ağlı oturumun vekil belirteci) verilirse yeni pod.
+        Açılamazsa `sandbox_busy` ya da `sandbox_unavailable`."""
         ...
 
     async def run(self, namespace: str, name: str, command: str, timeout_s: int) -> tuple[int, str, str, bool]:

@@ -6,9 +6,12 @@ her sandbox-service kopyası her oturumu çözer, kurum sayacı claim sayısı +
 (namespace, kota, şablon, havuz) ilk kullanımda ve sınır değişince kurulur. İçerik loglanmaz; yalnızca süre, çıkış
 kodu, zaman aşımı.
 
+Ağlı oturum (ADR-053, M1 adım 4): kurumun izin listesi imzalı belirteçte (`domain/egress.sign`), belirteç claim'in
+ortamında (`HTTPS_PROXY`); ağlı şablonun çıkışı yalnızca vekile (DNS yok), havuzsuz (K5). Vekil yapılandırılmamışsa
+oturum ağsızdır (`network=False`, Docker yolundaki gibi).
+
 Bugünkü Docker yolundan farklar: zaman aşımında o ana kadarki çıktı dönmez (`sandboxd`, çıkış 124); bellek taşması
-`sandboxd`'yi de düşürebilir — Kubernetes yeniden başlatır, dosyalar kalır (M1 §7). Ağlı oturum adım 4'te: o güne
-kadar oturum ağsızdır (`network=False`, Docker yolunda vekil yapılandırılmadığında olduğu gibi).
+`sandboxd`'yi de düşürebilir — Kubernetes yeniden başlatır, dosyalar kalır (M1 §7).
 """
 from __future__ import annotations
 
@@ -21,7 +24,8 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.sandbox.domain import k8s
-from modules.sandbox.domain.spec import WORKSPACE, Limits, PathError, clip, workspace_path
+from modules.sandbox.domain.egress import sign
+from modules.sandbox.domain.spec import WORKSPACE, Limits, Network, PathError, clip, workspace_path
 from modules.sandbox.ports import SandboxCluster
 from modules.sandbox.services.sessions import ExecResult
 
@@ -35,12 +39,20 @@ class Opened:
     network: bool = False
 
 
+@dataclass(frozen=True)
+class Egress:
+    """Kümedeki çıkış vekili (M1 adım 4): sabit küme IP'si:port (sandbox'ta DNS yok) + belirteç anahtarı."""
+    proxy_addr: str
+    secret: str
+
+
 class AgentSandboxSessions:
     def __init__(self, cluster: SandboxCluster, images: k8s.Images, caps: Limits, max_output: int, max_file: int,
-                 pool: int = 1) -> None:
+                 pool: int = 1, egress: Egress | None = None, clock=time.time) -> None:
         self._cluster, self._images, self._caps, self._pool = cluster, images, caps, pool
+        self._egress, self._clock = egress, clock
         self._max_output, self._max_file = max_output, max_file
-        self._ready: set[tuple[str, str, int]] = set()          # (namespace, şablon, eşzamanlılık): kuruldu
+        self._ready: set[tuple[str, str, int]] = set()          # (kurum, şablon, eşzamanlılık): kuruldu
 
     @property
     def runtime(self) -> str:
@@ -49,26 +61,43 @@ class AgentSandboxSessions:
 
     @property
     def egress_available(self) -> bool:
-        return False                                             # adım 4
+        return self._egress is not None
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
                    domains: list[str] | None = None) -> Opened:
         clamped, tenant = limits.clamped(self._caps), str(tenant_id)
-        namespace, pool = k8s.namespace_of(tenant), k8s.template_name(clamped, self._images)
-        concurrency = max(1, concurrency)
-        if (namespace, pool, concurrency) not in self._ready:
-            await self._cluster.ensure(namespace, [
-                k8s.namespace(tenant), k8s.quota(tenant, clamped, concurrency, self._pool),
-                k8s.template(tenant, clamped, self._images),
-                k8s.warm_pool(tenant, clamped, self._images, self._pool)], keep=pool)
-            self._ready.add((namespace, pool, concurrency))
+        namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
+        await self._space(tenant, clamped, concurrency)
         if await self._cluster.active(namespace) >= concurrency:
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
+        network = bool(domains) and self._egress is not None
+        env = None
+        if network:
+            # Belirteç oturumla biter (+ süpürme payı); izin listesi içinde, imzalı (Docker yoluyla aynı)
+            token = sign(self._egress.secret, list(domains), int(self._clock()) + clamped.ttl_s + 60, tenant_id.hex[:8])
+            env = dict(e.split("=", 1) for e in Network("", self._egress.proxy_addr, token).env())
         name = "s-" + secrets.token_hex(12)
-        await self._cluster.claim(namespace, pool, name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant})
-        log.info("sandbox.opened", extra={"runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": False,
+        await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network), name, clamped.ttl_s,
+                                  {k8s.TENANT_LABEL: tenant}, env)
+        log.info("sandbox.opened", extra={"runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": network,
                                           "domains": len(domains or []), "backend": "agent-sandbox"})
-        return Opened(name)
+        return Opened(name, network)
+
+    async def _space(self, tenant: str, limits: Limits, concurrency: int) -> None:
+        """Kurumun alanı ilk kullanımda ve sınır değişince (bu kopya için bir kez): ağsız şablon + havuz, vekil
+        yapılandırılmışsa ağlı şablon + boş havuz; kota ikisini birlikte sayar."""
+        plain = k8s.template_name(limits, self._images)
+        if (tenant, plain, concurrency) in self._ready:
+            return
+        objects = [k8s.namespace(tenant), k8s.quota(tenant, limits, concurrency, self._pool),
+                   k8s.template(tenant, limits, self._images), k8s.warm_pool(tenant, limits, self._images, self._pool)]
+        keep = {plain}
+        if self._egress is not None:
+            objects += [k8s.template(tenant, limits, self._images, network=True),
+                        k8s.warm_pool(tenant, limits, self._images, 0, network=True)]
+            keep.add(k8s.template_name(limits, self._images, network=True))
+        await self._cluster.ensure(k8s.namespace_of(tenant), objects, keep=keep)
+        self._ready.add((tenant, plain, concurrency))
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str], timeout_s: int | None) -> ExecResult:
         timeout = max(1, min(timeout_s or self._caps.exec_timeout_s, self._caps.exec_timeout_s))

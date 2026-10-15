@@ -253,3 +253,21 @@ def test_sandbox_service_is_confined_to_tenant_namespaces():
     assert not any("*" in r["verbs"] or "secrets" in r["resources"] for r in role)
     for ns in ("hisar-sandbox", "sandbox-egress"):
         assert docs[("Namespace", ns)]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+
+
+def test_sandbox_workload_cannot_outrank_its_managers():
+    """M1 adım 4: bellek baskısında önce sandbox (kullanıcı kodu) çıkar; denetleyici, servis ve vekil korunur."""
+    docs = {(d["kind"], d["metadata"]["name"]): d
+            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))}
+    system, workload = docs[("PriorityClass", "hisar-sandbox-system")], docs[("PriorityClass", "hisar-sandbox-workload")]
+    assert system["value"] > workload["value"] and workload["preemptionPolicy"] == "Never"
+    rules = docs[("ValidatingAdmissionPolicy", "hisar-sandbox-tenant-objects")]["spec"]["validations"]
+    assert any('"hisar-sandbox-workload"' in r["expression"] for r in rules)
+    for f in ("sandbox-service.yaml", "sandbox-egress.yaml"):
+        dep = next(yaml.safe_load_all((K8S_DIR / f).read_text(encoding="utf-8")))
+        assert dep["spec"]["template"]["spec"]["priorityClassName"] == "hisar-sandbox-system", f
+    assert "hisar-sandbox-system" in (INFRA_DIR / "Makefile").read_text(encoding="utf-8")   # denetleyici patch'i
+    from modules.sandbox.domain import k8s
+    from modules.sandbox.domain.spec import Limits
+    t = k8s.template("t", Limits(1000, 256, 64, 64, 8, 300), k8s.Images("a", "b"))
+    assert t["spec"]["podTemplate"]["spec"]["priorityClassName"] == "hisar-sandbox-workload"

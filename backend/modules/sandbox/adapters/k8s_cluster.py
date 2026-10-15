@@ -37,14 +37,14 @@ class K8sSandboxCluster:
         self._sdk, self._ready = sandboxes, ready_timeout_s
 
     # --- kurum alanı -------------------------------------------------------------------------------------------
-    async def ensure(self, namespace: str, objects: list[dict], keep: str) -> None:
+    async def ensure(self, namespace: str, objects: list[dict], keep: set[str]) -> None:
         try:
             for obj in objects:
                 await self._apply(namespace, obj)
             for kind in ("SandboxWarmPool", "SandboxTemplate"):      # önce havuz: şablonu kullanan kalmasın
                 listed = await self._custom.list_namespaced_custom_object(GROUP, VERSION, namespace, _PLURALS[kind])
                 for item in listed.get("items", []):
-                    if item["metadata"]["name"] != keep:
+                    if item["metadata"]["name"] not in keep:
                         await self._custom.delete_namespaced_custom_object(
                             GROUP, VERSION, namespace, _PLURALS[kind], item["metadata"]["name"])
         except ApiException as exc:
@@ -81,10 +81,11 @@ class K8sSandboxCluster:
         return sum(1 for c in listed.get("items", []) if not c["metadata"].get("deletionTimestamp"))
 
     # --- oturum ------------------------------------------------------------------------------------------------
-    async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str]) -> None:
+    async def claim(self, namespace: str, pool: str, name: str, ttl_s: int, labels: dict[str, str],
+                    env: dict[str, str] | None = None) -> None:
         try:
             await self._sdk.create_sandbox(pool, namespace, sandbox_ready_timeout=self._ready, labels=labels,
-                                           claim_name=name, shutdown_after_seconds=ttl_s)
+                                           claim_name=name, shutdown_after_seconds=ttl_s, env=env)
         except (SandboxNotReadyError, SandboxClaimFailedError, TimeoutError):
             await self.release(namespace, name)                          # kota dolu ya da düğüm meşgul
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene") from None

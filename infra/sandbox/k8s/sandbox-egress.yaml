@@ -1,0 +1,41 @@
+# Sandbox ağ çıkış vekili kümede (M1 adım 4; ADR-053, TL 2026-10-15: kendi vekilimiz): ağlı sandbox'ların tek çıkışı.
+# Yalnızca HTTPS tüneli (CONNECT :443), imzalı oturum belirteci zorunlu (izin listesi içinde), ad burada çözülür,
+# yalnızca genel adreslere bağlanılır (özel / küme içi / metadata reddi). Sandbox'ta DNS yok: sabit küme IP'si.
+# Ağlı şablonun NetworkPolicy'si sandbox'ın çıkışını yalnızca bu pod'lara (3128) açar.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sandbox-egress, namespace: sandbox-egress}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: sandbox-egress}}
+  template:
+    metadata: {labels: {app: sandbox-egress}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      priorityClassName: hisar-sandbox-system
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001,
+                        seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: sandbox-egress
+          image: hisar-backend:local
+          imagePullPolicy: Never
+          command: ["python", "-m", "apps.sandbox_egress.main"]
+          env:
+            - {name: SANDBOX_EGRESS_SECRET, valueFrom: {secretKeyRef: {name: sandbox-egress, key: secret}}}
+          ports: [{containerPort: 3128, name: proxy}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
+                            capabilities: {drop: ["ALL"]}}
+          resources:
+            limits: {cpu: 500m, memory: 128Mi}
+            requests: {cpu: 50m, memory: 48Mi}
+          readinessProbe: {tcpSocket: {port: 3128}, periodSeconds: 10}
+          livenessProbe: {tcpSocket: {port: 3128}, periodSeconds: 20}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: sandbox-egress, namespace: sandbox-egress}
+spec:
+  clusterIP: 10.43.200.53            # sabit: sandbox'ın HTTPS_PROXY'si (DNS yok)
+  selector: {app: sandbox-egress}
+  ports: [{port: 3128, targetPort: 3128}]

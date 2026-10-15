@@ -18,6 +18,10 @@ EXT = "extensions.agents.x-k8s.io/v1beta1"
 TENANT_LABEL = "hisar.io/tenant"
 SERVICE_ROLE = {"hisar.io/role": "sandbox-service"}        # sandbox-service'in namespace etiketi
 SERVICE_POD = {"app": "sandbox-service"}                    # ve pod etiketi (sandboxd'ye yalnızca o bağlanır)
+EGRESS_ROLE = {"hisar.io/role": "egress"}                   # çıkış vekilinin namespace etiketi (M1 adım 4)
+EGRESS_POD = {"app": "sandbox-egress"}
+EGRESS_PORT = 3128
+WORKLOAD_PRIORITY = "hisar-sandbox-workload"                # infra/sandbox/k8s/hisar-base.yaml
 SANDBOXD_PORTS = (8080, 9090)                                # REST (dosya) + gRPC (komut)
 BIN = "/hisar-bin"
 _SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
@@ -43,11 +47,12 @@ def namespace(tenant_id: str) -> dict:
                          "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
 
 
-def template_name(limits: Limits, images: Images) -> str:
-    """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz."""
+def template_name(limits: Limits, images: Images, network: bool = False) -> str:
+    """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz.
+    Ağlı şablon ayrı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5)."""
     key = json.dumps([limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
                       images.runtime_class])
-    return "py-" + hashlib.sha256(key.encode()).hexdigest()[:10]
+    return "py-" + hashlib.sha256(key.encode()).hexdigest()[:10] + ("-net" if network else "")
 
 
 def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int) -> dict:
@@ -59,11 +64,12 @@ def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int) -> dict:
                               "limits.memory": f"{pods * limits.memory_mb}Mi"}}}
 
 
-def template(tenant_id: str, limits: Limits, images: Images) -> dict:
+def template(tenant_id: str, limits: Limits, images: Images, network: bool = False) -> dict:
     workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))       # spec.py ile aynı bölüşüm
     tmp = max(1, limits.disk_mb - workspace)
     pod: dict = {
         "automountServiceAccountToken": False, "enableServiceLinks": False, "shareProcessNamespace": True,
+        "priorityClassName": WORKLOAD_PRIORITY,                  # bellek baskısında önce çıkarılan (M1 adım 4)
         "securityContext": {"runAsUser": _UID, "runAsGroup": _UID, "runAsNonRoot": True, "fsGroup": _UID,
                             "seccompProfile": {"type": "RuntimeDefault"}},
         "initContainers": [{
@@ -88,21 +94,27 @@ def template(tenant_id: str, limits: Limits, images: Images) -> dict:
     }
     if images.runtime_class:
         pod["runtimeClassName"] = images.runtime_class
-    return {
-        "apiVersion": EXT, "kind": "SandboxTemplate",
-        "metadata": {"name": template_name(limits, images), "namespace": namespace_of(tenant_id)},
-        "spec": {
-            "networkPolicyManagement": "Managed",
-            "networkPolicy": {
-                "ingress": [{"from": [{"namespaceSelector": {"matchLabels": SERVICE_ROLE},
-                                       "podSelector": {"matchLabels": SERVICE_POD}}],
-                             "ports": [{"port": p, "protocol": "TCP"} for p in SANDBOXD_PORTS]}],
-                "egress": []},
-            "podTemplate": {"spec": pod}}}
+    # Ağsız: çıkış yok. Ağlı: yalnızca vekile (DNS bile yok; ad vekilde çözülür, ADR-053)
+    egress = [{"to": [{"namespaceSelector": {"matchLabels": EGRESS_ROLE}, "podSelector": {"matchLabels": EGRESS_POD}}],
+               "ports": [{"port": EGRESS_PORT, "protocol": "TCP"}]}] if network else []
+    spec: dict = {
+        "networkPolicyManagement": "Managed",
+        "networkPolicy": {
+            "ingress": [{"from": [{"namespaceSelector": {"matchLabels": SERVICE_ROLE},
+                                   "podSelector": {"matchLabels": SERVICE_POD}}],
+                         "ports": [{"port": p, "protocol": "TCP"} for p in SANDBOXD_PORTS]}],
+            "egress": egress},
+        "podTemplate": {"spec": pod}}
+    if network:
+        spec["envVarsInjectionPolicy"] = "Allowed"     # yalnızca ağlı şablonda: vekil belirteci claim'den
+    return {"apiVersion": EXT, "kind": "SandboxTemplate",
+            "metadata": {"name": template_name(limits, images, network), "namespace": namespace_of(tenant_id)},
+            "spec": spec}
 
 
-def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int) -> dict:
-    name = template_name(limits, images)
+def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, network: bool = False) -> dict:
+    """Ağlı şablonun havuzu boş (0): claim ortam değişkeni taşıdığı için hep yeni pod açılır (K5)."""
+    name = template_name(limits, images, network)
     return {"apiVersion": EXT, "kind": "SandboxWarmPool",
             "metadata": {"name": name, "namespace": namespace_of(tenant_id)},
             "spec": {"replicas": replicas, "sandboxTemplateRef": {"name": name}}}

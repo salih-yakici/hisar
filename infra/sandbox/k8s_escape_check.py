@@ -14,7 +14,9 @@ import sys
 import time
 
 COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "sandbox-k8s"]
-NS, OTHER = "kurum-kacis-denemesi", "kurum-kacis-baska"
+RUN = __import__("uuid").uuid4().hex[:6]               # her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz
+NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
+PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
 SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:2"
 
@@ -52,6 +54,7 @@ def template(ns: str) -> dict:
                 "egress": []},
             "podTemplate": {"spec": {
                 "automountServiceAccountToken": False, "enableServiceLinks": False, "shareProcessNamespace": True,
+                "priorityClassName": "hisar-sandbox-workload",
                 "securityContext": {"runAsUser": 10001, "runAsGroup": 10001, "runAsNonRoot": True, "fsGroup": 10001,
                                     "seccompProfile": {"type": "RuntimeDefault"}},
                 "initContainers": [{
@@ -145,7 +148,7 @@ def main() -> int:
     expect("havuzdan sandbox", True, f"{int((time.monotonic() - t0) * 1000)} ms ({pod})")
     _, ip = kubectl("-n", NS, "get", "pod", pod, "-o", "jsonpath={.status.podIP}")
     # Ağ politikası olmayan deneme pod'ları: çıkışları açık, böylece sınanan hedefin giriş kuralıdır
-    for ns, name, labels in (("hisar-sandbox", "kacis-servis", {"app": "sandbox-service"}),
+    for ns, name, labels in (("hisar-sandbox", PROBE, {"app": "sandbox-service"}),
                              (OTHER, "kacis-baska", {})):
         apply(probe_pod(ns, name, labels))
         kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=120s")
@@ -184,7 +187,7 @@ def main() -> int:
         code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8", "python", "-c",
                             connect.format(ip, port))
         expect(f"başka kurum → sandboxd :{port}", "BAĞLANDI" not in out, out.splitlines()[-1] if out else "")
-        code, out = kubectl("-n", "hisar-sandbox", "exec", "kacis-servis", "-c", "p", "--", "timeout", "-s", "KILL", "8",
+        code, out = kubectl("-n", "hisar-sandbox", "exec", PROBE, "-c", "p", "--", "timeout", "-s", "KILL", "8",
                             "python", "-c", connect.format(ip, port))
         expect(f"sandbox-service → sandboxd :{port}", "BAĞLANDI" in out, out.splitlines()[-1] if out else "")
 
@@ -192,6 +195,10 @@ def main() -> int:
     as_sa = ("--as", SA, "--dry-run=server")
     code, out = apply({**template("default"), "metadata": {"name": "x", "namespace": "default"}}, *as_sa)
     expect("SA: default'ta şablon", code != 0, out)
+    high = template(NS)
+    high["spec"]["podTemplate"]["spec"]["priorityClassName"] = "hisar-sandbox-system"
+    code, out = apply({**high, "metadata": {"name": "yuksek", "namespace": NS}}, *as_sa)
+    expect("SA: yüksek öncelikli şablon", code != 0, out)
     code, out = apply(namespace("kacak"), *as_sa)
     expect("SA: kurum-* dışı namespace", code != 0, out)
     loose = namespace("kurum-gevsek")
@@ -207,7 +214,7 @@ def main() -> int:
 
     for ns in (NS, OTHER):
         kubectl("delete", "namespace", ns, "--wait=false")
-    kubectl("-n", "hisar-sandbox", "delete", "pod", "kacis-servis", "--wait=false")
+    kubectl("-n", "hisar-sandbox", "delete", "pod", PROBE, "--wait=false")
     bad = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(bad)}/{len(results)} beklenen sonuç")
     return 1 if bad else 0

@@ -63,6 +63,9 @@ sandbox-check: ## Sandbox kaçış denemeleri + vekil reddi (ADR-042); make up-a
 sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + temel nesneler; imajlar yüklenir
 	$(COMPOSE) --profile sandbox-k8s up -d --wait sandbox-k8s
 	$(MAKE) --no-print-directory sandbox-cluster-images
+	@# Yayın manifestinde istek yok (BestEffort): öncelik + istek (bellek baskısında sandbox'lardan önce ölmesin)
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n agent-sandbox-system patch deploy agent-sandbox-controller -p \
+		'{"spec":{"template":{"spec":{"priorityClassName":"hisar-sandbox-system","containers":[{"name":"agent-sandbox-controller","resources":{"requests":{"cpu":"50m","memory":"128Mi"}}}]}}}}' >/dev/null
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller --timeout=180s
 
 sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
@@ -72,21 +75,29 @@ sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümen
 		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
 	done
 
-sandbox-cluster-service: check-env ## M1: sandbox-service'i kümeye kurar (imaj + belirteç Secret'ı + Deployment)
+sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kümeye (imaj, belirteç Secret'ları, Deployment)
 	docker save hisar-backend:local | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null
-	@token=$$(sed -n 's/^SANDBOX_SERVICE_TOKEN=\([^ #]*\).*/\1/p' .env); test -n "$$token" || \
-		{ echo "SANDBOX_SERVICE_TOKEN .env'de yok"; exit 1; }; \
+	@token=$$(sed -n 's/^SANDBOX_SERVICE_TOKEN=\([^ #]*\).*/\1/p' .env); \
+		egress=$$(sed -n 's/^SANDBOX_EGRESS_SECRET=\([^ #]*\).*/\1/p' .env); \
+		test -n "$$token" -a -n "$$egress" || { echo "SANDBOX_SERVICE_TOKEN / SANDBOX_EGRESS_SECRET .env'de yok"; exit 1; }; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
-		--from-literal=token="$$token" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
+		--from-literal=token="$$token" --from-literal=egress="$$egress" --dry-run=client -o yaml | \
+		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
+		$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress create secret generic sandbox-egress \
+		--from-literal=secret="$$egress" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
+	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-egress.yaml
 	$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - < sandbox/k8s/sandbox-service.yaml
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress rollout restart deploy/sandbox-egress >/dev/null
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout restart deploy/sandbox-service >/dev/null
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress rollout status deploy/sandbox-egress --timeout=180s
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout status deploy/sandbox-service --timeout=180s
 
 sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
 	$(COMPOSE) --profile sandbox-k8s stop sandbox-k8s
 
-sandbox-check-k8s: ## Sandbox kaçış denemeleri, Kubernetes sürümü (M1); küme açıkken
+sandbox-check-k8s: ## Sandbox kaçış denemeleri, Kubernetes sürümü (M1); küme + make sandbox-cluster-service sonrası
 	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}
+	$(COMPOSE) exec -T agent-service python - < sandbox/k8s_network_check.py
 
 sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
 	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde SANDBOX_DEV_RUNC=1)"; exit 1; }
