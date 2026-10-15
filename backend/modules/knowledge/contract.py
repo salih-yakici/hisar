@@ -19,7 +19,7 @@ from typing import Any, BinaryIO, ClassVar, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Actor, Principal, Role
 from hisar_core.jobs import Job
 
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
@@ -158,6 +158,7 @@ class Collection:
     ready_count: int = 0
     total_bytes: int = 0
     failed_count: int = 0          # kalıcı hata (taranmış PDF vb.) — "işleniyor" sayılmaz
+    api_access: bool = False       # genel API (M2, K1 a): müşterinin API anahtarı görür; varsayılan kapalı
 
 
 @dataclass(frozen=True)
@@ -243,6 +244,18 @@ def search_groups(principal: Principal, collection: Collection) -> tuple[str, ..
     return principal.groups
 
 
+def audit_actor(principal: Principal) -> str:
+    """Denetim kaydının `actor_type`'ı (audit_log kısıtı: user | assistant | system): API anahtarı → system,
+    kim olduğu `detail.by`'da (agent-service'in API işlemleriyle aynı)."""
+    return "user" if principal.actor is Actor.USER else "system"
+
+
+def api_visible(collection: Collection) -> bool:
+    """Genel RAG API'si (M2, K1 a): müşterinin API anahtarının kullanıcısı / grubu yok — yalnızca API'ye açık ve
+    erişim grubu olmayan koleksiyon görünür (grup ACL'si delinmez; adları bile dönmez)."""
+    return collection.api_access and not collection.allowed_groups
+
+
 def clean_filename(raw: str | None) -> str:
     """Yalnızca görüntü adı (anahtar değil): yol parçaları ve kontrol karakterleri atılır (doküman ve sohbet eki)."""
     name = unicodedata.normalize("NFC", (raw or "").replace("\\", "/").rsplit("/", 1)[-1])
@@ -269,10 +282,11 @@ class CollectionRepository(Protocol):
 
     async def count(self) -> int: ...
 
-    async def create(self, name: str, description: str | None, groups: tuple[str, ...]) -> UUID: ...
+    async def create(self, name: str, description: str | None, groups: tuple[str, ...],
+                     api_access: bool = False) -> UUID: ...
 
     async def update(self, collection_id: UUID, name: str, description: str | None,
-                     groups: tuple[str, ...]) -> None: ...
+                     groups: tuple[str, ...], api_access: bool | None = None) -> None: ...
 
     async def delete(self, collection_id: UUID) -> None: ...
 
@@ -319,10 +333,12 @@ class Collections(Protocol):
 
     async def get(self, actor: Principal, collection_id: UUID) -> Collection: ...
 
-    async def create(self, actor: Principal, name: str, description: str | None, groups: list[str]) -> Collection: ...
+    async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
+                     api_access: bool = False) -> Collection: ...
 
     async def update(self, actor: Principal, collection_id: UUID, name: str | None, description: str | None,
-                     groups: list[str] | None, *, description_set: bool) -> Collection: ...
+                     groups: list[str] | None, *, description_set: bool, api_access: bool | None = None) -> Collection:
+        ...
 
     async def delete(self, actor: Principal, collection_id: UUID) -> None: ...
 

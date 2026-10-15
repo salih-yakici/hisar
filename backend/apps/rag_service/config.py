@@ -13,6 +13,14 @@ class RagSettings(CoreSettings):
     candidates_per_list: int = 50          # docs/06: her liste top 50
     # RRF'de FTS listelerinin ağırlığı (vektör = 1). make eval-search ile ölçülerek değiştirilir.
     fts_weight: float = 0.5
+    # Genel RAG API'si (M2 adım 6): yükleme kendi nesne deposu kullanıcısıyla, hız sınırı kendi Redis kullanıcısıyla
+    objectstore_endpoint: str = "localhost:9000"
+    objectstore_secure: bool = False
+    documents_store_user: str = "rag-docs"            # doküman kovasına yazar / siler, okuyamaz
+    documents_store_secret: str | None = None
+    documents_bucket: str = "documents"
+    rag_redis_url: str | None = None                  # rag kullanıcısı: yalnızca rag:rl:*
+    document_view_max_sections: int = 2000
 
 
 @lru_cache

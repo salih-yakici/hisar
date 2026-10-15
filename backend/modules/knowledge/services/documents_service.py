@@ -14,6 +14,7 @@ from modules.knowledge.contract import (
     DocumentStatus,
     ListedDocument,
     UploadResult,
+    audit_actor,
     can_view,
     clean_filename,
     ingest_job,
@@ -94,7 +95,12 @@ class DocumentsService:
                         raise AppError("not_found", 404, "Doküman bulunamadı")
                     return UploadResult(replayed, stored["replaced"], unchanged=False)
 
-        if not await self._limiter.hit(f"upload:{actor.tenant_id}", limits[Limit.UPLOAD_PER_HOUR], 3600):
+        try:
+            allowed = await self._limiter.hit(f"upload:{actor.tenant_id}", limits[Limit.UPLOAD_PER_HOUR], 3600)
+        except Exception:
+            await self._release(actor, idempotency_key)        # sayaç yoksa anahtar "sürüyor"da kalmasın
+            raise
+        if not allowed:
             await self._release(actor, idempotency_key)
             raise AppError("rate_limited", 429, "Saatlik yükleme sınırı doldu")
 
@@ -114,7 +120,7 @@ class DocumentsService:
                         raise AppError("document_conflict", 409, "Doküman bu sırada değişti; tekrar dene")
                     await uow.documents.new_version(document_id, existing.version, mime, key, size, digest,
                                                     _user_id(actor))
-                await uow.audit.append("document.uploaded", resource=str(document_id), actor_type="user",
+                await uow.audit.append("document.uploaded", resource=str(document_id), actor_type=audit_actor(actor),
                                        detail={"by": actor.subject, "collection_id": str(collection_id),
                                                "version": version, "size_bytes": size, "type": doc_type.value})
                 if idempotency_key:
@@ -148,7 +154,7 @@ class DocumentsService:
             if document is None:
                 raise AppError("not_found", 404, "Doküman bulunamadı")
             await uow.documents.delete(document_id)          # parçalar aynı işlemde: aramadan hemen çıkar
-            await uow.audit.append("document.deleted", resource=str(document_id), actor_type="user",
+            await uow.audit.append("document.deleted", resource=str(document_id), actor_type=audit_actor(actor),
                                    detail={"by": actor.subject, "collection_id": str(document.collection_id),
                                            "version": document.version})
         try:

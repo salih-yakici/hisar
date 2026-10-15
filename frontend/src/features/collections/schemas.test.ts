@@ -5,13 +5,27 @@ import { statusDetail } from "./status"
 
 describe("koleksiyon formu", () => {
   it("boş açıklama null, gruplar ayrıştırılır", () => {
-    const r = collectionSchema.safeParse({ name: " İK ", description: "  ", allowed_groups: "IK, hukuk" })
-    expect(r.success && r.data).toEqual({ name: "İK", description: null, allowed_groups: ["ik", "hukuk"] })
+    const r = collectionSchema.safeParse({
+      name: " İK ",
+      description: "  ",
+      allowed_groups: "IK, hukuk",
+      api_access: true,
+    })
+    expect(r.success && r.data).toEqual({
+      name: "İK",
+      description: null,
+      allowed_groups: ["ik", "hukuk"],
+      api_access: true,
+    })
   })
 
   it("ad zorunlu, grup kuralı", () => {
-    expect(collectionSchema.safeParse({ name: "", description: "", allowed_groups: "" }).success).toBe(false)
-    expect(collectionSchema.safeParse({ name: "a", description: "", allowed_groups: "çağrı" }).success).toBe(false)
+    expect(
+      collectionSchema.safeParse({ name: "", description: "", allowed_groups: "", api_access: false }).success
+    ).toBe(false)
+    expect(
+      collectionSchema.safeParse({ name: "a", description: "", allowed_groups: "çağrı", api_access: false }).success
+    ).toBe(false)
   })
 })
 

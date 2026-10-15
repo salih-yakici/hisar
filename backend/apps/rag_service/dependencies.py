@@ -3,13 +3,22 @@ from fastapi import Request
 
 from apps.rag_service.config import get_rag_settings
 from hisar_core.errors import AppError
+from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
+from modules.knowledge.adapters.pg_unit import PgKnowledgeScope
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import NoReranker
+from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.ports import Reranker
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
+from modules.knowledge.services.public_api import RagApi
 from modules.knowledge.services.search_service import SearchService
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 
 RERANKERS = {"none": NoReranker}
@@ -36,3 +45,22 @@ def build_search_service(request: Request) -> SearchService:
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
     return SearchService(PgVectorIndexScope(request.app.state.sessions), embedder, request.app.state.reranker, limits,
                          s.candidates_per_list, s.fts_weight)
+
+
+def build_public_api(state, settings) -> RagApi:
+    """Genel RAG API'si (M2 adım 6): knowledge'ın kendi kiracı işlemi, kurallar portalla aynı servislerde."""
+    scope = PgKnowledgeScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
+                             idempotency=PgIdempotency)
+    store, limiter = S3ObjectStore(state.documents_bucket), RedisRateLimiter(state.redis, "rag:")
+    model = catalog(settings.models_file, settings.model_backend).name("embedding")
+    limits = PgTenantLimits(state.sessions, state.limit_defaults)
+
+    def search(key: str) -> SearchService:
+        embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(state.http, key, model, settings.embedding_dimensions))
+        return SearchService(PgVectorIndexScope(state.sessions), embedder, state.reranker, limits,
+                             settings.candidates_per_list, settings.fts_weight)
+
+    return RagApi(scope, CollectionsService(scope, store),
+                  DocumentsService(scope, store, DbosIngestQueue(state.jobs_client), limiter,
+                                   settings.document_view_max_sections),
+                  search, limiter)

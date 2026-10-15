@@ -11,7 +11,7 @@ from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 from modules.knowledge.contract import Collection
 
 _SELECT = """
-    SELECT c.id, c.tenant_id, c.name, c.description, c.allowed_groups, c.created_at, c.updated_at,
+    SELECT c.id, c.tenant_id, c.name, c.description, c.allowed_groups, c.created_at, c.updated_at, c.api_access,
            count(d.id) AS document_count,
            count(d.id) FILTER (WHERE d.status = 'ready') AS ready_count,
            count(d.id) FILTER (WHERE d.status = 'failed') AS failed_count,
@@ -25,7 +25,7 @@ _SELECT = """
 
 def _collection(r) -> Collection:
     return Collection(r.id, r.tenant_id, r.name, r.description, tuple(r.allowed_groups), r.created_at,
-                      r.updated_at, r.document_count, r.ready_count, int(r.total_bytes), r.failed_count)
+                      r.updated_at, r.document_count, r.ready_count, int(r.total_bytes), r.failed_count, r.api_access)
 
 
 class PgCollectionRepository:
@@ -52,24 +52,28 @@ class PgCollectionRepository:
         return (await self._s.execute(text("SELECT count(*) FROM collections WHERE tenant_id = :t"),
                                       {"t": self._t})).scalar_one()
 
-    async def create(self, name: str, description: str | None, groups: tuple[str, ...]) -> UUID:
+    async def create(self, name: str, description: str | None, groups: tuple[str, ...],
+                     api_access: bool = False) -> UUID:
         try:
             async with self._s.begin_nested():
                 return (await self._s.execute(
-                    text("""INSERT INTO collections (tenant_id, name, description, allowed_groups)
-                            VALUES (:t, :n, :d, :g) RETURNING id"""),
-                    {"t": self._t, "n": name, "d": description, "g": list(groups)},
+                    text("""INSERT INTO collections (tenant_id, name, description, allowed_groups, api_access)
+                            VALUES (:t, :n, :d, :g, :a) RETURNING id"""),
+                    {"t": self._t, "n": name, "d": description, "g": list(groups), "a": api_access},
                 )).scalar_one()
         except IntegrityError as exc:
             raise _name_taken(exc) from None
 
-    async def update(self, collection_id: UUID, name: str, description: str | None, groups: tuple[str, ...]) -> None:
+    async def update(self, collection_id: UUID, name: str, description: str | None, groups: tuple[str, ...],
+                     api_access: bool | None = None) -> None:
         try:
             async with self._s.begin_nested():
                 await self._s.execute(
-                    text("""UPDATE collections SET name = :n, description = :d, allowed_groups = :g, updated_at = now()
+                    text("""UPDATE collections SET name = :n, description = :d, allowed_groups = :g,
+                                   api_access = coalesce(:a, api_access), updated_at = now()
                              WHERE tenant_id = :t AND id = :id"""),
-                    {"t": self._t, "id": collection_id, "n": name, "d": description, "g": list(groups)},
+                    {"t": self._t, "id": collection_id, "n": name, "d": description, "g": list(groups),
+                     "a": api_access},
                 )
         except IntegrityError as exc:
             raise _name_taken(exc) from None

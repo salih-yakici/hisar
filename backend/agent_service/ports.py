@@ -16,12 +16,6 @@ from modules.sandbox.contract import SandboxPolicy  # noqa: F401
 from modules.studio.contract import AssistantCatalog, StoredAssistant  # noqa: F401
 
 
-class KeyVerifier(Protocol):
-    async def verify(self, key: str) -> CallerKey:
-        """Anahtarı doğrular; geçersizse AppError yükseltir."""
-        ...
-
-
 class ModelGateway(Protocol):
     """Model çağrısı. Her metot CallerKey ister: servis anahtarıyla çağrı yapmanın yolu yok."""
 

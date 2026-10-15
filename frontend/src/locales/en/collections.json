@@ -103,5 +103,8 @@
   "“{{name}}” silindi.": "“{{name}}” deleted.",
   "“{{name}}” silinsin mi?": "Delete “{{name}}”?",
   "“{{query}}” ile eşleşen koleksiyon yok.": "No collections match “{{query}}”.",
-  "“{{query}}” için eşleşen parça bulunamadı. Farklı kelimelerle dene; asistan da bu soruya dokümandan yanıt veremez.": "No passages match “{{query}}”. Try different words; the agent can't answer this question from the documents either."
+  "“{{query}}” için eşleşen parça bulunamadı. Farklı kelimelerle dene; asistan da bu soruya dokümandan yanıt veremez.": "No passages match “{{query}}”. Try different words; the agent can't answer this question from the documents either.",
+  "API erişimi": "API access",
+  "Erişim grubu olan koleksiyon API'de görünmez; API için grupları boşalt.": "A collection with access groups isn't visible to the API; clear the groups to use it via the API.",
+  "Açıksa kurumunun API anahtarları bu koleksiyonu listeler, doküman yükler ve arar.": "When on, your organization's API keys can list this collection, upload documents and search it."
 }

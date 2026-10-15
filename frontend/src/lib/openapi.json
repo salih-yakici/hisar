@@ -2398,6 +2398,11 @@
             "title": "Allowed Groups",
             "type": "array"
           },
+          "api_access": {
+            "default": false,
+            "title": "Api Access",
+            "type": "boolean"
+          },
           "description": {
             "anyOf": [
               {
@@ -2431,6 +2436,10 @@
             },
             "title": "Allowed Groups",
             "type": "array"
+          },
+          "api_access": {
+            "title": "Api Access",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -2488,6 +2497,7 @@
           "ready_count",
           "failed_count",
           "total_bytes",
+          "api_access",
           "created_at",
           "updated_at"
         ],
@@ -2510,6 +2520,17 @@
               }
             ],
             "title": "Allowed Groups"
+          },
+          "api_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Access"
           },
           "description": {
             "anyOf": [

@@ -1,4 +1,4 @@
-"""KeyVerifier ve ModelGateway'in LiteLLM uygulaması (ADR-009).
+"""ModelGateway'in LiteLLM uygulaması (ADR-009). Anahtar doğrulama platform sözleşmesinde (`ApiKeys`, M2).
 
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
@@ -6,7 +6,6 @@ anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
 import json
 import re
 from collections.abc import AsyncIterator
-from uuid import UUID
 
 import httpx
 
@@ -18,52 +17,6 @@ _TIMEOUT = ("model_timeout", 504, "Model zamanında yanıt vermedi")
 _CONTEXT = ("context_too_long", 400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor")
 # Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
 _CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
-_GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
-
-
-class LiteLLMKeyVerifier:
-    def __init__(self, client: httpx.AsyncClient) -> None:
-        self._client = client
-
-    async def verify(self, key: str) -> CallerKey:
-        """Anahtarı LiteLLM'e kendisiyle sorar; kendi doğrulama mantığımız yok."""
-        r = await _send(self._client, self._client.build_request("GET", "/key/info", headers=_auth(key)))
-        if r.status_code in (401, 403, 404):
-            raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
-        _raise_for_status(r)
-
-        info = r.json().get("info") or {}
-        if info.get("blocked"):
-            raise AppError("invalid_api_key", 401, "API anahtarı engellenmiş")
-        try:
-            tenant_id = UUID(str((info.get("metadata") or {}).get("tenant_id")))
-        except ValueError:
-            raise AppError("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil") from None
-        meta = info.get("metadata") or {}
-        purpose = _purpose(meta.get("purpose"))
-        embed = meta.get("embed") if purpose == "embed" and isinstance(meta.get("embed"), dict) else {}
-        assistant = embed.get("assistant") if isinstance(embed.get("assistant"), str) else None
-        if purpose == "embed" and not assistant:        # bozuk gömme anahtarı hiçbir şey çağırmaz
-            raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
-        return CallerKey(key=key, tenant_id=tenant_id, alias=info.get("key_alias"), team_id=info.get("team_id"),
-                         user_groups=_groups(meta.get("user_groups")), purpose=purpose,
-                         embed_assistant=assistant, embed_restricted=embed.get("restricted") is True,
-                         user=_user(meta.get("user")) if purpose == "portal-chat" else None)
-
-
-def _groups(raw: object) -> tuple[str, ...]:
-    """metadata.user_groups yalnızca master key'le yazılır (portal sohbet anahtarı); biçim yine denetlenir."""
-    if not isinstance(raw, list):
-        return ()
-    return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
-
-
-def _user(raw: object) -> str | None:
-    return raw if isinstance(raw, str) and 0 < len(raw) <= 200 else None
-
-
-def _purpose(raw: object) -> str | None:
-    return raw if raw in ("portal-chat", "embed") else None
 
 
 class LiteLLMGateway:

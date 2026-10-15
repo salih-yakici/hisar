@@ -7,7 +7,7 @@ from fastapi import Depends, Request
 from agent_service.adapters.expression import SimpleEvalCalculator
 from agent_service.adapters.file_store import S3FileStore
 from agent_service.adapters.idempotency_db import DbRunIdempotency
-from agent_service.adapters.litellm import LiteLLMGateway, LiteLLMKeyVerifier
+from agent_service.adapters.litellm import LiteLLMGateway
 from agent_service.adapters.litellm_mcp import LiteLLMMcpClient
 from agent_service.adapters.pending_actions_db import DbPendingActions
 from agent_service.adapters.rag_search import RagSearch
@@ -23,7 +23,6 @@ from agent_service.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,
     DocumentSearch,
-    KeyVerifier,
     Library,
     ModelGateway,
     TenantGuard,
@@ -53,10 +52,12 @@ from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
+from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
@@ -64,10 +65,6 @@ from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
     return request.app.state.http
-
-
-def get_key_verifier(client: httpx.AsyncClient = Depends(get_http_client)) -> KeyVerifier:
-    return LiteLLMKeyVerifier(client)
 
 
 def get_model_gateway(client: httpx.AsyncClient = Depends(get_http_client)) -> ModelGateway:
@@ -153,7 +150,7 @@ def build_run_service(state, handle) -> RunService:
     yürütür. Şifre kutusu yoksa arka plan istenemez. İşçi anahtarı LiteLLM'den yeniden doğrular."""
     jobs = getattr(state, "jobs_client", None)
     notify = WebhookNotifier(DbWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
-    callers = CallerService(LiteLLMKeyVerifier(state.http), PgTenantGuard(state.sessions))
+    callers = CallerService(LiteLLMApiKeys(state.http, PgTenantGuard(state.sessions)))
     return RunService(DbRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
                       callers.authenticate, DbRunIdempotency(state.sessions, PgIdempotency))
@@ -265,6 +262,12 @@ def get_tenant_guard(request: Request) -> TenantGuard:
     return PgTenantGuard(request.app.state.sessions)
 
 
+def get_api_keys(client: httpx.AsyncClient = Depends(get_http_client),
+                 guard: TenantGuard = Depends(get_tenant_guard)) -> ApiKeys:
+    """Müşteri anahtarının doğrulanması (platform sözleşmesi, M2: rag-service ile ortak)."""
+    return LiteLLMApiKeys(client, guard)
+
+
 def get_thread_run_service(
     request: Request,
     threads: ThreadService = Depends(get_thread_service),
@@ -279,6 +282,6 @@ def get_thread_run_service(
 
 
 def get_caller_service(
-    verifier: KeyVerifier = Depends(get_key_verifier), guard: TenantGuard = Depends(get_tenant_guard)
+    keys: ApiKeys = Depends(get_api_keys),
 ) -> CallerService:
-    return CallerService(verifier, guard)
+    return CallerService(keys)

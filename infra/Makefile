@@ -10,8 +10,11 @@ init: ## .env oluştur (sırlar rastgele, izin 600), imajları çek (kendi derle
 	@python3 env_secrets.py init
 	$(COMPOSE) pull --ignore-buildable
 
-check-env: ## .env'de 'degistir' yer tutucusu kaldıysa dur (make up* önce bunu koşar); izni 600 yapar
+check-env: ## .env'de 'degistir' yer tutucusu kaldıysa ya da yeni sır eksikse dur (make up* önce bunu koşar); izni 600 yapar
 	@python3 env_secrets.py check
+
+env-sync: ## Var olan .env'e .env.example'daki yeni sırları rastgele değerle ekler (değer basılmaz)
+	@python3 env_secrets.py sync
 
 up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
 	$(COMPOSE) up -d

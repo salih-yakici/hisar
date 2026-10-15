@@ -9,6 +9,7 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 
+from hisar_core.ratelimit import RedisRateLimiter  # noqa: F401 — portalın hız sınırı ortak altyapıda (M2)
 from portal_api.domain.embed import EmbedSession
 from portal_api.domain.login import LoginState
 from portal_api.domain.session import SessionData
@@ -86,21 +87,6 @@ class RedisLoginStateStore:
             return None
         d = json.loads(raw)
         return LoginState(state=state, nonce=d["nonce"], code_verifier=d["code_verifier"], next_path=d["next_path"])
-
-
-class RedisRateLimiter:
-    """Sabit pencere: ilk istekte süre başlar. Kesinlik değil kötüye kullanımı kesmek için."""
-
-    def __init__(self, redis: Redis, prefix: str = "") -> None:
-        self._redis, self._p = redis, prefix
-
-    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
-        key = f"{self._p}rl:{bucket}"
-        async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.incr(key)
-            pipe.expire(key, window_s, nx=True)
-            count, _ = await pipe.execute()
-        return count <= limit
 
 
 class RedisEmbedSessionStore:

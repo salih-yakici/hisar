@@ -89,6 +89,7 @@ services:
       REDIS_MONITOR_PASSWORD: ${REDIS_MONITOR_PASSWORD}
       REDIS_OPS_PASSWORD: ${REDIS_OPS_PASSWORD}
       REDIS_AGENT_PASSWORD: ${REDIS_AGENT_PASSWORD}
+      REDIS_RAG_PASSWORD: ${REDIS_RAG_PASSWORD}
     command:
       - sh
       - -c
@@ -103,6 +104,8 @@ services:
         --user agent on ">$${REDIS_AGENT_PASSWORD}" "~gate:*"
         -@all +eval +evalsha "+script|load" +zadd +zpopmin +zremrangebyscore +zcard +expire +del +exists
         +ping +hello +auth "+client|setinfo"
+        --user rag on ">$${REDIS_RAG_PASSWORD}" "~rag:rl:*"
+        -@all +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info
@@ -171,6 +174,7 @@ services:
       OBJECTSTORE_INGEST_SECRET: ${OBJECTSTORE_INGEST_SECRET}
       OBJECTSTORE_PORTAL_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}
       OBJECTSTORE_AGENT_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
+      OBJECTSTORE_RAG_DOCS_SECRET: ${OBJECTSTORE_RAG_DOCS_SECRET}
       HOME: /tmp
     volumes:
       - ./objectstore:/policies:ro
@@ -184,10 +188,12 @@ services:
       rc admin user add yerel ingest $$OBJECTSTORE_INGEST_SECRET;
       rc admin user add yerel portal-files $$OBJECTSTORE_PORTAL_FILES_SECRET;
       rc admin user add yerel agent-files $$OBJECTSTORE_AGENT_FILES_SECRET;
+      rc admin user add yerel rag-docs $$OBJECTSTORE_RAG_DOCS_SECRET;
       for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep; do
         rc admin policy create yerel $$p /policies/$$p-policy.json; done;
       rc admin policy attach yerel langfuse --user langfuse;
       rc admin policy attach yerel documents-portal --user portal-docs;
+      rc admin policy attach yerel documents-portal --user rag-docs;
       rc admin policy attach yerel documents-ingest,sandbox-sweep --user ingest;
       rc admin policy attach yerel sandbox-portal --user portal-files;
       rc admin policy attach yerel sandbox-agent --user agent-files"
@@ -746,16 +752,24 @@ services:
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       RERANKER: ${RERANKER:-none}                        # yerelde yeniden sıralayıcı yok (docs/04)
+      # Genel RAG API'si (M2): yükleme kendi kullanıcısıyla (rag-docs: doküman kovasına yaz / sil, okuma yok)
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      DOCUMENTS_STORE_USER: rag-docs
+      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_RAG_DOCS_SECRET}
+      DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
+      RAG_REDIS_URL: redis://rag:${REDIS_RAG_PASSWORD}@redis:6379/0   # hız sınırı (rag:rl:*)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
-    networks: [default, metrics]          # metrics: Prometheus kazısı (:9464)
+    networks: [default, edge, metrics]    # edge: genel RAG API'si Traefik'ten (M2); metrics: Prometheus (:9464)
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      objectstore-init: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health')"]
       interval: 15s

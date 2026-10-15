@@ -1279,19 +1279,20 @@ class _FakeCollections:
     def _taken(self, name, except_id=None):
         return any(c.tenant_id == self._t and c.name == name and c.id != except_id for c in self._w.collections.values())
 
-    async def create(self, name, description, groups):
+    async def create(self, name, description, groups, api_access=False):
         if self._taken(name):
             raise AppError("collection_name_taken", 409, "x")
-        c = Collection(uuid4(), self._t, name, description, tuple(groups), _now(), _now())
+        c = Collection(uuid4(), self._t, name, description, tuple(groups), _now(), _now(), api_access=api_access)
         self._w.collections[c.id] = c
         return c.id
 
-    async def update(self, collection_id, name, description, groups):
+    async def update(self, collection_id, name, description, groups, api_access=None):
         if self._taken(name, collection_id):
             raise AppError("collection_name_taken", 409, "x")
         c = self._w.collections[collection_id]
-        self._w.collections[collection_id] = replace(c, name=name, description=description,
-                                                     allowed_groups=tuple(groups), updated_at=_now())
+        self._w.collections[collection_id] = replace(
+            c, name=name, description=description, allowed_groups=tuple(groups), updated_at=_now(),
+            api_access=c.api_access if api_access is None else api_access)
         self._w.chunk_acl[collection_id] = tuple(groups)
 
     async def delete(self, collection_id):

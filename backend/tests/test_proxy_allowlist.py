@@ -118,7 +118,7 @@ def test_agent_protocol_face_exposes_only_threads():
     /threads uçlarına ulaşır, iç uçlara (/runs, /assistants, /metrics) ulaşmaz."""
     from agent_service.main import create_app as agent_app
     text = DYNAMIC.read_text()
-    block = text[text.index("    agent-protocol-public:\n"): text.index("    portal-embed:\n")]
+    block = text[text.index("    agent-protocol-public:\n"): text.index("    rag-public:\n")]
     exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
     prefixes = set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
     assert exact == {"/agent/threads"} and prefixes == {"/agent/threads/"} and "strip-agent" in block
@@ -127,3 +127,18 @@ def test_agent_protocol_face_exposes_only_threads():
     for internal in ("/runs/wait", "/runs/stream", "/assistants/search", "/metrics", "/v1/runs"):
         assert not _allowed("/agent" + internal, exact, prefixes)
     assert "buffering" not in block
+
+
+def test_rag_face_exposes_only_the_public_rag_api():
+    """M2 adım 6: api.* üzerinde rag-service yalnızca genel RAG API'si (/v1/collections, /v1/documents, /v1/search);
+    iç /search (servis belirteci) ve /health dışarı açılmaz. Uygulamanın bütün /v1 uçları yönlendirilir."""
+    from apps.rag_service.main import create_app as rag_app
+    text = DYNAMIC.read_text()
+    block = text[text.index("    rag-public:\n"): text.index("    portal-embed:\n")]
+    exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
+    prefixes = set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+    assert exact == {"/v1/collections", "/v1/documents", "/v1/search"} and prefixes == {"/v1/documents/"}
+    paths = [re.sub(r"\{[^}]+\}", "x", p) for p in rag_app().openapi()["paths"]]
+    assert all(_allowed(p, exact, prefixes) for p in paths if p.startswith("/v1/"))
+    for internal in ("/search", "/health", "/metrics", "/docs"):
+        assert not _allowed(internal, exact, prefixes)

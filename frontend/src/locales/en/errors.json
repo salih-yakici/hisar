@@ -150,5 +150,15 @@
   "Dosya yazılamadı; çalışma alanı dolu olabilir. Daha küçük bir dosyayla tekrar dene.": "The file could not be written; the workspace may be full. Try again with a smaller file.",
   "Bu kimlikle bir thread zaten var. Yeni bir kimlik kullan ya da mevcut thread'i aç.": "A thread with this ID already exists. Use a new ID or open the existing thread.",
   "Anahtar başına thread sınırına ulaşıldı. Eski thread'leri sil ya da yöneticinden sınırı artırmasını iste.": "The per-key thread limit has been reached. Delete old threads or ask your administrator to raise the limit.",
-  "Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet.": "Some agent settings are invalid. Fix the highlighted fields and save again."
+  "Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet.": "Some agent settings are invalid. Fix the highlighted fields and save again.",
+  "Bu thread'de süren bir koşu var. Bitmesini bekle ya da koşuyu sıraya al.": "A run is already in progress in this thread. Wait for it to finish or queue the run.",
+  "Thread onay bekliyor. Önce bekleyen işlemi onayla ya da reddet.": "The thread is waiting for approval. Approve or reject the pending action first.",
+  "Thread onay beklemiyor; durumunu yeniden sorgula.": "The thread isn't waiting for approval; fetch its state again.",
+  "Süren koşu silinemez. Önce iptal et, sonra sil.": "A running run can't be deleted. Cancel it first, then delete.",
+  "Webhook adresi kurumun kayıtlı ve etkin adreslerinden biri olmalı. Adresi portalda Webhook'lar sayfasından ekle.": "The webhook URL must be one of your organization's registered, active URLs. Add it on the Webhooks page in the portal.",
+  "Bu kısa adla kurulu bir ajan var. Başka bir kısa ad seç.": "An installed agent already uses this short name. Choose another one.",
+  "Kurumun kurulu ajan sınırına ulaşıldı. Kullanmadığın bir kurulumu kaldır ya da yöneticinden sınırı artırmasını iste.": "Your organization reached its installed agent limit. Remove an installation you don't use or ask your administrator to raise the limit.",
+  "Paketin içeriği değişti; yayımlamak için sürüm numarasını artır.": "The package content changed; bump the version number to publish.",
+  "Kurumun arka plan koşusu sınırı dolu. Biri bitince yeniden dene ya da yöneticinden sınırı artırmasını iste.": "Your organization's background run limit is full. Try again when one finishes or ask your administrator to raise the limit.",
+  "Kurulu ajanın yapılandırması artık geçersiz. Yönetici Ajanlar sayfasında değerleri yeniden kaydetmeli.": "The installed agent's configuration is no longer valid. An administrator must save its values again on the Agents page."
 }

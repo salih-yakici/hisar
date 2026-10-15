@@ -142,6 +142,17 @@ http:
       middlewares: [strip-agent]
       service: agent-service
       priority: 60
+    # Genel RAG API'si (M2 adım 6, ADR-061): müşterinin API anahtarıyla koleksiyon, doküman, arama; rag-service
+    # anahtarı platform sözleşmesiyle doğrular. Yalnızca bu yollar; rag-service'in iç /search ucu dışarı açılmaz.
+    # Gövde sınırı (yükleme) rag-service'te: Content-Length + kurumun document_max_bytes'ı.
+    rag-public:
+      rule: >-
+        Host(`{{ env "API_HOST" }}`) && (
+        Path(`/v1/collections`) || Path(`/v1/documents`) || PathPrefix(`/v1/documents/`) || Path(`/v1/search`)
+        )
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      service: rag-service
+      priority: 60
     # Gömme (ADR-020): müşteri arka ucu oturum açar (API anahtarı), iframe + widget + sohbet (opak belirteç).
     # portal-api çerezsiz yüzü; /api öneki yok. Çerezler portal alanına bağlı olduğundan burada okunmaz.
     portal-embed:
@@ -206,3 +217,6 @@ http:
     agent-service:
       loadBalancer:
         servers: [{url: "http://agent-service:8300"}]
+    rag-service:
+      loadBalancer:
+        servers: [{url: "http://rag-service:8200"}]

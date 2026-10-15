@@ -34,6 +34,24 @@ class TenantGuard(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class ApiKeyIdentity:
+    """Doğrulanmış müşteri anahtarı (ADR-009): LiteLLM'de geçerli, takımı iddia ettiği kiracının takımı (Z9), kiracı
+    etkin. `metadata` anahtarın LiteLLM meta verisi (yalnızca master key yazar; amaç, gruplar — çağıran yorumlar)."""
+    key: str
+    tenant_id: UUID
+    team_id: str
+    alias: str | None
+    metadata: Mapping[str, Any]
+
+
+class ApiKeys(Protocol):
+    async def authenticate(self, key: str) -> ApiKeyIdentity:
+        """Hata: invalid_api_key (401), key_not_bound_to_tenant (403), tenant_not_active (403),
+        gateway_unavailable (502)."""
+        ...
+
+
 class TenantDirectory(Protocol):
     async def tenant_ids(self) -> list[UUID]:
         """Verisi olabilecek kiracılar (yalnızca kimlik; tarama her kiracının kendi RLS bağlamında)."""

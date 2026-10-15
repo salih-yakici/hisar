@@ -1,4 +1,5 @@
-import { useForm } from "react-hook-form"
+import { useId } from "react"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -14,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import { useCreateCollection, useUpdateCollection } from "../hooks/use-collections"
@@ -54,11 +57,15 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
       name: collection?.name ?? "",
       description: collection?.description ?? "",
       allowed_groups: collection?.allowed_groups.join(", ") ?? "",
+      api_access: collection?.api_access ?? false,
     },
     mode: "onSubmit", // onTouched değil: Radix odak tuzağıyla çakışır (create-key-dialog)
     reValidateMode: "onChange",
   })
   const { errors } = form.formState
+  const apiId = useId()
+  const apiOn = useWatch({ control: form.control, name: "api_access" })
+  const grouped = useWatch({ control: form.control, name: "allowed_groups" }).trim() !== ""
 
   const onSubmit = form.handleSubmit((values) => {
     if (pending) return
@@ -109,6 +116,28 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
           />
         )}
       </FormField>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Label htmlFor={apiId}>{t("API erişimi")}</Label>
+          <p id={`${apiId}-help`} className="text-xs text-muted-foreground">
+            {apiOn && grouped
+              ? t("Erişim grubu olan koleksiyon API'de görünmez; API için grupları boşalt.")
+              : t("Açıksa kurumunun API anahtarları bu koleksiyonu listeler, doküman yükler ve arar.")}
+          </p>
+        </div>
+        <Controller
+          control={form.control}
+          name="api_access"
+          render={({ field }) => (
+            <Switch
+              id={apiId}
+              aria-describedby={`${apiId}-help`}
+              checked={field.value}
+              onCheckedChange={field.onChange}
+            />
+          )}
+        />
+      </div>
       {errors.root && (
         <p role="alert" className="text-sm text-destructive">
           {errors.root.message}

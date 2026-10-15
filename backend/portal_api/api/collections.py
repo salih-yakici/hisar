@@ -34,7 +34,7 @@ router = APIRouter(prefix="/collections")
 def collection_out(c: Collection) -> CollectionOut:
     return CollectionOut(id=c.id, name=c.name, description=c.description, allowed_groups=list(c.allowed_groups),
                          document_count=c.document_count, ready_count=c.ready_count, failed_count=c.failed_count,
-                         total_bytes=c.total_bytes,
+                         total_bytes=c.total_bytes, api_access=c.api_access,
                          created_at=c.created_at, updated_at=c.updated_at)
 
 
@@ -47,7 +47,8 @@ async def list_collections(principal: Principal = Depends(current_principal),
 @router.post("", response_model=CollectionOut, status_code=201)
 async def create(body: CollectionCreateIn, principal: Principal = Depends(current_principal),
                  svc: Collections = Depends(get_collections_service)):
-    return collection_out(await svc.create(principal, body.name, body.description, body.allowed_groups))
+    return collection_out(await svc.create(principal, body.name, body.description, body.allowed_groups,
+                                           body.api_access))
 
 
 @router.patch("/{collection_id}", response_model=CollectionOut)
@@ -55,7 +56,7 @@ async def update(collection_id: UUID, body: CollectionUpdateIn, principal: Princ
                  svc: Collections = Depends(get_collections_service)):
     return collection_out(await svc.update(
         principal, collection_id, body.name, body.description, body.allowed_groups,
-        description_set="description" in body.model_fields_set,
+        description_set="description" in body.model_fields_set, api_access=body.api_access,
     ))
 
 

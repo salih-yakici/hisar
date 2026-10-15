@@ -85,3 +85,15 @@ def test_production_requires_tls_and_no_dev_escape_hatches():
     assert "SANDBOX_RUNTIME_CLASS" in _env(EXAMPLE)
     assert set(env_secrets.ORIGINS) <= set(_env(EXAMPLE)) | {"KC_HOSTNAME"}
     assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı
+
+
+def test_sync_appends_only_missing_secrets_and_keeps_existing_values():
+    """M2 adım 6: yeni servis sırrı var olan .env'e eklenir; var olan değerler ve satırlar değişmez."""
+    example = "A_SECRET=degistir   # a\nB_SECRET=degistir\nPLAIN=1\nC_URL=postgresql://hisar_app:degistir@pg/x\n"
+    current = "A_SECRET=eski\nPLAIN=2\nC_URL=postgresql://hisar_app:p@pg/x\n"
+    text, keys = env_secrets.sync(example, current)
+    assert keys == ["B_SECRET"] and text.startswith(current)
+    added = text[len(current):]
+    assert added.startswith("B_SECRET=") and "degistir" not in added and len(added.split("=")[1].strip()) == 64
+    assert env_secrets.sync(example, text) == (text, [])                           # ikinci kez: değişiklik yok
+    assert env_secrets.missing_secrets(example, text) == []

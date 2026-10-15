@@ -2,7 +2,10 @@
 """`.env` sırları (güvenlik incelemesi 2026-10): `.env.example`'daki `degistir` yer tutucuları.
 
   python3 env_secrets.py init    # .env yoksa .env.example'dan kurar, her yer tutucuya rastgele değer
-  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ANAHTAR ADLARINI yazar, çıkış 1 (değer yazılmaz);
+  python3 env_secrets.py sync    # var olan .env'e örnekte olup .env'de olmayan sırları rastgele değerle ekler
+                                 # (yeni servis sırrı; var olan değerlere dokunmaz, değer yazılmaz)
+  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ya da örnekteki bir sır eksikse ANAHTAR ADLARINI yazar,
+                                 # çıkış 1 (değer yazılmaz);
                                  # HISAR_ENV staging/prod ise üretim ayarlarını da zorlar (ADR-035);
                                  # local ve test (VLAN'da TLS'siz deneme) serbest
 
@@ -101,6 +104,22 @@ def fill(text: str) -> str:
     return "".join(lines)
 
 
+def missing_secrets(example: str, current: str) -> list[str]:
+    """Örnekte yer tutucuyla (sır) tanımlı ama .env'de hiç olmayan anahtarlar."""
+    have = {m.group(1) for line in current.splitlines() if (m := _LINE.match(line))}
+    return [k for k in placeholders(example) if k not in have]
+
+
+def sync(example: str, current: str) -> tuple[str, list[str]]:
+    """Eksik sırlar .env'in sonuna rastgele değerle (bağlantı dizesi değil — onların kaynağı zaten .env'de)."""
+    keys = missing_secrets(example, current)
+    lines = [line for line in example.splitlines() if (m := _LINE.match(line)) and m.group(1) in keys]
+    if any("://" in line for line in lines):
+        raise SystemExit("eksik bağlantı dizesi: elle ekle (parola kaynağı .env'de)")
+    added = fill("\n".join(lines) + "\n") if lines else ""
+    return current.rstrip("\n") + "\n" + added if added else current, keys
+
+
 def main(argv: list[str]) -> int:
     env, example = HERE / ".env", HERE / ".env.example"
     command = argv[1] if len(argv) > 1 else ""
@@ -116,9 +135,23 @@ def main(argv: list[str]) -> int:
         env.chmod(0o600)
         print(">> .env oluşturuldu: sırlar rastgele (izin 600). Alan adı, SMTP ve GPU değerlerini gözden geçir.")
         return 0
+    if command == "sync":
+        if not env.exists():
+            print("HATA: .env yok (make init)", file=sys.stderr)
+            return 1
+        text, keys = sync(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"))
+        if keys:
+            env.write_text(text, encoding="utf-8")
+            env.chmod(0o600)
+        print(f">> .env'e eklenen sırlar: {', '.join(keys) if keys else 'yok'} (değerler rastgele, basılmadı)")
+        return 0
     if command == "check":
         if not env.exists():
             print("HATA: .env yok (make init)", file=sys.stderr)
+            return 1
+        absent = missing_secrets(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"))
+        if absent:
+            print(f"HATA: .env'de yeni sır eksik: {', '.join(absent)} — 'make env-sync' ekler", file=sys.stderr)
             return 1
         left = placeholders(env.read_text(encoding="utf-8"))
         if left:

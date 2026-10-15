@@ -3378,6 +3378,11 @@ export interface components {
         CollectionCreateIn: {
             /** Allowed Groups */
             allowed_groups?: string[];
+            /**
+             * Api Access
+             * @default false
+             */
+            api_access: boolean;
             /** Description */
             description?: string | null;
             /** Name */
@@ -3387,6 +3392,8 @@ export interface components {
         CollectionOut: {
             /** Allowed Groups */
             allowed_groups: string[];
+            /** Api Access */
+            api_access: boolean;
             /**
              * Created At
              * Format: date-time
@@ -3419,6 +3426,8 @@ export interface components {
         CollectionUpdateIn: {
             /** Allowed Groups */
             allowed_groups?: string[] | null;
+            /** Api Access */
+            api_access?: boolean | null;
             /** Description */
             description?: string | null;
             /** Name */

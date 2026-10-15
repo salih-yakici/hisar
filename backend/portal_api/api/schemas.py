@@ -167,6 +167,7 @@ class CollectionOut(BaseModel):
     ready_count: int
     failed_count: int
     total_bytes: int
+    api_access: bool                     # genel RAG API'si (M2): müşterinin API anahtarı görür
     created_at: datetime
     updated_at: datetime
 
@@ -175,12 +176,14 @@ class CollectionCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     allowed_groups: list[str] = Field(default_factory=list, max_length=20)
+    api_access: bool = False
 
 
 class CollectionUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     allowed_groups: list[str] | None = Field(default=None, max_length=20)
+    api_access: bool | None = None
 
 
 class SearchIn(BaseModel):
