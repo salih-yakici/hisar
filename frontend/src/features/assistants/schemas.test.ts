@@ -12,7 +12,7 @@ describe("asistan formları", () => {
     const base = { name: "x", description: " ", model: "strong", system_prompt: "t", tools: [], collection_ids: [] }
     expect(editorSchema.parse(base).description).toBeNull()
     expect(editorSchema.safeParse({ ...base, system_prompt: "" }).success).toBe(false)
-    expect(editorSchema.safeParse({ ...base, model: "" }).success).toBe(false)     // izinli roller sunucuda (H18)
+    expect(editorSchema.safeParse({ ...base, model: "" }).success).toBe(false) // izinli roller sunucuda (H18)
   })
 })
 

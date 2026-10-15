@@ -46,7 +46,12 @@ describe("playgroundSnippets", () => {
 
   it("tırnak ve satır sonu kaçışlı: kabuk tek tırnağı kırılmaz, Python/TS dizgesi geçerli", () => {
     const prompt = `Müşteri'ye "nazik" ol\nve kısa yaz`
-    const s = playgroundSnippets(BASE, { kind: "model", model: "hisar-qwen2.5-14b", temperature: 0, systemPrompt: prompt })
+    const s = playgroundSnippets(BASE, {
+      kind: "model",
+      model: "hisar-qwen2.5-14b",
+      temperature: 0,
+      systemPrompt: prompt,
+    })
     expect(s.curl).toContain(`Müşteri'\\''ye`)
     expect(s.curl.match(/^ {2}-d '/m)).not.toBeNull()
     expect(s.python).toContain(JSON.stringify(prompt))

@@ -1,5 +1,18 @@
 /** Karşılama sayfasının içeriği: gezinme, özellikler, adımlar, güvenlik, SSS (çeviri anahtarları). */
-import { AppWindowIcon, BarChart3Icon, BotIcon, CpuIcon, DatabaseIcon, EyeOffIcon, KeyRoundIcon, LibraryIcon, PlugIcon, ServerIcon, ShieldCheckIcon, ZapIcon } from "lucide-react"
+import {
+  AppWindowIcon,
+  BarChart3Icon,
+  BotIcon,
+  CpuIcon,
+  DatabaseIcon,
+  EyeOffIcon,
+  KeyRoundIcon,
+  LibraryIcon,
+  PlugIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  ZapIcon,
+} from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { k } from "@/lib/i18n"
 

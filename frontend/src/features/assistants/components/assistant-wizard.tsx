@@ -12,7 +12,14 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Stepper } from "@/components/shared/stepper"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
-import { useCatalog, useCreateAssistant, useResetAssistantAvatar, useSetAssistantAvatar, useUploadAssistantAvatar, useUpdateAssistant } from "../hooks/use-assistants"
+import {
+  useCatalog,
+  useCreateAssistant,
+  useResetAssistantAvatar,
+  useSetAssistantAvatar,
+  useUploadAssistantAvatar,
+  useUpdateAssistant,
+} from "../hooks/use-assistants"
 import { WIZARD_STEPS, wizardSchema } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"

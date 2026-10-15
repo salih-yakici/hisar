@@ -8,8 +8,19 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { deleteAttachment, targetOf, uploadAttachment, type Conversation, type ConversationTarget } from "@/lib/chat/api"
-import { useConversationChat, useDeleteAllConversations, useDeleteConversation, useMyConversations } from "@/lib/chat/hooks"
+import {
+  deleteAttachment,
+  targetOf,
+  uploadAttachment,
+  type Conversation,
+  type ConversationTarget,
+} from "@/lib/chat/api"
+import {
+  useConversationChat,
+  useDeleteAllConversations,
+  useDeleteConversation,
+  useMyConversations,
+} from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { ConversationList } from "./conversation-list"
 import { GENERAL_VALUE, TargetPicker } from "./target-picker"

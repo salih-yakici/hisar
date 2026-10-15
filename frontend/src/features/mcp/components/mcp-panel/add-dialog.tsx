@@ -1,6 +1,14 @@
 /** Bağlantı ekleme penceresi (ADR-021, ADR-051): tür seçimi, katalog, özel MCP, REST API. */
 import { useState } from "react"
-import { ArrowLeftIcon, BracesIcon, ChevronRightIcon, LayoutGridIcon, SearchIcon, ServerIcon, TriangleAlertIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  BracesIcon,
+  ChevronRightIcon,
+  LayoutGridIcon,
+  SearchIcon,
+  ServerIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { ErrorState } from "@/components/shared/error-state"
@@ -17,7 +25,15 @@ import { OWN_SERVER } from "./status"
 
 type AddStep = "tur" | "katalog" | { card: McpCard | "ozel" } | "api"
 /** Bağlantı ekle: önce kaynak türü, hazır sistemde aranabilir liste, sonra tek ortak form. */
-export function AddConnectionDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+export function AddConnectionDialog({
+  open,
+  onClose,
+  onDone,
+}: {
+  open: boolean
+  onClose: () => void
+  onDone: () => void
+}) {
   const [step, setStep] = useState<AddStep>("tur")
   const catalog = useMcpCatalog()
   const own = catalog.data?.find((c) => c.slug === OWN_SERVER && c.connectable)

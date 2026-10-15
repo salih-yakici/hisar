@@ -138,9 +138,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                     </div>
                     <div>
                       <dt className="text-xs text-muted-foreground">{t("Model")}</dt>
-                      <dd className="font-semibold">
-                        {modelLabel(a.definition.model)}
-                      </dd>
+                      <dd className="font-semibold">{modelLabel(a.definition.model)}</dd>
                       <dd className="text-xs text-muted-foreground">
                         {t("{{count}} yetenek", { count: a.definition.tools.length })}
                       </dd>

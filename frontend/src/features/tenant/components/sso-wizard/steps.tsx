@@ -3,7 +3,17 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { CopyButton } from "@/components/shared/copy-button"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { useSubmitSso, useVerifySsoDomain, useWithdrawSso } from "../../hooks/use-tenant"

@@ -213,10 +213,7 @@ export function Summary({
             .filter(Boolean)
             .join(", ")}
         </SummaryRow>
-        <SummaryRow
-          label={t("Model")}
-          value={modelLabel(values.model)}
-        />
+        <SummaryRow label={t("Model")} value={modelLabel(values.model)} />
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">{t("Yetenekler")}</span>
           <div className="flex flex-wrap gap-1">

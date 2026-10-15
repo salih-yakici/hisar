@@ -19,4 +19,3 @@ export const TOOLS = [
     help: k("Tarih, süre ve tutar hesabını kesin yapar (kıdem, ihbar tarihi)."),
   },
 ] as const
-

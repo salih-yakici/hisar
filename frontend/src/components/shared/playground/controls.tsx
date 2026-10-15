@@ -5,7 +5,14 @@ import { Trans, useTranslation } from "react-i18next"
 import { CodeBlock } from "@/components/shared/code-block"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PUBLIC_API_URL } from "@/lib/config"
@@ -42,7 +49,15 @@ export function ModelSelect({
     </FormField>
   )
 }
-export function TemperatureRange({ id, value, onChange }: { id: string; value: number; onChange: (v: number) => void }) {
+export function TemperatureRange({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: number
+  onChange: (v: number) => void
+}) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1.5">

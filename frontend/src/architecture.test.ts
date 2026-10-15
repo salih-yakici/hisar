@@ -71,9 +71,12 @@ describe("frontend mimari kuralı", () => {
       .flatMap((p) => {
         const src = readFileSync(p, "utf8")
         // Uygulama kurulumu (QueryClient tipi / sağlayıcısı) serbest; sorgu ve hook tanımı yalnızca veri katmanında
-        const queryUse = /import\s*\{[^}]*\b(use[A-Z]\w*|queryOptions|infiniteQueryOptions|mutationOptions)\b[^}]*\}\s*from\s*["']@tanstack\/react-query["']/
+        const queryUse =
+          /import\s*\{[^}]*\b(use[A-Z]\w*|queryOptions|infiniteQueryOptions|mutationOptions)\b[^}]*\}\s*from\s*["']@tanstack\/react-query["']/
         return [
-          ...imports(p).filter((i) => i === "@/lib/api-client").map((i) => `${rel(p)} → ${i}`),
+          ...imports(p)
+            .filter((i) => i === "@/lib/api-client")
+            .map((i) => `${rel(p)} → ${i}`),
           ...(queryUse.test(src) ? [`${rel(p)} → @tanstack/react-query (sorgu / hook)`] : []),
         ]
       })
@@ -122,7 +125,7 @@ describe("tasarım DNA'sı (docs/design-dna.md › Yapılmayacaklar, Tipografi)"
 // ANAYASA §4.1: 400 satır sınır. Hariç: üretilmiş tipler (*.gen.ts) ve shadcn üretimi components/ui.
 // Taban listesi yalnızca küçülür (cırcır, §15 → F1); yeni dosya sınırı aşamaz, listedeki dosya büyüyemez.
 const MAX_LINES = 400
-const SIZE_BASELINE: Record<string, number> = {}   // §15.17 kapandı (F1)
+const SIZE_BASELINE: Record<string, number> = {} // §15.17 kapandı (F1)
 
 describe("dosya boyutu", () => {
   const sized = files(SRC)
