@@ -42,7 +42,7 @@ SECURE_IN_PRODUCTION = ("SESSION_COOKIE_SECURE", "GRAFANA_COOKIE_SECURE")
 # TLS'siz ortamlar: yerel geliştirme ve VLAN'da deneme (docs/08). Diğer her değer (staging, prod) sıkı denetlenir
 RELAXED_ENVS = ("local", "test")
 ORIGINS = ("PORTAL_ORIGIN", "API_ORIGIN", "OPS_ORIGIN", "KC_HOSTNAME")
-DEV_ONLY = ("MCP_DEV_HOSTS", "SSO_DEV_HOSTS", "SSO_DEV_DOMAINS", "SANDBOX_DEV_RUNC")   # runc: yalıtım zayıf (ADR-042)
+DEV_ONLY = ("MCP_DEV_HOSTS", "SSO_DEV_HOSTS", "SSO_DEV_DOMAINS")
 
 
 def production_problems(values: dict[str, str]) -> list[str]:

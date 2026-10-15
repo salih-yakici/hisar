@@ -3,10 +3,9 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 
-from apps.sandbox_service.backends import agent_sandbox, docker
+from apps.sandbox_service.backends import agent_sandbox
 from apps.sandbox_service.config import get_sandbox_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
@@ -17,8 +16,7 @@ from modules.sandbox.domain.spec import Limits
 log = logging.getLogger("hisar.sandbox")
 
 
-def create_app(transport: httpx.AsyncBaseTransport | None = None, probe: bool = True) -> FastAPI:
-    """`transport` / `probe` yalnızca testlerde (sahte Docker)."""
+def create_app() -> FastAPI:
     settings = get_sandbox_settings()
 
     @asynccontextmanager
@@ -28,18 +26,12 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None, probe: bool = 
         caps = Limits(settings.max_cpu_millis, settings.max_memory_mb, settings.max_pids, settings.max_disk_mb,
                       settings.max_exec_timeout_s, settings.max_session_ttl_s)
         app.state.service_token = settings.sandbox_service_token
-        backend = agent_sandbox(settings, caps) if settings.sandbox_backend == "agent-sandbox" else \
-            docker(settings, caps, transport)
-        async with backend as svc:
+        async with agent_sandbox(settings, caps) as svc:
             app.state.sessions = svc
             if svc.runtime == "runc":
                 log.warning("sandbox.weak_isolation")      # yalnızca yerel geliştirme (ADR-042)
-            if probe:
-                swept = await svc.sweep()
-                await svc.probe()                         # runsc / imaj / küme yoksa servis başlamaz
-                log.info("sandbox.ready", extra={"runtime": svc.runtime, "swept": swept,
-                                                 "backend": settings.sandbox_backend,
-                                                 "egress": svc.egress_available})
+            await svc.probe()                             # küme erişilemiyorsa servis başlamaz
+            log.info("sandbox.ready", extra={"runtime": svc.runtime, "egress": svc.egress_available})
             with metrics.serve(settings.metrics_port):
                 yield
 

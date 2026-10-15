@@ -6,9 +6,9 @@
 - `finish`: `cikti/` altındaki dosyalar (sayı ve boyut sınırıyla) kurumun nesne deposuna kaydedilir ve
   kullanıcıya indirme olarak döner. Kod ve çıktı loglanmaz (ANAYASA §7.7).
 - Ağ (ADR-053): kurumun izin listesi verilmişse oturum yalnızca o alanlara HTTPS ile çıkabilir (vekil üzerinden).
-- Kalıcı çalışma alanı (ADR-053, yalnızca portal sohbeti): açılışta konuşmanın önceki arşivi geri yüklenir
-  (önceki turların `cikti/` dosyaları `onceki/` altına taşınır — yeniden teslim edilmez); kapanışta `girdi/`,
-  `skills/` ve `.hisar/` dışındaki her şey sıkıştırılıp saklanır (boyut sınırıyla).
+- Kalıcı çalışma alanı (ADR-053, yalnızca portal sohbeti; M1: agent-sandbox kalıcı diski): oturum konuşmanın
+  alanında açılır; açılışta önceki turların `cikti/` dosyaları `onceki/` altına taşınır (yeniden teslim edilmez),
+  kapanışta `girdi/`, `skills/` ve `.hisar/` silinir. Boyutu sandbox-service kapanışta ölçer.
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ import mimetypes
 import posixpath
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from uuid import UUID
 
 from agent_service.ports import ExecOutcome, GeneratedFile, Sandbox
@@ -68,34 +67,17 @@ class CodeToolError(Exception):
     """Modele [hata] olarak gider; döngü sürer."""
 
 
-ARCHIVE = ".hisar/ws.tgz"
-RESTORE_SCRIPT = (f"tar xzf {ARCHIVE} -C /workspace && rm -f {ARCHIVE} && "
-                  "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi")
-SAVE_ARGV = ["tar", "czf", ARCHIVE, "--exclude=./.hisar", "--exclude=./skills", "--exclude=./girdi",
-             "-C", "/workspace", "."]
 NETWORK_HINT = (" Ağ: yalnızca kurumun izin verdiği alanlara HTTPS (urllib.request ile; vekil ortamda hazır): {}. "
                 "Başka adres ve düz HTTP kapalı.")
 WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları onceki/ altında.")
-# Kalıcı alan sandbox'ta (agent-sandbox, M1 adım 5): geri yüklemedeki düzen korunur — açılışta önceki çıktılar onceki/
-# altına, kapanışta arşive girmeyenler (.hisar, skills, girdi) silinir; boyutu sandbox-service ölçer
 ROTATE_SCRIPT = "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi"
 TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
-
-
-@dataclass(frozen=True)
-class Workspace:
-    """Konuşmanın kalıcı çalışma alanı (ADR-053). `spec`: sandbox alanı kendisi tutuyorsa (agent-sandbox) oturum
-    o alanda açılır; tutmuyorsa (Docker yolu) arşiv `load` / `save` ile nesne deposunda."""
-    load: Callable[[], Awaitable[bytes | None]]
-    save: Callable[[bytes], Awaitable[None]]
-    max_bytes: int
-    spec: WorkspaceSpec | None = None
 
 
 class CodeTools:
     def __init__(self, sandbox: Sandbox, tenant_id: UUID, limits: dict[str, int], concurrency: int,
                  inputs: Callable[[], Awaitable[dict[str, bytes]]], exec_timeout_s: int,
-                 domains: tuple[str, ...] = (), workspace: Workspace | None = None) -> None:
+                 domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> None:
         self._sandbox, self._t, self._limits, self._concurrency = sandbox, tenant_id, limits, concurrency
         self._inputs, self._timeout = inputs, exec_timeout_s
         self._domains, self._workspace = domains, workspace
@@ -118,12 +100,12 @@ class CodeTools:
     async def _ensure(self) -> str:
         if self._session is None:
             opened = await self._sandbox.open(self._t, self._limits, self._concurrency, self._domains,
-                                              self._workspace.spec if self._workspace else None)
+                                              self._workspace)
             self._session, self.isolation, self._persistent = opened.id, opened.isolation, opened.persistent
             files = await self._inputs()
             if files:
                 await self._sandbox.put_files(self._t, self._session, files)
-            restored = await self._rotate(self._session) if self._persistent else await self._restore(self._session)
+            restored = await self._rotate(self._session) if self._persistent else False
             log.info("agent.sandbox_opened", extra={"isolation": self.isolation, "inputs": len(files),
                                                     "network": self.network, "restored": restored})
         return self._session
@@ -190,40 +172,14 @@ class CodeTools:
             log.warning("agent.workspace_restore_failed", exc_info=True)
             return False
 
-    async def _restore(self, session: str) -> bool:
-        """Konuşmanın önceki çalışma alanı (varsa). Hata cevabı bozmaz: boş alanla sürer."""
-        if self._workspace is None:
-            return False
-        try:
-            data = await self._workspace.load()
-            if not data:
-                return False
-            await self._sandbox.put_files(self._t, session, {ARCHIVE: data})
-            r = await self._sandbox.exec(self._t, session, ["bash", "-c", RESTORE_SCRIPT], 60)
-            return r.exit_code == 0
-        except Exception:  # noqa: BLE001
-            log.warning("agent.workspace_restore_failed", exc_info=True)
-            return False
-
     async def _persist(self, session: str) -> None:
-        if self._workspace is None:
-            return
-        if self._persistent:          # alan sandbox'ta kalır; arşive girmeyenler silinir, boyutu sandbox-service ölçer
-            try:
-                await self._sandbox.exec(self._t, session, TIDY_ARGV, 60)
-            except Exception:  # noqa: BLE001
-                log.warning("agent.workspace_save_failed", exc_info=True)
+        """Kalıcı alan sandbox'ta kalır; teslim edilmeyecek girdiler silinir. Alan sayısı doluysa oturum geçicidir
+        (`persistent` yok): saklanacak bir şey yok."""
+        if not self._persistent:
             return
         try:
-            r = await self._sandbox.exec(self._t, session, SAVE_ARGV, 60)
-            data = await self._sandbox.get_file(self._t, session, ARCHIVE) if r.exit_code == 0 else None
-            if data is None:
-                return
-            if len(data) > self._workspace.max_bytes:
-                log.warning("agent.workspace_too_large", extra={"bytes": len(data)})
-                return
-            await self._workspace.save(data)
-        except Exception:  # noqa: BLE001 — saklanamayan alan cevabı düşürmez
+            await self._sandbox.exec(self._t, session, TIDY_ARGV, 60)
+        except Exception:  # noqa: BLE001 — temizlenemeyen alan cevabı düşürmez
             log.warning("agent.workspace_save_failed", exc_info=True)
 
     async def finish(self, save: Callable[[str, bytes, str], Awaitable[GeneratedFile]] | None,

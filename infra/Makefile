@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f compose.yml
 
-.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check-k8s up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -51,22 +51,27 @@ alarm-fire: ## Uçtan uca alarm denemesi: Loki'ye 25 sentetik hata satırı (ser
 up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet yokken: VPN; docs/15 › Adım 8)
 	$(COMPOSE) --profile app up -d
 
-up-app: check-env sandbox-image ## Uygulama konteynerleri: traefik, portal, portal-api, agent-service, rag-service, ingest-worker → http://portal.localhost:8088
+up-app: check-env sandbox-image ## Uygulama konteynerleri + sandbox kümesi (k3s, sandbox-service, vekil) → http://portal.localhost:8088
 	$(COMPOSE) --profile app up -d --build
+	$(MAKE) --no-print-directory sandbox-cluster-up sandbox-cluster-service
 
-sandbox-image: ## Sandbox imajı (ADR-042): python + kilitli paketler; konteyneri sandbox-service açar
+sandbox-image: ## Sandbox imajı (ADR-042): python + kilitli paketler; kümeye sandbox-cluster-images yükler
 	$(COMPOSE) --profile build build sandbox-image
 
-sandbox-check: ## Sandbox kaçış denemeleri + vekil reddi (ADR-042); make up-app sonrası, sunucuda runsc ile de
-	$(COMPOSE) exec -T sandbox-service python - < sandbox/escape_check.py
-
 sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + temel nesneler; imajlar yüklenir
-	$(COMPOSE) --profile sandbox-k8s up -d --wait sandbox-k8s
+	$(COMPOSE) --profile app up -d --wait sandbox-k8s
 	$(MAKE) --no-print-directory sandbox-cluster-images
-	@# Yayın manifestinde istek yok (BestEffort): öncelik + istek (bellek baskısında sandbox'lardan önce ölmesin)
+	@# Yayın manifestinde istek yok (BestEffort): öncelik + istek (bellek baskısında sandbox'lardan önce ölmesin);
+	@# metrik portu (8080) Prometheus'a duyurulur (API sunucusu üzerinden kazınır)
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n agent-sandbox-system patch deploy agent-sandbox-controller -p \
-		'{"spec":{"template":{"spec":{"priorityClassName":"hisar-sandbox-system","containers":[{"name":"agent-sandbox-controller","resources":{"requests":{"cpu":"50m","memory":"128Mi"}}}]}}}}' >/dev/null
+		'{"spec":{"template":{"metadata":{"annotations":{"prometheus.io/scrape":"true","prometheus.io/port":"8080"}},"spec":{"priorityClassName":"hisar-sandbox-system","containers":[{"name":"agent-sandbox-controller","resources":{"requests":{"cpu":"50m","memory":"128Mi"}}}]}}}}' >/dev/null
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller --timeout=180s
+	@# Prometheus'un salt okunur belirteci + küme CA'sı (değer basılmaz; yalnızca sandboxk8sscrape volume'unda)
+	@$(COMPOSE) exec -T sandbox-k8s sh -c 'for i in $$(seq 1 30); do \
+		t=$$(kubectl -n hisar-monitoring get secret prometheus-token -o jsonpath="{.data.token}" 2>/dev/null); \
+		[ -n "$$t" ] && break; sleep 1; done; [ -n "$$t" ] || exit 1; \
+		umask 022; echo "$$t" | base64 -d > /var/lib/hisar-scrape/token && \
+		cp /var/lib/rancher/k3s/server/tls/server-ca.crt /var/lib/hisar-scrape/ca.crt' && echo ">> Prometheus belirteci yazıldı"
 
 sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
 	$(COMPOSE) --profile build build sandboxd-image
@@ -93,22 +98,24 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout status deploy/sandbox-service --timeout=180s
 
 sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
-	$(COMPOSE) --profile sandbox-k8s stop sandbox-k8s
+	$(COMPOSE) --profile app stop sandbox-k8s
 
-sandbox-check-k8s: ## Sandbox kaçış denemeleri, Kubernetes sürümü (M1); küme + make sandbox-cluster-service sonrası
+sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1); make up-app sonrası, sunucuda gVisor ile de
 	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}
-	$(COMPOSE) exec -T agent-service python - < sandbox/k8s_network_check.py
-	@T=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
-	$(COMPOSE) exec -T agent-service python - $$T < sandbox/k8s_workspace_check.py && \
-	NS=kurum-$$(echo $$T | tr -d -); \
-	$(COMPOSE) exec -T sandbox-k8s kubectl -n $$NS delete sandboxclaims --all --wait=true >/dev/null && \
+	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); W=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
+	ns(){ echo kurum-$$(echo $$1 | tr -d -); }; \
+	cleanup(){ $(COMPOSE) exec -T sandbox-k8s kubectl delete namespace $$(ns $$N) $$(ns $$W) --wait=false \
+	  --ignore-not-found >/dev/null; }; trap cleanup EXIT; \
+	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_network_check.py && \
+	$(COMPOSE) exec -T agent-service python - $$W < sandbox/k8s_workspace_check.py && \
+	$(COMPOSE) exec -T sandbox-k8s kubectl -n $$(ns $$W) delete sandboxclaims --all --wait=true >/dev/null && \
 	for i in $$(seq 1 30); do \
-	  test -z "$$($(COMPOSE) exec -T sandbox-k8s kubectl -n $$NS get pvc --no-headers 2>/dev/null)" && \
+	  test -z "$$($(COMPOSE) exec -T sandbox-k8s kubectl -n $$(ns $$W) get pvc --no-headers 2>/dev/null)" && \
 	  { echo "tamam  claim silinince disk (PVC) silindi"; exit 0; }; sleep 2; done; \
 	echo "SAPMA  claim silindi ama disk (PVC) duruyor"; exit 1
 
 sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
-	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde SANDBOX_DEV_RUNC=1)"; exit 1; }
+	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde runc, yalıtım zayıf)"; exit 1; }
 	sudo sh scripts/sandbox-init.sh
 
 eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerçek gömme; make up gerekir)

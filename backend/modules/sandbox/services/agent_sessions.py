@@ -1,5 +1,5 @@
-"""Sandbox oturumları agent-sandbox ile (M1 adım 3; `SANDBOX_BACKEND=agent-sandbox`): Docker oturum servisiyle aynı
-yüz (`SessionService`), yaşam döngüsü, komut ve dosya agent-sandbox'ta.
+"""Sandbox oturumları agent-sandbox ile (M1; ADR-042'nin Docker yolu adım 6'da kalktı): yaşam döngüsü, komut ve
+dosya agent-sandbox'ta (denetleyici + SDK + `sandboxd`).
 
 Oturum = kurumun namespace'inde hazır havuzdan bir claim; kimlik claim adı (tahmin edilemez). Durum Kubernetes'te:
 her sandbox-service kopyası her oturumu çözer, kurum sayacı claim sayısı + kota (`ResourceQuota`). Kurumun alanı
@@ -8,10 +8,10 @@ kodu, zaman aşımı.
 
 Ağlı oturum (ADR-053, M1 adım 4): kurumun izin listesi imzalı belirteçte (`domain/egress.sign`), belirteç claim'in
 ortamında (`HTTPS_PROXY`); ağlı şablonun çıkışı yalnızca vekile (DNS yok), havuzsuz (K5). Vekil yapılandırılmamışsa
-oturum ağsızdır (`network=False`, Docker yolundaki gibi).
+oturum ağsızdır (`network=False`).
 
-Bugünkü Docker yolundan farklar: zaman aşımında o ana kadarki çıktı dönmez (`sandboxd`, çıkış 124); bellek taşması
-`sandboxd`'yi de düşürebilir — Kubernetes yeniden başlatır, dosyalar kalır (M1 §7).
+Zaman aşımında o ana kadarki çıktı dönmez (`sandboxd`, çıkış 124); bellek taşması `sandboxd`'yi de düşürebilir —
+Kubernetes yeniden başlatır, dosyalar kalır (M1 §7).
 """
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ from modules.sandbox.domain import k8s
 from modules.sandbox.domain.egress import sign
 from modules.sandbox.domain.spec import WORKSPACE, Limits, Network, PathError, clip, workspace_path
 from modules.sandbox.ports import SandboxCluster
-from modules.sandbox.services.sessions import ExecResult
 
 log = logging.getLogger("hisar.sandbox")
 LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path", "*/.hisar/*", "-printf", "%s\t%P\n"]
@@ -37,6 +36,16 @@ LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path"
 WORKSPACE_PREFIX = "w-"                                   # konuşmanın kalıcı alanı: w-<konuşma kimliği>
 WORKSPACE_MB_LABEL = "hisar.io/workspace-mb"             # claim etiketi: kapanışta ölçülecek sınır
 WORKSPACE_TTL_LABEL = "hisar.io/workspace-ttl"            # claim etiketi: askıda kalma süresi (saniye)
+
+
+@dataclass(frozen=True)
+class ExecResult:
+    exit_code: int | None
+    stdout: str
+    stderr: str
+    duration_ms: int
+    timed_out: bool
+    truncated: bool
 
 
 @dataclass(frozen=True)
@@ -94,7 +103,7 @@ class AgentSandboxSessions:
     def _proxy_env(self, tenant_id: UUID, domains: list[str], ttl_s: int) -> dict[str, str]:
         # Belirteç bu çalıştırmayla biter + süpürme payı; izin listesi içinde, imzalı
         token = sign(self._egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
-        return dict(e.split("=", 1) for e in Network("", self._egress.proxy_addr, token).env())
+        return dict(e.split("=", 1) for e in Network(self._egress.proxy_addr, token).env())
 
     async def _workspace(self, namespace: str, tenant: str, limits: Limits, network: bool,
                          env: dict[str, str] | None, ws: WorkspaceSpec) -> Opened | None:
@@ -202,9 +211,6 @@ class AgentSandboxSessions:
             return
         ttl = int(state[1].get(WORKSPACE_TTL_LABEL, "0") or 0) or 86400
         await self._cluster.suspend(namespace, session_id, ttl)
-
-    async def sweep(self) -> int:
-        return 0                     # süre sınırı claim'in kendisinde (`shutdownTime`), denetleyici siler
 
     async def probe(self) -> None:
         """Açılış: küme erişilebilir mi (yetki ve agent-sandbox kurulu mu); yoksa servis başlamaz."""

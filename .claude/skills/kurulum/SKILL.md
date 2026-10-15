@@ -187,19 +187,20 @@ parolası; `-@dangerous` korunur.
 örnekte (`redis-langfuse`): ACL veritabanı numarasıyla ayrım yapamaz, anahtar
 deseninde dışlama yoktur.
 
-## Sandbox (ADR-042)
+## Sandbox (ADR-042, M1)
 
-Kod çalıştırma: `sandbox-service` Docker'a yalnızca süzgeçli vekilden (`sandbox-docker-api`) gider; soket başka
-hiçbir uygulama servisine bağlanmaz (`tests/test_compose_hardening.py`).
+Kod çalıştırma tek düğümlü k3s içinde agent-sandbox ile (`sandbox-k8s`, `app` profili); Docker soketi kullanılmaz.
+`make up-app` kümeyi, imajları ve kümedeki sandbox-service + çıkış vekilini de kurar. Ayrıntı: `docs/08` › Sandbox.
 
 ```bash
-make sandbox-image    # hisar-sandbox:1 (python + kilitli paketler; make up-app de çağırır)
-make sandbox-init     # SUNUCU: gVisor (runsc) kur + Docker'a kaydet (root)
-make sandbox-check    # kaçış denemeleri + vekil reddi (up-app sonrası; sunucuda runsc ile)
+make sandbox-cluster-up        # küme + imajlar + denetleyici patch'i + Prometheus belirteci (up-app çağırır)
+make sandbox-cluster-service   # backend imajı + Secret'lar + sandbox-service / sandbox-egress (up-app çağırır)
+make sandbox-check             # kaçış + ağ + kalıcı alan denemeleri (up-app sonrası; sunucuda gVisor ile)
+make sandbox-cluster-down      # durdurur, durum kalır
 ```
 
-Yerel macOS: gVisor yok → `.env` içinde `SANDBOX_DEV_RUNC=1` (runc + aynı kısıtlar, "yalıtım zayıf"). Sunucuda
-boş olmalı (`make check-env`). Yeni Python paketi = `infra/sandbox/requirements.txt` + yeni imaj sürümü.
+Yerel macOS: gVisor yok → `RuntimeClass` boş, runc + aynı kısıtlar ("yalıtım zayıf"). Yerel bellek en az 12 GB.
+Yeni Python paketi = `infra/sandbox/requirements.txt` + yeni imaj sürümü.
 
 ## Yeni servis ekleme
 

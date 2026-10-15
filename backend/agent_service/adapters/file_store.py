@@ -17,11 +17,6 @@ def attachment_prefix(tenant_id: UUID) -> str:
     return f"attachments/{tenant_id}/"
 
 
-def workspace_key(tenant_id: UUID, workspace: UUID) -> str:
-    """Kalıcı çalışma alanı (ADR-053): kiracı önekli; süpürücü yaşına göre siler."""
-    return f"workspaces/{tenant_id}/{workspace}.tgz"
-
-
 class S3FileStore:
     def __init__(self, bucket: S3Bucket, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
         self._b, self._sessions, self._audit = bucket, sessions, audit   # denetim kaydı platform sözleşmesiyle
@@ -49,16 +44,6 @@ class S3FileStore:
             await self._audit(s, tenant_id).append("file.generated", str(file_id),
                                                    {"size": len(data), "assistant": assistant_slug, "by": user})
         return GeneratedFile(file_id, name, len(data), content_type)
-
-    async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:
-        key = workspace_key(tenant_id, workspace)
-        modified = await self._b.modified(key)
-        if modified is None or datetime.now(UTC) - modified > timedelta(seconds=max_age_s):
-            return None                                  # yok ya da süresi doldu: süpürücü siler
-        return await self._b.get(key)
-
-    async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None:
-        await self._b.put(workspace_key(tenant_id, workspace), data, "application/gzip")
 
     async def read_generated(self, key: str) -> bytes | None:
         """Çalıştırma API'sinde indirme (ADR-046): yalnızca generated/ öneki (agent-files politikası)."""

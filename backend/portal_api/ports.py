@@ -25,6 +25,7 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
     Notice,
     notify_job,
 )
+from modules.sandbox.contract import SandboxFiles  # noqa: F401 — M1 adım 6: sandbox sözleşmesi
 from modules.studio.contract import AssistantDeleted
 from portal_api.domain.agent_settings import AgentSettings
 from portal_api.domain.api_key import ApiKey, VerifiedKey
@@ -574,16 +575,6 @@ class AttachmentRepository(Protocol):
     async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
-
-
-class SandboxFiles(Protocol):
-    """Sandbox dosyaları (ADR-042): ham ek yaz / sil, üretilen dosyayı oku."""
-
-    async def put_raw(self, key: str, data: bytes, content_type: str) -> None: ...
-
-    async def delete_raw(self, key: str) -> None: ...
-
-    async def read_generated(self, key: str) -> bytes | None: ...
 
 
 class PublishRulesRepository(Protocol):

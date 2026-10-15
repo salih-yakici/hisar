@@ -57,12 +57,10 @@ async def bucket(rustfs):
     await b.aclose()
 
 
-async def test_put_get_modified_and_missing(bucket):
+async def test_put_get_and_missing(bucket):
     await bucket.put("t/1/a.txt", b"merhaba", "text/plain")
     assert await bucket.get("t/1/a.txt") == b"merhaba"
-    assert (await bucket.modified("t/1/a.txt")) is not None
     assert await bucket.get("t/1/yok.txt") is None
-    assert await bucket.modified("t/1/yok.txt") is None
 
 
 async def test_put_accepts_file_object(bucket, tmp_path):

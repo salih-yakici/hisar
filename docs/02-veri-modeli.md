@@ -761,8 +761,8 @@ CREATE TABLE tenant_sandbox_domains (                  -- RLS + FORCE, hisar_ro 
 );
 ```
 
-Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, nesne deposunda: `sandbox/workspaces/<kiracı>/<konuşma>.tgz`
-(süpürücü `sandbox_workspace_ttl_min` sonra siler). `conversations.id` artık portal-api'de önceden seçilebilir.
+Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, sandbox kümesinde (M1 adım 5): claim `w-<konuşma>`'nın diski,
+`sandbox_workspace_ttl_min` sonra denetleyici siler. `conversations.id` artık portal-api'de önceden seçilebilir.
 
 ## Dört göz (göç 0045, ADR-052)
 

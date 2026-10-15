@@ -953,12 +953,6 @@ class FakeSandbox:
 
     async def exec(self, tenant_id, session_id, argv, timeout_s=None):
         self.execs.append((argv, timeout_s))
-        if argv[0] == "tar":                                   # çalışma alanı arşivi (ADR-053)
-            self.files[".hisar/ws.tgz"] = b"ARSIV"
-            return ExecOutcome(0, "", "", 5, False, False)
-        if argv[:2] == ["bash", "-c"] and "tar xzf" in argv[2]:
-            self.restored = self.files.pop(".hisar/ws.tgz")
-            return ExecOutcome(0, "", "", 5, False, False)
         if self.exit_code:
             return ExecOutcome(self.exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
         self.files["cikti/rapor.xlsx"] = b"XLSX"
@@ -988,13 +982,6 @@ class FakeFiles:
         self.saved.append((user, assistant_slug, name, data, content_type, ttl_days))
         self.run_ids = getattr(self, "run_ids", []) + [run_id]
         return GeneratedFile(uuid.uuid4(), name, len(data), content_type)
-
-    async def load_workspace(self, tenant_id, workspace, max_age_s):
-        self.loaded = (tenant_id, workspace, max_age_s)
-        return getattr(self, "workspaces", {}).get((tenant_id, workspace))
-
-    async def save_workspace(self, tenant_id, workspace, data):
-        self.workspaces = getattr(self, "workspaces", {}) | {(tenant_id, workspace): data}
 
 
 def code_limits():
@@ -1068,43 +1055,27 @@ async def test_network_domains_only_when_assistant_allows():
     assert sandbox.domains == () and "Ağ yok" in run["description"]
 
 
-async def test_workspace_persists_across_turns_only_in_portal_chat():
-    """ADR-053: portal sohbetinde konuşmanın çalışma alanı saklanır ve sonraki turda geri yüklenir; API'de yok."""
-    conv = uuid.uuid4()
-    files = FakeFiles()
+async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
+    """ADR-053, M1 adım 5: portal sohbetinde oturum konuşmanın kalıcı alanında açılır (agent-sandbox diski); önceki
+    çıktılar onceki/ altına alınır, teslim edilmeyecek girdiler kapanışta silinir. API'de alan yok; alan sayısı
+    doluysa (oturum geçici) düzenleme de yok."""
+    conv, tidy = uuid.uuid4(), ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
     meta = {"hisar_workspace": str(conv)}
     sandbox = FakeSandbox()
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
-    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
-    assert files.workspaces == {(TENANT, conv): b"ARSIV"} and files.loaded == (TENANT, conv, 3600)
-    assert not hasattr(sandbox, "restored")                         # ilk tur: geri yüklenecek arşiv yok
-    sandbox = FakeSandbox()
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(2)"}), answer("Tamam."))
-    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
-    assert sandbox.restored == b"ARSIV"
-    assert any("onceki" in a[0][2] for a in sandbox.execs if a[0][:2] == ["bash", "-c"])
-    api_files, sandbox = FakeFiles(), FakeSandbox()
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
-    await code_runner(model, sandbox, api_files).handle(CALLER, body(model="assistant:veri", metadata=meta))
-    assert not hasattr(api_files, "loaded") and not hasattr(api_files, "workspaces")
-
-
-async def test_persistent_workspace_lives_in_the_sandbox_not_the_object_store():
-    """M1 adım 5: sandbox alanı tutuyorsa (agent-sandbox) oturum konuşmanın alanında açılır; arşiv kaydedilmez /
-    geri yüklenmez, önceki çıktılar onceki/ altına alınır, arşive girmeyenler kapanışta silinir."""
-    conv = uuid.uuid4()
-    files, sandbox = FakeFiles(), FakeSandbox()
     sandbox.persistent = True
     model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
-    await code_runner(model, sandbox, files).handle(PORTAL_USER, body(model="assistant:veri",
-                                                                     metadata={"hisar_workspace": str(conv)}))
+    await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
     spec = sandbox.workspace
     assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
-    assert not hasattr(files, "workspaces") and not hasattr(sandbox, "restored")      # nesne deposu kullanılmaz
     scripts = [a[0] for a in sandbox.execs]
-    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] for a in scripts)
-    assert ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"] in scripts
-    assert not any(a[:2] == ["tar", "czf"] for a in scripts)
+    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] for a in scripts) and tidy in scripts
+    for caller, persistent in ((CALLER, False), (PORTAL_USER, False)):
+        sandbox = FakeSandbox()
+        sandbox.persistent = persistent
+        model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+        await code_runner(model, sandbox, FakeFiles()).handle(caller, body(model="assistant:veri", metadata=meta))
+        assert (sandbox.workspace is None) == (caller is CALLER)
+        assert not any(a[0][:2] == ["bash", "-c"] or a[0] == tidy for a in sandbox.execs)
 
 
 async def test_failing_code_reports_error_and_session_still_closes():

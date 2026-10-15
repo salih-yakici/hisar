@@ -96,7 +96,7 @@ async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
     session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains,
                              workspace)
     return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network,
-                   persistent=getattr(session, "persistent", False))
+                   persistent=session.persistent)
 
 
 @router.post("/sessions/{session_id}/exec", response_model=ExecOut)

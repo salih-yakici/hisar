@@ -4,9 +4,8 @@ from fastapi import Request
 
 from hisar_core.service_token import require_service_token
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
-from modules.sandbox.services.sessions import SessionService
 
-Sessions = SessionService | AgentSandboxSessions          # M1 adım 3: SANDBOX_BACKEND (adım 6'da yalnızca ikincisi)
+Sessions = AgentSandboxSessions
 
 
 async def require_service(request: Request) -> None:

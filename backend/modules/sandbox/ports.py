@@ -1,6 +1,7 @@
 """sandbox modülünün dış bağımlılıkları (ANAYASA §4)."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -19,22 +20,14 @@ class DomainStore(Protocol):
         ...
 
 
-class Docker(Protocol):
-    """Docker Engine API (yalnızca süzgeçli vekilden, sandbox-docker-api; ADR-042). M1 adım 6'da kalkar."""
+class SandboxObjects(Protocol):
+    """Sandbox kovası (ADR-042): kiracı önekli ham ek ve üretilen dosya; süpürme için."""
 
-    async def create(self, spec: dict) -> str: ...
-
-    async def start(self, container_id: str) -> None: ...
-
-    async def exec(self, container_id: str, body: dict, max_bytes: int, timeout_s: float) -> tuple[bytes, int | None]:
-        """(çok kanallı akış, çıkış kodu). Akış `max_bytes`'ta kesilir."""
+    async def expired(self, prefix: str, older_than: timedelta) -> list[str]:
+        """Öneki taşıyan ve `older_than`'dan eski nesneler."""
         ...
 
-    async def state(self, container_id: str) -> dict | None: ...
-
-    async def remove(self, container_id: str) -> None: ...
-
-    async def list(self) -> list[dict]: ...
+    async def delete(self, keys: list[str]) -> None: ...
 
 
 class SandboxCluster(Protocol):

@@ -119,17 +119,13 @@ Skill betikleri, veri dönüştürme, dosya üretme (Excel, PDF), kod yorumlama 
   kurum paket kuramaz (ilk sürüm), ek paket ihtiyacı imaj sürümüyle gelir.
 - **Kimlik**: sandbox içine hiçbir anahtar girmez; MCP ve model çağrıları sandbox'tan değil harness'ten.
 - **Gözlem**: süre, çıkış kodu, kaynak kullanımı (içeriksiz); stdout / stderr yalnızca kullanıcının adımında.
-- **Docker erişimi (tek sunucu)**: Docker soketi host'ta root demek; hiçbir uygulama servisine verilmez.
-  sandbox-service konteynerleri **süzgeçli Docker API vekili** (`sandbox-docker-api`; izlemedeki `docker-api`
-  deseni: nginx + njs süzgeci) üzerinden açar. Vekil yalnızca şunlara izin verir: konteyner oluştur / başlat /
-  bekle / günlük / sil, yalnızca `hisar-sandbox` etiketli konteynerlerde; oluşturma gövdesi denetlenir:
-  `Runtime=runsc`, `NetworkMode=none`, `Privileged=false`, `CapDrop=ALL`, `ReadonlyRootfs`, yalnızca izinli
-  imaj, bağlama yok (yalnızca adlandırılmış çalışma alanı birimi), kaynak sınırları zorunlu. Uymayan istek 403.
-  Vekil ve sandbox-service ayrı, `internal` bir ağda; agent-service yalnızca sandbox-service'e erişir.
-- **gVisor kurulumu**: `runsc` host'a kurulur ve Docker'a çalışma zamanı olarak kaydedilir (`make sandbox-init`,
-  belgeli). **Yerel geliştirme (macOS)**: Docker Desktop'ta gVisor yok; sandbox-service `runsc` yoksa çalışmayı
-  reddeder. Yalnızca `SANDBOX_DEV_RUNC=1` ile `runc` + aynı kısıtlar (ağsız, ayrıcalıksız) kullanılır ve her
-  çıktıda "geliştirme: yalıtım zayıf" uyarısı; sunucuda bu değişken boş (`make check-env` denetler).
+- **Orkestrasyon (M1)**: sandbox'lar tek düğümlü k3s içinde agent-sandbox ile (denetleyici, SDK, `sandboxd`);
+  Docker soketi hiçbir uygulama servisine verilmez (H5'teki süzgeçli Docker vekili M1 adım 6'da kalktı).
+  sandbox-service kümede, Kubernetes API'ye dar yetkiyle (yalnızca `kurum-*` namespace'leri, ValidatingAdmissionPolicy);
+  şablon Pod Security `restricted`, ağ politikası (çıkış yok, giriş yalnızca sandbox-service'ten), kaynak sınırları.
+  agent-service yalnızca sandbox-service'e erişir (`sandboxk8s` iç ağı). Ayrıntı: `docs/08` › Sandbox.
+- **gVisor**: sunucuda `runsc` k3s'in containerd'sine kaydedilir, şablon `RuntimeClass gvisor` kullanır (M1 adım 7).
+  **Yerel geliştirme (macOS)**: gVisor yok; runc + aynı kısıtlar, sağlık ucunda ve logda "yalıtım zayıf".
 
 ## 6. Asistan yaşam döngüsü: sürüm, test, yayın
 

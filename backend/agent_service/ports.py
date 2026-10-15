@@ -163,14 +163,6 @@ class FileStore(Protocol):
 
     async def read_generated(self, key: str) -> bytes | None: ...
 
-    async def load_workspace(self, tenant_id: UUID, workspace: UUID, max_age_s: int) -> bytes | None:
-        """Konuşmanın kalıcı çalışma alanı (ADR-053): son kayıt `max_age_s`'den yeniyse arşiv, yoksa None."""
-        ...
-
-    async def save_workspace(self, tenant_id: UUID, workspace: UUID, data: bytes) -> None: ...
-
-
-
 
 # --- Çalıştırma API'si (ADR-046) -----------------------------------------------------------------------------------
 class RunStore(Protocol):

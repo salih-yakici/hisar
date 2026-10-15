@@ -583,8 +583,8 @@ services:
       LANGCHAIN_TRACING_V2: "false"
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
-      # kod çalıştırma (ADR-042); M1: kümedeki sandbox-service için .env'de http://sandbox-k8s:30840
-      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-service:8400}
+      # kod çalıştırma (ADR-042): kümedeki sandbox-service (NodePort, yalnızca sandboxk8s ağı)
+      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       OBJECTSTORE_ENDPOINT: objectstore:9000             # agent-files: ham eki oku, üretilen dosyayı yaz
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
@@ -601,7 +601,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
-    networks: [default, edge, metrics, sandbox, sandboxk8s]
+    networks: [default, edge, metrics, sandboxk8s]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -630,7 +630,7 @@ services:
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
       CATALOG_DIR: /etc/hisar/catalog
-      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-service:8400}
+      SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
       OBJECTSTORE_ENDPOINT: objectstore:9000
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
@@ -645,7 +645,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, sandbox, sandboxk8s]
+    networks: [default, sandboxk8s]
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -763,84 +763,7 @@ services:
       start_period: 20s
 
   # Doküman işleme (DBOS, H17). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
-  # Sandbox (ADR-042): kod çalıştırma. sandbox-service Docker soketini GÖRMEZ; yalnızca süzgeçli vekilden
-  # (sandbox-docker-api) etiketli, ağsız, ayrıcalıksız, sınırlı konteyner açar. agent-service yalnızca
-  # sandbox-service'e erişir (sandbox ağı); vekil yalnızca sandbox-service'e (sandboxdocker ağı).
-  sandbox-docker-api:
-    <<: [*restart, *hardened]
-    profiles: [app]
-    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
-    command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/sandbox.conf"]
-    group_add: ["${DOCKER_GID:-0}"]    # soketin grubu; kök değil
-    mem_limit: 64m
-    environment:
-      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:2}
-      SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}           # yalnızca yerel geliştirme: runc (yalıtım zayıf)
-      SANDBOX_MAX_MEMORY_BYTES: "2147483648"             # platform tavanları: kiracı kısıtı bunları aşamaz
-      SANDBOX_MAX_NANO_CPUS: "2000000000"
-      SANDBOX_MAX_PIDS: "256"
-      SANDBOX_MAX_TMPFS_MB: "1024"
-      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet   # ADR-053: ağlı oturumun tek izinli ağı
-    networks: [sandboxdocker]
-    volumes:
-      - ./sandbox/docker-api/nginx.conf:/etc/nginx/sandbox.conf:ro
-      - ./sandbox/docker-api/filter.js:/etc/nginx/sandbox-filter.js:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2375/_ping"]
-      interval: 15s
-
-  sandbox-service:
-    <<: [*restart, *hardened]
-    profiles: [app]
-    mem_limit: ${SANDBOX_SERVICE_MEM_LIMIT:-256m}
-    image: hisar-backend:local
-    command: ["uvicorn", "apps.sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
-    environment:
-      DOCKER_API_URL: http://sandbox-docker-api:2375
-      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-hisar-sandbox:2}
-      SANDBOX_DEV_RUNC: ${SANDBOX_DEV_RUNC:-}
-      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
-      # Ağ çıkışı (ADR-053): izin listesi olan oturum sandboxnet'e bağlanır, yalnızca sandbox-egress'ten çıkar
-      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet
-      SANDBOX_EGRESS_ADDR: 172.30.244.250:3128
-      SANDBOX_EGRESS_SECRET: ${SANDBOX_EGRESS_SECRET}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      METRICS_PORT: "9464"
-      EXPOSE_API_DOCS: "false"
-    networks: [sandbox, sandboxdocker, metrics]
-    depends_on:
-      portal-api: {condition: service_started}           # imajı portal-api derler
-      sandbox-docker-api: {condition: service_healthy}
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
-      interval: 15s
-      start_period: 15s
-
-  # Sandbox ağ çıkışı (ADR-053): ağlı sandbox konteynerlerinin TEK çıkışı. Yalnızca HTTPS tüneli (CONNECT :443),
-  # oturum belirteci (imzalı izin listesi) zorunlu, ad burada çözülür, yalnızca genel adreslere bağlanılır.
-  # sandboxnet'te sabit adres (konteynerde DNS yok); dışarı outbound'dan.
-  sandbox-egress:
-    <<: [*restart, *hardened]
-    profiles: [app]
-    mem_limit: ${SANDBOX_EGRESS_MEM_LIMIT:-128m}
-    image: hisar-backend:local
-    command: ["python", "-m", "apps.sandbox_egress.main"]
-    environment:
-      SANDBOX_EGRESS_SECRET: ${SANDBOX_EGRESS_SECRET}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    # Metrik portu yok (sandbox ağından erişilebilir olurdu); kararlar logda
-    networks:
-      sandboxnet: {ipv4_address: 172.30.244.250}
-      outbound: {}
-    depends_on:
-      portal-api: {condition: service_started}           # imajı portal-api derler
-    healthcheck:
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 3)"]
-      interval: 15s
-      start_period: 10s
-
-  # Sandbox imajı (yalnızca derleme): make sandbox-image. Konteyneri sandbox-service açar, compose değil.
+  # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
   sandbox-image:
     profiles: [build]
     image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
@@ -857,13 +780,13 @@ services:
       dockerfile: packages/sandboxd/Dockerfile
       args: {GIT_VERSION: v1.0.6, GIT_SHA: cd0761d5001baaf293460cd382ee318744d6b249}
 
-  # Sandbox kümesi (M1, ADR-065 taslağı): tek düğümlü k3s; sandbox'lar agent-sandbox ile burada koşar. k3d'nin yaptığı
-  # gibi privileged konteyner (kendi containerd'si; Docker soketi yok). Temel nesneler ve agent-sandbox manifesti
-  # açılışta uygulanır (k3s auto-deploy). API yalnızca 127.0.0.1. Geçiş boyunca isteğe bağlı profil; adım 6'da
-  # varsayılan olur ve sandbox-service + sandbox-docker-api'nin Docker yolu kalkar.
+  # Sandbox kümesi (M1, ADR-042 / ADR-065): tek düğümlü k3s; kod çalıştırma (sandbox-service, çıkış vekili,
+  # sandbox'lar) agent-sandbox ile burada koşar. k3d'nin yaptığı gibi privileged konteyner (kendi containerd'si;
+  # Docker soketi yok). Temel nesneler ve agent-sandbox manifesti açılışta uygulanır (k3s auto-deploy); servisler
+  # make up-app'te (sandbox-cluster-service). API yalnızca 127.0.0.1.
   sandbox-k8s:
     <<: *restart
-    profiles: [sandbox-k8s]
+    profiles: [app]
     image: rancher/k3s:v1.35.5-k3s1@sha256:2074403abe1bded11ef3dde09d457e13be8e0b64c218b1c4f8269b4565cfbc65
     command:
       - server
@@ -884,6 +807,7 @@ services:
       - ./sandbox/k8s/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-hisar.conf:ro
       - ./sandbox/k8s/agent-sandbox-v1.0.6.yaml:/var/lib/rancher/k3s/server/manifests/agent-sandbox.yaml:ro
       - ./sandbox/k8s/hisar-base.yaml:/var/lib/rancher/k3s/server/manifests/hisar-base.yaml:ro
+      - sandboxk8sscrape:/var/lib/hisar-scrape            # Prometheus'un salt okunur belirteci (make sandbox-cluster-up)
     ports: ["127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}:6443"]
     networks:
       outbound: {}
@@ -957,9 +881,10 @@ services:
     volumes:
       - ./observability/prometheus:/etc/prometheus:ro
       - promdata:/prometheus
+      - sandboxk8sscrape:/var/lib/hisar-k8s:ro            # M1: sandbox kümesinin salt okunur belirteci + CA
     ports: ["127.0.0.1:9090:9090"]
-    # metrics: kazıdığı servisler; LiteLLM bu ağda değil (Y4, ADR-021)
-    networks: [metrics, monitoring]
+    # metrics: kazıdığı servisler; LiteLLM bu ağda değil (Y4, ADR-021). sandboxk8s: kümenin API'si ve kubelet'i
+    networks: [metrics, monitoring, sandboxk8s]
     extra_hosts: ["host.docker.internal:host-gateway"]   # geliştirme biçiminde host'taki servisler
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
@@ -1166,25 +1091,15 @@ networks:
     internal: true
   dockerapi:           # Y5: yalnızca alloy ↔ docker-api vekili; dışarı rota yok
     internal: true
-  sandbox:             # ADR-042: yalnızca agent-service ↔ sandbox-service
-    internal: true
-  sandboxdocker:       # ADR-042: yalnızca sandbox-service ↔ sandbox-docker-api (Docker soketi)
-    internal: true
   # M1: agent-service / runs-worker ↔ kümedeki sandbox-service (k3s NodePort 30840 yalnızca bu alt ağda)
   sandboxk8s:
     internal: true
     ipam:
       config: [{subnet: 172.30.245.0/24, ip_range: 172.30.245.128/25}]
-  # ADR-053: ağlı sandbox konteynerleri ↔ sandbox-egress yalnızca. internal: dışarı rota yok; ad sabit (vekil
-  # süzgeci yalnızca bu ağa izin verir, compose dışında açılan konteynerler bu adla bağlanır)
-  sandboxnet:
-    name: ${COMPOSE_PROJECT_NAME:-hisar}_sandboxnet
-    internal: true
-    ipam:
-      config: [{subnet: 172.30.244.0/24, ip_range: 172.30.244.0/25}]
 
 volumes:
   sandboxk8s:          # M1: k3s durumu (etcd yerine sqlite, imajlar, sandbox diskleri); kümeyi koddan yeniden kurmak yeter
+  sandboxk8sscrape:    # M1: Prometheus'un küme belirteci + CA (make sandbox-cluster-up yazar)
   pgdata:
   redisdata:
   langfuseredisdata:

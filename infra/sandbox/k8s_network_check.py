@@ -12,7 +12,7 @@ import httpx
 URL = os.environ.get("SANDBOX_K8S_URL", "http://sandbox-k8s:30840")
 PROXY = "10.43.200.53:3128"
 c = httpx.Client(base_url=URL, headers={"x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"]}, timeout=180)
-T = str(uuid.uuid4())
+T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())       # make sandbox-check verir ve sonda siler
 LIM = {"cpu_millis": 1000, "memory_mb": 256, "pids": 64, "disk_mb": 64, "exec_timeout_s": 20, "ttl_s": 300}
 results = []
 

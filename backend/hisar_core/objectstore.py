@@ -86,12 +86,6 @@ class S3Bucket:
             except (HttpError, OSError) as exc:
                 raise self._fail("get_object", type(exc).__name__, time.perf_counter()) from exc
 
-    async def modified(self, key: str) -> datetime | None:
-        try:
-            return (await self._call("head_object", Bucket=self.bucket, Key=key))["LastModified"]
-        except _Missing:
-            return None
-
     async def list(self, prefix: str) -> AsyncIterator[ObjectInfo]:
         client, started = await self._open(), time.perf_counter()
         try:

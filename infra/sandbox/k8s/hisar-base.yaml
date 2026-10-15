@@ -2,6 +2,7 @@
 #
 # - hisar-sandbox: sandbox-service'in namespace'i (servis adım 3'te buraya gelir).
 # - sandbox-egress: ağ çıkış vekili (adım 4).
+# - hisar-monitoring: Prometheus'un servis hesabı (adım 6, en altta).
 # - Kurum namespace'leri (`kurum-<kısa ad>`) sandbox-service tarafından ilk kullanımda açılır; burada yok.
 #
 # Yetki: sandbox-service'in ClusterRole'ü yalnızca sandbox nesneleri, namespace ve kota. Kubernetes RBAC etiketle
@@ -133,3 +134,66 @@ metadata: {name: hisar-sandbox-tenant-namespaces}
 spec:
   policyName: hisar-sandbox-tenant-namespaces
   validationActions: [Deny]
+---
+# İzleme (M1 adım 6): Compose'daki Prometheus kümeyi API sunucusu üzerinden kazır (kubernetes_sd). Yetki salt okuma
+# ve dar: düğüm listesi + kubelet metrikleri (`nodes/metrics`; `nodes/proxy` DEĞİL — komut çalıştırmaya açılır) ve
+# yalnızca yönetici namespace'lerinde pod listesi + pod metriği (`pods/proxy`; kurum namespace'lerinde yok:
+# sandboxd'ye istek atılamaz). Belirteç make sandbox-cluster-up'ta Prometheus'un salt okunur volume'una yazılır.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hisar-monitoring
+  labels: {hisar.io/role: monitoring, pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: prometheus, namespace: hisar-monitoring}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: prometheus-token
+  namespace: hisar-monitoring
+  annotations: {kubernetes.io/service-account.name: prometheus}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: hisar-prometheus-nodes}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: hisar-prometheus-nodes}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hisar-prometheus-nodes}
+subjects: [{kind: ServiceAccount, name: prometheus, namespace: hisar-monitoring}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: hisar-prometheus-pods}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/proxy]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: hisar-prometheus-pods, namespace: hisar-sandbox}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hisar-prometheus-pods}
+subjects: [{kind: ServiceAccount, name: prometheus, namespace: hisar-monitoring}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: hisar-prometheus-pods, namespace: agent-sandbox-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hisar-prometheus-pods}
+subjects: [{kind: ServiceAccount, name: prometheus, namespace: hisar-monitoring}]

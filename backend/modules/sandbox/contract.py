@@ -162,3 +162,13 @@ def host_allowed(host: str, patterns: list[str] | tuple[str, ...]) -> bool:
         elif name == pattern:
             return True
     return False
+
+
+class SandboxFiles(Protocol):
+    """Sandbox dosyaları (ADR-042): ham ek yaz / sil, üretilen dosyayı oku (portal; kiracı öneki çağıranda)."""
+
+    async def put_raw(self, key: str, data: bytes, content_type: str) -> None: ...
+
+    async def delete_raw(self, key: str) -> None: ...
+
+    async def read_generated(self, key: str) -> bytes | None: ...

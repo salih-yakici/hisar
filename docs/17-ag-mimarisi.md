@@ -75,11 +75,12 @@ Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik,
 
 ### 4.3 Sandbox (ADR-042)
 
-Kod çalıştırma konteynerleri varsayılan olarak **ağsızdır** (`NetworkMode=none`): ne iç servislere (Postgres, Redis,
-LiteLLM) ne internete erişir. Kurum izin listesi tanımlarsa (ADR-053) ağlı oturum yalnızca iç `sandboxnet` ağına
-bağlanır; tek çıkış `sandbox-egress` vekilidir ve yalnızca listedeki alan adlarına 443/TCP açar (iç / özel adresler
-reddedilir, konteynerde DNS yok) — ağ ekibi için Ç9. sandbox-service ile Docker vekili dışarıya port açmaz; yalnızca
-uygulama sunucusundaki iç Docker ağlarında konuşur.
+Kod çalıştırma sandbox kümesinde (k3s + agent-sandbox, M1). Sandbox pod'ları varsayılan olarak **ağsızdır**
+(NetworkPolicy: çıkış yok, giriş yalnızca sandbox-service'ten): ne iç servislere (Postgres, Redis, LiteLLM) ne
+internete erişir. Kurum izin listesi tanımlarsa (ADR-053) ağlı oturumun tek çıkışı kümedeki `sandbox-egress`
+vekilidir ve yalnızca listedeki alan adlarına 443/TCP açar (iç / özel adresler reddedilir, sandbox'ta DNS yok) — ağ
+ekibi için Ç9. Küme dışarıya port açmaz: API yalnızca 127.0.0.1, sandbox-service yalnızca uygulama sunucusundaki iç
+`sandboxk8s` Docker ağında (NodePort 30840).
 
 ## 5. Sunucularda dinleyen portlar (ölçüm, 2026-10-09)
 

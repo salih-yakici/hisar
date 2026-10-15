@@ -34,6 +34,45 @@ scrape_configs:
   - job_name: redis
     static_configs: [{targets: ["redis-exporter:9121"], labels: {service: redis}}]
 
+  # Sandbox kümesi (M1 adım 6): Kubernetes API'si üzerinden, salt okunur servis hesabıyla (infra/sandbox/k8s/
+  # hisar-base.yaml). Pod'lar: yalnızca yönetici namespace'lerinde, `prometheus.io/scrape` duyurulanlar
+  # (sandbox-service, agent-sandbox denetleyicisi); API sunucusunun pod vekilinden (pod IP'si Compose'dan görünmez).
+  - job_name: sandbox-pods
+    scheme: https
+    authorization: {credentials_file: /var/lib/hisar-k8s/token}
+    tls_config: {ca_file: /var/lib/hisar-k8s/ca.crt}
+    kubernetes_sd_configs:
+      - role: pod
+        api_server: https://sandbox-k8s:6443
+        authorization: {credentials_file: /var/lib/hisar-k8s/token}
+        tls_config: {ca_file: /var/lib/hisar-k8s/ca.crt}
+        namespaces: {names: [hisar-sandbox, agent-sandbox-system]}
+    relabel_configs:
+      - {source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape], regex: "true", action: keep}
+      - {source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep}
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_name,
+                        __meta_kubernetes_pod_annotation_prometheus_io_port]
+        regex: (.+);(.+);(.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/namespaces/$1/pods/$2:$3/proxy/metrics
+      - {target_label: __address__, replacement: "sandbox-k8s:6443"}
+      - {source_labels: [__meta_kubernetes_pod_label_app], target_label: service}
+      - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+
+  # Kubelet'in konteyner metrikleri (cAdvisor): kurumların sandbox pod'larının CPU / bellek / OOM'u (içerik yok)
+  - job_name: sandbox-kubelet
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization: {credentials_file: /var/lib/hisar-k8s/token}
+    tls_config: {ca_file: /var/lib/hisar-k8s/ca.crt}
+    kubernetes_sd_configs:
+      - role: node
+        api_server: https://sandbox-k8s:6443
+        authorization: {credentials_file: /var/lib/hisar-k8s/token}
+        tls_config: {ca_file: /var/lib/hisar-k8s/ca.crt}
+    relabel_configs:
+      - {target_label: service, replacement: sandbox-kubelet}
+
   # GPU sunucusu (1.9): vLLM, dcgm-exporter, node-exporter. Yerelde dosya boş.
   - job_name: gpu
     file_sd_configs: [{files: ["/etc/prometheus/targets/gpu.yml"]}]

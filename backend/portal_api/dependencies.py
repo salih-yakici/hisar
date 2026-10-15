@@ -40,6 +40,7 @@ from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
 from modules.sandbox.adapters.pg_domains import PgDomainStore
+from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains
 from modules.sandbox.services.domains import SandboxDomainsService
 from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
@@ -64,7 +65,6 @@ from portal_api.adapters.redis_stores import (
     RedisSessionStore,
 )
 from portal_api.adapters.s3_store import S3ObjectStore
-from portal_api.adapters.sandbox_files import S3SandboxFiles
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings

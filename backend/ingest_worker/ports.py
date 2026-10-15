@@ -86,12 +86,6 @@ class ObjectStore(Protocol):
 
     async def delete(self, keys: list[str]) -> None: ...
 
-    async def sandbox_expired(self, prefix: str, older_than: timedelta) -> list[str]:
-        """Sandbox kovasında öneki taşıyan ve `older_than`'dan eski nesneler (ADR-042)."""
-        ...
-
-    async def delete_sandbox(self, keys: list[str]) -> None: ...
-
 
 class Embedder(Protocol):
     model: str

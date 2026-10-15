@@ -44,39 +44,20 @@ def test_only_proxy_touches_docker_socket(file, services):
         mounts = " ".join(str(v) for v in svc.get("volumes", []))
         assert "/var/lib/docker" not in mounts and "containerd.sock" not in mounts, f"{file}:{name}"
         if "docker.sock" in mounts:
-            assert name in ("docker-api", "sandbox-docker-api"), f"{file}:{name} soketi doğrudan bağlıyor"
+            assert name == "docker-api", f"{file}:{name} soketi doğrudan bağlıyor"
     proxy = services["docker-api"]
     assert proxy["networks"] == ["dockerapi"] and "ports" not in proxy
     assert proxy.get("user") in (None, "") and proxy["cap_drop"] == ["ALL"]      # imajın yetkisiz kullanıcısı
 
 
-def test_sandbox_reaches_docker_only_through_filtering_proxy():
-    """ADR-042: sandbox-service soketi görmez; vekil yalnızca sandbox-service ile aynı iç ağda, dışarı portu yok;
-    agent-service ve runs-worker yalnızca sandbox-service'e (sandbox ağı) erişir."""
+def test_sandbox_runs_only_in_the_cluster():
+    """M1 adım 6: Docker yolu (sandbox-docker-api, Compose'daki sandbox-service ve vekil, sandboxnet) yok; harness
+    varsayılan olarak kümedeki sandbox-service'e gider."""
     services, networks = COMPOSE["services"], COMPOSE["networks"]
-    proxy, svc = services["sandbox-docker-api"], services["sandbox-service"]
-    assert proxy["networks"] == ["sandboxdocker"] and "ports" not in proxy and proxy["cap_drop"] == ["ALL"]
-    assert "docker.sock" not in " ".join(map(str, svc.get("volumes", []))) and "ports" not in svc
-    assert networks["sandbox"] == {"internal": True} and networks["sandboxdocker"] == {"internal": True}
-    members = {n: {k for k, s in services.items() if net in (s.get("networks") or [])}
-               for n, net in (("sandbox", "sandbox"), ("docker", "sandboxdocker"))}
-    assert members == {"sandbox": {"agent-service", "runs-worker", "sandbox-service"},   # runs-worker: ADR-048
-                       "docker": {"sandbox-docker-api", "sandbox-service"}}
-
-
-def test_sandbox_proxy_never_exposes_build_images_or_archive():
-    conf = (INFRA_DIR / "sandbox/docker-api/nginx.conf").read_text(encoding="utf-8")
-    locations = [line for line in conf.splitlines() if line.strip().startswith("location")]
-    for forbidden in ("archive", "images", "build", "volumes", "networks", "secrets", "swarm", "plugins", "attach"):
-        assert all(forbidden not in line for line in locations), forbidden
-    public = conf.split("listen 127.0.0.1:2376")[0]            # dışa açık sunucu (2375); ham sunucu ayrı denetlenir
-    for block in public.split("location ")[1:]:
-        body = block.split("\n    }", 1)[0]                     # konum bloğu (iç limit_except dahil)
-        # her kimliğe dayalı işlem etiket denetiminden geçer; oluşturma ve liste njs süzgecinde
-        assert ("auth_request /_authorize" in body or "js_content" in body or "return 403" in body
-                or "internal;" in body or "_ping" in block.split("{", 1)[0]), block[:80]
-    assert "listen 2375" in public and "listen 127.0.0.1:2376" in conf   # ham Docker yalnızca konteyner içinden
-    assert "listen 0.0.0.0:2376" not in conf and "listen 2376" not in conf
+    assert not {"sandbox-docker-api", "sandbox-service", "sandbox-egress"} & set(services)
+    assert not {"sandbox", "sandboxdocker", "sandboxnet"} & set(networks)
+    for name in ("agent-service", "runs-worker"):
+        assert services[name]["environment"]["SANDBOX_SERVICE_URL"] == "${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}"
 
 
 @pytest.mark.parametrize("services", [SERVICES, GPU])
@@ -141,23 +122,6 @@ def test_bucket_listing_policies_allow_bucket_location():
                 assert "s3:GetBucketLocation" in actions, path.name
 
 
-def test_sandbox_network_reaches_only_the_egress_proxy():
-    """ADR-053: ağlı sandbox konteynerleri sandboxnet'te; ağ iç (dışarı rota yok), üyesi yalnızca sandbox-egress
-    (sabit adres). Vekil sertleştirilmiş, portu yayınlanmamış; sandbox-service ve Docker süzgeci aynı ağ adını bilir."""
-    services, networks = COMPOSE["services"], COMPOSE["networks"]
-    net = networks["sandboxnet"]
-    assert net["internal"] is True and net["name"].endswith("_sandboxnet")
-    members = {k for k, s in services.items() if "sandboxnet" in (s.get("networks") or [])}
-    assert members == {"sandbox-egress"}
-    egress = services["sandbox-egress"]
-    assert egress["networks"]["sandboxnet"]["ipv4_address"] == "172.30.244.250" and "ports" not in egress
-    assert egress["cap_drop"] == ["ALL"] and egress["read_only"] is True
-    assert set(egress["networks"]) == {"sandboxnet", "outbound"}      # metrik / iç ağ yok: sandbox'tan erişilemez
-    svc_env, proxy_env = services["sandbox-service"]["environment"], services["sandbox-docker-api"]["environment"]
-    assert svc_env["SANDBOX_NETWORK"] == proxy_env["SANDBOX_NETWORK"] == net["name"]
-    assert svc_env["SANDBOX_EGRESS_ADDR"].startswith("172.30.244.250:")
-
-
 # ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
 ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandboxd-image", "gpu-test",
@@ -209,11 +173,12 @@ SANDBOXD_COMMIT = "cd0761d5001baaf293460cd382ee318744d6b249"                    
 
 
 def test_cluster_sandbox_service_reachable_only_from_harness():
-    """M1 adım 3: kümedeki sandbox-service'e yalnızca agent-service ve runs-worker (sandboxk8s, iç ağ); kube-proxy
+    """M1 adım 3: kümedeki sandbox-service'e yalnızca agent-service ve runs-worker (sandboxk8s, iç ağ; Prometheus kazır); kube-proxy
     NodePort'u yalnızca o alt ağda açar (k3s'in outbound arayüzünde değil)."""
     services, networks = COMPOSE["services"], COMPOSE["networks"]
     members = {k for k, s in services.items() if "sandboxk8s" in (s.get("networks") or [])}
-    assert members == {"agent-service", "runs-worker", "sandbox-k8s"} and networks["sandboxk8s"]["internal"] is True
+    assert members == {"agent-service", "runs-worker", "sandbox-k8s", "prometheus"}       # prometheus: kazıma (adım 6)
+    assert networks["sandboxk8s"]["internal"] is True
     subnet = networks["sandboxk8s"]["ipam"]["config"][0]["subnet"]
     assert f"--kube-proxy-arg=nodeport-addresses={subnet}" in services["sandbox-k8s"]["command"]
 
@@ -222,7 +187,7 @@ def test_only_the_sandbox_cluster_is_privileged():
     """M1 K4: k3s kendi containerd'sini yönetir; privileged yalnızca o, API yalnızca 127.0.0.1, Docker soketi yok."""
     assert [n for n, s in SERVICES.items() if s.get("privileged")] == ["sandbox-k8s"]
     k3s = SERVICES["sandbox-k8s"]
-    assert "@sha256:" in k3s["image"] and k3s["profiles"] == ["sandbox-k8s"]
+    assert "@sha256:" in k3s["image"] and k3s["profiles"] == ["app"]
     assert all(p.startswith("127.0.0.1:") for p in k3s["ports"])
     assert "docker.sock" not in " ".join(map(str, k3s["volumes"]))
     assert all(v.endswith(":ro") for v in k3s["volumes"] if v.startswith("./"))
@@ -271,3 +236,19 @@ def test_sandbox_workload_cannot_outrank_its_managers():
     from modules.sandbox.domain.spec import Limits
     t = k8s.template("t", Limits(1000, 256, 64, 64, 8, 300), k8s.Images("a", "b"))
     assert t["spec"]["podTemplate"]["spec"]["priorityClassName"] == "hisar-sandbox-workload"
+
+
+def test_prometheus_reads_the_cluster_with_least_privilege():
+    """M1 adım 6: Prometheus'un servis hesabı yalnızca okur; kubelet'e `nodes/proxy` değil `nodes/metrics`, pod
+    vekili yalnızca yönetici namespace'lerinde (kurum namespace'lerindeki sandboxd'ye erişemez)."""
+    docs = {(d["kind"], d["metadata"]["name"], d["metadata"].get("namespace")): d
+            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8")) if d}
+    rules = [r for kind, name, _ in docs if kind == "ClusterRole" and name.startswith("hisar-prometheus")
+             for r in docs[(kind, name, None)]["rules"]]
+    assert {v for r in rules for v in r["verbs"]} <= {"get", "list", "watch"}
+    assert "nodes/proxy" not in {res for r in rules for res in r["resources"]}
+    pod_bindings = {ns for kind, name, ns in docs if kind == "RoleBinding" and name == "hisar-prometheus-pods"}
+    assert pod_bindings == {"hisar-sandbox", "agent-sandbox-system"}
+    assert not [n for kind, n, _ in docs if kind == "ClusterRoleBinding" and n == "hisar-prometheus-pods"]
+    scrape = (INFRA_DIR / "observability/prometheus/prometheus.yml").read_text(encoding="utf-8")
+    assert "names: [hisar-sandbox, agent-sandbox-system]" in scrape

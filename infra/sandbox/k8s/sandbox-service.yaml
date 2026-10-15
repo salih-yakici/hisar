@@ -8,7 +8,9 @@ spec:
   replicas: 2                              # çok kopya: oturum durumu Kubernetes'te (claim)
   selector: {matchLabels: {app: sandbox-service}}
   template:
-    metadata: {labels: {app: sandbox-service}}
+    metadata:
+      labels: {app: sandbox-service}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "9464"}   # API sunucusu üzerinden (M1 adım 6)
     spec:
       serviceAccountName: sandbox-service
       enableServiceLinks: false
@@ -21,7 +23,6 @@ spec:
           imagePullPolicy: Never
           command: ["uvicorn", "apps.sandbox_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
           env:
-            - {name: SANDBOX_BACKEND, value: agent-sandbox}
             - {name: SANDBOX_IMAGE, value: "hisar-sandbox:2"}
             - {name: SANDBOXD_IMAGE, value: "hisar-sandboxd:v1.0.6"}
             - {name: SANDBOX_RUNTIME_CLASS, value: ""}      # sunucu: gvisor (docs/08 › Sandbox kümesi)

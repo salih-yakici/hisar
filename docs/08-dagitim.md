@@ -126,10 +126,8 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
-| `sandbox-service` | `hisar-backend` | `uvicorn sandbox_service.main:app` (8400); kod çalıştırma (ADR-042). Yalnızca `sandbox` (agent-service) ve `sandboxdocker` (vekil) iç ağlarında; Docker soketini görmez; açılışta deneme konteyneri açamazsa başlamaz |
-| `sandbox-docker-api` | nginx-unprivileged + njs | Docker soketine erişen TEK uygulama konteyneri: yalnızca kısıtları taşıyan `hisar-sandbox` konteyneri oluşturur, yalnızca o etiketlilerde başlat / exec / sil (`infra/sandbox/docker-api`); dışarı portu yok |
-| `sandbox-egress` | `hisar-backend` | `python -m sandbox_service.egress` (3128); ağlı sandbox'ların TEK çıkışı (ADR-053): yalnızca `CONNECT ad:443`, imzalı oturum belirteci, izinli alan, genel adres. Yalnızca `sandboxnet` (sabit 172.30.244.250) ve `outbound`; metrik portu yok |
-| (sandbox konteynerleri) | `hisar-sandbox:2` (`make sandbox-image`) | kısa ömürlü; gVisor (`runsc`), ağ yok, kök değil, salt okunur kök, tmpfs çalışma alanı, CPU / bellek / süreç sınırı, `sleep <ttl>` + AutoRemove |
+| `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
+| (sandbox pod'ları) | `hisar-sandbox:2` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn portal_api.ops_main:app`) yalnızca `OPS_HOST`
 üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
@@ -168,67 +166,57 @@ konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapal
 Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve `tests/test_proxy_allowlist.py`
 (yeni uç izin listesine eklenmeden test geçmez).
 
-### Sandbox (ADR-042)
+### Sandbox (ADR-042, M1): k3s + agent-sandbox
 
-- **Sunucuda gVisor zorunlu**: `make sandbox-init` (root; gVisor apt deposu, `runsc install`, Docker yeniden başlar),
-  sonra `make sandbox-image` ve `make up-app`. sandbox-service runsc ile deneme konteyneri açamazsa başlamaz.
-- **Yerel (macOS)**: Docker Desktop'ta gVisor yok; `.env` içinde `SANDBOX_DEV_RUNC=1` → runc + aynı kısıtlar,
-  sağlık ucunda `isolation: runc-dev`, logda `sandbox.weak_isolation`. Sunucuda bu değişken boş olmalı (`make check-env`).
-- **Kaçış denetimi**: `make sandbox-check` (ağ, soket, kök yazma, fork bombası, bellek, süre, yetkiler, yol kaçışı,
-  kiracı ayrımı, vekilin yasak oluşturma istekleri). Sunucu kurulumunda runsc ile koşulur ve çıktı gözden geçirilir.
-- **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
-  (7 gün), `workspaces/<kiracı>/` konuşmanın çalışma alanı (`sandbox_workspace_ttl_min`, ADR-053); ingest-worker'ın
-  `sandbox.sweep_objects` işi nesne yaşına göre siler (silme yetkisi yalnızca orada), kayıtları runs-worker siler. Kullanıcılar ve politikalar `infra/objectstore/sandbox-*.json`.
-- **Ağ (ADR-053)**: `sandboxnet` (iç, 172.30.244.0/24, adı `<proje>_sandboxnet` — vekil süzgeci ve sandbox-service
-  aynı adı bilir). Kaçış denetimi ağ denemelerini de yapar (izinli alan 200; izinsiz alan, düz HTTP, IP, belirteçsiz
-  istek reddedilir; vekili atlama, DNS, iç port kapalı) — internet gerektirir (example.com).
-
-### Sandbox kümesi: k3s + agent-sandbox (M1, geçişte; `docs/planlar/M1.md`)
-
-M1 boyunca isteğe bağlı profil (`sandbox-k8s`); adım 6'da varsayılan olur, yukarıdaki Docker yolu kalkar.
-- **sandbox-k8s** (`rancher/k3s`, özetle sabit, `privileged`: kendi containerd'si; Docker soketi yok). API yalnızca
-  `127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}`, ağı `outbound` (temel imajlar ve çıkış vekili için). Durum
-  `sandboxk8s` volume'unda; kümede yedeklenecek kalıcı veri yok, nesneler koddan yeniden kurulur.
-- **Açılışta uygulananlar** (k3s auto-deploy, salt okunur bağlı): `infra/sandbox/k8s/agent-sandbox-v1.0.6.yaml`
-  (yayın manifesti, özeti testte) ve `hisar-base.yaml` (namespace'ler, sandbox-service RBAC'ı, iki
-  ValidatingAdmissionPolicy: sandbox-service yalnızca `kurum-*` + `hisar.io/tenant` + Pod Security `restricted`
-  namespace'lerde yazar). Kubelet ek ayarı `kubelet.conf` (`podPidsLimit` 256 = platform tavanı,
-  `singleProcessOOMKill`).
-- **Komutlar**: `make sandbox-cluster-up` (küme + `sandbox-cluster-images`: sandbox ve `sandboxd` imajları kümenin
-  containerd'sine), `make sandbox-cluster-down` (durdurur, durum kalır), `make sandbox-check-k8s` (kaçış denetimi:
-  ağ, jeton, kök, yetki, fork bombası, bellek, süre, paketler, başka kurumdan `sandboxd`'ye erişim, sandbox-service'in
-  kurum dışı yazması, yetkili pod).
+Kod çalıştırma tek düğümlü k3s içinde agent-sandbox ile koşar (`docs/planlar/M1.md`); platformun geri kalanı
+Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service ve vekil) M1 adım 6'da kalktı.
+- **Kurulum**: `make up-app` Compose servislerinden sonra `sandbox-cluster-up` (küme, sandbox ve `sandboxd`
+  imajları kümenin containerd'sine, denetleyiciye öncelik + istek patch'i, Prometheus belirteci) ve
+  `sandbox-cluster-service` (backend imajı kümeye, belirteç Secret'ları `.env`'den — değer basılmaz,
+  `infra/sandbox/k8s/sandbox-service.yaml` + `sandbox-egress.yaml`) koşar. `make sandbox-cluster-down` durdurur
+  (durum kalır).
+- **sandbox-k8s** API'si yalnızca `127.0.0.1:${SANDBOX_K8S_API_PORT:-6443}`, ağı `outbound` (temel imajlar, vekil)
+  ve `sandboxk8s` (iç; agent-service, runs-worker, Prometheus). Durum `sandboxk8s` volume'unda: sandbox diskleri dışında
+  kalıcı veri yok, nesneler koddan yeniden kurulur. Düğüm adı ve IP'si sabit (`hostname`, `--node-ip`); kube-proxy
+  NodePort'u yalnızca `sandboxk8s` alt ağında açar.
+- **Açılışta uygulananlar** (k3s auto-deploy, salt okunur bağlı): `agent-sandbox-v1.0.6.yaml` (yayın manifesti, özeti
+  testte) ve `hisar-base.yaml`: namespace'ler, sandbox-service RBAC'ı, iki ValidatingAdmissionPolicy (sandbox-service
+  yalnızca `kurum-*` + `hisar.io/tenant` + Pod Security `restricted` namespace'lerde yazar; sandbox yalnızca
+  `hisar-sandbox-workload` önceliğini kullanır), PriorityClass'lar, Prometheus'un salt okunur hesabı. Kubelet ek ayarı
+  `kubelet.conf` (`podPidsLimit` 256 = platform tavanı, `singleProcessOOMKill`).
+- **Kurumun alanı** (`kurum-<kimlik>` namespace, kota, şablonlar, hazır havuz `SANDBOX_WARM_POOL`) ilk oturumda
+  kurulur; sınır değişince yeni şablon + havuz, eskisi silinir. agent-service ve runs-worker
+  `SANDBOX_SERVICE_URL` (varsayılan `http://sandbox-k8s:30840`) ile, servis belirteciyle çağırır.
 - **`sandboxd`** (agent-sandbox'ın sandbox içi daemon'ı): sürümlü resmî imaj yok; `sandboxd-image` v1.0.6 commit'inden
-  projenin Dockerfile'ıyla derlenir, sandbox pod'una initContainer ile ikili olarak girer.
+  projenin Dockerfile'ıyla derlenir, sandbox pod'una initContainer ile ikili olarak girer; ağ politikası girişi
+  yalnızca sandbox-service'ten kabul eder.
+- **Ağ çıkışı** (ADR-053, kendi vekilimiz): `sandbox-egress` (`apps.sandbox_egress`, sabit küme IP'si
+  `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum ağlı şablondan, havuzsuz açılır (imzalı
+  belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
+- **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
+  Çalıştırma bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
+  (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı
+  `sandbox_workspaces_per_tenant`. `local-path` boyutu uygulamaz: sınır çalıştırma sonunda ölçülür (M1 §6).
+- **Dosyalar**: `sandbox` kovası — `attachments/<kiracı>/` ham ek (24 sa), `generated/<kiracı>/` üretilen dosya
+  (7 gün); ingest-worker'ın `sandbox.sweep_objects` işi (sandbox modülünün `workflows/objects.py`'si) nesne yaşına
+  göre siler (silme yetkisi yalnızca orada), kayıtları runs-worker siler. Politikalar `infra/objectstore/sandbox-*.json`.
+- **Öncelik**: `hisar-sandbox-system` (denetleyici, sandbox-service, vekil) > `hisar-sandbox-workload` (sandbox
+  pod'ları, başkasını yerinden etmez). Denetleyicinin yayın manifesti istek taşımadığından öncelik + bellek isteği
+  `make sandbox-cluster-up`'ta patch'le verilir.
 - **Taşma davranışı**: fork bombası bellek sınırını doldurursa çekirdek `sandboxd`'yi de öldürebilir; Kubernetes
   konteyneri yeniden başlatır (~1 sn), çalışma alanı korunur, yarıdaki komut ölür. Yalnızca o kurumun oturumu etkilenir.
-- **sandbox-service kümede** (adım 3): `make sandbox-cluster-service` — backend imajını kümeye yükler, belirteci
-  `.env`'den Secret'a yazar (değer basılmaz), `infra/sandbox/k8s/sandbox-service.yaml`'ı uygular (2 kopya,
-  `SANDBOX_BACKEND=agent-sandbox`). agent-service ve runs-worker'ı oraya yöneltmek için `.env`'de
-  `SANDBOX_SERVICE_URL=http://sandbox-k8s:30840` (boşsa Docker yolu). Erişim yalnızca `sandboxk8s` iç ağından
-  (172.30.245.0/24; k3s `--node-ip` ve kube-proxy `nodeport-addresses` bu alt ağda); düğüm adı sabit
-  (`hostname: sandbox-k8s`). Kurumun alanı (`kurum-<kimlik>` namespace, kota, şablon, hazır havuz
-  `SANDBOX_WARM_POOL`) ilk oturumda kurulur; sınır değişince yeni şablon + havuz, eskisi silinir.
-- **Ağ çıkışı kümede** (adım 4; ADR-053, TL: kendi vekilimiz): `infra/sandbox/k8s/sandbox-egress.yaml`
-  (`apps.sandbox_egress`, 2 kopya, sabit küme IP'si `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum
-  ağlı şablondan, havuzsuz açılır (belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile
-  açar. Vekil anahtarı `SANDBOX_EGRESS_SECRET` (Docker yoluyla aynı), `make sandbox-cluster-service` Secret'a yazar.
-- **Kalıcı çalışma alanı kümede** (adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski. Çalıştırma
-  bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
-  (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı kotası
-  `sandbox_workspaces_per_tenant`. `local-path` boyutu uygulamaz: sınır çalıştırma sonunda ölçülür (M1 §6).
-  Denetim: `make sandbox-check-k8s` (kalıcı alan satırları + claim silinince disk silinir).
-  `make sandbox-check-k8s` ağ denetimini de koşar (`infra/sandbox/k8s_network_check.py`, agent-service'in içinden).
-- **Öncelik**: `hisar-sandbox-system` (agent-sandbox denetleyicisi, sandbox-service, vekil) > `hisar-sandbox-workload`
-  (sandbox pod'ları, başkasını yerinden etmez). Denetleyicinin yayın manifesti istek taşımadığından (BestEffort, bellek
-  baskısında ilk kurban) öncelik + bellek isteği `make sandbox-cluster-up`'ta patch'le verilir; şablonun başka öncelik
-  kullanması ValidatingAdmissionPolicy'yle reddedilir.
-- **Yerel bellek**: tam yığın + küme için Docker Desktop'a en az 12 GB (7,8 GB'da bellek baskısı denetleyiciyi ve
-  vekili düşürdü, M1 §7).
-- **İzleme**: Prometheus kazıması adım 6'da (küme varsayılan olunca; önce eklenirse kapalı kümede `ServiceDown`).
+- **Kaçış denetimi**: `make sandbox-check` — kaçış (`k8s_escape_check.py`: ağ, jeton, kök, yetki, fork bombası,
+  bellek, süre, paketler, başka kurumdan `sandboxd`, sandbox-service'in kurum dışı yazması, yetkili pod, Prometheus
+  hesabının yetkisi), ağ (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve kalıcı alan
+  (`k8s_workspace_check.py` + claim silinince disk). Sunucu kurulumunda gVisor ile koşulur, çıktı gözden geçirilir.
+- **İzleme**: Prometheus kümeyi API sunucusu üzerinden kazır (`sandbox-pods`: sandbox-service ve denetleyici,
+  `prometheus.io/scrape` duyurusuyla; `sandbox-kubelet`: cAdvisor — sandbox pod'larının CPU / bellek / OOM'u). Hesap
+  salt okunur: `nodes/metrics` (`nodes/proxy` değil) ve yalnızca yönetici namespace'lerinde `pods/proxy`. Belirteç +
+  CA `sandboxk8sscrape` volume'unda (Prometheus'a salt okunur). Kümede `ServiceDown` aynı kuralla.
+- **Yerel**: macOS'ta gVisor yok → `RuntimeClass` boş, runc + aynı kısıtlar; sağlık ucunda `isolation: runc-dev`,
+  logda `sandbox.weak_isolation`. Tam yığın + küme için Docker Desktop'a en az 12 GB (M1 §7).
 - **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
-  tanımlanır; şablonlar onu kullanır (adım 3). Sunucu hazır olunca `make sandbox-check-k8s` gVisor'la koşulur;
-  doğrulanmadan üretim yok (bugünkü kural).
+  tanımlanır (M1 adım 7); doğrulanmadan üretim yok.
 
 ### REST API köprüsü: api-bridge (ADR-051)
 

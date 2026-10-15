@@ -169,7 +169,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | `ingest` | `OBJECTSTORE_INGEST_SECRET` | ingest-worker | `documents` kovasından oku / sil |
 | `langfuse` | `LANGFUSE_S3_SECRET_KEY` | Langfuse | yalnızca `langfuse` kovası |
 | `portal-files` | `OBJECTSTORE_PORTAL_FILES_SECRET` | portal-api | `sandbox/attachments/*` yaz / sil (ham ek), `sandbox/generated/*` oku (indirme) — ADR-042 |
-| `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz, `sandbox/workspaces/*` oku / yaz — ADR-042, ADR-053 |
+| `agent-files` | `OBJECTSTORE_AGENT_FILES_SECRET` | agent-service | `sandbox/attachments/*` oku, `sandbox/generated/*` yaz — ADR-042 (çalışma alanı M1'den beri kümede) |
 | `ingest` (ek politika) | — | ingest-worker | `sandbox` kovasında listele / sil (süpürücü) |
 
 (H15'te değişken adları `MINIO_*` → `OBJECTSTORE_*`, doküman kovası adı `DOCUMENTS_BUCKET` oldu.)
@@ -201,14 +201,14 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | Sır | Kim | Not |
 |---|---|---|
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
-| `SANDBOX_SERVICE_TOKEN` | agent-service, sandbox-service | servisler arası başlık (ADR-042) |
-| `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
+| `SANDBOX_SERVICE_TOKEN` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`) | servisler arası başlık (ADR-042) |
+| `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress (kümede Secret'lar) | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
+| (Prometheus küme belirteci) | Prometheus | `.env`'de değil: kümenin salt okunur servis hesabı `hisar-monitoring/prometheus` (Secret `prometheus-token`); `make sandbox-cluster-up` `sandboxk8sscrape` volume'una yazar, değer basılmaz (M1 adım 6) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
 | `MARKETPLACE_SEAL_KEY` | agent-service, runs-worker (MP adım 4'ten) | pazaryeri paketlerinin mühürünü açan gizli anahtar (X25519; MP MK2); `make marketplace-keys` üretir, ekrana yazmaz. portal-api ve operatör aracı bu değişkeni okumaz (mimari test) |
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | LiteLLM → köprü bağlantı belirtecinin anahtarı (HMAC) ve portal → köprü servis belirteci (ADR-051) |
 | `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
-| `SANDBOX_DEV_RUNC` | sandbox-service, sandbox-docker-api | sır değil; **yalnızca yerel** (gVisor yok). Sunucuda boş — `make check-env` denetler |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
 | `CLICKHOUSE_PASSWORD` | Langfuse | |
@@ -231,8 +231,9 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → litellm, portal-api, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
-| `SANDBOX_SERVICE_TOKEN` | **komut yok, elle:** `.env` → agent-service ve sandbox-service birlikte yeniden başlatılır |
-| `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → sandbox-service ve sandbox-egress birlikte yeniden başlatılır; açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
+| `SANDBOX_SERVICE_TOKEN` | **elle:** `.env` → `make sandbox-cluster-service` (Secret + kümedeki servis) ve agent-service, runs-worker yeniden başlatılır |
+| `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
+| Prometheus küme belirteci | `kubectl -n hisar-monitoring delete secret prometheus-token` → k3s yeniden uygular (auto-deploy) → `make sandbox-cluster-up` |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
 | `MARKETPLACE_SEAL_KEY` | **değiştirme:** yayımlanmış her paket sürümü bu anahtarla mühürlü; değişirse kurulu ajanlar açılamaz. Sızarsa: yeni anahtar (`make marketplace-keys` öncesi satırı sil) + bütün paketleri yeni sürümle yeniden yayımla + kurulumları yükselt |

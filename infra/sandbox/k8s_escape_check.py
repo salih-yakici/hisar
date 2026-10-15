@@ -207,6 +207,19 @@ def main() -> int:
     expect("SA: restricted'sız namespace", code != 0, out)
     code, out = kubectl("label", "namespace", NS, "pod-security.kubernetes.io/enforce-", *as_sa)
     expect("SA: restricted etiketini kaldırma", code != 0, out)
+    # Prometheus'un hesabı (adım 6): yalnızca okur; kurum pod'larına vekil yok, kubelet'te komut yok.
+    # Alt kaynak --subresource ile (kubectl "nodes/proxy"yu "proxy adlı düğüm" diye okur)
+    prom = ("--as", "system:serviceaccount:hisar-monitoring:prometheus")
+    for label, args, allowed in (
+            ("Prometheus: yönetici pod metriği", ("get", "pods", "--subresource=proxy", "-n", "hisar-sandbox"), "yes"),
+            ("Prometheus: kurum pod'una vekil", ("get", "pods", "--subresource=proxy", "-n", NS), "no"),
+            ("Prometheus: kubelet metriği", ("get", "nodes", "--subresource=metrics"), "yes"),
+            ("Prometheus: kubelet vekili", ("get", "nodes", "--subresource=proxy"), "no"),
+            ("Prometheus: pod'da komut", ("create", "pods", "--subresource=exec", "-n", "hisar-sandbox"), "no"),
+            ("Prometheus: sır okuma", ("get", "secrets", "-n", "hisar-sandbox"), "no")):
+        _, out = kubectl("auth", "can-i", *args, *prom)
+        answer = [w for w in out.split() if w in ("yes", "no")]           # stderr uyarısı ayıklanır
+        expect(label, answer == [allowed], answer)
     privileged = probe_pod(NS, "yetkili", {})
     privileged["spec"]["containers"][0]["securityContext"] = {"privileged": True}
     code, out = apply(privileged, "--dry-run=server")

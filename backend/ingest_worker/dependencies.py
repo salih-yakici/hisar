@@ -27,13 +27,14 @@ from ingest_worker.services.tool_catalog import ToolCatalogJob
 from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
 from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
-from ingest_worker.workflows.sandbox.objects import SandboxObjectSweep
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.contract import AuditLogFor
+from modules.sandbox.adapters.s3_objects import S3SandboxObjects
+from modules.sandbox.workflows.objects import SandboxObjectSweep
 
 
 @dataclass
@@ -63,7 +64,7 @@ def wire(settings: IngestSettings) -> Wired:
     s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
                   settings.objectstore_secure)
     buckets = (S3Bucket(s3, settings.documents_bucket), S3Bucket(s3, settings.sandbox_bucket))
-    store = S3ObjectStore(*buckets)
+    store = S3ObjectStore(buckets[0])
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
@@ -83,7 +84,8 @@ def wire(settings: IngestSettings) -> Wired:
         Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),
         Schedule("conversations.retention", "*/5 * * * *",
                  ConversationRetention(directory, PgConversationRetentionScope(sessions, thread_events), limits).run),
-        Schedule("sandbox.sweep_objects", "*/5 * * * *", SandboxObjectSweep(directory, store, limits).run),
+        Schedule("sandbox.sweep_objects", "*/5 * * * *",
+                 SandboxObjectSweep(directory, S3SandboxObjects(buckets[1]), limits).run),
     ]
     return Wired(engine, http, ingest, schedules, buckets, PgAuditLog, jobs)
 

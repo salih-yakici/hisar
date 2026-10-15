@@ -1,5 +1,6 @@
-"""Sandbox dosyaları (ADR-042): portal-files kullanıcısı — ham eki yazar / siler, üretilen dosyayı okur.
-Başka kova ya da önek yetkisi yok (infra/objectstore/sandbox-portal-policy.json)."""
+"""Sandbox dosyaları (ADR-042; sözleşme `SandboxFiles`): bağlayan süreç (portal-api) portal-files kullanıcısını
+verir — ham eki yazar / siler, üretilen dosyayı okur. Başka kova ya da önek yetkisi yok
+(infra/objectstore/sandbox-portal-policy.json)."""
 from __future__ import annotations
 
 from hisar_core.errors import AppError
