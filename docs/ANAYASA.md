@@ -289,7 +289,7 @@ somut sınıf yalnızca bağlamada.
 | Desen | Bağlayıcı kural | Nerede |
 |---|---|---|
 | **Ports & adapters** | Her dış sistem ve başka modül bir port arkasında | her modül |
-| **Repository + modül başına Unit of Work** | Tablo başına yalnızca gereken sorgular, her sorgu kiracı süzgeçli; UoW yalnızca kendi modülünün repository'lerini taşır (tüm tabloları taşıyan tek UoW yasak) | her modül |
+| **Repository + modül başına Unit of Work** | Tablo başına yalnızca gereken sorgular, her sorgu kiracı süzgeçli. Her modül yalnızca kendi `*Unit` protokolünü görür (kendi tabloları + platform altyapısı + başka modülün **dar okuma sözleşmeleri**; `Any` alan yok, `tests/test_modules.py`). Bileşim aynı kiracı işleminde tek transaction oturumunu tutar ve birimleri ondan kurar (M6 K3 a, M7 K1 a); bir servis başka modülün tablosuna kendi birimi üzerinden erişemez | her modül; işlem oturumu bileşimde |
 | **Strategy / kayıt defteri** | `anahtar → uygulama`; yeni tür yeni kayıttır | araç sağlayıcıları, ayrıştırıcılar, kaynak bağlayıcıları, vektör adaptörleri, model rolleri |
 | **Idempotency** | Dış sistemde kaynak yaratan ya da tekrarı zararlı olan (çift kayıt, çift harcama, çift bildirim) API işlemleri `Idempotency-Key` alır; kuyruk işleri deterministik kimlikle; yazma araçları onay kimliğiyle tekil; olay tüketicileri olay kimliğiyle | platform altyapısı, her modül |
 | **Transactional outbox + inbox** | Modüller arası olaylar (B4); tüketici tekilleştirir, sırası bozulabilir varsayılır | modüller arası |
