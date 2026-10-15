@@ -1,4 +1,6 @@
 """rag-service süreci (knowledge): bağlama, port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
+from collections.abc import Awaitable, Callable
+
 from fastapi import Request
 
 from apps.rag_service.config import get_rag_settings
@@ -12,6 +14,7 @@ from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
@@ -64,3 +67,24 @@ def build_public_api(state, settings) -> RagApi:
                   DocumentsService(scope, store, DbosIngestQueue(state.jobs_client), limiter,
                                    settings.document_view_max_sections),
                   search, limiter)
+
+
+# --- Ölçüm betikleri (evals/search, H19 bileşen katmanı): üretimdeki arama hattı, sınırsız kısıtla ----------------
+
+
+class _NoLimit:
+    async def get(self, tenant_id, limit):
+        return 50
+
+
+def eval_search(sessions, http, key: str, settings) -> Callable[..., Awaitable[list]]:
+    """`await search(tenant, collection_ids, metin, lists=("vector", "turkish", "simple"), top_k=8)` → Hit listesi."""
+    model = catalog(settings.models_file, settings.model_backend).name("embedding")
+    service = SearchService(PgVectorIndexScope(sessions),
+                            LiteLLMQueryEmbedder(LiteLLMEmbeddings(http, key, model, settings.embedding_dimensions)),
+                            NoReranker(), _NoLimit(), settings.candidates_per_list, settings.fts_weight)
+
+    async def search(tenant, collection_ids, text, lists=tuple(ALL_LISTS), top_k=8):
+        return await service.search(SearchQuery(tenant, tuple(collection_ids), text, (), top_k,
+                                                tuple(RankList(n) for n in lists)))
+    return search

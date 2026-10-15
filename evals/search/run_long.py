@@ -23,9 +23,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import harness  # noqa: E402
-from modules.knowledge.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
-from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
-from modules.knowledge.domain.documents.types import detect  # noqa: E402
+from modules.knowledge.adapters.document_reader import ParsingDocumentReader  # noqa: E402
+
+READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
+MAX_TOKENS: int | None = None        # deney (--max-token); yoksa üretimdeki
 
 LONG = HERE / "long"
 TOP_K = 8
@@ -46,19 +47,19 @@ def load() -> tuple[Path, list[dict]]:
     return LONG / data["file"], data["questions"]
 
 
-def chunks_of(path: Path) -> list[Chunk]:
+def chunks_of(path: Path) -> list:
     with path.open("rb") as fh:
-        doc_type = detect(path.name, fh)
+        doc_type = READER.detect(path.name, fh)
     assert doc_type is not None
-    return chunk(parse(doc_type, path.read_bytes()).blocks)
+    return READER.chunks(doc_type, path.read_bytes(), MAX_TOKENS)
 
 
-def quality(chunks: list[Chunk], questions: list[dict]) -> dict:
+def quality(chunks: list, questions: list[dict]) -> dict:
     contents = [norm(c.content) for c in chunks]
     split = [q for q in questions if not any(norm(q["evidence"]) in c for c in contents)]
-    sizes = [estimate_tokens(c.content) for c in chunks]
+    sizes = [READER.tokens(c.content) for c in chunks]
 
-    def page_noise(c: Chunk) -> bool:
+    def page_noise(c) -> bool:
         pages = set(range(c.page_from or 0, (c.page_to or c.page_from or 0) + 2))
         return any(int(m.group(1)) in pages for m in _PAGE_NUMBER.finditer(c.content))
 
@@ -93,25 +94,17 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from apps.rag_service.config import RagSettings
+    from apps.rag_service.dependencies import eval_search
     from hisar_core.db import make_engine
     from ingest_worker.config import IngestSettings
-    from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
-    from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
-    from modules.knowledge.adapters.rerankers import NoReranker
-    from modules.knowledge.domain.search import RankList, SearchQuery
-    from modules.knowledge.services.search_service import SearchService
-
-    class NoLimit:
-        async def get(self, tenant_id, limit):
-            return TOP_K
 
     settings, key = RagSettings(), IngestSettings().system_ingest_key   # derlemi sistem anahtarı gömer
     if not key:
         print("SYSTEM_INGEST_KEY tanımlı değil: cd infra && make ingest-key", file=sys.stderr)
         return 2
     configs = {
-        "yalnız vektör": (RankList.VECTOR,),
-        "vektör + turkish + F5 (varsayılan)": (RankList.VECTOR, RankList.TURKISH, RankList.SIMPLE),
+        "yalnız vektör": ("vector",),
+        "vektör + turkish + F5 (varsayılan)": ("vector", "turkish", "simple"),
     }
     passwords = harness.new_passwords()
     with harness.container(passwords) as pg:
@@ -121,10 +114,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                                                              key,
                                                              settings.embedding_dimensions, files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
-            service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(harness.embeddings(http, key,
-                                                                            settings.embedding_dimensions)),
-                                    NoReranker(), NoLimit(), settings.candidates_per_list, settings.fts_weight)
+            search = eval_search(async_sessionmaker(engine, expire_on_commit=False), http, key, settings)
             print(f"\n{path.name}: {total} parça, {len(questions)} soru\n")
             print(f"| Listeler | Recall@{TOP_K} | Recall@3 | MRR |\n|---|---|---|---|")
             misses: list[str] = []
@@ -133,7 +123,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                 rr = 0.0
                 for item in questions:
                     evidence = norm(item["evidence"])
-                    hits = await service.search(SearchQuery(tenant, (collection,), item["q"], (), TOP_K, lists))
+                    hits = await search(tenant, (collection,), item["q"], lists, TOP_K)
                     rank = next((n for n, h in enumerate(hits, 1) if evidence in norm(h.content)), None)
                     if rank:
                         at8, at3, rr = at8 + 1, at3 + (rank <= 3), rr + 1 / rank
@@ -155,16 +145,15 @@ def main() -> int:
     parser.add_argument("--max-token", type=int, default=None, help="deney: parça üst sınırı (varsayılan üretimdeki)")
     args = parser.parse_args()
     if args.max_token:
-        import modules.knowledge.domain.chunking as chunking
-        chunking.MAX_TOKENS = args.max_token
-        chunking.OVERLAP_TOKENS = max(40, args.max_token // 8)
-        print(f"Deney: MAX_TOKENS={chunking.MAX_TOKENS}, OVERLAP_TOKENS={chunking.OVERLAP_TOKENS}\n")
+        global MAX_TOKENS
+        MAX_TOKENS = args.max_token
+        print(f"Deney: MAX_TOKENS={MAX_TOKENS}, OVERLAP_TOKENS={max(40, MAX_TOKENS // 8)}\n")
     path, questions = load()
     chunks = chunks_of(path)
     print_quality(quality(chunks, questions))
     for c in chunks[: args.goster]:
         print(f"\n--- {' › '.join(c.heading_path) or '(başlıksız)'} · s.{c.page_from}-{c.page_to} · "
-              f"{estimate_tokens(c.content)} token\n{c.content}")
+              f"{READER.tokens(c.content)} token\n{c.content}")
     if args.yalniz_parcalama:
         return 0
     return asyncio.run(search_eval(path, questions))

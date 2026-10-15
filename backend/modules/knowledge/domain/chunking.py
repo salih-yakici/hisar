@@ -10,6 +10,7 @@ Token sayısı tahmin (ADR-017 md. 5): Türkçe için ≈ 3,5 karakter/token.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from modules.knowledge.domain.documents.blocks import Block, Heading, Paragraph, Table
@@ -18,6 +19,19 @@ from modules.knowledge.domain.sentences import split_sentences
 
 CHARS_PER_TOKEN = 3.5
 MAX_TOKENS, OVERLAP_TOKENS = 800, 100
+
+
+@contextmanager
+def limits(max_tokens: int):
+    """Yalnızca ölçüm deneyi (evals/search/run_long.py --max-token): parça üst sınırı geçici değişir. Üretimde
+    kullanılmaz; süreç genelidir, eşzamanlı çağrıya uygun değildir."""
+    global MAX_TOKENS, OVERLAP_TOKENS
+    saved = MAX_TOKENS, OVERLAP_TOKENS
+    MAX_TOKENS, OVERLAP_TOKENS = max_tokens, max(40, max_tokens // 8)
+    try:
+        yield MAX_TOKENS, OVERLAP_TOKENS
+    finally:
+        MAX_TOKENS, OVERLAP_TOKENS = saved
 _CLAUSE_BREAKS = (re.compile(r"(?<=;)\s+"), re.compile(r"(?<=:)\s+"), re.compile(r"(?<=,)\s+"))
 
 

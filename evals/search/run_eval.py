@@ -21,21 +21,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 import harness  # noqa: E402
 from apps.rag_service.config import RagSettings  # noqa: E402
+from apps.rag_service.dependencies import eval_search  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
 from ingest_worker.config import IngestSettings  # noqa: E402
-from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope  # noqa: E402
-from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder  # noqa: E402
-from modules.knowledge.adapters.rerankers import NoReranker  # noqa: E402
-from modules.knowledge.domain.search import RankList, SearchQuery  # noqa: E402
-from modules.knowledge.services.search_service import SearchService  # noqa: E402
 
 TOP_K = 8
 CONFIGS = {
-    "yalnız vektör": (RankList.VECTOR,),
-    "yalnız turkish FTS": (RankList.TURKISH,),
-    "yalnız simple F5": (RankList.SIMPLE,),
-    "vektör + turkish": (RankList.VECTOR, RankList.TURKISH),
-    "vektör + turkish + F5 (varsayılan)": (RankList.VECTOR, RankList.TURKISH, RankList.SIMPLE),
+    "yalnız vektör": ("vector",),
+    "yalnız turkish FTS": ("turkish",),
+    "yalnız simple F5": ("simple",),
+    "vektör + turkish": ("vector", "turkish"),
+    "vektör + turkish + F5 (varsayılan)": ("vector", "turkish", "simple"),
 }
 class NoLimit:
     async def get(self, tenant_id, limit):
@@ -57,17 +53,13 @@ async def main() -> int:
             docs = len(list((HERE / "corpus").glob("*.md")))
             print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
-            service = SearchService(PgVectorIndexScope(async_sessionmaker(engine, expire_on_commit=False)),
-                                    LiteLLMQueryEmbedder(harness.embeddings(http, key,
-                                                                            settings.embedding_dimensions)),
-                                    NoReranker(), NoLimit(), settings.candidates_per_list,
-                                    settings.fts_weight)
+            search = eval_search(async_sessionmaker(engine, expire_on_commit=False), http, key, settings)
             print(f"| Listeler | Recall@{TOP_K} | MRR |\n|---|---|---|")
             misses: list[str] = []
             for name, lists in CONFIGS.items():
                 found, rr = 0, 0.0
                 for item in questions:
-                    hits = await service.search(SearchQuery(tenant, (collection,), item["q"], (), TOP_K, lists))
+                    hits = await search(tenant, (collection,), item["q"], lists, TOP_K)
                     rank = next((n for n, h in enumerate(hits, 1)
                                  if h.filename == item["file"] and h.heading_path[-1:] == (item["heading"],)), None)
                     if rank:

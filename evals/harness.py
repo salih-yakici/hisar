@@ -19,10 +19,10 @@ from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
+from modules.knowledge.adapters.document_reader import ParsingDocumentReader  # noqa: E402
 from modules.knowledge.adapters.pg_vector_index import _vector  # noqa: E402
-from modules.knowledge.domain.chunking import chunk, embedding_input  # noqa: E402
-from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
-from modules.knowledge.domain.documents.types import MIME, detect  # noqa: E402
+
+READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
 
@@ -71,7 +71,7 @@ def migrate(pg: PostgresContainer, passwords: dict[str, str]) -> None:
 async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
                  corpus: Path = CORPUS, files: list[Path] | None = None) -> tuple[uuid.UUID, uuid.UUID, int]:
     """Bir kiracı + tek koleksiyon; derlemdeki her dosya (varsayılan: .md) ready doküman olarak indekslenir.
-    Tür, üretimdeki gibi uzantı + içerik imzasından (modules.knowledge.domain.documents.types.detect)."""
+    Tür, üretimdeki gibi uzantı + içerik imzasından (knowledge `DocumentReader`)."""
     tenant, collection = uuid.uuid4(), uuid.uuid4()
     engine = make_engine(owner_url)
     sessions = async_sessionmaker(engine)
@@ -85,14 +85,14 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
         for path in files if files is not None else sorted(corpus.glob("*.md")):  # noqa: ASYNC240
             doc = uuid.uuid4()
             with path.open("rb") as fh:
-                doc_type = detect(path.name, fh)
+                doc_type = READER.detect(path.name, fh)
             assert doc_type is not None, path
             await s.execute(text("INSERT INTO documents (id, tenant_id, collection_id, filename, mime_type, object_key,"
                                  " status) VALUES (:d, :t, :c, :f, :m, :k, 'ready')"),
-                            {"d": doc, "t": tenant, "c": collection, "f": path.name, "m": MIME[doc_type],
+                            {"d": doc, "t": tenant, "c": collection, "f": path.name, "m": READER.mime(doc_type),
                              "k": f"eval/{path.name}"})
-            chunks = chunk(parse(doc_type, path.read_bytes()).blocks)
-            vectors = await embeddings(http, key, dims).embed([embedding_input(c) for c in chunks],
+            chunks = READER.chunks(doc_type, path.read_bytes())
+            vectors = await embeddings(http, key, dims).embed([READER.embedding_text(c) for c in chunks],
                                                               {"tenant_id": str(tenant), "purpose": "eval"})
             for i, (c, v) in enumerate(zip(chunks, vectors, strict=True)):
                 await s.execute(text("""

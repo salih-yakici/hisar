@@ -185,16 +185,6 @@ _INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
     ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M6 (platform: koruma)
-    ("harness.py", "modules.knowledge.domain.chunking"),                                   # M2 (knowledge)
-    ("harness.py", "modules.knowledge.domain.documents.parsers"),     # M2 adım 1 taşıması (hisar_core'daydı) → adım 7
-    ("harness.py", "modules.knowledge.domain.documents.types"),       # M2 adım 1 → adım 7
-    ("search/run_long.py", "modules.knowledge.domain.documents.parsers"),                  # M2 adım 1 → adım 7
-    ("search/run_long.py", "modules.knowledge.domain.documents.types"),                    # M2 adım 1 → adım 7
-    ("search/run_eval.py", "modules.knowledge.domain.search"),                               # M2
-    ("search/run_eval.py", "modules.knowledge.services.search_service"),                     # M2
-    ("search/run_long.py", "modules.knowledge.domain.chunking"),                           # M2
-    ("search/run_long.py", "modules.knowledge.domain.search"),                               # M2
-    ("search/run_long.py", "modules.knowledge.services.search_service"),                     # M2
     ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),         # M3 (connections)
 }
 
