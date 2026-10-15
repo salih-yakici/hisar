@@ -1,0 +1,218 @@
+"""platform router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from apps.portal_api.api.schemas import GuardrailAction, SsoConfigOut
+from hisar_core.identity import Role
+from modules.platform.contract import TenantStatus
+from modules.platform.domain.tenant import SLUG_PATTERN
+
+
+class SignupIn(BaseModel):
+    company_name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(pattern=SLUG_PATTERN)
+
+
+class TenantOut(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    status: TenantStatus
+
+
+class SignupOut(BaseModel):
+    tenant_id: UUID
+    slug: str | None
+    status: TenantStatus
+
+
+class FeaturesOut(BaseModel):
+    chat_streaming: bool = True
+
+
+class MeOut(BaseModel):
+    email: str
+    email_verified: bool
+    tenant: TenantOut | None
+    role: Role | None
+    signup: SignupOut | None
+    features: FeaturesOut = FeaturesOut()
+    currency: str = "TRY"             # fiyat, bütçe ve harcama birimi (models.toml [pricing], ADR-030)
+
+
+class TenantMeOut(TenantOut):
+    limits: dict[str, int]
+    question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
+    general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
+
+
+class UserOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    groups: list[str]
+
+
+class UserInviteIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    role: Role = Role.MEMBER
+    groups: list[str] = Field(default_factory=list, max_length=20)
+
+
+class UserUpdateIn(BaseModel):
+    role: Role | None = None
+    groups: list[str] | None = Field(default=None, max_length=20)
+
+
+class ApiKeyOut(BaseModel):
+    id: str
+    name: str
+    masked: str
+    max_budget: float | None
+    rpm_limit: int | None
+    spend: float
+    status: str
+    created_at: datetime | None
+
+
+class ApiKeyCreatedOut(ApiKeyOut):
+    key: str | None          # yalnızca ilk yanıtta; tekrar edilen istekte null
+    replayed: bool
+
+
+class ApiKeyCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")
+    max_budget: float | None = Field(default=None, ge=0, le=1_000_000)
+    rpm_limit: int | None = Field(default=None, ge=1, le=100_000)
+
+
+class ChangeItemOut(BaseModel):
+    field: str
+    before: str
+    after: str
+
+
+class ChangeRequestOut(BaseModel):
+    """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner."""
+    id: UUID
+    kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
+                  "publish_rules"]
+    target: str
+    target_label: str
+    summary: list[ChangeItemOut]
+    note: str | None
+    requested_by: str
+    requester_email: str | None
+    status: Literal["pending", "approved", "rejected", "stale", "withdrawn", "expired"]
+    decided_by: str | None
+    decision_note: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    expires_at: datetime
+    mine: bool = False
+
+
+class ChangeDecisionIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+class GuardrailEntityRuleIn(BaseModel):
+    enabled: bool
+    action: GuardrailAction
+
+
+class GuardrailCustomRuleIO(BaseModel):
+    kind: Literal["kelime", "kalip"]
+    label: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=120)
+    action: GuardrailAction
+
+
+class GuardrailsIn(BaseModel):
+    enabled: bool
+    scan_output: bool = False
+    scan_documents: bool = True
+    entities: dict[str, GuardrailEntityRuleIn] = Field(default_factory=dict, max_length=50)
+    custom: list[GuardrailCustomRuleIO] = Field(default_factory=list, max_length=200)   # sınır serviste
+
+
+class GuardrailEntityOut(BaseModel):
+    slug: str
+    name: str
+    label: str
+    description: str
+    default_enabled: bool
+    enabled: bool
+    action: GuardrailAction
+
+
+class GuardrailPackOut(BaseModel):
+    name: str
+    version: int
+    description: str
+
+
+class GuardrailsOut(BaseModel):
+    enabled: bool
+    scan_output: bool
+    scan_documents: bool
+    entities: list[GuardrailEntityOut]
+    custom: list[GuardrailCustomRuleIO]
+    pack: GuardrailPackOut
+    applied_at: datetime | None
+    max_rules: int
+
+
+class GuardrailPreviewIn(BaseModel):
+    settings: GuardrailsIn
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class GuardrailFindingOut(BaseModel):
+    label: str
+    count: int
+    action: GuardrailAction
+
+
+class GuardrailPreviewOut(BaseModel):
+    text: str
+    blocked_by: str | None
+    findings: list[GuardrailFindingOut]
+
+
+class SsoServiceProviderOut(BaseModel):
+    redirect_uri: str
+    saml_entity_id: str
+    saml_metadata_url: str
+
+
+class SsoOut(BaseModel):
+    # none | draft | submitted | rejected | live | live_pending | live_draft | disabled
+    status: str
+    config: SsoConfigOut | None
+    service_provider: SsoServiceProviderOut
+    dns_name: str | None
+    dns_value: str | None
+    claim_defaults: dict[str, dict[str, str]]     # "oidc/entra" → {email, group}: sihirbazın önerisi
+
+
+class SsoIn(BaseModel):
+    protocol: Literal["oidc", "saml"]
+    provider: Literal["entra", "adfs", "google", "okta", "other"]
+    metadata_url: str = Field(max_length=300)
+    client_id: str | None = Field(default=None, max_length=200)
+    client_secret: str | None = Field(default=None, max_length=500)    # boş = var olanı koru
+    domain: str = Field(max_length=253)
+    email_claim: str | None = Field(default=None, max_length=200)
+    group_claim: str | None = Field(default=None, max_length=200)
+
+
+class SsoGroupsIn(BaseModel):
+    group_map: dict[str, str]
+
+
+class SsoEnabledIn(BaseModel):
+    enabled: bool

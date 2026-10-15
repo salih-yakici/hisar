@@ -7,36 +7,19 @@ from prometheus_client import REGISTRY
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.api import (
-    api_keys,
-    assistant_dependencies,
-    assistants,
-    auth,
-    change_requests,
-    collections,
-    conversations,
-    documents,
-    embed,
-    evaluations,
-    files,
-    general_chat,
-    guardrails,
-    health,
-    marketplace,
-    mcp,
-    models,
-    overview,
-    playground,
-    sandbox_domains,
-    signup,
-    skills,
-    sso,
-    tenants,
-    usage,
-    users,
-    webhooks,
-)
-from apps.portal_api.api.security import require_csrf
+from apps.portal_api.api import health
+from apps.portal_api.api.connections import mcp
+from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
+from apps.portal_api.api.evaluation import evaluations
+from apps.portal_api.api.harness import files, webhooks
+from apps.portal_api.api.inference import models
+from apps.portal_api.api.knowledge import collections, documents
+from apps.portal_api.api.marketplace import marketplace
+from apps.portal_api.api.platform import api_keys, auth, change_requests, guardrails, signup, sso, tenants, users
+from apps.portal_api.api.platform.security import require_csrf
+from apps.portal_api.api.sandbox import sandbox_domains
+from apps.portal_api.api.studio import assistant_dependencies, assistants, skills, tenant_settings
+from apps.portal_api.api.views import embed, overview, usage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
 from apps.portal_api.wiring.events import EVENTS_QUEUE, PORTAL_APP
@@ -146,6 +129,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(auth.router)
     app.include_router(signup.router)
     app.include_router(tenants.router)
+    app.include_router(question_insights.router)
+    app.include_router(tenant_settings.router)
     app.include_router(sso.router)
     app.include_router(users.router)
     app.include_router(api_keys.router)

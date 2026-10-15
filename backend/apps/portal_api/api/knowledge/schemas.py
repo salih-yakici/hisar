@@ -1,0 +1,87 @@
+"""knowledge router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+
+class CollectionOut(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    allowed_groups: list[str]
+    document_count: int
+    ready_count: int
+    failed_count: int
+    total_bytes: int
+    api_access: bool                     # genel RAG API'si (M2): müşterinin API anahtarı görür
+    created_at: datetime
+    updated_at: datetime
+
+
+class CollectionCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    allowed_groups: list[str] = Field(default_factory=list, max_length=20)
+    api_access: bool = False
+
+
+class CollectionUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    allowed_groups: list[str] | None = Field(default=None, max_length=20)
+    api_access: bool | None = None
+
+
+class SearchIn(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    top_k: int = Field(default=8, ge=1, le=20)
+
+
+class SearchChunkOut(BaseModel):
+    content: str
+    document_id: UUID
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+    page_to: int | None
+    score: float
+
+
+class SearchOut(BaseModel):
+    chunks: list[SearchChunkOut]
+
+
+class DocumentOut(BaseModel):
+    id: UUID
+    collection_id: UUID
+    filename: str
+    mime_type: str
+    size_bytes: int
+    version: int
+    status: str            # pending | processing | ready | failed
+    error: str | None      # failed iken doküman hata kodu (docs/03)
+    page_count: int | None
+    chunk_count: int
+    queue_position: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentSectionOut(BaseModel):
+    heading_path: list[str]
+    page_from: int | None
+    page_to: int | None
+    content: str
+
+
+class DocumentContentOut(BaseModel):
+    document: DocumentOut
+    sections: list[DocumentSectionOut]
+    truncated: bool         # parça sayısı document_view_max_sections'ı aştı
+
+
+class DocumentUploadOut(BaseModel):
+    document: DocumentOut
+    replaced: bool
+    unchanged: bool

@@ -1,0 +1,213 @@
+"""connections router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from apps.portal_api.api.schemas import ApiAuth, ApiKind
+
+
+class ToolRuleConditionIO(BaseModel):
+    field: str = Field(min_length=1, max_length=120)
+    op: Literal["eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists",
+                "missing", "matches"]
+    value: str | list[str] | None = None
+
+
+class ToolRuleIn(BaseModel):
+    """Kurum kuralı (ADR-049): bağlantının aracı (ya da "*") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir."""
+    name: str = Field(min_length=1, max_length=80)
+    connection: str = Field(min_length=3, max_length=40)
+    tool: str = Field(default="*", min_length=1, max_length=200)
+    conditions: list[ToolRuleConditionIO] = Field(default_factory=list, max_length=10)
+    effect: Literal["allow", "approve", "deny"]
+    message: str = Field(default="", max_length=300)
+    assistants: list[str] = Field(default_factory=list, max_length=100)
+    channels: list[Literal["portal", "api", "embed", "preview", "eval"]] = Field(default_factory=list)
+    enabled: bool = True
+
+
+class ToolRuleOut(ToolRuleIn):
+    id: UUID
+    position: int
+    warnings: list[str] = Field(default_factory=list)   # yalnızca kayıt yanıtında: alan şemada yok vb.
+
+
+class ToolRulesOrderIn(BaseModel):
+    ids: list[UUID] = Field(max_length=500)
+
+
+class ToolRuleTestIn(BaseModel):
+    connection: str = Field(min_length=3, max_length=40)
+    tool: str = Field(min_length=1, max_length=200)
+    arguments: dict = Field(default_factory=dict)
+    assistant: str = ""
+    channel: Literal["portal", "api", "embed", "preview", "eval"] = "portal"
+    draft: ToolRuleIn | None = None         # düzenlenen (kaydedilmemiş) kural da hesaba katılır
+    draft_id: UUID | None = None
+
+
+class ToolRuleTestOut(BaseModel):
+    effect: Literal["allow", "approve", "deny"] | None    # None: hiçbir kural eşleşmedi (karar değişmez)
+    rule_id: UUID | None
+    rule_name: str | None
+    message: str | None
+
+
+class McpCatalogOut(BaseModel):
+    slug: str
+    name: str
+    vendor: str
+    category: str
+    hosting: Literal["kurum-ici", "bulut"]
+    data_leaves: bool
+    connectable: bool
+    auth: Literal["none", "bearer", "api_key", "basic", "oauth"]
+    description: str
+    url: str | None
+    context_label: str | None = None          # bağlantı bağlamı alanının etiketi (ör. Atlassian site adresi)
+    context_placeholder: str | None = None
+    context_required: bool = False
+
+
+class McpConnectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    catalog_slug: str | None = Field(default=None, max_length=60)
+    url: str | None = Field(default=None, max_length=300)
+    auth: Literal["none", "bearer", "api_key", "basic"] = "bearer"
+    secret: str | None = Field(default=None, max_length=4000)   # basic: "kullanıcı:anahtar"
+    context: str | None = Field(default=None, max_length=1000)  # asistanlara verilen bağlantı bilgisi
+
+
+class McpConnectionOut(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    catalog_slug: str | None
+    url: str
+    hosting: Literal["kurum-ici", "bulut"]
+    status: Literal["pending", "approved", "rejected"]
+    review_note: str | None
+    enabled_tools: list[str]
+    write_tools: list[str] = Field(default_factory=list)   # onaylı yazma (ADR-040)
+    context: str | None = None                             # asistanlara verilen bağlantı bilgisi
+    created_at: datetime
+    reviewed_at: datetime | None
+    kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
+
+
+class ApiParamIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    location: Literal["path", "query"] = Field(alias="in")
+    type: Literal["string", "integer", "number", "boolean"] = "string"
+    required: bool = False
+    description: str = Field(default="", max_length=300)
+
+    model_config = {"populate_by_name": True}
+
+
+class ApiManualOperationIn(BaseModel):
+    """Elle uç: model aracı açıklamadan seçer (≥ 40 karakter, docs/07)."""
+    method: Literal["get", "head", "post", "put", "patch", "delete"]
+    path: str = Field(min_length=1, max_length=300)
+    name: str | None = Field(default=None, max_length=64)
+    description: str = Field(min_length=1, max_length=1000)
+    params: list[ApiParamIn] = Field(default_factory=list, max_length=30)
+    body: dict | None = None
+    body_required: bool = False
+    kind: ApiKind | None = None
+
+
+class ApiSourceIn(BaseModel):
+    kind: Literal["openapi", "manual"]
+    spec_text: str | None = Field(default=None, max_length=2_000_000)
+    spec_url: str | None = Field(default=None, max_length=500)
+    operations: list[ApiManualOperationIn] = Field(default_factory=list, max_length=200)
+
+
+class ApiOperationOut(BaseModel):
+    name: str
+    method: str
+    path: str
+    description: str
+    kind: ApiKind
+    params: list[str]
+    has_body: bool
+
+
+class ApiPreviewOut(BaseModel):
+    title: str | None
+    version: str | None
+    servers: list[str]
+    warnings: list[str]
+    operations: list[ApiOperationOut]
+
+
+class ApiConnectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    base_url: str = Field(min_length=8, max_length=300)
+    auth: ApiAuth = "none"
+    auth_name: str | None = Field(default=None, max_length=64)
+    secret: str | None = Field(default=None, max_length=4000)
+    source: ApiSourceIn
+    selected: list[str] | None = Field(default=None, max_length=500)
+    kinds: dict[str, ApiKind] = Field(default_factory=dict)       # yalnızca daraltma
+    context: str | None = Field(default=None, max_length=1000)
+
+
+class ApiDetailOut(BaseModel):
+    connection: McpConnectionOut
+    auth: ApiAuth
+    auth_name: str | None
+    source: Literal["openapi", "manual"]
+    spec_title: str | None
+    spec_version: str | None
+    operations: list[ApiOperationOut]
+
+
+class ApiCredentialsIn(BaseModel):
+    auth: ApiAuth
+    auth_name: str | None = Field(default=None, max_length=64)
+    secret: str | None = Field(default=None, max_length=4000)
+
+
+class ApiTryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    arguments: dict = Field(default_factory=dict)
+
+
+class ApiTryOut(BaseModel):
+    text: str                   # yanıtın ilk kısmı (loglanmaz)
+    is_error: bool
+
+
+class McpToolOut(BaseModel):
+    name: str
+    title: str | None
+    description: str
+    read_only: bool
+    destructive: bool = False
+    schema_tokens: int = 0            # aracın tanımının modele maliyeti (yaklaşık token, her istekte)
+    enabled: bool
+    write_enabled: bool = False
+    input_schema: dict | None = None  # kural düzenleyicisinde alan önerisi (ADR-049)
+
+
+class McpToolsOut(BaseModel):
+    connection: McpConnectionOut
+    tools: list[McpToolOut]
+
+
+class McpCredentialsIn(BaseModel):
+    auth: Literal["none", "bearer", "api_key", "basic"] | None = None   # yalnızca özel bağlantıda; kartta karttan
+    secret: str | None = Field(default=None, max_length=4000)          # basic: "kullanıcı:anahtar"
+
+
+class McpContextIn(BaseModel):
+    context: str | None = Field(default=None, max_length=1000)
+
+
+class McpToolsIn(BaseModel):
+    tools: list[str] = Field(default_factory=list, max_length=50)
+    write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez

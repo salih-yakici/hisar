@@ -8,19 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from apps.ops_api.dependencies import (
-    get_ops_auth_service,
-    get_ops_console,
-    get_ops_health,
-    get_ops_limits,
-    get_ops_sso,
-    get_pricing,
-)
-from apps.ops_api.views.health import PERIODS, OpsHealthService
-from apps.portal_api.api.schemas import (
-    AssistantHealthReportOut,
-    LogoutOut,
-    NamedUsageOut,
+from apps.ops_api.api.schemas import (
     OpsAssistantHealthListOut,
     OpsAssistantHealthOut,
     OpsBillingIn,
@@ -44,11 +32,20 @@ from apps.portal_api.api.schemas import (
     OpsTenantDetailOut,
     OpsTenantOut,
     OpsToolOut,
-    UsageDayOut,
 )
-from apps.portal_api.api.security import client_ip
-from apps.portal_api.api.sso import config_out
-from apps.portal_api.api.usage import health_report_out, metrics_out
+from apps.ops_api.dependencies import (
+    get_ops_auth_service,
+    get_ops_console,
+    get_ops_health,
+    get_ops_limits,
+    get_ops_sso,
+    get_pricing,
+)
+from apps.ops_api.views.health import PERIODS, OpsHealthService
+from apps.portal_api.api.platform.security import client_ip
+from apps.portal_api.api.platform.sso import config_out
+from apps.portal_api.api.schemas import AssistantHealthReportOut, LogoutOut, NamedUsageOut, UsageDayOut
+from apps.portal_api.api.views.usage import health_report_out, metrics_out
 from apps.portal_api.config import get_ops_settings
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelPrice, PriceChange, Pricing

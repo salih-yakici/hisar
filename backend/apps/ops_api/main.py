@@ -14,7 +14,7 @@ from redis.asyncio import Redis
 from apps.ops_api.api import ops
 from apps.ops_api.dependencies import build_pricing
 from apps.portal_api.api import health
-from apps.portal_api.api.security import require_csrf
+from apps.portal_api.api.platform.security import require_csrf
 from apps.portal_api.config import get_ops_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls

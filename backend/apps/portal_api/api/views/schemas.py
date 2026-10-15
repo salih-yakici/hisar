@@ -1,0 +1,145 @@
+"""views router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from apps.portal_api.api.conversations.schemas import (
+    ChatActionOut,
+    ChatPendingActionOut,
+)
+from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, UsageDayOut
+
+
+class UsageOut(BaseModel):
+    start: date
+    end: date
+    totals: MetricsOut
+    previous: MetricsOut              # aynı uzunlukta bir önceki dönem (değişim rozeti)
+    daily: list[UsageDayOut]
+    by_model: list[NamedUsageOut]
+    by_key: list[NamedUsageOut]
+    by_assistant: list[NamedUsageOut]
+    monthly_budget: float | None = None   # kurum fiyatıyla; None = sınırsız (ADR-030)
+    month_spend: float = 0.0              # bu takvim ayı, kurum fiyatıyla
+
+
+class EmbedSessionIn(BaseModel):
+    assistant: str = Field(min_length=1, max_length=80, description="Asistan kısa adı ya da assistant:<kısa ad>")
+    user_groups: list[str] | None = Field(default=None, max_length=20,
+                                          description="Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar")
+    ttl_s: int | None = Field(default=None, ge=60, le=3600)
+    environment: Literal["test", "production"] | None = Field(default=None, description=(
+        "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam"))
+    user: "EmbedVisitorIn | None" = Field(default=None, description=(
+        "Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde "
+        "bu kimlik görünür"))
+
+
+class EmbedVisitorIn(BaseModel):
+    id: str = Field(min_length=1, max_length=120)
+    name: str | None = Field(default=None, max_length=80)
+
+
+class EmbedSessionOut(BaseModel):
+    token: str
+    expires_at: datetime
+    frame_url: str
+    assistant: str
+
+
+class EmbedPreviewOut(BaseModel):
+    """Portal önizlemesi: pencere adresi (kısa ömürlü belirteç içerir; yalnızca portalda çerçevelenir)."""
+    frame_url: str
+    expires_at: datetime
+
+
+class EmbedSessionInfoOut(BaseModel):
+    assistant_name: str
+    expires_at: datetime
+    allowed_origins: list[str]
+    avatar: str | None = None      # data URL: yüklenmiş WebP ya da hazır avatar SVG (ADR-039)
+
+
+class EmbedSourceOut(BaseModel):
+    n: int
+    filename: str
+    heading_path: list[str]
+    page_from: int | None
+
+
+class EmbedChatOut(BaseModel):
+    answer: str
+    sources: list[EmbedSourceOut]
+    pending_action: "ChatPendingActionOut | None" = None   # pencerede onay kartı (ADR-046)
+    action: "ChatActionOut | None" = None
+    files: list["EmbedFileOut"] = Field(default_factory=list)
+
+
+class EmbedFileOut(BaseModel):
+    """Pencerede indirme: GET /embed/v1/files/{id} (oturum belirteciyle)."""
+    id: UUID
+    name: str
+    size: int
+
+
+class RunToolOut(BaseModel):
+    tool: str
+    ok: bool
+    error: str | None = None
+
+
+class EndUserUsageOut(BaseModel):
+    end_user: str
+    runs: int
+    prompt_tokens: int
+    completion_tokens: int
+    errors: int
+    last_at: datetime | None = None
+
+
+class RunSummaryOut(BaseModel):
+    """Koşu izi (ADR-050): içeriksiz koşu satırı."""
+    id: UUID
+    assistant_slug: str
+    assistant_name: str
+    channel: str
+    started_at: datetime
+    duration_ms: int
+    outcome: str
+    finish: str | None
+    error_code: str | None
+    error_category: str | None
+    guard_rule: str | None
+    request_id: str | None
+    prompt_tokens: int
+    completion_tokens: int
+    model_role: str | None
+    turns: int
+    retries: int
+    fallback_used: bool
+    tool_calls: list[RunToolOut]
+
+
+class RunEventOut(BaseModel):
+    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok."""
+    k: Literal["model", "tool", "retry", "fallback"]
+    ms: int | None = None
+    tokens: int | None = None
+    tools: int | None = None          # model turunda istenen araç çağrısı sayısı
+    fallback: bool | None = None
+    problem: str | None = None        # empty | invalid_args | empty_final
+    reason: str | None = None
+    tool: str | None = None
+    ok: bool | None = None
+    error: str | None = None
+    count: int | None = None
+    pending: bool | None = None
+
+
+class RunDetailOut(RunSummaryOut):
+    timeline: list[RunEventOut]
+    context_tokens: int
+    history_dropped: int
+    api_run_id: UUID | None
