@@ -9,22 +9,19 @@ from dataclasses import replace
 from typing import BinaryIO
 from uuid import UUID
 
-from hisar_core.documents.archive import ArchiveTooLarge, bounds_from, check_archive
-from hisar_core.documents.blocks import ParseError
-from hisar_core.documents.parsers import parse
-from hisar_core.documents.plain_text import clip, to_text
-from hisar_core.documents.types import detect
+from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from portal_api.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, Attachment
-from portal_api.domain.collection import clean_filename
+from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
+from portal_api.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, Attachment, clip
 from portal_api.ports import RateLimiter, SandboxFiles, TenantScope
 
 
 class AttachmentService:
-    def __init__(self, scope: TenantScope, limiter: RateLimiter, files: SandboxFiles | None = None) -> None:
-        self._scope, self._limiter, self._files = scope, limiter, files
+    def __init__(self, scope: TenantScope, limiter: RateLimiter, reader: DocumentReader,
+                 files: SandboxFiles | None = None) -> None:
+        self._scope, self._limiter, self._reader, self._files = scope, limiter, reader, files
 
     async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int,
                      keep_raw: bool = False) -> Attachment:
@@ -32,7 +29,7 @@ class AttachmentService:
         (chat_attachment_raw_ttl_h) saklanır ve yalnızca bu kullanıcının o sohbetindeki sandbox'a girer; süre dolunca
         süpürücü siler."""
         filename = clean_filename(raw_filename)
-        doc_type = detect(filename, file)
+        doc_type = self._reader.detect(filename, file)
         if doc_type is None:
             raise AppError("unsupported_document_type", 415,
                            "Desteklenen türler: PDF, DOCX, XLSX, PPTX, HTML, MD, TXT (uzantı ve içerik uyuşmalı)")
@@ -52,17 +49,17 @@ class AttachmentService:
         file.seek(0)
         data = file.read()
         try:
-            parsed = await asyncio.wait_for(asyncio.to_thread(parse, doc_type, data), PARSE_TIMEOUT_S)
-        except ParseError as exc:
+            text = await asyncio.wait_for(asyncio.to_thread(self._reader.plain_text, doc_type, data), PARSE_TIMEOUT_S)
+        except DocumentUnreadable as exc:
             raise AppError(exc.code if exc.code in PARSE_ERRORS else "parse_failed", 422,
                            PARSE_ERRORS.get(exc.code, "Dosya okunamadı; bozuk olabilir")) from None
         except TimeoutError:
             raise AppError("parse_failed", 422, "Dosya zamanında okunamadı; daha küçük bir dosya dene") from None
-        content, truncated = clip(to_text(parsed), limits[Limit.CHAT_ATTACHMENT_CHARS])
+        content, truncated = clip(text, limits[Limit.CHAT_ATTACHMENT_CHARS])
         if not content.strip():
             raise AppError("empty_document", 422, PARSE_ERRORS["empty_document"])
         async with self._scope(actor.tenant_id) as uow:
-            attachment = await uow.attachments.create(user_id, filename, doc_type.value, content, truncated)
+            attachment = await uow.attachments.create(user_id, filename, doc_type, content, truncated)
         if keep_raw and self._files is not None:
             key = f"attachments/{actor.tenant_id}/{attachment.id}"
             await self._files.put_raw(key, data, _content_type(filename))

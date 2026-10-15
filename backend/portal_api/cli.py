@@ -35,11 +35,13 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
+from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.package_files import load_package
-from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.redis_stores import RedisRateLimiter
-from portal_api.adapters.s3_store import S3ObjectStore
 from portal_api.config import get_ops_settings, get_portal_settings
 from portal_api.dependencies import assistant_roles, build_model_reconciler, get_model_catalog, tenant_scope
 from portal_api.domain.tenant import TenantStatus
@@ -48,8 +50,6 @@ from portal_api.repositories.directory import PgTenantDirectory
 from portal_api.repositories.ops import PgOpsDirectory, PgOpsMcpQueue
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistants_service import AssistantsService
-from portal_api.services.collections_service import CollectionsService
-from portal_api.services.documents_service import DocumentsService
 from portal_api.services.eval_setup_service import EvalSetupService
 
 

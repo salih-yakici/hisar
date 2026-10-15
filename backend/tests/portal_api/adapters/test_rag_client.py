@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from hisar_core.errors import AppError
-from portal_api.adapters.rag_client import RagServiceClient
+from modules.knowledge.adapters.rag_client import RagServiceClient
 
 T, C, D = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 

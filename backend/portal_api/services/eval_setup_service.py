@@ -13,10 +13,9 @@ from dataclasses import dataclass
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.knowledge.contract import Collections, Documents
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistants_service import AssistantsService
-from portal_api.services.collections_service import CollectionsService
-from portal_api.services.documents_service import DocumentsService
 
 READY_TIMEOUT_S = 900.0
 POLL_S = 3.0
@@ -35,7 +34,7 @@ def eval_name(template: str) -> str:
 
 
 class EvalSetupService:
-    def __init__(self, collections: CollectionsService, documents: DocumentsService, assistants: AssistantsService,
+    def __init__(self, collections: Collections, documents: Documents, assistants: AssistantsService,
                  keys: ApiKeysService) -> None:
         self._collections, self._documents, self._assistants, self._keys = collections, documents, assistants, keys
 

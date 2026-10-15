@@ -2,7 +2,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from portal_api.services.collections_service import CollectionsService
+from modules.knowledge.services.collections_service import CollectionsService
 
 from ..fakes import FakeObjectStore, FakeWorld
 

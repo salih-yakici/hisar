@@ -23,7 +23,6 @@ PROCESS_MODULES = {
     "portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
                    "marketplace"},
     "agent_service": {"harness"},
-    "rag_service": {"knowledge"},
     "ingest_worker": {"knowledge"},
     "ingest_worker/workflows/connections": {"connections"},
     "ingest_worker/workflows/conversations": {"conversations"},
@@ -46,10 +45,10 @@ BASELINE_LARGE_FILES = {   # §15 madde 4: 400 satırı aşan dosyalar
     "portal_api/ports.py", "portal_api/services/assistants_service.py",
 }
 BASELINE_CORE_BUSINESS = {  # §15 madde 5: hisar_core'daki iş kavramları (B6)
-    "api_tools.py", "assistants.py", "documents", "patterns.py",
+    "api_tools.py", "assistants.py", "patterns.py",
     "skills.py", "tool_rules.py",
 }
-CORE_INFRA = {"__init__.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
+CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py",
               "objectstore.py",
               "limits", "log.py", "metrics.py", "secretbox.py",

@@ -18,7 +18,6 @@ class IngestSettings(CoreSettings):
     embedding_dimensions: int = 1024
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.
     vllm_metrics_url: str | None = None
-    max_attempts: int = 5                                 # gömme kesintisinde DBOS adımının deneme sayısı
     # Soru konuları (ADR-033): portal ile aynı değerler (QUESTION_RETENTION_DAYS, QUESTION_TOPIC_MIN_PEOPLE)
     question_retention_days: int = Field(default=30, ge=1, le=365)
     question_topic_min_people: int = Field(default=5, ge=2, le=100)

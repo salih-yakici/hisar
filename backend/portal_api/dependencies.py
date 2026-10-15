@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 
 from hisar_core import metrics
-from hisar_core.documents.archive import bounds_from
+from hisar_core.archive import bounds_from
 from hisar_core.durable import DbosJobs, DbosRetention
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents, Schedule
@@ -27,8 +27,17 @@ from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
 from modules.inference.services.reconciler import ModelReconciler
+from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
+from modules.knowledge.adapters.document_reader import ParsingDocumentReader
 from modules.knowledge.adapters.pg_library import PgLibrary
+from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
+from modules.knowledge.adapters.rag_client import RagServiceClient
+from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.contract import Library
+from modules.knowledge.ports import IngestQueue, RawDocuments, SearchGateway
+from modules.knowledge.services.collection_search import CollectionSearchService
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
@@ -47,7 +56,6 @@ from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.api_bridge import HttpApiBridge
 from portal_api.adapters.avatar_image import normalize_avatar
 from portal_api.adapters.avatar_svg import preset_svg
-from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
@@ -57,14 +65,12 @@ from portal_api.adapters.litellm_admin import LiteLLMAdmin
 from portal_api.adapters.litellm_guardrails import LiteLLMGuardrails
 from portal_api.adapters.litellm_mcp import LiteLLMMcp
 from portal_api.adapters.litellm_usage import LiteLLMUsage
-from portal_api.adapters.rag_client import RagServiceClient
 from portal_api.adapters.redis_stores import (
     RedisEmbedSessionStore,
     RedisLoginStateStore,
     RedisRateLimiter,
     RedisSessionStore,
 )
-from portal_api.adapters.s3_store import S3ObjectStore
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
 from portal_api.config import get_portal_settings
@@ -81,15 +87,12 @@ from portal_api.ports import (
     HostResolver,
     IdentityProvider,
     IdentityUsers,
-    IngestQueue,
     LoginStateStore,
     McpGateway,
     ModelGateway,
     Notifier,
-    ObjectStore,
     RateLimiter,
     SandboxFiles,
-    SearchGateway,
     ServiceProbe,
     SessionStore,
     TenantDirectory,
@@ -111,10 +114,8 @@ from portal_api.services.auth_service import AuthService
 from portal_api.services.change_requests_service import ChangeRequestsService
 from portal_api.services.chat_calls import CallSender, ChatCalls
 from portal_api.services.chat_service import ChatService
-from portal_api.services.collections_service import CollectionsService
 from portal_api.services.conversation_service import ConversationService
 from portal_api.services.dependencies_service import DependenciesService
-from portal_api.services.documents_service import DocumentsService
 from portal_api.services.embed_service import EmbedService
 from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
@@ -126,7 +127,6 @@ from portal_api.services.me_service import MeService
 from portal_api.services.notification_service import NotificationService
 from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
-from portal_api.services.search_service import SearchService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.skills_service import SkillsService
 from portal_api.services.sso_service import SsoService
@@ -192,7 +192,8 @@ def get_model_catalog() -> ModelCatalog:
 def tenant_scope(state) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
-                         approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, evals=PgEvalStore)
+                         approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
+                         knowledge=PgKnowledgeTables, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:
@@ -282,7 +283,7 @@ def get_api_keys_service(
     return ApiKeysService(scope, gateway, limiter)
 
 
-def get_object_store(request: Request) -> ObjectStore:
+def get_object_store(request: Request) -> RawDocuments:
     s = get_portal_settings()
     if getattr(request.app.state, "documents_bucket", None) is None:
         if not s.documents_store_secret:
@@ -298,14 +299,14 @@ def get_ingest_queue(request: Request) -> IngestQueue:
 
 
 def get_collections_service(
-    scope: TenantScope = Depends(get_scope), store: ObjectStore = Depends(get_object_store)
+    scope: TenantScope = Depends(get_scope), store: RawDocuments = Depends(get_object_store)
 ) -> CollectionsService:
     return CollectionsService(scope, store)
 
 
 def get_documents_service(
     scope: TenantScope = Depends(get_scope),
-    store: ObjectStore = Depends(get_object_store),
+    store: RawDocuments = Depends(get_object_store),
     queue: IngestQueue = Depends(get_ingest_queue),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> DocumentsService:
@@ -321,8 +322,8 @@ def get_search_service(
     scope: TenantScope = Depends(get_scope),
     gateway: SearchGateway = Depends(get_search_gateway),
     limiter: RateLimiter = Depends(get_rate_limiter),
-) -> SearchService:
-    return SearchService(scope, gateway, limiter)
+) -> CollectionSearchService:
+    return CollectionSearchService(scope, gateway, limiter)
 
 
 def get_assistant_gateway(request: Request) -> AssistantGateway:
@@ -582,7 +583,7 @@ def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scop
 def get_attachment_service(scope: TenantScope = Depends(get_scope),
                            limiter: RateLimiter = Depends(get_rate_limiter),
                            files: SandboxFiles | None = Depends(get_sandbox_files)) -> AttachmentService:
-    return AttachmentService(scope, limiter, files)
+    return AttachmentService(scope, limiter, ParsingDocumentReader(), files)
 
 
 def get_files_service(scope: TenantScope = Depends(get_scope),

@@ -21,12 +21,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 import harness  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
-from rag_service.adapters.embedder import LiteLLMQueryEmbedder  # noqa: E402
-from rag_service.adapters.pg_index import PgChunkIndex  # noqa: E402
-from rag_service.adapters.rerankers import NoReranker  # noqa: E402
-from rag_service.config import RagSettings  # noqa: E402
-from rag_service.domain.search import RankList, SearchQuery  # noqa: E402
-from rag_service.services.search_service import SearchService  # noqa: E402
+from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder  # noqa: E402
+from modules.knowledge.adapters.pg_index import PgChunkIndex  # noqa: E402
+from modules.knowledge.adapters.rerankers import NoReranker  # noqa: E402
+from apps.rag_service.config import RagSettings  # noqa: E402
+from modules.knowledge.domain.search import RankList, SearchQuery  # noqa: E402
+from modules.knowledge.services.search_service import SearchService  # noqa: E402
 
 TOP_K = 8
 CONFIGS = {

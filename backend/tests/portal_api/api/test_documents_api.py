@@ -2,8 +2,8 @@
 from uuid import UUID
 
 from hisar_core.identity import Role
+from modules.knowledge.contract import DocumentSection
 from portal_api import dependencies as deps
-from portal_api.domain.collection import DocumentSection
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -120,7 +120,7 @@ async def test_document_content_sections_follow_group_rules(client, idp, world, 
 
 
 def test_without_overlap_removes_repeated_tail_only_within_section():
-    from portal_api.domain.collection import without_overlap
+    from modules.knowledge.domain.collection import without_overlap
     a = DocumentSection(("Madde 1",), 1, 1, "Birinci fıkra.\n\nİkinci fıkra uzun metin.")
     b = DocumentSection(("Madde 1",), 1, 2, "İkinci fıkra uzun metin.\n\nÜçüncü fıkra.")
     c = DocumentSection(("Madde 2",), 2, 2, "Üçüncü fıkra.\n\nBaşka madde.")            # başka bölüm: dokunulmaz

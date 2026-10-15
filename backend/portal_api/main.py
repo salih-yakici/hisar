@@ -12,11 +12,11 @@ from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
-from hisar_core.documents.jobs import INGEST_QUEUE
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from modules.evaluation.contract import EVAL_QUEUE
+from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import PendingApproval
 from portal_api.adapters.guardrail_pack import load_pack
 from portal_api.adapters.mcp_catalog import load_mcp_catalog

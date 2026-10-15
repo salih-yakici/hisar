@@ -41,7 +41,7 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"agent_service", "portal_api", "rag_service", "ingest_worker"} <= set(SERVICES)
+    assert {"agent_service", "portal_api", "ingest_worker"} <= set(SERVICES)          # rag-service: apps/ (M2)
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -140,7 +140,7 @@ def test_ingest_settings_have_no_foreign_secrets():
 
 def test_rag_settings_have_no_foreign_secrets():
     """Z4: rag-service yalnızca servis belirtecini ve gömme için sistem anahtarını taşır."""
-    from rag_service.config import RagSettings
+    from apps.rag_service.config import RagSettings
 
     assert _SECRETS_FORBIDDEN_IN_AGENT.isdisjoint(RagSettings.model_fields)
 
@@ -185,12 +185,16 @@ _INTERNAL = tuple(SERVICES) + ("hisar_core", "modules")
 EVALS_PRODUCT = ("assistants",)
 BASELINE_EVALS_IMPORTS = {
     ("guardrails/run_eval.py", "portal_api.domain.guardrails"),                       # M6 (platform: koruma)
-    ("harness.py", "ingest_worker.domain.chunking"),                                   # M2 (knowledge)
-    ("search/run_eval.py", "rag_service.domain.search"),                               # M2
-    ("search/run_eval.py", "rag_service.services.search_service"),                     # M2
-    ("search/run_long.py", "ingest_worker.domain.chunking"),                           # M2
-    ("search/run_long.py", "rag_service.domain.search"),                               # M2
-    ("search/run_long.py", "rag_service.services.search_service"),                     # M2
+    ("harness.py", "modules.knowledge.domain.chunking"),                                   # M2 (knowledge)
+    ("harness.py", "modules.knowledge.domain.documents.parsers"),     # M2 adım 1 taşıması (hisar_core'daydı) → adım 7
+    ("harness.py", "modules.knowledge.domain.documents.types"),       # M2 adım 1 → adım 7
+    ("search/run_long.py", "modules.knowledge.domain.documents.parsers"),                  # M2 adım 1 → adım 7
+    ("search/run_long.py", "modules.knowledge.domain.documents.types"),                    # M2 adım 1 → adım 7
+    ("search/run_eval.py", "modules.knowledge.domain.search"),                               # M2
+    ("search/run_eval.py", "modules.knowledge.services.search_service"),                     # M2
+    ("search/run_long.py", "modules.knowledge.domain.chunking"),                           # M2
+    ("search/run_long.py", "modules.knowledge.domain.search"),                               # M2
+    ("search/run_long.py", "modules.knowledge.services.search_service"),                     # M2
     ("tools/run_eval.py", "ingest_worker.workflows.connections.tool_catalog"),         # M3 (connections)
 }
 

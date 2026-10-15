@@ -5,7 +5,8 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from portal_api.domain.collection import Collection, can_view, clean_filename, clean_name
+from modules.knowledge.contract import Collection, can_view, clean_filename
+from modules.knowledge.domain.collection import clean_name
 
 T = uuid.uuid4()
 NOW = datetime.now(UTC)

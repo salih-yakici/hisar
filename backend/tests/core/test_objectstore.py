@@ -15,7 +15,7 @@ from testcontainers.core.container import DockerContainer
 from hisar_core.config import INFRA_DIR
 from hisar_core.objectstore import S3Bucket, S3Config, StorageError
 
-ROOT_USER, ROOT_SECRET = "kok", secrets.token_urlsafe(16)
+ROOT_USER, ROOT_SECRET = "kok", "k" + secrets.token_urlsafe(16)    # "-" ile başlarsa rc bayrak sanır
 IMAGE = re.search(r"image:\s*(rustfs/rustfs:\S+)", (INFRA_DIR / "compose.yml").read_text()).group(1)
 RC_IMAGE = re.search(r"image:\s*&rc-image\s+(rustfs/rc:\S+)|image:\s*(rustfs/rc:\S+)",
                      (INFRA_DIR / "compose.yml").read_text())
@@ -88,7 +88,7 @@ async def test_list_pages_and_delete_prefix_in_batches(bucket):
 def portal_docs_user(rustfs):
     """Kovalar + kısıtlı kullanıcı, kurulumla aynı araçla (rc) ve aynı politika dosyasıyla."""
     container, _ = rustfs
-    secret = secrets.token_urlsafe(16)
+    secret = "k" + secrets.token_urlsafe(16)
     policy = json.dumps(json.loads((INFRA_DIR / "objectstore" / "documents-portal-policy.json").read_text()))
     script = f"""set -e; export HOME=/tmp
         rc alias set yerel http://127.0.0.1:9000 {ROOT_USER} {ROOT_SECRET} >/dev/null

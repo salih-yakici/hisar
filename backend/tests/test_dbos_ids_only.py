@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-ROOTS = [*BACKEND.glob("*/workflows"), BACKEND / "hisar_core" / "durable.py"]
+ROOTS = [*BACKEND.glob("*/workflows"), *BACKEND.glob("modules/*/workflows"), BACKEND / "hisar_core" / "durable.py"]
 ARGS = {"str", "int", "datetime", "Any", "UUID | str"}
 RETURNS = {"str", "int", "bool", "None", "list"}
 

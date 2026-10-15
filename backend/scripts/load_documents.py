@@ -25,14 +25,14 @@ from hisar_core.db import make_engine, tenant_session
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
+from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
+from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
-from portal_api.adapters.dbos_ingest_queue import DbosIngestQueue
-from portal_api.adapters.s3_store import S3ObjectStore
 from portal_api.config import get_portal_settings
 from portal_api.repositories.uow import PgTenantScope
-from portal_api.services.collections_service import CollectionsService
-from portal_api.services.documents_service import DocumentsService
 
 COUNT = int(os.environ.get("LOAD_DOCUMENTS", "100"))
 

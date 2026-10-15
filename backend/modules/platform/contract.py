@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 
@@ -227,3 +229,15 @@ def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None
     """Alıcı başına bir iş: aynı bildirim aynı kişiye iki kez gitmez (deterministik kimlik)."""
     user = str(user_id) if user_id else ""
     return Job(NOTIFY_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW, f"notify:{kind}:{ref}:{user}", (tenant_id, kind, ref, user))
+
+
+# --- Kullanıcı grupları (ADR-015): koleksiyon erişimi ve SSO eşlemesi de aynı kuralı kullanır -----------------
+GROUP_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,40}$"
+MAX_GROUPS = 20
+
+
+def normalize_groups(groups: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    unique = tuple(dict.fromkeys(groups))
+    if len(unique) > MAX_GROUPS or any(not re.fullmatch(GROUP_PATTERN, g) for g in unique):
+        raise AppError("validation_error", 422, f"Gruplar en fazla {MAX_GROUPS}, biçim {GROUP_PATTERN}")
+    return unique

@@ -9,11 +9,11 @@ from starlette.datastructures import UploadFile
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from modules.knowledge.contract import Documents, ListedDocument
 from portal_api.api.schemas import DocumentContentOut, DocumentOut, DocumentSectionOut, DocumentUploadOut
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_documents_service, get_scope
 from portal_api.ports import TenantScope
-from portal_api.services.documents_service import DocumentsService, ListedDocument
 
 router = APIRouter()
 MULTIPART_OVERHEAD = 64 * 1024     # sınır + başlıklar
@@ -36,7 +36,7 @@ def document_out(item: ListedDocument) -> DocumentOut:
 
 @router.get("/collections/{collection_id}/documents", response_model=list[DocumentOut])
 async def list_documents(collection_id: UUID, principal: Principal = Depends(current_principal),
-                         svc: DocumentsService = Depends(get_documents_service)):
+                         svc: Documents = Depends(get_documents_service)):
     return [document_out(i) for i in await svc.list(principal, collection_id)]
 
 
@@ -49,7 +49,7 @@ async def list_documents(collection_id: UUID, principal: Principal = Depends(cur
     }}}}},
 )
 async def upload(collection_id: UUID, request: Request, principal: Principal = Depends(current_principal),
-                 svc: DocumentsService = Depends(get_documents_service),
+                 svc: Documents = Depends(get_documents_service),
                  ceiling: int = Depends(get_upload_ceiling),
                  idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
     # Gövde okunmadan: uzunluk bilinmeli ve kiracı sınırının üstünde olmamalı
@@ -73,7 +73,7 @@ async def upload(collection_id: UUID, request: Request, principal: Principal = D
 
 @router.get("/documents/{document_id}/content", response_model=DocumentContentOut)
 async def content(document_id: UUID, principal: Principal = Depends(current_principal),
-                  svc: DocumentsService = Depends(get_documents_service)):
+                  svc: Documents = Depends(get_documents_service)):
     """İndekslenmiş metin, başlık ve sayfasıyla (aramanın ve asistanın gördüğü hâli)."""
     result = await svc.content(principal, document_id)
     return DocumentContentOut(
@@ -84,6 +84,6 @@ async def content(document_id: UUID, principal: Principal = Depends(current_prin
 
 @router.delete("/documents/{document_id}", status_code=204)
 async def delete(document_id: UUID, principal: Principal = Depends(current_principal),
-                 svc: DocumentsService = Depends(get_documents_service)):
+                 svc: Documents = Depends(get_documents_service)):
     await svc.delete(principal, document_id)
     return Response(status_code=204)

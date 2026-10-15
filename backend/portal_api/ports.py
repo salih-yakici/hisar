@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime
-from typing import Any, BinaryIO, Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.assistants import Definition
@@ -15,7 +15,11 @@ from modules.evaluation.contract import EvalRecords
 from modules.harness.contract import GeneratedFiles as GeneratedFileRepository  # noqa: F401 — H20 adım 10
 from modules.harness.contract import RunStats as AssistantRunRepository  # noqa: F401
 from modules.harness.contract import WebhookSettings as WebhookRepository  # noqa: F401
-from modules.knowledge.contract import CollectionDeleted
+from modules.knowledge.contract import (  # noqa: F401 — M2: knowledge sözleşmesi
+    CollectionDeleted,
+    CollectionRepository,
+    DocumentRepository,
+)
 from modules.marketplace.contract import InstallationRemoved
 from modules.platform.contract import (  # noqa: F401 — bildirim işi platform sözleşmesinde (HS)
     NOTIFY_QUEUE,
@@ -33,7 +37,6 @@ from portal_api.domain.assistant import Assistant
 from portal_api.domain.attachment import Attachment
 from portal_api.domain.billing import Billing
 from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
-from portal_api.domain.collection import Collection, Document, DocumentSection
 from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession, EmbedSettings
 from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
@@ -42,7 +45,6 @@ from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.mcp import McpConnection, McpTool
 from portal_api.domain.publish import AssistantVersion, PublishRules
-from portal_api.domain.search import SearchHit
 from portal_api.domain.session import SessionData
 from portal_api.domain.skill import SkillContent, SkillUsage, SkillVersion, TenantSkill
 from portal_api.domain.sso import SsoConfig, SsoDraft
@@ -161,73 +163,6 @@ class AuditLog(Protocol):
                      actor_type: str = "system", user_id: UUID | None = None) -> None: ...
 
     async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]: ...
-
-
-class CollectionRepository(Protocol):
-    async def ids(self) -> set[UUID]: ...
-
-    async def list(self) -> list[Collection]: ...
-    async def get(self, collection_id: UUID) -> Collection | None: ...
-    async def count(self) -> int: ...
-
-    async def create(self, name: str, description: str | None, groups: tuple[str, ...]) -> UUID:
-        """Ad kiracıda alınmışsa AppError(collection_name_taken)."""
-        ...
-
-    async def update(self, collection_id: UUID, name: str, description: str | None, groups: tuple[str, ...]) -> None:
-        """Gruplar parçaların acl_groups kopyasına da aynı işlemde yazılır."""
-        ...
-
-    async def delete(self, collection_id: UUID) -> None: ...
-
-
-class DocumentRepository(Protocol):
-    async def list(self, collection_id: UUID) -> list[Document]: ...
-    async def get(self, document_id: UUID) -> Document | None: ...
-    async def get_by_filename(self, collection_id: UUID, filename: str, *, lock: bool = False) -> Document | None: ...
-    async def count_in_collection(self, collection_id: UUID) -> int: ...
-
-    async def create(self, document_id: UUID, collection_id: UUID, filename: str, mime_type: str, object_key: str,
-                     size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None: ...
-
-    async def new_version(self, document_id: UUID, expected_version: int, mime_type: str, object_key: str,
-                          size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None:
-        """Sürüm beklenenden farklıysa AppError(document_conflict)."""
-        ...
-
-    async def delete(self, document_id: UUID) -> None: ...
-
-    async def sections(self, document_id: UUID, groups: tuple[str, ...] | None,
-                       limit: int) -> list[DocumentSection]:
-        """Aramadaki (etkin) parçalar sırayla. groups None → grup süzmesi yok (yönetici); en çok `limit`."""
-        ...
-
-
-class ObjectStore(Protocol):
-    """Ham dosyalar (nesne deposu, RustFS; veri binadan çıkmaz). Anahtarlar hisar_core.documents.keys'ten."""
-
-    async def put(self, key: str, file: BinaryIO, size: int, content_type: str) -> None: ...
-
-    async def delete_prefix(self, prefix: str) -> int:
-        """Önekin altındaki tüm nesneleri siler; silinen sayısı. İdempotent."""
-        ...
-
-
-class IngestQueue(Protocol):
-    """İndeksleme kuyruğunun okuma tarafı. İş `uow.jobs` ile doküman satırıyla aynı transaction'da kuyruğa girer."""
-
-    async def positions(self, jobs: list[tuple[UUID, int]]) -> dict[tuple[UUID, int], int]:
-        """Bekleyen işlerin küresel sıradaki yeri (1 = sıradaki). Yalnızca sayı döner."""
-        ...
-
-
-class SearchGateway(Protocol):
-    """rag-service (docs/03). Kiracı, koleksiyon ve grup süzgeci karşı tarafta da uygulanır."""
-
-    async def search(self, tenant_id: UUID, collection_ids: list[UUID], query: str, groups: tuple[str, ...],
-                     top_k: int) -> list[SearchHit]:
-        """Ulaşılamazsa AppError(search_unavailable)."""
-        ...
 
 
 class AssistantRepository(Protocol):

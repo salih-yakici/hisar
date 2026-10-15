@@ -4,9 +4,9 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from portal_api.domain.collection import DocumentStatus
-from portal_api.services.collections_service import CollectionsService
-from portal_api.services.documents_service import DocumentsService
+from modules.knowledge.contract import DocumentStatus
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
 
 from ..fakes import FakeIngestQueue, FakeObjectStore, FakeRateLimiter, FakeWorld
 

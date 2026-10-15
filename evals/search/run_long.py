@@ -23,9 +23,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import harness  # noqa: E402
-from hisar_core.documents.parsers import parse  # noqa: E402
-from hisar_core.documents.types import detect  # noqa: E402
-from ingest_worker.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
+from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
+from modules.knowledge.domain.documents.types import detect  # noqa: E402
+from modules.knowledge.domain.chunking import Chunk, chunk, estimate_tokens  # noqa: E402
 
 LONG = HERE / "long"
 TOP_K = 8
@@ -93,12 +93,12 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from hisar_core.db import make_engine
-    from rag_service.adapters.embedder import LiteLLMQueryEmbedder
-    from rag_service.adapters.pg_index import PgChunkIndex
-    from rag_service.adapters.rerankers import NoReranker
-    from rag_service.config import RagSettings
-    from rag_service.domain.search import RankList, SearchQuery
-    from rag_service.services.search_service import SearchService
+    from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
+    from modules.knowledge.adapters.pg_index import PgChunkIndex
+    from modules.knowledge.adapters.rerankers import NoReranker
+    from apps.rag_service.config import RagSettings
+    from modules.knowledge.domain.search import RankList, SearchQuery
+    from modules.knowledge.services.search_service import SearchService
 
     class NoLimit:
         async def get(self, tenant_id, limit):
@@ -154,7 +154,7 @@ def main() -> int:
     parser.add_argument("--max-token", type=int, default=None, help="deney: parça üst sınırı (varsayılan üretimdeki)")
     args = parser.parse_args()
     if args.max_token:
-        import ingest_worker.domain.chunking as chunking
+        import modules.knowledge.domain.chunking as chunking
         chunking.MAX_TOKENS = args.max_token
         chunking.OVERLAP_TOKENS = max(40, args.max_token // 8)
         print(f"Deney: MAX_TOKENS={chunking.MAX_TOKENS}, OVERLAP_TOKENS={chunking.OVERLAP_TOKENS}\n")

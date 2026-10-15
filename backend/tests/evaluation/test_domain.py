@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from hisar_core.documents.archive import ArchiveBounds
+from hisar_core.archive import ArchiveBounds
 from hisar_core.errors import AppError
 from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation, Verdict

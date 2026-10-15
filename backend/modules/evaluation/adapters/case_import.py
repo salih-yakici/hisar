@@ -13,7 +13,7 @@ import re
 import unicodedata
 import zipfile
 
-from hisar_core.documents.archive import ArchiveBounds, ArchiveTooLarge, check_archive
+from hisar_core.archive import ArchiveBounds, ArchiveTooLarge, check_archive
 from hisar_core.errors import AppError
 from modules.evaluation.contract import EvalCase
 

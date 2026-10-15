@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from hisar_core.limits import Limit
-from ingest_worker.services.object_sweep import DocumentObjectSweep
 from ingest_worker.workflows.conversations.retention import ConversationRetention
+from modules.knowledge.workflows.objects import DocumentObjectSweep
 
 T = uuid.uuid4()
 

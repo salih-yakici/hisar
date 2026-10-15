@@ -16,12 +16,8 @@ from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
-from ingest_worker.adapters.pg_jobs import PgTenantJobScope
-from ingest_worker.adapters.s3_store import S3ObjectStore
 from ingest_worker.config import IngestSettings
 from ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
-from ingest_worker.services.ingest_service import IngestService, Throttle
-from ingest_worker.services.object_sweep import DocumentObjectSweep
 from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings
 from ingest_worker.services.tool_catalog import ToolCatalogJob
 from ingest_worker.workflows.connections.tool_catalog import PgToolCatalogScope
@@ -29,6 +25,10 @@ from ingest_worker.workflows.conversations.questions import PgQuestionScope
 from ingest_worker.workflows.conversations.retention import ConversationRetention, PgConversationRetentionScope
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
+from modules.knowledge.adapters.s3_documents import S3ObjectStore
+from modules.knowledge.services.ingest_service import IngestService, Throttle
+from modules.knowledge.workflows.objects import DocumentObjectSweep
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits

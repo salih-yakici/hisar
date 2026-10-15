@@ -8,7 +8,7 @@ import logging
 import httpx
 from dbos import DBOSClient
 
-from hisar_core.documents.jobs import INGEST_QUEUE
+from modules.knowledge.contract import INGEST_QUEUE
 
 log = logging.getLogger("hisar.status")
 _SCAN = 10_000          # bekleyen iş sayısı bu değerde kesilir

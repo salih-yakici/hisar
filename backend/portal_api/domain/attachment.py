@@ -45,3 +45,11 @@ def check_budget(existing: list[Attachment], new: list[Attachment], limit: int) 
     if sum(a.chars for a in existing) + sum(a.chars for a in new) > limit:
         raise AppError("attachment_budget_full", 409,
                        "Bu sohbetteki dosyaların toplamı sınırı aşıyor; dosyayı yeni bir sohbette ekle")
+
+
+def clip(text: str, limit: int) -> tuple[str, bool]:
+    """Sınıra kadar; mümkünse paragraf sınırında keser. (metin, kırpıldı mı)."""
+    if len(text) <= limit:
+        return text, False
+    cut = text.rfind("\n\n", 0, limit)
+    return text[: cut if cut > limit * 0.8 else limit].rstrip(), True

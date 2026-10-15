@@ -12,6 +12,7 @@ from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.evaluation.contract import EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
+from modules.knowledge.contract import KnowledgeTablesFor
 from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
 from portal_api.ports import EVENT_SUBSCRIPTIONS
 from portal_api.repositories.agent_settings import PgAgentSettingsRepository
@@ -19,9 +20,7 @@ from portal_api.repositories.api_connections import PgApiConnectionRepository
 from portal_api.repositories.assistants import PgAssistantRepository
 from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.billing import PgBillingRepository
-from portal_api.repositories.collections import PgCollectionRepository
 from portal_api.repositories.conversations import PgConversationRepository
-from portal_api.repositories.documents import PgDocumentRepository
 from portal_api.repositories.embeds import PgEmbedRepository
 from portal_api.repositories.feedback import PgFeedbackRepository
 from portal_api.repositories.general_assistant import PgGeneralAssistantRepository
@@ -55,7 +54,7 @@ class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
-                 evals: EvalRecordsFor | None = None) -> None:
+                 knowledge: KnowledgeTablesFor, evals: EvalRecordsFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -66,8 +65,9 @@ class PgTenantUnitOfWork:
         # onay (dört göz): platform sözleşmesi (HS); istek, denetim ve bildirim işi bu transaction'da
         self.approvals = approvals(session, tenant_id, self.jobs, self.audit)
         self.idempotency = idempotency(session, tenant_id)   # platform sözleşmesi (§2 `idempotency_keys`)
-        self.collections = PgCollectionRepository(session, tenant_id)
-        self.documents = PgDocumentRepository(session, tenant_id)
+        # knowledge tabloları knowledge sözleşmesinden (M2 adım 4): koleksiyon, doküman
+        knowledge_tables = knowledge(session, tenant_id)
+        self.collections, self.documents = knowledge_tables.collections, knowledge_tables.documents
         self.assistants = PgAssistantRepository(session, tenant_id)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         self.embeds = PgEmbedRepository(session, tenant_id)
@@ -105,15 +105,15 @@ class PgTenantScope:
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
-                 idempotency: IdempotencyFor, harness: HarnessTablesFor,
+                 idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  evals: EvalRecordsFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
         self._audit, self._approvals, self._evals = audit, approvals, evals
-        self._idempotency, self._harness = idempotency, harness
+        self._idempotency, self._harness, self._knowledge = idempotency, harness, knowledge
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
                                      approvals=self._approvals, idempotency=self._idempotency,
-                                     harness=self._harness, evals=self._evals)
+                                     harness=self._harness, knowledge=self._knowledge, evals=self._evals)

@@ -4,14 +4,14 @@ from dataclasses import replace
 
 from hisar_core.assistants import load_catalog, load_skills
 from hisar_core.identity import Actor, Principal, Role
+from modules.knowledge.contract import DocumentStatus
+from modules.knowledge.services.collections_service import CollectionsService
+from modules.knowledge.services.documents_service import DocumentsService
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import assistant_roles, get_model_catalog
-from portal_api.domain.collection import DocumentStatus
 from portal_api.services import eval_setup_service
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistants_service import AssistantsService
-from portal_api.services.collections_service import CollectionsService
-from portal_api.services.documents_service import DocumentsService
 from portal_api.services.eval_setup_service import EvalSetupService
 
 from .test_assistants_api import _setup

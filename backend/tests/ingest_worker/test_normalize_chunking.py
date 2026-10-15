@@ -1,8 +1,8 @@
 import pytest
 
-from hisar_core.documents.blocks import Heading, Paragraph, Table
-from ingest_worker.domain.chunking import MAX_TOKENS, chunk, embedding_input, estimate_tokens
-from ingest_worker.domain.normalize import fix_mojibake, normalize
+from modules.knowledge.domain.chunking import MAX_TOKENS, chunk, embedding_input, estimate_tokens
+from modules.knowledge.domain.documents.blocks import Heading, Paragraph, Table
+from modules.knowledge.domain.normalize import fix_mojibake, normalize
 
 
 @pytest.mark.parametrize(("raw", "clean"), [

@@ -10,12 +10,12 @@ import asyncio
 import signal
 
 from hisar_core import durable, metrics
-from hisar_core.documents.jobs import INGEST_APP, INGEST_QUEUE
 from hisar_core.jobs import Queue
 from hisar_core.log import configure_logging
 from ingest_worker.config import get_ingest_settings
 from ingest_worker.dependencies import max_jobs, wire
-from ingest_worker.workflows.knowledge import ingest
+from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE
+from modules.knowledge.workflows import ingest
 
 
 async def main() -> None:

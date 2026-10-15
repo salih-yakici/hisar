@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from hisar_core.documents.archive import ArchiveBounds, ArchiveTooLarge, check_archive
+from hisar_core.archive import ArchiveBounds, ArchiveTooLarge, check_archive
 
 BOUNDS = ArchiveBounds(max_unpacked_bytes=1000, max_members=3)
 

@@ -15,7 +15,6 @@ COPY modules ./modules
 COPY portal_api ./portal_api
 COPY agent_service ./agent_service
 COPY ingest_worker ./ingest_worker
-COPY rag_service ./rag_service
 COPY apps ./apps
 COPY api_bridge ./api_bridge
 

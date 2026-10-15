@@ -9,7 +9,7 @@ from .test_search_index import _chunk, _collection
 
 async def test_portal_document_sections_respect_tenant_and_chunk_acl(app_engine, tenants):
     """Portal doküman okuma görünümü (GET /documents/{id}/content) SQL'i."""
-    from portal_api.repositories.documents import PgDocumentRepository
+    from modules.knowledge.adapters.pg_documents import PgDocumentRepository
 
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     cid, did = await _collection(app_engine, acme)

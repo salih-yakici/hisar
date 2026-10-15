@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Subscription
-from ingest_worker.domain.chunking import Chunk
 from modules.conversations.contract import ThreadDeleted
 from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F401 — platform sözleşmesi (HS)
@@ -18,47 +16,6 @@ from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F40
 THREAD_EVENT_SUBSCRIPTIONS = (
     Subscription(ThreadDeleted.NAME, "hisar-runs", "harness-events", "harness.on_thread_deleted"),
 )
-
-
-@dataclass(frozen=True)
-class ClaimedDocument:
-    id: UUID
-    collection_id: UUID
-    filename: str
-    object_key: str
-    version: int
-    acl_groups: tuple[str, ...]
-    attempts: int
-
-
-class DocumentJobs(Protocol):
-    """Tek kiracı bağlamında (RLS) doküman işleri."""
-
-    async def claim(self, document_id: UUID, version: int) -> ClaimedDocument | None:
-        """pending → processing (deneme +1). Sürüm eskiyse, satır yoksa veya başkası aldıysa None."""
-        ...
-
-    async def claimed(self, document_id: UUID, version: int) -> ClaimedDocument | None:
-        """Bu sürüm processing'deyse onu döner (iş akışı sahiplendi); değilse None."""
-        ...
-
-    async def active_chunk_count(self, exclude_document: UUID) -> int: ...
-
-    async def complete(self, doc: ClaimedDocument, chunks: list[Chunk], embeddings: list[list[float]],
-                       page_count: int | None, embedding_model: str) -> bool:
-        """Yeni sürümün parçaları eklenir, eski sürümlerinkiler silinir, durum ready — TEK işlemde.
-        Bu arada doküman silindiyse veya sürüm değiştiyse False (iş sessizce biter)."""
-        ...
-
-    async def fail(self, document_id: UUID, version: int, code: str) -> None: ...
-
-    async def existing(self, document_ids: list[UUID]) -> dict[UUID, tuple[int, str]]:
-        """Var olanların (sürüm, durum) eşlemesi."""
-        ...
-
-
-class TenantJobScope(Protocol):
-    def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[DocumentJobs]: ...
 
 
 class ToolCatalog(Protocol):
@@ -73,30 +30,6 @@ class ToolCatalog(Protocol):
 
 class ToolCatalogScope(Protocol):
     def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[ToolCatalog]: ...
-
-
-
-
-class ObjectStore(Protocol):
-    async def read(self, key: str) -> bytes: ...
-
-    async def document_objects(self, tenant_id: UUID) -> dict[UUID, tuple[UUID, list[str]]]:
-        """Kiracının nesneleri: document_id → (collection_id, anahtarlar)."""
-        ...
-
-    async def delete(self, keys: list[str]) -> None: ...
-
-
-class Embedder(Protocol):
-    model: str
-
-    async def embed(self, texts: list[str], tenant_id: UUID, document_id: UUID) -> list[list[float]]: ...
-
-
-class LoadGauge(Protocol):
-    async def queue_depth(self) -> int | None:
-        """Model sunucusunun bekleyen istek sayısı; bilinmiyorsa None (yerelde Ollama)."""
-        ...
 
 
 class QuestionStore(Protocol):

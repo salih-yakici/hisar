@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 import pytest
 
 from hisar_core.limits import Limit
-from ingest_worker.ports import ClaimedDocument, EmbeddingUnavailable
-from ingest_worker.services.ingest_service import IngestService, Outcome, Throttle
+from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailable
+from modules.knowledge.services.ingest_service import IngestService, Outcome, Throttle
 
 from .pdf_builder import scanned_pdf
 

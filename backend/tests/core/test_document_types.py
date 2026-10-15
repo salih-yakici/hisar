@@ -5,8 +5,8 @@ import zipfile
 
 import pytest
 
-from hisar_core.documents.keys import object_key
-from hisar_core.documents.types import DocType, detect
+from modules.knowledge.domain.documents.keys import object_key
+from modules.knowledge.domain.documents.types import DocType, detect
 
 
 def _zip(*names: str) -> io.BytesIO:

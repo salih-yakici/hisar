@@ -11,9 +11,9 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
+from modules.knowledge.contract import Collection, Document, DocumentStatus
 from portal_api.domain.api_key import ApiKey
 from portal_api.domain.assistant import Assistant
-from portal_api.domain.collection import Collection, Document, DocumentStatus
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
 from portal_api.domain.tenant import DirectoryEntry, Tenant, TenantStatus, User
@@ -1610,7 +1610,7 @@ class FakeSearchGateway:
 
     async def search(self, tenant_id, collection_ids, query, groups, top_k):
         from hisar_core.errors import AppError
-        from portal_api.domain.search import SearchHit
+        from modules.knowledge.contract import SearchHit
 
         if self.down:
             raise AppError("search_unavailable", 502, "kapalı")

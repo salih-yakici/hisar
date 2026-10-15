@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
-from hisar_core.documents.parsers import parse  # noqa: E402
-from hisar_core.documents.types import MIME, detect  # noqa: E402
-from ingest_worker.domain.chunking import chunk, embedding_input  # noqa: E402
+from modules.knowledge.domain.documents.parsers import parse  # noqa: E402
+from modules.knowledge.domain.documents.types import MIME, detect  # noqa: E402
+from modules.knowledge.domain.chunking import chunk, embedding_input  # noqa: E402
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
-from rag_service.adapters.pg_index import _vector  # noqa: E402
+from modules.knowledge.adapters.pg_index import _vector  # noqa: E402
 
 ROLES = ("hisar", "owner", "app", "ro", "ops", "monitor")
 
@@ -71,7 +71,7 @@ def migrate(pg: PostgresContainer, passwords: dict[str, str]) -> None:
 async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
                  corpus: Path = CORPUS, files: list[Path] | None = None) -> tuple[uuid.UUID, uuid.UUID, int]:
     """Bir kiracı + tek koleksiyon; derlemdeki her dosya (varsayılan: .md) ready doküman olarak indekslenir.
-    Tür, üretimdeki gibi uzantı + içerik imzasından (hisar_core.documents.types.detect)."""
+    Tür, üretimdeki gibi uzantı + içerik imzasından (modules.knowledge.domain.documents.types.detect)."""
     tenant, collection = uuid.uuid4(), uuid.uuid4()
     engine = make_engine(owner_url)
     sessions = async_sessionmaker(engine)
