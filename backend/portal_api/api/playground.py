@@ -2,13 +2,12 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
+from modules.conversations.contract import Chat, ChatMessage, ModelSettings
 from modules.inference.contract import ModelCatalog
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import ChatOut, ModelOut, PlaygroundChatIn
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_chat_service, get_model_catalog
-from portal_api.domain.chat import ChatMessage, ModelSettings
-from portal_api.services.chat_service import ChatService
 
 router = APIRouter(prefix="/playground")
 
@@ -24,7 +23,7 @@ async def models(_: Principal = Depends(current_principal), catalog: ModelCatalo
 
 @router.post("/chat", response_model=ChatOut)
 async def chat(body: PlaygroundChatIn, principal: Principal = Depends(current_principal),
-               svc: ChatService = Depends(get_chat_service)):
+               svc: Chat = Depends(get_chat_service)):
     """Düz model (docs/03 › Playground): asistan denemesi `POST /assistants/{id}/chat` ile."""
     result = await svc.ask_model(principal, ModelSettings(body.model, body.system_prompt, body.temperature),
                                  [ChatMessage(m.role, m.content) for m in body.messages])
@@ -33,7 +32,7 @@ async def chat(body: PlaygroundChatIn, principal: Principal = Depends(current_pr
 
 @router.post("/chat/stream", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: PlaygroundChatIn, principal: Principal = Depends(current_principal),
-                      svc: ChatService = Depends(get_chat_service)):
+                      svc: Chat = Depends(get_chat_service)):
     """Akışlı düz model (SSE)."""
     return await sse_response(await svc.stream_model(
         principal, ModelSettings(body.model, body.system_prompt, body.temperature),

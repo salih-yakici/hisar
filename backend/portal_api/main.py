@@ -17,6 +17,7 @@ from hisar_core.log import configure_logging
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
 from modules.connections.contract import TEAM_SYNC_QUEUE
 from modules.connections.workflows import team as team_workflow
+from modules.conversations.workflows import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import PendingApproval
@@ -55,7 +56,6 @@ from portal_api.api.security import require_csrf
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import build_eval_runner, build_notifications, build_schedules, build_team_sync
 from portal_api.ports import EVENTS_QUEUE, NOTIFY_QUEUE, PORTAL_APP, WEBHOOK_QUEUE
-from portal_api.workflows.conversations import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.evaluation import eval as eval_workflow
 from portal_api.workflows.evaluation import events as _evaluation_events  # noqa: F401 — tüketici kaydı
 from portal_api.workflows.platform import notify as notify_workflow

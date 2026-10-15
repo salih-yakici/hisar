@@ -7,34 +7,33 @@ değerlendirme setine eklenir (ADR-024). İçerik loglanmaz (ANAYASA §7.7); den
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.evaluation.contract import EvalCase
-from portal_api.domain.feedback import (
+from modules.conversations.contract import Candidate, Feedback, StorageMasker
+from modules.conversations.domain.feedback import (
     CANDIDATE_TAG,
     CANDIDATES_LIMIT,
     NOTE_MAX,
     SHARED_ANSWER_MAX,
     SHARED_QUESTION_MAX,
-    Candidate,
-    Feedback,
     clean_feedback,
 )
-from portal_api.domain.guardrails import GuardrailSettings, Pack
-from portal_api.domain.question_insights import mask_for_storage
-from portal_api.ports import TenantScope
+from modules.conversations.ports import ConversationsScope
+from modules.evaluation.contract import EvalCase
 
 _NOT_FOUND = ("not_found", 404, "Konuşma ya da ileti bulunamadı")
 _CANDIDATE_NOT_FOUND = ("not_found", 404, "Aday bulunamadı")
 
 
 class FeedbackService:
-    def __init__(self, scope: TenantScope, guardrail_pack: Pack | None) -> None:
-        self._scope, self._pack = scope, guardrail_pack
+    def __init__(self, scope: ConversationsScope, masker: StorageMasker | None) -> None:
+        """`masker` yoksa paylaşılan içerik maskesiz saklanmaz: paylaşım kapanır, yalnızca puan kalır."""
+        self._scope, self._masker = scope, masker
 
     # --- kullanıcı: kendi konuşması ---------------------------------------------------------------------
     async def give(self, actor: Principal, conversation_id: UUID, seq: int, rating: int, reason: str | None,
@@ -53,15 +52,15 @@ class FeedbackService:
                 raise AppError("validation_error", 422, "Geri bildirim yalnızca asistan cevabına verilir")
             # Aday yalnızca asistan için anlamlı (değerlendirme seti). Maskeleme paketi yoksa içerik maskesiz
             # saklanmaz: paylaşım kapanır, yalnızca puan kalır.
-            if conversation.target.kind != "assistant" or self._pack is None:
+            if conversation.target.kind != "assistant" or self._masker is None:
                 fb = replace(fb, share=False)
-            settings = await _guardrail_settings(uow, self._pack)
+            mask = await self._masker.for_tenant(uow) if self._masker is not None else None
             question = answer = None
             if fb.share:
                 asked = messages.get(seq - 1)
-                question = self._mask(settings, asked.content if asked else "", SHARED_QUESTION_MAX)
-                answer = self._mask(settings, message.content, SHARED_ANSWER_MAX)
-            fb = replace(fb, note=self._mask(settings, fb.note, NOTE_MAX) if fb.note else None)
+                question = _mask(mask, asked.content if asked else "", SHARED_QUESTION_MAX)
+                answer = _mask(mask, message.content, SHARED_ANSWER_MAX)
+            fb = replace(fb, note=_mask(mask, fb.note, NOTE_MAX) if fb.note else None)
             await uow.feedback.upsert(user_id, conversation.id, seq, conversation.target, fb, question, answer,
                                       message.sources)
             if fb.share:
@@ -117,17 +116,9 @@ class FeedbackService:
             raise AppError("eval_candidate_closed", 409, "Bu aday zaten değerlendirildi")
         await _assistant(uow, assistant_id)
 
-    def _mask(self, settings: GuardrailSettings | None, text: str, limit: int) -> str:
-        if self._pack is None or settings is None:
-            return text[:limit]                     # yalnızca not için; paylaşım bu durumda zaten kapalı
-        return mask_for_storage(settings, self._pack, text, limit)
 
-
-async def _guardrail_settings(uow, pack: Pack | None) -> GuardrailSettings | None:
-    if pack is None:
-        return None
-    stored = await uow.guardrails.get()
-    return stored[0] if stored else GuardrailSettings.defaults(pack)
+def _mask(mask: Callable[[str, int], str] | None, text: str, limit: int) -> str:
+    return mask(text, limit) if mask is not None else text[:limit]     # maskesiz: yalnızca not (paylaşım kapalı)
 
 
 async def _user_id(uow, actor: Principal) -> UUID:

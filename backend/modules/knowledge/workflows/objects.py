@@ -2,7 +2,7 @@
 
 Kiracı kiracı, her kiracının verisi kendi RLS bağlamında: DB'de karşılığı olmayan (doküman silinmiş) ya da yarım
 yüklenmiş / artık gereksiz eski sürüm nesneleri silinir. Takılı iş kurtarma ve yeniden kuyruğa koyma DBOS'undur
-(H17); diğer modüllerin saklama işleri kendi iş akışlarında (`ingest_worker/workflows/<modül>/`).
+(H17); diğer modüllerin saklama işleri kendi iş akışlarında (`modules/<modül>/`; ingest-worker yalnızca bağlar).
 """
 from __future__ import annotations
 

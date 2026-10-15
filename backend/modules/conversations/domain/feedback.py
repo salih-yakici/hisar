@@ -6,65 +6,14 @@ saklanır. Paylaşılan geri bildirim, yöneticinin değerlendirme setine ekleye
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime
-from uuid import UUID
-
 from hisar_core.errors import AppError
+from modules.conversations.contract import REASONS, FeedbackInput
 
-REASONS = ("wrong", "incomplete", "bad_source", "irrelevant", "other")
 NOTE_MAX = 500
 SHARED_QUESTION_MAX = 2000         # eval_cases.question ile aynı
 SHARED_ANSWER_MAX = 4000           # eval_cases.expected ile aynı
 CANDIDATE_TAG = "geri-bildirim"
 CANDIDATES_LIMIT = 100
-
-
-@dataclass(frozen=True)
-class FeedbackInput:
-    rating: int                    # +1 / -1
-    reason: str | None
-    note: str | None
-    share: bool
-
-
-@dataclass(frozen=True)
-class Feedback:
-    seq: int
-    rating: int
-    reason: str | None
-    note: str | None
-    shared: bool
-    created_at: datetime | None = None
-
-
-@dataclass(frozen=True)
-class Candidate:
-    """Yöneticiye görünen, paylaşılmış geri bildirim (maskeli içerik)."""
-
-    id: UUID
-    rating: int
-    reason: str | None
-    note: str | None
-    question: str
-    answer: str
-    sources: list[dict] = field(default_factory=list)
-    status: str = "pending"
-    created_at: datetime | None = None
-
-
-@dataclass(frozen=True)
-class Satisfaction:
-    """Asistan için dönem özeti — yalnızca sayılar."""
-
-    up: int = 0
-    down: int = 0
-    reasons: dict[str, int] = field(default_factory=dict)
-    pending_candidates: int = 0
-
-    @property
-    def total(self) -> int:
-        return self.up + self.down
 
 
 def clean_feedback(rating: int, reason: str | None, note: str | None, share: bool) -> FeedbackInput:

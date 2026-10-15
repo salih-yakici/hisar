@@ -18,6 +18,7 @@ from hisar_core.db import tenant_session
 from hisar_core.jobs import Queue
 from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
+from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
@@ -100,7 +101,7 @@ class _Gauge:
 
 async def _upload(sessions, client, tenant) -> uuid.UUID:
     """Portal'ın yüklemesi gibi: doküman satırı ve iş aynı transaction'da."""
-    async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables)(tenant) as uow:
+    async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)(tenant) as uow:
         cid = await uow.collections.create(f"wf-{uuid.uuid4().hex[:6]}", None, ())
         did = uuid.uuid4()
         await uow.documents.create(did, cid, "s.txt", "text/plain", f"k/{did}/v1", 10, "h", None)
@@ -163,10 +164,10 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
     acme, owner = tenants["acme"]["tenant"], tenants["acme"]["user"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     notifier = FakeNotifier()
-    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables), notifier, ""))
+    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables), notifier, ""))
     job = notify_job(acme, Notice.TENANT_APPROVED, str(acme), owner)
     async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE):
-        async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables)(acme) as uow:
+        async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)(acme) as uow:
             await uow.jobs.enqueue(job)
         assert await _result(job.job_id) == "sent"
     assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok

@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.attachment import Attachment
+from modules.conversations.contract import Attachment
 
 _COLUMNS = ("id, filename, doc_type, chars, truncated, content, conversation_id, message_seq, created_at, raw_key, "
             "raw_expires_at")

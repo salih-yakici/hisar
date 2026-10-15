@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.conversation import Conversation, StoredMessage, Target
+from modules.conversations.contract import Conversation, StoredMessage, Target
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
 _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
@@ -16,7 +16,7 @@ _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
 def _conversation(r) -> Conversation:
     target_id = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
     return Conversation(r.id, Target(r.target_kind, target_id), r.title, r.message_count, r.created_at,
-                        r.updated_at, getattr(r, "target_name", None))
+                        r.updated_at)
 
 
 class PgConversationRepository:
@@ -31,7 +31,8 @@ class PgConversationRepository:
         return {r.assistant_id for r in rows if r.assistant_id}, {r.collection_id for r in rows if r.collection_id}
 
     async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]:
-        """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037); hedef adıyla."""
+        """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037). Hedef adı servis doldurur (studio /
+        knowledge verisi; tabloya JOIN yok, B1)."""
         where, params = "", {"t": self._t, "u": user_id, "n": limit}
         if target is not None:
             where = " AND c.target_kind = :k"
@@ -39,12 +40,8 @@ class PgConversationRepository:
             if target.kind in _TARGET_IDS:
                 where += f" AND c.{_TARGET_IDS[target.kind]} = :id"
                 params["id"] = target.id
-        columns = ", ".join(f"c.{c.strip()}" for c in _COLUMNS.split(","))
         rows = await self._s.execute(text(f"""
-            SELECT {columns}, coalesce(a.name, col.name) AS target_name
-              FROM conversations c
-              LEFT JOIN assistants a ON a.tenant_id = c.tenant_id AND a.id = c.assistant_id
-              LEFT JOIN collections col ON col.tenant_id = c.tenant_id AND col.id = c.collection_id
+            SELECT {_COLUMNS} FROM conversations c
              WHERE c.tenant_id = :t AND c.user_id = :u{where}
              ORDER BY c.updated_at DESC LIMIT :n"""), params)
         return [_conversation(r) for r in rows]

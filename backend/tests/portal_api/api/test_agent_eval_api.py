@@ -2,8 +2,8 @@
 test / üretim ortamları, alt asistan doğrulaması."""
 from uuid import UUID
 
+from modules.conversations.contract import ChatAnswer, ChatStep, ChatUsage
 from modules.evaluation.contract import RunStatus
-from portal_api.domain.chat import ChatAnswer, ChatStep, ChatUsage
 
 from .conftest import CSRF
 from .test_assistants_api import _create, _setup

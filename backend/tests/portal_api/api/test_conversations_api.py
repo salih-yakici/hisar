@@ -110,7 +110,7 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
     yalnızca kayıtlı konuşmada ve asistan sohbetinde kabul edilir."""
     from datetime import UTC, datetime, timedelta
 
-    from portal_api.domain.chat import ActionResult, ChatAnswer, ChatStep, PendingActionInfo
+    from modules.conversations.contract import ActionResult, ChatAnswer, ChatStep, PendingActionInfo
 
     await _setup(client, idp, world)
     col = await _collection(client, "İK", [])

@@ -1,24 +1,13 @@
 """Soru konuları ayarı (ADR-033): kurum sahibi açar; kapatınca saklanan sorular ve konular hemen silinir."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-
 from hisar_core.identity import Principal, Role
-from portal_api.ports import TenantScope
-
-
-@dataclass(frozen=True)
-class QuestionInsightsView:
-    enabled: bool
-    changed_by: str | None
-    changed_at: datetime | None
-    retention_days: int
-    min_people: int
+from modules.conversations.contract import QuestionInsightsView
+from modules.conversations.ports import ConversationsScope
 
 
 class QuestionInsightsService:
-    def __init__(self, scope: TenantScope, retention_days: int, min_people: int) -> None:
+    def __init__(self, scope: ConversationsScope, retention_days: int, min_people: int) -> None:
         self._scope, self._retention, self._min_people = scope, retention_days, min_people
 
     async def get(self, actor: Principal) -> QuestionInsightsView:

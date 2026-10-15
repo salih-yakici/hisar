@@ -13,13 +13,15 @@ from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from modules.conversations.contract import Attachment
+from modules.conversations.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, clip
+from modules.conversations.ports import ConversationsScope, RateLimiter
 from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
-from portal_api.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, Attachment, clip
-from portal_api.ports import RateLimiter, SandboxFiles, TenantScope
+from modules.sandbox.contract import SandboxFiles
 
 
 class AttachmentService:
-    def __init__(self, scope: TenantScope, limiter: RateLimiter, reader: DocumentReader,
+    def __init__(self, scope: ConversationsScope, limiter: RateLimiter, reader: DocumentReader,
                  files: SandboxFiles | None = None) -> None:
         self._scope, self._limiter, self._reader, self._files = scope, limiter, reader, files
 

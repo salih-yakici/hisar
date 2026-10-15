@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
 
-from ingest_worker.ports import QuestionEmbedder, QuestionScope, TenantDirectory
+from modules.conversations.ports import QuestionEmbedder, QuestionScope
+from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.question_topics")
 EMBED_BATCH = 32

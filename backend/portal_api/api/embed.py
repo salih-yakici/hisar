@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress
 from modules.studio.contract import AssistantAppearance, EmbedSettings
 from portal_api.api.chat_io import pending_out
 from portal_api.api.schemas import (
@@ -30,7 +31,6 @@ from portal_api.api.security import current_principal
 from portal_api.api.studio_schemas import EmbedSettingsIn, EmbedSettingsOut
 from portal_api.config import get_portal_settings
 from portal_api.dependencies import get_appearance_service, get_embed_service
-from portal_api.domain.chat import ChatDelta, ChatEvent, ChatMessage, ChatProgress
 from portal_api.domain.embed import frame_ancestors
 from portal_api.services.embed_service import EmbedService
 

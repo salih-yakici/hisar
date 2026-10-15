@@ -16,19 +16,21 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
-from modules.platform.contract import CallKeys
-from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, clean_collection_ids
-from portal_api.domain.chat import (
+from modules.conversations.contract import (
     PORTAL_ASSISTANT,
+    AssistantGateway,
     ChatAnswer,
     ChatDelta,
     ChatEvent,
     ChatMessage,
+    ModelGateway,
     ModelSettings,
     clean_messages,
 )
-from portal_api.ports import AssistantGateway, ModelGateway, TenantScope
+from modules.conversations.ports import ConversationsScope
+from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
+from modules.platform.contract import CallKeys
+from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, clean_collection_ids
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ class Call:
 
 
 class ChatCalls:
-    def __init__(self, scope: TenantScope, known_skills: frozenset[str] | None = None,
+    def __init__(self, scope: ConversationsScope, known_skills: frozenset[str] | None = None,
                  model_name: Callable[[str], str] = str,
                  assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
         """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""

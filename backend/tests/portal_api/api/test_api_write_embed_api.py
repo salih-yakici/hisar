@@ -2,7 +2,7 @@
 pencerede onay iletimi ve üretilen dosyayı indirme."""
 from uuid import uuid4
 
-from portal_api.domain.chat import ChatAnswer, ChatFile, ChatUsage, PendingActionInfo
+from modules.conversations.contract import ChatAnswer, ChatFile, ChatUsage, PendingActionInfo
 
 from ..fakes import _now
 from .conftest import CSRF

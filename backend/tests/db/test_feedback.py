@@ -6,10 +6,9 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from portal_api.domain.conversation import Target
-from portal_api.domain.feedback import FeedbackInput
-from portal_api.repositories.conversations import PgConversationRepository
-from portal_api.repositories.feedback import PgFeedbackRepository
+from modules.conversations.adapters.pg_conversations import PgConversationRepository
+from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
+from modules.conversations.contract import FeedbackInput, Target
 
 from .test_conversations import _new
 

@@ -8,10 +8,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.workflows.conversations.retention import PgConversationRetentionScope
+from modules.conversations.adapters.pg_conversations import PgConversationRepository
+from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
 from modules.conversations.adapters.pg_threads import PgThreads  # noqa: E402
-from portal_api.domain.conversation import StoredMessage, Target
-from portal_api.repositories.conversations import PgConversationRepository
+from modules.conversations.contract import StoredMessage, Target
 from tests.db.test_chat_attachments import Published  # noqa: E402
 
 

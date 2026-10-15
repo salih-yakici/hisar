@@ -9,10 +9,17 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from modules.conversations.contract import (
+    AssistantGateway,
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatMessage,
+    clean_messages,
+)
 from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
 from modules.studio.contract import clean_environment, clean_origin, default_preset
 from portal_api.domain.api_key import INTERNAL_PURPOSES
-from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatMessage, clean_messages
 from portal_api.domain.embed import (
     EmbedSession,
     clean_groups,
@@ -22,15 +29,7 @@ from portal_api.domain.embed import (
     token_digest,
 )
 from portal_api.domain.tenant import TenantStatus
-from portal_api.ports import (
-    ApiKeyGateway,
-    AssistantGateway,
-    ChatKeyStore,
-    EmbedSessionStore,
-    RateLimiter,
-    SandboxFiles,
-    TenantScope,
-)
+from portal_api.ports import ApiKeyGateway, ChatKeyStore, EmbedSessionStore, RateLimiter, SandboxFiles, TenantScope
 
 log = logging.getLogger("hisar.embed")
 

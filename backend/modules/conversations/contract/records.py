@@ -1,0 +1,123 @@
+"""conversations kayıtları (M5): konuşma hedefi ve geçmişi, sohbet eki, geri bildirim ve değerlendirme adayı.
+Portal router'ları, gömme, asistan içgörüleri ve kiracı işlemi bunları sözleşmeden kullanır."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from uuid import UUID
+
+# --- konuşma (ADR-032, ADR-037) ---------------------------------------------------------------------------
+TARGETS = ("assistant", "collection", "general")
+
+
+@dataclass(frozen=True)
+class Target:
+    kind: str                         # assistant | collection | general
+    id: UUID | None                   # general'de yok
+
+
+GENERAL = Target("general", None)
+
+
+@dataclass(frozen=True)
+class Conversation:
+    id: UUID
+    target: Target
+    title: str
+    message_count: int
+    created_at: datetime
+    updated_at: datetime
+    target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
+
+
+@dataclass(frozen=True)
+class StoredMessage:
+    seq: int
+    role: str
+    content: str
+    sources: list[dict] = field(default_factory=list)
+    created_at: datetime | None = None
+    action: dict | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
+    files: list[dict] = field(default_factory=list)   # teslim edilen dosya kartları (ADR-042); içerik değil
+
+
+# --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------
+@dataclass(frozen=True)
+class Attachment:
+    id: UUID
+    filename: str
+    doc_type: str
+    chars: int
+    truncated: bool
+    content: str
+    conversation_id: UUID | None = None
+    message_seq: int | None = None
+    created_at: datetime | None = None
+    raw_key: str | None = None            # kod çalıştırması için saklanan ham dosya (ADR-042), kısa süreli
+    raw_expires_at: datetime | None = None
+
+
+# --- geri bildirim (ADR-036) ---------------------------------------------------------------------------
+REASONS = ("wrong", "incomplete", "bad_source", "irrelevant", "other")
+
+
+@dataclass(frozen=True)
+class FeedbackInput:
+    rating: int                    # +1 / -1
+    reason: str | None
+    note: str | None
+    share: bool
+
+
+@dataclass(frozen=True)
+class Feedback:
+    seq: int
+    rating: int
+    reason: str | None
+    note: str | None
+    shared: bool
+    created_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """Yöneticiye görünen, paylaşılmış geri bildirim (maskeli içerik)."""
+
+    id: UUID
+    rating: int
+    reason: str | None
+    note: str | None
+    question: str
+    answer: str
+    sources: list[dict] = field(default_factory=list)
+    status: str = "pending"
+    created_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Satisfaction:
+    """Asistan için dönem özeti — yalnızca sayılar."""
+
+    up: int = 0
+    down: int = 0
+    reasons: dict[str, int] = field(default_factory=dict)
+    pending_candidates: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.up + self.down
+
+
+# --- soru konuları (ADR-033) ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class QuestionInsightsView:
+    enabled: bool
+    changed_by: str | None
+    changed_at: datetime | None
+    retention_days: int
+    min_people: int
+
+
+# --- olay tüketicileri (HS): DBOS iş akışı adları; abone listesi süreçte (portal-api) ------------------------
+ON_COLLECTION_DELETED = "conversations.on_collection_deleted"
+ON_ASSISTANT_DELETED = "conversations.on_assistant_deleted"

@@ -2,11 +2,10 @@
 sahibi görür. Konuşmanın bütün ekleri her soruda modele gider (agent-service bağlama sığacak kadar kırpar)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.conversations.contract import Attachment
 
 PENDING_TTL_HOURS = 24          # gönderilmemiş (konuşmaya bağlanmamış) ek bu süreden sonra silinir
 PARSE_TIMEOUT_S = 60
@@ -17,21 +16,6 @@ PARSE_ERRORS = {
     "encrypted_document": "Parola korumalı dosya okunamıyor; korumayı kaldırıp tekrar ekle",
     "empty_document": "Dosyada okunabilir metin yok",
 }
-
-
-@dataclass(frozen=True)
-class Attachment:
-    id: UUID
-    filename: str
-    doc_type: str
-    chars: int
-    truncated: bool
-    content: str
-    conversation_id: UUID | None = None
-    message_seq: int | None = None
-    created_at: datetime | None = None
-    raw_key: str | None = None            # kod çalıştırması için saklanan ham dosya (ADR-042), kısa süreli
-    raw_expires_at: datetime | None = None
 
 
 def check_count(ids: list[UUID], per_message: int) -> list[UUID]:

@@ -670,16 +670,8 @@ class _FakeConversations:
         return [e for e in self._w.conversations.values() if e["tenant"] == self._t and e["user"] == user_id]
 
     async def list(self, user_id, target, limit):
-        from dataclasses import replace
         rows = [e["conv"] for e in self._mine(user_id) if target is None or e["conv"].target == target]
-
-        def named(c):
-            if c.target.kind == "assistant" and c.target.id in self._w.assistants:
-                return replace(c, target_name=self._w.assistants[c.target.id][1].name)
-            if c.target.kind == "collection" and c.target.id in self._w.collections:
-                return replace(c, target_name=self._w.collections[c.target.id].name)
-            return c
-        return [named(c) for c in sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]]
+        return sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]
 
     async def get(self, user_id, conversation_id, lock=False):
         e = self._w.conversations.get(conversation_id)
@@ -693,7 +685,7 @@ class _FakeConversations:
     async def create(self, user_id, target, title, conversation_id=None):
         from datetime import UTC, datetime
 
-        from portal_api.domain.conversation import Conversation
+        from modules.conversations.contract import Conversation
         now = datetime.now(UTC)
         conv = Conversation(conversation_id or uuid4(), target, title, 0, now, now)
         self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": []}
@@ -821,7 +813,7 @@ class _FakeFeedback:
         return self._w.feedback.pop((self._t, conversation_id, seq, user_id), None) is not None
 
     async def for_conversation(self, user_id, conversation_id):
-        from portal_api.domain.feedback import Feedback
+        from modules.conversations.contract import Feedback
         return {k[2]: Feedback(k[2], v["rating"], v["reason"], v["note"], v["shared"], v["created_at"])
                 for k, v in self._alive().items() if k[1] == conversation_id and k[3] == user_id}
 
@@ -831,7 +823,7 @@ class _FakeFeedback:
             return entry[1].slug if entry else None
         return "dokuman-asistani" if target.kind == "collection" else "genel-asistan"
 
-    async def ratings_daily(self, slug, start, end):
+    async def ratings_daily(self, slug, start, end, assistant_id=None):
         days: dict = {}
         for v in self._alive().values():
             if start <= v["created_at"] < end and self._slug_of(v["target"]) == slug:
@@ -840,7 +832,7 @@ class _FakeFeedback:
         return [(d, u, n) for d, (u, n) in sorted(days.items())]
 
     async def satisfaction_by_slug(self, slug, start, end):
-        from portal_api.domain.feedback import Satisfaction
+        from modules.conversations.contract import Satisfaction
         rows = [v for v in self._alive().values()
                 if start <= v["created_at"] < end and self._slug_of(v["target"]) == slug]
         reasons: dict[str, int] = {}
@@ -852,15 +844,14 @@ class _FakeFeedback:
     async def pending_candidates(self):
         return sum(1 for v in self._alive().values() if v["status"] == "pending")
 
-    async def counts_by_slug(self, start, end):
+    async def counts_by_slug(self, start, end, slugs):
         out: dict[str, tuple[int, int]] = {}
         for v in self._alive().values():
             if not start <= v["created_at"] < end:
                 continue
             t = v["target"]
             if t.kind == "assistant":
-                entry = self._w.assistants.get(t.id)
-                slug = entry[1].slug if entry else None
+                slug = slugs.get(t.id)
             else:
                 slug = "dokuman-asistani" if t.kind == "collection" else "genel-asistan"
             if slug:
@@ -869,7 +860,7 @@ class _FakeFeedback:
         return out
 
     async def satisfaction(self, assistant_id, start, end):
-        from portal_api.domain.feedback import Satisfaction
+        from modules.conversations.contract import Satisfaction
         rows = [v for v in self._alive().values()
                 if v["target"].kind == "assistant" and v["target"].id == assistant_id and start <= v["created_at"] < end]
         reasons: dict[str, int] = {}
@@ -882,7 +873,7 @@ class _FakeFeedback:
                             pending)
 
     def _candidate(self, v):
-        from portal_api.domain.feedback import Candidate
+        from modules.conversations.contract import Candidate
         return Candidate(v["id"], v["rating"], v["reason"], v["note"], v["question"] or "", v["answer"] or "",
                          v["sources"], v["status"], v["created_at"])
 
@@ -1658,7 +1649,7 @@ class FakeAssistantGateway:
 
     async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         from hisar_core.errors import AppError
-        from portal_api.domain.chat import ChatAnswer, ChatSource, ChatStep, ChatUsage
+        from modules.conversations.contract import ChatAnswer, ChatSource, ChatStep, ChatUsage
 
         if self.down:
             raise AppError("assistant_unavailable", 502, "kapalı")
@@ -1683,7 +1674,7 @@ class FakeAssistantGateway:
 
     async def stream(self, api_key, assistant, messages, metadata, system=None, temperature=None):
         """Gerçek akış gibi: önce adım, sonra kelime kelime metin, sonda yetkili cevap."""
-        from portal_api.domain.chat import ChatDelta, ChatProgress
+        from modules.conversations.contract import ChatDelta, ChatProgress
         self.streams = getattr(self, "streams", 0) + 1
         answer = await self.ask(api_key, assistant, messages, metadata, system, temperature)
         if self.fail_mid_stream:
@@ -1887,7 +1878,7 @@ class _FakeAttachments:
     async def create(self, user_id, filename, doc_type, content, truncated):
         from uuid import uuid4
 
-        from portal_api.domain.attachment import Attachment
+        from modules.conversations.contract import Attachment
         att = Attachment(uuid4(), filename, doc_type, len(content), truncated, content, created_at=_now())
         self._w.attachments[att.id] = {"tenant": self._t, "user": user_id, "att": att}
         return att

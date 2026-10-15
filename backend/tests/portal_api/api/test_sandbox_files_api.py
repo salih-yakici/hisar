@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from hisar_core.identity import Role
-from portal_api.domain.chat import ChatAnswer, ChatFile, ChatStep, ChatUsage
+from modules.conversations.contract import ChatAnswer, ChatFile, ChatStep, ChatUsage
 from portal_api.domain.generated_file import GeneratedFile
 
 from ..fakes import _now, claims

@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from fastapi.responses import StreamingResponse
 
 from hisar_core.errors import AppError
+from modules.conversations.contract import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatStep
 from portal_api.api.schemas import (
     ChatActionOut,
     ChatFileOut,
@@ -23,7 +24,6 @@ from portal_api.api.schemas import (
     ChatStepOut,
     ChatUsageOut,
 )
-from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatStep
 
 log = logging.getLogger("hisar.chat")
 

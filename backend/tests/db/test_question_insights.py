@@ -6,8 +6,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.workflows.conversations.questions import PgQuestionScope
-from portal_api.repositories.questions import PgQuestionInsightRepository
+from modules.conversations.adapters.pg_question_jobs import PgQuestionScope
+from modules.conversations.adapters.pg_questions import PgQuestionInsightRepository
 
 
 def _vec(i: int, j: int = 0, w: float = 0.0) -> list[float]:

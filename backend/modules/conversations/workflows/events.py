@@ -12,7 +12,7 @@ from dbos import DBOS
 from sqlalchemy import text
 
 from hisar_core.durable import datasource
-from portal_api.ports import ON_ASSISTANT_DELETED_CONVERSATIONS, ON_COLLECTION_DELETED_CONVERSATIONS
+from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
 
 
 @datasource.transaction
@@ -31,11 +31,11 @@ async def _purge_collection(tenant_id: str, collection_id: str) -> int:
     return result.rowcount or 0
 
 
-@DBOS.workflow(name=ON_ASSISTANT_DELETED_CONVERSATIONS)
+@DBOS.workflow(name=ON_ASSISTANT_DELETED)
 async def on_assistant_deleted(tenant_id: str, assistant_id: str) -> int:
     return await _purge_assistant(tenant_id, assistant_id)
 
 
-@DBOS.workflow(name=ON_COLLECTION_DELETED_CONVERSATIONS)
+@DBOS.workflow(name=ON_COLLECTION_DELETED)
 async def on_collection_deleted(tenant_id: str, collection_id: str) -> int:
     return await _purge_collection(tenant_id, collection_id)

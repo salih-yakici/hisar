@@ -24,8 +24,6 @@ PROCESS_MODULES = {
                    "marketplace"},
     "agent_service": {"harness"},
     "ingest_worker": {"knowledge"},
-    "ingest_worker/workflows/connections": {"connections"},
-    "ingest_worker/workflows/conversations": {"conversations"},
     "api_bridge": {"connections"},
 }
 PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]

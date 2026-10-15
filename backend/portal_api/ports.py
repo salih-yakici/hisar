@@ -1,7 +1,7 @@
 """portal-api'nin dış dünyaya bağımlılıkları (ANAYASA §4). Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime
 from typing import Any, Protocol
@@ -10,6 +10,7 @@ from uuid import UUID
 from hisar_core.identity import Role
 from hisar_core.jobs import Events, Job, Jobs, Subscription
 from hisar_core.limits import Limit, LimitsService
+from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
 from modules.evaluation.contract import EvalRecords
 from modules.harness.contract import GeneratedFiles as GeneratedFileRepository  # noqa: F401 — H20 adım 10
 from modules.harness.contract import RunStats as AssistantRunRepository  # noqa: F401
@@ -31,12 +32,8 @@ from modules.platform.contract import (  # noqa: F401 — bildirim işi platform
 from modules.sandbox.contract import SandboxFiles  # noqa: F401 — M1 adım 6: sandbox sözleşmesi
 from modules.studio.contract import AssistantDeleted
 from portal_api.domain.api_key import ApiKey, VerifiedKey
-from portal_api.domain.attachment import Attachment
 from portal_api.domain.billing import Billing
-from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage
-from portal_api.domain.conversation import Conversation, StoredMessage, Target
 from portal_api.domain.embed import EmbedSession
-from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 from portal_api.domain.guardrails import GuardrailSettings
 from portal_api.domain.login import IdentityClaims, LoginState, LogoutClaims
 from portal_api.domain.session import SessionData
@@ -182,8 +179,8 @@ WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harn
 # Modüller arası olaylar (HS adım 3, K2): abone listesi açık ve tek yerde; tüketiciler portal-api süreç içi işçisinde
 EVENTS_QUEUE = "events"
 ON_COLLECTION_DELETED_STUDIO = "studio.on_collection_deleted"
-ON_COLLECTION_DELETED_CONVERSATIONS = "conversations.on_collection_deleted"
-ON_ASSISTANT_DELETED_CONVERSATIONS = "conversations.on_assistant_deleted"
+ON_COLLECTION_DELETED_CONVERSATIONS = ON_COLLECTION_DELETED   # conversations sözleşmesi (M5)
+ON_ASSISTANT_DELETED_CONVERSATIONS = ON_ASSISTANT_DELETED
 ON_ASSISTANT_DELETED_EVALUATION = "evaluation.on_assistant_deleted"
 EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, ON_COLLECTION_DELETED_STUDIO),
@@ -214,34 +211,6 @@ class GuardrailGateway(Protocol):
     async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
         """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
         değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable)."""
-        ...
-
-
-class AssistantGateway(Protocol):
-    """Asistan koşusu (agent-service, harness `Runs` sözleşmesi; HS 4c). Anahtar kiracının portal sohbet ya da
-    gömme anahtarıdır (ADR-009). Onay kararı `metadata.hisar_action` ile gelir (devam komutu olarak gider)."""
-
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
-        """`assistant`: `assistant:<slug>`. Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar
-        AppError(invalid_api_key)."""
-        ...
-
-    def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
-               metadata: dict) -> AsyncIterator[ChatEvent]:
-        """Akış: ChatDelta / ChatProgress olayları, sonda ChatAnswer. Hatalar `ask` ile aynı AppError'lar."""
-        ...
-
-
-class ModelGateway(Protocol):
-    """Düz model çağrısı (playground, yargıç, soru önerisi): ajan koşusu değil; OpenAI uyumlu uç (agent-service
-    üzerinden LiteLLM, ADR-009). Doküman ve araç yok."""
-
-    async def ask(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
-                  temperature: float | None = None) -> ChatAnswer:
-        ...
-
-    def stream(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
-               temperature: float | None = None) -> AsyncIterator[ChatEvent]:
         ...
 
 
@@ -283,20 +252,6 @@ class BillingRepository(Protocol):
     async def get(self) -> Billing: ...
 
 
-class QuestionInsightRepository(Protocol):
-    """Soru konuları (ADR-033): kurum ayarı, maskeli soru yakalama, k-anonim konular."""
-
-    async def setting(self) -> tuple[bool, str | None, str | None, datetime | None]: ...
-
-    async def enabled(self) -> bool: ...
-
-    async def set_enabled(self, enabled: bool, actor: str) -> None: ...
-
-    async def capture(self, assistant_slug: str, person: str, question: str, not_found: bool) -> None: ...
-
-    async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
-
-
 class SsoRepository(Protocol):
     """Kurum SSO'su (ADR-034): tek satır; sır yalnızca `secret()` ile okunur, onay/retle silinir."""
 
@@ -321,37 +276,6 @@ class SsoRepository(Protocol):
     async def delete(self) -> None: ...
 
 
-class FeedbackRepository(Protocol):
-    """Sohbet geri bildirimi (ADR-036): sahibinin kaydı; yöneticiye yalnızca sayı ve paylaşılmış (maskeli) aday."""
-
-    async def target_ids(self) -> tuple[set[UUID], set[UUID]]: ...
-
-    async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
-                     question: str | None, answer: str | None, sources: list[dict]) -> None: ...
-
-    async def delete(self, user_id: UUID, conversation_id: UUID, seq: int) -> bool: ...
-
-    async def for_conversation(self, user_id: UUID, conversation_id: UUID) -> dict[int, Feedback]: ...
-
-    async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction: ...
-
-    async def ratings_daily(self, slug: str, start: datetime, end: datetime) -> list[tuple[date, int, int]]: ...
-
-    async def satisfaction_by_slug(self, slug: str, start: datetime, end: datetime) -> Satisfaction: ...
-
-    async def pending_candidates(self) -> int: ...
-
-    async def counts_by_slug(self, start: datetime, end: datetime) -> dict[str, tuple[int, int]]:
-        """Asistan slug'ı → (👍, 👎); genel ve koleksiyon sohbeti yerleşik slug'larına (ADR-038)."""
-        ...
-
-    async def candidates(self, assistant_id: UUID, limit: int) -> list[Candidate]: ...
-
-    async def candidate(self, candidate_id: UUID, *, lock: bool = False) -> tuple[UUID | None, Candidate] | None: ...
-
-    async def set_candidate_status(self, candidate_id: UUID, status: str) -> None: ...
-
-
 class TxtResolver(Protocol):
     async def txt(self, name: str) -> list[str]:
         """TXT değerleri; çözülemezse boş liste."""
@@ -362,48 +286,6 @@ class LimitHistory(Protocol):
     async def recent(self, limit: int) -> list[dict]:
         """audit_log `limit.changed`: {key, detail{old, new, by, reason, reset?}, created_at}."""
         ...
-
-
-class ConversationRepository(Protocol):
-    """Portal konuşma geçmişi (ADR-032): her işlem sahibi kullanıcıya süzülü."""
-
-    async def target_ids(self) -> tuple[set[UUID], set[UUID]]:
-        """Konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri — tutarlılık göstergesi (HS)."""
-        ...
-
-    async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]: ...
-
-    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None: ...
-
-    async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
-
-    async def create(self, user_id: UUID, target: Target, title: str,
-                     conversation_id: UUID | None = None) -> Conversation:
-        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir."""
-        ...
-
-    async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
-
-    async def delete(self, user_id: UUID, conversation_id: UUID) -> bool: ...
-
-    async def delete_all(self, user_id: UUID) -> int: ...
-
-
-class AttachmentRepository(Protocol):
-    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
-
-    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool
-                     ) -> Attachment: ...
-
-    async def pending(self, user_id: UUID, ids: list[UUID]) -> list[Attachment]: ...
-
-    async def for_conversation(self, conversation_id: UUID) -> list[Attachment]: ...
-
-    async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
-
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
-
-    async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
 
 
 class TenantUnitOfWork(Protocol):
@@ -424,17 +306,17 @@ class TenantUnitOfWork(Protocol):
     evals: EvalRecords                  # evaluation sözleşmesi (H19); işlemle birlikte
     billing: BillingRepository
     runs: AssistantRunRepository
-    conversations: ConversationRepository
+    conversations: Any                 # conversations (ConversationsTablesFor, M5)
     limits: LimitsService
-    questions: QuestionInsightRepository
+    questions: Any                 # conversations (ConversationsTablesFor, M5)
     sso: SsoRepository
-    feedback: FeedbackRepository
+    feedback: Any                 # conversations (ConversationsTablesFor, M5)
     general_assistant: Any                 # studio (StudioTablesFor, M4)
     agent_settings: Any                 # studio (StudioTablesFor, M4)
     publish_rules: Any                 # studio (StudioTablesFor, M4)
     skills: Any                 # studio (StudioTablesFor, M4)
     generated_files: GeneratedFileRepository
-    attachments: AttachmentRepository
+    attachments: Any                 # conversations (ConversationsTablesFor, M5)
     webhooks: WebhookRepository
     tool_rules: Any                 # connections (ConnectionsTablesFor, M3)
     api_connections: Any                 # connections (ConnectionsTablesFor, M3)

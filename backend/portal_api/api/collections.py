@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
 from hisar_core.identity import Principal
+from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.knowledge.contract import Collection, Collections, CollectionSearch
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import (
@@ -23,10 +24,6 @@ from portal_api.dependencies import (
     get_conversation_service,
     get_search_service,
 )
-from portal_api.domain.chat import ChatMessage
-from portal_api.domain.conversation import Target
-from portal_api.services.chat_service import ChatService
-from portal_api.services.conversation_service import ConversationService
 
 router = APIRouter(prefix="/collections")
 
@@ -78,8 +75,8 @@ async def search(collection_id: UUID, body: SearchIn, principal: Principal = Dep
 
 @router.post("/{collection_id}/chat", response_model=ChatOut)
 async def chat(collection_id: UUID, body: PortalChatIn, principal: Principal = Depends(current_principal),
-               svc: ChatService = Depends(get_chat_service),
-               conversations: ConversationService = Depends(get_conversation_service)):
+               svc: Chat = Depends(get_chat_service),
+               conversations: Conversations = Depends(get_conversation_service)):
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("collection", collection_id), body.conversation_id,
@@ -90,8 +87,8 @@ async def chat(collection_id: UUID, body: PortalChatIn, principal: Principal = D
 @router.post("/{collection_id}/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(collection_id: UUID, body: PortalChatIn, principal: Principal = Depends(current_principal),
-                      svc: ChatService = Depends(get_chat_service),
-                      conversations: ConversationService = Depends(get_conversation_service)):
+                      svc: Chat = Depends(get_chat_service),
+                      conversations: Conversations = Depends(get_conversation_service)):
     """Akışlı "Asistana sor" (SSE)."""
     if body.message is not None:
         return await sse_response(await conversations.stream(

@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.conversations.contract import PORTAL_ASSISTANT, Candidate, Feedback, FeedbackInput, Satisfaction, Target
 from modules.studio.contract import GENERAL_SLUG
-from portal_api.domain.chat import PORTAL_ASSISTANT
-from portal_api.domain.conversation import Target
-from portal_api.domain.feedback import Candidate, Feedback, FeedbackInput, Satisfaction
 
 
 def _sources(raw) -> list[dict]:
@@ -20,8 +19,19 @@ def _sources(raw) -> list[dict]:
 
 
 DOCUMENT_SLUG = PORTAL_ASSISTANT.removeprefix("assistant:")
-# Geri bildirimin koşu özetindeki slug'ı (ADR-038): asistan → slug, koleksiyon → doküman asistanı, yoksa genel
-_SLUG = "coalesce(a.slug, CASE WHEN f.collection_id IS NOT NULL THEN :doc ELSE :general END)"
+# Geri bildirimin koşu özetindeki slug'ı (ADR-038): asistan → slug (studio'dan, çağıranın işleminde; M5 — asistan
+# tablosuna JOIN yok, B1), koleksiyon → doküman asistanı, yoksa genel
+_BUILTIN_SCOPE = {DOCUMENT_SLUG: "f.assistant_id IS NULL AND f.collection_id IS NOT NULL",
+                  GENERAL_SLUG: "f.assistant_id IS NULL AND f.collection_id IS NULL"}
+
+
+def _slug_of(assistant_id: UUID | None, in_collection: bool, slugs: Mapping[UUID, str]) -> str:
+    return (slugs.get(assistant_id) if assistant_id else None) or (DOCUMENT_SLUG if in_collection else GENERAL_SLUG)
+
+
+def _scope(slug: str, assistant_id: UUID | None) -> str:
+    """Bir asistanın (ya da yerleşik asistanın) geri bildirim süzgeci."""
+    return "f.assistant_id = :a" if assistant_id is not None else _BUILTIN_SCOPE.get(slug, "FALSE")
 
 
 class PgFeedbackRepository:
@@ -72,38 +82,41 @@ class PgFeedbackRepository:
             {"t": self._t, "u": user_id, "c": conversation_id})
         return {r.seq: Feedback(r.seq, r.rating, r.reason, r.note, r.shared, r.created_at) for r in rows}
 
-    async def counts_by_slug(self, start: datetime, end: datetime) -> dict[str, tuple[int, int]]:
-        """Asistan slug'ı → (👍, 👎). Hedef eşlemesi (ADR-038): asistan → slug'ı, koleksiyon sohbeti → yerleşik
-        doküman asistanı, ikisi de yok → genel asistan. Koşu özetindeki slug'larla aynı."""
+    async def counts_by_slug(self, start: datetime, end: datetime,
+                             slugs: Mapping[UUID, str]) -> dict[str, tuple[int, int]]:
+        """Asistan slug'ı → (👍, 👎). Hedef eşlemesi (ADR-038): asistan → slug'ı (`slugs`: asistan kimliği → kısa ad),
+        koleksiyon sohbeti → yerleşik doküman asistanı, ikisi de yok → genel asistan. Koşu özetiyle aynı."""
         rows = await self._s.execute(text("""
-            SELECT coalesce(a.slug, CASE WHEN f.collection_id IS NOT NULL THEN :doc ELSE :general END) AS slug,
+            SELECT f.assistant_id, f.collection_id IS NOT NULL AS in_collection,
                    count(*) FILTER (WHERE f.rating = 1) AS liked, count(*) FILTER (WHERE f.rating = -1) AS disliked
               FROM message_feedback f
-              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
              WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e
-             GROUP BY 1"""),
-            {"t": self._t, "s": start, "e": end, "doc": DOCUMENT_SLUG, "general": GENERAL_SLUG})
-        return {r.slug: (int(r.liked), int(r.disliked)) for r in rows}
+             GROUP BY 1, 2"""), {"t": self._t, "s": start, "e": end})
+        out: dict[str, tuple[int, int]] = {}
+        for r in rows:
+            slug = _slug_of(r.assistant_id, r.in_collection, slugs)
+            up, down = out.get(slug, (0, 0))
+            out[slug] = (up + int(r.liked), down + int(r.disliked))
+        return out
 
-    async def ratings_daily(self, slug: str, start: datetime, end: datetime) -> list[tuple[date, int, int]]:
-        """Bir asistanın (slug eşlemesiyle) günlük 👍 / 👎 sayıları."""
+    async def ratings_daily(self, slug: str, start: datetime, end: datetime,
+                            assistant_id: UUID | None = None) -> list[tuple[date, int, int]]:
+        """Bir asistanın günlük 👍 / 👎 sayıları: `assistant_id` kurum asistanı, yoksa `slug` yerleşik asistan."""
         rows = await self._s.execute(text(f"""
             SELECT (f.created_at AT TIME ZONE 'UTC')::date AS day, count(*) FILTER (WHERE f.rating = 1) AS up,
                    count(*) FILTER (WHERE f.rating = -1) AS down
               FROM message_feedback f
-              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
-             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_SLUG} = :slug
-             GROUP BY 1 ORDER BY 1"""), self._slug_params(slug, start, end))
+             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_scope(slug, assistant_id)}
+             GROUP BY 1 ORDER BY 1"""), {"t": self._t, "s": start, "e": end, "a": assistant_id})
         return [(r.day, int(r.up), int(r.down)) for r in rows]
 
     async def satisfaction_by_slug(self, slug: str, start: datetime, end: datetime) -> Satisfaction:
-        """Yerleşik asistanlar dahil (genel, doküman) memnuniyet; aday yalnızca kurum asistanında olur."""
+        """Yerleşik asistanın (genel, doküman) memnuniyeti; kurum asistanında `satisfaction` (aday sayısıyla)."""
         rows = (await self._s.execute(text(f"""
             SELECT f.rating, f.reason, count(*) AS n
               FROM message_feedback f
-              LEFT JOIN assistants a ON a.tenant_id = f.tenant_id AND a.id = f.assistant_id
-             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_SLUG} = :slug
-             GROUP BY 1, 2"""), self._slug_params(slug, start, end))).all()
+             WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_scope(slug, None)}
+             GROUP BY 1, 2"""), {"t": self._t, "s": start, "e": end})).all()
         reasons = {r.reason: r.n for r in rows if r.rating == -1 and r.reason}
         return Satisfaction(sum(r.n for r in rows if r.rating == 1), sum(r.n for r in rows if r.rating == -1),
                             reasons, 0)
@@ -113,9 +126,6 @@ class PgFeedbackRepository:
         return (await self._s.execute(text(
             "SELECT count(*) FROM message_feedback WHERE tenant_id = :t AND candidate_status = 'pending'"),
             {"t": self._t})).scalar_one()
-
-    def _slug_params(self, slug: str, start: datetime, end: datetime) -> dict:
-        return {"t": self._t, "s": start, "e": end, "slug": slug, "doc": DOCUMENT_SLUG, "general": GENERAL_SLUG}
 
     async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction:
         """Yalnızca sayılar (kim, ne sordu yok)."""

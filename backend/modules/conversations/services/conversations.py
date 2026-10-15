@@ -14,35 +14,36 @@ from uuid import UUID, uuid4
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from portal_api.domain.attachment import Attachment, check_budget, check_count
-from portal_api.domain.chat import PORTAL_ASSISTANT, ChatAnswer, ChatEvent
-from portal_api.domain.conversation import (
-    LIST_LIMIT,
+from modules.conversations.contract import (
+    PORTAL_ASSISTANT,
+    Attachment,
+    Chat,
+    ChatAnswer,
+    ChatEvent,
     Conversation,
+    StorageMasker,
     StoredMessage,
     Target,
-    clean_message,
-    history_for_model,
-    title_of,
 )
-from portal_api.domain.guardrails import GuardrailSettings, Pack
-from portal_api.domain.question_insights import mask_for_storage, person_key
-from portal_api.ports import TenantScope
-from portal_api.services.chat_service import ChatService
+from modules.conversations.domain.attachment import check_budget, check_count
+from modules.conversations.domain.conversation import LIST_LIMIT, clean_message, history_for_model, title_of
+from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
+from modules.conversations.ports import ConversationsScope
 
 _NOT_FOUND = ("not_found", 404, "Konuşma bulunamadı")
 
 
 class ConversationService:
-    def __init__(self, scope: TenantScope, chat: ChatService, guardrail_pack: Pack | None = None) -> None:
-        """`guardrail_pack`: soru konuları açıksa soru saklanmadan önce bu desenlerle maskelenir (ADR-033)."""
-        self._scope, self._chat, self._pack = scope, chat, guardrail_pack
+    def __init__(self, scope: ConversationsScope, chat: Chat, masker: StorageMasker | None = None) -> None:
+        """`masker`: soru konuları açıksa soru saklanmadan önce maskelenir (ADR-033); yoksa soru saklanmaz."""
+        self._scope, self._chat, self._masker = scope, chat, masker
 
     # --- okuma / silme ----------------------------------------------------------------------------------
     async def list(self, actor: Principal, target: Target | None) -> list[Conversation]:
         """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.conversations.list(await _user_id(uow, actor), target, LIST_LIMIT)
+            found = await uow.conversations.list(await _user_id(uow, actor), target, LIST_LIMIT)
+            return [replace(c, target_name=await _target_name(uow, c.target)) for c in found]
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
         async with self._scope(actor.tenant_id) as uow:
@@ -190,10 +191,9 @@ class ConversationService:
         if target.kind == "general":       # genel asistanın soru konuları yok (ADR-037; asistan istatistiği yok)
             return
         enabled, salt, _, _ = await uow.questions.setting()
-        if not enabled or not salt or self._pack is None:
+        if not enabled or not salt or self._masker is None:
             return
-        stored = await uow.guardrails.get()
-        settings = stored[0] if stored else GuardrailSettings.defaults(self._pack)
+        mask = await self._masker.for_tenant(uow)
         if target.kind == "assistant":
             assistant = await uow.assistants.get(target.id)
             slug = assistant.slug if assistant else None
@@ -201,7 +201,7 @@ class ConversationService:
             slug = PORTAL_ASSISTANT.removeprefix("assistant:")
         if slug:
             await uow.questions.capture(slug, person_key(salt, actor.subject),
-                                        mask_for_storage(settings, self._pack, question), answer.not_found is not None)
+                                        mask(question, QUESTION_MAX), answer.not_found is not None)
 
 
 def _check_action(target: Target, action: dict | None) -> None:
@@ -214,6 +214,14 @@ async def _user_id(uow, actor: Principal) -> UUID:
     if user is None:
         raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
     return user.id
+
+
+async def _target_name(uow, target: Target) -> str | None:
+    """Liste için hedefin adı (asistan: studio, koleksiyon: knowledge; aynı işlemde). Silinmişse yok."""
+    if target.kind not in ("assistant", "collection"):
+        return None
+    found = await (uow.assistants.get(target.id) if target.kind == "assistant" else uow.collections.get(target.id))
+    return found.name if found else None
 
 
 async def _require_target(uow, target) -> None:

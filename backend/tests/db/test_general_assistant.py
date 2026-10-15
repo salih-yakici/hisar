@@ -6,11 +6,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.conversations.adapters.pg_conversations import PgConversationRepository
+from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
+from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
-from portal_api.domain.conversation import GENERAL, StoredMessage, Target
-from portal_api.domain.feedback import FeedbackInput
-from portal_api.repositories.conversations import PgConversationRepository
-from portal_api.repositories.feedback import PgFeedbackRepository
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
@@ -46,7 +45,7 @@ async def test_general_conversation_feedback_and_named_history(app_engine, tenan
         other = await repo.create(acme["user"], Target("assistant", acme["assistant"]), "İzin")
         listed = await repo.list(acme["user"], None, 50)
         assert {(c.target.kind, c.target.id, c.target_name) for c in listed} == {
-            ("general", None, None), ("assistant", acme["assistant"], "Doküman")}
+            ("general", None, None), ("assistant", acme["assistant"], None)}     # ad serviste (M5: JOIN yok, B1)
         assert [c.id for c in await repo.list(acme["user"], GENERAL, 50)] == [general.id]
         await PgFeedbackRepository(s, acme["tenant"]).upsert(acme["user"], general.id, 1, GENERAL,
                                                             FeedbackInput(1, None, None, False), None, None, [])
@@ -87,11 +86,12 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
             await feedback.upsert(acme["user"], conv.id, 1, target, FeedbackInput(-1 if i else 1, None, None, False),
                                   None, None, [])
         window = (datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC) + timedelta(hours=1))
-        before = await feedback.counts_by_slug(*window)
+        slugs = {acme["assistant"]: "dokuman"}            # asistan kısa adı studio'dan (çağıran verir, M5)
+        before = await feedback.counts_by_slug(*window, slugs)
     # Eşleme farkla doğrulanır: öteki testlerin bu kurumda bıraktığı geri bildirim sayımı bozmaz
     async with tenant_session(sessions, acme["tenant"]) as s:
         await PgFeedbackRepository(s, acme["tenant"]).delete(acme["user"], created[0].id, 1)
-        after = await PgFeedbackRepository(s, acme["tenant"]).counts_by_slug(*window)
+        after = await PgFeedbackRepository(s, acme["tenant"]).counts_by_slug(*window, slugs)
     assert before["genel-asistan"][0] - after.get("genel-asistan", (0, 0))[0] == 1
     assert before["dokuman-asistani"][1] >= 1 and before["dokuman"][1] >= 1
     async with ops_engine.connect() as conn:

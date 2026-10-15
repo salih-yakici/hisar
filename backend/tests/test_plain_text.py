@@ -1,7 +1,7 @@
 """Sohbet eki metni (ADR-038): başlık / paragraf / tablo düz metne; sınırda paragraf sınırından kırpma."""
+from modules.conversations.domain.attachment import clip
 from modules.knowledge.domain.documents.blocks import Heading, Paragraph, ParsedDocument, Table
 from modules.knowledge.domain.documents.plain_text import to_text
-from portal_api.domain.attachment import clip
 
 
 def test_blocks_to_text_and_clip():

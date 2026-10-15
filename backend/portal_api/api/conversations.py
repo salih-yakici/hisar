@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Response
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.conversations.contract import GENERAL, Conversation, Conversations, Feedback, FeedbackLoop, Target
 from modules.studio.contract import GENERAL_NAME
 from portal_api.api.schemas import (
     AttachmentOut,
@@ -23,10 +24,6 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_conversation_service, get_feedback_service
-from portal_api.domain.conversation import GENERAL, Conversation, Target
-from portal_api.domain.feedback import Feedback
-from portal_api.services.conversation_service import ConversationService
-from portal_api.services.feedback_service import FeedbackService
 
 router = APIRouter(prefix="/conversations")
 
@@ -42,7 +39,7 @@ def _out(c: Conversation) -> ConversationOut:
 async def list_conversations(assistant_id: UUID | None = None, collection_id: UUID | None = None,
                              kind: Literal["general"] | None = None,
                              principal: Principal = Depends(current_principal),
-                             svc: ConversationService = Depends(get_conversation_service)):
+                             svc: Conversations = Depends(get_conversation_service)):
     """Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da
     `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
     if sum(x is not None for x in (assistant_id, collection_id, kind)) > 1:
@@ -58,8 +55,8 @@ def _feedback_out(f: Feedback | None) -> FeedbackOut | None:
 
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
 async def get_conversation(conversation_id: UUID, principal: Principal = Depends(current_principal),
-                           svc: ConversationService = Depends(get_conversation_service),
-                           feedback: FeedbackService = Depends(get_feedback_service)):
+                           svc: Conversations = Depends(get_conversation_service),
+                           feedback: FeedbackLoop = Depends(get_feedback_service)):
     conversation, messages = await svc.get(principal, conversation_id)
     given = await feedback.for_conversation(principal, conversation.id)
     attached: dict[int, list[AttachmentOut]] = {}
@@ -78,7 +75,7 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
 @router.put("/{conversation_id}/messages/{seq}/feedback", response_model=FeedbackOut)
 async def give_feedback(conversation_id: UUID, seq: int, body: FeedbackIn,
                         principal: Principal = Depends(current_principal),
-                        svc: FeedbackService = Depends(get_feedback_service)):
+                        svc: FeedbackLoop = Depends(get_feedback_service)):
     """Kendi konuşmandaki asistan cevabına 👍/👎 (ADR-036). `share`: soru + cevap maskeli olarak kurum
     yöneticisiyle paylaşılır ve değerlendirme adayı olur; paylaşılmazsa yöneticiye yalnızca sayı gider."""
     return _feedback_out(await svc.give(principal, conversation_id, seq, body.rating, body.reason, body.note,
@@ -87,7 +84,7 @@ async def give_feedback(conversation_id: UUID, seq: int, body: FeedbackIn,
 
 @router.delete("/{conversation_id}/messages/{seq}/feedback", status_code=204)
 async def withdraw_feedback(conversation_id: UUID, seq: int, principal: Principal = Depends(current_principal),
-                            svc: FeedbackService = Depends(get_feedback_service)):
+                            svc: FeedbackLoop = Depends(get_feedback_service)):
     """Geri bildirimi (ve paylaşılan içeriği) geri çek."""
     await svc.withdraw(principal, conversation_id, seq)
     return Response(status_code=204)
@@ -95,14 +92,14 @@ async def withdraw_feedback(conversation_id: UUID, seq: int, principal: Principa
 
 @router.delete("/{conversation_id}", status_code=204)
 async def delete_conversation(conversation_id: UUID, principal: Principal = Depends(current_principal),
-                              svc: ConversationService = Depends(get_conversation_service)):
+                              svc: Conversations = Depends(get_conversation_service)):
     await svc.delete(principal, conversation_id)
     return Response(status_code=204)
 
 
 @router.delete("", response_model=ConversationsDeletedOut)
 async def delete_all_conversations(principal: Principal = Depends(current_principal),
-                                   svc: ConversationService = Depends(get_conversation_service)):
+                                   svc: Conversations = Depends(get_conversation_service)):
     """Bütün konuşmalarını sil (KVKK: kişi kendi geçmişini siler)."""
     return ConversationsDeletedOut(deleted=await svc.delete_all(principal))
 

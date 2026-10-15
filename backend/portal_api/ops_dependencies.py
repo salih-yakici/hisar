@@ -20,6 +20,7 @@ from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.services.mcp_service import McpService
+from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
@@ -66,7 +67,7 @@ def _scope(state) -> PgTenantScope:
     return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
                          audit=PgAuditLog, approvals=PgApprovals,
                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
-                         connections=PgConnectionsTables, studio=PgStudioTables)
+                         connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
 
 
 def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> ProvisioningService:
@@ -80,7 +81,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
         PgTenantDirectory(sessions),
         PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency,
                       harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
-                      studio=PgStudioTables),
+                      studio=PgStudioTables, conversations=PgConversationsTables),
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
@@ -107,7 +108,7 @@ def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals,
                                     idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
-                         connections=PgConnectionsTables, studio=PgStudioTables),
+                         connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables),
                       LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 

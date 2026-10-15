@@ -2,7 +2,7 @@
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
-from ingest_worker.services.question_topics import QuestionTopicsJob, TopicSettings, cluster
+from modules.conversations.services.question_topics import QuestionTopicsJob, TopicSettings, cluster
 
 
 def test_cluster_assigns_each_question_once():

@@ -10,14 +10,7 @@ from portal_api.domain.client_ip import rate_bucket
 from portal_api.domain.login import IdentityClaims, LoginState
 from portal_api.domain.session import SessionData
 from portal_api.domain.sso import email_domain, mapped_groups, slug_of_alias
-from portal_api.ports import (
-    IdentityProvider,
-    LoginStateStore,
-    RateLimiter,
-    SessionStore,
-    TenantDirectory,
-    TenantScope,
-)
+from portal_api.ports import IdentityProvider, LoginStateStore, RateLimiter, SessionStore, TenantDirectory, TenantScope
 
 
 @dataclass(frozen=True)

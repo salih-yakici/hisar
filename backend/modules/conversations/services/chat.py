@@ -4,11 +4,18 @@ from collections.abc import AsyncIterator, Callable
 from uuid import UUID
 
 from hisar_core.identity import Principal
+from modules.conversations.contract import (
+    AssistantGateway,
+    ChatAnswer,
+    ChatEvent,
+    ChatMessage,
+    ModelGateway,
+    ModelSettings,
+)
+from modules.conversations.ports import ConversationsScope
+from modules.conversations.services.chat_calls import CallSender, ChatCalls, with_extras
 from modules.platform.contract import CallKeys
 from modules.studio.contract import Definition
-from portal_api.domain.chat import ChatAnswer, ChatEvent, ChatMessage, ModelSettings
-from portal_api.ports import AssistantGateway, ModelGateway, TenantScope
-from portal_api.services.chat_calls import CallSender, ChatCalls, with_extras
 
 
 class ChatService:
@@ -17,7 +24,8 @@ class ChatService:
     sözleşmesinden (`CallKeys`, H20 adım 9). Çağrı planı ve gönderim `chat_calls`'ta (değerlendirme de kullanır).
     Her yöntemin `stream_*` eşi cevabı yazıldıkça iletir; doğrulama ve sınırlar akış başlamadan uygulanır."""
 
-    def __init__(self, scope: TenantScope, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
+    def __init__(self, scope: ConversationsScope, call_keys: CallKeys, assistants: AssistantGateway,
+                 models: ModelGateway,
                  known_skills: frozenset[str] | None = None,
                  streaming: bool = True, model_name: Callable[[str], str] = str,
                  assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:

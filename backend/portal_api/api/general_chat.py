@@ -10,14 +10,12 @@ from starlette.datastructures import UploadFile
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from modules.conversations.contract import GENERAL, Attachments, Conversations
 from portal_api.api.chat_io import chat_out, sse_response
 from portal_api.api.schemas import AttachmentOut, ChatOut, GeneralChatIn
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_attachment_service, get_conversation_service, get_scope
-from portal_api.domain.conversation import GENERAL
 from portal_api.ports import TenantScope
-from portal_api.services.attachment_service import AttachmentService
-from portal_api.services.conversation_service import ConversationService
 
 router = APIRouter(prefix="/chat")
 MULTIPART_OVERHEAD = 64 * 1024
@@ -25,14 +23,14 @@ MULTIPART_OVERHEAD = 64 * 1024
 
 @router.post("", response_model=ChatOut)
 async def chat(body: GeneralChatIn, principal: Principal = Depends(current_principal),
-               conversations: ConversationService = Depends(get_conversation_service)):
+               conversations: Conversations = Depends(get_conversation_service)):
     return chat_out(await conversations.ask(principal, GENERAL, body.conversation_id, body.message,
                                             body.attachment_ids))
 
 
 @router.post("/stream", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: GeneralChatIn, principal: Principal = Depends(current_principal),
-                      conversations: ConversationService = Depends(get_conversation_service)):
+                      conversations: Conversations = Depends(get_conversation_service)):
     """Akışlı genel asistan (SSE)."""
     return await sse_response(await conversations.stream(principal, GENERAL, body.conversation_id, body.message,
                                                          body.attachment_ids))
@@ -53,7 +51,7 @@ async def get_attachment_ceiling(principal: Principal = Depends(current_principa
     }}}}},
 )
 async def upload_attachment(request: Request, raw: bool = False, principal: Principal = Depends(current_principal),
-                            svc: AttachmentService = Depends(get_attachment_service),
+                            svc: Attachments = Depends(get_attachment_service),
                             ceiling: int = Depends(get_attachment_ceiling)):
     """Sohbete dosya ekle (ADR-038): metni çıkarılır. `raw=true` (hedef asistanda kod çalıştırma açık, ADR-042):
     ham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde
@@ -77,7 +75,7 @@ async def upload_attachment(request: Request, raw: bool = False, principal: Prin
 
 @router.delete("/attachments/{attachment_id}", status_code=204)
 async def delete_attachment(attachment_id: UUID, principal: Principal = Depends(current_principal),
-                            svc: AttachmentService = Depends(get_attachment_service)):
+                            svc: Attachments = Depends(get_attachment_service)):
     """Gönderilmemiş eki kaldır."""
     await svc.delete(principal, attachment_id)
     return Response(status_code=204)

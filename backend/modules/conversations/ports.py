@@ -1,0 +1,180 @@
+"""conversations modülünün dış bağımlılıkları (ANAYASA §4): kendi tabloları, kiracı işlemi, soru konusu gömmesi ve
+saklama. Servisler yalnızca bunları bilir."""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
+from datetime import date, datetime, timedelta
+from typing import Any, Protocol
+from uuid import UUID
+
+from hisar_core.limits import Limit
+from modules.conversations.contract import (
+    Attachment,
+    Candidate,
+    Conversation,
+    Feedback,
+    FeedbackInput,
+    Satisfaction,
+    StoredMessage,
+    Target,
+)
+
+
+class QuestionInsightRepository(Protocol):
+    """Soru konuları (ADR-033): kurum ayarı, maskeli soru yakalama, k-anonim konular."""
+
+    async def setting(self) -> tuple[bool, str | None, str | None, datetime | None]: ...
+
+    async def enabled(self) -> bool: ...
+
+    async def set_enabled(self, enabled: bool, actor: str) -> None: ...
+
+    async def capture(self, assistant_slug: str, person: str, question: str, not_found: bool) -> None: ...
+
+    async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
+
+
+class FeedbackRepository(Protocol):
+    """Sohbet geri bildirimi (ADR-036): sahibinin kaydı; yöneticiye yalnızca sayı ve paylaşılmış (maskeli) aday."""
+
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]: ...
+
+    async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
+                     question: str | None, answer: str | None, sources: list[dict]) -> None: ...
+
+    async def delete(self, user_id: UUID, conversation_id: UUID, seq: int) -> bool: ...
+
+    async def for_conversation(self, user_id: UUID, conversation_id: UUID) -> dict[int, Feedback]: ...
+
+    async def satisfaction(self, assistant_id: UUID, start: datetime, end: datetime) -> Satisfaction: ...
+
+    async def ratings_daily(self, slug: str, start: datetime, end: datetime,
+                            assistant_id: UUID | None = None) -> list[tuple[date, int, int]]: ...
+
+    async def satisfaction_by_slug(self, slug: str, start: datetime, end: datetime) -> Satisfaction: ...
+
+    async def pending_candidates(self) -> int: ...
+
+    async def counts_by_slug(self, start: datetime, end: datetime,
+                             slugs: Mapping[UUID, str]) -> dict[str, tuple[int, int]]:
+        """Asistan slug'ı → (👍, 👎); `slugs` asistan kimliği → kısa ad (studio, çağıranın işleminde); genel ve
+        koleksiyon sohbeti yerleşik slug'larına (ADR-038)."""
+        ...
+
+    async def candidates(self, assistant_id: UUID, limit: int) -> list[Candidate]: ...
+
+    async def candidate(self, candidate_id: UUID, *, lock: bool = False) -> tuple[UUID | None, Candidate] | None: ...
+
+    async def set_candidate_status(self, candidate_id: UUID, status: str) -> None: ...
+
+
+class ConversationRepository(Protocol):
+    """Portal konuşma geçmişi (ADR-032): her işlem sahibi kullanıcıya süzülü."""
+
+    async def target_ids(self) -> tuple[set[UUID], set[UUID]]:
+        """Konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri — tutarlılık göstergesi (HS)."""
+        ...
+
+    async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]: ...
+
+    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None: ...
+
+    async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
+
+    async def create(self, user_id: UUID, target: Target, title: str,
+                     conversation_id: UUID | None = None) -> Conversation:
+        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir."""
+        ...
+
+    async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
+
+    async def delete(self, user_id: UUID, conversation_id: UUID) -> bool: ...
+
+    async def delete_all(self, user_id: UUID) -> int: ...
+
+
+class AttachmentRepository(Protocol):
+    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
+
+    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool
+                     ) -> Attachment: ...
+
+    async def pending(self, user_id: UUID, ids: list[UUID]) -> list[Attachment]: ...
+
+    async def for_conversation(self, conversation_id: UUID) -> list[Attachment]: ...
+
+    async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
+
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
+
+    async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
+
+
+class RateLimiter(Protocol):
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        """Sayacı artırır; sınır içindeyse True."""
+        ...
+
+
+class ConversationsUnit(Protocol):
+    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bugün portalın kiracı
+    işlemi sağlar. Diğer modüllerin verisi aynı işlemde okunur: `users` (platform; işlemi yapan), `assistants`
+    (studio; hedef var mı, kısa adı), `collections` (knowledge; hedef var mı, erişim), `tenants` (platform; takım),
+    `evals` (evaluation; aday sete eklenir), `guardrails` (platform; maskeleme portu okur) — M6'da sözleşmelere."""
+    conversations: ConversationRepository
+    attachments: AttachmentRepository
+    feedback: FeedbackRepository
+    questions: QuestionInsightRepository
+    audit: Any
+    users: Any
+    assistants: Any
+    collections: Any
+    tenants: Any
+    evals: Any
+    guardrails: Any
+
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+ConversationsScope = Callable[[UUID], AbstractAsyncContextManager[ConversationsUnit]]
+
+
+# --- ingest-worker işleri: soru konusu gömmesi (ADR-033) ve saklama (ADR-032) -----------------------------
+class QuestionStore(Protocol):
+    """Soru konuları (ADR-033): bir kurumun RLS bağlamında."""
+
+    async def enabled(self) -> bool: ...
+
+    async def purge(self, older_than: timedelta) -> int: ...
+
+    async def unembedded(self, limit: int) -> list[tuple[UUID, str]]: ...
+
+    async def set_embedding(self, question_id: UUID, vector: list[float]) -> None: ...
+
+    async def assistants(self) -> list[str]: ...
+
+    async def recent(self, slug: str, limit: int) -> list[dict]: ...
+
+    async def neighbours(self, slug: str, question_id: UUID, max_distance: float, limit: int) -> list[UUID]: ...
+
+    async def replace_topics(self, slug: str, topics: list[dict]) -> None: ...
+
+
+class QuestionScope(Protocol):
+    def __call__(self, tenant_id: UUID) -> AbstractAsyncContextManager[QuestionStore]: ...
+
+
+class QuestionEmbedder(Protocol):
+    async def embed_questions(self, texts: list[str], tenant_id: UUID) -> list[list[float]]: ...
+
+
+class RetentionStore(Protocol):
+    async def purge_conversations(self, older_than: timedelta) -> int: ...
+
+    async def purge_pending_attachments(self, older_than: timedelta) -> int: ...
+
+    async def clear_expired_raw(self) -> int: ...
+
+
+RetentionScope = Callable[[UUID], AbstractAsyncContextManager[RetentionStore]]

@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
 
+from modules.conversations.contract import Satisfaction
 from portal_api.domain.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
-from portal_api.domain.feedback import Satisfaction
 from portal_api.domain.usage import DayUsage, Metrics
 
 EVAL_HISTORY = 5

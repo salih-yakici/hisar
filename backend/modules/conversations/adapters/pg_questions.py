@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portal_api.domain.question_insights import new_salt
+from modules.conversations.domain.question_insights import new_salt
 
 
 class PgQuestionInsightRepository:

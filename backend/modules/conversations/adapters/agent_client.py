@@ -14,8 +14,7 @@ import httpx
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError
 from hisar_core.log import request_id_var
-from modules.harness.contract import RunContext, Runs
-from portal_api.domain.chat import (
+from modules.conversations.contract import (
     ActionResult,
     ChatAnswer,
     ChatDelta,
@@ -29,6 +28,7 @@ from portal_api.domain.chat import (
     NotFound,
     PendingActionInfo,
 )
+from modules.harness.contract import RunContext, Runs
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
 

@@ -7,6 +7,7 @@ from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.studio.contract import (
     MAX_UPLOAD_BYTES,
     Assistant,
@@ -51,11 +52,7 @@ from portal_api.dependencies import (
     get_conversation_service,
     get_publishing_service,
 )
-from portal_api.domain.chat import ChatMessage
-from portal_api.domain.conversation import Target
 from portal_api.services.assistant_insights_service import AssistantInsightsService
-from portal_api.services.chat_service import ChatService
-from portal_api.services.conversation_service import ConversationService
 
 router = APIRouter()
 
@@ -108,7 +105,7 @@ async def catalog(principal: Principal = Depends(current_principal),
 
 @router.post("/assistants/preview/chat", response_model=ChatOut)
 async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
-                       svc: ChatService = Depends(get_chat_service)):
+                       svc: Chat = Depends(get_chat_service)):
     """Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı."""
     result = await svc.ask_preview(principal, _definition_in(body.draft.definition), body.draft.collection_ids,
                                    [ChatMessage(m.role, m.content) for m in body.messages])
@@ -118,7 +115,7 @@ async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depe
 @router.post("/assistants/preview/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def preview_chat_stream(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
-                              svc: ChatService = Depends(get_chat_service)):
+                              svc: Chat = Depends(get_chat_service)):
     """Akışlı deneme (SSE): delta / step / done / error olayları (docs/03 › Akış)."""
     return await sse_response(await svc.stream_preview(principal, _definition_in(body.draft.definition),
                                                        body.draft.collection_ids,
@@ -223,8 +220,8 @@ async def avatar_image(assistant_id: UUID, request: Request, principal: Principa
 
 @router.post("/assistants/{assistant_id}/chat", response_model=ChatOut)
 async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
-               svc: ChatService = Depends(get_chat_service),
-               conversations: ConversationService = Depends(get_conversation_service)):
+               svc: Chat = Depends(get_chat_service),
+               conversations: Conversations = Depends(get_conversation_service)):
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
@@ -239,8 +236,8 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
 @router.post("/assistants/{assistant_id}/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Principal = Depends(current_principal),
-                      svc: ChatService = Depends(get_chat_service),
-                      conversations: ConversationService = Depends(get_conversation_service)):
+                      svc: Chat = Depends(get_chat_service),
+                      conversations: Conversations = Depends(get_conversation_service)):
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
     if body.message is not None:
         return await sse_response(await conversations.stream(

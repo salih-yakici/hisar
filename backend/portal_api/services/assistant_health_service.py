@@ -33,7 +33,8 @@ class AssistantHealthService:
         start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
         end = max(end, start)
         async with self._scope(tenant_id) as uow:
-            names = {a.slug: a.name for a in await uow.assistants.list()}
+            assistants = await uow.assistants.list()
+            names = {a.slug: a.name for a in assistants}
             rows = await uow.runs.per_assistant(start, end, slug)
             categories = await uow.runs.errors_by_category(start, end, slug)
             guards = await uow.runs.guard_blocks(start, end, slug)
@@ -43,7 +44,8 @@ class AssistantHealthService:
             pending = await uow.feedback.pending_candidates()
             day = datetime.min.time()
             ratings = await uow.feedback.counts_by_slug(datetime.combine(start, day, UTC),
-                                                        datetime.combine(end + timedelta(days=1), day, UTC))
+                                                        datetime.combine(end + timedelta(days=1), day, UTC),
+                                                        {a.id: a.slug for a in assistants})
         by_cat: dict[str, dict[str, int]] = {}
         for c in categories:
             by_cat.setdefault(c["assistant_slug"], {})[c["error_category"] or "internal"] = int(c["n"])

@@ -8,10 +8,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from ingest_worker.workflows.conversations.retention import PgConversationRetentionScope
-from portal_api.domain.conversation import GENERAL
-from portal_api.repositories.attachments import PgAttachmentRepository
-from portal_api.repositories.conversations import PgConversationRepository
+from modules.conversations.adapters.pg_attachments import PgAttachmentRepository
+from modules.conversations.adapters.pg_conversations import PgConversationRepository
+from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
+from modules.conversations.contract import GENERAL
 
 
 class Published:

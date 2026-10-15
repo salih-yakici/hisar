@@ -11,19 +11,16 @@ from hisar_core.jobs import Job, JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.connections.contract import ConnectionsTablesFor
+from modules.conversations.contract import ConversationsTablesFor
 from modules.evaluation.contract import EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
 from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
 from modules.studio.contract import StudioTablesFor
 from portal_api.ports import EVENT_SUBSCRIPTIONS
-from portal_api.repositories.attachments import PgAttachmentRepository
 from portal_api.repositories.billing import PgBillingRepository
-from portal_api.repositories.conversations import PgConversationRepository
-from portal_api.repositories.feedback import PgFeedbackRepository
 from portal_api.repositories.guardrails import PgGuardrailRepository
 from portal_api.repositories.limits import PgLimitHistory
-from portal_api.repositories.questions import PgQuestionInsightRepository
 from portal_api.repositories.sso import PgSsoRepository
 from portal_api.repositories.tenants import PgTenantRepository
 from portal_api.repositories.users import PgUserRepository
@@ -48,7 +45,7 @@ class PgTenantUnitOfWork:
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 evals: EvalRecordsFor | None = None) -> None:
+                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -75,14 +72,15 @@ class PgTenantUnitOfWork:
         # harness tabloları harness sözleşmesinden (H20 adım 10, §15.3): koşu istatistikleri, dosya, webhook
         tables = harness(session, tenant_id)
         self.runs = tables.runs
-        self.conversations = PgConversationRepository(session, tenant_id)
-        self.questions = PgQuestionInsightRepository(session, tenant_id)
+        # conversations tabloları conversations sözleşmesinden (M5): konuşma, ek, geri bildirim, soru konuları
+        conversation_tables = conversations(session, tenant_id)
+        self.conversations, self.questions = conversation_tables.conversations, conversation_tables.questions
         self.sso = PgSsoRepository(session, tenant_id)
-        self.feedback = PgFeedbackRepository(session, tenant_id)
+        self.feedback = conversation_tables.feedback
         self.general_assistant, self.agent_settings = studio_tables.general_assistant, studio_tables.agent_settings
         self.publish_rules, self.skills = studio_tables.publish_rules, studio_tables.skills
         self.generated_files = tables.generated_files
-        self.attachments = PgAttachmentRepository(session, tenant_id)
+        self.attachments = conversation_tables.attachments
         self.webhooks = tables.webhooks
         self.tool_rules, self.api_connections = connections_tables.tool_rules, connections_tables.api_connections
         self._limits = LimitsService(defaults, PgLimitStore(session))
@@ -101,11 +99,11 @@ class PgTenantScope:
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 evals: EvalRecordsFor | None = None) -> None:
+                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
         self._audit, self._approvals, self._evals = audit, approvals, evals
         self._idempotency, self._harness, self._knowledge = idempotency, harness, knowledge
-        self._connections, self._studio = connections, studio
+        self._connections, self._studio, self._conversations = connections, studio, conversations
 
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
@@ -113,4 +111,5 @@ class PgTenantScope:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
                                      approvals=self._approvals, idempotency=self._idempotency,
                                      harness=self._harness, knowledge=self._knowledge,
-                                     connections=self._connections, studio=self._studio, evals=self._evals)
+                                     connections=self._connections, studio=self._studio,
+                                     conversations=self._conversations, evals=self._evals)

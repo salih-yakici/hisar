@@ -1,0 +1,127 @@
+"""conversations servis sözleşmeleri (M5): portal router'ları, gömme ve asistan içgörüleri bunları çağırır; uygulama
+`modules/conversations/services` (bağlama `dependencies.py`). `ConversationsTablesFor`: portalın kiracı işlemi
+conversations tablolarını aynı transaction'da kurar (M2–M4 deseni). `StorageMasker`: saklanan metnin maskelenmesi
+(soru konuları, paylaşılan geri bildirim) — koruma kuralları platformun; uygulama bağlamada verilir (M5 K1 a)."""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Callable
+from typing import Any, BinaryIO, Protocol
+from uuid import UUID
+
+from hisar_core.identity import Principal
+from modules.conversations.contract.chat import ChatAnswer, ChatEvent, ChatMessage, ModelSettings
+from modules.conversations.contract.records import (
+    Attachment,
+    Candidate,
+    Conversation,
+    Feedback,
+    QuestionInsightsView,
+    StoredMessage,
+    Target,
+)
+from modules.evaluation.contract import EvalCase
+from modules.studio.contract import Definition
+
+# (oturum, kiracı) → conversations, attachments, feedback, questions
+ConversationsTablesFor = Callable[[Any, UUID], Any]
+
+
+class StorageMasker(Protocol):
+    async def for_tenant(self, uow: Any) -> Callable[[str, int], str]:
+        """Kurumun koruma kuralları + desen paketi, MASKE kipinde, çağıranın işleminde okunur: (metin, en çok
+        karakter) → maskeli metin."""
+        ...
+
+
+class Chat(Protocol):
+    """Asistan / koleksiyon / genel asistan / düz model çağrısı (durumsuz); `stream_*` eşi yazıldıkça iletir."""
+
+    async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
+                  attachments: list[dict] | None = None) -> ChatAnswer: ...
+
+    async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                            draft: tuple[Definition, list[UUID]] | None = None,
+                            attachments: list[dict] | None = None, action: dict | None = None,
+                            workspace: UUID | None = None) -> ChatAnswer: ...
+
+    async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                          messages: list[ChatMessage]) -> ChatAnswer: ...
+
+    async def ask_general(self, actor: Principal, messages: list[ChatMessage],
+                          attachments: list[dict] | None = None) -> ChatAnswer: ...
+
+    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
+        ...
+
+    async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
+                     attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
+
+    async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
+                               draft: tuple[Definition, list[UUID]] | None = None,
+                               attachments: list[dict] | None = None, action: dict | None = None,
+                               workspace: UUID | None = None) -> AsyncIterator[ChatEvent]: ...
+
+    async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
+                             messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]: ...
+
+    async def stream_general(self, actor: Principal, messages: list[ChatMessage],
+                             attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
+
+    async def stream_model(self, actor: Principal, settings: ModelSettings,
+                           messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]: ...
+
+
+class Conversations(Protocol):
+    """Portal konuşma geçmişi (ADR-032): yalnızca sahibi görür; sohbet cevabı konuşmaya yazılır."""
+
+    async def list(self, actor: Principal, target: Target | None) -> list[Conversation]: ...
+
+    async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]: ...
+
+    async def delete(self, actor: Principal, conversation_id: UUID) -> None: ...
+
+    async def delete_all(self, actor: Principal) -> int: ...
+
+    async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
+                  attachment_ids: list[UUID] | None = None, action: dict | None = None) -> ChatAnswer: ...
+
+    async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
+                     attachment_ids: list[UUID] | None = None,
+                     action: dict | None = None) -> AsyncIterator[ChatEvent]: ...
+
+    async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]: ...
+
+
+class Attachments(Protocol):
+    """Sohbet ekleri (ADR-038): metni çıkarılır; ham dosya yalnızca kod çalıştırması için kısa süre (ADR-042)."""
+
+    async def upload(self, actor: Principal, raw_filename: str | None, file: BinaryIO, size: int,
+                     keep_raw: bool = False) -> Attachment: ...
+
+    async def delete(self, actor: Principal, attachment_id: UUID) -> None: ...
+
+
+class FeedbackLoop(Protocol):
+    """Geri bildirim ve değerlendirme adayları (ADR-036)."""
+
+    async def give(self, actor: Principal, conversation_id: UUID, seq: int, rating: int, reason: str | None,
+                   note: str | None, share: bool) -> Feedback: ...
+
+    async def withdraw(self, actor: Principal, conversation_id: UUID, seq: int) -> None: ...
+
+    async def for_conversation(self, actor: Principal, conversation_id: UUID) -> dict[int, Feedback]: ...
+
+    async def candidates(self, actor: Principal, assistant_id: UUID) -> list[Candidate]: ...
+
+    async def accept(self, actor: Principal, assistant_id: UUID, candidate_id: UUID,
+                     case: EvalCase) -> list[EvalCase]: ...
+
+    async def dismiss(self, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None: ...
+
+
+class QuestionInsights(Protocol):
+    """Soru konuları ayarı (ADR-033)."""
+
+    async def get(self, actor: Principal) -> QuestionInsightsView: ...
+
+    async def set(self, actor: Principal, enabled: bool) -> QuestionInsightsView: ...

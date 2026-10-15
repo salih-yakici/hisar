@@ -8,6 +8,7 @@ from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
+from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -22,7 +23,7 @@ SCOPE = "api_keys.create"
 
 @pytest.fixture
 def scope(app_engine):
-    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables)
+    return PgTenantScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
 
 
 async def test_reserve_complete_replay(scope, tenants):

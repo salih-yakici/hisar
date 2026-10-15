@@ -1,8 +1,11 @@
-"""Asistana sor (docs/03 › Asistana sor): ileti doğrulama ve cevap biçimi."""
+"""Sohbet çağrısının biçimi (docs/03 › Asistana sor): ileti doğrulama, cevap ve akış olayları, asistan / model ağ
+geçidi sözleşmeleri. Portal sohbeti, playground, gömme ve değerlendirme yoklaması ortak kullanır (M5)."""
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -147,3 +150,32 @@ def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:
     if out[-1].role != "user":
         raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
     return out
+
+
+# --- ağ geçitleri: agent-service (harness `Runs`) ve düz model -------------------------------------------
+class AssistantGateway(Protocol):
+    """Asistan koşusu (agent-service, harness `Runs` sözleşmesi; HS 4c). Anahtar kiracının portal sohbet ya da
+    gömme anahtarıdır (ADR-009). Onay kararı `metadata.hisar_action` ile gelir (devam komutu olarak gider)."""
+
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+        """`assistant`: `assistant:<slug>`. Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar
+        AppError(invalid_api_key)."""
+        ...
+
+    def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
+               metadata: dict) -> AsyncIterator[ChatEvent]:
+        """Akış: ChatDelta / ChatProgress olayları, sonda ChatAnswer. Hatalar `ask` ile aynı AppError'lar."""
+        ...
+
+
+class ModelGateway(Protocol):
+    """Düz model çağrısı (playground, yargıç, soru önerisi): ajan koşusu değil; OpenAI uyumlu uç (agent-service
+    üzerinden LiteLLM, ADR-009). Doküman ve araç yok."""
+
+    async def ask(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+                  temperature: float | None = None) -> ChatAnswer:
+        ...
+
+    def stream(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
+               temperature: float | None = None) -> AsyncIterator[ChatEvent]:
+        ...

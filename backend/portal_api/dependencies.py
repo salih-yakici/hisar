@@ -20,6 +20,15 @@ from modules.connections.ports import ApiBridge, McpGateway
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.adapters.pg_tables import PgConversationsTables
+from modules.conversations.contract import AssistantGateway, ModelGateway
+from modules.conversations.services.attachments import AttachmentService
+from modules.conversations.services.chat import ChatService
+from modules.conversations.services.chat_calls import CallSender, ChatCalls
+from modules.conversations.services.conversations import ConversationService
+from modules.conversations.services.feedback import FeedbackService
+from modules.conversations.services.question_insights import QuestionInsightsService
 from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.contract import Evaluations
@@ -70,7 +79,6 @@ from modules.studio.services.dependencies import DependenciesService
 from modules.studio.services.publishing import AssistantPublishingService
 from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
 from modules.studio.services.skills import SkillsService
-from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
 from portal_api.adapters.dns_resolver import SystemResolver
 from portal_api.adapters.dns_txt import SystemTxtResolver
 from portal_api.adapters.evaluation import RunsAssistantProbe, eval_scope
@@ -88,13 +96,13 @@ from portal_api.adapters.redis_stores import (
 from portal_api.adapters.search_key import PortalSearchKeys
 from portal_api.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from portal_api.adapters.status_probe import HttpServiceProbe
+from portal_api.adapters.storage_masker import GuardrailStorageMasker
 from portal_api.config import get_portal_settings
 from portal_api.domain.usage import model_labeler
 from portal_api.ports import (
     EVENT_SUBSCRIPTIONS,
     PORTAL_APP,
     ApiKeyGateway,
-    AssistantGateway,
     ChatKeyStore,
     EmbedSessionStore,
     GuardrailGateway,
@@ -102,7 +110,6 @@ from portal_api.ports import (
     IdentityProvider,
     IdentityUsers,
     LoginStateStore,
-    ModelGateway,
     Notifier,
     RateLimiter,
     SandboxFiles,
@@ -119,20 +126,14 @@ from portal_api.services.access_service import AccessService
 from portal_api.services.api_keys_service import ApiKeysService
 from portal_api.services.assistant_health_service import AssistantHealthService
 from portal_api.services.assistant_insights_service import AssistantInsightsService
-from portal_api.services.attachment_service import AttachmentService
 from portal_api.services.auth_service import AuthService
 from portal_api.services.change_requests_service import ChangeRequestsService
-from portal_api.services.chat_calls import CallSender, ChatCalls
-from portal_api.services.chat_service import ChatService
-from portal_api.services.conversation_service import ConversationService
 from portal_api.services.embed_service import EmbedService
-from portal_api.services.feedback_service import FeedbackService
 from portal_api.services.files_service import FilesService
 from portal_api.services.guardrails_service import GuardrailsService
 from portal_api.services.integrity_service import DanglingReferences
 from portal_api.services.me_service import MeService
 from portal_api.services.notification_service import NotificationService
-from portal_api.services.question_insights_service import QuestionInsightsService
 from portal_api.services.run_trace_service import RunTraceService
 from portal_api.services.signup_service import SignupService
 from portal_api.services.sso_service import SsoService
@@ -199,7 +200,7 @@ def tenant_scope(state) -> PgTenantScope:
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                          knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
-                         evals=PgEvalStore)
+                         conversations=PgConversationsTables, evals=PgEvalStore)
 
 
 def get_scope(request: Request) -> TenantScope:
@@ -602,11 +603,16 @@ def get_usage_service(
 
 def get_conversation_service(request: Request, scope: TenantScope = Depends(get_scope),
                              chat: ChatService = Depends(get_chat_service)) -> ConversationService:
-    return ConversationService(scope, chat, request.app.state.guardrail_pack)
+    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack))
+
+
+def storage_masker(pack) -> GuardrailStorageMasker | None:
+    """conversations'ın `StorageMasker`'ı (M5 K1 a): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
+    return GuardrailStorageMasker(pack) if pack is not None else None
 
 
 def get_feedback_service(request: Request, scope: TenantScope = Depends(get_scope)) -> FeedbackService:
-    return FeedbackService(scope, request.app.state.guardrail_pack)
+    return FeedbackService(scope, storage_masker(request.app.state.guardrail_pack))
 
 
 def get_attachment_service(scope: TenantScope = Depends(get_scope),

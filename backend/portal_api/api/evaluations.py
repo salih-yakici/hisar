@@ -8,6 +8,7 @@ from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from modules.conversations.contract import ChatStep, FeedbackLoop
 from modules.evaluation.contract import CaseResult, EvalCase, EvalRun, Evaluations, MockSpec, ToolExpectation
 from portal_api.api.assistants import _definition_in
 from portal_api.api.chat_io import step_out
@@ -30,8 +31,6 @@ from portal_api.api.schemas import (
 )
 from portal_api.api.security import current_principal
 from portal_api.dependencies import get_evaluation_service, get_feedback_service
-from portal_api.domain.chat import ChatStep
-from portal_api.services.feedback_service import FeedbackService
 
 router = APIRouter(prefix="/assistants/{assistant_id}/eval")
 IMPORT_MAX_BYTES = 2 * 1024 * 1024
@@ -174,7 +173,7 @@ async def cancel(assistant_id: UUID, run_id: UUID, principal: Principal = Depend
 
 @router.get("/candidates", response_model=list[EvalCandidateOut])
 async def candidates(assistant_id: UUID, principal: Principal = Depends(current_principal),
-                     svc: FeedbackService = Depends(get_feedback_service)):
+                     svc: FeedbackLoop = Depends(get_feedback_service)):
     """Owner/admin: kullanıcıların açıkça paylaştığı, maskeli soru + cevaplar; önce beğenilmeyenler."""
     return [EvalCandidateOut(id=c.id, rating=c.rating, reason=c.reason, note=c.note, question=c.question,
                              answer=c.answer, sources=[ChatSourceOut(**s) for s in c.sources], created_at=c.created_at)
@@ -184,7 +183,7 @@ async def candidates(assistant_id: UUID, principal: Principal = Depends(current_
 @router.post("/candidates/{candidate_id}/accept", response_model=list[EvalCaseIO])
 async def accept_candidate(assistant_id: UUID, candidate_id: UUID, body: EvalCaseIO,
                            principal: Principal = Depends(current_principal),
-                           svc: FeedbackService = Depends(get_feedback_service)):
+                           svc: FeedbackLoop = Depends(get_feedback_service)):
     """Adayı yöneticinin düzelttiği soru / beklenen cevapla sete ekler; güncel seti döner."""
     case = case_in(body, with_id=False)
     return [case_out(c) for c in await svc.accept(principal, assistant_id, candidate_id, case)]
@@ -192,6 +191,6 @@ async def accept_candidate(assistant_id: UUID, candidate_id: UUID, body: EvalCas
 
 @router.post("/candidates/{candidate_id}/dismiss", status_code=204)
 async def dismiss_candidate(assistant_id: UUID, candidate_id: UUID, principal: Principal = Depends(current_principal),
-                            svc: FeedbackService = Depends(get_feedback_service)):
+                            svc: FeedbackLoop = Depends(get_feedback_service)):
     await svc.dismiss(principal, assistant_id, candidate_id)
     return Response(status_code=204)

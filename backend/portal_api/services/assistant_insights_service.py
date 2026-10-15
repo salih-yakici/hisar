@@ -51,7 +51,7 @@ class AssistantInsightsService:
                 satisfaction = await uow.feedback.satisfaction(assistant.id, since, until)
             else:
                 satisfaction = await uow.feedback.satisfaction_by_slug(slug, since, until)
-            ratings = await uow.feedback.ratings_daily(slug, since, until)
+            ratings = await uow.feedback.ratings_daily(slug, since, until, assistant.id if assistant else None)
             health_daily = await uow.runs.daily(start, end, slug)
         days = price_days(await self._usage.tag_days(assistant_tag(actor.tenant_id, slug), start, end),
                           billing.price_factor)

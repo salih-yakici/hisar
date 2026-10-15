@@ -8,8 +8,8 @@ import pytest
 from langgraph_sdk.schema import StreamPart
 
 from hisar_core.errors import AppError
-from portal_api.adapters.agent_client import AgentServiceClient, ModelChatClient
-from portal_api.domain.chat import ChatAnswer, ChatDelta, ChatMessage, ChatProgress
+from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress
 
 C, D = uuid.uuid4(), uuid.uuid4()
 MSGS = [ChatMessage("user", "izin?")]
@@ -144,7 +144,7 @@ async def test_stream_plain_model_without_metadata_uses_collected_text():
 
 def test_pending_action_carries_delegate_chain():
     """ADR-054: alt asistanın önerisi zinciriyle gelir (en çok 3 ad, kısa)."""
-    from portal_api.adapters.agent_client import _pending
+    from modules.conversations.adapters.agent_client import _pending
     p = _pending({"pending_action": {"id": "7f0c8a8e-8d0f-4a52-9c39-0b6f5c4b7a10", "connection": "Jira",
                                      "tool": "createJiraIssue", "arguments": {}, "expires_at": "2026-10-12T12:00:00+00:00",
                                      "via": ["a", "b", 3, "c", "d"]}})
