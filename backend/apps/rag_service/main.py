@@ -33,9 +33,6 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         if not settings.rag_service_token:
             raise RuntimeError("RAG_SERVICE_TOKEN tanımlı değil (infra/.env)")
         app.state.limit_defaults = load_defaults(settings.limits_file)
-        app.state.reranker = build_reranker(settings.reranker)
-        if settings.reranker == "none":
-            log.warning("search.reranker_disabled")     # docs/04: yerelde beklenen durum
         if not settings.documents_store_secret or not settings.rag_redis_url:
             raise RuntimeError("DOCUMENTS_STORE_SECRET (rag-docs) ve RAG_REDIS_URL tanımlı değil (infra/.env, M2)")
         engine = make_engine()
@@ -53,6 +50,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
                                          transport=transport) as client:
                 app.state.http = client
+                app.state.reranker = build_reranker(settings, client)
+                if settings.reranker == "none":
+                    log.warning("search.reranker_disabled")     # docs/04: yerelde beklenen durum
                 app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(app.state.sessions))
                 app.state.upload_ceiling = upload_ceiling
                 app.state.rag_api = build_public_api(app.state, settings)

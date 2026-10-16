@@ -7,12 +7,13 @@ from apps.rag_service.config import get_rag_settings
 from hisar_core.errors import AppError
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
+from modules.inference.adapters.litellm_rerank import LiteLLMRerank
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
 from modules.knowledge.adapters.pg_unit import PgKnowledgeScope
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
-from modules.knowledge.adapters.rerankers import NoReranker
+from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
@@ -24,13 +25,19 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 
-RERANKERS = {"none": NoReranker}
+RERANKERS = ("none", "litellm")
+RerankerFor = Callable[[str], Reranker]
 
 
-def build_reranker(name: str) -> Reranker:
-    if name not in RERANKERS:
-        raise RuntimeError(f"RERANKER={name!r} tanımsız; seçenekler: {', '.join(RERANKERS)}")
-    return RERANKERS[name]()
+def build_reranker(settings, http) -> RerankerFor:
+    """Çağıranın anahtarı → yeniden sıralayıcı (RR K1: kurum anahtarı, ADR-009). Açılışta bir kez: `litellm` kipinde
+    `reranker` rolü katalogda yoksa süreç açılmaz (yapılandırma hatası)."""
+    if settings.reranker not in RERANKERS:
+        raise RuntimeError(f"RERANKER={settings.reranker!r} tanımsız; seçenekler: {', '.join(RERANKERS)}")
+    if settings.reranker == "none":
+        return lambda key: NoReranker()
+    model = catalog(settings.models_file, settings.model_backend).name("reranker")
+    return lambda key: GatewayReranker(LiteLLMRerank(http, key, model, settings.rerank_timeout_s))
 
 
 CALLER_KEY_HEADER = "x-hisar-caller-key"
@@ -46,8 +53,8 @@ def build_search_service(request: Request) -> SearchService:
     model = catalog(s.models_file, s.model_backend).name("embedding")
     embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
-    return SearchService(PgVectorIndexScope(request.app.state.sessions), embedder, request.app.state.reranker, limits,
-                         s.candidates_per_list, s.fts_weight)
+    return SearchService(PgVectorIndexScope(request.app.state.sessions), embedder, request.app.state.reranker(key),
+                         limits, s.candidates_per_list, s.fts_weight)
 
 
 def build_public_api(state, settings) -> RagApi:
@@ -60,7 +67,7 @@ def build_public_api(state, settings) -> RagApi:
 
     def search(key: str) -> SearchService:
         embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(state.http, key, model, settings.embedding_dimensions))
-        return SearchService(PgVectorIndexScope(state.sessions), embedder, state.reranker, limits,
+        return SearchService(PgVectorIndexScope(state.sessions), embedder, state.reranker(key), limits,
                              settings.candidates_per_list, settings.fts_weight)
 
     return RagApi(scope, CollectionsService(scope, store),
@@ -77,12 +84,13 @@ class _NoLimit:
         return 50
 
 
-def eval_search(sessions, http, key: str, settings) -> Callable[..., Awaitable[list]]:
-    """`await search(tenant, collection_ids, metin, lists=("vector", "turkish", "simple"), top_k=8)` → Hit listesi."""
+def eval_search(sessions, http, key: str, settings, reranker: Reranker | None = None) -> Callable[..., Awaitable[list]]:
+    """`await search(tenant, collection_ids, metin, lists=("vector", "turkish", "simple"), top_k=8)` → Hit listesi.
+    `reranker`: yoksa RRF sırası (ölçüm betikleri yeniden sıralayıcıyı ayrıca verir, RR K3)."""
     model = catalog(settings.models_file, settings.model_backend).name("embedding")
     service = SearchService(PgVectorIndexScope(sessions),
                             LiteLLMQueryEmbedder(LiteLLMEmbeddings(http, key, model, settings.embedding_dimensions)),
-                            NoReranker(), _NoLimit(), settings.candidates_per_list, settings.fts_weight)
+                            reranker or NoReranker(), _NoLimit(), settings.candidates_per_list, settings.fts_weight)
 
     async def search(tenant, collection_ids, text, lists=tuple(ALL_LISTS), top_k=8):
         return await service.search(SearchQuery(tenant, tuple(collection_ids), text, (), top_k,

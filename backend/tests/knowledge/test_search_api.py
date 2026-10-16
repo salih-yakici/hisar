@@ -89,8 +89,12 @@ async def test_caller_key_header_selects_embedding_key(monkeypatch):
     get_rag_settings.cache_clear()
 
     class _State:
-        http = sessions = reranker = None
+        http = sessions = None
         limit_defaults = {}
+
+        @staticmethod
+        def reranker(key):                                  # RR K1: yeniden sıralama da çağıranın anahtarıyla
+            return ("reranker", key)
 
     def req(headers):
         scope = {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
@@ -100,6 +104,7 @@ async def test_caller_key_header_selects_embedding_key(monkeypatch):
     def key(r):
         return build_search_service(r)._embedder._embeddings._key
     assert key(req({"x-hisar-caller-key": "sk-musteri"})) == "sk-musteri"
+    assert build_search_service(req({"x-hisar-caller-key": "sk-musteri"}))._reranker == ("reranker", "sk-musteri")
     with pytest.raises(AppError) as e:                      # M2 adım 5: sistem anahtarına düşüş yok
         key(req({}))
     assert e.value.code == "validation_error"

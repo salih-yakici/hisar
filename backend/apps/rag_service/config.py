@@ -8,8 +8,9 @@ class RagSettings(CoreSettings):
     # Servisler arası belirteç: rag-service yalnızca iç ağda, bu başlıkla çağrılır (docs/03)
     rag_service_token: str | None = None
     embedding_dimensions: int = 1024
-    # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04). Sunucuda 1.9'da litellm eklenir.
+    # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04); litellm: sunucu, `reranker` rolü (RR)
     reranker: str = "none"
+    rerank_timeout_s: float = 5.0          # aşılırsa arama RRF sırasıyla döner (RR K2)
     candidates_per_list: int = 50          # docs/06: her liste top 50
     # RRF'de FTS listelerinin ağırlığı (vektör = 1). make eval-search ile ölçülerek değiştirilir.
     fts_weight: float = 0.5

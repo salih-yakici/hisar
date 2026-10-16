@@ -118,6 +118,18 @@ class EmbeddingGateway(Protocol):
         ...
 
 
+class RerankUnavailable(Exception):
+    """Yeniden sıralayıcı yanıt vermedi / zaman aşımı / beklenmeyen cevap. Arama RRF sırasıyla sürer (RR K2)."""
+
+
+class RerankGateway(Protocol):
+    """Yeniden sıralama (`reranker` rolü). Anahtar ve model kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
+
+    async def rerank(self, query: str, documents: list[str]) -> list[float]:
+        """Her dokümanın ilgililik puanı, girdiyle aynı sırada. Hata: RerankUnavailable."""
+        ...
+
+
 # --- Fiyat (ADR-030 eki): liste fiyatı, 1M token, platform para biriminde; operatör konsolundan, geçmişli ----------
 
 

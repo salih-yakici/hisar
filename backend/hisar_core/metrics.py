@@ -121,3 +121,8 @@ def observe_reconciled(changes) -> None:
     """Model uzlaştırıcısının değişiklikleri (eylem başına sayaç)."""
     for c in changes:
         MODEL_RECONCILED.labels(c.action).inc()
+
+
+# RR: yeniden sıralayıcı hatası → arama RRF sırasıyla döndü (kalite düşer, arama durmaz). Etiket yok.
+SEARCH_RERANK_FAILURES = Counter("hisar_search_rerank_failures_total",
+                                 "Yeniden sıralayıcı yanıt vermediği için RRF sırasıyla dönen aramalar")

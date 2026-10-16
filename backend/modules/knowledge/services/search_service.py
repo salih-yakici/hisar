@@ -3,9 +3,10 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
+from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailable, RerankUnavailable
 from modules.knowledge.domain.fusion import rrf
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
 from modules.knowledge.ports import IndexScope, QueryEmbedder, Reranker, TenantLimits
@@ -40,4 +41,10 @@ class SearchService:
             candidates = fused[: max(top_k * 3, top_k)]
             hits = await index.load(query, [chunk_id for chunk_id, _ in candidates])
         ordered = [replace(hits[cid], score=score) for cid, score in candidates if cid in hits]
-        return await self._reranker.rerank(query.text, ordered, top_k)
+        try:
+            return await self._reranker.rerank(query.text, ordered, top_k)
+        except RerankUnavailable as exc:
+            # Arama durmaz, RRF sırasıyla döner (RR K2); içerik değil yalnızca hata türü
+            log.warning("search.rerank_failed", extra={"tenant_id": str(query.tenant_id), "reason": str(exc)})
+            metrics.SEARCH_RERANK_FAILURES.inc()
+            return ordered[:top_k]
