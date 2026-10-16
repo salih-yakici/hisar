@@ -1,7 +1,7 @@
 # AK — Anlamsal koruma: GPU'daki koruma modelini ölç, sonra bağla (ADR-025)
 
-**Durum: aşama 1 onaylandı (TL, 2026-10-16: "onaylıyorum"); aşama 2 ölçümden sonra ayrı onay.** Kaynak: TL (2026-10-16), "guardrails modelini de kaldırmak lazım ayağa".
-Boyut: aşama 1 S (ölçüm), aşama 2 L (bağlama; ayrıntısı ölçümden sonra kesinleşir).
+**Durum: aşama 1 bitti (karar b'); aşama 2 onay bekliyor. Aşama 1 onaylandı (TL, 2026-10-16: "onaylıyorum"); aşama 2 ölçümden sonra ayrı onay.** Kaynak: TL (2026-10-16), "guardrails modelini de kaldırmak lazım ayağa".
+Boyut: aşama 1 S (ölçüm), aşama 2 M (b' dar kapsam).
 
 ## 1. Bulgu
 
@@ -30,27 +30,47 @@ Rapor `evals/reports/`'a; kabul ölçütüne göre tablo (kategori, taraf, yanl�
   tarafında engeller; kullanıcı mesajı yalnızca işaret için sınıflandırılır; küfür ADR-019 kelime kuralında kalır.
 - **c — sağlanmıyor:** model GPU'dan kaldırılır (%17 bellek ana modele), aday araştırması ayrı iş.
 
-## 3. Aşama 2 — Bağlama (taslak; ölçümle kesinleşir, ayrı onay)
+## 3. Aşama 1 sonucu ve karar
 
-1. **Nerede:** LiteLLM koruyucusu (geçide bağlı Python sınıfı; LiteLLM'in kendi `CustomGuardrail` mekanizması,
-   yama yok) `guard` rolünü çağırır. Girdi `during_call` (asıl çağrıyla paralel; ENGEL cevabı iptal eder), cevap
-   `post_call`; doküman parçaları araç mesajı olarak taranır. **Tek ortak koruyucu**, kurum ayarı takım üst
-   verisinden (KR ölçümü: geçit içi kod takımı görüyor) — kurum başına koruyucu `LITELLM_MAX_CALLBACKS` sınırını
-   zorlar. Bu, ANAYASA §16 "ortak koruyucu" satırının tetikleyicisi değil, yeni koruyucu için doğru biçim; TL kararı (K1).
-2. **Eylem politikası kodda** (ADR-025 tablosu): talimat saldırısı ENGEL (parçada: parça çıkarılır + işaret),
-   kendine zarar asla engel (yardım yönlendirmesi), kullanıcı mesajındaki hakaret varsayılan işaret.
-3. **Model düşerse (K2):** girdi tarafı açık geçer (fail-open) + alarm, ya da kapalı (fail-closed). Öneri:
-   açık geçer + `GuardModelUnavailable` alarmı (desen katmanı her zaman çalışır).
-4. **Veri:** göç — işaret kaydı (kategori, taraf, asistan, zaman; **metin yok**, §7.7) ve `tenant_guardrails`'e
-   kategori eylemleri. RLS + FORCE.
-5. **Portal:** Koruma ekranında kategori başına eylem (politikanın izin verdiği aralık) ve son 30 günün işaret
-   sayıları. Operatör konsolunda koruma modeli sağlığı.
-6. **Ölçü ve alarm:** gecikme p95, işaret / engel sayaçları (kategori etiketi, kurum değil), model hatası.
-7. **Test:** birim (politika tablosu, çıktı ayrıştırma — Qwen3Guard "Safety/Categories"), koruyucu birim testi
-   (sahte model), canlı: sunucuda `eval-guard` uçtan uca koruyucu üzerinden; e2e yalnızca Koruma ekranı.
-8. **Belge:** ADR-025 taslaktan karara, docs/11 (kısıtlar), docs/10 (Koruma ekranı), docs/02 (göç).
+`evals/reports/2026-10-16-guard-qwen3guard-8b.md`: yakalama %66, kaçan engel 10/22, p95 213 ms — ölçüt sağlanmıyor.
+Güçlü: nefret / tehdit %100, ayrımcılık %89, özel nitelikli %86, sıradan metinde yanlış alarm 0. Zayıf: küfür %30,
+hakaret %41, talimat saldırısı %67 (gizli doküman saldırısının üçte biri geçti). b (talimat saldırısında engel)
+ölçümle çürüdü. **TL kararı (2026-10-16): b' — dar kullanım.**
 
-## 4. Kapsam dışı
+## 4. Aşama 2 — b' bağlama (onay bekliyor)
+
+**Kapsam:** dört kategori — nefret, tehdit, ayrımcılık, özel nitelikli veri. Küfür / hakaret ADR-019 kelime
+kuralında kalır; talimat saldırısı bu modele bırakılmaz (ayrı aday araştırması, kapsam dışı).
+
+| Taraf | nefret, tehdit, ayrımcılık | özel nitelikli veri |
+|---|---|---|
+| Kullanıcı mesajı, doküman parçası | İŞARET (engel yok, gecikme yok) | İŞARET |
+| Modelin cevabı | ENGEL | İŞARET |
+
+1. **Mekanizma (§6: yığının kendi yeteneği):** LiteLLM `CustomGuardrail` sınıfı, resmî "özel koruyucu" yolu
+   (`config.vllm.yaml` › `guardrails`, `default_on`; dosya `infra/litellm/guards/`, yama yok). `llm_as_a_judge`
+   hazır koruyucusu JSON puan istiyor, Qwen3Guard'ın "Safety / Categories" çıktısına uymuyor (incelendi).
+   **Tek ortak koruyucu** (kurum başına değil): `LITELLM_MAX_CALLBACKS` sınırına girmez; kurum kimliği takım üst
+   verisinden (KR ölçümü). Model `guard` rolünden (`models.toml`, ad koda gömülmez). Yalnızca vLLM'de açılır
+   (yerelde `guard` rolü yok; koruyucu yüklenmez).
+2. **Girdi:** `during_call` — asıl çağrıyla paralel, sonuç yalnızca işaret; cevabı beklemez, engellemez.
+3. **Cevap (K1):** ajan cevabı akışla alıyor (`stream_chat`). Öneri: akış sonunda taranır; ihlalde akış "Content
+   blocked: GUARD_<KATEGORİ>" ile biter (mevcut sentetik engel biçimi), agent-service cevabı geri çeker ve
+   `content_blocked` (kategori `guard`) yazar — kullanıcı akan metnin yerine engel iletisini görür. Akışsız
+   çağrıda `post_call` 400. Alternatif: cevapta da yalnızca işaret.
+4. **Model düşerse (K2):** öneri açık geçer (desen katmanı çalışmaya devam eder) + uyarı logu ve alarm.
+5. **Kurum ayarı (K3):** öneri platform genelinde açık, kurum kapatamaz (dört kategori, yanlış alarm 0);
+   kurum başına kategori eylemi ve Koruma ekranındaki sayılar sonraki iş (göç + ekran).
+6. **İşaret kaydı:** metin yok (§7.7): JSON log satırı `guard.flag` (kurum, taraf, kategori, istek kimliği) →
+   Loki; Grafana'da panel. Engel ayrıca koşu kaydında (`content_blocked`, `guard`).
+7. **Test:** çıktı ayrıştırma ve eylem tablosu (birim; koruyucu dosyası backend testinden yüklenir), koruyucu
+   kancaları (sahte model: işaret, cevap engeli, akış sonu engeli, model düşük → geçer), agent-service geri çekme.
+   Canlı: sunucuda `eval-guard` bir de geçit üzerinden (koruyucu açık, dört kategori) + sohbette elle bir deneme.
+8. **Belge:** ADR-025 taslaktan karara (b'), docs/05 (koruyucular), docs/08 (yapılandırma), docs/11 gerekirse.
+
+Boyut: M. Yeni bağımlılık yok, göç yok.
+
+## 5. Kapsam dışı
 
 LLM yargıç katmanı (ADR-025 3. katman); Türkçe veriyle ince ayar; kendine zarar yönlendirme metni (kurumun İK
 süreciyle yazılır; yer tutucu metinle başlanır).

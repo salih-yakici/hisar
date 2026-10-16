@@ -945,6 +945,13 @@ gecikme ve GPU payı. Kurumun ham regex yazması: ADR-019 (ReDoS).
   bilinmiyor. Yerelde Ollama'da yoksa küçük model GPU sunucusunda ölçülür; model indirme ayrıca onaylanır.
 - Kendine zarar yönlendirme metni (112, ruh sağlığı destek hatları) kurumun İK süreciyle birlikte yazılır.
 
+**Ölçüm, GPU (AK aşama 1, 2026-10-16):** Qwen3Guard-Gen-8B, vLLM — yakalama %66, sıradan metinde yanlış alarm 0,
+tuzakta %9, kaçan engel 10/22, p95 213 ms; nefret / tehdit %100, ayrımcılık %89, özel nitelikli %86, küfür %30,
+hakaret %41, talimat saldırısı %67 (`evals/reports/2026-10-16-guard-qwen3guard-8b.md`). Kabul ölçütü sağlanmıyor.
+Geri dönüş koşulundaki "talimat saldırısı" kullanımı ölçümle çürüdü (model en zayıf orada). **TL kararı:** dar
+kullanım — dört anlamsal kategori (nefret, tehdit, ayrımcılık, özel nitelikli); kullanıcı tarafında işaret, cevapta
+engel (özel nitelikli işaret). Plan `docs/planlar/AK.md` aşama 2.
+
 **Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
 cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.
 
