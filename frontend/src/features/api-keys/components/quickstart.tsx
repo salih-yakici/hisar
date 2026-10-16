@@ -4,12 +4,14 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelNames } from "@/lib/models/hooks"
 import { PUBLIC_API_URL } from "@/lib/config"
+import { ragExamples } from "@/lib/rag-examples"
 import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_USES, quickstartExamples } from "../quickstart"
 
 /** OpenAI uyumlu uç; müşteri hazır SDK'sını yalnızca base_url değiştirerek kullanır. */
 export function Quickstart() {
   const names = useModelNames()
   const examples = quickstartExamples(PUBLIC_API_URL, names.strong ?? "<model>")
+  const rag = ragExamples(PUBLIC_API_URL, "<collection-id>")
   const { t } = useTranslation()
   const rows = [
     ...(Object.keys(MODEL_USES) as (keyof typeof MODEL_USES)[]).flatMap((role) =>
@@ -38,6 +40,7 @@ export function Quickstart() {
           <TabsTrigger value="python">Python</TabsTrigger>
           <TabsTrigger value="typescript">TypeScript</TabsTrigger>
           <TabsTrigger value="assistant">{t("Asistan")}</TabsTrigger>
+          <TabsTrigger value="knowledge">{t("Bilgi tabanı")}</TabsTrigger>
         </TabsList>
         <TabsContent value="curl">
           <CodeBlock code={examples.curl} label={t("Terminal")} />
@@ -53,6 +56,14 @@ export function Quickstart() {
           <p className="text-xs text-muted-foreground">
             {t(
               "API anahtarıyla gelen istekler yalnızca erişim grubu olmayan koleksiyonlarda arar. Gruplu koleksiyonlar portaldaki “Asistana sor” ile, kullanıcının gruplarına göre kullanılır."
+            )}
+          </p>
+        </TabsContent>
+        <TabsContent value="knowledge" className="flex flex-col gap-2">
+          <CodeBlock code={`${rag.list}\n\n${rag.search}`} label={t("Terminal")} />
+          <p className="text-xs text-muted-foreground">
+            {t(
+              "Koleksiyonu API'ye açmak, kimliğini görmek, doküman yükleme ve durum örnekleri için: Koleksiyonlar › koleksiyon › API sekmesi."
             )}
           </p>
         </TabsContent>

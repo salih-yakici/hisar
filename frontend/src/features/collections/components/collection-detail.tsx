@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatNumber } from "@/lib/format"
 import { useCollections, useDocuments } from "../hooks/use-collections"
 import { hasActiveDocuments } from "../status"
+import { ApiPanel } from "./api-panel"
 import { ChatPanel } from "./chat-panel"
 import { CollectionFormDialog } from "./collection-form-dialog"
 import { DeleteCollectionButton } from "./delete-collection-dialog"
@@ -20,7 +21,8 @@ import { DocumentsTable } from "./documents-table"
 import { SearchPanel } from "./search-panel"
 import { UploadArea } from "./upload-area"
 
-/** Koleksiyon detayı: başlık, erişim grupları; sekmeler: dokümanlar (yükleme + liste) ve arama denemesi. */
+/** Koleksiyon detayı: başlık, erişim grupları; sekmeler: dokümanlar (yükleme + liste), asistana sor, arama denemesi
+ * ve yöneticiye API kullanımı. */
 export function CollectionDetail({
   collectionId,
   canManage,
@@ -113,6 +115,7 @@ export function CollectionDetail({
           <TabsTrigger value="documents">{t("Dokümanlar")}</TabsTrigger>
           <TabsTrigger value="chat">{t("Asistana sor")}</TabsTrigger>
           <TabsTrigger value="search">{t("Arama dene")}</TabsTrigger>
+          {canManage && <TabsTrigger value="api">API</TabsTrigger>}
         </TabsList>
         <TabsContent value="documents" className="flex flex-col gap-6">
           {canManage && <UploadArea collectionId={collectionId} />}
@@ -156,6 +159,11 @@ export function CollectionDetail({
             />
           )}
         </TabsContent>
+        {canManage && (
+          <TabsContent value="api">
+            <ApiPanel collection={collection} onEdit={() => setEditing(true)} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {canManage && editing && (

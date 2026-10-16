@@ -106,5 +106,18 @@
   "“{{query}}” için eşleşen parça bulunamadı. Farklı kelimelerle dene; asistan da bu soruya dokümandan yanıt veremez.": "No passages match “{{query}}”. Try different words; the agent can't answer this question from the documents either.",
   "API erişimi": "API access",
   "Erişim grubu olan koleksiyon API'de görünmez; API için grupları boşalt.": "A collection with access groups isn't visible to the API; clear the groups to use it via the API.",
-  "Açıksa kurumunun API anahtarları bu koleksiyonu listeler, doküman yükler ve arar.": "When on, your organization's API keys can list this collection, upload documents and search it."
+  "Açıksa kurumunun API anahtarları bu koleksiyonu listeler, doküman yükler ve arar.": "When on, your organization's API keys can list this collection, upload documents and search it.",
+  "Koleksiyon kimliği": "Collection ID",
+  "Bu koleksiyonun erişim grupları var; API anahtarları gruplu koleksiyonu göremez. API için grupları boşalt.": "This collection has access groups; API keys can't see a grouped collection. Clear the groups to use it via the API.",
+  "API erişimi kapalı. Açınca kurumunun API anahtarları bu koleksiyonu listeler, doküman yükler ve arar.": "API access is off. Turn it on so your organization's API keys can list this collection, upload documents and search it.",
+  "Erişimi düzenle": "Edit access",
+  "API erişimini aç": "Turn on API access",
+  "API erişimi açık. İsteklerde kurumunun bir API anahtarını kullan;": "API access is on. Use one of your organization's API keys in requests;",
+  "anahtar oluştur": "create a key",
+  "İşlenme durumunu izle": "Track processing status",
+  "Kurallar portaldakiyle aynı: dosya türü ve boyut sınırları, saatlik yükleme ve dakikalık arama sınırları.": "Same rules as the portal: file type and size limits, hourly upload and per-minute search limits.",
+  "Yanıt: chunks[] — content, filename, heading_path, page_from, page_to, score": "Response: chunks[] — content, filename, heading_path, page_from, page_to, score",
+  "politika": "policy",
+  "Yanıt 202: document.id ve status (pending). Aynı ad yeni içerikle yeni sürüm olur.": "Response 202: document.id and status (pending). The same name with new content becomes a new version.",
+  "status: pending → processing → ready | failed (failed ise error alanında neden)": "status: pending → processing → ready | failed (if failed, the reason is in error)"
 }

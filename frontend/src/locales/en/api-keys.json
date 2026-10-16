@@ -52,5 +52,6 @@
   "İstek başına girdi/çıktı sınırları Genel bakış sayfasındaki kısıtlar tablosundadır.": "Per-request input/output limits are in the limits table on the Overview page.",
   "“{{name}}” anahtarı silindi.": "Key “{{name}}” deleted.",
   "“{{name}}” oluşturuldu": "“{{name}}” created",
-  "Bütçe ({{currency}})": "Budget ({{currency}})"
+  "Bütçe ({{currency}})": "Budget ({{currency}})",
+  "Koleksiyonu API'ye açmak, kimliğini görmek, doküman yükleme ve durum örnekleri için: Koleksiyonlar › koleksiyon › API sekmesi.": "To open a collection to the API, see its ID, and for upload and status examples: Collections › collection › API tab."
 }
