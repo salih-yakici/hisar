@@ -59,6 +59,12 @@ for u in https://github.com https://ghcr.io/v2/ https://registry-1.docker.io/v2/
   ok "$u" "$(curl -s -o /dev/null -m 8 -w '%{http_code}' "$u" || echo 'ULAŞILAMADI')"
 done
 
+adim "Alan adları (üretim: Let's Encrypt HTTP-01 için WAF'a çözülmeli, WAF 80'i sunucuya iletmeli)"
+for h in $PORTAL $API $GIRIS $OPS; do
+  ok "$h" "$(getent hosts "$h" | awk '{print $1}' | tr '\n' ' ' || true)$(getent hosts "$h" >/dev/null || echo 'ÇÖZÜLMÜYOR')"
+done
+ok "http://$PORTAL (WAF üzerinden)" "$(curl -s -o /dev/null -m 8 -w '%{http_code}' "http://$PORTAL/.well-known/acme-challenge/deneme" || echo 'ULAŞILAMADI')"
+
 adim "SMTP"
 smtp_host=$(python3 env_secrets.py value SMTP_HOST); smtp_host=${smtp_host:-?}
 [[ "$smtp_host" =~ ^(\?|localhost|mailpit)$ ]] && smtp_host=$SMTP_DEFAULT_HOST

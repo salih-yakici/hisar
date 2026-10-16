@@ -59,6 +59,12 @@ v() { python3 env_secrets.py value "$1"; }
 if [[ -z "$(v ACME_EMAIL)" ]]; then
   ask ACME_EMAIL "Let's Encrypt e-postası (sertifika uyarıları)"; show ACME_EMAIL "$ACME_EMAIL"; show ACME_CA staging
 fi
+if [[ -z "$(v TRUSTED_PROXY_MODE)" ]]; then
+  # Boş IP listesi: 80/443 herkese açık kalır, istemci IP'si WAF'ınki görünür (hız sınırı, denetim) — sonra eklenebilir
+  ask TRUSTED_PROXY_IPS "WAF / yük dengeleyicinin iç IP'leri (virgülle; bilinmiyorsa boş)"
+  ask TRUSTED_PROXY_MODE "WAF modu: headers (TLS'i WAF açar) | proxy (L4 geçiş)" headers
+  show TRUSTED_PROXY_IPS "$TRUSTED_PROXY_IPS"; show TRUSTED_PROXY_MODE "$TRUSTED_PROXY_MODE"
+fi
 if [[ "$(v SMTP_HOST)" =~ ^(|localhost|mailpit)$ ]]; then
   # Mailpit yalnızca yerelde: kurum SMTP'si (Microsoft 365, port 25, STARTTLS, kimlik doğrulamasız)
   ask SMTP_HOST "SMTP sunucusu" "$SMTP_DEFAULT_HOST"
