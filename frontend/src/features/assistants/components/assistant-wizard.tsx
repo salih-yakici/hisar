@@ -49,6 +49,8 @@ type WizardProps = {
   onChangeStart?: () => void
   /** Son adım değerlendirme sekmesiyle açılsın (istatistikten "Adaylara bak") */
   openEvaluation?: boolean
+  /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
+  codeExecAvailable?: boolean
 }
 export function AssistantWizard(props: WizardProps) {
   // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
@@ -65,6 +67,7 @@ function WizardBody({
   guard,
   evaluation,
   openEvaluation,
+  codeExecAvailable = true,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -269,7 +272,7 @@ function WizardBody({
             />
           )}
           {step === 1 && <StepKnowledge form={form} />}
-          {step === 2 && <StepCapabilities form={form} self={assistant?.slug} />}
+          {step === 2 && <StepCapabilities form={form} self={assistant?.slug} codeExecAvailable={codeExecAvailable} />}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
           {step === 4 && <StepGuard guard={guard} />}
           {step === 5 && (

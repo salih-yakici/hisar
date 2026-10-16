@@ -208,8 +208,8 @@ def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
 
 
 def build_sandbox(settings, client: httpx.AsyncClient):
-    """Kod çalıştırma (ADR-042): adres ve belirteç verilmişse; yoksa kod araçları hiç verilmez."""
-    if not settings.sandbox_service_url or not settings.sandbox_service_token:
+    """Kod çalıştırma (ADR-042): açıksa ve adres ile belirteç verilmişse; yoksa kod araçları hiç verilmez."""
+    if not settings.sandbox_enabled or not settings.sandbox_service_url or not settings.sandbox_service_token:
         return None
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token)
 

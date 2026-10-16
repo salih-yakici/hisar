@@ -63,6 +63,7 @@ function AssistantPage() {
       )}
       <AssistantWizard
         guard={<GuardrailSummary />}
+        codeExecAvailable={me.features?.code_exec ?? true}
         evaluation={(draft) => (
           <EvalPanel
             assistantId={assistant.data.id}

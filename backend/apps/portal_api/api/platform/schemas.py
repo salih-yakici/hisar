@@ -31,6 +31,7 @@ class SignupOut(BaseModel):
 
 class FeaturesOut(BaseModel):
     chat_streaming: bool = True
+    code_exec: bool = True          # kod çalıştırma bu kurulumda açık mı (DP; sunucuda gVisor doğrulanana kadar kapalı)
 
 
 class MeOut(BaseModel):

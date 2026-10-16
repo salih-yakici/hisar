@@ -23,6 +23,8 @@ class AgentSettings(CoreSettings):
     # İstek gövdesi üst sınırı: Traefik buffering yanıtı da tamponladığı için sınır uygulamada (akış)
     max_body_bytes: int = 10_485_760
     # Sandbox (ADR-042): kod çalıştırma; iç ağda, servis belirteciyle. Yoksa kod araçları hiç verilmez
+    # DP K1 b: sunucuda gVisor doğrulanana kadar kapalı (ANAYASA §15.27); kapalıyken küme olsa da bağlanmaz
+    sandbox_enabled: bool = True
     sandbox_service_url: str | None = None
     sandbox_service_token: str | None = None
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)

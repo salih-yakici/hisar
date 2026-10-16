@@ -226,7 +226,8 @@ def get_library(request: Request) -> Library:
 
 def get_features() -> dict[str, bool]:
     """Arayüzün bilmesi gereken platform anahtarları (/auth/me)."""
-    return {"chat_streaming": get_portal_settings().chat_streaming}
+    s = get_portal_settings()
+    return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled}
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:

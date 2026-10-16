@@ -4084,6 +4084,11 @@ export interface components {
              * @default true
              */
             chat_streaming: boolean;
+            /**
+             * Code Exec
+             * @default true
+             */
+            code_exec: boolean;
         };
         /** FeedbackIn */
         FeedbackIn: {
@@ -4531,7 +4536,8 @@ export interface components {
             email_verified: boolean;
             /**
              * @default {
-             *       "chat_streaming": true
+             *       "chat_streaming": true,
+             *       "code_exec": true
              *     }
              */
             features: components["schemas"]["FeaturesOut"];

@@ -68,6 +68,8 @@ class PortalSettings(CoreSettings):
 
     # Asistan cevapları yazıldıkça aksın mı (platform anahtarı; asistan başına `stream` ile birlikte)
     chat_streaming: bool = True
+    # Kod çalıştırma kurulumda açık mı (DP K1 b; agent-service ile aynı SANDBOX_ENABLED): arayüz anahtarı kapatır
+    sandbox_enabled: bool = True
     # Akışlı uçlarda istek gövdesi üst sınırı (Traefik buffering yanıtı da tamponladığı için uygulamada)
     stream_max_body_bytes: int = 10_485_760
 

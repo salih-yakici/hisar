@@ -87,6 +87,15 @@ def test_production_requires_tls_and_no_dev_escape_hatches():
     assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı
 
 
+def test_gvisor_required_only_while_code_execution_is_on():
+    """DP K1 b: sunucuda gVisor doğrulanana kadar kod çalıştırma kapalı yükseltme; açıkken gVisor şart kalır."""
+    off = {"HISAR_ENV": "prod", **SECURE, "SANDBOX_RUNTIME_CLASS": "", "SANDBOX_ENABLED": "false"}
+    assert env_secrets.production_problems(off) == []
+    on = {**off, "SANDBOX_ENABLED": "true"}
+    assert env_secrets.production_problems(on) == ["SANDBOX_RUNTIME_CLASS=gvisor"]
+    assert "SANDBOX_ENABLED" in _env(EXAMPLE)
+
+
 def test_sync_appends_only_missing_secrets_and_keeps_existing_values():
     """M2 adım 6: yeni servis sırrı var olan .env'e eklenir; var olan değerler ve satırlar değişmez."""
     example = "A_SECRET=degistir   # a\nB_SECRET=degistir\nPLAIN=1\nC_URL=postgresql://hisar_app:degistir@pg/x\n"

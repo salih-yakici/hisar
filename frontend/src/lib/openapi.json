@@ -4457,6 +4457,11 @@
             "default": true,
             "title": "Chat Streaming",
             "type": "boolean"
+          },
+          "code_exec": {
+            "default": true,
+            "title": "Code Exec",
+            "type": "boolean"
           }
         },
         "title": "FeaturesOut",
@@ -5673,7 +5678,8 @@
           "features": {
             "$ref": "#/components/schemas/FeaturesOut",
             "default": {
-              "chat_streaming": true
+              "chat_streaming": true,
+              "code_exec": true
             }
           },
           "role": {

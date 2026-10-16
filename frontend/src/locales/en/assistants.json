@@ -355,5 +355,6 @@
   "Bu aramayla eşleşen şablon yok. Süzgeci temizle ya da aramayı değiştir.": "No template matches this search. Clear the filter or change your search.",
   "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir.": "Ready-made assistant templates. Search or filter by category; use the template you pick right away or customize it step by step.",
   "Bağlam: {{value}} token": "Context: {{value}} tokens",
-  "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin.": "You don't have a published agent yet. Create one from a catalog template; you can talk to the general assistant in Chat."
+  "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin.": "You don't have a published agent yet. Create one from a catalog template; you can talk to the general assistant in Chat.",
+  "Kod çalıştırma bu kurulumda henüz kapalı (yalıtım doğrulaması bekleniyor). Ayar saklanır; açılınca asistan kod çalıştırabilir.": "Code execution isn't enabled in this installation yet (isolation check pending). The setting is kept; once enabled, the agent can run code."
 }

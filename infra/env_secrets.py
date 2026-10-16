@@ -65,8 +65,9 @@ def production_problems(values: dict[str, str]) -> list[str]:
     if "dev" in values.get("COMPOSE_PROFILES", "").split(","):
         problems.append("COMPOSE_PROFILES içinde dev olmamalı")
     problems += [f"{k} boş olmalı" for k in DEV_ONLY if values.get(k)]
-    # Kod çalıştırma sunucuda yalnızca gVisor ile (ADR-042, M1: kümenin RuntimeClass'ı); runc yalnızca yerelde
-    if values.get("SANDBOX_RUNTIME_CLASS") != "gvisor":
+    # Kod çalıştırma sunucuda yalnızca gVisor ile (ADR-042, M1: kümenin RuntimeClass'ı); runc yalnızca yerelde.
+    # Kapalıyken (SANDBOX_ENABLED=false, DP K1 b) ajan sandbox'a bağlanmaz: gVisor şartı açılınca aranır
+    if values.get("SANDBOX_ENABLED", "true").lower() != "false" and values.get("SANDBOX_RUNTIME_CLASS") != "gvisor":
         problems.append("SANDBOX_RUNTIME_CLASS=gvisor")
     # Yedek müşteri verisi taşır: şifresiz yedek sunucuda yok (KVKK, docs/08 › Yedekleme)
     if not values.get("BACKUP_PASSPHRASE"):

@@ -13,7 +13,15 @@ import { DelegatesCard } from "./delegates"
 import { CapabilitySection, StepHead, ToggleCard } from "./parts"
 import type { Form } from "./parts"
 
-export function StepCapabilities({ form, self }: { form: Form; self?: string }) {
+export function StepCapabilities({
+  form,
+  self,
+  codeExecAvailable = true,
+}: {
+  form: Form
+  self?: string
+  codeExecAvailable?: boolean
+}) {
   const skills = useSkills()
   const { errors } = form.formState
   const { t } = useTranslation()
@@ -150,7 +158,7 @@ export function StepCapabilities({ form, self }: { form: Form; self?: string }) 
         )}
       </CapabilitySection>
       <McpPicker form={form} />
-      <CodeExecCard form={form} />
+      <CodeExecCard form={form} available={codeExecAvailable} />
       <DelegatesCard form={form} self={self} />
     </>
   )

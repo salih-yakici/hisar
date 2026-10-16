@@ -63,6 +63,7 @@ function NewAssistantPage() {
   return (
     <AssistantWizard
       guard={<GuardrailSummary />}
+      codeExecAvailable={me.features?.code_exec ?? true}
       initialTemplate={sablon}
       onChangeStart={() => start({ baslangic: sablon ? "sablon" : undefined })}
       step={step}

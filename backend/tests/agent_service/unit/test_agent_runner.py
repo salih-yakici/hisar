@@ -1118,3 +1118,15 @@ def test_output_content_types_are_known_without_system_mime_db():
     from modules.harness.services.code_tools import content_type
     assert content_type("Rapor.XLSX").endswith("spreadsheetml.sheet") and content_type("a.pdf") == "application/pdf"
     assert content_type("x.bilinmez") == "application/octet-stream"
+
+
+def test_sandbox_switch_off_gives_no_code_tools():
+    """DP K1 b: SANDBOX_ENABLED=false iken küme adresi ve belirteç olsa da sandbox bağlanmaz (kod araçları yok)."""
+    from types import SimpleNamespace
+
+    from apps.agent_service.dependencies import build_sandbox
+
+    on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://sandbox-k8s:30840",
+                         sandbox_service_token="t")
+    assert build_sandbox(on, None) is not None
+    assert build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None

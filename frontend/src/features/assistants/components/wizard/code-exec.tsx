@@ -7,7 +7,7 @@ import { useSkills } from "../../hooks/use-assistants"
 import type { Form } from "./parts"
 
 /** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. */
-export function CodeExecCard({ form }: { form: Form }) {
+export function CodeExecCard({ form, available = true }: { form: Form; available?: boolean }) {
   const { t } = useTranslation()
   const skills = useSkills()
   const chosen = useWatch({ control: form.control, name: "skills" })
@@ -42,9 +42,17 @@ export function CodeExecCard({ form }: { form: Form }) {
               aria-describedby="wz-kod-aciklama"
               checked={field.value}
               onCheckedChange={field.onChange}
+              disabled={!available}
             />
           </div>
-          {enabled && <NetworkSwitch form={form} />}
+          {!available && (
+            <p className="text-[13px] text-muted-foreground">
+              {t(
+                "Kod çalıştırma bu kurulumda henüz kapalı (yalıtım doğrulaması bekleniyor). Ayar saklanır; açılınca asistan kod çalıştırabilir."
+              )}
+            </p>
+          )}
+          {available && enabled && <NetworkSwitch form={form} />}
           {!enabled && scripted.length > 0 && (
             <p role="alert" className="text-[13px] text-warning">
               {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
