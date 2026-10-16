@@ -1,6 +1,6 @@
 # UX1 — Küçük talepler: RAG API'si portalda görünür, playground'dan düz model kalkar
 
-**Durum: plan onaylandı (TL, 2026-10-16: "Onaylıyorum"; K1 a; A2A §16 satırı).** Kaynak: TL, 2026-10-16. Boyut: S. Çalışma biçimi (TL, 2026-10-15): plan
+**Durum: adımlar tamamlandı (2026-10-16; §7). Açık: koruma bulgusu (§7, TL kararı bekliyor). Plan onayı (TL, 2026-10-16: "Onaylıyorum"; K1 a; A2A §16 satırı).** Kaynak: TL, 2026-10-16. Boyut: S. Çalışma biçimi (TL, 2026-10-15): plan
 onayından sonra adımlar durmadan, adım başı commit, sonunda tek rapor; sapmada sorulur.
 
 ## 1. Bugünkü durum
@@ -43,3 +43,19 @@ eski `?mod=model` bağlantısı asistan kipine düşer (şema `catch`).
 - Canlı: sekmedeki curl örneği `deneme-1884ab` kiracısının anahtarıyla gerçekten çalışır (ara, yükle, durum);
   anahtar silinir.
 - E2E yalnızca dokunulan kısım, masaüstü: `collections`, `playground`, `api-keys`.
+
+## 7. Adım kanıtları
+
+- **Adım 1:** koleksiyon ayrıntısında "API" sekmesi (kimlik, kapalı / gruplu / açık durumu, ara · yükle · durum
+  örnekleri), başlangıç kılavuzunda "Bilgi tabanı" sekmesi; örnekler `lib/rag-examples.ts` (test). Tarayıcıda
+  1440 × 900 ve 390 × 844, konsol hatası yok. Canlı (e2e kiracısı, anahtarla): liste 200, yükleme 202, durum
+  `ready`, arama doğru parçayı döndü.
+- **Adım 2 (K1 a):** ön yüz kipi, `features/models`, `/playground/chat[/stream]`, `ModelSettings`, vekil satırları ve
+  testleri kalktı; `GET /playground/models` kalır. docs/03, docs/10, ADR-037 eki.
+- **Adım 3:** ANAYASA §16'ya A2A satırı; `gateway_model.py` belge satırı; §15.17.
+- **Testler:** backend 1815 geçti, ruff (backend + evals); ön yüz tsc, eslint, prettier, vitest 172/172.
+- **E2E (masaüstü):** `playground`, `collections`, `api-keys` geçti. `guardrails` kırıldı — aşağıdaki bulgu.
+- **Bulgu (güvenlik, TL kararı bekliyor):** koruma senaryosunun canlı kontrolü düz model ekranı kalktığı için
+  Sohbet'teki genel asistana taşındı. Koruma açıkken (TCKN maskele) genel asistanın cevabında kimlik numarası
+  maskelenmeden göründü. Eski düz model yolu (`/playground/chat` → LiteLLM) maskeliyordu; ajan yolu (harness →
+  LiteLLM) canlıda hiç sınanmamıştı. UX1'in yarattığı bir hata değil, ortaya çıkardığı bir açık.
