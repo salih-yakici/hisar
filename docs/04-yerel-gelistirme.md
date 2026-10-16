@@ -18,8 +18,9 @@ ollama pull qwen2.5:7b           # medium
 ollama pull bge-m3               # embedding (çok dilli, Türkçe iyi)
 ```
 
-Yerelde yeniden sıralayıcı yok. `rag-service` reranker yapılandırılmamışsa
-hibrit arama sonuçlarını olduğu gibi döndürür ve logda uyarı yazar.
+Yerelde yeniden sıralayıcı yok (`RERANKER=none`): `rag-service` hibrit arama sonuçlarını RRF sırasıyla döndürür
+ve açılışta logda uyarı yazar. Sunucuda `RERANKER=litellm` (docs/06 › Yeniden sıralama). Yeniden sıralayıcıyı
+yerelden ölçmek: `RERANK_URL=<GPU vLLM adresi> make eval-search` (tünel ya da uygulama sunucusunda).
 
 Ollama'nın Docker içinden erişilebilmesi için host adresini kullan:
 `http://host.docker.internal:11434` (Linux'ta `--add-host=host.docker.internal:host-gateway`).

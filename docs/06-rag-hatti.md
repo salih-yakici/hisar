@@ -85,7 +85,7 @@ pgvector adaptöründe (M2, ADR-061); sorgu gömmesi her zaman çağıranın ana
 2. Tam metin (turkish)    → Snowball kökleri, top 50
 3. Tam metin (simple, F5) → köksüz sütunda ilk 5 harf önek eşleşmesi, top 50
 4. Birleştirme            → ağırlıklı RRF (k=60; vektör 1, FTS listeleri 0,5)
-5. Yeniden sıralama       → reranker modeli, top_k (yerelde yok: RRF sırası olduğu gibi)
+5. Yeniden sıralama       → reranker modeli (RRF'nin ilk 3×top_k adayı), top_k (yerelde yok: RRF sırası)
 6. Bağlam derleme         → kaynak referanslarıyla (1.5, agent-service)
 ```
 
@@ -103,6 +103,15 @@ listesi yakalar. Büyük/küçük harf ("İzin"/"izin") doğru katlanıyor.
 
 Yeniden sıralama adımını atlama. Yeniden sıralayıcı cevap kalitesindeki en büyük tek
 iyileştirmedir ve GPU'da neredeyse bedava çalışır.
+
+**Yeniden sıralama (RR, 2026-10-16).** rag-service `RERANKER=litellm` (sunucuda zorunlu, check-env): LiteLLM
+`/v1/rerank`, `reranker` rolü, **çağıranın anahtarıyla** (kurum anahtarı; model kurum takımlarının izninde, fiyatlı —
+ADR-009 korunur). Sorgu ve parça modelin talimat biçimiyle gönderilir (`models.toml` `rerank_query` /
+`rerank_document`; Qwen3-Reranker ham metinle sıralamayı bozuyor). Yeniden sıralayıcı hata verir ya da
+`RERANK_TIMEOUT_S` (5 sn) aşılırsa arama durmaz, RRF sırasıyla döner: uyarı `search.rerank_failed` (içeriksiz) +
+`hisar_search_rerank_failures_total`. `score` alanı yeniden sıralayıcının ilgililik puanı olur (0–1).
+Ölçüm: `evals/reports/2026-10-16-rerank.md` — uzun sette Recall@3 0,80 → 0,95, MRR 0,66 → 0,86; kısa set tavanda
+(MRR 0,91 → 0,89, tek soru); gecikme +170–320 ms.
 
 ### RRF formülü
 
@@ -137,8 +146,8 @@ Okuma:
   durum oluşmuyor. Ağırlığı 43 soruya göre daha fazla oynatmak aşırı uyum olur.
 - **Recall@8 doygun:** 42 parçada ilk 8 derlemin %19'u; ayırt eden metrik şimdilik MRR. Set,
   ilk gerçek müşteri koleksiyonuyla (izinli, anonimleştirilmiş sorular) büyütülmeli.
-- Sunucuda (1.9) yeniden sıralayıcıyla aynı betik koşulur; reranker RRF sırasını yeniden kurar,
-  ağırlık kararı o zaman tekrar değerlendirilir.
+- Sunucuda yeniden sıralayıcıyla ölçüldü (RR, `RERANK_URL=… make eval-search`): MRR 0,89 (tek soru farkı).
+  FTS ağırlığı yeniden sıralayıcıyla aday havuzunu besler; ağırlık değişmedi.
 
 ### Uzun doküman ölçümü (`make eval-long`)
 
@@ -165,7 +174,7 @@ Parça üst sınırı denemesi (aynı set, sonrası): 400 → 0,92 / 0,81 / 0,70
 Okuma:
 - Parça kalitesi kökten düzeldi; arama sıralamasına etkisi sınırlı (Recall@8 +0,04). Kalan kaçırmalar
   anlam boşluğu ("kazıda tarihi eser" ↔ "kültür değerleri, sanat eserleri") ve tanım listesi gibi çok
-  konulu parçalar — bunlar **yeniden sıralayıcının** işi (sunucuda, 1.9).
+  konulu parçalar — bunlar **yeniden sıralayıcının** işi: sunucuda yeniden sıralayıcıyla 0,97 / 0,95 / 0,86 (RR).
 - İki sette de FTS listeleri MRR'ı vektör tek başınayken düşürüyor; ağırlık kararı yeniden sıralayıcıyla
   birlikte yeniden ölçülür (kısa set: 1,00 / 0,91, değişmedi).
 

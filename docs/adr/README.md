@@ -1013,6 +1013,12 @@ Alibaba/Qwen onayı ima edilmez. Llama (adın "Llama" ile başlaması, kullanım
 3. Kod: rag-service `RERANKER=litellm` adaptörü; koruma koruyucusu (ADR-025 › 1.12.4). (Model adları ve
    takım model izni yapıldı — yukarıda "Ad".)
 
+**Ek (RR, 2026-10-16): yeniden sıralayıcı devrede.** "Kurulumdan sonra" 3. maddedeki `RERANKER=litellm` yapıldı.
+Yeniden sıralayıcı `customer = true` (fiyatlı): arama çağıranın anahtarıyla yeniden sıralar (ADR-009, ANAYASA §7.6
+istisnası gerekmez); kurum anahtarıyla `/v1/rerank` doğrudan da çağrılabilir, asistan modeli olarak görünmez.
+Qwen3-Reranker model kartının talimat biçimi `models.toml`'da (`rerank_query` / `rerank_document`); ham metinle
+sıralama bozuluyor. Ölçüm `evals/reports/2026-10-16-rerank.md` (uzun set MRR 0,66 → 0,86).
+
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
 Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
 

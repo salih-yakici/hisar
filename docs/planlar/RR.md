@@ -1,6 +1,6 @@
 # RR — Aramada yeniden sıralama (reranker) devrede
 
-**Durum: plan onaylandı (TL, 2026-10-16: "onaylıyorum başla"; anahtar: kurum anahtarı; ölçüm: GPU'ya SSH tüneliyle).**
+**Durum: tamamlandı (sunucuda devreye alma TL'de). Plan onaylandı (TL, 2026-10-16: "onaylıyorum başla"; anahtar: kurum anahtarı; ölçüm: GPU'ya SSH tüneliyle).**
 Boyut: S. Çalışma biçimi (TL, 2026-10-15): adımlar durmadan, adım başı commit, sonunda tek rapor; sapmada sorulur.
 
 ## 1. Bulgu
@@ -37,3 +37,15 @@ Boyut: S. Çalışma biçimi (TL, 2026-10-15): adımlar durmadan, adım başı c
    seçilir (gerekirse `models.toml`'da modelin alanı, kodda model adı yok).
 5. **Belge:** docs/06 (ölçüm tablosu, adım 5), docs/05 (kurum takımları), docs/08, ADR-026 eki.
 6. **Sunucu:** `guncelle.sh` (veri korunur) → `make gpu-check` → arama dene; TL çalıştırır.
+
+## 7. Adım kanıtları
+
+- **K3 sapması:** Mac'ten GPU'ya SSH (22) VPN'de kapalı; ölçüm uygulama sunucusunda, doğrudan GPU vLLM'ine
+  (`RERANK_URL=http://172.16.225.20:8004`), TL çalıştırdı. Sır kopyalanmadı.
+- **Talimat biçimi (adım 4'ün öngördüğü seçim):** ham biçim sıralamayı bozdu (uzun set MRR 0,26), model kartı
+  biçimiyle 0,86 → `models.toml` `rerank_query` / `rerank_document` (katalog doğrular: yalnızca rerank modelinde,
+  yer tutucuyla). GPU tarafı değişmez (vLLM argümanı değil).
+- **Ölçüm:** `evals/reports/2026-10-16-rerank.md` — uzun set Recall@3 0,80 → 0,95, MRR 0,66 → 0,86; kısa set tavanda
+  (MRR 0,91 → 0,89, tek soru); gecikme +170–320 ms.
+- **Testler:** adaptör (biçim, anahtar, hata türleri), GatewayReranker (sıra, eşit puan), arama düşüş yolu (metrik,
+  içeriksiz log), bağlama (none / litellm / tanımsız / rol yok), katalog (customer, biçim doğrulaması), check-env.

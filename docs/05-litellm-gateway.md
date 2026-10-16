@@ -14,7 +14,7 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 | Portal arayüzü | `GET /playground/models` (rol → ad); asistan tanımında rol saklanır |
 | LiteLLM | `litellm/config.<arka uç>.yaml` yalnızca ayarlar; model listesi LiteLLM veritabanında, models.toml + konsoldaki güncel fiyattan eşitlenir (ops-api açılışı, `make models-sync`; ADR-030 eki) |
 | GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |
-| Kurum takımları | Yalnızca `customer = true` modeller (koruma, yeniden sıralama kapalı) |
+| Kurum takımları | Yalnızca `customer = true` modeller (koruma kapalı; yeniden sıralama açık — arama kurumun anahtarıyla yeniden sıralar, RR) |
 
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı). Liste fiyatı operatör konsolundan
