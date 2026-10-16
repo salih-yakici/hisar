@@ -7,6 +7,7 @@
    cümlesini içeriyorsa isabet) — ölçüm parçalayıcıdan ve başlık tanımadan bağımsızdır.
 
     cd infra && make eval-long                       # ikisi (make up + SYSTEM_INGEST_KEY gerekir)
+    RERANK_URL=http://127.0.0.1:8004 make eval-long  # + yeniden sıralama (RR; make gpu-tunnel)
     cd backend && uv run python ../evals/search/run_long.py --yalniz-parcalama
 """
 from __future__ import annotations
@@ -14,9 +15,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import statistics
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -114,27 +117,41 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                                                              key,
                                                              settings.embedding_dimensions, files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
-            search = eval_search(async_sessionmaker(engine, expire_on_commit=False), http, key, settings)
+            sessions = async_sessionmaker(engine, expire_on_commit=False)
+            search = eval_search(sessions, http, key, settings)
+            rerank_url = os.environ.get("RERANK_URL")
+            rhttp = httpx.AsyncClient(base_url=rerank_url or "http://yok", timeout=60)
+            runs = {n: (lists, search) for n, lists in configs.items()}
+            target = "vektör + turkish + F5 (varsayılan)"
+            if rerank_url:
+                target = "varsayılan + yeniden sıralama"
+                for rr_name, reranker in harness.tunnel_rerankers(rhttp).items():
+                    runs[rr_name] = (configs["vektör + turkish + F5 (varsayılan)"],
+                                     eval_search(sessions, http, key, settings, reranker))
             print(f"\n{path.name}: {total} parça, {len(questions)} soru\n")
-            print(f"| Listeler | Recall@{TOP_K} | Recall@3 | MRR |\n|---|---|---|---|")
+            print(f"| Listeler | Recall@{TOP_K} | Recall@3 | MRR | gecikme ort / p95 (ms) |\n|---|---|---|---|---|")
             misses: list[str] = []
-            for name, lists in configs.items():
+            for name, (lists, run) in runs.items():
                 at8 = at3 = 0
-                rr = 0.0
+                rr, took = 0.0, []
                 for item in questions:
                     evidence = norm(item["evidence"])
-                    hits = await search(tenant, (collection,), item["q"], lists, TOP_K)
+                    started = time.perf_counter()
+                    hits = await run(tenant, (collection,), item["q"], lists, TOP_K)
+                    took.append((time.perf_counter() - started) * 1000)
                     rank = next((n for n, h in enumerate(hits, 1) if evidence in norm(h.content)), None)
                     if rank:
                         at8, at3, rr = at8 + 1, at3 + (rank <= 3), rr + 1 / rank
-                    elif name.endswith("(varsayılan)"):
+                    elif name == target:
                         top = " › ".join(hits[0].heading_path) if hits else "—"
                         misses.append(f"- {item['q']!r}: ilk sıradaki {top!r}")
                 n = len(questions)
-                print(f"| {name} | {at8 / n:.2f} | {at3 / n:.2f} | {rr / n:.2f} |")
+                print(f"| {name} | {at8 / n:.2f} | {at3 / n:.2f} | {rr / n:.2f} | "
+                      f"{statistics.mean(took):.0f} / {statistics.quantiles(took, n=20)[-1]:.0f} |")
+            await rhttp.aclose()
             await engine.dispose()
     if misses:
-        print(f"\nVarsayılanda ilk {TOP_K}'de bulunamayanlar:\n" + "\n".join(misses))
+        print(f"\n{target}: ilk {TOP_K}'de bulunamayanlar:\n" + "\n".join(misses))
     return 0
 
 

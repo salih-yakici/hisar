@@ -3,14 +3,19 @@
 Canlı veritabanına dokunmaz: geçici Postgres konteyneri (üretimle aynı init + göçler), gerçek
 ayrıştırıcı/parçalayıcı ve gerçek gömme modeli (LiteLLM `embedding`, sistem anahtarı).
 Önkoşul: `make up` (LiteLLM + Ollama bge-m3) ve infra/.env içinde SYSTEM_INGEST_KEY.
+Yeniden sıralama (RR): `RERANK_URL` verilirse varsayılan listeler bir de yeniden sıralayıcıyla ölçülür, gecikmeyle.
 
     cd infra && make eval-search
+    cd infra && make gpu-tunnel host=… ; RERANK_URL=http://127.0.0.1:8004 make eval-search
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import os
+import statistics
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +38,8 @@ CONFIGS = {
     "vektör + turkish": ("vector", "turkish"),
     "vektör + turkish + F5 (varsayılan)": ("vector", "turkish", "simple"),
 }
+DEFAULT = "vektör + turkish + F5 (varsayılan)"
+DEFAULT_RR = "varsayılan + yeniden sıralama"
 class NoLimit:
     async def get(self, tenant_id, limit):
         return TOP_K
@@ -53,24 +60,36 @@ async def main() -> int:
             docs = len(list((HERE / "corpus").glob("*.md")))
             print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)
-            search = eval_search(async_sessionmaker(engine, expire_on_commit=False), http, key, settings)
-            print(f"| Listeler | Recall@{TOP_K} | MRR |\n|---|---|---|")
+            sessions = async_sessionmaker(engine, expire_on_commit=False)
+            search = eval_search(sessions, http, key, settings)
+            rerank_url = os.environ.get("RERANK_URL")
+            rhttp = httpx.AsyncClient(base_url=rerank_url or "http://yok", timeout=60)
+            configs = {n: (lists, search) for n, lists in CONFIGS.items()}
+            if rerank_url:
+                for rr_name, reranker in harness.tunnel_rerankers(rhttp).items():
+                    configs[rr_name] = (CONFIGS[DEFAULT], eval_search(sessions, http, key, settings, reranker))
+            print(f"| Listeler | Recall@{TOP_K} | MRR | gecikme ort / p95 (ms) |\n|---|---|---|---|")
             misses: list[str] = []
-            for name, lists in CONFIGS.items():
-                found, rr = 0, 0.0
+            for name, (lists, run) in configs.items():
+                found, rr, took = 0, 0.0, []
                 for item in questions:
-                    hits = await search(tenant, (collection,), item["q"], lists, TOP_K)
+                    started = time.perf_counter()
+                    hits = await run(tenant, (collection,), item["q"], lists, TOP_K)
+                    took.append((time.perf_counter() - started) * 1000)
                     rank = next((n for n, h in enumerate(hits, 1)
                                  if h.filename == item["file"] and h.heading_path[-1:] == (item["heading"],)), None)
                     if rank:
                         found, rr = found + 1, rr + 1 / rank
-                    elif lists == CONFIGS["vektör + turkish + F5 (varsayılan)"]:
+                    elif name == (DEFAULT_RR if rerank_url else DEFAULT):
                         top = hits[0].heading_path[-1] if hits else "—"
                         misses.append(f"- {item['q']!r}: beklenen {item['heading']!r}, ilk sıradaki {top!r}")
-                print(f"| {name} | {found / len(questions):.2f} | {rr / len(questions):.2f} |")
+                p95 = statistics.quantiles(took, n=20)[-1]
+                print(f"| {name} | {found / len(questions):.2f} | {rr / len(questions):.2f} | "
+                      f"{statistics.mean(took):.0f} / {p95:.0f} |")
+            await rhttp.aclose()
             await engine.dispose()
     if misses:
-        print(f"\nVarsayılanda ilk {TOP_K}'de bulunamayanlar:\n" + "\n".join(misses))
+        print(f"\n{DEFAULT_RR if rerank_url else DEFAULT} ilk {TOP_K}'de bulunamayanlar:\n" + "\n".join(misses))
     return 0
 
 

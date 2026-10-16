@@ -33,6 +33,36 @@ def embedding_model() -> str:
     from modules.inference.adapters.toml_catalog import catalog
     s = CoreSettings()
     return catalog(s.models_file, s.model_backend).name("embedding")
+# Qwen3-Reranker model kartının talimat biçimi (deney, RR adım 4): ölçümde ham biçimle karşılaştırılır
+_QWEN3_PREFIX = ("<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the "
+                 "Instruct provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n")
+_QWEN3_SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+_QWEN3_TASK = "Given a web search query, retrieve relevant passages that answer the query"
+
+
+class _Qwen3Format:
+    def __init__(self, gateway) -> None:
+        self._gateway = gateway
+
+    async def rerank(self, query: str, documents: list[str]) -> list[float]:
+        return await self._gateway.rerank(f"{_QWEN3_PREFIX}<Instruct>: {_QWEN3_TASK}\n<Query>: {query}\n",
+                                          [f"<Document>: {d}{_QWEN3_SUFFIX}" for d in documents])
+
+
+def tunnel_rerankers(http: httpx.AsyncClient) -> dict:
+    """RR K3: `RERANK_URL` (GPU'daki vLLM, ör. http://172.16.225.20:8004 ya da tünelle 127.0.0.1:8004) üzerinden
+    yeniden sıralayıcı, üretimdeki adaptörle: ad → Reranker (ham ve talimat biçimli). vLLM'de kimlik yok (erişim
+    güvenlik duvarıyla); prod anahtarı gerekmez. `http` RERANK_URL tabanlı istemci olmalı."""
+    from hisar_core.config import CoreSettings
+    from modules.inference.adapters.litellm_rerank import LiteLLMRerank
+    from modules.inference.adapters.toml_catalog import catalog
+    from modules.knowledge.adapters.rerankers import GatewayReranker
+    model = catalog(CoreSettings().models_file, "vllm").name("reranker")      # vLLM katalogdaki adla sunar
+    gateway = LiteLLMRerank(http, "yok", model, 30.0)
+    return {"varsayılan + yeniden sıralama": GatewayReranker(gateway),
+            "varsayılan + yeniden sıralama (talimatlı)": GatewayReranker(_Qwen3Format(gateway))}
+
+
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 CORPUS = EVALS / "search" / "corpus"
 
