@@ -19,3 +19,15 @@ litellm_settings:
 router_settings:
   routing_strategy: least-busy
   num_retries: 2
+
+# Anlamsal koruyucu (AK, ADR-025 b'): tek ortak koruyucu, her istekte; GPU'daki `guard` rolü (models.toml).
+# Kullanıcı mesajında işaret (asıl çağrıyla paralel), cevapta tehdit / nefret / ayrımcılıkta engel (akışta akış
+# sonunda). Ayrıntı ve kapsam: hisar_guard.py. Kurum kapatamaz (K3); model düşerse istek geçer (K2).
+guardrails:
+  - guardrail_name: hisar-anlamsal
+    litellm_params:
+      guardrail: hisar_guard.HisarGuard
+      mode: [during_call, post_call]
+      default_on: true
+      models_file: /app/models.toml
+      guard_timeout_s: 3

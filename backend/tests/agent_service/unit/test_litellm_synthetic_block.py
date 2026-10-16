@@ -62,3 +62,18 @@ async def test_relay_passes_real_stream_byte_for_byte():
     parts = _sse("Content blocked: IBAN", " değil, gerçek cevap.")
     r = httpx.Response(200, stream=_Stream(parts))
     assert b"".join(await _collect(await _relay_checked(r))) == b"".join(parts)
+
+
+@pytest.mark.parametrize("label", ["GUARD_TEHDIT", "GUARD_NEFRET_AYRIMCILIK"])
+async def test_semantic_guard_end_of_stream_block_is_content_blocked(label):
+    """AK: anlamsal koruyucu cevabı akış sonunda engeller — metin aktıktan sonra LiteLLM'in hata çerçevesi (ölçüldü,
+    1.103). Ajan bunu etiketiyle content_blocked'a çevirir; portal yarım cevabı kaldırıp engel iletisini gösterir."""
+    error = {"error": {"message": f"Content blocked: {label}", "code": "400",
+                       "provider_specific_fields": {"pattern": label}}}
+    parts = _sse("Bir cevap")[:-2] + [b"data: " + json.dumps(error).encode() + b"\n\n", b"data: [DONE]\n\n"]
+    seen = []
+    with pytest.raises(AppError) as e:
+        async for chunk in _chunks(_aiter(parts)):
+            seen.append(chunk)
+    assert e.value.code == "content_blocked" and e.value.details == [{"field": "rule", "issue": label}]
+    assert seen                                              # metin akmıştı; geri çekme portalda

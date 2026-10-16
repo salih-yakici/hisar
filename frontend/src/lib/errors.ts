@@ -272,6 +272,10 @@ const GUARD_RULES: Record<string, string> = {
   PLAKA: k("araç plakası"),
   IP: k("IP adresi"),
   word: k("kurumun gizli ifade listesi"),
+  // Anlamsal koruyucu (AK): yalnızca asistanın CEVABI engellenir
+  GUARD_TEHDIT: k("tehdit içeriği"),
+  GUARD_NEFRET: k("nefret söylemi"),
+  GUARD_NEFRET_AYRIMCILIK: k("nefret ya da ayrımcılık içeriği"),
 }
 
 export function guardRuleLabel(rule: string): string {
@@ -281,6 +285,14 @@ export function guardRuleLabel(rule: string): string {
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === "content_blocked") {
     const rule = error.details.find((d) => d.field === "rule")?.issue
+    if (rule?.startsWith("GUARD_")) {
+      return translate(
+        "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.",
+        {
+          rule: guardRuleLabel(rule),
+        }
+      )
+    }
     if (rule) {
       return translate("Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.", {
         rule: guardRuleLabel(rule),

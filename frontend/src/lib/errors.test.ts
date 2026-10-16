@@ -33,6 +33,10 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(blocked("PROJE_KODU"))).toContain("PROJE_KODU") // kurumun kendi kalıbının adı
     expect(errorMessage(blocked("word"))).toContain("gizli ifade listesi")
     expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(ERROR_MESSAGES.content_blocked)
+    // Anlamsal koruyucu cevabı engeller (AK): ileti kullanıcının mesajını suçlamaz
+    expect(errorMessage(blocked("GUARD_TEHDIT"))).toBe(
+      "Asistanın cevabı koruma kuralına takıldı (tehdit içeriği) ve gösterilmedi. Soruyu farklı biçimde sor."
+    )
   })
 
   it("destek için istek kimliği taşınır", () => {

@@ -208,6 +208,7 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       DATABASE_URL: ${LITELLM_DATABASE_URL}
       OLLAMA_BASE: ${OLLAMA_BASE}
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}               # anlamsal koruyucu: models.toml bölümü (AK)
       # İz kaydı (ADR-005: içerik değil yalnızca meta veri — turn_off_message_logging)
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
@@ -226,6 +227,7 @@ services:
       NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server,api-bridge
     volumes:
       - ./litellm:/app/config:ro
+      - ./models.toml:/app/models.toml:ro      # anlamsal koruyucu `guard` rolünü buradan okur (AK)
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
     # metrics/monitoring ağlarında DEĞİL: MCP istemcisi izleme API'lerine ulaşamaz (3. tur Y4, ADR-021)

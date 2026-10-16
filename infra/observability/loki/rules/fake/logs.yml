@@ -96,3 +96,12 @@ groups:
         annotations:
           summary: "10 dakikada {{ $value }} kullanıcı güncellemesi (portal servis hesabı)"
           description: "Davet akışı bu kadar güncelleme yapmaz. hisar-users istemcisinin sırrı sızmış olabilir; Keycloak yönetim olaylarına bak, gerekirse sırrı döndür."
+
+      # AK (ADR-025 b'): koruma modeli yanıt vermeyince istek korumasız geçer (K2) — desen katmanı sürer ama
+      # nefret / tehdit cevap engeli devre dışıdır. Tek tük zaman aşımı normal; sürerse GPU'daki model düşmüştür.
+      - alert: GuardModelUnavailable
+        expr: 'sum(count_over_time({service="litellm"} |= `"event": "guard.unavailable"` [10m])) > 5'
+        labels: {severity: warning, service: litellm}
+        annotations:
+          summary: "Anlamsal koruma modeli 10 dakikada {{ $value }} kez yanıt vermedi (istekler korumasız geçiyor)"
+          description: 'GPU sunucusunda: make gpu-logs m="qwen3guard-8b"; uygulama sunucusunda make gpu-check. Loki: {service="litellm"} |= "guard.unavailable" (reason alanı).'

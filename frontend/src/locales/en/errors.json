@@ -161,5 +161,9 @@
   "Paketin içeriği değişti; yayımlamak için sürüm numarasını artır.": "The package content changed; bump the version number to publish.",
   "Kurumun arka plan koşusu sınırı dolu. Biri bitince yeniden dene ya da yöneticinden sınırı artırmasını iste.": "Your organization's background run limit is full. Try again when one finishes or ask your administrator to raise the limit.",
   "Kurulu ajanın yapılandırması artık geçersiz. Yönetici Ajanlar sayfasında değerleri yeniden kaydetmeli.": "The installed agent's configuration is no longer valid. An administrator must save its values again on the Agents page.",
-  "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir.": "Protection rules didn't take effect in the model gateway; your changes weren't saved. Report it to support."
+  "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir.": "Protection rules didn't take effect in the model gateway; your changes weren't saved. Report it to support.",
+  "tehdit içeriği": "threatening content",
+  "nefret söylemi": "hate speech",
+  "nefret ya da ayrımcılık içeriği": "hateful or discriminatory content",
+  "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.": "The assistant's answer hit a guardrail ({{rule}}) and was not shown. Try asking differently."
 }
