@@ -85,6 +85,11 @@ class Conversations(Protocol):
 
     async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]: ...
 
+    async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict]:
+        """Taslak deneme (playground, saklanmaz; SB): kullanıcının gönderilmemiş ekleri modele gidecek biçimde.
+        Konuşmaya bağlanmaz; bağlanmayan ek süresi dolunca silinir (ADR-038)."""
+        ...
+
 
 class Attachments(Protocol):
     """Sohbet ekleri (ADR-038): metni çıkarılır; ham dosya yalnızca kod çalıştırması için kısa süre (ADR-042)."""

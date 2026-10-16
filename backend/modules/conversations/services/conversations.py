@@ -120,6 +120,19 @@ class ConversationService:
                 raise AppError(*_NOT_FOUND)
             return await uow.attachments.for_conversation(conversation.id)
 
+    async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict]:
+        if not attachment_ids:
+            return []
+        async with self._scope(actor.tenant_id) as uow:
+            user_id = await _user_id(uow, actor)
+            limits = await uow.effective_limits()
+            ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
+            pending = await uow.attachments.pending(user_id, ids)
+            if len(pending) != len(ids):
+                raise AppError("not_found", 404, "Ek bulunamadı ya da zaten gönderildi")
+            check_budget([], pending, limits[Limit.CHAT_ATTACHMENT_CHARS])
+        return _model_attachments(pending)
+
     async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
                        attachment_ids: list[UUID]
                        ) -> tuple[str, list[StoredMessage], list[dict], list[Attachment]]:
@@ -145,12 +158,7 @@ class ConversationService:
                 existing = await uow.attachments.for_conversation(conversation.id)
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
-        now = datetime.now(UTC)
-        # Ham dosya (ADR-042): yalnızca süresi dolmamışsa; agent-service kiracı önekini ayrıca denetler
-        everything = [{"name": a.filename, "text": a.content,
-                       **({"raw_key": a.raw_key} if a.raw_key and a.raw_expires_at and a.raw_expires_at > now else {})}
-                      for a in (*existing, *new)]
-        return question, history, everything, new
+        return question, history, _model_attachments([*existing, *new]), new
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
                     answer: ChatAnswer, new: list[Attachment] = (), planned: UUID | None = None) -> tuple[UUID, int]:
@@ -233,3 +241,12 @@ async def _require_target(uow, target) -> None:
     if found is None:
         what = "Asistan" if target.kind == "assistant" else "Koleksiyon"
         raise AppError("not_found", 404, f"{what} bulunamadı")
+
+
+def _model_attachments(attachments: list[Attachment]) -> list[dict]:
+    """Modele gidecek ekler. Ham dosya (ADR-042) yalnızca süresi dolmamışsa; agent-service kiracı önekini ayrıca
+    denetler."""
+    now = datetime.now(UTC)
+    return [{"name": a.filename, "text": a.content,
+             **({"raw_key": a.raw_key} if a.raw_key and a.raw_expires_at and a.raw_expires_at > now else {})}
+            for a in attachments]

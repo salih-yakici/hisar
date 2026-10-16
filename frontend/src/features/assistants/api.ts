@@ -87,9 +87,14 @@ type Progress = { onProgress?: (p: ChatProgress) => void }
 export const chatWithAssistant = ({
   onProgress,
   ...vars
-}: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft } & Progress) => {
+}: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft; attachmentIds?: string[] } & Progress) => {
   const path = `/assistants/${encodeURIComponent(vars.id)}/chat`
-  const body = { messages: vars.messages, ...(vars.draft ? { draft: vars.draft } : {}) }
+  // Taslak denemesinde ekler (SB): her turda yeniden gönderilir (durumsuz), konuşmaya bağlanmaz
+  const body = {
+    messages: vars.messages,
+    ...(vars.draft ? { draft: vars.draft } : {}),
+    ...(vars.draft && vars.attachmentIds?.length ? { attachment_ids: vars.attachmentIds } : {}),
+  }
   return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
 }
 

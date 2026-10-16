@@ -47,8 +47,8 @@ class PortalChatIn(BaseModel):
             raise ValueError("messages ya da message (ikisinden biri) gerekli")
         if self.conversation_id is not None and self.message is None:
             raise ValueError("conversation_id yalnızca message ile")
-        if self.attachment_ids and self.message is None:
-            raise ValueError("attachment_ids yalnızca message ile")
+        if self.attachment_ids and self.message is None and getattr(self, "draft", None) is None:
+            raise ValueError("attachment_ids yalnızca message ile (ya da taslak denemesinde)")
         if self.action is not None and self.conversation_id is None:
             raise ValueError("action yalnızca conversation_id ile")
         return self

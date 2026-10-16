@@ -87,7 +87,8 @@ export function ChatConversation({
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
-  pendingLabel ??= t("Asistan dokümanlarda arıyor…")
+  // Adım gelince adımın adı görünür (ör. kod çalıştırma); öncesinde genel ifade (SB: doküman araması varsayılmaz)
+  pendingLabel ??= t("Asistan çalışıyor…")
   const [turns, setTurns] = useState<Turn[]>(initialTurns)
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)

@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { RotateCcwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
+import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
 import { useAssistantChat, useAssistants, useCatalog, useCollectionChoices } from "../hooks/use-assistants"
 import { useModelLabel } from "@/lib/models/hooks"
@@ -26,11 +27,14 @@ export function AssistantMode({
   canManage,
   onSelect,
   chatNotice,
+  attachmentMax = 3,
 }: {
   assistantId?: string
   canManage: boolean
   onSelect: (id: string) => void
   chatNotice?: string
+  /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
+  attachmentMax?: number
 }) {
   const assistants = useAssistants()
   const { t } = useTranslation()
@@ -69,6 +73,7 @@ export function AssistantMode({
       canManage={canManage}
       onSelect={onSelect}
       chatNotice={chatNotice}
+      attachmentMax={attachmentMax}
     />
   )
 }
@@ -78,12 +83,14 @@ function AssistantPlayground({
   canManage,
   onSelect,
   chatNotice,
+  attachmentMax,
 }: {
   assistant: Assistant
   assistants: Assistant[]
   canManage: boolean
   onSelect: (id: string) => void
   chatNotice?: string
+  attachmentMax: number
 }) {
   const modelLabel = useModelLabel()
   const saved = assistant.definition
@@ -106,15 +113,22 @@ function AssistantPlayground({
   const removeConversation = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
+  const chatKey = `${conversation.chatKey}-${trying ? "deneme" : "kayit"}`
+  // Taslak denemesi durumsuz: bu sohbette eklenen dosyalar her turda yeniden gider (SB); sohbet değişince sıfırlanır
+  const draftAttachments = useRef<string[]>([])
+  useEffect(() => {
+    draftAttachments.current = []
+  }, [chatKey])
   const send = (
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
-    _attachmentIds?: string[],
+    attachmentIds: string[] = [],
     action?: ChatDecision
-  ) =>
-    trying
-      ? chat.mutateAsync({ id: assistant.id, messages, draft, onProgress })
-      : conversation.send(messages[messages.length - 1].content, onProgress, [], action)
+  ) => {
+    if (!trying) return conversation.send(messages[messages.length - 1].content, onProgress, attachmentIds, action)
+    draftAttachments.current = [...new Set([...draftAttachments.current, ...attachmentIds])]
+    return chat.mutateAsync({ id: assistant.id, messages, draft, onProgress, attachmentIds: draftAttachments.current })
+  }
   const examples = catalog.data?.find((x) => x.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const reset = () => {
@@ -246,7 +260,7 @@ function AssistantPlayground({
         )
       ) : (
         <ChatConversation
-          key={`${conversation.chatKey}-${trying ? "deneme" : "kayit"}`}
+          key={chatKey}
           speaker={{
             name: assistant.name,
             avatar: (
@@ -269,6 +283,11 @@ function AssistantPlayground({
               : { canShare: true, give: conversation.giveFeedback, withdraw: conversation.withdrawFeedback }
           }
           label={t("Asistanı dene")}
+          attachments={{
+            upload: (file) => uploadAttachment(file, !!saved.code_exec),
+            remove: deleteAttachment,
+            max: attachmentMax,
+          }}
           send={send}
           showMeta
           examples={examples}

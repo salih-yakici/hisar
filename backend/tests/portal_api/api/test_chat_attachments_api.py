@@ -70,3 +70,25 @@ async def test_attachment_limits(client, idp, world, assistants):
     world.chat_attachment_chars = 60
     r = await client.post("/chat", json={"message": "x", "attachment_ids": ids[:3]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "attachment_budget_full")
+
+
+async def test_draft_trial_takes_attachments_without_saving(client, idp, world, assistants):
+    """SB: playground'da kaydedilmemiş ayarla denemede ek modele gider; konuşmaya bağlanmaz, sonraki turda yine
+    gönderilebilir; başkasının eki 404."""
+    t = await _setup(client, idp, world)
+    a = await _create(client, [])
+    att = (await _attach(client)).json()
+    body = {"messages": [{"role": "user", "content": "Özetle"}], "attachment_ids": [att["id"]],
+            "draft": {"definition": a["definition"], "collection_ids": []}}
+    for _ in range(2):                                                              # her turda yeniden gönderilir
+        r = await client.post(f"/assistants/{a['id']}/chat", json=body, headers=CSRF)
+        assert r.status_code == 200, r.text
+        assert assistants.calls[-1]["metadata"]["attachments"][0]["name"] == "notlar.md"
+        assert r.json().get("conversation_id") is None                               # saklanmaz
+    assert (await client.get("/conversations")).json() == []
+    assert (await client.delete(f"/chat/attachments/{att['id']}", headers=CSRF)).status_code == 204   # hâlâ bekliyor
+    world.add_user(t, "u-yonetici", role=Role.ADMIN)
+    other = (await _attach(client)).json()
+    await sign_in(client, idp, claims("u-yonetici", "acme"))
+    r = await client.post(f"/assistants/{a['id']}/chat", json={**body, "attachment_ids": [other["id"]]}, headers=CSRF)
+    assert r.status_code == 404

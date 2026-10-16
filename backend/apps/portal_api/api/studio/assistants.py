@@ -215,8 +215,10 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
                                                 body.message, body.attachment_ids,
                                                 body.action.model_dump(mode="json") if body.action else None))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     result = await svc.ask_assistant(principal, assistant_id,
-                                     [ChatMessage(m.role, m.content) for m in body.messages], draft)
+                                     [ChatMessage(m.role, m.content) for m in body.messages], draft,
+                                     attachments=attachments)
     return chat_out(result)
 
 
@@ -232,7 +234,10 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
             body.action.model_dump(mode="json") if body.action else None))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
-    return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft))
+    # Taslak denemesinde ekler (SB): gönderilmemiş ekler modele gider, konuşmaya bağlanmaz
+    attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
+    return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft,
+                                                         attachments=attachments))
 
 
 @router.get("/assistants/{assistant_id}/insights", response_model=AssistantInsightsOut)

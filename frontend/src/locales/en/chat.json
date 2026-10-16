@@ -25,5 +25,6 @@
   "Asistana sordu: {{name}} — “{{question}}”": "Asked the agent: {{name}} — “{{question}}”",
   "Asistana sordu: {{name}}": "Asked the agent: {{name}}",
   "Araç aradı: “{{query}}” — {{count}} araç bulundu_one": "Searched tools: “{{query}}” — {{count}} tool found",
-  "Araç aradı: “{{query}}” — {{count}} araç bulundu_other": "Searched tools: “{{query}}” — {{count}} tools found"
+  "Araç aradı: “{{query}}” — {{count}} araç bulundu_other": "Searched tools: “{{query}}” — {{count}} tools found",
+  "Asistan çalışıyor…": "Agent is working…"
 }

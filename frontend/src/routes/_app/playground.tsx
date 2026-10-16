@@ -54,6 +54,7 @@ function PlaygroundPage() {
         canManage={canManage}
         onSelect={(id) => navigate({ search: { asistan: id }, replace: true })}
         chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
+        attachmentMax={tenant.data?.limits.chat_attachments_per_message ?? 3}
       />
     </>
   )
