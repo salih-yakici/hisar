@@ -13,6 +13,7 @@ Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → L
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -71,20 +72,49 @@ _HINTS = {
                     "JSON argümanla yeniden çağır.",
     "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
                    "yetmiyorsa bunu söyle.",
+    "fabricated_file": "Önceki cevabında dosya bağlantısı verdin ama bu konuşmada hiçbir dosya üretilmedi. Dosya ya da "
+                       "hesap gerekiyorsa önce kod_calistir ile işi yap ve dosyayı cikti/ klasörüne yaz; aracın yoksa "
+                       "dosya verdiğini söyleme, sonucu metin olarak yaz.",
 }
+# SB: model aracı çağırmadan dosya "teslim ettiğini" yazarsa (yerel modelde görüldü, 2026-10-16) kullanıcıya sahte
+# bağlantı gitmez. Teslim edilen dosyalar cevaptan bağımsız, koşu bitince indirme olarak sunulur (ADR-042).
+FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanmadı, bu yüzden indirilecek bir dosya yok. "
+                     "İsteğini tekrar gönderir misin?")
+_FILE_LINK = re.compile(r"\]\(\s*(?:sandbox:)?/?(?:workspace/)?cikti/[^)]*\)"
+                        r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
+                        re.IGNORECASE)
+_FILE_TOOLS = frozenset({"kod_calistir", "dosya_yaz"})
 
 
-def response_problem(message: AIMessage | None, limited: bool) -> str | None:
-    """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok) ya da geçersiz araç argümanı."""
+def claims_file(text: str) -> bool:
+    """Cevap indirilecek bir dosyaya markdown bağlantısı veriyor mu (cikti/ yolu ya da dosya uzantısı)."""
+    return bool(_FILE_LINK.search(text))
+
+
+def produced_file(messages: Sequence[BaseMessage]) -> bool:
+    """Bu koşuda dosya üretebilecek başarılı bir adım var mı (kod çalıştırma ya da dosya yazma)."""
+    return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
+
+
+def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True) -> str | None:
+    """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
+    dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
     if message is None:
         return "empty"
-    text = message.content if isinstance(message.content, str) else "".join(
-        p.get("text", "") if isinstance(p, dict) else str(p) for p in message.content)
+    text = _text(message)
+    fabricated = not message.tool_calls and not file_made and claims_file(text)
     if limited:                                        # sınırda araç çağrıları atılır: yalnızca metin sayılır
-        return None if text.strip() else "empty_final"
+        return "fabricated_file" if fabricated else None if text.strip() else "empty_final"
     if message.invalid_tool_calls:
         return "invalid_args"
+    if fabricated:
+        return "fabricated_file"
     return None if text.strip() or message.tool_calls else "empty"
+
+
+def _text(message: AIMessage) -> str:
+    return message.content if isinstance(message.content, str) else "".join(
+        p.get("text", "") if isinstance(p, dict) else str(p) for p in message.content)
 
 
 class HisarMiddleware(AgentMiddleware):
@@ -130,7 +160,7 @@ class HisarMiddleware(AgentMiddleware):
                 if isinstance(message, AIMessage):
                     self._on_response(message)            # yeniden denemelerin token'ı da sayılır
             usage = (last.usage_metadata or {}) if last is not None else {}
-            problem = response_problem(last, limited)
+            problem = response_problem(last, limited, produced_file(request.messages))
             self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                      "tokens": int(usage.get("total_tokens") or 0), "fallback": self.fallback_used,
                                      "tools": len(last.tool_calls) if last is not None else 0,
@@ -148,7 +178,10 @@ class HisarMiddleware(AgentMiddleware):
             hint = _HINTS[problem]
         out: list[BaseMessage] = []
         for message in response.result:
-            if isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
+            if isinstance(message, AIMessage) and problem == "fabricated_file" and message is last:
+                # denemeler tükendi: sahte bağlantı kullanıcıya gitmez, dürüst ileti gider
+                message = AIMessage(content=FILE_NOT_PRODUCED, usage_metadata=message.usage_metadata)
+            elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
                 # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
                 message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
                                     tool_calls=[] if limited else message.tool_calls)

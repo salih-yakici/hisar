@@ -133,3 +133,38 @@ async def test_release_survives_cancellation_of_the_request():
     task.cancel()
     await asyncio.sleep(0.05)
     assert gate.left == 1
+
+
+FAKE_LINK = "Excel dosyasını hazırladım: [İndir](cikti/buyume_orani.xlsx)"
+
+
+async def test_fabricated_file_link_is_retried_then_honest_message():
+    """SB: model aracı çağırmadan dosya bağlantısı yazarsa yeniden istenir; denemeler tükenirse sahte bağlantı yerine
+    dürüst ileti gider (canlıda yerel modelde görüldü, 2026-10-16)."""
+    from modules.harness.services.harness import FILE_NOT_PRODUCED
+
+    log = RunLog()
+    out = await runner(ScriptedModel(answer(FAKE_LINK), answer("Büyüme %10.")), log).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == "Büyüme %10."
+    assert any(e.get("reason") == "fabricated_file" for e in log.records[-1][1].timeline)
+
+    out = await runner(ScriptedModel(*[answer(FAKE_LINK)] * 4), log, retries=2).handle(CALLER, body())
+    content = out.body["choices"][0]["message"]["content"]
+    assert content == FILE_NOT_PRODUCED and "cikti/" not in content
+    assert log.records[-1][1].fallback_used                                        # yedek model de denendi
+
+
+def test_file_link_after_successful_code_step_is_allowed():
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from modules.harness.services.harness import produced_file, response_problem
+
+    reply = AIMessage(content=FAKE_LINK)
+    ok = ToolMessage(content="tamam", name="kod_calistir", tool_call_id="c1")
+    failed = ToolMessage(content="hata", name="kod_calistir", tool_call_id="c2", status="error")
+    search = ToolMessage(content="x", name="search_documents", tool_call_id="c3")
+    assert response_problem(reply, False, produced_file([failed, ok])) is None
+    assert response_problem(reply, False, produced_file([failed, search])) == "fabricated_file"
+    assert response_problem(reply, True, produced_file([])) == "fabricated_file"   # tur sınırında da
+    external = AIMessage(content="Kaynak: [rapor](https://ornek.com/rapor.pdf)")
+    assert response_problem(external, False, produced_file([])) is None            # dış bağlantı serbest

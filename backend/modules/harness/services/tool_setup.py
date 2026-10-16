@@ -38,7 +38,8 @@ log = logging.getLogger("hisar.agent")
 CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
                     "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar girdi/, seçili skill'lerin dosyaları "
                     "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) cikti/ klasörüne yaz; "
-                    "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap.")
+                    "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap: dosya ya "
+                    "da hesap istendiğinde kod_calistir'ı çağırmadan cevap verme; dosyayı üretmeden bağlantı yazma.")
 DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
 SEARCH_TOOLS = "arac_ara"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
