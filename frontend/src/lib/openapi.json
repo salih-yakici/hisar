@@ -4462,6 +4462,11 @@
             "default": true,
             "title": "Code Exec",
             "type": "boolean"
+          },
+          "semantic_guard": {
+            "default": false,
+            "title": "Semantic Guard",
+            "type": "boolean"
           }
         },
         "title": "FeaturesOut",
@@ -5679,7 +5684,8 @@
             "$ref": "#/components/schemas/FeaturesOut",
             "default": {
               "chat_streaming": true,
-              "code_exec": true
+              "code_exec": true,
+              "semantic_guard": false
             }
           },
           "role": {

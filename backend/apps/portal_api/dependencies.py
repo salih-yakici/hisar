@@ -227,7 +227,9 @@ def get_library(request: Request) -> Library:
 def get_features() -> dict[str, bool]:
     """Arayüzün bilmesi gereken platform anahtarları (/auth/me)."""
     s = get_portal_settings()
-    return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled}
+    # Anlamsal koruyucu (AK) geçitte `guard` rolü olan kurulumda (sunucu) çalışır; Koruma ekranı bilgi kutusu
+    semantic_guard = catalog(s.models_file, s.model_backend).has("guard")
+    return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled, "semantic_guard": semantic_guard}
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:

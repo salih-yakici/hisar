@@ -59,5 +59,8 @@
   "{{name}} eylemi": "{{name}} action",
   "{{name}} kuralını sil": "Delete rule {{name}}",
   "Örnek metin": "Sample text",
-  "İstek engellenir: <b>{{rule}}</b> kuralı.": "The request is blocked: rule <b>{{rule}}</b>."
+  "İstek engellenir: <b>{{rule}}</b> kuralı.": "The request is blocked: rule <b>{{rule}}</b>.",
+  "Anlamsal koruma: platform genelinde açık": "Semantic protection: on across the platform",
+  "Asistan cevapları nefret, tehdit ve ayrımcılık içeriğine karşı taranır; böyle bir cevap kullanıcıya gösterilmez. Kullanıcı mesajları engellenmez, yalnızca işaretlenir (metin saklanmaz); özel nitelikli kişisel veri de işaretlenir.": "Assistant answers are scanned for hate, threats and discrimination; such an answer is not shown to the user. User messages are never blocked, only flagged (no text is stored); special categories of personal data are flagged too.",
+  "Bu koruma kapatılamaz ve aşağıdaki kurum kurallarından bağımsız çalışır.": "This protection can't be turned off and works independently of your organization's rules below."
 }

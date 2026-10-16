@@ -25,6 +25,11 @@ describe("ChatConversation (ADR-032 konuşma geçmişi)", () => {
     render(<ChatConversation send={send} intro="giriş" initialTurns={SAVED} onNewChat={onNewChat} />)
     expect(screen.getByText("Yıllık izin kaç gün?")).toBeInTheDocument()
     expect(screen.getByText(/izin\.md/)).toBeInTheDocument()
+    // Kaynak listesi kapalı başlar; metindeki atıf listeyi açar
+    const sources = screen.getByText("Kaynaklar (1)").closest("details")!
+    expect(sources.open).toBe(false)
+    await userEvent.click(screen.getByRole("link", { name: "Kaynak 1" }))
+    expect(sources.open).toBe(true)
     await userEvent.click(screen.getByRole("button", { name: "Yeni sohbet" }))
     expect(onNewChat).toHaveBeenCalledOnce()
     expect(screen.getByText("Yıllık izin kaç gün?")).toBeInTheDocument() // ekranı çağıran yeniden kurar

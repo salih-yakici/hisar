@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { GuardrailsPanel } from "@/features/guardrails/components/guardrails-panel"
+import { SemanticGuardNote } from "@/features/guardrails/components/semantic-guard-note"
 import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
 
 export const Route = createFileRoute("/_app/koruma")({
@@ -22,6 +23,7 @@ function GuardrailsPage() {
           "Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli."
         )}
       />
+      {me.features?.semantic_guard && <SemanticGuardNote />}
       <GuardrailsPanel canManage={canManage} />
       {canManage && (
         <div className="mt-8">

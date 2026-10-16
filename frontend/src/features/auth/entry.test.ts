@@ -12,7 +12,7 @@ const me = (p: Partial<Me>): Me => ({
   tenant: null,
   role: null,
   signup: null,
-  features: { chat_streaming: true, code_exec: true },
+  features: { chat_streaming: true, code_exec: true, semantic_guard: false },
   currency: "TRY",
   ...p,
 })

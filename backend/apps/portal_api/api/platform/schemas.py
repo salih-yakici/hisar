@@ -32,6 +32,7 @@ class SignupOut(BaseModel):
 class FeaturesOut(BaseModel):
     chat_streaming: bool = True
     code_exec: bool = True          # kod çalıştırma bu kurulumda açık mı (DP; sunucuda gVisor doğrulanana kadar kapalı)
+    semantic_guard: bool = False    # anlamsal koruyucu bu kurulumda çalışıyor mu (AK; yalnızca GPU sunucusunda)
 
 
 class MeOut(BaseModel):

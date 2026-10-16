@@ -4089,6 +4089,11 @@ export interface components {
              * @default true
              */
             code_exec: boolean;
+            /**
+             * Semantic Guard
+             * @default false
+             */
+            semantic_guard: boolean;
         };
         /** FeedbackIn */
         FeedbackIn: {
@@ -4537,7 +4542,8 @@ export interface components {
             /**
              * @default {
              *       "chat_streaming": true,
-             *       "code_exec": true
+             *       "code_exec": true,
+             *       "semantic_guard": false
              *     }
              */
             features: components["schemas"]["FeaturesOut"];
