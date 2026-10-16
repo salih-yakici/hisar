@@ -161,11 +161,25 @@ class HostResolver(Protocol):
 
 class GuardrailGateway(Protocol):
     """LiteLLM koruyucuları (ADR-019): kiracı başına, ad ekine göre (içerik filtresi "", sağlama "-sagla")
-    koruyucu + politika + takım bağı. Yeniden uygulanabilir. Parametre None → o koruyucunun bağı kalkar."""
+    koruyucu + politika + takım bağı. Yeniden uygulanabilir. Parametre None → o koruyucu bağı ve politikasıyla
+    silinir (KR: geçidin geri çağrı sınırı)."""
 
     async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
         """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
-        değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable)."""
+        değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable). Uygulanan koruyucu
+        geçidin belleğine yüklenmediyse AppError(guardrail_not_loaded): istek korumasız geçerdi."""
+        ...
+
+    async def tenants(self) -> set[UUID]:
+        """Geçitte koruyucusu kayıtlı kiracılar."""
+        ...
+
+    async def missing(self, tenant_id: UUID, suffixes: list[str]) -> list[str]:
+        """Verilen eklerden geçidin belleğinde yüklü olmayanlar."""
+        ...
+
+    async def remove(self, tenant_id: UUID) -> None:
+        """Kiracının bütün koruyucuları, politikaları ve bağları."""
         ...
 
 

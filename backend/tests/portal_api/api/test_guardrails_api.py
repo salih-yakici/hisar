@@ -61,6 +61,16 @@ async def test_gateway_failure_rolls_back(client, idp, world, guardrail_gw):
     assert t.id not in world.guardrails and (await client.get("/guardrails")).json()["enabled"] is False
 
 
+async def test_not_loaded_in_gateway_fails_closed(client, idp, world, guardrail_gw):
+    """KR: geçidin geri çağrı sınırı doluysa koruyucu yüklenmez — kaydetme başarılı görünmemeli (istek korumasız
+    geçerdi); tablo yazılmaz, ekran "kapalı" kalır."""
+    t = await _setup(client, idp, world)
+    guardrail_gw.full = True
+    r = await client.put("/guardrails", json=_body(), headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (502, "guardrail_not_loaded")
+    assert t.id not in world.guardrails and (await client.get("/guardrails")).json()["enabled"] is False
+
+
 async def test_validation_and_rule_limit(client, idp, world, guardrail_gw):
     await _setup(client, idp, world)
     bad = [_body(entities={"ehliyet": {"enabled": True, "action": "MASK"}}),

@@ -21,6 +21,8 @@ class FakeLiteLLM:
         self.attachments = list(attachments)
         self.writes: list[tuple[str, str, dict | None]] = []
         self.fail = False
+        self.not_loaded: set[str] = set()           # geçidin belleğinde olmayan koruyucular (KR)
+        self.probes: list[str] = []
 
     def __call__(self, r: httpx.Request) -> httpx.Response:
         assert r.headers["authorization"] == "Bearer mk"
@@ -28,6 +30,10 @@ class FakeLiteLLM:
             return httpx.Response(500)
         body = json.loads(r.content) if r.content else None
         path = r.url.path
+        if path == "/guardrails/apply_guardrail":
+            self.probes.append(body["guardrail_name"])
+            assert body["text"] == "."                                                   # içerik gönderilmez
+            return httpx.Response(404 if body["guardrail_name"] in self.not_loaded else 200, json={})
         if r.method == "GET":
             return httpx.Response(200, json={
                 "/team/list": self.teams, "/v2/guardrails/list": {"guardrails": self.guardrails},
@@ -68,6 +74,41 @@ async def test_none_params_detach_only_this_tenants_policy():
     assert fake.writes == [("DELETE", "/policies/attachments/a-1", None)]
 
 
+async def test_none_params_also_delete_policy_and_guardrail_to_free_callback():
+    """KR: bağı kalkan koruyucu geçitte kalırsa geri çağrı yer tutar; sınır dolunca yenisi yüklenmez."""
+    fake = FakeLiteLLM(guardrails=[{"guardrail_id": "g-1", "guardrail_name": NAME},
+                                   {"guardrail_id": "g-2", "guardrail_name": "hisar-baska"}],
+                       policies=[{"policy_name": NAME}, {"policy_name": "hisar-baska"}],
+                       attachments=[{"attachment_id": "a-1", "policy_name": NAME, "teams": ["acme"]}])
+    await _gw(fake).apply(T, "acme", {"": None})
+    assert fake.writes == [("DELETE", "/policies/attachments/a-1", None),
+                           ("DELETE", f"/policies/name/{NAME}/all-versions", None),
+                           ("DELETE", "/guardrails/g-1", None)]
+
+
+async def test_apply_fails_closed_when_gateway_did_not_load_guardrail():
+    fake = FakeLiteLLM()
+    fake.not_loaded = {NAME + "-sagla"}
+    with pytest.raises(AppError) as e:
+        await _gw(fake).apply(T, "acme", {"": PARAMS, "-sagla": PARAMS})
+    assert (e.value.code, e.value.status) == ("guardrail_not_loaded", 502)
+    assert fake.probes == [NAME, NAME + "-sagla"]
+
+
+async def test_tenants_missing_and_remove():
+    other = uuid.uuid4()
+    fake = FakeLiteLLM(guardrails=[{"guardrail_id": "g-1", "guardrail_name": NAME},
+                                   {"guardrail_id": "g-2", "guardrail_name": NAME + "-sagla"},
+                                   {"guardrail_id": "g-3", "guardrail_name": resource_name(other)},
+                                   {"guardrail_id": "g-4", "guardrail_name": "baskasinin-koruyucusu"}])
+    gw = _gw(fake)
+    assert await gw.tenants() == {T, other}
+    fake.not_loaded = {NAME}
+    assert await gw.missing(T, ["", "-sagla"]) == [""]
+    await gw.remove(T)
+    assert fake.writes == [("DELETE", "/guardrails/g-1", None), ("DELETE", "/guardrails/g-2", None)]
+
+
 @pytest.mark.parametrize("teams", [
     [],                                                                                   # takım yok
     [{"team_alias": "acme", "metadata": {"tenant_id": str(uuid.uuid4())}}],               # başka kiracının
@@ -96,6 +137,7 @@ async def test_each_guardrail_gets_own_policy_and_attachment():
     await _gw(fake).apply(T, "acme", {"": None, "-sagla": code})
     assert fake.writes == [
         ("DELETE", "/policies/attachments/a-1", None),                                   # içerik filtresi kapandı
+        ("DELETE", f"/policies/name/{NAME}/all-versions", None),
         ("POST", "/guardrails", {"guardrail": {"guardrail_name": NAME + "-sagla", "litellm_params": code,
                                                "guardrail_info": {}}}),
         ("POST", "/policies", {"policy_name": NAME + "-sagla", "guardrails_add": [NAME + "-sagla"],

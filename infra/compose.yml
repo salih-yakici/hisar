@@ -213,6 +213,9 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LANGFUSE_HOST: http://langfuse:3000
       JSON_LOGS: "True"            # Loki ayrıştırır; içerik zaten kapalı (ADR-005)
+      # KR: her kurum koruyucusu bir geri çağrı; sınır dolunca yenisi yüklenmez (istek korumasız geçer). Kurum × 2
+      # + pay; uzlaştırıcı ve GuardrailsNotLoaded alarmı izler.
+      LITELLM_MAX_CALLBACKS: ${LITELLM_MAX_CALLBACKS:-1000}
       # Modeller LiteLLM veritabanında (ADR-030 eki): fiyat operatör konsolundan yeniden başlatmadan değişir.
       # Kaynak yine models.toml; ops-api / make models-sync eşitler.
       STORE_MODEL_IN_DB: "True"

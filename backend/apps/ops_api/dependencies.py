@@ -18,6 +18,7 @@ from apps.portal_api.config import get_ops_settings
 from apps.portal_api.dependencies import usage_model_label
 from apps.portal_api.views.assistant_health import HealthThresholds
 from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.wiring.jobs import build_guardrail_reconciler
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.limits import Limit, load_defaults
@@ -39,6 +40,7 @@ from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.dns_resolver import SystemResolver
+from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.keycloak_admin import KeycloakAdmin
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
@@ -49,6 +51,7 @@ from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
+from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
@@ -77,21 +80,34 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     """Onay sürecinin bağlaması — CLI, konsol ve canlı testler aynı kodu kullanır. E-postayı portal-api'nin
     bildirim işi gönderir."""
     s = get_ops_settings()
-    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    defaults = load_defaults(s.limits_file)
-    jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))
+    sessions, scope = _tenant_scope(app_engine)
     return ProvisioningService(
         PgTenantDirectory(sessions),
-        PgTenantScope(sessions, defaults, jobs, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency,
-                      harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
-                      studio=PgStudioTables, conversations=PgConversationsTables),
+        scope,
         KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
                       realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
                       client_secret=s.kc_admin_client_secret),
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                      models=catalog(s.models_file, s.model_backend)),
-        PgProvisioningLock(app_engine), defaults,
+        PgProvisioningLock(app_engine), load_defaults(s.limits_file),
     )
+
+
+def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker, PgTenantScope]:
+    s = get_ops_settings()
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))
+    return sessions, PgTenantScope(sessions, load_defaults(s.limits_file), jobs, audit=PgAuditLog,
+                                   approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
+                                   knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
+                                   studio=PgStudioTables, conversations=PgConversationsTables)
+
+
+def build_guardrail_sync(http: httpx.AsyncClient, app_engine: AsyncEngine) -> GuardrailReconciler:
+    """`make guardrails-sync`: zamanlanmış koruma uzlaştırıcısıyla aynı iş (KR)."""
+    sessions, scope = _tenant_scope(app_engine)
+    pack = load_pack(get_ops_settings().catalog_dir / "guardrails" / "kvkk.yaml")
+    return build_guardrail_reconciler(http, sessions, scope, pack)
 
 
 def build_package_publisher(ops_engine: AsyncEngine) -> PackagePublisher:

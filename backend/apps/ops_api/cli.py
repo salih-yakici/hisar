@@ -27,7 +27,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from apps.ops_api.dependencies import build_mcp, build_package_publisher, build_provisioning
+from apps.ops_api.dependencies import build_guardrail_sync, build_mcp, build_package_publisher, build_provisioning
 from apps.portal_api.config import get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
 from apps.portal_api.views.eval_setup_service import EvalSetupService
@@ -203,6 +203,11 @@ async def _run(args: argparse.Namespace) -> int:
                 print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
                       f"{', '.join(names)}")
                 return 0
+            if args.command == "guardrails-sync":
+                done = await build_guardrail_sync(http, app_engine).run()
+                print(f"koruma uzlaştırması: {done.applied} kurum yeniden uygulandı, {done.removed} kurumun "
+                      f"koruyucusu silindi, {done.not_loaded} kurumun koruması yüklenemedi")
+                return 1 if done.not_loaded else 0
             if args.command == "ingest-key":
                 key = await admin.create_system_ingest_key()
                 # Yalnızca bir kez görünür; hiçbir yerde saklanmaz (ADR-009 istisnası, docs/05)
@@ -258,6 +263,8 @@ def main() -> int:
     sus.add_argument("--reason", required=True)
     sub.add_parser("reactivate").add_argument("slug")
     sub.add_parser("ingest-key", help="sistem indeksleme anahtarı: yalnızca embedding (docs/05)")
+    sub.add_parser("guardrails-sync", help="Koruma kuralları: kayıtlı ayar → LiteLLM; etkin olmayan kurumun "
+                                           "koruyucusu silinir (KR)")
     sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
     sync = sub.add_parser("limits-sync", help="team_tpm / team_rpm kısıtlarını LiteLLM takımlarına yaz (Y12)")
     sync.add_argument("--tenant", help="yalnızca bu kurum (tenant_id); yoksa etkin ve askıdaki tüm kurumlar")

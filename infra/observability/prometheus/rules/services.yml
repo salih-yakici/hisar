@@ -113,6 +113,15 @@ groups:
           summary: "Katalog dışı model silindi"
           description: "LiteLLM'e models.toml dışında model eklenmiş (ana anahtarla); uzlaştırıcı sildi. Kimin eklediğini LiteLLM ve model_reconcile_log'dan bul; dış model açmak anayasa kararı ister (§7.13)."
           runbook: docs/08-dagitim.md#izleme-adr-016
+      # KR: koruma kuralı açık kurumun koruyucusu model geçidinde yüklü değil → istekleri korumasız geçer (fail-open).
+      # Uzlaştırıcı (10 dk) yeniden uyguladı ve yine yüklenmedi; çoğunlukla LITELLM_MAX_CALLBACKS dolu.
+      - alert: GuardrailsNotLoaded
+        expr: max(hisar_guardrails_not_loaded) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} kurumun koruma kuralları model geçidinde çalışmıyor"
+          description: "Kişisel veri maskeleme ve engel bu kurumların isteklerinde uygulanmıyor. LiteLLM günlüğünde MAX_CALLBACKS uyarısına bak; LITELLM_MAX_CALLBACKS'i yükselt, litellm'i yeniden başlat, make guardrails-sync."
+          runbook: docs/08-dagitim.md#izleme-adr-016
       - alert: DanglingReferences
         expr: max by (reference) (hisar_dangling_references) > 0
         for: 30m

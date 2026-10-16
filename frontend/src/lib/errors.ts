@@ -174,6 +174,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mcp_unreachable: k("MCP sunucusuna ulaşılamadı. Adresi ve belirteci kontrol et."),
   mcp_already_reviewed: k("Bağlantı zaten değerlendirilmiş."),
   guardrail_unavailable: k("Koruma kuralları model geçidine uygulanamadı. Değişikliklerin kaydedilmedi; tekrar dene."),
+  guardrail_not_loaded: k(
+    "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir."
+  ),
   guardrail_conflict: k("Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir."),
   guardrail_rule_limit_reached: k("Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene."),
   agent_busy: k("Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene."),

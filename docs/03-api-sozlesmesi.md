@@ -562,7 +562,8 @@ POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_b
 - `custom.kind`: `kelime` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `kalip` (3–40, en az bir `#` rakam /
   `?` harf). Ham regex kabul edilmez. Etiket 2–24. Sınır `guardrail_rules_per_tenant` (`guardrail_rule_limit_reached`).
 - Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
-  `guardrail_conflict` (409). Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
+  `guardrail_conflict` (409). Koruyucu geçidin belleğine yüklenmediyse (geri çağrı sınırı dolu) `guardrail_not_loaded`
+  (502) ve hiçbir şey yazılmaz (KR). Kapatılan koruyucu geçitten silinir. Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
 
 ### Gömme (1.10.7, ADR-020)
 
@@ -897,6 +898,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
 | `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
 | `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
+| `guardrail_not_loaded` | 502 | Koruyucu LiteLLM'e yazıldı ama belleğe yüklenmedi; istek korumasız geçerdi (kaydedilmedi; KR) |
 | `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
 | `mcp_url_not_public` | 422 | MCP adresi https/genel değil ya da iç adrese çözülüyor |
 | `mcp_url_unresolvable` | 422 | MCP alan adı çözülemedi |

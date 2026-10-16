@@ -160,5 +160,6 @@
   "Kurumun kurulu ajan sınırına ulaşıldı. Kullanmadığın bir kurulumu kaldır ya da yöneticinden sınırı artırmasını iste.": "Your organization reached its installed agent limit. Remove an installation you don't use or ask your administrator to raise the limit.",
   "Paketin içeriği değişti; yayımlamak için sürüm numarasını artır.": "The package content changed; bump the version number to publish.",
   "Kurumun arka plan koşusu sınırı dolu. Biri bitince yeniden dene ya da yöneticinden sınırı artırmasını iste.": "Your organization's background run limit is full. Try again when one finishes or ask your administrator to raise the limit.",
-  "Kurulu ajanın yapılandırması artık geçersiz. Yönetici Ajanlar sayfasında değerleri yeniden kaydetmeli.": "The installed agent's configuration is no longer valid. An administrator must save its values again on the Agents page."
+  "Kurulu ajanın yapılandırması artık geçersiz. Yönetici Ajanlar sayfasında değerleri yeniden kaydetmeli.": "The installed agent's configuration is no longer valid. An administrator must save its values again on the Agents page.",
+  "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir.": "Protection rules didn't take effect in the model gateway; your changes weren't saved. Report it to support."
 }
