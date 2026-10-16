@@ -166,5 +166,9 @@ def test_file_link_after_successful_code_step_is_allowed():
     assert response_problem(reply, False, produced_file([failed, ok])) is None
     assert response_problem(reply, False, produced_file([failed, search])) == "fabricated_file"
     assert response_problem(reply, True, produced_file([])) == "fabricated_file"   # tur sınırında da
+    code_in_answer = AIMessage(content="```python\ndf.to_excel('cikti/b.xlsx')\n```\nBu kod çalıştırılacak.")
+    assert response_problem(code_in_answer, False, produced_file([])) == "fabricated_file"   # aracı çağırmadan kod
+    plain_code = AIMessage(content="```python\nprint(6*7)\n```")
+    assert response_problem(plain_code, False, produced_file([])) is None          # kod yazdırmak serbest
     external = AIMessage(content="Kaynak: [rapor](https://ornek.com/rapor.pdf)")
     assert response_problem(external, False, produced_file([])) is None            # dış bağlantı serbest

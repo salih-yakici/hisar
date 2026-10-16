@@ -80,14 +80,15 @@ _HINTS = {
 # bağlantı gitmez. Teslim edilen dosyalar cevaptan bağımsız, koşu bitince indirme olarak sunulur (ADR-042).
 FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanmadı, bu yüzden indirilecek bir dosya yok. "
                      "İsteğini tekrar gönderir misin?")
-_FILE_LINK = re.compile(r"\]\(\s*(?:sandbox:)?/?(?:workspace/)?cikti/[^)]*\)"
+_FILE_LINK = re.compile(r"(?<!\w)cikti/"
                         r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
                         re.IGNORECASE)
 _FILE_TOOLS = frozenset({"kod_calistir", "dosya_yaz"})
 
 
 def claims_file(text: str) -> bool:
-    """Cevap indirilecek bir dosyaya markdown bağlantısı veriyor mu (cikti/ yolu ya da dosya uzantısı)."""
+    """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `cikti/` (bağlantıda, kodda ya da metinde — aracı
+    çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16) ya da göreli, dosya uzantılı markdown bağlantısı."""
     return bool(_FILE_LINK.search(text))
 
 

@@ -141,8 +141,8 @@ eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval
 eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → evals/reports/ (make up gerekir)
 	cd ../backend && uv run python ../evals/tools/run_eval.py
 
-eval-harness: ## Harness güvenilirliği (ADR-050): boş cevap, geçersiz argüman, yedek model; make eval-harness [r=3] [n=40]
-	cd ../backend && uv run python ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),)
+eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz argüman, sahte dosya, yedek model; make eval-harness [r=3] [n=45] [k=file]
+	cd ../backend && uv run python ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),) $(if $(k),-k $(k),)
 
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)

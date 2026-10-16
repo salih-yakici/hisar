@@ -55,6 +55,24 @@ test("playground: asistanla sohbet → süre/token → kod örneği", async ({ p
     await snap(page, info, "62-playground-kod")
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
+
+    // SB: playground'da dosya eki — eklenen dosyanın metni modele gider
+    await page.locator("input[type=file]").setInputFiles({
+      name: "notlar.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Toplantı notu: proje başlangıcı 12 Mart.\n"),
+    })
+    await expect(page.getByRole("list", { name: "Eklenen dosyalar" })).toContainText(/notlar\.txt.*karakter/) // yükleme bitti
+    await input.fill("Ekteki notta proje ne zaman başlıyor? Yalnızca tarihi yaz.")
+    await input.press("Enter")
+    await expect(
+      page
+        .getByRole("list", { name: "Sohbet" })
+        .getByText(/12 Mart/)
+        .last()
+    ).toBeVisible({
+      timeout: 150_000,
+    })
   } finally {
     await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
   }

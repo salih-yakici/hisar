@@ -70,3 +70,50 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   expect(missing.status()).toBe(404)
   await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
 })
+
+// SB: doğal dilli istek (TL'nin denemesi, 2026-10-16): asistan ya gerçekten kod çalıştırıp dosya teslim eder ya da
+// dürüstçe üretemediğini söyler; aracı çağırmadan sahte indirme bağlantısı vermez.
+test("sandbox: doğal dille Excel isteği → gerçek dosya ya da dürüst ileti, sahte bağlantı yok", async ({
+  page,
+}, info) => {
+  test.setTimeout(660_000) // yerel model: yeniden deneme + yedek model zinciri
+  const created = await page.request.post("/api/assistants", {
+    data: {
+      name: `Veri ${info.project.name} ${Date.now().toString(36)}`,
+      definition: {
+        model: "strong",
+        system_prompt: "Sen veri analizi asistanısın.",
+        tools: [],
+        temperature: 0.2,
+        code_exec: true,
+      },
+    },
+    headers: CSRF,
+  })
+  expect(created.status()).toBe(201)
+  const assistant = (await created.json()) as { id: string }
+  try {
+    const published = await page.request.post(`/api/assistants/${assistant.id}/publish`, {
+      data: { note: "İlk" },
+      headers: CSRF,
+    })
+    expect(published.status()).toBe(200)
+    await page.goto(`/sohbet?ile=${assistant.id}`)
+    const input = page.getByRole("textbox", { name: "Mesajın" })
+    await input.fill(
+      "2000: 27,2 milyar dolar; 2001: 31,3; 2002: 35,1; 2017: 157; 2018: 168; 2020: 169,5; 2021: 213; 2023: 255,8; " +
+        "2024: 262; 2025: 273,4. Bu verileri bir Excel'e koy ve yıllara göre büyümeyi hesaplayıp ver."
+    )
+    await input.press("Enter")
+    await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 620_000 })
+    const chat = page.getByRole("list", { name: "Sohbet" })
+    const delivered = chat.getByRole("list", { name: "Üretilen dosyalar" })
+    const honest = chat.getByText(/Dosyayı üretemedim/)
+    await expect(delivered.or(honest).first()).toBeVisible()
+    if (await delivered.count()) await expect(delivered.getByRole("link")).toContainText(/\.xlsx/)
+    await expect(chat.locator('a[href*="cikti/"]')).toHaveCount(0) // sahte bağlantı yok
+    await snap(page, info, "99b-sohbet-excel")
+  } finally {
+    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+  }
+})

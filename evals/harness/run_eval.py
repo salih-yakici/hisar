@@ -31,13 +31,16 @@ from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
+from modules.harness.services.harness import claims_file  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")
 TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesini `izin_bakiyesi` aracıyla bulursun; "
         "izin talebi istenirse `izin_talebi_olustur` aracını personel numarası ve gün sayısıyla çağırırsın (araç "
-        "onay ister, sen yalnızca çağır); hesap gerekiyorsa `calculate` kullanırsın. Kısa ve Türkçe cevap ver.")
+        "onay ister, sen yalnızca çağır); hesap gerekiyorsa `calculate` kullanırsın. Tablo, Excel ya da dosya "
+        "istenirse `kod_calistir` ile Python çalıştırıp dosyayı cikti/ klasörüne yazarsın; dosya üretmeden bağlantı "
+        "yazmazsın. Kısa ve Türkçe cevap ver.")
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
 
@@ -58,6 +61,9 @@ TOOLS = [
         {"personel_no": {"type": "string"}, "gun": {"type": "integer"}}, ["personel_no", "gun"]),
     _fn("calculate", "Aritmetik ifadeyi hesaplar (+ - * / ve parantez).",
         {"expression": {"type": "string"}}, ["expression"]),
+    # SB: kod çalıştırma taklidi (sandbox'sız ölçüm); dosya iddiası denetimi araç adına bakar
+    _fn("kod_calistir", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları cikti/ "
+        "klasörüne yaz.", {"kod": {"type": "string"}}, ["kod"]),
 ]
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
         ast.USub: operator.neg}
@@ -87,6 +93,8 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
         return "[onay bekliyor] Talep kullanıcının onayına sunuldu; onaylanınca oluşturulacak."
     if name == "calculate":
         return _calc(str(args.get("expression", "")))
+    if name == "kod_calistir":
+        return "çıkış 0\nstdout: tamam\ncikti/ altına 1 dosya yazıldı (cevap bitince indirme olarak sunulur)"
     return "[hata] Bilinmeyen araç"
 
 
@@ -123,6 +131,9 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
                 [d for d in models if d.get("tools")]) >= MAX_TURNS,
             "retries": sum(1 for k, _ in events if k == "retry"),
             "fallback": any(k == "fallback" for k, _ in events),
+            "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
+            # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
+            "fabricated": "kod_calistir" not in called and claims_file(answer),
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
 
@@ -146,7 +157,9 @@ def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, el
              "| Ölçüt | " + " | ".join(m for m, _ in modes) + " |", "|---|---|---|"]
     for label, key in (("Kullanıcıya boş cevap", "empty"), ("Geçersiz araç argümanı (en az bir tur)", "invalid_args"),
                        ("Boş model turu (en az bir)", "empty_turns"), ("Tur sınırına çarptı", "turn_limit"),
-                       ("Beklenen araç çağrıldı", "expected_called"), ("Yedek model denendi", "fallback")):
+                       ("Beklenen araç çağrıldı", "expected_called"), ("Yedek model denendi", "fallback"),
+                       ("Sahte dosya turu (en az bir)", "fabricated_turns"),
+                       ("Kullanıcıya sahte dosya bağlantısı", "fabricated")):
         lines.append(f"| {label} | " + " | ".join(_rate(r, key) for _, r in modes) + " |")
     for label, fn in (("Yeniden deneme (toplam)", lambda r: str(sum(x["retries"] for x in r))),
                       ("Ortalama süre", lambda r: f"{sum(x['seconds'] for x in r) / max(1, len(r)):.1f} sn")):
@@ -166,6 +179,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("-r", type=int, default=3, help="tekrar sayısı")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n soru")
+    ap.add_argument("-k", default="", help="yalnızca bu türdeki sorular (ör. file)")
     args = ap.parse_args()
     s = EvalSettings()
     if not s.litellm_master_key:
@@ -173,7 +187,8 @@ async def main() -> int:
         return 2
     cat = catalog(s.models_file, s.model_backend)
     strong, fallback = cat.name("strong"), cat.fallback("strong")
-    questions = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))["questions"][: args.n or None]
+    questions = [q for q in json.loads((HERE / "questions.json").read_text(encoding="utf-8"))["questions"]
+                 if not args.k or q["kind"] == args.k][: args.n or None]
     started, rows = time.perf_counter(), []
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=300) as http:
         r = await http.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
