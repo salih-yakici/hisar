@@ -4,19 +4,22 @@ import { useTranslation } from "react-i18next"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { translate } from "@/lib/i18n"
 
-export function Steps({ steps }: { steps: ChatStepRef[] }) {
+/** Doküman kimliği → dosya adı (cevabın kaynaklarından): okunan dokümanın adı adımda görünsün. */
+export type DocumentNames = ReadonlyMap<string, string>
+
+export function Steps({ steps, documents }: { steps: ChatStepRef[]; documents?: DocumentNames }) {
   const { t } = useTranslation()
   return (
     <details className="text-[13px] text-muted-foreground">
       <summary className="w-fit cursor-pointer select-none hover:text-foreground">
         {t("{{count}} adım attı", { count: steps.length })}
       </summary>
-      <StepItems steps={steps} />
+      <StepItems steps={steps} documents={documents} />
     </details>
   )
 }
 /** Adım listesi (sohbet ve değerlendirme sonucu): araç, girdi, sonuç; alt asistanın adımları iç içe (ADR-047). */
-export function StepItems({ steps }: { steps: ChatStepRef[] }) {
+export function StepItems({ steps, documents }: { steps: ChatStepRef[]; documents?: DocumentNames }) {
   const { t } = useTranslation()
   return (
     <ol className="mt-1 flex flex-col gap-0.5 pl-4">
@@ -27,7 +30,7 @@ export function StepItems({ steps }: { steps: ChatStepRef[] }) {
               {t("KURU")}
             </span>
           )}
-          {stepLabel(s)}
+          {stepLabel(s, documents)}
           {!s.ok && ` — ${failureLabel(s.error)}`}
           {!s.ok && s.message && `: “${s.message}”`}
           {s.ok && s.empty && s.tool !== "arac_ara" && ` — ${t("sonuç boş")}`}
@@ -51,7 +54,7 @@ export function StepItems({ steps }: { steps: ChatStepRef[] }) {
               )}
             </div>
           )}
-          {s.steps && s.steps.length > 0 && <StepItems steps={s.steps} />}
+          {s.steps && s.steps.length > 0 && <StepItems steps={s.steps} documents={documents} />}
           {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
             <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
               {Object.entries(s.arguments).map(([k, v]) => (
@@ -130,7 +133,7 @@ export function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
     </p>
   )
 }
-export function stepLabel(s: ChatStepRef): string {
+export function stepLabel(s: ChatStepRef, documents?: DocumentNames): string {
   const a = s.arguments
   switch (s.tool) {
     case "kod_calistir":
@@ -145,8 +148,16 @@ export function stepLabel(s: ChatStepRef): string {
       return translate("Dokümanlarda aradı: “{{query}}”", { query: String(a.query ?? "") })
     case "list_documents":
       return translate("Doküman listesine baktı")
-    case "get_document":
-      return translate("Bir dokümanın tamamını okudu")
+    case "get_document": {
+      const name = documents?.get(String(a.document_id ?? ""))
+      const pages =
+        a.page_from != null || a.page_to != null
+          ? translate(" (s. {{from}}–{{to}})", { from: String(a.page_from ?? 1), to: String(a.page_to ?? "…") })
+          : ""
+      return name
+        ? translate("“{{name}}” dokümanını okudu", { name }) + pages
+        : translate("Bir dokümanın tamamını okudu") + pages
+    }
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     case "arac_ara":

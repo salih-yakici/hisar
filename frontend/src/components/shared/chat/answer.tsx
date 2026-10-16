@@ -97,7 +97,9 @@ export function AssistantAnswer({
       <FailedSystems steps={result.steps} />
       <EmptySystems steps={result.steps} />
       {result.files && result.files.length > 0 && <GeneratedFiles files={result.files} />}
-      {result.steps.length > 0 && <Steps steps={result.steps} />}
+      {result.steps.length > 0 && (
+        <Steps steps={result.steps} documents={new Map(result.sources.map((s) => [s.document_id, s.filename]))} />
+      )}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
   )

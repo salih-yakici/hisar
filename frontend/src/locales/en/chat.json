@@ -27,5 +27,7 @@
   "Araç aradı: “{{query}}” — {{count}} araç bulundu_one": "Searched tools: “{{query}}” — {{count}} tool found",
   "Araç aradı: “{{query}}” — {{count}} araç bulundu_other": "Searched tools: “{{query}}” — {{count}} tools found",
   "Asistan çalışıyor…": "Agent is working…",
-  "Kaynaklar ({{count}})": "Sources ({{count}})"
+  "Kaynaklar ({{count}})": "Sources ({{count}})",
+  "“{{name}}” dokümanını okudu": "Read the document “{{name}}”",
+  " (s. {{from}}–{{to}})": " (p. {{from}}–{{to}})"
 }
