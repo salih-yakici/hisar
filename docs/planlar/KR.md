@@ -1,6 +1,6 @@
 # KR — Koruma kuralları sessizce devre dışı kalmasın (LiteLLM geri çağrı sınırı)
 
-**Durum: plan onaylandı (TL, 2026-10-16: "Evet, 1–5"; temizlik "Evet, sil").** Kaynak: UX1 §7 bulgusu. Boyut: S–M.
+**Durum: KR kapandı (2026-10-16; §7). Plan onayı (TL, 2026-10-16: "Evet, 1–5"; temizlik "Evet, sil").** Kaynak: UX1 §7 bulgusu. Boyut: S–M.
 Çalışma biçimi (TL, 2026-10-15): adımlar durmadan, adım başı commit, sonunda tek rapor; sapmada sorulur.
 
 ## 1. Bulgu (2026-10-16)
@@ -39,3 +39,17 @@ uzun vadeli seçenek olarak ADR'de not edilir; yama yok.
 2. Uzlaştırıcı + gösterge + alarm (kural testi) + zamanlanmış iş; ops CLI `guardrails-sync` (`make guardrails-sync`).
 3. `LITELLM_MAX_CALLBACKS` (compose, `.env.example`); temizlik ve canlı doğrulama.
 4. Kapanış: ADR-019 eki, docs/08 (izleme), docs/11 değil (kısıt değil), KR.md §7; e2e `guardrails`.
+
+## 7. Adım kanıtları
+
+- **Adım 1–3** (tek commit): adaptör (`missing`, `tenants`, `remove`; kapatılan koruyucu silinir; kaydetmede
+  doğrulama), `GuardrailReconciler` (zamanlanmış iş, `make guardrails-sync`), gösterge ve `GuardrailsNotLoaded`
+  (kural testi), `LITELLM_MAX_CALLBACKS`, hata kodu `guardrail_not_loaded` (docs/03, ön yüz iletisi).
+- **Testler:** backend 1823 geçti (adaptör, API "yüklenmediyse kaydetme başarısız", uzlaştırıcı birim), ruff;
+  `make alarm-test`; ön yüz vitest 172/172.
+- **Temizlik (TL onayı):** ilk `guardrails-sync` 52 kurumun (askıdaki e2e) koruyucusunu sildi (93 → 2);
+  `acme-corparation-salih`'in kayıtlı ayarı yok, dokunulmadı; `deneme-1884ab`'nin eksik sağlama koruyucusu geçit
+  yeniden başlayınca (sınır 1000) yüklendi.
+- **Canlı:** e2e `guardrails` (masaüstü, Sohbet'teki genel asistanla maskeleme + engel) iki kez geçti.
+- **Kalan risk:** LiteLLM `input_callback` sızıntısı (silme başına 1; ADR-019 eki) — sınır ve alarm izler; üst
+  projeye bildirilecek.

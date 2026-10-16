@@ -623,6 +623,20 @@ ve önizleme bunlarla aynı.
 LiteLLM koruyucu/politikasının silinmesi sonraki adım. Koruma kullanım özeti (`/guardrails/usage/*`)
 kiracıya süzülerek sonra.
 
+**Ek (KR, 2026-10-16, TL).** *Bulgu:* LiteLLM her koruyucuyu bir geri çağrı olarak kaydeder; sınır (`MAX_CALLBACKS`,
+varsayılan 100) dolunca yeni koruyucu belleğe yüklenmez, yalnızca uyarı yazar. Politika yanıt başlığında
+"uygulandı" der, istek **korumasız geçer** (fail-open). Kapatılan koruyucu silinmediği için e2e kiracılarıyla 93 koruyucu
+birikmiş; yeni kurumların TCKN maskesi çalışmıyordu (ajan ve doğrudan yolda, canlı ölçüldü). *Karar:* (1) sınır
+yapılandırmadan, `LITELLM_MAX_CALLBACKS` (compose, varsayılan 1000); (2) kaydetme koruyucunun yüklendiğini geçidin
+deneme ucuyla (`/guardrails/apply_guardrail`, içeriksiz) doğrular, değilse `guardrail_not_loaded` ve tablo yazılmaz;
+(3) kapatılan koruyucu politikasıyla silinir; (4) **koruma uzlaştırıcısı** (portal-api, 10 dk; `make guardrails-sync`):
+etkin kurumun yüklü olmayan koruması yeniden uygulanır, etkin olmayan / olmayan kurumun koruyucusu silinir, yüklenemeyen
+`hisar_guardrails_not_loaded` → `GuardrailsNotLoaded` (kritik). İlk koşu 52 kurumun (askıdaki e2e) koruyucusunu sildi.
+*Kalan risk:* LiteLLM 1.103.2'de istekte kullanılmış koruyucu silindiğinde `input_callback` listesinden çıkmıyor
+(silme başına 1 kayıt, canlı ölçüldü; güncelleme sızdırmıyor); geçit yeniden başlayınca sıfırlanır, sınır 1000 ve alarm
+izler; üst projeye bildirilecek. *Uzun vade seçeneği:* kurum başına koruyucu yerine kuralları takım üst verisinden okuyan
+tek ortak koruyucu (sayı kurumdan bağımsız) — ayrı karar.
+
 ## ADR-020 — Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç
 
 **Sorun.** Müşteri asistanı kendi İK/ERP sayfasına koymak istiyor (iframe / SDK). API anahtarı tarayıcıya

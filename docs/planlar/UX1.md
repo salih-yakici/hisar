@@ -1,6 +1,6 @@
 # UX1 — Küçük talepler: RAG API'si portalda görünür, playground'dan düz model kalkar
 
-**Durum: adımlar tamamlandı (2026-10-16; §7). Açık: koruma bulgusu (§7, TL kararı bekliyor). Plan onayı (TL, 2026-10-16: "Onaylıyorum"; K1 a; A2A §16 satırı).** Kaynak: TL, 2026-10-16. Boyut: S. Çalışma biçimi (TL, 2026-10-15): plan
+**Durum: UX1 kapandı (2026-10-16; §7). Koruma bulgusu KR'de kapandı (`docs/planlar/KR.md`). Plan onayı (TL, 2026-10-16: "Onaylıyorum"; K1 a; A2A §16 satırı).** Kaynak: TL, 2026-10-16. Boyut: S. Çalışma biçimi (TL, 2026-10-15): plan
 onayından sonra adımlar durmadan, adım başı commit, sonunda tek rapor; sapmada sorulur.
 
 ## 1. Bugünkü durum

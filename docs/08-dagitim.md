@@ -466,6 +466,7 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `AssistantErrorRateHigh` | Asistan koşularında bizim tarafımızdaki hata (model, zaman aşımı, iç, arama) > %5; eval hariç (ADR-032) | 10 dk | uyarı |
 | `AssistantLatencyHigh` | Asistan koşusu p95 > 30 sn; eval hariç (ADR-032) | 10 dk | uyarı |
 | `AssistantEmptyAnswerRateHigh` | Yeniden deneme ve yedek modele rağmen boş kalan koşu > %5 (ADR-050); ayrıntı Analitik › Koşular | 15 dk | uyarı |
+| `GuardrailsNotLoaded` | Koruması açık kurumun koruyucusu model geçidinde yüklü değil (koruma uzlaştırıcısı, 10 dk; KR): istekleri korumasız geçer. `LITELLM_MAX_CALLBACKS`'i yükselt, litellm'i yeniden başlat, `make guardrails-sync` | — | kritik |
 | `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |
 | `ContainerRestarting` | Konteyner 15 dk'da 3+ kez yeniden başladı | — | uyarı |
 | `ContainerMemoryHigh` | Konteyner bellek sınırının > %90'ı | 10 dk | uyarı |
