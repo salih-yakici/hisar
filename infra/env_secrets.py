@@ -76,6 +76,9 @@ def production_problems(values: dict[str, str]) -> list[str]:
     # Kapalıyken (SANDBOX_ENABLED=false, DP K1 b) ajan sandbox'a bağlanmaz: gVisor şartı açılınca aranır
     if values.get("SANDBOX_ENABLED", "true").lower() != "false" and values.get("SANDBOX_RUNTIME_CLASS") != "gvisor":
         problems.append("SANDBOX_RUNTIME_CLASS=gvisor")
+    # GPU sunucusunda arama yeniden sıralayıcıyla (RR, docs/06 › Arama 5. adım); none yalnızca yerelde (Ollama)
+    if values.get("MODEL_BACKEND") == "vllm" and values.get("RERANKER") != "litellm":
+        problems.append("RERANKER=litellm")
     # Yedek müşteri verisi taşır: şifresiz yedek sunucuda yok (KVKK, docs/08 › Yedekleme)
     if not values.get("BACKUP_PASSPHRASE"):
         problems.append("BACKUP_PASSPHRASE")

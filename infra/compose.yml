@@ -757,7 +757,7 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
-      RERANKER: ${RERANKER:-none}                        # yerelde yeniden sıralayıcı yok (docs/04)
+      RERANKER: ${RERANKER:-none}                        # yerelde none (docs/04); sunucuda litellm (RR)
       # Genel RAG API'si (M2): yükleme kendi kullanıcısıyla (rag-docs: doküman kovasına yaz / sil, okuma yok)
       OBJECTSTORE_ENDPOINT: objectstore:9000
       DOCUMENTS_STORE_USER: rag-docs

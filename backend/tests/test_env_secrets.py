@@ -96,6 +96,16 @@ def test_gvisor_required_only_while_code_execution_is_on():
     assert "SANDBOX_ENABLED" in _env(EXAMPLE)
 
 
+def test_server_models_require_reranker():
+    """RR: GPU sunucusundaki modellerle arama yeniden sıralamasız çalışmaz; yerel (Ollama) none kalır."""
+    base = {"HISAR_ENV": "prod", **SECURE}
+    assert env_secrets.production_problems({**base, "MODEL_BACKEND": "vllm", "RERANKER": "none"}) == [
+        "RERANKER=litellm"]
+    assert env_secrets.production_problems({**base, "MODEL_BACKEND": "vllm", "RERANKER": "litellm"}) == []
+    assert env_secrets.production_problems({**base, "MODEL_BACKEND": "ollama", "RERANKER": "none"}) == []
+    assert "RERANKER" in _env(EXAMPLE)
+
+
 def test_sync_appends_only_missing_secrets_and_keeps_existing_values():
     """M2 adım 6: yeni servis sırrı var olan .env'e eklenir; var olan değerler ve satırlar değişmez."""
     example = "A_SECRET=degistir   # a\nB_SECRET=degistir\nPLAIN=1\nC_URL=postgresql://hisar_app:degistir@pg/x\n"

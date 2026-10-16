@@ -66,6 +66,7 @@ uretim_ayarlari() {  # sabit üretim ayarları (ADR-035); yeniden uygulanabilir,
   show OPS_ALLOWED_IPS "0.0.0.0/0,::/0"
   show LOKI_BIND $APP_IP
   show GPU_HOST_IP $GPU_IP
+  show RERANKER litellm      # aramada yeniden sıralama, GPU'daki reranker (RR; check-env ister)
   for k in MCP_DEV_HOSTS SSO_DEV_HOSTS SSO_DEV_DOMAINS; do show $k ""; done
 }
 
