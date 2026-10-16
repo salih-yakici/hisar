@@ -766,7 +766,7 @@ yine kırılır.
 16. **Kapandı (M2 adım 5, ADR-061):** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla; rag-service başlıksız
     isteği reddeder, sistem anahtarına düşüş yok.
 17. **Kapandı (F1):** ön yüzde 400 satırı aşan dosya yok (12 dosya bölündü; taban listesi boş); özellik sınırları
-    `features/conversations`, `features/analytics`, `features/models`; özellikler arası sohbet ve model verisi
+    `features/conversations`, `features/analytics` (`features/models` UX1'de playground'un düz model kipiyle kalktı); özellikler arası sohbet ve model verisi
     `lib/chat`, `lib/models`.
 18. **Kapandı (M6):** `evals/` bileşen katmanı yalnızca sözleşme, adaptör, bağlama ve çekirdek import eder; son import
     (koruma kuralları) platform sözleşmesinde. Ürün katmanı (`evals/assistants/`) yalnızca genel HTTP API. Betikler CI'da
@@ -830,6 +830,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Kayıtsız araç yanıtı | evaluation + harness | `LLMToolEmulator` (LangChain) kipi: kayıt yoksa taklit et, sonuç "taklit" işaretli ve yayın kapısına sayılmaz; kayıtlı yanıtlarla aynı `wrap_tool_call` kancası (H20) | kayıt yoksa açık "kayıtlı yanıt yok" hatası | kurum talebi + TL kararı |
 | Ajan pazaryeri açılışı | marketplace + harness | Paket biçimi (`catalog/marketplace/`), `agent:` kaynağı (`AgentSources`), yapılandırma şeması (harness `ConfigSchema`), mühür ve kanarya | kapalı altyapı; tek iç paket (`hisar-ornek`, `internal`) | ilk kurumda açılma kararı (TL) — önce docs/20 › MP açılışı kontrol listesi |
 | Sektörel agent'lar | studio | Paket biçimi: asistan + skill + bağlantı ön ayarı + değerlendirme seti, katalogdan kurulur | tekil şablon | 2027 2Y |
+| Ajanlar arası protokol (A2A): asistanı dış ajan platformlarına açmak, dış ajanı çağırmak | harness | Harness `Runs` sözleşmesi üstünde ince A2A sunucusu (ajan kartı = yayındaki asistan, görev = koşu); istemci tarafı dış ajan bağlantı türü olarak connections'ta (MCP / REST emsali). Alt asistan zinciri süreç içinde kalır (LangGraph alt çizgesi) | yok; dışa açılım OpenAI uyumlu `/v1/chat/completions`, `/v1/runs`, Agent Protocol (`/agent/threads`) | kurum talebi + TL kararı (ADR-018 notu; UX1, 2026-10-16) |
 | Otonom iş akışları | harness | İş akışı grafiği (LangGraph), tetikleyiciler (zaman, olay), otonomi kademesi (politika ara katmanı) | onaylı yazma | 2028 |
 | Voice | voice (yeni) | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | yok | 2027 1Ç |
 | Araç kataloğu (kuruma açılan araçlar) | catalog (yeni) | `Provisioner` portu (Compose → Kubernetes), kurulum sagası, SSO, ölçüm | yok | 2027 1Y |

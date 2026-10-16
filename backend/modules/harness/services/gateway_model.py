@@ -1,6 +1,6 @@
 """LangChain sohbet modeli, kendi ModelGateway portumuz üzerinden (ADR-041).
 
-Harness (Deep Agents / LangChain `create_agent`) modeli bu sınıftan çağırır; çağrı her zaman müşterinin
+Harness (LangChain `create_agent`) modeli bu sınıftan çağırır; çağrı her zaman müşterinin
 anahtarıyla, LiteLLM adaptörünün hata eşlemesi, koruma ve bütçe davranışıyla gider (ADR-009). Gövde biçimi
 öncekiyle birebir: `model`, `temperature`, `messages`, `max_tokens?`, `metadata.tags`, `tools?`.
 """
