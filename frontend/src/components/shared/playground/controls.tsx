@@ -20,6 +20,7 @@ import { formatNumber } from "@/lib/format"
 import type { PlaygroundModel } from "@/lib/models/api"
 import { playgroundSnippets } from "@/lib/playground-snippets"
 import type { SnippetTarget } from "@/lib/playground-snippets"
+import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels } from "@/lib/models/hooks"
 
 export function ModelSelect({
@@ -39,7 +40,7 @@ export function ModelSelect({
     <FormField id={id} label={t("Model")} help={help}>
       {(aria) => (
         <NativeSelect id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value as PlaygroundModel)}>
-          {(models.length ? models : [{ role: value, name: value }]).map((m) => (
+          {(models.length ? distinctModels(models, value) : [{ role: value, name: value }]).map((m) => (
             <NativeSelectOption key={m.role} value={m.role}>
               {m.name}
             </NativeSelectOption>

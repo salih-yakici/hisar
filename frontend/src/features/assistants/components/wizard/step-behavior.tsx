@@ -6,6 +6,7 @@ import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
@@ -38,11 +39,13 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
-              {(availableModels.length ? availableModels : [{ role: model, name: model }]).map((m) => (
-                <NativeSelectOption key={m.role} value={m.role}>
-                  {m.name}
-                </NativeSelectOption>
-              ))}
+              {(availableModels.length ? distinctModels(availableModels, model) : [{ role: model, name: model }]).map(
+                (m) => (
+                  <NativeSelectOption key={m.role} value={m.role}>
+                    {m.name}
+                  </NativeSelectOption>
+                )
+              )}
             </NativeSelect>
           )}
         </FormField>
