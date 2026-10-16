@@ -1379,6 +1379,10 @@ girmiyor. Playground aslında yöneticinin test aracı; iki farklı kişinin iki
 **Sonuç.** Playground'un model modu yöneticinin "modeli dene + kodu al" aracı olarak kalır. Genel asistanın
 cevabı kurum dokümanına dayanmaz; yanlış bilgi riski ekranda ve talimatta açıkça söylenir.
 
+**Ek (UX1, 2026-10-16, TL).** Playground'un model modu kalktı (ön yüz ve `/playground/chat[/stream]` uçları): sohbet
+için genel asistan, düz model için API'de `/v1/chat/completions` yeterli; iki yol gereksizdi. Playground yalnızca
+yayındaki asistanın denemesidir; `GET /playground/models` (model adları, başlangıç kılavuzu) kalır.
+
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
 **Sorun.** (1) Çalışan Sohbet'te "şu PDF'i özetle / bu sözleşmeyi yönetmelikle karşılaştır" diyemiyor; dokümanı

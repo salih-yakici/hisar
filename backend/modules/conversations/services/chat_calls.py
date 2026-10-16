@@ -24,7 +24,6 @@ from modules.conversations.contract import (
     ChatEvent,
     ChatMessage,
     ModelGateway,
-    ModelSettings,
     clean_messages,
 )
 from modules.conversations.ports import ConversationsScope
@@ -133,14 +132,6 @@ class ChatCalls:
                 raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
             team, slug, per_minute = await _tenant_context(uow)
         return Call(actor, team, slug, per_minute, (), GENERAL_MODEL, messages)
-
-    async def model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> Call:
-        settings = settings.validated(self._roles(actor.tenant_id))
-        messages = clean_messages(messages)
-        async with self._scope(actor.tenant_id) as uow:
-            team, slug, per_minute = await _tenant_context(uow)
-        return Call(actor, team, slug, per_minute, (), self._model_name(settings.model), messages, {},
-                    system=settings.system_prompt, temperature=settings.temperature)
 
     async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Call:
         """Platformun kendi işi (yargıç, soru önerisi): takma ad, doküman ve araç yok, gruplar boş."""

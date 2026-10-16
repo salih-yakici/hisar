@@ -12,9 +12,7 @@ from hisar_core.errors import AppError
 
 MAX_MESSAGES = 20
 MAX_CONTENT = 4000
-MAX_SYSTEM = 8000
 PORTAL_ASSISTANT = "assistant:dokuman-asistani"
-PLAYGROUND_MODELS = ("strong", "medium")      # takma adlar (ANAYASA §7.5); embedding sohbet modeli değil
 
 
 @dataclass(frozen=True)
@@ -116,26 +114,6 @@ class ChatProgress:
 
 
 ChatEvent = ChatDelta | ChatProgress | ChatAnswer     # son olay her zaman ChatAnswer (yetkili cevap)
-
-
-@dataclass(frozen=True)
-class ModelSettings:
-    """Playground'da düz model (docs/03 › Playground): doküman yok, araç yok."""
-    model: str
-    system_prompt: str | None
-    temperature: float
-
-    def validated(self, models: frozenset[str] | None = None) -> ModelSettings:
-        """`models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
-        allowed = models if models is not None else frozenset(PLAYGROUND_MODELS)
-        if self.model not in allowed:
-            raise AppError("validation_error", 422, f"Model: {', '.join(sorted(allowed))}")
-        if not 0 <= self.temperature <= 1:
-            raise AppError("validation_error", 422, "Sıcaklık 0 ile 1 arasında olmalı")
-        system = (self.system_prompt or "").strip()
-        if len(system) > MAX_SYSTEM:
-            raise AppError("validation_error", 422, f"Talimat en fazla {MAX_SYSTEM} karakter")
-        return ModelSettings(self.model, system or None, self.temperature)
 
 
 def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:

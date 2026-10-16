@@ -161,12 +161,6 @@ class ConversationsDeletedOut(BaseModel):
     deleted: int
 
 
-class PlaygroundChatIn(ChatIn):
-    model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
-    system_prompt: str | None = Field(default=None, max_length=8000)
-    temperature: float = Field(default=0.2, ge=0, le=1)
-
-
 FeedbackReason = Literal["wrong", "incomplete", "bad_source", "irrelevant", "other"]
 
 

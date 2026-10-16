@@ -5,8 +5,6 @@ tabidir; diğer modüller yalnızca `modules.conversations.contract` import eder
 from modules.conversations.contract.chat import (  # noqa: F401
     MAX_CONTENT,
     MAX_MESSAGES,
-    MAX_SYSTEM,
-    PLAYGROUND_MODELS,
     PORTAL_ASSISTANT,
     ActionResult,
     AssistantGateway,
@@ -20,7 +18,6 @@ from modules.conversations.contract.chat import (  # noqa: F401
     ChatStep,
     ChatUsage,
     ModelGateway,
-    ModelSettings,
     NotFound,
     PendingActionInfo,
     clean_messages,

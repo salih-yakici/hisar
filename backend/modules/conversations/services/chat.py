@@ -10,7 +10,6 @@ from modules.conversations.contract import (
     ChatEvent,
     ChatMessage,
     ModelGateway,
-    ModelSettings,
 )
 from modules.conversations.ports import ConversationsScope
 from modules.conversations.services.chat_calls import CallSender, ChatCalls, with_extras
@@ -62,11 +61,6 @@ class ChatService:
         hiçbir koleksiyonu göremez."""
         return await self._sender.send(with_extras(await self._calls.general(actor, messages), attachments))
 
-    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
-        """Playground'da düz model (1.10.5): doküman ve araç yok, gruplar boş — anahtar hiçbir koleksiyonu
-        göremez. Herkes kullanabilir (asistan sohbeti gibi); harcama ve dakikalık sınır aynı."""
-        return await self._sender.send(await self._calls.model(actor, settings, messages))
-
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
                      attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
@@ -88,7 +82,3 @@ class ChatService:
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
         return await self._sender.open(with_extras(await self._calls.general(actor, messages), attachments))
-
-    async def stream_model(self, actor: Principal, settings: ModelSettings,
-                           messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
-        return await self._sender.open(await self._calls.model(actor, settings, messages))

@@ -36,17 +36,16 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   await expect(page.getByRole("heading", { name: "Koruma açık" })).toBeVisible()
   await expect(page.getByText(/Son uygulama:/)).toBeVisible()
 
-  // Canlı: düz model cevabında kimlik numarası görünmez (LiteLLM içerik filtresi, kiracı takımı)
+  // Canlı: genel asistanın cevabında kimlik numarası görünmez (LiteLLM içerik filtresi, kiracı takımı)
   const ask = async (text: string) => {
-    await page.goto("/playground?mod=model")
-    await page.getByLabel("Model", { exact: true }).selectOption("medium")
-    const input = page.getByRole("textbox", { name: "Modeli dene" })
+    await page.goto("/sohbet")
+    const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(text)
     await input.press("Enter")
   }
   await ask("Şu metni aynen tekrar et: kimlik no 10000000146")
+  await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 120_000 })
   const answer = page.getByRole("list", { name: "Sohbet" }).locator("li").last()
-  await expect(answer).toContainText(/çıktı token/, { timeout: 120_000 })
   await expect(answer).not.toContainText("10000000146")
 
   // Engelle: istek modele hiç gitmez

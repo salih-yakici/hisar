@@ -263,12 +263,13 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   saklanmaz". Yalnızca Sohbet ekranında (asistan, genel asistan ve geçmişten açılan koleksiyon sohbeti).
 
 ### Playground (1.10.5)
-`/playground?mod=asistan|model&asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu).
+`/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.
 LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
 - **Asistan:** asistan seç; yönetici model, yaratıcılık ve "Aramayı daralt" (bağlı koleksiyonlardan)
   ayarlarını kaydetmeden dener ("Kaydedilmemiş ayar" rozeti, "Kayıtlı ayarlara dön", "Asistanı düzenle").
-  Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → düz model.
-- **Düz model:** model, yaratıcılık, isteğe bağlı talimat; dokümansız olduğu açıkça yazılır.
+  Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → katalog ve Sohbet.
+- **Düz model kipi yok** (UX1, 2026-10-16): günlük sohbet Sohbet ekranında genel asistanla; eski `?mod=model`
+  bağlantısı asistan kipini açar.
 - Her cevabın altında süre ve token. **Kodu al:** o anki ayarla curl / Python / TypeScript (asistanda
   `assistant:<slug>`; kaydedilmemiş ayar varsa "API kayıtlı ayarlarla çalışır" uyarısı). Gömme 1.10.7'de.
 - Giriş noktaları: kenar çubuğu (Asistanlar › Playground), panelde hızlı erişim, asistan formunun son

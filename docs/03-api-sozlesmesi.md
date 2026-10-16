@@ -322,7 +322,7 @@ DELETE /tenants/me/sso                → 204 (owner; canlı olmayan istek)
 ### Akış (ADR-022)
 
 Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collections/{id}/chat/stream`,
-`/assistants/{id}/chat/stream`, `/assistants/preview/chat/stream`, `/playground/chat/stream` — gövde aynı,
+`/assistants/{id}/chat/stream`, `/assistants/preview/chat/stream`, `/chat/stream` (genel asistan) — gövde aynı,
 yanıt `text/event-stream`:
 
 ```
@@ -343,13 +343,11 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 GET  /models            → [{role, name, context}]   kurumun asistanda ve playground'da seçebileceği modeller (H18):
                            rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference `available_models`
 GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
-POST /playground/chat {model: rol (GET /models), system_prompt?, temperature 0–1, messages}   portal ada çevirir
-     → {answer, sources: [], steps: [], usage: {prompt_tokens, completion_tokens}, duration_ms}
 ```
 
-- Düz model: doküman ve araç yok. Portal sohbet anahtarı **boş grup kümesiyle** (hiçbir koleksiyonu
-  görmez); harcama kiracı takımına (ADR-009), dakikalık sınır asistan sohbetiyle ortak
-  (`agent_calls_per_minute`). Herkes kullanabilir.
+- Playground asistan denemesidir (`POST /assistants/{id}/chat[/stream]`, taslakla `draft`). Düz model sohbeti
+  (`POST /playground/chat[/stream]`) UX1'de (2026-10-16) kalktı: sohbet ekranında genel asistan var; düz model
+  API'de `/v1/chat/completions` ile kullanılır.
 - `system_prompt` ≤ 8000, boşsa gönderilmez. `embedding` ve gerçek model adları reddedilir (ANAYASA §7.5).
 - Asistan denemesi ayrı uç değil: `POST /assistants/{id}/chat` (yönetici kaydetmeden model, sıcaklık ve
   koleksiyon daraltmayı `draft` ile dener). Tüm sohbet yanıtları artık `usage` ve `duration_ms` taşır.
@@ -1270,7 +1268,7 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
 - **Desteklenmeyen:** `interrupt` / `rollback` stratejileri, `checkpoint` / `checkpoint_id`,
   `interrupt_before` / `after`, `on_completion`, `after_seconds`, `if_not_exists` → 422.
 
-Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; playground ve yargıç
+Düz model adı (`strong` vb.) ajan koşusu değildir → `assistant_not_found`; yargıç ve soru önerisi
 `/v1/chat/completions`'ı kullanır. Desteklenmeyen Agent Protocol alanı (thread, checkpoint, webhook...) → 422.
 
 ### Çalıştırmalar — `/v1/runs` (H6, ADR-046)

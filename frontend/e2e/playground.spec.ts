@@ -1,42 +1,61 @@
-/** 1.10.5 kabul ölçütü: playground — asistan yoksa düz model; gerçek model çağrısı, ölçü satırı, "Kodu al". */
+/** 1.10.5 kabul ölçütü: playground — yayındaki asistanı dene; gerçek model çağrısı, ölçü satırı, "Kodu al".
+ * Düz model kipi UX1'de kalktı: eski `?mod=model` bağlantısı asistan kipini açar. */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
-test("playground: düz modelle sohbet → süre/token → kod örneği", async ({ page }, info) => {
-  test.setTimeout(150_000) // yerel model yanıtı onlarca saniye sürebilir
+const CSRF = { "X-Hisar-CSRF": "1" }
 
-  await page.goto("/playground")
-  await expect(page.getByRole("heading", { name: "Playground", level: 1 })).toBeVisible()
-  // Asistan olsa da olmasa da tür seçici görünür (başka testler kiracıya asistan ekleyebilir)
-  await page.getByRole("button", { name: "Düz model", exact: true }).click()
-  await expect(page).toHaveURL(/mod=model/)
-  await expect(page.getByRole("button", { name: "Düz model" })).toHaveAttribute("aria-pressed", "true")
+test("playground: asistanla sohbet → süre/token → kod örneği", async ({ page }, info) => {
+  test.setTimeout(180_000) // yerel model yanıtı onlarca saniye sürebilir
 
-  await page.getByLabel("Model", { exact: true }).selectOption("medium")
-  await page.getByLabel("Talimat (isteğe bağlı)").fill("Tek cümleyle, Türkçe cevap ver.")
-  await expectNoHorizontalScroll(page)
-  await snap(page, info, "60-playground")
+  const created = await page.request.post("/api/assistants", {
+    data: {
+      name: `Playground ${info.project.name} ${Date.now().toString(36)}`,
+      definition: {
+        model: "medium",
+        system_prompt: "Tek cümleyle, Türkçe cevap ver.",
+        tools: [],
+        temperature: 0.2,
+      },
+    },
+    headers: CSRF,
+  })
+  expect(created.status()).toBe(201)
+  const assistant = (await created.json()) as { id: string; slug: string }
+  try {
+    const published = await page.request.post(`/api/assistants/${assistant.id}/publish`, {
+      data: { note: "İlk" },
+      headers: CSRF,
+    })
+    expect(published.status()).toBe(200)
 
-  const input = page.getByRole("textbox", { name: "Modeli dene" })
-  await input.fill("Merhaba, bugün nasılsın?")
-  await input.press("Enter")
-  // Akış: metin yazıldıkça gelir (bekleme etiketi çok kısa görünebilir); sonda ölçü satırı
-  const answer = page.getByRole("list", { name: "Sohbet" }).getByText(/çıktı token/)
-  await expect(answer).toBeVisible({ timeout: 120_000 })
-  await expectNoHorizontalScroll(page)
-  await snap(page, info, "61-playground-cevap")
+    await page.goto(`/playground?mod=model&asistan=${assistant.id}`)
+    await expect(page.getByRole("heading", { name: "Playground", level: 1 })).toBeVisible()
+    await expect(page.getByLabel("Asistan", { exact: true })).toHaveValue(assistant.id)
+    await expect(page.getByRole("button", { name: "Düz model" })).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "60-playground")
 
-  // Kodu al: o anki ayarlar örneğe girer
-  await page.getByRole("button", { name: "Kodu al" }).click()
-  const dialog = page.getByRole("dialog", { name: "Uygulamandan çağır" })
-  // Rol değil API adı (models.toml öneki, ADR-026)
-  await expect(dialog.locator("pre[aria-label=Terminal]")).toContainText(/"model": "hisar-[a-z0-9.-]+"/)
-  await expect(dialog.locator("pre[aria-label=Terminal]")).not.toContainText('"model": "medium"')
-  await expect(dialog.locator("pre[aria-label=Terminal]")).toContainText("Tek cümleyle")
-  await dialog.getByRole("tab", { name: "Python" }).click()
-  await expect(dialog.locator("pre[aria-label=Python]")).toContainText(/model="hisar-[a-z0-9.-]+"/)
-  await snap(page, info, "62-playground-kod")
-  await page.keyboard.press("Escape")
-  await expect(dialog).toBeHidden()
+    const input = page.getByRole("textbox", { name: "Asistanı dene" })
+    await input.fill("Merhaba, bugün nasılsın?")
+    await input.press("Enter")
+    // Akış: metin yazıldıkça gelir; sonda ölçü satırı
+    const answer = page.getByRole("list", { name: "Sohbet" }).getByText(/çıktı token/)
+    await expect(answer).toBeVisible({ timeout: 150_000 })
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "61-playground-cevap")
+
+    // Kodu al: asistanın API adı (assistant:<slug>), rol değil
+    await page.getByRole("button", { name: "Kodu al" }).click()
+    const dialog = page.getByRole("dialog", { name: "Uygulamandan çağır" })
+    await expect(dialog.locator("pre[aria-label=Terminal]")).toContainText(`"model": "assistant:${assistant.slug}"`)
+    await dialog.getByRole("tab", { name: "Python" }).click()
+    await expect(dialog.locator("pre[aria-label=Python]")).toContainText(`model="assistant:${assistant.slug}"`)
+    await snap(page, info, "62-playground-kod")
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+  } finally {
+    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+  }
 })

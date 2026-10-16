@@ -9,7 +9,7 @@ from typing import Any, BinaryIO, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Principal
-from modules.conversations.contract.chat import ChatAnswer, ChatEvent, ChatMessage, ModelSettings
+from modules.conversations.contract.chat import ChatAnswer, ChatEvent, ChatMessage
 from modules.conversations.contract.records import (
     Attachment,
     Candidate,
@@ -50,9 +50,6 @@ class Chat(Protocol):
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
                           attachments: list[dict] | None = None) -> ChatAnswer: ...
 
-    async def ask_model(self, actor: Principal, settings: ModelSettings, messages: list[ChatMessage]) -> ChatAnswer:
-        ...
-
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
                      attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
 
@@ -66,9 +63,6 @@ class Chat(Protocol):
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
-
-    async def stream_model(self, actor: Principal, settings: ModelSettings,
-                           messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]: ...
 
 
 class Conversations(Protocol):

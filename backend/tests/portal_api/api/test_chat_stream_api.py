@@ -44,9 +44,9 @@ async def test_stream_falls_back_to_single_chunk_when_assistant_stream_off(clien
 
 async def test_platform_switch_off_disables_streaming_and_reports_feature(client, idp, world, assistants, monkeypatch):
     await _setup(client, idp, world)
+    col = await _collection(client)
     monkeypatch.setattr(deps.get_portal_settings(), "chat_streaming", False)       # CHAT_STREAMING=false
-    events = _events((await client.post("/playground/chat/stream", json={"model": "strong", **MSG},
-                                        headers=CSRF)).text)
+    events = _events((await client.post(f"/collections/{col['id']}/chat/stream", json=MSG, headers=CSRF)).text)
     assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
     assert (await client.get("/auth/me")).json()["features"] == {"chat_streaming": False}
     monkeypatch.undo()
@@ -78,6 +78,6 @@ async def test_preview_stream_and_draft_need_admin(client, idp, world):
 
 async def test_stream_body_limit(client, idp, world):
     await _setup(client, idp, world)
-    r = await client.post("/playground/chat/stream", content=b"x" * 10, headers={**CSRF, "content-length": "20000000",
-                                                                                    "content-type": "application/json"})
+    r = await client.post("/chat/stream", content=b"x" * 10, headers={**CSRF, "content-length": "20000000",
+                                                                         "content-type": "application/json"})
     assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"

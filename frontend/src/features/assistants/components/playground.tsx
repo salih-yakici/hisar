@@ -1,5 +1,4 @@
 import { useId, useState } from "react"
-import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { RotateCcwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -21,19 +20,16 @@ import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls"
 import { PlaygroundLayout } from "@/components/shared/playground/layout"
-import type { PlaygroundMode } from "@/components/shared/playground/mode-switch"
 
 export function AssistantMode({
   assistantId,
   canManage,
-  switcher,
-  onChange,
+  onSelect,
   chatNotice,
 }: {
   assistantId?: string
   canManage: boolean
-  switcher: ReactNode
-  onChange: (next: { mod: PlaygroundMode; asistan?: string }) => void
+  onSelect: (id: string) => void
   chatNotice?: string
 }) {
   const assistants = useAssistants()
@@ -45,9 +41,10 @@ export function AssistantMode({
   if (!assistant) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="max-w-xs">{switcher}</div>
         <EmptyState
-          description={t("Henüz bir asistanın yok. Katalogdan bir şablonla oluştur ya da düz modeli dene.")}
+          description={t(
+            "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin."
+          )}
           action={
             canManage ? (
               <Button asChild>
@@ -56,8 +53,8 @@ export function AssistantMode({
             ) : undefined
           }
           secondary={
-            <Button variant="outline" onClick={() => onChange({ mod: "model" })}>
-              {t("Düz modeli dene")}
+            <Button asChild variant="outline">
+              <Link to="/sohbet">{t("Sohbete git")}</Link>
             </Button>
           }
         />
@@ -70,8 +67,7 @@ export function AssistantMode({
       assistant={assistant}
       assistants={list}
       canManage={canManage}
-      switcher={switcher}
-      onSelect={(id) => onChange({ mod: "asistan", asistan: id })}
+      onSelect={onSelect}
       chatNotice={chatNotice}
     />
   )
@@ -80,14 +76,12 @@ function AssistantPlayground({
   assistant,
   assistants,
   canManage,
-  switcher,
   onSelect,
   chatNotice,
 }: {
   assistant: Assistant
   assistants: Assistant[]
   canManage: boolean
-  switcher: ReactNode
   onSelect: (id: string) => void
   chatNotice?: string
 }) {
@@ -133,7 +127,6 @@ function AssistantPlayground({
     <PlaygroundLayout
       settings={
         <>
-          {switcher}
           <div className="flex flex-col gap-1.5">
             <label htmlFor={selectId} className="text-sm font-medium">
               {t("Asistan")}

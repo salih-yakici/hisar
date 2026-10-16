@@ -1,7 +1,6 @@
 {
   "Asistanlara dön": "Back to agents",
   "Asistanların yanıt verirken dayandığı dokümanlar.": "The documents your agents rely on when answering.",
-  "Asistanlarını ve modelleri dene; ayarla, karşılaştır, kodunu al.": "Try your agents and models; tune, compare and get the code.",
   "Başlangıç": "Get started",
   "Bu asistan bulunamadı: silinmiş ya da erişimin yok.": "This agent was not found: it was deleted or you don't have access.",
   "Bu dönemde anahtar kullanımı yok.": "No key usage in this period.",
@@ -52,5 +51,6 @@
   "Sonuç": "Outcome",
   "Cevaplandı": "Answered",
   "Günlük sağlık": "Daily health",
-  "Kurumun bütün model çağrıları: API anahtarları, asistanlar, gömme. Asistan sağlığı yalnızca asistan çağrılarını sayar; doğrudan API'den gelen hatalar orada görünmez.": "All model calls in your organization: API keys, agents, embeddings. Agent health counts agent calls only; errors from direct API calls don't appear there."
+  "Kurumun bütün model çağrıları: API anahtarları, asistanlar, gömme. Asistan sağlığı yalnızca asistan çağrılarını sayar; doğrudan API'den gelen hatalar orada görünmez.": "All model calls in your organization: API keys, agents, embeddings. Agent health counts agent calls only; errors from direct API calls don't appear there.",
+  "Asistanlarını dene; ayarla, karşılaştır, kodunu al.": "Try your agents; tune, compare, get the code."
 }

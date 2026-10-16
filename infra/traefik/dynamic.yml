@@ -68,7 +68,7 @@ http:
         || Path(`/api/skills`) || PathPrefix(`/api/skills/`)
         || PathPrefix(`/api/files/`)
         || Path(`/api/usage`) || Path(`/api/usage/assistant-health`) || PathPrefix(`/api/usage/assistants/`) || Path(`/api/usage/runs`) || PathPrefix(`/api/usage/runs/`) || Path(`/api/usage/end-users`) || PathPrefix(`/api/marketplace/`) || Path(`/api/status`) || Path(`/api/activity`)
-        || Path(`/api/playground/chat`) || Path(`/api/playground/chat/stream`) || Path(`/api/playground/models`) || Path(`/api/models`)
+        || Path(`/api/playground/models`) || Path(`/api/models`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
         )
@@ -80,7 +80,7 @@ http:
     # yok; gövde sınırı uygulamada (hisar_core.body_limit). Yalnızca .../chat/stream yolları; diğerleri yukarıda.
     portal-api-stream:
       rule: >-
-        Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/((assistants/[0-9a-f-]{36}|assistants/preview|playground|collections/[0-9a-f-]{36})/)?chat/stream$`)
+        Host(`{{ env "PORTAL_HOST" }}`) && PathRegexp(`^/api/((assistants/[0-9a-f-]{36}|assistants/preview|collections/[0-9a-f-]{36})/)?chat/stream$`)
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [strip-api]
       service: portal-api

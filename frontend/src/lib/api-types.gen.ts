@@ -1748,46 +1748,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/playground/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Chat
-         * @description Düz model (docs/03 › Playground): asistan denemesi `POST /assistants/{id}/chat` ile.
-         */
-        post: operations["chat_playground_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/playground/chat/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Chat Stream
-         * @description Akışlı düz model (SSE).
-         */
-        post: operations["chat_stream_playground_chat_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/playground/models": {
         parameters: {
             query?: never;
@@ -4699,21 +4659,6 @@ export interface components {
              * @default 1
              */
             version: number;
-        };
-        /** PlaygroundChatIn */
-        PlaygroundChatIn: {
-            action?: components["schemas"]["ChatActionIn"] | null;
-            /** Messages */
-            messages: components["schemas"]["ChatMessageIn"][];
-            /** Model */
-            model: string;
-            /** System Prompt */
-            system_prompt?: string | null;
-            /**
-             * Temperature
-             * @default 0.2
-             */
-            temperature: number;
         };
         /**
          * PortalChatIn
@@ -9430,72 +9375,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableModelOut"][];
-                };
-            };
-        };
-    };
-    chat_playground_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaygroundChatIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    chat_stream_playground_chat_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaygroundChatIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -91,7 +91,7 @@ export function StepTry({
               </p>
               {canManage ? (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/playground" search={{ mod: "asistan", asistan: assistant.id }}>
+                  <Link to="/playground" search={{ asistan: assistant.id }}>
                     <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
                   </Link>
                 </Button>
