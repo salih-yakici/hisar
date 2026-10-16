@@ -47,3 +47,18 @@ def test_durable_functions_take_ids_and_return_status_only():
         if node.returns is None or ast.unparse(node.returns) not in RETURNS:
             bad.append(f"{path}:{node.lineno} {node.name} → dönüş türü yalnızca durum / sayı olmalı")
     assert bad == []
+
+
+def test_scheduled_jobs_return_only_a_count():
+    """Zamanlanmış işin adımı DBOS'a sonucunu yazar (`hisar_core.jobs.Schedule`): yalnızca sayı. KR'de uzlaştırıcı
+    nesne döndürdü, iş her turda serileştirmede düştü (canlıda bulundu, 2026-10-16)."""
+    import typing
+    from types import SimpleNamespace
+
+    from apps.portal_api.wiring.jobs import build_schedules
+    from hisar_core.limits import Limit
+
+    state = SimpleNamespace(sessions=None, engine=None, http=None, jobs_client=None, guardrail_pack=None,
+                            mcp_catalog=None, limit_defaults={Limit.DBOS_RETENTION_DAYS: 7})
+    for schedule in build_schedules(state):
+        assert typing.get_type_hints(schedule.run).get("return") is int, schedule.name

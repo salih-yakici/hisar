@@ -31,6 +31,11 @@ class GuardrailReconciler:
         self._directory, self._scope, self._gateway, self._pack = directory, scope, gateway, pack
         self._observe = observe
 
+    async def sync(self) -> int:
+        """Zamanlanmış iş (`hisar_core.jobs.Schedule`): DBOS'a yalnızca sayı yazılır — değişiklik sayısı."""
+        done = await self.run()
+        return done.applied + done.removed
+
     async def run(self) -> GuardrailSync:
         tenant_ids = await self._directory.tenant_ids()
         present = await self._gateway.tenants()

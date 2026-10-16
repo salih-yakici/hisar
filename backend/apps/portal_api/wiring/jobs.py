@@ -30,7 +30,7 @@ def build_schedules(state) -> list[Schedule]:
             Schedule("connections.refresh_tools", "23 * * * *", _catalog_refresher(state)),
             Schedule("inference.reconcile_models", "*/5 * * * *", build_model_reconciler(state.http, state.engine).run),
             Schedule("platform.reconcile_guardrails", "*/10 * * * *",
-                     build_guardrail_reconciler(state.http, state.sessions, scope, state.guardrail_pack).run)]
+                     build_guardrail_reconciler(state.http, state.sessions, scope, state.guardrail_pack).sync)]
 
 
 def build_model_reconciler(http, engine) -> ModelReconciler:

@@ -4,6 +4,7 @@ Keycloak kayıt formu → Mailpit doğrulama bağlantısı → POST /signup → 
 (gerçek Keycloak org + LiteLLM takımı + onay e-postası) → yeniden giriş → /tenants/me.
 İki kiracı: her biri yalnızca kendini görür.
 """
+import asyncio
 import re
 import secrets
 
@@ -134,7 +135,12 @@ async def test_signup_approval_login_two_tenants():
         await _cleanup(made)
 
 
-async def mailpit_link_subject(to: str) -> str:
+async def mailpit_link_subject(to: str, timeout_s: float = 30.0) -> str:
+    """Onay e-postasını portal-api'nin bildirim işi (DBOS) gönderir: posta kutusu bir süre yoklanır."""
+    deadline = asyncio.get_running_loop().time() + timeout_s
     async with httpx.AsyncClient(base_url="http://localhost:8025/api/v1") as mp:
-        msgs = (await mp.get("/search", params={"query": f"to:{to} subject:onaylandı"})).json()["messages"]
-        return msgs[0]["Subject"] if msgs else ""
+        while True:
+            msgs = (await mp.get("/search", params={"query": f"to:{to} subject:onaylandı"})).json()["messages"]
+            if msgs or asyncio.get_running_loop().time() > deadline:
+                return msgs[0]["Subject"] if msgs else ""
+            await asyncio.sleep(1)

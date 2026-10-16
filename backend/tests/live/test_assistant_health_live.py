@@ -1,4 +1,4 @@
-"""Canlı (ADR-031): agent-service gerçek LiteLLM + Postgres ile koşu özeti yazar — gelen referans kodunu korur,
+"""Canlı (ADR-031; H20 adım 7: tek `runs` tablosu): agent-service gerçek LiteLLM + Postgres ile koşu özeti yazar — gelen referans kodunu korur,
 içerik tutmaz; portalın sağlık sorgusu kendi kurumunun satırını görür. `make test-live`."""
 import json
 import uuid
@@ -35,7 +35,7 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
         assert r.json()["metadata"]["not_found"] == {"reason": "no_collections", "collections": []}
 
     tid = uuid.UUID(tenant_id)
-    rows = await owner_exec(tid, "SELECT * FROM assistant_runs WHERE tenant_id = :t")
+    rows = await owner_exec(tid, "SELECT * FROM runs WHERE tenant_id = :t")
     assert len(rows) == 1
     row = rows[0]._mapping
     assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
