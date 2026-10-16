@@ -1,0 +1,90 @@
+#!/bin/bash
+# Sürüm yükseltme (DP, docs/16 › Sürüm yükseltme). UYGULAMA SUNUCUSUNDA, önce on-kontrol.sh:
+#   bash ~/hisar/infra/host/guncelle.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
+#   bash ~/hisar/infra/host/guncelle.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
+# Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.
+set -euo pipefail
+INFRA=$(cd "$(dirname "$0")/.." && pwd)
+cd "$INFRA"
+source "$INFRA/host/ortak.sh"
+ALL=(--profile app --profile monitoring --profile observability --profile dev --profile build --profile ops)
+
+TEMIZ=0
+case "${1:-}" in
+  --temiz) TEMIZ=1 ;;
+  "") ;;
+  *) echo "kullanım: guncelle.sh [--temiz]" >&2; exit 2 ;;
+esac
+STAMP=$(date +%Y%m%d-%H%M)
+PREV=$(git -C .. rev-parse --short HEAD)
+
+adim "Başlangıç"
+cp .env ".env.yedek-$STAMP"
+echo "  önceki commit : $PREV"
+echo "  .env yedeği   : $INFRA/.env.yedek-$STAMP"
+echo "  GERİ DÖNÜŞ    : git -C $INFRA/.. checkout $PREV && cp $INFRA/.env.yedek-$STAMP $INFRA/.env"
+echo "                  && make up && make up-app && make up-mon && make up-obs   (veri: docs/08 › Yedekleme)"
+
+adim "Yedek"
+if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy; then
+  make backup
+else
+  echo "  Postgres çalışmıyor: yedek alınamadı."
+  [[ $TEMIZ == 1 ]] || { echo "  Veri korunarak yükseltme yedeksiz yapılmaz; önce Postgres'i aç (make up)."; exit 1; }
+fi
+
+if [[ $TEMIZ == 1 ]]; then
+  adim "Temiz kurulum: BÜTÜN VERİ SİLİNECEK (kurumlar, kullanıcılar, belgeler, Keycloak, LiteLLM, izleme)"
+  docker volume ls --format '{{.Name}}' | grep -E "^$(basename "$(cd .. && pwd)")_|^hisar_" | sed 's/^/  /' || true
+  read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " onay
+  [[ "$onay" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
+  dc "${ALL[@]}" down -v --remove-orphans
+fi
+
+adim "Son sürüm"
+git -C .. pull --ff-only
+git -C .. log --oneline -1
+
+adim ".env: yeni sırlar ve ayarlar"
+python3 env_secrets.py sync
+if [[ $(grep -c '^SANDBOX_ENABLED=' .env) == 0 ]]; then
+  # DP K1 b: sunucuda gVisor k3s'e kaydedilip sandbox-check temiz çıkana kadar kod çalıştırma kapalı (§15.27)
+  show SANDBOX_ENABLED false
+fi
+python3 env_secrets.py check
+
+adim "Traefik üretim ayarı"
+make traefik-config
+
+adim "Çekirdek"
+make up
+bekle_keycloak
+
+adim "Veritabanı göçleri"
+[[ $TEMIZ == 1 ]] || make db-service-roles
+make migrate
+
+adim "Uygulama, izleme, Langfuse"
+make up-app
+make up-mon
+make up-obs
+
+adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
+make kc-portal
+make kc-smtp
+make models-sync
+make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
+
+adim "Sunucu güvenlik duvarı (Docker portları)"
+make host-firewall
+
+kontroller
+
+adim "Sıradaki"
+echo "  1) Dışarıdan https://$PORTAL açılıyor mu; girişte https://$GIRIS geliyor mu."
+echo "  2) Uygulama sunucusunda: make gpu-check (modeller SAĞLIKLI)."
+if [[ $TEMIZ == 1 ]]; then
+  echo "  3) Temiz kurulum: operatör hesapları yeniden — make kc-operator email=<e-posta> (docs/16 › Adım 5)."
+  echo "  4) Sertifika yeniden alındı; ACME_CA=staging ise docs/16 › Adım 3."
+fi
+echo "  Kod çalıştırma kapalıysa (SANDBOX_ENABLED=false) açmak: gVisor-k3s aşaması (ANAYASA §15.27)."

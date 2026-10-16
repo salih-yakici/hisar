@@ -35,3 +35,13 @@ tek rapor; sapmada sorulur.
    kc-portal, kc-smtp, models-sync, guardrails-sync → host-firewall → kontroller (ortak `host/kontroller.sh`).
 3. docs/16 › Sürüm yükseltme; K1'e göre docs/08 ve ANAYASA §15.27 notu.
 4. Sunucuda: ön kontrol → çıktıya göre eksikler (GPU modelleri) → `guncelle.sh --temiz` → dışarıdan kontrol.
+
+## 7. Adım kanıtları
+
+- **K1 b:** `SANDBOX_ENABLED` (agent-service / runs-worker bağlamaz; `check-env` gVisor'ı yalnızca açıkken arar;
+  `/auth/me features.code_exec`, sihirbazda kapalı anahtar); testler (env, features, bağlama).
+- **Betikler:** `host/ortak.sh` (sabitler, `.env` yazıcısı, `bekle_keycloak`, `kontroller`; `uretim-gecis.sh` bunu
+  kullanır), `host/on-kontrol.sh` (salt okunur; `env_secrets.py report` değer basmaz, test), `host/guncelle.sh`
+  (`--temiz` ve veri koruyan kip). CI: `bash -n` + `shellcheck -S error`.
+- **Belge:** docs/16 › Sürüm yükseltme.
+- **Sunucu:** ön kontrol ve yükseltme TL tarafından çalıştırılır; çıktılar sonraki adımda.

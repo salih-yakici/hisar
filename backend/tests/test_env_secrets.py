@@ -106,3 +106,18 @@ def test_sync_appends_only_missing_secrets_and_keeps_existing_values():
     assert added.startswith("B_SECRET=") and "degistir" not in added and len(added.split("=")[1].strip()) == 64
     assert env_secrets.sync(example, text) == (text, [])                           # ikinci kez: değişiklik yok
     assert env_secrets.missing_secrets(example, text) == []
+
+
+def test_report_reads_only_and_never_prints_values(tmp_path, monkeypatch, capsys):
+    """DP ön kontrolü: `report` yalnızca adları yazar; .env'e ve iznine dokunmaz."""
+    secret = "cok-gizli-deger-123"
+    env = tmp_path / ".env"
+    env.write_text(f"HISAR_ENV=prod\nLITELLM_MASTER_KEY={secret}\nPOSTGRES_PASSWORD=degistir\n", encoding="utf-8")
+    env.chmod(0o644)
+    (tmp_path / ".env.example").write_text(EXAMPLE, encoding="utf-8")
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    before = (env.read_bytes(), env.stat().st_mode)
+    assert env_secrets.main(["env_secrets.py", "report"]) == 0
+    out = capsys.readouterr().out
+    assert secret not in out and "POSTGRES_PASSWORD" in out and "üretim sorunları" in out
+    assert (env.read_bytes(), env.stat().st_mode) == before                       # hiçbir şey yazılmadı

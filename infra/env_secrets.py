@@ -146,6 +146,21 @@ def main(argv: list[str]) -> int:
             env.chmod(0o600)
         print(f">> .env'e eklenen sırlar: {', '.join(keys) if keys else 'yok'} (değerler rastgele, basılmadı)")
         return 0
+    if command == "report":
+        # Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı adları
+        if not env.exists():
+            print("  .env yok")
+            return 1
+        text, ex = env.read_text(encoding="utf-8"), example.read_text(encoding="utf-8")
+        values = {m.group(1): m.group(2) for line in text.splitlines() if (m := _LINE.match(line))}
+        keys = [m.group(1) for line in ex.splitlines() if (m := _LINE.match(line))]
+        print(f"  eksik sır (env-sync ekler): {', '.join(missing_secrets(ex, text)) or 'yok'}")
+        print(f"  yer tutucu kalan: {', '.join(placeholders(text)) or 'yok'}")
+        print(f"  örnekte olup .env'de olmayan ayar (compose varsayılanı geçer): "
+              f"{', '.join(k for k in keys if k not in values) or 'yok'}")
+        print(f"  HISAR_ENV={values.get('HISAR_ENV', '?')}; üretim sorunları: "
+              f"{', '.join(production_problems(values)) or 'yok'}")
+        return 0
     if command == "check":
         if not env.exists():
             print("HATA: .env yok (make init)", file=sys.stderr)

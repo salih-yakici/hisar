@@ -72,6 +72,42 @@ cd ~/hisar/infra && make kc-operator email=<operatörün e-postası>
 
 Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.com` → parola + doğrulama uygulaması (TOTP) kurulumu. İki operatör açılır (her birine ayrı komut); kayıp ve ayrılış akışı: docs/18 › 7.4, 7.6.
 
+## Sürüm yükseltme (DP)
+
+İlk geçişten sonraki her sürüm için. Üretim ayarları `.env`'de kalır, yeniden sorulmaz.
+
+**1. Ön kontrol (hiçbir şeyi değiştirmez):**
+
+```bash
+cd ~/hisar && git pull --ff-only && bash infra/host/on-kontrol.sh 2>&1 | tee ~/hisar-on-kontrol.txt
+```
+
+Raporlar: kurulu ve uzaktaki commit, sistem ve araçlar (`uv` dahil), `.env`'de eksik anahtar adları, konteynerler,
+hacimler, gVisor ve k3s, dışa çıkış (443), GPU'daki vLLM sağlık uçları ve yeni sürümün istediği modeller. Eksik
+model varsa önce GPU sunucusunda `make gpu-fetch` + `make gpu-up` (docs/15).
+
+**2. Yükseltme:**
+
+```bash
+bash ~/hisar/infra/host/guncelle.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
+bash ~/hisar/infra/host/guncelle.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
+```
+
+Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `make backup` → (`--temiz`: `SIL` onayı, bütün
+profillerin hacimleri silinir) → `git pull --ff-only` → `env-sync` → `SANDBOX_ENABLED` yoksa `false` → `check-env` →
+`traefik-config` → `up` → (`db-service-roles`) → `migrate` → `up-app`, `up-mon`, `up-obs` → `kc-portal`, `kc-smtp`,
+`models-sync`, `guardrails-sync` → `host-firewall` → kontroller.
+
+**Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
+konsol 200), sağlıksız konteyner yok, `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
+yeniden (`make kc-operator`, Adım 5) ve sertifika yeniden alınır (staging ise Adım 3).
+
+**Kod çalıştırma:** sunucuda gVisor k3s'e kaydedilip `make sandbox-check` temiz çıkana kadar `SANDBOX_ENABLED=false`
+(ANAYASA §15.27, DP K1 b): ajan sandbox'a bağlanmaz, sihirbazda anahtar kapalı ve gerekçeli görünür.
+
+**Geri dönüş:** betiğin başında yazdığı komut (önceki commit + `.env` yedeği); veri için `make backup`'ın aldığı yedek
+(docs/08 › Yedekleme). `--temiz` geri alınamaz.
+
 ## Durum ve kurallar
 
 ```bash

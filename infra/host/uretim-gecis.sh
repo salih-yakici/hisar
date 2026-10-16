@@ -7,42 +7,7 @@ set -euo pipefail
 INFRA=$(cd "$(dirname "$0")/.." && pwd)
 cd "$INFRA"
 
-APP_IP=172.16.225.10
-GPU_IP=172.16.225.20
-DOMAIN=bulutpark.com
-PORTAL=hisarportal.$DOMAIN
-API=hisarapi.$DOMAIN
-OPS=hisarops.$DOMAIN
-GIRIS=hisargiris.$DOMAIN
-
-adim() { echo; echo "=================== $* ==================="; }
-ask() {  # değişken soru [varsayılan]
-  local v; read -r -p "$2${3:+ [$3]}: " v; printf -v "$1" '%s' "${v:-${3:-}}"
-}
-ask_secret() { local v; read -r -s -p "$2: " v; echo; printf -v "$1" '%s' "$v"; }
-set_env() {  # .env'de anahtarı değiştir ya da ekle (değer özel karakter içerebilir; ekrana basılmaz)
-  KEY="$1" VAL="$2" python3 - <<'PY'
-import os, re
-from pathlib import Path
-p = Path(".env"); key, val = os.environ["KEY"], os.environ["VAL"]
-# Compose .env: boşluktan sonraki # yorum sayılır, $ değişken açılır. Böyle bir değer tek tırnağa alınır
-# (Compose tek tırnakta hiçbir şeyi yorumlamaz); tek tırnağın kendisi orada kaçışsız yazılamaz.
-if re.search(r"""[\s#$"'\\`]""", val):
-    if "'" in val:
-        raise SystemExit(f"HATA: {key} tek tırnak (') içeremez; değeri değiştirip yeniden çalıştır")
-    val = f"'{val}'"
-lines = p.read_text(encoding="utf-8").splitlines()
-pat = re.compile(rf"^{re.escape(key)}=")
-hit = [i for i, l in enumerate(lines) if pat.match(l)]
-if hit:
-    lines[hit[-1]] = f"{key}={val}"
-    for i in reversed(hit[:-1]): del lines[i]
-else:
-    lines.append(f"{key}={val}")
-p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-PY
-}
-show() { echo "  $1=$2"; set_env "$1" "$2"; }
+source "$INFRA/host/ortak.sh"
 
 adim "Bilgiler"
 echo "Alanlar: $PORTAL, $API, $GIRIS, $OPS  →  $APP_IP"
@@ -113,11 +78,7 @@ make traefik-config
 
 adim "Çekirdek (Keycloak üretim kipinde)"
 make up
-echo -n "  Keycloak bekleniyor"
-for _ in $(seq 1 60); do
-  docker compose ps keycloak --format '{{.Status}}' | grep -q '(healthy)' && break
-  echo -n "."; sleep 5
-done; echo
+bekle_keycloak
 
 adim "Uygulama, izleme, Langfuse"
 make up-app
@@ -132,21 +93,7 @@ make models-sync
 adim "Sunucu güvenlik duvarı (Docker portları)"
 make host-firewall
 
-set +e
-adim "Kontroller (sunucunun kendisinden; sertifika staging olduğu için -k)"
-c() { curl -sk -o /dev/null -w '%{http_code}' --resolve "$1:443:$APP_IP" "https://$1$2"; }
-echo "  http → https     : $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "$PORTAL:80:$APP_IP" "http://$PORTAL/")"
-echo "  portal           : $(c $PORTAL /)   (200)"
-echo "  HSTS             : $(curl -skI --resolve "$PORTAL:443:$APP_IP" "https://$PORTAL/" | grep -i strict-transport | tr -d '\r')"
-echo "  API anahtarsız   : $(c $API /v1/models)   (401)"
-echo "  giriş sayfası    : $(c $GIRIS /realms/hisar/.well-known/openid-configuration)   (200)"
-echo "  Keycloak yönetimi: $(c $GIRIS /admin/)   (403)"
-echo "  master realm     : $(c $GIRIS /realms/master/.well-known/openid-configuration)   (403)"
-echo "  operatör konsolu : $(c $OPS /)   (200)"
-echo "  sertifika        : $(echo | openssl s_client -connect $APP_IP:443 -servername $PORTAL 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)"
-
-adim "Sağlıksız konteynerler (boşsa hepsi iyi)"
-docker compose ps -a --format '{{.Service}} {{.Status}}' | grep -v -E 'healthy\)|Up [0-9]+ (seconds|minutes|hours)$|objectstore-init .*Exited \(0\)'
+kontroller
 
 adim "Sıradaki"
 echo "  1) Dışarıdan https://$PORTAL açılıyor mu (staging sertifikası: tarayıcı uyarır, beklenen)."
