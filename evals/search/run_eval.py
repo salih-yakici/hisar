@@ -20,10 +20,10 @@ import httpx  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
 
 import harness  # noqa: E402
+from apps.ingest_worker.config import IngestSettings  # noqa: E402
 from apps.rag_service.config import RagSettings  # noqa: E402
 from apps.rag_service.dependencies import eval_search  # noqa: E402
 from hisar_core.db import make_engine  # noqa: E402
-from apps.ingest_worker.config import IngestSettings  # noqa: E402
 
 TOP_K = 8
 CONFIGS = {

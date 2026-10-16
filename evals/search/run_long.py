@@ -93,10 +93,10 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
     import httpx
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
+    from apps.ingest_worker.config import IngestSettings
     from apps.rag_service.config import RagSettings
     from apps.rag_service.dependencies import eval_search
     from hisar_core.db import make_engine
-    from apps.ingest_worker.config import IngestSettings
 
     settings, key = RagSettings(), IngestSettings().system_ingest_key   # derlemi sistem anahtarı gömer
     if not key:
